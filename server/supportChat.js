@@ -1,7 +1,8 @@
 const express = require('express');
 const { EventEmitter } = require('events');
+const { randomUUID } = require('crypto');
 const db = require('./db');
-const { requireAuth } = require('./auth');
+const { requireAuth, signAnonymousSupportToken } = require('./auth');
 
 const router = express.Router();
 const events = new EventEmitter();
@@ -9,9 +10,56 @@ events.setMaxListeners(0);
 const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 const retentionFilter = 'created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)';
 const staffRoles = new Set(['supervisor', 'basic']);
+const anonymousSessions = new Map();
+const RECONNECT_GRACE_MS = 10000;
+
+function isAnonymousSessionActive(sessionId) {
+  const session = anonymousSessions.get(sessionId);
+  return Boolean(session && session.connections > 0);
+}
+
+function endAnonymousSession(sessionId) {
+  const session = anonymousSessions.get(sessionId);
+  if (!session) return;
+  clearTimeout(session.timer);
+  anonymousSessions.delete(sessionId);
+  events.emit('message', `anonymous:${sessionId}`);
+}
+
+function scheduleSessionEnd(sessionId, session) {
+  clearTimeout(session.timer);
+  session.timer = setTimeout(() => {
+    if (anonymousSessions.get(sessionId) === session && session.connections === 0) {
+      endAnonymousSession(sessionId);
+    }
+  }, RECONNECT_GRACE_MS);
+  session.timer.unref();
+}
 
 function isStaff(user) {
   return staffRoles.has(user.role);
+}
+
+function anonymousSessionId(conversationId) {
+  const match = /^anon:([0-9a-f-]{36})$/i.exec(conversationId || '');
+  return match?.[1] || null;
+}
+
+function getConversationFilter(req) {
+  if (req.chatSessionId) return { sql: 'anonymous_session_id = ?', params: [req.chatSessionId] };
+  return { sql: 'customer_phone = ?', params: [req.chatPhone] };
+}
+
+async function getPrechatDetails(sessionId) {
+  const [rows] = await db.query(
+    `SELECT JSON_UNQUOTE(JSON_EXTRACT(prechat_details, '$.facebookName')) AS facebookName,
+            JSON_UNQUOTE(JSON_EXTRACT(prechat_details, '$.currentIssue')) AS currentIssue,
+            JSON_UNQUOTE(JSON_EXTRACT(prechat_details, '$.groupName')) AS groupName
+     FROM support_messages WHERE anonymous_session_id = ? AND prechat_details IS NOT NULL
+     AND ${retentionFilter} ORDER BY id ASC LIMIT 1`,
+    [sessionId],
+  );
+  return rows[0] || null;
 }
 
 function validateFile(type, data) {
@@ -35,17 +83,26 @@ async function customerExists(phone) {
 }
 
 async function authorizeConversation(req, res, next) {
-  const phone = req.user.role === 'customer' ? req.user.phone : req.params.phone;
-  if (!phone || (!isStaff(req.user) && req.user.role !== 'customer')) {
+  const phone = req.user.role === 'customer' ? req.user.phone : null;
+  const sessionId = req.user.role === 'anonymous' ? req.user.sessionId : null;
+  const requestedSessionId = anonymousSessionId(req.params.phone);
+  if (req.user.role === 'customer') req.chatPhone = phone;
+  else if (sessionId && req.params.phone === `anon:${sessionId}`) req.chatSessionId = sessionId;
+  else if (isStaff(req.user) && requestedSessionId) req.chatSessionId = requestedSessionId;
+  else if (isStaff(req.user) && req.params.phone) req.chatPhone = req.params.phone;
+  else {
     return res.status(403).json({ success: false, message: 'Access denied.' });
   }
+
   try {
-    if (!(await customerExists(phone))) return res.status(404).json({ success: false, message: 'Conversation not found.' });
+    if (req.chatPhone && !(await customerExists(req.chatPhone))) {
+      return res.status(404).json({ success: false, message: 'Conversation not found.' });
+    }
     if (isStaff(req.user)) {
-      const [rows] = await db.query(`SELECT id FROM support_messages WHERE customer_phone = ? AND ${retentionFilter} LIMIT 1`, [phone]);
+      const filter = getConversationFilter(req);
+      const [rows] = await db.query(`SELECT id FROM support_messages WHERE ${filter.sql} AND ${retentionFilter} LIMIT 1`, filter.params);
       if (!rows[0]) return res.status(404).json({ success: false, message: 'Conversation not found.' });
     }
-    req.chatPhone = phone;
     return next();
   } catch (error) {
     console.error('support conversation authorization failed:', error);
@@ -53,9 +110,48 @@ async function authorizeConversation(req, res, next) {
   }
 }
 
+router.post('/anonymous/session', express.json({ limit: '64kb' }), async (req, res) => {
+  const fields = [
+    ['facebookName', 'Facebook name', 255],
+    ['currentIssue', 'Current issue', 4000],
+    ['groupName', 'Group name', 255],
+  ];
+  const details = {};
+  for (const [key, label, maxLength] of fields) {
+    const value = typeof req.body?.[key] === 'string' ? req.body[key].trim() : '';
+    if (!value || value.length > maxLength) {
+      return res.status(400).json({ success: false, message: `${label} must contain 1 to ${maxLength} characters.` });
+    }
+    details[key] = value;
+  }
+
+  const sessionId = randomUUID();
+  try {
+    const token = signAnonymousSupportToken(sessionId);
+    await db.execute(
+      `INSERT INTO support_messages
+       (customer_phone, anonymous_session_id, sender_role, sender_name, body, prechat_details)
+       VALUES (NULL, ?, 'anonymous', 'Anonymous visitor', ?, ?)`,
+      [sessionId, details.currentIssue, JSON.stringify(details)],
+    );
+    const session = { connections: 0, timer: null };
+    anonymousSessions.set(sessionId, session);
+    scheduleSessionEnd(sessionId, session);
+    events.emit('message', `anonymous:${sessionId}`);
+    return res.status(201).json({ success: true, sessionId, token });
+  } catch (error) {
+    console.error('start anonymous support session failed:', error);
+    return res.status(500).json({ success: false, message: 'Unable to start chat. Please try again.' });
+  }
+});
+
+router.use('/events', (req, res, next) => {
+  res.set('Cache-Control', 'private, no-store, no-transform');
+  next();
+});
 router.use(requireAuth());
 router.use(async (req, res, next) => {
-  if (req.user.role === 'customer') return next();
+  if (req.user.role === 'customer' || req.user.role === 'anonymous') return next();
   if (!isStaff(req.user)) return res.status(403).json({ success: false, message: 'Access denied.' });
   const table = req.user.role === 'supervisor' ? 'supervisors' : 'basic_users';
   try {
@@ -68,20 +164,61 @@ router.use(async (req, res, next) => {
   }
 });
 
+router.post('/anonymous/session/end', (req, res) => {
+  if (req.user.role !== 'anonymous') return res.status(403).json({ success: false, message: 'Access denied.' });
+  endAnonymousSession(req.user.sessionId);
+  return res.json({ success: true });
+});
+
+router.get('/anonymous/session/details', async (req, res) => {
+  if (req.user.role !== 'anonymous') return res.status(403).json({ success: false, message: 'Access denied.' });
+  try {
+    const details = await getPrechatDetails(req.user.sessionId);
+    if (!details) return res.status(404).json({ success: false, message: 'Chat details are no longer available.' });
+    res.set('Cache-Control', 'private, no-store');
+    return res.json({ success: true, details });
+  } catch (error) {
+    console.error('load anonymous support details failed:', error);
+    return res.status(500).json({ success: false, message: 'Unable to retrieve your previous chat details.' });
+  }
+});
+
 router.get('/events', (req, res) => {
-  if (!isStaff(req.user) && req.user.role !== 'customer') return res.status(403).end();
-  res.set({ 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache, no-transform', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no' });
+  if (!isStaff(req.user) && req.user.role !== 'customer' && req.user.role !== 'anonymous') return res.status(403).end();
+  const session = req.user.role === 'anonymous' ? anonymousSessions.get(req.user.sessionId) : null;
+  if (req.user.role === 'anonymous' && !session) {
+    return res.status(410).json({ success: false, message: 'This chat session has ended. Start a new chat.' });
+  }
+  if (session) {
+    clearTimeout(session.timer);
+    session.connections += 1;
+    if (session.connections === 1) events.emit('message', `anonymous:${req.user.sessionId}`);
+  }
+  res.set({ 'Content-Type': 'text/event-stream', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no' });
   res.flushHeaders();
   res.write('event: ready\ndata: {}\n\n');
-  const onMessage = (phone) => {
-    if (isStaff(req.user) || phone === req.user.phone) res.write('event: change\ndata: {}\n\n');
+  const userConversationKey = req.user.role === 'anonymous'
+    ? `anonymous:${req.user.sessionId}`
+    : `customer:${req.user.phone}`;
+  const onMessage = (conversationKey) => {
+    if (isStaff(req.user) || conversationKey === userConversationKey) res.write('event: change\ndata: {}\n\n');
   };
   events.on('message', onMessage);
   const heartbeat = setInterval(() => {
     if (req.user.exp && Date.now() >= req.user.exp * 1000) return res.end();
     res.write(': heartbeat\n\n');
   }, 15000);
-  req.on('close', () => { clearInterval(heartbeat); events.off('message', onMessage); });
+  req.on('close', () => {
+    clearInterval(heartbeat);
+    events.off('message', onMessage);
+    if (session && anonymousSessions.get(req.user.sessionId) === session) {
+      session.connections -= 1;
+      if (session.connections === 0) {
+        events.emit('message', `anonymous:${req.user.sessionId}`);
+        scheduleSessionEnd(req.user.sessionId, session);
+      }
+    }
+  });
 });
 
 router.get('/conversations', async (req, res) => {
@@ -90,13 +227,29 @@ router.get('/conversations', async (req, res) => {
   if (!Number.isSafeInteger(before) || before < 1) return res.status(400).json({ success: false, message: 'Invalid cursor.' });
   try {
     const [rows] = await db.query(
-      `SELECT m.customer_phone AS phone, a.name, m.id AS lastMessageId, m.created_at AS lastMessageAt
-       FROM support_messages m JOIN applications a ON a.phone = m.customer_phone
-       JOIN (SELECT customer_phone, MAX(id) AS last_id FROM support_messages
-             WHERE ${retentionFilter} GROUP BY customer_phone) latest ON latest.last_id = m.id
-       WHERE m.id < ? AND a.status = 'approved' ORDER BY m.id DESC LIMIT 51`, [before],
+      `SELECT CASE WHEN m.customer_phone IS NULL THEN CONCAT('anon:', m.anonymous_session_id) ELSE m.customer_phone END AS phone,
+              CASE WHEN m.customer_phone IS NULL THEN COALESCE(
+                (SELECT NULLIF(JSON_UNQUOTE(JSON_EXTRACT(details.prechat_details, '$.facebookName')), '')
+                 FROM support_messages details
+                 WHERE details.anonymous_session_id = m.anonymous_session_id
+                   AND details.prechat_details IS NOT NULL
+                   AND details.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+                 ORDER BY details.id ASC LIMIT 1),
+                'Anonymous visitor'
+              ) ELSE COALESCE(a.name, 'Anonymous visitor') END AS name,
+              m.customer_phone IS NULL AS isAnonymous,
+              m.id AS lastMessageId, m.created_at AS lastMessageAt
+       FROM support_messages m LEFT JOIN applications a ON a.phone = m.customer_phone
+       JOIN (SELECT customer_phone, anonymous_session_id, MAX(id) AS last_id FROM support_messages
+             WHERE ${retentionFilter} GROUP BY customer_phone, anonymous_session_id) latest ON latest.last_id = m.id
+       WHERE m.id < ? AND (m.customer_phone IS NULL OR a.status = 'approved')
+       ORDER BY m.id DESC LIMIT 51`, [before],
     );
-    return res.json({ success: true, conversations: rows.slice(0, 50), hasMore: rows.length > 50 });
+    const conversations = rows.slice(0, 50).map((row) => ({
+      ...row,
+      isActive: row.isAnonymous ? isAnonymousSessionActive(anonymousSessionId(row.phone)) : true,
+    }));
+    return res.json({ success: true, conversations, hasMore: rows.length > 50 });
   } catch (error) {
     console.error('support inbox failed:', error);
     return res.status(500).json({ success: false, message: 'Unable to load conversations.' });
@@ -107,13 +260,24 @@ router.get('/conversations/:phone/messages', authorizeConversation, async (req, 
   const before = Number(req.query.before || Number.MAX_SAFE_INTEGER);
   if (!Number.isSafeInteger(before) || before < 1) return res.status(400).json({ success: false, message: 'Invalid cursor.' });
   try {
+    const filter = getConversationFilter(req);
     const [rows] = await db.query(
       `SELECT id, sender_role AS senderRole, sender_name AS senderName, body,
               attachment_name AS attachmentName, attachment_type AS attachmentType, created_at AS createdAt
-       FROM support_messages WHERE customer_phone = ? AND ${retentionFilter} AND id < ?
-       ORDER BY id DESC LIMIT 51`, [req.chatPhone, before],
+       FROM support_messages WHERE ${filter.sql} AND ${retentionFilter} AND id < ?
+       ORDER BY id DESC LIMIT 51`, [...filter.params, before],
     );
-    return res.json({ success: true, messages: rows.slice(0, 50).reverse(), hasMore: rows.length > 50 });
+    let prechatDetails = null;
+    if (req.chatSessionId && isStaff(req.user)) {
+      prechatDetails = await getPrechatDetails(req.chatSessionId);
+    }
+    return res.json({
+      success: true,
+      messages: rows.slice(0, 50).reverse(),
+      hasMore: rows.length > 50,
+      isActive: req.chatSessionId ? isAnonymousSessionActive(req.chatSessionId) : true,
+      ...(isStaff(req.user) && req.chatSessionId ? { prechatDetails } : {}),
+    });
   } catch (error) {
     console.error('load support messages failed:', error);
     return res.status(500).json({ success: false, message: 'Unable to load messages.' });
@@ -121,14 +285,22 @@ router.get('/conversations/:phone/messages', authorizeConversation, async (req, 
 });
 
 async function insertMessage(req, res, body, name, type, data) {
-  const senderName = req.user.role === 'customer' ? 'Customer' : String(req.user.name || req.user.username || 'Staff').slice(0, 255);
+  const senderName = req.user.role === 'customer'
+    ? 'Customer'
+    : req.user.role === 'anonymous'
+      ? 'Anonymous visitor'
+      : String(req.user.name || req.user.username || 'Staff').slice(0, 255);
   try {
+    if (req.chatSessionId && !isAnonymousSessionActive(req.chatSessionId)) {
+      return res.status(409).json({ success: false, code: 'CHAT_SESSION_INACTIVE', message: 'This visitor is no longer connected. Replies are disabled.' });
+    }
     await db.execute(
-      `INSERT INTO support_messages (customer_phone, sender_role, sender_name, body, attachment_name, attachment_type, attachment_data)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [req.chatPhone, req.user.role, senderName, body, name, type, data],
+      `INSERT INTO support_messages (customer_phone, anonymous_session_id, sender_role, sender_name, body, attachment_name, attachment_type, attachment_data)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [req.chatPhone || null, req.chatSessionId || null, req.user.role, senderName, body, name, type, data],
     );
-    events.emit('message', req.chatPhone);
+    const conversationKey = req.chatSessionId ? `anonymous:${req.chatSessionId}` : `customer:${req.chatPhone}`;
+    events.emit('message', conversationKey);
     return res.status(201).json({ success: true });
   } catch (error) {
     console.error('send support message failed:', error);
@@ -161,9 +333,10 @@ router.get('/conversations/:phone/attachments/:id', authorizeConversation, async
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ success: false, message: 'Invalid attachment.' });
   try {
+    const filter = getConversationFilter(req);
     const [rows] = await db.query(
       `SELECT attachment_name, attachment_type, attachment_data FROM support_messages
-       WHERE id = ? AND customer_phone = ? AND ${retentionFilter} AND attachment_data IS NOT NULL`, [id, req.chatPhone],
+       WHERE id = ? AND ${filter.sql} AND ${retentionFilter} AND attachment_data IS NOT NULL`, [id, ...filter.params],
     );
     if (!rows[0]) return res.status(404).json({ success: false, message: 'Attachment not found.' });
     res.set({ 'Content-Type': rows[0].attachment_type, 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(rows[0].attachment_name).replace(/['()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });

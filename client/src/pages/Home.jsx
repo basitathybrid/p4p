@@ -9,6 +9,7 @@ import panda from '../assets/play4perks-extracted/panda-carousel.png'
 import city from '../assets/play4perks-extracted/city-artwork.png'
 import diamond from '../assets/play4perks-extracted/diamond-artwork.png'
 import gift from '../assets/play4perks-extracted/gift-box-artwork.png'
+import AnonymousSupportWidget from '../components/ui/AnonymousSupportWidget'
 
 const games = [
   { name: 'Royal Queen', image: queen },
@@ -49,7 +50,7 @@ export default function Home() {
             <span /><span /><span /><span />
           </button>
 
-          <Link to="/" className="p4p-brand">
+          <Link to="/home" className="p4p-brand">
             <img src="/images/p4p-logo.png" alt="Play4Perks" />
           </Link>
 
@@ -197,6 +198,7 @@ export default function Home() {
         </Link>
 
       </div>
+      <AnonymousSupportWidget />
     </main>
   )
 }

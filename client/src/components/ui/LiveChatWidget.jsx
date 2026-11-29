@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
 
 const SCRIPT_ID = 'livechat-tracking-script'
 const SCRIPT_SRC = 'https://cdn.livechatinc.com/tracking.js'
@@ -13,8 +14,8 @@ function installApiStub() {
   if (window.LiveChatWidget) return
   const api = { _q: [], _h: null, _v: '2.0' }
   const handle = (method, args) => {
-    if (api._h) return api._h.apply(null, [method, ...args])
-    api._q.push([method, ...args])
+    if (api._h) return api._h.apply(null, [method, args])
+    api._q.push([method, args])
     return undefined
   }
   api.on = (...args) => handle('on', args)
@@ -29,13 +30,21 @@ function installApiStub() {
 }
 
 export default function LiveChatWidget() {
+  const { pathname } = useLocation()
+
   useEffect(() => {
+    if (pathname === '/' || pathname === '/home') {
+      if (window.LiveChatWidget) window.LiveChatWidget.call('hide')
+      return
+    }
+
     const license = resolveLicenseId()
     if (!license) return
 
     window.__lc = window.__lc || {}
     window.__lc.license = license
     installApiStub()
+    window.LiveChatWidget.call('show')
 
     if (!document.getElementById(SCRIPT_ID)) {
       const script = document.createElement('script')
@@ -45,7 +54,7 @@ export default function LiveChatWidget() {
       script.src = SCRIPT_SRC
       document.head.appendChild(script)
     }
-  }, [])
+  }, [pathname])
 
   return null
 }

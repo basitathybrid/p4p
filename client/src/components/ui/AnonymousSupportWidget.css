@@ -1,0 +1,232 @@
+.anonymous-support {
+  position: fixed;
+  z-index: 1000;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  font-family: Arial, sans-serif;
+}
+
+.anonymous-support-launcher {
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  margin-left: auto;
+  border: 2px solid #f1b5ff;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #a600ff, #d500c9);
+  box-shadow: 0 5px 24px #a600ff99;
+  color: #fff;
+  cursor: pointer;
+}
+
+.anonymous-support-launcher svg {
+  width: 30px;
+  height: 30px;
+}
+
+.anonymous-support-launcher > span {
+  font-size: 34px;
+  line-height: 1;
+}
+
+.anonymous-support-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(360px, calc(100vw - 32px));
+  height: min(500px, calc(100dvh - 110px));
+  margin-bottom: 12px;
+  overflow: hidden;
+  border: 1px solid #bd61e8;
+  border-radius: 18px;
+  background: #160c22;
+  box-shadow: 0 8px 36px #0009, 0 0 18px #9f00e866;
+  color: #fff;
+}
+
+.anonymous-support-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 15px 17px;
+  background: linear-gradient(100deg, #58118e, #9800b9);
+}
+
+.anonymous-support-header div {
+  display: grid;
+  gap: 4px;
+}
+
+.anonymous-support-header strong {
+  font-size: 1.05rem;
+}
+
+.anonymous-support-header span {
+  color: #f0d7ff;
+  font-size: .78rem;
+}
+
+.anonymous-support-header button,
+.anonymous-support-compose button,
+.anonymous-support-prechat button {
+  border: 0;
+  border-radius: 8px;
+  background: #ffffff20;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.anonymous-support-header button {
+  width: 34px;
+  height: 34px;
+  font-size: 25px;
+}
+
+.anonymous-support-messages {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 14px;
+}
+
+.anonymous-support-empty {
+  margin: auto;
+  max-width: 260px;
+  color: #d3c4e8;
+  text-align: center;
+  line-height: 1.5;
+}
+
+.anonymous-support-message {
+  max-width: 88%;
+  padding: 10px 12px;
+  border: 1px solid #ffffff20;
+  border-radius: 12px 12px 12px 3px;
+  background: #302047;
+  overflow-wrap: anywhere;
+}
+
+.anonymous-support-message.own {
+  align-self: flex-end;
+  border-color: #9c54d3;
+  border-radius: 12px 12px 3px 12px;
+  background: #54247b;
+}
+
+.anonymous-support-message strong {
+  font-size: .8rem;
+}
+
+.anonymous-support-message p {
+  margin: 6px 0;
+  white-space: pre-wrap;
+}
+
+.anonymous-support-message time {
+  display: block;
+  color: #d3c4e8;
+  font-size: .68rem;
+}
+
+.anonymous-support-error {
+  margin: 0;
+  padding: 8px 14px;
+  background: #5c182b;
+  color: #ffe0e8;
+  font-size: .82rem;
+}
+
+.anonymous-support-compose {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  padding: 12px;
+  border-top: 1px solid #ffffff20;
+}
+
+.anonymous-support-compose textarea,
+.anonymous-support-prechat input,
+.anonymous-support-prechat textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  padding: 10px;
+  border: 1px solid #684487;
+  border-radius: 9px;
+  background: #0e0716;
+  color: #fff;
+  font: inherit;
+}
+
+.anonymous-support-compose button,
+.anonymous-support-prechat button {
+  min-height: 40px;
+  padding: 0 14px;
+  background: linear-gradient(100deg, #8f43ff, #b436e6);
+  font-weight: 700;
+}
+
+.anonymous-support-compose button:disabled,
+.anonymous-support-prechat button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.anonymous-support button:focus-visible,
+.anonymous-support input:focus-visible,
+.anonymous-support textarea:focus-visible {
+  outline: 2px solid #e5c4ff;
+  outline-offset: 2px;
+}
+
+.anonymous-support-prechat {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  overflow-y: auto;
+  padding: 18px;
+}
+
+.anonymous-support-prechat label {
+  font-size: .88rem;
+  font-weight: 600;
+}
+
+.anonymous-support-prechat input,
+.anonymous-support-prechat textarea {
+  width: 100%;
+  box-sizing: border-box;
+  margin-bottom: 6px;
+}
+
+.anonymous-support-prechat button {
+  margin-top: 6px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (max-width: 480px) {
+  .anonymous-support {
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+  }
+
+  .anonymous-support-launcher {
+    width: 56px;
+    height: 56px;
+  }
+}

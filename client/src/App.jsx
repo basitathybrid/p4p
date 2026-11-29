@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import './App.css'
 import config from './config'
 import { CustomerPage } from './components/pages/CustomerDashboard'
@@ -14,6 +14,7 @@ import { BasicUserLoginPage } from './components/pages/BasicUserLogin'
 import LiveChatWidget from './components/ui/LiveChatWidget'
 import { SupportChatPage } from './components/pages/SupportChat'
 import Home from './pages/Home'
+import { endAnonymousSupportSession } from './anonymousSupportSession'
 
 function ProtectedRoute({ children, allowedRole }) {
   const role = localStorage.getItem('p4p_user_role')
@@ -61,11 +62,18 @@ function ProtectedRoute({ children, allowedRole }) {
 }
 
 function App() {
+  const { pathname } = useLocation()
+
+  useEffect(() => {
+    if (pathname !== '/' && pathname !== '/home') endAnonymousSupportSession()
+  }, [pathname])
+
   return (
     <>
       <LiveChatWidget />
       <Routes>
-      <Route path="/" element={<Home />} />
+      <Route path="/" element={<Navigate to="/home" replace />} />
+      <Route path="/home" element={<Home />} />
       <Route path="/customer" element={<ProtectedRoute allowedRole="customer"><CustomerPage /></ProtectedRoute>} />
       <Route path="/customer/missions" element={<ProtectedRoute allowedRole="customer"><CustomerMissionsPage /></ProtectedRoute>} />
       <Route path="/customer/chat" element={<ProtectedRoute allowedRole="customer"><SupportChatPage role="customer" /></ProtectedRoute>} />

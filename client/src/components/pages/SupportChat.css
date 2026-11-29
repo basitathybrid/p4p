@@ -21,6 +21,13 @@
 .support-inbox { border-right: 1px solid rgba(206, 146, 255, .3); padding-right: 16px; }
 .support-inbox h2 { margin: 0 0 12px; color: #fff; font-size: 1.1rem; }
 .support-inbox p, .support-thread > p { color: #d3c4e8; }
+.support-conversation-list {
+  max-height: min(55vh, 600px);
+  overflow-y: auto;
+  padding-right: 4px;
+  scrollbar-width: thin;
+  scrollbar-color: #8052a5 transparent;
+}
 
 .support-chat button {
   border: 1px solid rgba(206, 146, 255, .45);
@@ -33,7 +40,7 @@
 }
 
 .support-chat button:hover:not(:disabled) { background: #57317e; }
-.support-chat button:focus-visible, .support-compose textarea:focus-visible, .support-compose input:focus-visible {
+.support-chat button:focus-visible, .support-conversation-list:focus-visible, .support-compose textarea:focus-visible, .support-compose input:focus-visible {
   outline: 2px solid #e5c4ff;
   outline-offset: 2px;
 }
@@ -41,6 +48,12 @@
 .support-inbox button { display: block; width: 100%; text-align: left; margin-bottom: 6px; overflow-wrap: anywhere; }
 .support-inbox button.selected { background: #6b2fad; border-color: #d0a4ff; color: #fff; }
 .support-inbox small { display: block; margin-top: 3px; color: #e2d4f1; }
+
+.support-prechat-details { padding: 12px; border: 1px solid rgba(206, 146, 255, .3); border-radius: 8px; background: #302047; }
+.support-prechat-details h2 { margin: 0 0 10px; font-size: 1rem; }
+.support-prechat-details dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; }
+.support-prechat-details dt { font-weight: 600; }
+.support-prechat-details dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .support-messages { display: flex; flex-direction: column; gap: 10px; max-height: 55vh; overflow-y: auto; margin: 12px 0; }
 .support-message { background: #302047; border: 1px solid rgba(206, 146, 255, .2); border-radius: 8px; padding: 12px; color: #f5efff; overflow-wrap: anywhere; }
@@ -77,4 +90,27 @@
   .app-shell .support-chat { padding: 16px; }
   .support-chat-layout { grid-template-columns: minmax(0, 1fr); }
   .support-inbox { border-right: 0; border-bottom: 1px solid rgba(206, 146, 255, .3); padding: 0 0 12px; }
+  .support-conversation-list { max-height: 40vh; }
+}
+
+@media (min-width: 701px) {
+  .support-chat-layout:has(.support-inbox) {
+    height: clamp(500px, 70vh, 800px);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .support-inbox { display: flex; flex-direction: column; min-height: 0; }
+  .support-conversation-list { flex: 1; min-height: 0; max-height: none; }
+  .support-chat-layout:has(.support-inbox) .support-thread {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow-y: auto;
+  }
+  .support-chat-layout:has(.support-inbox) .support-messages {
+    flex: 1 1 0;
+    min-height: 100px;
+    max-height: none;
+  }
+  .support-chat-layout:has(.support-inbox) .support-prechat-details,
+  .support-chat-layout:has(.support-inbox) .support-compose { flex-shrink: 0; }
 }

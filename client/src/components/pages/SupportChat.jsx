@@ -20,6 +20,8 @@ export function SupportChatPage({ role }) {
   const [file, setFile] = useState(null)
   const [sending, setSending] = useState(false)
   const [revision, setRevision] = useState(0)
+  const [conversationActive, setConversationActive] = useState(null)
+  const [prechatDetails, setPrechatDetails] = useState(null)
   const fileInput = useRef(null)
   const messagesRef = useRef([])
   const tokenKey = role === 'customer' ? 'p4p_customer_token' : role === 'supervisor' ? 'p4p_supervisor_token' : 'p4p_basic_token'
@@ -47,7 +49,7 @@ export function SupportChatPage({ role }) {
     async function connect() {
       try {
         setConnection('Connecting')
-        const response = await request(`${base}/events`, { signal: controller.signal })
+        const response = await request(`${base}/events`, { signal: controller.signal, cache: 'no-store' })
         if (!response.body) throw new Error('Streaming is unavailable.')
         setConnection('Connected')
         setRevision((value) => value + 1)
@@ -101,6 +103,8 @@ export function SupportChatPage({ role }) {
     messagesRef.current = []
     setMessages([])
     setMessageMore(false)
+    setConversationActive(null)
+    setPrechatDetails(null)
     if (!phone) setLoading(false)
   }, [phone])
 
@@ -116,6 +120,10 @@ export function SupportChatPage({ role }) {
       let hasMore = false
       do {
         const data = await (await request(`${conversationUrl}/messages${before ? `?before=${before}` : ''}`, { signal: controller.signal })).json()
+        if (!controller.signal.aborted) {
+          setConversationActive(data.isActive)
+          setPrechatDetails(data.prechatDetails || null)
+        }
         fresh = [...data.messages, ...fresh]
         hasMore = data.hasMore
         before = data.messages.length ? data.messages[0].id : ''
@@ -185,7 +193,13 @@ export function SupportChatPage({ role }) {
         if (fileInput.current) fileInput.current.value = ''
       }
       setRevision((value) => value + 1)
-    } catch (err) { setError(err.message) } finally { setSending(false) }
+    } catch (err) {
+      setError(err.message)
+      if (err.status === 409) {
+        setConversationActive(false)
+        setRevision((value) => value + 1)
+      }
+    } finally { setSending(false) }
   }
 
   async function download(message) {
@@ -208,32 +222,43 @@ export function SupportChatPage({ role }) {
         <p role="status">Live updates: {connection}. Messages and attachments are kept for 30 days.</p>
         {error && <div className="status-banner error" role="alert">{error}</div>}
         <div className="support-chat-layout">
-          {!isCustomer && <aside aria-label="Customer conversations" className="support-inbox">
+          {!isCustomer && <aside aria-label="Support conversations" className="support-inbox">
             <h2>Conversations</h2>
             {inboxLoading && <p role="status">Loading conversations...</p>}
-            {!inboxLoading && !conversations.length && !error && <p>No customer conversations yet.</p>}
-            {conversations.map((item) => <button key={item.phone} type="button" className={phone === item.phone ? 'selected' : ''} onClick={() => setPhone(item.phone)}>{item.name}<small>{item.phone}</small></button>)}
-            {inboxMore && <button type="button" onClick={loadMoreInbox}>Load more conversations</button>}
+            {!inboxLoading && !conversations.length && !error && <p>No conversations yet.</p>}
+            <div className="support-conversation-list" role="region" aria-label="Conversation list" tabIndex={0}>
+              {conversations.map((item) => <button key={item.phone} type="button" className={phone === item.phone ? 'selected' : ''} onClick={() => setPhone(item.phone)}>{item.name}<small>{item.isAnonymous ? `Anonymous visitor · ${item.isActive ? 'Active' : 'Inactive'}` : item.phone}</small></button>)}
+              {inboxMore && <button type="button" onClick={loadMoreInbox}>Load more conversations</button>}
+            </div>
           </aside>}
           <div className="support-thread">
             {!phone ? <p>Select a conversation to reply. Customers start conversations.</p> : <>
+              {prechatDetails && <section className="support-prechat-details" aria-label="Visitor details">
+                <h2>Visitor details</h2>
+                <dl>
+                  <dt>Facebook Name</dt><dd>{prechatDetails.facebookName}</dd>
+                  <dt>Current Issue</dt><dd>{prechatDetails.currentIssue}</dd>
+                  <dt>Group Name</dt><dd>{prechatDetails.groupName}</dd>
+                </dl>
+              </section>}
               {loading && <p role="status">Loading messages...</p>}
               {!loading && !messages.length && !error && <p>No messages yet. Send a message to start the conversation.</p>}
               {messageMore && messages.length > 0 && <button type="button" onClick={loadOlder}>Load older messages</button>}
               <div className="support-messages" aria-label="Messages">
                 {messages.map((message) => <article key={message.id} className={`support-message ${message.senderRole === role ? 'own' : ''}`}>
-                  <strong>{message.senderName} ({message.senderRole})</strong>
+                  <strong>{message.senderName} ({message.senderRole === 'anonymous' ? 'anonymous visitor' : message.senderRole})</strong>
                   <time>{new Date(message.createdAt).toLocaleString()}</time>
                   {message.body && <p>{message.body}</p>}
                   {message.attachmentName && <button type="button" onClick={() => download(message)}>Download {message.attachmentName}</button>}
                 </article>)}
               </div>
+              {!isCustomer && phone.startsWith('anon:') && conversationActive === false && <p role="status">This visitor is no longer connected. Replies are disabled.</p>}
               <form className="support-compose" onSubmit={send}>
                 <label htmlFor="support-message">Message</label>
-                <textarea id="support-message" value={text} onChange={(event) => setText(event.target.value)} maxLength={4000} rows={3} />
+                <textarea id="support-message" value={text} onChange={(event) => setText(event.target.value)} maxLength={4000} rows={3} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
                 <label htmlFor="support-file">Attachment (JPEG, PNG, GIF, WebP or PDF, up to 50 MB)</label>
-                <input ref={fileInput} id="support-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" onChange={(event) => setFile(event.target.files[0] || null)} />
-                <button type="submit" disabled={sending || (!text.trim() && !file)}>{sending ? 'Sending...' : 'Send'}</button>
+                <input ref={fileInput} id="support-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" onChange={(event) => setFile(event.target.files[0] || null)} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
+                <button type="submit" disabled={sending || (!isCustomer && phone.startsWith('anon:') && conversationActive !== true) || (!text.trim() && !file)}>{sending ? 'Sending...' : 'Send'}</button>
               </form>
             </>}
           </div>

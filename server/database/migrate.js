@@ -292,6 +292,42 @@ const MIGRATIONS = [
       `);
     },
   },
+  {
+    id: '015_anonymous_support_chat',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT column_name FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'support_messages'`,
+      );
+      const columnNames = new Set(columns.map((column) => column.column_name));
+      if (!columnNames.has('anonymous_session_id')) {
+        await conn.query('ALTER TABLE support_messages ADD COLUMN anonymous_session_id CHAR(36) NULL AFTER customer_phone');
+      }
+
+      await conn.query('ALTER TABLE support_messages MODIFY customer_phone VARCHAR(20) NULL');
+      await conn.query("ALTER TABLE support_messages MODIFY sender_role ENUM('customer', 'supervisor', 'basic', 'anonymous') NOT NULL");
+
+      const [indexes] = await conn.query(
+        `SELECT index_name FROM information_schema.statistics
+         WHERE table_schema = DATABASE() AND table_name = 'support_messages' AND index_name = 'idx_support_anonymous_session'`,
+      );
+      if (!indexes.length) {
+        await conn.query('CREATE INDEX idx_support_anonymous_session ON support_messages (anonymous_session_id, id)');
+      }
+    },
+  },
+  {
+    id: '016_support_prechat_details',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT COUNT(*) AS count FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'support_messages' AND column_name = 'prechat_details'`,
+      );
+      if (!columns[0].count) {
+        await conn.query('ALTER TABLE support_messages ADD COLUMN prechat_details JSON NULL');
+      }
+    },
+  },
 ];
 
 async function migrateDatabase() {

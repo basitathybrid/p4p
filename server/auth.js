@@ -11,6 +11,10 @@ function signCustomerToken(phone) {
   return signToken({ phone }, 'customer');
 }
 
+function signAnonymousSupportToken(sessionId) {
+  return jwt.sign({ sessionId, role: 'anonymous' }, JWT_SECRET, { expiresIn: '30d' });
+}
+
 function signSupervisorToken(user) {
   return signToken({
     id: user.id,
@@ -69,6 +73,7 @@ function requireBasicUserAuth(req, res, next) {
 
 module.exports = {
   signCustomerToken,
+  signAnonymousSupportToken,
   signSupervisorToken,
   signBasicUserToken,
   requireCustomerAuth,
