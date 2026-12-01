@@ -1,25 +1,78 @@
 
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../assets/homepage.css'
 
 import dragon from '../assets/play4perks-extracted/dragon-carousel.png'
 import queen from '../assets/play4perks-extracted/egyptian-queen-carousel.png'
 import panda from '../assets/play4perks-extracted/panda-carousel.png'
+import tigerKing from '../assets/slider/tiger-king.jpg'
+import phoenix from '../assets/slider/phoenix.jpg'
+import zeus from '../assets/slider/zeus.jpg'
 import city from '../assets/play4perks-extracted/city-artwork.png'
 import diamond from '../assets/play4perks-extracted/diamond-artwork.png'
 import gift from '../assets/play4perks-extracted/gift-box-artwork.png'
 import AnonymousSupportWidget from '../components/ui/AnonymousSupportWidget'
 
+// Slider pictures, in order. `focus` keeps the character in view when the
+// wide picture is cropped to fit the card.
 const games = [
-  { name: 'Royal Queen', image: queen },
-  { name: 'Golden Dragon', image: dragon },
-  { name: 'Lucky Panda', image: panda },
+  { name: 'Royal Queen', image: queen, focus: 'center' },
+  { name: 'Golden Dragon', image: dragon, focus: 'center' },
+  { name: 'Lucky Panda', image: panda, focus: 'center' },
+  { name: 'Tiger King', image: tigerKing, focus: '45% 40%' },
+  { name: 'Phoenix', image: phoenix, focus: '50% 40%' },
+  { name: 'Zeus', image: zeus, focus: '35% 40%' },
 ]
 
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false)
-  const [activeGame, setActiveGame] = useState(1)
+  // Start on a random picture so each visit to the homepage looks different.
+  const [activeGame, setActiveGame] = useState(() => Math.floor(Math.random() * games.length))
+  const stageRef = useRef(null)
+  const frameRef = useRef(null)
+
+  // Scale the whole frame down so the complete design always fits the
+  // visible window (desktop, small/minimized windows, tablets and phones).
+  useLayoutEffect(() => {
+    const stage = stageRef.current
+    const frame = frameRef.current
+    if (!stage || !frame) return undefined
+
+    const fit = () => {
+      const page = stage.parentElement
+      const styles = getComputedStyle(page)
+      const verticalPadding = parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom)
+      const availableHeight = document.documentElement.clientHeight - verticalPadding
+      const availableWidth = page.clientWidth - parseFloat(styles.paddingLeft) - parseFloat(styles.paddingRight)
+
+      // Measure the design's natural size (ignoring the min-height fill).
+      frame.style.minHeight = '0px'
+      const natural = frame.offsetHeight
+      const naturalWidth = frame.offsetWidth
+
+      // The landscape layout has a fixed design width, so it can be wider
+      // than the screen and must shrink to fit sideways as well.
+      const scale = Math.min(1, availableHeight / natural, availableWidth / naturalWidth)
+
+      // Fill the free height when there is room; otherwise keep the natural
+      // height so the scaled frame never runs under the chat button.
+      frame.style.minHeight = scale < 1 ? '0px' : `${availableHeight}px`
+      stage.style.setProperty('--p4p-scale', String(scale))
+      stage.style.height = scale < 1 ? `${natural * scale}px` : ''
+    }
+
+    fit()
+    const observer = new ResizeObserver(fit)
+    observer.observe(frame)
+    window.addEventListener('resize', fit)
+    window.addEventListener('orientationchange', fit)
+    return () => {
+      observer.disconnect()
+      window.removeEventListener('resize', fit)
+      window.removeEventListener('orientationchange', fit)
+    }
+  }, [])
 
   const previousGame = () => {
     setActiveGame((current) => (current - 1 + games.length) % games.length)
@@ -38,7 +91,8 @@ export default function Home() {
 
   return (
     <main className="p4p-home">
-      <div className="p4p-frame">
+      <div className="p4p-stage" ref={stageRef}>
+      <div className="p4p-frame" ref={frameRef}>
 
         <header className="p4p-header">
           <button
@@ -101,54 +155,130 @@ export default function Home() {
               className="p4p-side-art p4p-left-art"
               src={games[(activeGame + games.length - 1) % games.length].image}
               alt={games[(activeGame + games.length - 1) % games.length].name}
+              style={{ objectPosition: games[(activeGame + games.length - 1) % games.length].focus }}
             />
 
             <img
               className="p4p-main-game"
               src={games[activeGame].image}
               alt={games[activeGame].name}
+              style={{ objectPosition: games[activeGame].focus }}
             />
 
             <img
               className="p4p-side-art p4p-right-art"
               src={games[(activeGame + 1) % games.length].image}
               alt={games[(activeGame + 1) % games.length].name}
+              style={{ objectPosition: games[(activeGame + 1) % games.length].focus }}
             />
 
-            <svg className="p4p-controller" viewBox="0 0 360 210" aria-hidden="true" focusable="false">
+            <svg className="p4p-controller" viewBox="0 16 360 194" aria-hidden="true" focusable="false">
               <defs>
-                <linearGradient id="controller-shell" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#6b18d4" />
-                  <stop offset="0.52" stopColor="#210054" />
-                  <stop offset="1" stopColor="#8300b8" />
+                <linearGradient id="ctl-body" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="#3a0d78" />
+                  <stop offset="0.45" stopColor="#1c0544" />
+                  <stop offset="1" stopColor="#0b0120" />
                 </linearGradient>
-                <linearGradient id="controller-controls" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0" stopColor="#ff8cff" />
-                  <stop offset="1" stopColor="#d000ff" />
+                <linearGradient id="ctl-rim" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="#ff7bff" />
+                  <stop offset="0.5" stopColor="#b14dff" />
+                  <stop offset="1" stopColor="#ff4fd8" />
+                </linearGradient>
+                <linearGradient id="ctl-shine" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="#ffffff" stopOpacity=".38" />
+                  <stop offset="1" stopColor="#ffffff" stopOpacity="0" />
+                </linearGradient>
+                <linearGradient id="ctl-bumper" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="#d65cff" />
+                  <stop offset="1" stopColor="#5a12a8" />
+                </linearGradient>
+                <linearGradient id="ctl-dpad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0" stopColor="#4a1a8c" />
+                  <stop offset="1" stopColor="#1a0638" />
+                </linearGradient>
+                <radialGradient id="ctl-stick" cx="0.4" cy="0.35" r="0.75">
+                  <stop offset="0" stopColor="#5b2aa6" />
+                  <stop offset="0.6" stopColor="#24084d" />
+                  <stop offset="1" stopColor="#0d0222" />
+                </radialGradient>
+                <linearGradient id="ctl-pad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0" stopColor="#2b0a5e" />
+                  <stop offset="1" stopColor="#12032c" />
+                </linearGradient>
+                <linearGradient id="ctl-lightbar" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0" stopColor="#00e5ff" />
+                  <stop offset="0.5" stopColor="#c86bff" />
+                  <stop offset="1" stopColor="#ff4fd8" />
                 </linearGradient>
               </defs>
+
+              {/* Shoulder bumpers */}
+              <path d="M58 52c8-16 30-26 62-26h22c6 0 9 6 6 11l-4 7H74c-7 0-12 3-16 8Z" fill="url(#ctl-bumper)" stroke="#ff9bff" strokeWidth="2" />
+              <path d="M302 52c-8-16-30-26-62-26h-22c-6 0-9 6-6 11l4 7h70c7 0 12 3 16 8Z" fill="url(#ctl-bumper)" stroke="#ff9bff" strokeWidth="2" />
+
+              {/* Body with grips */}
               <path
-                d="M77 31h206c22 0 38 14 44 36l19 66c7 24-13 43-34 32l-44-24c-12-7-23-10-37-10H129c-14 0-25 3-37 10l-44 24c-21 11-41-8-34-32l19-66c6-22 22-36 44-36Z"
-                fill="url(#controller-shell)"
-                stroke="#ff67ff"
-                strokeWidth="7"
+                d="M96 42c28-5 56-6 84-6s56 1 84 6c34 6 56 22 68 52 12 30 20 66 12 88-6 16-26 22-42 10-16-12-30-36-46-44-10-5-20-6-30-6h-92c-10 0-20 1-30 6-16 8-30 32-46 44-16 12-36 6-42-10-8-22 0-58 12-88 12-30 34-46 68-52Z"
+                fill="url(#ctl-body)"
+                stroke="url(#ctl-rim)"
+                strokeWidth="5"
                 strokeLinejoin="round"
               />
-              <path d="M76 42h208" fill="none" stroke="#ffb5ff" strokeOpacity=".78" strokeWidth="3" />
-              <path d="M87 73v42m-21-21h42" fill="none" stroke="url(#controller-controls)" strokeWidth="13" strokeLinecap="round" />
-              <circle cx="145" cy="111" r="18" fill="#13002f" stroke="#e04aff" strokeWidth="5" />
-              <circle cx="145" cy="111" r="8" fill="#7722c9" />
-              <circle cx="215" cy="111" r="18" fill="#13002f" stroke="#e04aff" strokeWidth="5" />
-              <circle cx="215" cy="111" r="8" fill="#7722c9" />
-              <circle cx="267" cy="76" r="10" fill="url(#controller-controls)" />
-              <circle cx="289" cy="96" r="10" fill="url(#controller-controls)" />
-              <circle cx="245" cy="96" r="10" fill="url(#controller-controls)" />
-              <circle cx="267" cy="116" r="10" fill="url(#controller-controls)" />
-              <circle cx="267" cy="76" r="3" fill="#fff" />
-              <circle cx="289" cy="96" r="3" fill="#fff" />
-              <circle cx="245" cy="96" r="3" fill="#fff" />
-              <circle cx="267" cy="116" r="3" fill="#fff" />
-              <path d="M174 73h12m-6-6v12m12-6h12" stroke="#f7caff" strokeWidth="3" strokeLinecap="round" />
+              {/* Gloss highlight */}
+              <path d="M100 50c26-4 53-5 80-5s54 1 80 5c22 3 38 10 48 22-40-8-84-10-128-10s-88 2-128 10c10-12 26-19 48-22Z" fill="url(#ctl-shine)" />
+
+              {/* Touchpad with light bar */}
+              <rect x="146" y="52" width="68" height="40" rx="10" fill="url(#ctl-pad)" stroke="#9b4dff" strokeWidth="2" />
+              <rect x="154" y="56" width="52" height="4" rx="2" fill="url(#ctl-lightbar)" />
+              <path d="M150 78h60" stroke="#ffffff" strokeOpacity=".08" strokeWidth="10" strokeLinecap="round" />
+
+              {/* Menu buttons and home button */}
+              <rect x="126" y="66" width="12" height="6" rx="3" fill="#2a0a58" stroke="#d58bff" strokeWidth="1.5" />
+              <rect x="222" y="66" width="12" height="6" rx="3" fill="#2a0a58" stroke="#d58bff" strokeWidth="1.5" />
+              <circle cx="180" cy="106" r="8" fill="#14042e" stroke="url(#ctl-rim)" strokeWidth="2.5" />
+              <circle cx="180" cy="106" r="3" fill="#ff8cff" />
+
+              {/* D-pad */}
+              <circle cx="92" cy="86" r="27" fill="#0d0222" stroke="#6b2bc0" strokeWidth="1.5" />
+              <path
+                d="M86 64h12a3 3 0 0 1 3 3v13h13a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3h-13v13a3 3 0 0 1-3 3H86a3 3 0 0 1-3-3V98H70a3 3 0 0 1-3-3V83a3 3 0 0 1 3-3h13V67a3 3 0 0 1 3-3Z"
+                transform="translate(0 -3)"
+                fill="url(#ctl-dpad)"
+                stroke="#e07bff"
+                strokeWidth="1.8"
+                strokeLinejoin="round"
+              />
+              <g fill="#f3c8ff" opacity=".85">
+                <path d="M92 66l-4 5h8Z" />
+                <path d="M92 104l-4-5h8Z" />
+                <path d="M73 86l5-4v8Z" />
+                <path d="M111 86l-5-4v8Z" />
+              </g>
+
+              {/* Face buttons */}
+              <circle cx="268" cy="86" r="27" fill="#0d0222" stroke="#6b2bc0" strokeWidth="1.5" />
+              <g strokeWidth="2">
+                <circle cx="268" cy="68" r="8.5" fill="#00b8d9" stroke="#8ff4ff" />
+                <circle cx="286" cy="86" r="8.5" fill="#e0249a" stroke="#ff9fdc" />
+                <circle cx="268" cy="104" r="8.5" fill="#55c21b" stroke="#c4ff8f" />
+                <circle cx="250" cy="86" r="8.5" fill="#e59a00" stroke="#ffdc8a" />
+              </g>
+              <g fill="#ffffff" opacity=".55">
+                <ellipse cx="266" cy="65" rx="3.5" ry="2" />
+                <ellipse cx="284" cy="83" rx="3.5" ry="2" />
+                <ellipse cx="266" cy="101" rx="3.5" ry="2" />
+                <ellipse cx="248" cy="83" rx="3.5" ry="2" />
+              </g>
+
+              {/* Thumbsticks */}
+              <g>
+                <circle cx="136" cy="120" r="20" fill="#0a011c" stroke="#8a3cff" strokeWidth="2" />
+                <circle cx="136" cy="120" r="14" fill="url(#ctl-stick)" stroke="#e07bff" strokeWidth="2" />
+                <circle cx="136" cy="120" r="8" fill="none" stroke="#ffffff" strokeOpacity=".18" strokeWidth="2" />
+                <circle cx="224" cy="120" r="20" fill="#0a011c" stroke="#8a3cff" strokeWidth="2" />
+                <circle cx="224" cy="120" r="14" fill="url(#ctl-stick)" stroke="#e07bff" strokeWidth="2" />
+                <circle cx="224" cy="120" r="8" fill="none" stroke="#ffffff" strokeOpacity=".18" strokeWidth="2" />
+              </g>
             </svg>
 
             <button
@@ -197,6 +327,7 @@ export default function Home() {
           <span className="p4p-gift-arrow">›</span>
         </Link>
 
+      </div>
       </div>
       <AnonymousSupportWidget />
     </main>

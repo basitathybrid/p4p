@@ -794,3 +794,228 @@
     font-size: 11px;
   }
 }
+
+/* FIT-TO-SCREEN: the frame is scaled (see Home.jsx) so the full design is
+   always visible, whatever the window or device size. */
+.p4p-home {
+  height: 100svh;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.p4p-stage {
+  --p4p-scale: 1;
+  width: 100%;
+  max-width: 768px;
+  margin: 0 auto;
+}
+
+.p4p-frame {
+  transform: scale(var(--p4p-scale));
+  transform-origin: top center;
+}
+
+.p4p-stage {
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+}
+
+.p4p-stage > .p4p-frame {
+  flex: none;
+}
+
+/* Keep the floating chat button from covering the page on narrower screens:
+   leave a strip free at the bottom for it. */
+@media (max-width: 960px) {
+  .p4p-home {
+    padding-bottom: 84px;
+  }
+}
+
+@media (max-width: 480px) {
+  .p4p-home {
+    padding-bottom: 74px;
+  }
+}
+
+/* PHONES: a slightly more compact header so less shrinking is needed. */
+@media (max-width: 600px) {
+  .p4p-header {
+    min-height: 124px;
+  }
+
+  .p4p-brand img {
+    max-height: 116px;
+  }
+
+  .p4p-menu {
+    top: 96px;
+  }
+}
+
+/* SHORT PHONES (iPhone SE, small Androids): tighter spacing so the design
+   needs less shrinking. */
+@media (max-width: 600px) and (max-height: 720px) {
+  .p4p-header {
+    min-height: 100px;
+  }
+
+  .p4p-brand img {
+    max-height: 94px;
+  }
+
+  .p4p-menu {
+    top: 80px;
+  }
+
+  .p4p-actions {
+    margin-bottom: 4px;
+  }
+
+  .p4p-showcase {
+    height: 255px;
+  }
+
+  .p4p-feature-card {
+    min-height: 74px;
+  }
+
+  .p4p-features {
+    margin-bottom: 10px;
+  }
+
+  .p4p-gift-banner {
+    min-height: 92px;
+  }
+}
+
+/* LANDSCAPE PHONES AND SHORT, WIDE WINDOWS: two columns (slider on the
+   left, everything else on the right) so the design stays large. */
+@media (orientation: landscape) and (max-height: 560px) {
+  .p4p-home {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 8px 84px 8px 8px;
+  }
+
+  .p4p-stage {
+    max-width: none;
+  }
+
+  .p4p-frame {
+    width: 820px;
+    max-width: none;
+    padding: 14px 22px;
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'showcase header'
+      'showcase actions'
+      'showcase brand'
+      'showcase features'
+      'showcase banner';
+    align-content: center;
+    column-gap: 20px;
+    border-radius: 36px;
+  }
+
+  .p4p-header {
+    grid-area: header;
+    min-height: 92px;
+  }
+
+  .p4p-brand img {
+    width: 220px;
+    max-width: 80%;
+    max-height: 88px;
+  }
+
+  .p4p-menu-button {
+    left: 0;
+    width: 44px;
+    height: 44px;
+  }
+
+  .p4p-menu {
+    top: 70px;
+  }
+
+  .p4p-actions {
+    grid-area: actions;
+    width: 100%;
+    gap: 12px;
+    margin: 0 0 8px;
+  }
+
+  .p4p-actions a {
+    padding: 9px 6px;
+    font-size: 17px;
+  }
+
+  .p4p-showcase {
+    grid-area: showcase;
+    align-self: center;
+    height: 400px;
+    margin: 0;
+  }
+
+  .p4p-brand-message {
+    grid-area: brand;
+    margin: 0 0 6px;
+  }
+
+  .p4p-wordmark {
+    font-size: 40px;
+  }
+
+  .p4p-brand-message p {
+    margin-top: 4px;
+    font-size: 14px;
+  }
+
+  .p4p-features {
+    grid-area: features;
+    gap: 8px;
+    margin: 0 0 10px;
+  }
+
+  .p4p-feature-card {
+    min-height: 76px;
+    gap: 6px;
+  }
+
+  .p4p-feature-card span {
+    font-size: 26px;
+  }
+
+  .p4p-feature-card strong {
+    font-size: 12px;
+  }
+
+  .p4p-gift-banner {
+    grid-area: banner;
+    min-height: 92px;
+    padding: 8px 12px;
+    gap: 10px;
+    border-radius: 24px;
+  }
+
+  .p4p-gift-banner img {
+    width: 22%;
+  }
+
+  .p4p-gift-banner h2 {
+    margin-bottom: 4px;
+    font-size: 19px;
+  }
+
+  .p4p-gift-banner p {
+    font-size: 11px;
+  }
+
+  .p4p-gift-arrow {
+    font-size: 32px;
+  }
+}
