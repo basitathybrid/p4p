@@ -55,17 +55,20 @@ export function SupervisorTransactionsPage() {
         {error && <div className="status-banner error" role="alert">{error}</div>}
         <div className="table-scroll supervisor-audit-scroll">
           <table className="data-table">
-            <thead><tr><th>Player / Account</th><th>Transaction ID</th><th>Type</th><th>Amount</th><th>Status</th><th>Date / Time</th></tr></thead>
+            <thead><tr><th>Player / Account</th><th>Transaction ID</th><th>Type</th><th>Amount (USD)</th><th>Amount (SATS)</th><th>Status</th><th>Transaction System</th><th>GR Name</th><th>Date / Time</th></tr></thead>
             <tbody>
-              {loading && <tr><td colSpan="6">Loading transactions...</td></tr>}
-              {!loading && !error && transactions.length === 0 && <tr><td colSpan="6">No transactions have been recorded.</td></tr>}
+              {loading && <tr><td colSpan="9">Loading transactions...</td></tr>}
+              {!loading && !error && transactions.length === 0 && <tr><td colSpan="9">No transactions have been recorded.</td></tr>}
               {!loading && !error && transactions.map((transaction) => (
                 <tr key={transaction.transactionId}>
                   <td>{transaction.playerName || 'Unknown player'}<br /><small>{transaction.phone}</small></td>
                   <td>{transaction.transactionId}</td>
                   <td>{transaction.type}</td>
                   <td>{Number(transaction.amount).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</td>
+                  <td>{transaction.amountSats == null ? '—' : String(transaction.amountSats).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}</td>
                   <td>{transaction.status}</td>
+                  <td>{transaction.transactionSystem || '—'}</td>
+                  <td>{transaction.grName || '—'}</td>
                   <td>{transaction.transactionDate ? new Date(transaction.transactionDate).toLocaleString() : '—'}</td>
                 </tr>
               ))}

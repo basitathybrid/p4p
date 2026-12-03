@@ -14,7 +14,8 @@ test('supervisor records endpoints enforce access and return paginated transacti
     if (sql.includes('COUNT(*) AS total FROM transactions')) return [[{ total: 101 }]];
     if (sql.includes('FROM transactions t')) return [[{
       transactionId: 'TX-1', phone: '19195550147', playerName: 'Player One',
-      type: 'buy', amount: '25.00', status: 'completed', transactionDate: '2026-11-23 12:00:00',
+      type: 'buy', amount: '25.00', amountSats: '2500000', status: 'completed',
+      transactionSystem: 'P3M', grName: 'Golden Dragon', transactionDate: '2026-11-23 12:00:00',
     }]];
     if (sql.includes('FROM tier_thresholds')) return [[
       { name: 'Bronze', minimum: '0.00' },
@@ -43,7 +44,8 @@ test('supervisor records endpoints enforce access and return paginated transacti
     assert.deepEqual(body.pagination, { page: 3, pageSize: 50, pageCount: 3, total: 101 });
     assert.deepEqual(body.transactions[0], {
       transactionId: 'TX-1', phone: '19195550147', playerName: 'Player One',
-      type: 'buy', amount: '25.00', status: 'completed', transactionDate: '2026-11-23 12:00:00',
+      type: 'buy', amount: '25.00', amountSats: '2500000', status: 'completed',
+      transactionSystem: 'P3M', grName: 'Golden Dragon', transactionDate: '2026-11-23 12:00:00',
     });
     assert.deepEqual(queries[1].params, [50, 100]);
     assert.match(queries[1].sql, /ORDER BY t\.transaction_datetime DESC, t\.transaction_id DESC/);

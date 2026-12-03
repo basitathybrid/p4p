@@ -328,6 +328,27 @@ const MIGRATIONS = [
       }
     },
   },
+  {
+    id: '017_transaction_csv_details',
+    async up(conn) {
+      const columnsToAdd = [
+        ['transaction_amount_sats', 'DECIMAL(20, 0) NULL'],
+        ['transaction_system', 'VARCHAR(255) NULL'],
+        ['gr_name', 'VARCHAR(255) NULL'],
+      ];
+
+      for (const [columnName, definition] of columnsToAdd) {
+        const [columns] = await conn.query(
+          `SELECT COUNT(*) AS count FROM information_schema.columns
+           WHERE table_schema = DATABASE() AND table_name = 'transactions' AND column_name = ?`,
+          [columnName],
+        );
+        if (!columns[0].count) {
+          await conn.query(`ALTER TABLE transactions ADD COLUMN ${columnName} ${definition}`);
+        }
+      }
+    },
+  },
 ];
 
 async function migrateDatabase() {

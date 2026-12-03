@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
+import { SUPPORT_REFRESH_INTERVAL_MS } from '../../supportChat'
 import { AppLayout } from '../layout/AppLayout'
 import './SupportChat.css'
 
@@ -31,6 +32,7 @@ export function SupportChatPage({ role }) {
 
   const request = useCallback(async (url, options = {}) => {
     const response = await fetch(url, {
+      cache: 'no-store',
       ...options,
       headers: { ...options.headers, Authorization: `Bearer ${token}` },
     })
@@ -83,14 +85,13 @@ export function SupportChatPage({ role }) {
   }, [base, request])
 
   useEffect(() => {
-    const timer = setInterval(() => setRevision((value) => value + 1), 60000)
+    const timer = setInterval(() => setRevision((value) => value + 1), SUPPORT_REFRESH_INTERVAL_MS)
     return () => clearInterval(timer)
   }, [])
 
   useEffect(() => {
     if (isCustomer) return undefined
     const controller = new AbortController()
-    setInboxLoading(true)
     request(`${base}/conversations`, { signal: controller.signal })
       .then((response) => response.json())
       .then((data) => { setConversations(data.conversations); setInboxMore(data.hasMore); setError('') })
@@ -105,13 +106,12 @@ export function SupportChatPage({ role }) {
     setMessageMore(false)
     setConversationActive(null)
     setPrechatDetails(null)
-    if (!phone) setLoading(false)
+    setLoading(Boolean(phone))
   }, [phone])
 
   useEffect(() => {
     if (!phone) return undefined
     const controller = new AbortController()
-    setLoading(true)
     async function refresh() {
       const previous = messagesRef.current
       const lastId = previous.length ? previous[previous.length - 1].id : null

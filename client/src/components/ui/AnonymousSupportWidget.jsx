@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { Icon } from './Icon'
 import { clearAnonymousSupportSession, SESSION_DETAILS_KEY, SESSION_ID_KEY, SESSION_TOKEN_KEY } from '../../anonymousSupportSession'
+import { SUPPORT_REFRESH_INTERVAL_MS } from '../../supportChat'
 import './AnonymousSupportWidget.css'
 
 const EMPTY_DETAILS = { facebookName: '', currentIssue: '', groupName: '' }
@@ -54,6 +55,7 @@ export default function AnonymousSupportWidget() {
 
   const request = useCallback(async (url, options = {}) => {
     const response = await fetch(url, {
+      cache: 'no-store',
       ...options,
       headers: { ...options.headers, Authorization: `Bearer ${session.token}` },
     })
@@ -205,6 +207,12 @@ export default function AnonymousSupportWidget() {
     connect()
     return () => { controller.abort(); clearTimeout(reconnectTimer) }
   }, [base, createSession, request, session.id, session.token])
+
+  useEffect(() => {
+    if (!open || !conversationUrl) return undefined
+    const timer = setInterval(() => setRevision((value) => value + 1), SUPPORT_REFRESH_INTERVAL_MS)
+    return () => clearInterval(timer)
+  }, [conversationUrl, open])
 
   useEffect(() => {
     if (!open || !conversationUrl) return undefined

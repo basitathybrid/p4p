@@ -116,22 +116,25 @@ export function CustomerUsageProfile({ phone, role }) {
       <div className="table-scroll internal-history-scroll">
         <table className="data-table internal-history-table">
           <thead>
-            <tr><th>Date / Time</th><th>Type</th><th>Amount</th><th>Status</th><th>Transaction ID</th></tr>
+            <tr><th>Date / Time</th><th>Type</th><th>Amount (USD)</th><th>Amount (SATS)</th><th>Status</th><th>Transaction System</th><th>GR Name</th><th>Transaction ID</th></tr>
           </thead>
           <tbody>
             {!loading && !error && (profile?.transactions || []).length === 0 && (
-              <tr><td colSpan="5">No imported transactions.</td></tr>
+              <tr><td colSpan="8">No imported transactions.</td></tr>
             )}
             {(profile?.transactions || []).map((transaction) => (
               <tr key={transaction.transactionId}>
                 <td>{formatDate(transaction.transactionDate)}</td>
                 <td>{statusLabel(transaction.type)}</td>
                 <td>{formatCurrency(transaction.amount)}</td>
+                <td>{transaction.amountSats == null ? '—' : String(transaction.amountSats).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}</td>
                 <td>{statusLabel(transaction.status)}</td>
+                <td>{transaction.transactionSystem || '—'}</td>
+                <td>{transaction.grName || '—'}</td>
                 <td>{transaction.transactionId}</td>
               </tr>
             ))}
-            {loading && <tr><td colSpan="5">Loading transactions...</td></tr>}
+            {loading && <tr><td colSpan="8">Loading transactions...</td></tr>}
           </tbody>
         </table>
       </div>

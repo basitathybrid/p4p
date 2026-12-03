@@ -1,0 +1,1 @@
+export const SUPPORT_REFRESH_INTERVAL_MS = 10000

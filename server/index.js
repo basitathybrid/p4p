@@ -1041,7 +1041,8 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
       [req.customerPhone]
     );
     const [transactionRows] = await db.query(
-      `SELECT transaction_datetime, transaction_type, transaction_amount, transaction_status, transaction_id
+      `SELECT transaction_datetime, transaction_type, transaction_amount, transaction_amount_sats,
+              transaction_status, transaction_system, gr_name, transaction_id
        FROM transactions WHERE phone = ? ORDER BY transaction_datetime DESC LIMIT 10`,
       [req.customerPhone]
     );
@@ -1242,7 +1243,9 @@ app.get('/api/supervisor/transactions', requireSupervisorAuth, async (req, res) 
     const [transactions] = await db.query(
       `SELECT t.transaction_id AS transactionId, t.phone, a.name AS playerName,
               t.transaction_type AS type, t.transaction_amount AS amount,
-              t.transaction_status AS status, t.transaction_datetime AS transactionDate
+              t.transaction_amount_sats AS amountSats, t.transaction_status AS status,
+              t.transaction_system AS transactionSystem, t.gr_name AS grName,
+              t.transaction_datetime AS transactionDate
        FROM transactions t LEFT JOIN applications a ON a.phone = t.phone
        ORDER BY t.transaction_datetime DESC, t.transaction_id DESC
        LIMIT ? OFFSET ?`,
@@ -1360,7 +1363,8 @@ app.get('/api/internal/customers/:phone/profile', requireAuth(), async (req, res
     const offset = (page - 1) * pageSize;
     const [transactions] = await db.query(
       `SELECT transaction_id AS transactionId, transaction_datetime AS transactionDate,
-              transaction_type AS type, transaction_amount AS amount, transaction_status AS status
+              transaction_type AS type, transaction_amount AS amount, transaction_amount_sats AS amountSats,
+              transaction_status AS status, transaction_system AS transactionSystem, gr_name AS grName
        FROM transactions WHERE phone = ?
        ORDER BY transaction_datetime DESC, transaction_id DESC
        LIMIT ? OFFSET ?`,

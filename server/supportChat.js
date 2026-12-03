@@ -13,6 +13,11 @@ const staffRoles = new Set(['supervisor', 'basic']);
 const anonymousSessions = new Map();
 const RECONNECT_GRACE_MS = 10000;
 
+router.use((req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
+
 function isAnonymousSessionActive(sessionId) {
   const session = anonymousSessions.get(sessionId);
   return Boolean(session && session.connections > 0);

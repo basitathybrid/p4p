@@ -50,6 +50,10 @@ test('support chat isolates customers, prevents staff initiation and streams upd
       })).status, 404);
     }
     assert.equal((await fetch(`${base}/conversations/customer-two/messages`, { headers: headers(customer) })).status, 200);
+    const uncachedHistory = await fetch(`${base}/conversations/customer-two/messages`, { headers: headers(customer) });
+    assert.equal(uncachedHistory.headers.get('cache-control'), 'private, no-store');
+    const uncachedInbox = await fetch(`${base}/conversations`, { headers: headers(basic) });
+    assert.equal(uncachedInbox.headers.get('cache-control'), 'private, no-store');
     const historyQuery = calls.find((call) => call.sql.includes('sender_role AS senderRole'));
     assert.equal(historyQuery.params[0], 'customer-one');
     assert.match(historyQuery.sql, /INTERVAL 30 DAY/);
@@ -207,6 +211,7 @@ test('anonymous support sessions can message staff and are available in the shar
       body: JSON.stringify({ message: 'We can help' }),
     });
     assert.equal(replyResponse.status, 201);
+    assert.match(Buffer.from((await reader.read()).value).toString(), /event: change/);
     const historyResponse = await fetch(`${thread}/messages`, { headers: headers(session.token) });
     const history = await historyResponse.json();
     assert.equal(history.messages[2].senderRole, 'supervisor');
