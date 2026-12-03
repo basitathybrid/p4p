@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
-import { SUPPORT_REFRESH_INTERVAL_MS } from '../../supportChat'
+import { getSupportAttachmentError, getSupportSenderName, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
 import { AppLayout } from '../layout/AppLayout'
 import './SupportChat.css'
-
-const MAX_FILE_SIZE = 50 * 1024 * 1024
 
 export function SupportChatPage({ role }) {
   const isCustomer = role === 'customer'
@@ -12,6 +10,7 @@ export function SupportChatPage({ role }) {
   const [conversations, setConversations] = useState([])
   const [inboxMore, setInboxMore] = useState(false)
   const [messages, setMessages] = useState([])
+  const [loadedPhone, setLoadedPhone] = useState('')
   const [messageMore, setMessageMore] = useState(false)
   const [loading, setLoading] = useState(true)
   const [inboxLoading, setInboxLoading] = useState(!isCustomer)
@@ -19,6 +18,7 @@ export function SupportChatPage({ role }) {
   const [connection, setConnection] = useState('Connecting')
   const [text, setText] = useState('')
   const [file, setFile] = useState(null)
+  const fileError = getSupportAttachmentError(file)
   const [sending, setSending] = useState(false)
   const [revision, setRevision] = useState(0)
   const [conversationActive, setConversationActive] = useState(null)
@@ -103,6 +103,7 @@ export function SupportChatPage({ role }) {
   useEffect(() => {
     messagesRef.current = []
     setMessages([])
+    setLoadedPhone('')
     setMessageMore(false)
     setConversationActive(null)
     setPrechatDetails(null)
@@ -134,6 +135,7 @@ export function SupportChatPage({ role }) {
       const result = [...combined.values()].sort((a, b) => a.id - b.id)
       messagesRef.current = result
       setMessages(result)
+      setLoadedPhone(phone)
       if (!previous.length) setMessageMore(hasMore)
     }
     refresh()
@@ -157,6 +159,36 @@ export function SupportChatPage({ role }) {
     return () => clearTimeout(timer)
   }, [messages])
 
+  useEffect(() => {
+    if (!phone || loadedPhone !== phone || !messages.length) return undefined
+    const controller = new AbortController()
+    const throughId = messages[messages.length - 1].id
+    const markRead = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        const response = await request(`${conversationUrl}/read`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ throughId }),
+          signal: controller.signal,
+        })
+        const data = await response.json()
+        if (!controller.signal.aborted) {
+          window.dispatchEvent(new Event(SUPPORT_UNREAD_CHANGED))
+          if (data.markedRead) setRevision((value) => value + 1)
+        }
+      } catch (err) {
+        if (!controller.signal.aborted) setError(err.message)
+      }
+    }
+    markRead()
+    document.addEventListener('visibilitychange', markRead)
+    return () => {
+      controller.abort()
+      document.removeEventListener('visibilitychange', markRead)
+    }
+  }, [conversationUrl, loadedPhone, messages, phone, request])
+
   async function loadMoreInbox() {
     try {
       const data = await (await request(`${base}/conversations?before=${conversations[conversations.length - 1].lastMessageId}`)).json()
@@ -178,8 +210,7 @@ export function SupportChatPage({ role }) {
 
   async function send(event) {
     event.preventDefault()
-    if (sending || (!text.trim() && !file)) return
-    if (file && file.size > MAX_FILE_SIZE) { setError('Attachments must be 50 MB or smaller.'); return }
+    if (sending || fileError || (!text.trim() && !file)) return
     setSending(true)
     setError('')
     try {
@@ -227,7 +258,7 @@ export function SupportChatPage({ role }) {
             {inboxLoading && <p role="status">Loading conversations...</p>}
             {!inboxLoading && !conversations.length && !error && <p>No conversations yet.</p>}
             <div className="support-conversation-list" role="region" aria-label="Conversation list" tabIndex={0}>
-              {conversations.map((item) => <button key={item.phone} type="button" className={phone === item.phone ? 'selected' : ''} onClick={() => setPhone(item.phone)}>{item.name}<small>{item.isAnonymous ? `Anonymous visitor · ${item.isActive ? 'Active' : 'Inactive'}` : item.phone}</small></button>)}
+              {conversations.map((item) => <button key={item.phone} type="button" className={phone === item.phone ? 'selected' : ''} onClick={() => setPhone(item.phone)}>{item.name}{Number(item.unreadCount) > 0 && <span className="support-inbox-unread" aria-label={`${item.unreadCount} unread messages`}>{Number(item.unreadCount) > 99 ? '99+' : item.unreadCount}</span>}<small>{item.isAnonymous ? `Anonymous visitor · ${item.isActive ? 'Active' : 'Inactive'}` : item.phone}</small></button>)}
               {inboxMore && <button type="button" onClick={loadMoreInbox}>Load more conversations</button>}
             </div>
           </aside>}
@@ -246,7 +277,7 @@ export function SupportChatPage({ role }) {
               {messageMore && messages.length > 0 && <button type="button" onClick={loadOlder}>Load older messages</button>}
               <div className="support-messages" aria-label="Messages">
                 {messages.map((message) => <article key={message.id} className={`support-message ${message.senderRole === role ? 'own' : ''}`}>
-                  <strong>{message.senderName} ({message.senderRole === 'anonymous' ? 'anonymous visitor' : message.senderRole})</strong>
+                  <strong>{getSupportSenderName(message, prechatDetails)} ({message.senderRole === 'anonymous' ? 'anonymous visitor' : message.senderRole})</strong>
                   <time>{new Date(message.createdAt).toLocaleString()}</time>
                   {message.body && <p>{message.body}</p>}
                   {message.attachmentName && <button type="button" onClick={() => download(message)}>Download {message.attachmentName}</button>}
@@ -256,9 +287,11 @@ export function SupportChatPage({ role }) {
               <form className="support-compose" onSubmit={send}>
                 <label htmlFor="support-message">Message</label>
                 <textarea id="support-message" value={text} onChange={(event) => setText(event.target.value)} maxLength={4000} rows={3} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
-                <label htmlFor="support-file">Attachment (JPEG, PNG, GIF, WebP or PDF, up to 50 MB)</label>
-                <input ref={fileInput} id="support-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" onChange={(event) => setFile(event.target.files[0] || null)} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
-                <button type="submit" disabled={sending || (!isCustomer && phone.startsWith('anon:') && conversationActive !== true) || (!text.trim() && !file)}>{sending ? 'Sending...' : 'Send'}</button>
+                <label htmlFor="support-file">Attachment (JPEG, PNG, GIF, WebP or PDF, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</label>
+                <input ref={fileInput} id="support-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" onChange={(event) => setFile(event.target.files[0] || null)} aria-invalid={Boolean(fileError)} aria-describedby={fileError ? 'support-file-error' : undefined} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
+                {fileError && <div id="support-file-error" className="status-banner error" role="alert">{fileError}</div>}
+                {file && <button type="button" disabled={sending} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = '' }}>Remove attachment</button>}
+                <button type="submit" disabled={sending || Boolean(fileError) || (!isCustomer && phone.startsWith('anon:') && conversationActive !== true) || (!text.trim() && !file)}>{sending ? 'Sending...' : 'Send'}</button>
               </form>
             </>}
           </div>

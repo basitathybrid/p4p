@@ -5,6 +5,7 @@ import roles from '../../data/roles'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import { AccountSettings } from '../pages/AccountSettings'
+import { SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import moreThanJustPlay from '../../assets/more-than-just-play.png'
 
@@ -58,6 +59,8 @@ export function AppLayout({ route, children }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [notificationsLoading, setNotificationsLoading] = useState(false)
   const [notificationError, setNotificationError] = useState('')
+  const [unreadChatCount, setUnreadChatCount] = useState(0)
+  const [unreadChatError, setUnreadChatError] = useState('')
   const menuRef = useRef(null)
   const notificationRef = useRef(null)
 
@@ -92,6 +95,40 @@ export function AppLayout({ route, children }) {
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
+
+  useEffect(() => {
+    const token = localStorage.getItem(`p4p_${route}_token`)
+    if (!token) return undefined
+
+    const controller = new AbortController()
+    let requestId = 0
+    async function loadUnread() {
+      const currentRequest = ++requestId
+      try {
+        const response = await fetch(`${config.REST_API.Support.Base}/unread`, {
+          headers: { Authorization: `Bearer ${token}` },
+          cache: 'no-store',
+          signal: controller.signal,
+        })
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.message || 'Unable to load unread chat count.')
+        if (!controller.signal.aborted && currentRequest === requestId) {
+          setUnreadChatCount(data.unreadCount)
+          setUnreadChatError('')
+        }
+      } catch (error) {
+        if (!controller.signal.aborted && currentRequest === requestId) setUnreadChatError(error.message)
+      }
+    }
+    loadUnread()
+    const interval = window.setInterval(loadUnread, SUPPORT_REFRESH_INTERVAL_MS)
+    window.addEventListener(SUPPORT_UNREAD_CHANGED, loadUnread)
+    return () => {
+      controller.abort()
+      window.clearInterval(interval)
+      window.removeEventListener(SUPPORT_UNREAD_CHANGED, loadUnread)
+    }
+  }, [route, location.pathname])
 
   useEffect(() => {
     const token = getAuthToken()
@@ -351,6 +388,7 @@ export function AppLayout({ route, children }) {
             onClick={() => setMobileNavOpen((open) => !open)}
           >
             <Icon name={mobileNavOpen ? 'x' : 'menu'} />
+            {unreadChatCount > 0 && <span className="mobile-chat-unread-badge" aria-label={`${unreadChatCount} unread chat messages`}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>}
           </button>
         </div>
 
@@ -385,9 +423,13 @@ export function AppLayout({ route, children }) {
               >
                 <span className="nav-icon"><Icon name={item.icon} /></span>
                 <span className="nav-label">{item.label}</span>
+                {(item.label === 'Support Chat' || item.label === 'Chat With Us') && unreadChatCount > 0 && (
+                  <span className="chat-unread-badge" aria-label={`${unreadChatCount} unread chat messages`}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>
+                )}
               </NavLink>
             )
           })}
+          {unreadChatError && <p className="chat-unread-error" role="status">{unreadChatError}</p>}
         </nav>
 
         {route === 'supervisor' ? (

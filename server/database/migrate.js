@@ -349,6 +349,19 @@ const MIGRATIONS = [
       }
     },
   },
+  {
+    id: '018_support_unread_messages',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT COUNT(*) AS count FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'support_messages' AND column_name = 'read_at'`,
+      );
+      if (!columns[0].count) {
+        await conn.query('ALTER TABLE support_messages ADD COLUMN read_at DATETIME NULL DEFAULT CURRENT_TIMESTAMP');
+      }
+      await conn.query('ALTER TABLE support_messages MODIFY read_at DATETIME NULL DEFAULT NULL');
+    },
+  },
 ];
 
 async function migrateDatabase() {

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { Icon } from './Icon'
 import { clearAnonymousSupportSession, SESSION_DETAILS_KEY, SESSION_ID_KEY, SESSION_TOKEN_KEY } from '../../anonymousSupportSession'
-import { SUPPORT_REFRESH_INTERVAL_MS } from '../../supportChat'
+import { getSupportAttachmentError, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS } from '../../supportChat'
 import './AnonymousSupportWidget.css'
 
 const EMPTY_DETAILS = { facebookName: '', currentIssue: '', groupName: '' }
@@ -35,14 +35,20 @@ export default function AnonymousSupportWidget() {
   const [open, setOpen] = useState(false)
   const [session, setSession] = useState(readSession)
   const [messages, setMessages] = useState([])
+  const [loadedConversation, setLoadedConversation] = useState('')
   const [text, setText] = useState('')
+  const [file, setFile] = useState(null)
+  const fileError = getSupportAttachmentError(file)
   const [error, setError] = useState('')
   const [connection, setConnection] = useState('Connecting')
   const [sending, setSending] = useState(false)
   const [starting, setStarting] = useState(false)
   const [details, setDetails] = useState(readDetails)
   const [revision, setRevision] = useState(0)
+  const [unreadCount, setUnreadCount] = useState(0)
+  const [unreadError, setUnreadError] = useState('')
   const messagesEnd = useRef(null)
+  const fileInput = useRef(null)
   const startController = useRef(null)
   const recoveryAttempted = useRef(false)
   const savedDetailsRecoveryAttempted = useRef(false)
@@ -93,6 +99,7 @@ export default function AnonymousSupportWidget() {
       sessionStorage.setItem(SESSION_DETAILS_KEY, JSON.stringify(trimmed))
       setDetails(trimmed)
       setMessages([])
+      setUnreadCount(0)
       setConnection('Connecting')
       setSession({ token: data.token, id: data.sessionId })
     } catch (sessionError) {
@@ -209,10 +216,25 @@ export default function AnonymousSupportWidget() {
   }, [base, createSession, request, session.id, session.token])
 
   useEffect(() => {
-    if (!open || !conversationUrl) return undefined
+    if (!conversationUrl) return undefined
     const timer = setInterval(() => setRevision((value) => value + 1), SUPPORT_REFRESH_INTERVAL_MS)
     return () => clearInterval(timer)
-  }, [conversationUrl, open])
+  }, [conversationUrl])
+
+  useEffect(() => {
+    if (!session.token || !conversationUrl) return undefined
+    const controller = new AbortController()
+    request(`${base}/unread`, { signal: controller.signal })
+      .then((response) => response.json())
+      .then((data) => {
+        if (!controller.signal.aborted) {
+          setUnreadCount(data.unreadCount)
+          setUnreadError('')
+        }
+      })
+      .catch((countError) => { if (!controller.signal.aborted) setUnreadError(countError.message) })
+    return () => controller.abort()
+  }, [base, conversationUrl, request, revision, session.token])
 
   useEffect(() => {
     if (!open || !conversationUrl) return undefined
@@ -222,6 +244,7 @@ export default function AnonymousSupportWidget() {
       .then((data) => {
         if (!controller.signal.aborted) {
           setMessages(data.messages)
+          setLoadedConversation(conversationUrl)
           setError('')
         }
       })
@@ -235,24 +258,87 @@ export default function AnonymousSupportWidget() {
     messagesEnd.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
+  useEffect(() => {
+    if (!open || !conversationUrl || loadedConversation !== conversationUrl || !messages.length) return undefined
+    const controller = new AbortController()
+    const throughId = messages[messages.length - 1].id
+    const markRead = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        const response = await request(`${conversationUrl}/read`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ throughId }),
+          signal: controller.signal,
+        })
+        const data = await response.json()
+        if (data.markedRead && !controller.signal.aborted) {
+          const countResponse = await request(`${base}/unread`, { signal: controller.signal })
+          const countData = await countResponse.json()
+          if (!controller.signal.aborted) {
+            setUnreadCount(countData.unreadCount)
+            setUnreadError('')
+          }
+        }
+      } catch (readError) {
+        if (!controller.signal.aborted) setError(readError.message)
+      }
+    }
+    markRead()
+    document.addEventListener('visibilitychange', markRead)
+    return () => {
+      controller.abort()
+      document.removeEventListener('visibilitychange', markRead)
+    }
+  }, [base, conversationUrl, loadedConversation, messages, open, request])
+
   async function send(event) {
     event.preventDefault()
     const message = text.trim()
-    if (!message || sending || !conversationUrl) return
+    if ((!message && !file) || sending || !conversationUrl || fileError) return
     setSending(true)
     setError('')
     try {
-      await request(`${conversationUrl}/messages`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message }),
-      })
-      setText('')
+      if (message) {
+        await request(`${conversationUrl}/messages`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ message }),
+        })
+        setText('')
+      }
+      if (file) {
+        await request(`${conversationUrl}/attachments`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': file.type || 'application/octet-stream',
+            'X-File-Name': encodeURIComponent(file.name),
+          },
+          body: file,
+        })
+        setFile(null)
+        if (fileInput.current) fileInput.current.value = ''
+      }
       setRevision((value) => value + 1)
     } catch (sendError) {
       setError(sendError.message)
     } finally {
       setSending(false)
+    }
+  }
+
+  async function download(message) {
+    try {
+      const response = await request(`${conversationUrl}/attachments/${message.id}`)
+      const url = URL.createObjectURL(await response.blob())
+      const link = document.createElement('a')
+      link.href = url
+      link.download = message.attachmentName
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(url), 1000)
+      setError('')
+    } catch (downloadError) {
+      setError(downloadError.message)
     }
   }
 
@@ -267,6 +353,7 @@ export default function AnonymousSupportWidget() {
             </div>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close chat">×</button>
           </header>
+          {unreadError && <p className="anonymous-support-error" role="status">{unreadError}</p>}
           {session.token ? <>
           <div className="anonymous-support-messages" aria-live="polite">
             {messages.length === 0 && !error && (
@@ -279,6 +366,7 @@ export default function AnonymousSupportWidget() {
               >
                 <strong>{message.senderRole === 'anonymous' ? 'You' : message.senderName}</strong>
                 {message.body && <p>{message.body}</p>}
+                {message.attachmentName && <button type="button" onClick={() => download(message)}>Download {message.attachmentName}</button>}
                 <time>{new Date(message.createdAt).toLocaleString()}</time>
               </article>
             ))}
@@ -286,27 +374,44 @@ export default function AnonymousSupportWidget() {
           </div>
           {error && <p className="anonymous-support-error" role="alert">{error}</p>}
           <form className="anonymous-support-compose" onSubmit={send}>
-            <label className="visually-hidden" htmlFor="anonymous-support-message">Message</label>
-            <textarea
-              id="anonymous-support-message"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder="Type your message..."
-              maxLength={4000}
-              rows={2}
-              disabled={connection !== 'Connected'}
-            />
-            <button type="submit" disabled={connection !== 'Connected' || sending || !text.trim()}>
-              {sending ? 'Sending...' : 'Send'}
-            </button>
+            <div className="anonymous-support-compose-message">
+              <label className="visually-hidden" htmlFor="anonymous-support-message">Message</label>
+              <textarea
+                id="anonymous-support-message"
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                placeholder="Type your message..."
+                maxLength={4000}
+                rows={2}
+                disabled={connection !== 'Connected'}
+              />
+              <button type="submit" disabled={connection !== 'Connected' || sending || Boolean(fileError) || (!text.trim() && !file)}>
+                {sending ? 'Sending...' : 'Send'}
+              </button>
+            </div>
+            <div className="anonymous-support-compose-attachment">
+              <label className="visually-hidden" htmlFor="anonymous-support-file">Attachment (JPEG, PNG, GIF, WebP or PDF, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</label>
+              <input
+                ref={fileInput}
+                id="anonymous-support-file"
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
+                onChange={(event) => setFile(event.target.files[0] || null)}
+                aria-invalid={Boolean(fileError)}
+                aria-describedby={fileError ? 'anonymous-support-file-error' : undefined}
+                disabled={connection !== 'Connected' || sending}
+              />
+              {file && <button className="anonymous-support-remove-file" type="button" disabled={sending} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = '' }}>Remove</button>}
+            </div>
+            {fileError && <p id="anonymous-support-file-error" className="anonymous-support-error" role="alert">{fileError}</p>}
           </form>
           </> : <>
             <form className="anonymous-support-prechat" onSubmit={startChat}>
-              <label htmlFor="support-facebook-name">Facebook Name</label>
+              <label htmlFor="support-facebook-name">Facebook Name <span aria-hidden="true">*</span></label>
               <input id="support-facebook-name" value={details.facebookName} onChange={(event) => setDetails({ ...details, facebookName: event.target.value })} maxLength={255} required />
-              <label htmlFor="support-current-issue">Current Issue</label>
+              <label htmlFor="support-current-issue">Current Issue <span aria-hidden="true">*</span></label>
               <textarea id="support-current-issue" value={details.currentIssue} onChange={(event) => setDetails({ ...details, currentIssue: event.target.value })} maxLength={4000} rows={3} required />
-              <label htmlFor="support-group-name">Group Name</label>
+              <label htmlFor="support-group-name">Group Name <span aria-hidden="true">*</span></label>
               <input id="support-group-name" value={details.groupName} onChange={(event) => setDetails({ ...details, groupName: event.target.value })} maxLength={255} required />
               {error && <p className="anonymous-support-error" role="alert">{error}</p>}
               <button type="submit" disabled={starting}>{starting ? 'Starting...' : 'Start the chat'}</button>
@@ -318,10 +423,11 @@ export default function AnonymousSupportWidget() {
         type="button"
         className="anonymous-support-launcher"
         onClick={() => setOpen((value) => !value)}
-        aria-label={open ? 'Close support chat' : 'Chat with us'}
+        aria-label={`${open ? 'Close support chat' : 'Chat with us'}${unreadCount > 0 ? `, ${unreadCount} unread messages` : ''}${unreadError ? ', unread count unavailable' : ''}`}
         aria-expanded={open}
       >
         {open ? <span aria-hidden="true">×</span> : <Icon name="message" />}
+        {unreadCount > 0 && <span className="anonymous-support-unread" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span>}
       </button>
     </div>
   )
