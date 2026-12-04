@@ -249,9 +249,12 @@ export default function AnonymousSupportWidget() {
   }
 
   return (
-    <div className="anonymous-support">
+    <div className={`anonymous-support${open ? ' is-open' : ''}`}>
       {open && (
-        <section className="anonymous-support-panel" aria-label="Chat with support">
+        <section
+          className={`anonymous-support-panel ${session.token ? 'is-chat' : 'is-prechat'}`}
+          aria-label="Chat with support"
+        >
           <header className="anonymous-support-header">
             <div>
               <strong>Chat With Us</strong>
