@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { Icon } from './Icon'
+import { SupportFieldIcon } from './SupportFieldIcon'
 import { clearAnonymousSupportSession, SESSION_DETAILS_KEY, SESSION_ID_KEY, SESSION_TOKEN_KEY } from '../../anonymousSupportSession'
 import { getSupportAttachmentError, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS } from '../../supportChat'
 import './AnonymousSupportWidget.css'
@@ -343,13 +344,17 @@ export default function AnonymousSupportWidget() {
   }
 
   return (
-    <div className="anonymous-support">
+    <div className={`anonymous-support${open ? ' is-open' : ''}`}>
       {open && (
-        <section className="anonymous-support-panel" aria-label="Chat with support">
+        <section
+          className={`anonymous-support-panel ${session.token ? 'is-chat' : 'is-prechat'}`}
+          aria-label="Chat with support"
+        >
           <header className="anonymous-support-header">
             <div>
+              <img className="anonymous-support-logo" src="/images/p4p-logo.png" alt="" />
               <strong>Chat With Us</strong>
-              <span>{session.token ? `Live updates: ${connection}` : 'Tell us how we can help'}</span>
+              <span>{session.token ? `Live updates: ${connection}` : 'Please fill in the fields to get connected'}</span>
             </div>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close chat">×</button>
           </header>
@@ -407,12 +412,27 @@ export default function AnonymousSupportWidget() {
           </form>
           </> : <>
             <form className="anonymous-support-prechat" onSubmit={startChat}>
-              <label htmlFor="support-facebook-name">Facebook Name <span aria-hidden="true">*</span></label>
-              <input id="support-facebook-name" value={details.facebookName} onChange={(event) => setDetails({ ...details, facebookName: event.target.value })} maxLength={255} required />
-              <label htmlFor="support-current-issue">Current Issue <span aria-hidden="true">*</span></label>
-              <textarea id="support-current-issue" value={details.currentIssue} onChange={(event) => setDetails({ ...details, currentIssue: event.target.value })} maxLength={4000} rows={3} required />
-              <label htmlFor="support-group-name">Group Name <span aria-hidden="true">*</span></label>
-              <input id="support-group-name" value={details.groupName} onChange={(event) => setDetails({ ...details, groupName: event.target.value })} maxLength={255} required />
+              <div className="anonymous-support-field">
+                <span className="anonymous-support-field-icon" aria-hidden="true"><SupportFieldIcon name="facebook" /></span>
+                <div className="anonymous-support-field-body">
+                  <label htmlFor="support-facebook-name">Facebook Name <span aria-hidden="true">*</span></label>
+                  <input id="support-facebook-name" value={details.facebookName} onChange={(event) => setDetails({ ...details, facebookName: event.target.value })} maxLength={255} placeholder="Enter your Facebook name..." required />
+                </div>
+              </div>
+              <div className="anonymous-support-field">
+                <span className="anonymous-support-field-icon" aria-hidden="true"><SupportFieldIcon name="issue" /></span>
+                <div className="anonymous-support-field-body">
+                  <label htmlFor="support-current-issue">Current Issue <span aria-hidden="true">*</span></label>
+                  <textarea id="support-current-issue" value={details.currentIssue} onChange={(event) => setDetails({ ...details, currentIssue: event.target.value })} maxLength={4000} rows={3} placeholder="Describe your issue in detail..." required />
+                </div>
+              </div>
+              <div className="anonymous-support-field">
+                <span className="anonymous-support-field-icon" aria-hidden="true"><SupportFieldIcon name="group" /></span>
+                <div className="anonymous-support-field-body">
+                  <label htmlFor="support-group-name">Group Name <span aria-hidden="true">*</span></label>
+                  <input id="support-group-name" value={details.groupName} onChange={(event) => setDetails({ ...details, groupName: event.target.value })} maxLength={255} placeholder="Enter your group name..." required />
+                </div>
+              </div>
               {error && <p className="anonymous-support-error" role="alert">{error}</p>}
               <button type="submit" disabled={starting}>{starting ? 'Starting...' : 'Start the chat'}</button>
             </form>

@@ -130,3 +130,240 @@
   .support-chat-layout:has(.support-inbox) .support-prechat-details,
   .support-chat-layout:has(.support-inbox) .support-compose { flex-shrink: 0; }
 }
+
+/* ---------- Neon theme (matches the customer chat widget) ---------- */
+
+.app-shell .support-chat {
+  border: 1.5px solid #c45cff;
+  border-radius: 20px;
+  background:
+    radial-gradient(70% 40% at 100% 0%, #6d16b540 0%, transparent 60%),
+    radial-gradient(60% 40% at 0% 100%, #a600ff26 0%, transparent 65%),
+    #0d0517;
+  box-shadow: 0 10px 40px #000a, 0 0 22px #b02cff66, inset 0 0 24px #8a2be21a;
+}
+
+/* Live-updates line with a glowing divider underneath. */
+.support-chat > p {
+  position: relative;
+  padding-bottom: 14px;
+  color: #e6ccff;
+}
+
+.support-chat > p::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #d77bff 20%, #fff2ff 50%, #d77bff 80%, transparent);
+  box-shadow: 0 0 10px #c34dff, 0 0 18px #a600ff;
+}
+
+.support-inbox { border-right-color: #c45cff55; }
+
+.support-inbox h2,
+.support-prechat-details h2 {
+  color: #fff;
+  font-size: .95rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  text-shadow: 0 0 8px #c45cff80;
+}
+
+/* Conversation list items as neon cards. */
+.support-inbox button {
+  position: relative;
+  margin-bottom: 10px;
+  padding: 11px 12px 11px 16px;
+  border: 1.5px solid #a84dff99;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #1c0a30, #12071f);
+  box-shadow: inset 0 0 12px #8a2be226;
+  transition: border-color .15s, box-shadow .15s, background .15s;
+}
+
+.support-inbox button:hover:not(:disabled) {
+  background: linear-gradient(180deg, #2a0f48, #170a28);
+  border-color: #c45cff;
+  box-shadow: 0 0 10px #b02cff59, inset 0 0 12px #8a2be233;
+}
+
+.support-inbox button.selected {
+  border-color: #e49bff;
+  background: linear-gradient(180deg, #3b1563, #1e0b33);
+  box-shadow: 0 0 14px #c94dff99, inset 0 0 14px #8a2be240;
+}
+
+/* Gold accent bar on the selected conversation. */
+.support-inbox button.selected::before {
+  content: '';
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 6px;
+  width: 3px;
+  border-radius: 3px;
+  background: #f6b73c;
+  box-shadow: 0 0 8px #f6b73caa;
+}
+
+.support-inbox small { color: #cdb7e6; }
+
+.support-inbox-unread { box-shadow: 0 0 8px #d72e55aa; }
+
+/* Visitor details: one neon card per field, with a gold icon tab. */
+.support-prechat-details {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.support-prechat-details dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.support-detail-card {
+  position: relative;
+  min-width: 0;
+  padding: 10px 12px 12px 66px;
+  border: 1.5px solid #c45cff;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #1c0a30, #12071f);
+  box-shadow: 0 0 10px #b02cff59, inset 0 0 14px #8a2be22e;
+}
+
+.support-detail-icon {
+  position: absolute;
+  top: -1.5px;
+  left: -1.5px;
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 42px;
+  border-right: 2px solid #f6b73c;
+  border-bottom: 2px solid #f6b73c;
+  border-radius: 16px 0 20px 0;
+  background: linear-gradient(135deg, #3b1563, #1e0b33);
+  box-shadow: 2px 2px 8px #f6b73c40;
+  color: #ffb72b;
+}
+
+.support-detail-icon svg {
+  width: 23px;
+  height: 23px;
+  filter: drop-shadow(0 0 4px #ffb72b66);
+}
+
+.support-prechat-details dt {
+  min-height: 22px;
+  display: flex;
+  align-items: center;
+  margin-bottom: 6px;
+  color: #fff;
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.support-prechat-details dd { color: #f0e4ff; }
+
+/* Message bubbles. */
+.support-messages { padding: 4px 2px; scrollbar-width: thin; scrollbar-color: #8052a5 transparent; }
+
+.support-message {
+  max-width: 82%;
+  align-self: flex-start;
+  border: 1.5px solid #a84dff80;
+  border-radius: 14px 14px 14px 4px;
+  background: linear-gradient(180deg, #24103d, #1a0b2d);
+  box-shadow: inset 0 0 10px #7d2cd026;
+}
+
+.support-message.own {
+  align-self: flex-end;
+  border-color: #d77bff;
+  border-radius: 14px 14px 4px 14px;
+  background: linear-gradient(135deg, #5b2490, #3a1563);
+  box-shadow: 0 0 12px #b02cff59;
+}
+
+.support-message strong { color: #fff; font-size: .85rem; }
+.support-message time { color: #cdb7e6; }
+
+.support-message button {
+  margin-top: 4px;
+  border-color: #f6b73c99;
+  background: #2a1145;
+}
+
+/* Reply box as a neon card. */
+.support-compose {
+  /* minmax(0, 1fr) keeps the textarea and buttons inside the card on narrow screens. */
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 14px;
+  border: 1.5px solid #c45cff;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #1c0a30, #12071f);
+  box-shadow: 0 0 10px #b02cff59, inset 0 0 14px #8a2be22e;
+}
+
+.support-compose label {
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
+.support-compose textarea {
+  box-sizing: border-box;
+  border: 1.5px solid #a84dff;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #170a28, #2a0f48);
+  box-shadow: inset 0 0 10px #7d2cd040;
+}
+
+.support-compose textarea:focus {
+  border-color: #e49bff;
+  box-shadow: 0 0 12px #c94dff80, inset 0 0 10px #7d2cd040;
+  outline: none;
+}
+
+.support-compose textarea:disabled { opacity: .55; }
+
+.support-compose input::file-selector-button {
+  border-color: #a84dff;
+  border-radius: 10px;
+  background: #2a1145;
+}
+
+.support-compose button[type='submit'] {
+  min-height: 44px;
+  padding: 0 26px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(100deg, #8f43ff, #c936e6);
+  box-shadow: 0 0 16px #b436e680;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+}
+
+.support-compose button[type='submit']:hover:not(:disabled) {
+  background: linear-gradient(100deg, #9d55ff, #d548f0);
+  box-shadow: 0 0 24px #c936e6b3;
+}
+
+@media (max-width: 700px) {
+  .support-inbox { border-bottom-color: #c45cff55; }
+  .support-prechat-details dl { grid-template-columns: minmax(0, 1fr); }
+  .support-message { max-width: 92%; }
+  .support-compose button[type='submit'] { justify-self: stretch; }
+}
