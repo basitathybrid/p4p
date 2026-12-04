@@ -8,11 +8,11 @@ Set `PROFILE_IMAGE_STORAGE_DIR` in the server environment to a **persistent** wr
 
 Set these variables in `server/.env` to store pictures in S3 instead of the local filesystem (see `.env.example`):
 
-| Variable | Description |
-| --- | --- |
-| `AWS_S3_BUCKET` | S3 bucket name. When set, S3 storage is enabled; leave empty for local disk. |
-| `AWS_REGION` | Bucket region (default `us-east-1`). |
-| `AWS_S3_PREFIX` | Key prefix inside the bucket (default `profile-pictures`). |
+| Variable                                      | Description                                                                    |
+| --------------------------------------------- | ------------------------------------------------------------------------------ |
+| `AWS_S3_BUCKET`                               | S3 bucket name. When set, S3 storage is enabled; leave empty for local disk.   |
+| `AWS_REGION`                                  | Bucket region (default `us-east-1`).                                           |
+| `AWS_S3_PREFIX`                               | Key prefix inside the bucket (default `profile-pictures`).                     |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | IAM credentials. Omit on EC2/ECS/Lambda to use the instance/task role instead. |
 
 The IAM identity needs `s3:PutObject`, `s3:GetObject`, and `s3:DeleteObject` on `arn:aws:s3:::<bucket>/<prefix>/*`. Keep the bucket **private** — pictures are served through the authenticated API endpoints, not directly from S3. Existing locally stored pictures are not migrated automatically; re-upload or copy them to the bucket under the prefix.
@@ -37,7 +37,7 @@ Tier changes and daily mission progress create notifications from their source t
 
 ## In-app support chat
 
-This chat is separate from the LiveChat widget. Approved customers can start a conversation from **Chat With Us**, and anonymous visitors can use the floating chat button on the home page. Anonymous chats are identified by an unguessable, tab-scoped session. The session ends when the visitor navigates away from the home route or closes the tab; closing the chat panel alone does not end it. Supervisors and basic users can read past conversations, but cannot reply to an anonymous visitor who is no longer connected. Disconnects immediately disable replies; a connection restored within 10 seconds resumes the session, otherwise it ends. A server restart also ends anonymous sessions. Customer and anonymous access is limited to their own thread. History and inbox results are loaded in pages of 50. Any participant can send and download JPEG, PNG, GIF, WebP or PDF attachments up to 10 MiB in their conversation. Messages contain text of up to 4,000 characters. Attachments are stored in the database and served only through authenticated downloads. A text message and an attachment sent together are saved as two messages.
+This chat is separate from the LiveChat widget. Approved customers can start a conversation from **Chat With Us**, and anonymous visitors can use the floating chat button on the home page. Anonymous chats are identified by an unguessable, tab-scoped session. The session ends when the visitor navigates away from the home route or closes the tab; closing the chat panel alone does not end it. Supervisors and basic users can read past conversations, but cannot reply to an anonymous visitor who is no longer connected. Disconnects immediately disable replies; a connection restored within 10 seconds resumes the session, otherwise it ends. A server restart also ends anonymous sessions. Customer and anonymous access is limited to their own thread. History and inbox results are loaded in pages of 50. Any participant can send and download JPEG, PNG, GIF, WebP, PDF, MP4, QuickTime/MOV, 3GP, 3G2 or WebM attachments up to 100 MiB in their conversation. Messages contain text of up to 4,000 characters. Attachments are stored in the database and served only through authenticated downloads. A text message and an attachment sent together are saved as two messages.
 
 Before starting an anonymous chat, visitors must provide their Facebook name, current issue, and group name. The issue starts the conversation, and the details are visible to staff with the thread. The staff inbox displays the Facebook name with an anonymous visitor label, falling back to "Anonymous visitor" if the details are unavailable. The details are stored with that first message and expire after 30 days, even if later messages remain.
 
@@ -47,7 +47,7 @@ While the visitor remains on Home, an expired or invalid anonymous session autom
 
 Server startup applies the `014_support_chat`, `015_anonymous_support_chat` and `016_support_prechat_details` migrations. Messages and attachment bytes become inaccessible 30 days after their individual send time. An hourly server job also deletes expired rows in batches, starting on server startup; failures are logged and retried on the next run. Physical deletion can therefore lag expiration, especially while the server is down. Existing database backup retention remains unchanged.
 
-The realtime stream uses bearer-authenticated HTTP and reconnects with a history refresh after interruption. Open chat views also refresh every 10 seconds to recover from delayed or missed events. Chat requests bypass the browser cache and responses prohibit caching. The stream uses in-process fan-out and requires one server instance per environment. Configure any reverse proxy to support long-lived streaming responses without buffering and permit uploads of at least 10 MiB. Set MySQL `max_allowed_packet` to at least 16 MiB on the database server, including replicas; ensure sufficient database space and server memory for concurrent 10 MiB uploads and downloads. Review database capacity, backup size, proxy timeouts and access controls before deployment. For example, check the database setting with `SELECT @@max_allowed_packet`; a lower setting can cause attachment uploads to fail.
+The realtime stream uses bearer-authenticated HTTP and reconnects with a history refresh after interruption. Open chat views also refresh every 10 seconds to recover from delayed or missed events. Chat requests bypass the browser cache and responses prohibit caching. The stream uses in-process fan-out and requires one server instance per environment. Configure any reverse proxy to support long-lived streaming responses without buffering and permit uploads of at least 100 MiB. Set MySQL `max_allowed_packet` to at least 110 MiB on the database server, including replicas; ensure sufficient database space and server memory for concurrent 100 MiB uploads and downloads. Review database capacity, backup size, proxy timeouts and access controls before deployment. For example, check the database setting with `SELECT @@max_allowed_packet`; a lower setting can cause attachment uploads to fail.
 
 ## Supervisor notifications
 

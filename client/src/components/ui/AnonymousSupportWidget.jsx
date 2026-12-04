@@ -395,12 +395,12 @@ export default function AnonymousSupportWidget() {
               </button>
             </div>
             <div className="anonymous-support-compose-attachment">
-              <label className="visually-hidden" htmlFor="anonymous-support-file">Attachment (JPEG, PNG, GIF, WebP or PDF, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</label>
+              <label className="visually-hidden" htmlFor="anonymous-support-file">Attachment (images, PDF, MP4, MOV, 3GP or WebM, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</label>
               <input
                 ref={fileInput}
                 id="anonymous-support-file"
                 type="file"
-                accept="image/jpeg,image/png,image/gif,image/webp,application/pdf"
+                accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v"
                 onChange={(event) => setFile(event.target.files[0] || null)}
                 aria-invalid={Boolean(fileError)}
                 aria-describedby={fileError ? 'anonymous-support-file-error' : undefined}

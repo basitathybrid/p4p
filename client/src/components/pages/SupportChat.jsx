@@ -297,8 +297,8 @@ export function SupportChatPage({ role }) {
               <form className="support-compose" onSubmit={send}>
                 <label htmlFor="support-message">Message</label>
                 <textarea id="support-message" value={text} onChange={(event) => setText(event.target.value)} maxLength={4000} rows={3} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
-                <label htmlFor="support-file">Attachment (JPEG, PNG, GIF, WebP or PDF, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</label>
-                <input ref={fileInput} id="support-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf" onChange={(event) => setFile(event.target.files[0] || null)} aria-invalid={Boolean(fileError)} aria-describedby={fileError ? 'support-file-error' : undefined} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
+                <label htmlFor="support-file">Attachment (images, PDF, MP4, MOV, 3GP or WebM, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</label>
+                <input ref={fileInput} id="support-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v" onChange={(event) => setFile(event.target.files[0] || null)} aria-invalid={Boolean(fileError)} aria-describedby={fileError ? 'support-file-error' : undefined} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
                 {fileError && <div id="support-file-error" className="status-banner error" role="alert">{fileError}</div>}
                 {file && <button type="button" disabled={sending} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = '' }}>Remove attachment</button>}
                 <button type="submit" disabled={sending || Boolean(fileError) || (!isCustomer && phone.startsWith('anon:') && conversationActive !== true) || (!text.trim() && !file)}>{sending ? 'Sending...' : 'Send'}</button>

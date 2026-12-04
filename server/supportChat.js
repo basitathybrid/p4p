@@ -7,7 +7,7 @@ const { requireAuth, signAnonymousSupportToken } = require('./auth');
 const router = express.Router();
 const events = new EventEmitter();
 events.setMaxListeners(0);
-const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
 const retentionFilter = 'created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)';
 const staffRoles = new Set(['supervisor', 'basic']);
 const anonymousSessions = new Map();
@@ -69,15 +69,27 @@ async function getPrechatDetails(sessionId) {
 
 function validateFile(type, data) {
   if (!Buffer.isBuffer(data) || !data.length) return 'Choose a file to upload.';
-  if (data.length > MAX_ATTACHMENT_BYTES) return 'Attachments must be 10 MiB or smaller.';
+  if (data.length > MAX_ATTACHMENT_BYTES) return 'Attachments must be 100 MiB or smaller.';
+  const isIsoBmff = data.length >= 12 && data.toString('ascii', 4, 8) === 'ftyp';
+  const brand = isIsoBmff ? data.toString('ascii', 8, 12) : '';
+  const is3gp = /^3gp\d$/.test(brand);
+  const is3g2 = /^3g2[a-z0-9]$/.test(brand);
+  const isQuickTime = brand === 'qt  ';
+  const isWebm = data.length >= 4 && data.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
   const valid = {
     'image/jpeg': () => data.length >= 3 && data[0] === 255 && data[1] === 216 && data[2] === 255,
     'image/png': () => data.length >= 8 && data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
     'image/gif': () => data.length >= 6 && ['GIF87a', 'GIF89a'].includes(data.toString('ascii', 0, 6)),
     'image/webp': () => data.length >= 12 && data.toString('ascii', 0, 4) === 'RIFF' && data.toString('ascii', 8, 12) === 'WEBP',
     'application/pdf': () => data.subarray(0, 5).toString('ascii') === '%PDF-',
+    'video/mp4': () => isIsoBmff && !is3gp && !is3g2 && !isQuickTime,
+    'video/quicktime': () => isIsoBmff && (isQuickTime || !is3gp && !is3g2),
+    'video/3gpp': () => isIsoBmff && is3gp,
+    'video/3gpp2': () => isIsoBmff && is3g2,
+    'video/webm': () => isWebm,
+    'video/x-m4v': () => isIsoBmff && (brand.startsWith('M4V') || brand === 'mp42'),
   };
-  if (!valid[type]) return 'Only JPEG, PNG, GIF, WebP and PDF files are supported.';
+  if (!valid[type]) return 'Only JPEG, PNG, GIF, WebP, PDF, MP4, MOV, 3GP, 3G2 and WebM files are supported.';
   if (!valid[type]()) return 'The file does not match its declared type.';
   return null;
 }
@@ -411,7 +423,7 @@ router.get('/conversations/:phone/attachments/:id', authorizeConversation, async
 
 router.use((error, req, res, next) => {
   if (error.type === 'entity.too.large') {
-    return res.status(413).json({ success: false, message: 'Attachments must be 10 MiB or smaller.' });
+    return res.status(413).json({ success: false, message: 'Attachments must be 100 MiB or smaller.' });
   }
   return next(error);
 });

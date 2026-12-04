@@ -1,6 +1,6 @@
 export const SUPPORT_REFRESH_INTERVAL_MS = 10000
-export const SUPPORT_MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
-export const SUPPORT_MAX_ATTACHMENT_LABEL = '10 MiB'
+export const SUPPORT_MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024
+export const SUPPORT_MAX_ATTACHMENT_LABEL = '100 MiB'
 export const SUPPORT_UNREAD_CHANGED = 'p4p-support-unread-changed'
 
 export function getSupportAttachmentError(file) {

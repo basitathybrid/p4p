@@ -455,10 +455,16 @@ test('disconnected anonymous sessions are inactive and may reconnect only during
 test('support attachment limits and signatures are enforced', () => {
   assert.equal(validateFile('application/pdf', Buffer.from('%PDF-1.7')), null);
   assert.equal(validateFile('image/png', Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), null);
+  assert.equal(validateFile('video/mp4', Buffer.from('0000ftypisom')), null);
+  assert.equal(validateFile('video/quicktime', Buffer.from('0000ftypqt  ')), null);
+  assert.equal(validateFile('video/3gpp', Buffer.from('0000ftyp3gp4')), null);
+  assert.equal(validateFile('video/3gpp2', Buffer.from('0000ftyp3g2a')), null);
+  assert.equal(validateFile('video/webm', Buffer.from([0x1a, 0x45, 0xdf, 0xa3])), null);
   assert.match(validateFile('image/png', Buffer.from('fake')), /does not match/);
+  assert.match(validateFile('video/mp4', Buffer.from('not a video')), /does not match/);
   assert.match(validateFile('text/html', Buffer.from('hello')), /Only/);
-  assert.match(validateFile('application/pdf', Buffer.alloc(10 * 1024 * 1024 + 1)), /10 MiB/);
-  assert.equal(validateFile('application/pdf', Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(10 * 1024 * 1024 - 5)])), null);
+  assert.match(validateFile('application/pdf', Buffer.alloc(100 * 1024 * 1024 + 1)), /100 MiB/);
+  assert.equal(validateFile('application/pdf', Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(100 * 1024 * 1024 - 5)])), null);
 });
 
 test('retention deletes expired text and attachment rows in batches and propagates errors', async () => {

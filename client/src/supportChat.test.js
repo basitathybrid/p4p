@@ -5,7 +5,7 @@ import { getSupportAttachmentError, getSupportSenderName, SUPPORT_MAX_ATTACHMENT
 test('support attachments show a validation message only above the size limit', () => {
   assert.equal(getSupportAttachmentError(null), '')
   assert.equal(getSupportAttachmentError({ size: SUPPORT_MAX_ATTACHMENT_BYTES }), '')
-  assert.match(getSupportAttachmentError({ size: SUPPORT_MAX_ATTACHMENT_BYTES + 1 }), /10 MiB/)
+  assert.match(getSupportAttachmentError({ size: SUPPORT_MAX_ATTACHMENT_BYTES + 1 }), /100 MiB/)
 })
 
 test('anonymous support messages use the visitor name when available', () => {
