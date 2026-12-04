@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '../ui/Icon'
 import roles from '../../data/roles'
@@ -6,6 +7,7 @@ import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import { AccountSettings } from '../pages/AccountSettings'
 import { SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
+import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import moreThanJustPlay from '../../assets/more-than-just-play.png'
 
@@ -17,8 +19,8 @@ export function AppLayout({ route, children }) {
     { label: 'Home', icon: 'home', to: '/customer' },
     { label: 'Transactions', icon: 'history', to: '/customer' },
     { label: 'Daily Missions', icon: 'spark', to: '/customer/missions' },
-    { label: 'Claim Game Credit', icon: 'controller', to: '/customer' },
-    { label: 'Birthday Freeplay', icon: 'gift', to: '/customer' },
+    { label: 'Claim Game Credit', icon: 'controller', to: '/customer/game-credit' },
+    { label: 'Birthday Freeplay', icon: 'gift', to: '/customer/birthday' },
     { label: 'My Profile', icon: 'user', to: '/customer' },
     { label: 'Settings', icon: 'settings', to: '/customer/settings' },
     { label: 'Chat With Us', icon: 'headset', to: '/customer/chat' },
@@ -27,20 +29,31 @@ export function AppLayout({ route, children }) {
   const supervisorSidebar = {
     Dashboard: 'dashboard',
     'Pending Approvals': 'pending',
-    'Game credit requests': 'user',
+    'Game Credit': 'gamepad',
+    'Game Credit Configuration': 'coins',
     Transactions: 'money',
-    'Game Credit Points': 'upload',
+    'Game Credit Points': 'coins',
     'Tier Configuration': 'tier-config',
     'Daily Missions': 'spark',
     Reports: 'reports',
     'Audit Logs': 'audit',
     'Support Chat': 'headset',
+    'Lounge Reports': 'alert',
+    'ID Verifications': 'shield',
+    'Birthday Freeplay': 'gift',
     Settings: 'settings',
   }
   const supervisorPaths = {
     'Audit Logs': '/supervisor/audit-logs',
     Transactions: '/supervisor/transactions',
     'Tier Configuration': '/supervisor/tiers',
+    'Lounge Reports': '/supervisor/lounge-reports',
+    'ID Verifications': '/supervisor/id-verifications',
+    'Birthday Freeplay': '/supervisor/birthday-freeplay',
+    'Game Credit': '/supervisor/game-credit',
+  }
+  const basicPaths = {
+    'Game Credit Configuration': '/basic-user/game-credit-configuration',
   }
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
@@ -242,6 +255,21 @@ export function AppLayout({ route, children }) {
       .catch(() => setDisplayUser(nextDisplayUser))
   }, [route, currentRole.user])
 
+  // Game credit requests hold and use points, so refresh My points when they change.
+  useEffect(() => {
+    if (route !== 'customer') return undefined
+    const refreshPoints = () => {
+      const token = localStorage.getItem('p4p_customer_token')
+      if (!token) return
+      fetch(config.REST_API.Customer.Session, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => { if (data) setPointsBalance(Number(data.pointsBalance) || 0) })
+        .catch(() => {})
+    }
+    window.addEventListener(POINTS_CHANGED_EVENT, refreshPoints)
+    return () => window.removeEventListener(POINTS_CHANGED_EVENT, refreshPoints)
+  }, [route])
+
   const handleLogout = () => {
     localStorage.removeItem('p4p_user_role')
     localStorage.removeItem('p4p_supervisor_token')
@@ -400,6 +428,8 @@ export function AppLayout({ route, children }) {
               icon: index === 0 ? 'home' : supervisorSidebar[item] || 'info',
             to: route === 'supervisor' && supervisorPaths[item]
               ? supervisorPaths[item]
+              : route === 'basic' && basicPaths[item]
+              ? basicPaths[item]
               : item === 'Support Chat'
               ? `${currentRole.path}/chat`
               : item === 'Settings'
@@ -408,17 +438,32 @@ export function AppLayout({ route, children }) {
                 ? `${currentRole.path}/missions`
                 : currentRole.path,
             }))
-          ).map((item) => {
+          ).map((item, index, items) => {
             const isSettingsPage = location.pathname.endsWith('/settings')
+            // Several items still share a page (e.g. not-yet-built ones point at Home), so only the
+            // first item for an address counts as the current page; the others highlight on hover only.
+            const ownsPath = items.findIndex((other) => other.to === item.to) === index
             const isActive = isSettingsPage
               ? item.label === 'Settings'
-              : location.pathname === item.to && (route !== 'supervisor' || item.to !== currentRole.path || item.label === 'Home')
+              : location.pathname === item.to && ownsPath
+            if (route === 'supervisor' && item.label === 'Game Credit') {
+              return (
+                <GameCreditNavItem
+                  key={item.label}
+                  item={item}
+                  isActive={isActive}
+                  onNavigate={() => setMobileNavOpen(false)}
+                />
+              )
+            }
             return (
               <NavLink
                 key={item.label}
                 to={item.to}
                 end={item.label !== 'Settings'}
-                className={`nav-item ${item.label === 'Game credit requests' ? 'nav-item-credit-requests' : ''} ${isActive ? 'active' : ''}`}
+                // A function, so NavLink doesn't add its own "active" class by matching the address.
+                aria-current={isActive ? 'page' : 'false'}
+                className={() => `nav-item ${item.label.length > 22 ? 'nav-item-long-label' : ''} ${isActive ? 'active' : ''}`}
                 onClick={() => setMobileNavOpen(false)}
               >
                 <span className="nav-icon"><Icon name={item.icon} /></span>
@@ -450,8 +495,12 @@ export function AppLayout({ route, children }) {
               />
 
               {route !== 'basic' && (
-                <button type="button" className="p4p-promo-button">
-                  <span>Play Now</span>
+                <button
+                  type="button"
+                  className={`p4p-promo-button ${route === 'customer' ? 'is-lounge' : ''}`}
+                  onClick={route === 'customer' ? () => { setMobileNavOpen(false); navigate('/customer/games') } : undefined}
+                >
+                  <span>{route === 'customer' ? 'Lounge play' : 'Play Now'}</span>
                   <span className="p4p-promo-arrow">→</span>
                 </button>
               )}
@@ -657,3 +706,150 @@ export function AppLayout({ route, children }) {
 }
 
 export default AppLayout
+
+// Supervisor "Game Credit" menu item. With a mouse, hovering opens a small menu beside it with Requests and
+// Configuration; clicking the item itself opens Requests. On phones and touch screens there is no hover,
+// so tapping the item shows the two choices underneath it instead.
+const GAME_CREDIT_LINKS = [
+  { tab: 'requests', label: 'Game Credit Requests', hint: 'Review and complete player requests', icon: 'history' },
+  { tab: 'configuration', label: 'Game Credit Configuration', hint: '$1 rate and credit amounts', icon: 'settings' },
+]
+
+function GameCreditNavItem({ item, isActive, onNavigate }) {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const anchorRef = useRef(null)
+  const closeTimer = useRef(null)
+  const [flyout, setFlyout] = useState(null)
+  const [expanded, setExpanded] = useState(false)
+  const [pending, setPending] = useState(0)
+  const currentTab = location.pathname === item.to && new URLSearchParams(location.search).get('tab') === 'configuration' ? 'configuration' : 'requests'
+
+  useEffect(() => {
+    const token = localStorage.getItem('p4p_supervisor_token')
+    if (!token) return undefined
+    const controller = new AbortController()
+    const load = () => {
+      fetch(config.REST_API.GameCredit.Summary, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: controller.signal })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => { if (data) setPending(Number(data.pending) || 0) })
+        .catch(() => {})
+    }
+    load()
+    const interval = window.setInterval(load, 60000)
+    window.addEventListener(GAME_CREDIT_CHANGED_EVENT, load)
+    return () => {
+      controller.abort()
+      window.clearInterval(interval)
+      window.removeEventListener(GAME_CREDIT_CHANGED_EVENT, load)
+    }
+  }, [location.pathname])
+
+  useEffect(() => () => window.clearTimeout(closeTimer.current), [])
+
+  const usesTap = () => window.matchMedia('(max-width: 760px), (hover: none)').matches
+
+  const open = () => {
+    if (usesTap()) return
+    window.clearTimeout(closeTimer.current)
+    const rect = anchorRef.current?.getBoundingClientRect()
+    if (rect) setFlyout({ top: rect.top, left: rect.right + 12 })
+  }
+  // A short delay lets the mouse cross the gap between the item and the menu.
+  const closeSoon = () => {
+    window.clearTimeout(closeTimer.current)
+    closeTimer.current = window.setTimeout(() => setFlyout(null), 180)
+  }
+
+  const go = (tab) => {
+    setFlyout(null)
+    setExpanded(false)
+    onNavigate()
+    navigate(`${item.to}?tab=${tab}`)
+  }
+
+  const badge = pending > 0 && (
+    <span className="nav-count-badge" aria-label={`${pending} game credit requests waiting`}>{pending > 99 ? '99+' : pending}</span>
+  )
+
+  return (
+    <div className="nav-group" onMouseEnter={open} onMouseLeave={closeSoon}>
+      <NavLink
+        ref={anchorRef}
+        to={`${item.to}?tab=requests`}
+        end
+        aria-current={isActive ? 'page' : 'false'}
+        aria-haspopup="menu"
+        aria-expanded={Boolean(flyout) || expanded}
+        className={() => `nav-item nav-item-has-sub ${isActive ? 'active' : ''}`}
+        onClick={(event) => {
+          if (usesTap()) {
+            event.preventDefault()
+            setExpanded((value) => !value)
+            return
+          }
+          setFlyout(null)
+          onNavigate()
+        }}
+        onFocus={open}
+        onBlur={(event) => { if (!event.relatedTarget?.closest?.('.nav-flyout')) closeSoon() }}
+        onKeyDown={(event) => {
+          if (event.key === 'ArrowRight') { open(); window.setTimeout(() => document.querySelector('.nav-flyout a')?.focus(), 0) }
+          if (event.key === 'Escape') setFlyout(null)
+        }}
+      >
+        <span className="nav-icon"><Icon name={item.icon} /></span>
+        <span className="nav-label">{item.label}</span>
+        {badge}
+        <span className={`nav-sub-arrow ${expanded ? 'is-open' : ''}`} aria-hidden="true">▸</span>
+      </NavLink>
+
+      {expanded && (
+        <div className="nav-sub-list" role="menu">
+          {GAME_CREDIT_LINKS.map((link) => (
+            <a
+              key={link.tab}
+              role="menuitem"
+              href={`${item.to}?tab=${link.tab}`}
+              className={`nav-sub-item ${isActive && currentTab === link.tab ? 'is-current' : ''}`}
+              onClick={(event) => { event.preventDefault(); go(link.tab) }}
+            >
+              <span className="nav-sub-coin"><Icon name={link.icon} /></span>
+              <span>{link.tab === 'requests' ? 'Requests' : 'Configuration'}</span>
+              {link.tab === 'requests' && badge}
+            </a>
+          ))}
+        </div>
+      )}
+
+      {flyout && createPortal(
+        <div
+          className="nav-flyout"
+          role="menu"
+          aria-label="Game Credit"
+          style={{ top: flyout.top - 8, left: flyout.left }}
+          onMouseEnter={() => window.clearTimeout(closeTimer.current)}
+          onMouseLeave={closeSoon}
+          onKeyDown={(event) => { if (event.key === 'Escape') { setFlyout(null); anchorRef.current?.focus() } }}
+        >
+          <p className="nav-flyout-title">Game Credit</p>
+          {GAME_CREDIT_LINKS.map((link) => (
+            <a
+              key={link.tab}
+              role="menuitem"
+              href={`${item.to}?tab=${link.tab}`}
+              className={`nav-flyout-item ${isActive && currentTab === link.tab ? 'is-current' : ''}`}
+              onClick={(event) => { event.preventDefault(); go(link.tab) }}
+              onBlur={(event) => { if (!event.currentTarget.parentElement.contains(event.relatedTarget)) closeSoon() }}
+            >
+              <span className="nav-sub-coin"><Icon name={link.icon} /></span>
+              <span className="nav-flyout-text"><b>{link.label}</b><small>{link.hint}</small></span>
+              {link.tab === 'requests' && badge}
+            </a>
+          ))}
+        </div>,
+        document.body,
+      )}
+    </div>
+  )
+}

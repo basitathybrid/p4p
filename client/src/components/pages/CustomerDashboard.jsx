@@ -5,21 +5,10 @@ import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import promoGiftBox from '../../assets/more-than-just-play.png'
-import goldenDragonImg from '../../assets/games/golden-dragon.png'
-import magicCityImg from '../../assets/games/magic-city.png'
-import ultraPandaImg from '../../assets/games/ultra-panda.png'
-import vblinkImg from '../../assets/games/vblink.png'
+import { POPULAR_GAMES } from '../../data/popularGames'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon, StatusBadge } from '../ui/Icon'
 import { GlobalLoader } from '../ui/GlobalLoader'
-
-const POPULAR_GAMES = [
-  { name: 'Golden Dragon', image: goldenDragonImg, url: 'https://playgd.mobi' },
-  { name: 'Magic City', image: magicCityImg, url: 'https://www.magiccity777.com' },
-  { name: 'Ultrathunder', image: ultraPandaImg, url: 'https://www.ultrathunder.mobi' },
-  { name: 'Dragon Fury', image: vblinkImg, url: 'https://www.dragonfury.club' },
-  { name: 'Play4Poker', image: '/assets/games/Play4Poker.png', url: 'https://4king.poker' },
-]
 
 function formatCurrency(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -114,17 +103,17 @@ function CustomerOverview({ application, usage, profileImage }) {
             <strong>{application?.playerId || '—'}</strong>
           </div>
           <div className="profile-detail-item">
-            <span className="detail-icon"><Icon name="info" /></span>
+            <span className="detail-icon"><Icon name="facebook" /></span>
             <span className="detail-label">Facebook Link</span>
             <strong>{application?.facebook || '—'}</strong>
           </div>
           <div className="profile-detail-item">
-            <span className="detail-icon"><Icon name="info" /></span>
+            <span className="detail-icon"><Icon name="instagram" /></span>
             <span className="detail-label">Instagram Handle</span>
             <strong>{application?.instagram || '—'}</strong>
           </div>
           <div className="profile-detail-item">
-            <span className="detail-icon"><Icon name="info" /></span>
+            <span className="detail-icon"><Icon name="telegram" /></span>
             <span className="detail-label">Telegram ID</span>
             <strong>{application?.telegram || '—'}</strong>
           </div>
@@ -369,12 +358,17 @@ function CustomerApprovedDashboard({ application, usage, transactions }) {
           <div className="panel-card games-card">
             <div className="panel-header">
               <h3>Popular Games</h3>
-              <button type="button" className="view-link">View All →</button>
+              <Link to="/customer/games" className="view-link">View All →</Link>
             </div>
 
             <div className="games-grid">
               {POPULAR_GAMES.map((game, index) => (
-                game.url ? (
+                game.slug ? (
+                  <Link key={game.name} to={`/customer/games/${game.slug}`} className={`game-tile tile-${index + 1}`}>
+                    <img src={game.image} alt={game.name} />
+                    <span>{game.name}</span>
+                  </Link>
+                ) : game.url ? (
                   <a key={game.name} href={game.url} target="_blank" rel="noopener noreferrer" className={`game-tile tile-${index + 1}`}>
                     <img src={game.image} alt={game.name} />
                     <span>{game.name}</span>
@@ -392,7 +386,7 @@ function CustomerApprovedDashboard({ application, usage, transactions }) {
 
         <section className="bottom-cta-row">
           <div className="panel-card cta-banner profile-cta">
-            <div className="cta-mark">
+            <div className={`cta-mark${profileImage ? '' : ' cta-mark-coin'}`}>
               {profileImage ? <img src={profileImage} alt="" /> : <Icon name="edit" />}
             </div>
             <div className="cta-copy">
@@ -405,7 +399,7 @@ function CustomerApprovedDashboard({ application, usage, transactions }) {
           </div>
 
           <div className="panel-card cta-banner referral-cta">
-            <div className="cta-mark">🎁</div>
+            <div className="cta-mark cta-mark-coin"><Icon name="gift" /></div>
             <div className="cta-copy">
               <h3>Refer a Friend</h3>
               <p>Invite friends and earn amazing rewards.</p> 

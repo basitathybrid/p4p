@@ -362,6 +362,148 @@ const MIGRATIONS = [
       await conn.query('ALTER TABLE support_messages MODIFY read_at DATETIME NULL DEFAULT NULL');
     },
   },
+  {
+    id: '019_game_lounge',
+    async up(conn) {
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS lounge_messages (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          game VARCHAR(32) NOT NULL,
+          customer_phone VARCHAR(20) NOT NULL,
+          sender_name VARCHAR(255) NOT NULL,
+          sender_tier VARCHAR(16) NOT NULL DEFAULT 'Bronze',
+          body VARCHAR(500) NOT NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          deleted_at DATETIME NULL,
+          deleted_by VARCHAR(255) NULL,
+          INDEX idx_lounge_game_id (game, id),
+          CONSTRAINT fk_lounge_customer FOREIGN KEY (customer_phone) REFERENCES applications(phone)
+        )
+      `);
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS lounge_reports (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          message_id BIGINT UNSIGNED NOT NULL,
+          reporter_phone VARCHAR(20) NOT NULL,
+          reason VARCHAR(255) NULL,
+          status ENUM('open', 'dismissed', 'actioned') NOT NULL DEFAULT 'open',
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          resolved_at DATETIME NULL,
+          resolved_by VARCHAR(255) NULL,
+          UNIQUE KEY uniq_lounge_report (message_id, reporter_phone),
+          INDEX idx_lounge_report_status (status),
+          CONSTRAINT fk_lounge_report_message FOREIGN KEY (message_id) REFERENCES lounge_messages(id)
+        )
+      `);
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS lounge_bans (
+          customer_phone VARCHAR(20) NOT NULL PRIMARY KEY,
+          banned_by VARCHAR(255) NOT NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          CONSTRAINT fk_lounge_ban_customer FOREIGN KEY (customer_phone) REFERENCES applications(phone)
+        )
+      `);
+    },
+  },
+  {
+    id: '020_birthday_freeplay',
+    async up(conn) {
+      // ID photos live here only until a supervisor approves or rejects them; then image_data is cleared.
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS birthday_verifications (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          customer_phone VARCHAR(20) NOT NULL,
+          date_of_birth DATE NOT NULL,
+          id_type VARCHAR(32) NOT NULL,
+          id_state CHAR(2) NULL,
+          image_type VARCHAR(64) NOT NULL,
+          image_data LONGBLOB NULL,
+          status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+          reject_reason VARCHAR(255) NULL,
+          submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          reviewed_at DATETIME NULL,
+          reviewed_by VARCHAR(255) NULL,
+          INDEX idx_birthday_verification_status (status, submitted_at),
+          INDEX idx_birthday_verification_customer (customer_phone, id),
+          CONSTRAINT fk_birthday_verification_customer FOREIGN KEY (customer_phone) REFERENCES applications(phone)
+        )
+      `);
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS customer_birthdays (
+          customer_phone VARCHAR(20) NOT NULL PRIMARY KEY,
+          date_of_birth DATE NOT NULL,
+          verified_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          verified_by VARCHAR(255) NOT NULL,
+          verification_id BIGINT UNSIGNED NULL,
+          updated_at DATETIME NULL,
+          updated_by VARCHAR(255) NULL,
+          CONSTRAINT fk_customer_birthday_customer FOREIGN KEY (customer_phone) REFERENCES applications(phone)
+        )
+      `);
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS birthday_freeplay_grants (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          customer_phone VARCHAR(20) NOT NULL,
+          grant_year SMALLINT UNSIGNED NOT NULL,
+          birthday_date DATE NOT NULL,
+          status ENUM('pending', 'given') NOT NULL DEFAULT 'pending',
+          amount DECIMAL(10, 2) NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          given_at DATETIME NULL,
+          given_by VARCHAR(255) NULL,
+          UNIQUE KEY uniq_birthday_grant_year (customer_phone, grant_year),
+          INDEX idx_birthday_grant_status (status, birthday_date),
+          CONSTRAINT fk_birthday_grant_customer FOREIGN KEY (customer_phone) REFERENCES applications(phone)
+        )
+      `);
+    },
+  },
+  {
+    id: '021_game_credit',
+    async up(conn) {
+      // One row: how many points one dollar of game credit costs.
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS game_credit_settings (
+          id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+          points_per_dollar INT UNSIGNED NOT NULL,
+          updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_by VARCHAR(255) NULL
+        )
+      `);
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS game_credit_options (
+          id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          amount_dollars INT UNSIGNED NOT NULL,
+          is_active TINYINT(1) NOT NULL DEFAULT 1,
+          UNIQUE KEY uniq_game_credit_amount (amount_dollars)
+        )
+      `);
+      // Points on a request are held while it is pending and used for good once completed.
+      // Cancelled and rejected requests don't count, so the points go back to the player.
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS game_credit_requests (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          customer_phone VARCHAR(20) NOT NULL,
+          amount_dollars INT UNSIGNED NOT NULL,
+          points INT UNSIGNED NOT NULL,
+          points_per_dollar INT UNSIGNED NOT NULL,
+          game_name VARCHAR(100) NOT NULL,
+          game_username VARCHAR(100) NOT NULL,
+          note VARCHAR(500) NULL,
+          status ENUM('pending', 'completed', 'cancelled', 'rejected') NOT NULL DEFAULT 'pending',
+          reject_reason VARCHAR(255) NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          processed_at DATETIME NULL,
+          processed_by VARCHAR(255) NULL,
+          INDEX idx_game_credit_status (status, created_at),
+          INDEX idx_game_credit_customer (customer_phone, status),
+          CONSTRAINT fk_game_credit_customer FOREIGN KEY (customer_phone) REFERENCES applications(phone)
+        )
+      `);
+      await conn.query('INSERT IGNORE INTO game_credit_settings (id, points_per_dollar) VALUES (1, 1000)');
+      await conn.query('INSERT IGNORE INTO game_credit_options (amount_dollars) VALUES (5), (10), (25), (50), (100), (150)');
+    },
+  },
 ];
 
 async function migrateDatabase() {

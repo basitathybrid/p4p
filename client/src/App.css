@@ -294,13 +294,13 @@ button {
   white-space: nowrap;
 }
 
-.nav-item.nav-item-credit-requests {
+.nav-item.nav-item-long-label {
   height: auto;
   min-height: 40px;
   white-space: normal;
 }
 
-.nav-item-credit-requests .nav-label {
+.nav-item-long-label .nav-label {
   min-width: 0;
   white-space: normal;
   overflow-wrap: anywhere;

@@ -1,0 +1,623 @@
+const express = require('express');
+const db = require('./db');
+const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
+const { writeAuditLog } = require('./auditLog');
+const { createNotification, notifySupervisors } = require('./notificationService');
+const { validateFile } = require('./supportChat');
+
+// Birthdays are decided in US Eastern time for everyone.
+const TIME_ZONE = 'America/New_York';
+const MAX_ID_BYTES = 10 * 1024 * 1024;
+const ID_FILE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'application/pdf']);
+const UNREVIEWED_ID_DAYS = 30;
+const MIN_AGE = 18;
+
+// Only United States government IDs are accepted.
+const US_ID_TYPES = {
+  drivers_license: { label: "US driver's license", needsState: true },
+  state_id: { label: 'US state ID card', needsState: true },
+  passport: { label: 'US passport', needsState: false },
+  passport_card: { label: 'US passport card', needsState: false },
+  military_id: { label: 'US military ID', needsState: false },
+  permanent_resident_card: { label: 'US permanent resident card (green card)', needsState: false },
+};
+
+const US_STATES = new Set([
+  'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'DC', 'FL', 'GA', 'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME',
+  'MD', 'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ', 'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI',
+  'SC', 'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY', 'PR', 'GU', 'VI', 'AS', 'MP',
+]);
+
+const REJECT_REASONS = {
+  name_mismatch: "The name on the ID doesn't match the name on your account.",
+  dob_mismatch: "The date of birth on the ID doesn't match the one you entered.",
+  unreadable: 'The photo is blurry, too dark or cut off. Please upload a clear photo of the whole ID.',
+  expired: 'The ID has expired. Please upload a current ID.',
+  not_us_id: 'Only United States government-issued IDs are accepted.',
+  wrong_document: "This doesn't look like a government-issued ID.",
+};
+
+const router = express.Router();
+
+router.use((req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
+
+// ---------- Dates (US Eastern) ----------
+
+function easternToday() {
+  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' })
+    .formatToParts(new Date());
+  const get = (type) => Number(parts.find((part) => part.type === type).value);
+  return { year: get('year'), month: get('month'), day: get('day') };
+}
+
+function isLeapYear(year) {
+  return (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+}
+
+function pad(value) {
+  return String(value).padStart(2, '0');
+}
+
+function toIsoDate({ year, month, day }) {
+  return `${year}-${pad(month)}-${pad(day)}`;
+}
+
+function parseIsoDate(value) {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
+  if (!match) return null;
+  const [year, month, day] = match.slice(1).map(Number);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+  return { year, month, day };
+}
+
+function dateFromDb(value) {
+  if (!value) return null;
+  if (value instanceof Date) return { year: value.getFullYear(), month: value.getMonth() + 1, day: value.getDate() };
+  return parseIsoDate(String(value).slice(0, 10));
+}
+
+// The day the player gets freeplay in a given year. Feb 29 birthdays get Feb 28 in other years.
+function birthdayInYear(dob, year) {
+  if (dob.month === 2 && dob.day === 29 && !isLeapYear(year)) return { year, month: 2, day: 28 };
+  return { year, month: dob.month, day: dob.day };
+}
+
+function compareDates(a, b) {
+  return toIsoDate(a).localeCompare(toIsoDate(b));
+}
+
+function nextBirthday(dob, today = easternToday()) {
+  let candidate = birthdayInYear(dob, today.year);
+  if (compareDates(candidate, today) < 0) candidate = birthdayInYear(dob, today.year + 1);
+  const days = Math.round((Date.UTC(candidate.year, candidate.month - 1, candidate.day) - Date.UTC(today.year, today.month - 1, today.day)) / 86400000);
+  return { date: toIsoDate(candidate), daysUntil: days };
+}
+
+function ageOn(dob, today) {
+  let age = today.year - dob.year;
+  if (today.month < dob.month || (today.month === dob.month && today.day < dob.day)) age -= 1;
+  return age;
+}
+
+function validateDob(value) {
+  const dob = parseIsoDate(value);
+  if (!dob) return { error: 'Enter a valid date of birth.' };
+  const today = easternToday();
+  if (compareDates(dob, today) > 0) return { error: 'Date of birth cannot be in the future.' };
+  const age = ageOn(dob, today);
+  if (age > 120) return { error: 'Enter a valid date of birth.' };
+  if (age < MIN_AGE) return { error: `You must be at least ${MIN_AGE} years old.` };
+  return { dob };
+}
+
+// ---------- Daily birthday requests ----------
+
+async function createTodaysBirthdayRequests() {
+  const today = easternToday();
+  const todayIso = toIsoDate(today);
+  const matchFeb29 = today.month === 2 && today.day === 28 && !isLeapYear(today.year);
+  const [birthdays] = await db.query(
+    `SELECT b.customer_phone, b.date_of_birth, a.name FROM customer_birthdays b
+     JOIN applications a ON a.phone = b.customer_phone
+     WHERE (MONTH(b.date_of_birth) = ? AND DAY(b.date_of_birth) = ?)
+        OR (? AND MONTH(b.date_of_birth) = 2 AND DAY(b.date_of_birth) = 29)`,
+    [today.month, today.day, matchFeb29],
+  );
+
+  let created = 0;
+  for (const row of birthdays) {
+    const [result] = await db.query(
+      `INSERT IGNORE INTO birthday_freeplay_grants (customer_phone, grant_year, birthday_date)
+       VALUES (?, ?, ?)`,
+      [row.customer_phone, today.year, todayIso],
+    );
+    if (!result.affectedRows) continue;
+    created += 1;
+    const firstName = String(row.name || '').trim().split(/\s+/)[0] || 'there';
+    await createNotification({
+      recipientRole: 'customer',
+      recipientId: row.customer_phone,
+      title: `Happy birthday, ${firstName}! 🎉`,
+      message: 'Your birthday freeplay is on its way. It will be added to your game account today.',
+      type: 'success',
+      eventKey: `birthday-freeplay:${row.customer_phone}:${today.year}`,
+      actionUrl: '/customer/birthday',
+      metadata: { kind: 'birthday_freeplay', year: today.year },
+    });
+  }
+
+  if (created) {
+    await notifySupervisors({
+      title: 'Birthday freeplay to give',
+      message: `${created} ${created === 1 ? 'player has a' : 'players have a'} birthday today. Add their freeplay and mark it as given.`,
+      eventKey: `birthday-freeplay-day:${todayIso}:${Date.now()}`,
+      actionUrl: '/supervisor/birthday-freeplay',
+      metadata: { kind: 'birthday_freeplay_day', date: todayIso, actionLabel: 'Open Birthday Freeplay' },
+    });
+  }
+  return created;
+}
+
+// ID photos that nobody reviewed in time are deleted, and the player is asked to upload again.
+async function expireUnreviewedIds() {
+  const [rows] = await db.query(
+    `SELECT id, customer_phone FROM birthday_verifications
+     WHERE status = 'pending' AND submitted_at < DATE_SUB(NOW(), INTERVAL ? DAY)`,
+    [UNREVIEWED_ID_DAYS],
+  );
+  for (const row of rows) {
+    await db.query(
+      `UPDATE birthday_verifications SET status = 'rejected', reject_reason = ?, image_data = NULL, reviewed_at = NOW(), reviewed_by = 'System'
+       WHERE id = ? AND status = 'pending'`,
+      ['Your ID was not reviewed in time and has been deleted. Please upload it again.', row.id],
+    );
+  }
+}
+
+async function runBirthdayJobs() {
+  try {
+    await createTodaysBirthdayRequests();
+    await expireUnreviewedIds();
+  } catch (error) {
+    console.error('birthday freeplay job failed:', error);
+  }
+}
+
+function startBirthdayJobs() {
+  runBirthdayJobs();
+  // Every 10 minutes, so requests appear shortly after midnight Eastern.
+  const timer = setInterval(runBirthdayJobs, 10 * 60 * 1000);
+  timer.unref();
+}
+
+// ---------- Players ----------
+
+async function playerStatus(phone) {
+  const [[birthday]] = await db.query('SELECT date_of_birth, verified_at FROM customer_birthdays WHERE customer_phone = ?', [phone]);
+  if (birthday) {
+    const dob = dateFromDb(birthday.date_of_birth);
+    const today = easternToday();
+    const [[grant]] = await db.query(
+      'SELECT status, birthday_date FROM birthday_freeplay_grants WHERE customer_phone = ? AND grant_year = ?',
+      [phone, today.year],
+    );
+    return {
+      status: 'verified',
+      dateOfBirth: toIsoDate(dob),
+      verifiedAt: birthday.verified_at,
+      nextBirthday: nextBirthday(dob, today),
+      isBirthdayToday: compareDates(birthdayInYear(dob, today.year), today) === 0,
+      thisYear: grant ? { status: grant.status } : null,
+    };
+  }
+
+  const [[latest]] = await db.query(
+    `SELECT status, date_of_birth, id_type, reject_reason, submitted_at FROM birthday_verifications
+     WHERE customer_phone = ? ORDER BY id DESC LIMIT 1`,
+    [phone],
+  );
+  if (!latest) return { status: 'none' };
+  return {
+    status: latest.status === 'pending' ? 'pending' : 'rejected',
+    dateOfBirth: toIsoDate(dateFromDb(latest.date_of_birth)),
+    idType: latest.id_type,
+    idTypeLabel: US_ID_TYPES[latest.id_type]?.label || latest.id_type,
+    submittedAt: latest.submitted_at,
+    rejectReason: latest.status === 'rejected' ? latest.reject_reason : null,
+  };
+}
+
+router.get('/options', (req, res) => {
+  res.json({
+    success: true,
+    idTypes: Object.entries(US_ID_TYPES).map(([value, type]) => ({ value, label: type.label, needsState: type.needsState })),
+    states: [...US_STATES],
+    rejectReasons: Object.entries(REJECT_REASONS).map(([value, text]) => ({ value, text })),
+  });
+});
+
+router.get('/me', requireCustomerAuth, async (req, res) => {
+  try {
+    const [[account]] = await db.query('SELECT name FROM applications WHERE phone = ?', [req.customerPhone]);
+    return res.json({ success: true, name: account?.name || '', ...(await playerStatus(req.customerPhone)) });
+  } catch (error) {
+    console.error('load birthday status failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load your birthday freeplay.' });
+  }
+});
+
+router.post('/me/verification', requireCustomerAuth,
+  express.raw({ type: () => true, limit: MAX_ID_BYTES }),
+  async (req, res) => {
+    try {
+      const phone = req.customerPhone;
+      const { dob, error: dobError } = validateDob(req.query.dob);
+      if (dobError) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: dobError });
+
+      const idType = String(req.query.idType || '');
+      const idInfo = US_ID_TYPES[idType];
+      if (!idInfo) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose a United States ID type.' });
+      const idState = idInfo.needsState ? String(req.query.idState || '').toUpperCase() : null;
+      if (idInfo.needsState && !US_STATES.has(idState)) {
+        return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose the US state that issued your ID.' });
+      }
+
+      const type = String(req.header('content-type') || '').toLowerCase().split(';')[0];
+      if (!ID_FILE_TYPES.has(type)) {
+        return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Upload a JPG, PNG, WebP or PDF file.' });
+      }
+      const fileError = validateFile(type, req.body);
+      if (fileError) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: fileError });
+
+      const [[account]] = await db.query('SELECT name, status FROM applications WHERE phone = ?', [phone]);
+      if (!account) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Account not found.' });
+      if (account.status !== 'approved') {
+        return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Your account must be approved first.' });
+      }
+
+      const [[verified]] = await db.query('SELECT 1 AS yes FROM customer_birthdays WHERE customer_phone = ?', [phone]);
+      if (verified) return res.status(409).json({ success: false, code: 'ALREADY_VERIFIED', message: 'Your birthday is already verified.' });
+      const [[pending]] = await db.query("SELECT 1 AS yes FROM birthday_verifications WHERE customer_phone = ? AND status = 'pending'", [phone]);
+      if (pending) return res.status(409).json({ success: false, code: 'ALREADY_PENDING', message: 'Your ID is already being checked.' });
+
+      await db.query(
+        `INSERT INTO birthday_verifications (customer_phone, date_of_birth, id_type, id_state, image_type, image_data)
+         VALUES (?, ?, ?, ?, ?, ?)`,
+        [phone, toIsoDate(dob), idType, idState, type, req.body],
+      );
+      await notifySupervisors({
+        title: 'New ID to verify',
+        message: `${account.name} uploaded an ID for Birthday Freeplay.`,
+        eventKey: `birthday-id:${phone}:${Date.now()}`,
+        actionUrl: '/supervisor/id-verifications',
+        metadata: { kind: 'birthday_id', phone, actionLabel: 'Open ID Verifications' },
+      });
+      return res.status(201).json({ success: true, ...(await playerStatus(phone)) });
+    } catch (error) {
+      console.error('submit birthday verification failed:', error);
+      return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to upload your ID.' });
+    }
+  },
+);
+
+// ---------- Supervisors ----------
+
+function positiveId(value) {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function supervisorName(req) {
+  return String(req.user.name || req.user.username || 'Supervisor').slice(0, 255);
+}
+
+router.get('/verifications', requireSupervisorAuth, async (req, res) => {
+  try {
+    const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'pending';
+    const [rows] = await db.query(
+      `SELECT v.id, v.customer_phone, v.date_of_birth, v.id_type, v.id_state, v.image_type, v.status, v.reject_reason,
+              v.submitted_at, v.reviewed_at, v.reviewed_by, v.image_data IS NOT NULL AS has_image,
+              a.name, a.player_id, COALESCE(u.tier_override, u.reward_tier, 'Bronze') AS tier
+       FROM birthday_verifications v
+       JOIN applications a ON a.phone = v.customer_phone
+       LEFT JOIN customer_usage u ON u.phone = v.customer_phone
+       WHERE v.status = ?
+       ORDER BY ${status === 'pending' ? 'v.submitted_at ASC' : 'v.reviewed_at DESC'}
+       LIMIT 200`,
+      [status],
+    );
+    return res.json({
+      success: true,
+      verifications: rows.map((row) => ({
+        id: Number(row.id),
+        phone: row.customer_phone,
+        name: row.name,
+        playerId: row.player_id == null ? null : String(row.player_id),
+        tier: row.tier,
+        dateOfBirth: toIsoDate(dateFromDb(row.date_of_birth)),
+        idType: row.id_type,
+        idTypeLabel: US_ID_TYPES[row.id_type]?.label || row.id_type,
+        idState: row.id_state,
+        imageType: row.image_type,
+        hasImage: Boolean(Number(row.has_image)),
+        status: row.status,
+        rejectReason: row.reject_reason,
+        submittedAt: row.submitted_at,
+        reviewedAt: row.reviewed_at,
+        reviewedBy: row.reviewed_by,
+      })),
+    });
+  } catch (error) {
+    console.error('load birthday verifications failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load ID verifications.' });
+  }
+});
+
+router.get('/verifications/:id/image', requireSupervisorAuth, async (req, res) => {
+  try {
+    const id = positiveId(req.params.id);
+    const [[row]] = await db.query(
+      "SELECT image_type, image_data FROM birthday_verifications WHERE id = ? AND status = 'pending' AND image_data IS NOT NULL",
+      [id],
+    );
+    if (!row) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'This ID photo is no longer available.' });
+    res.set({ 'Content-Type': row.image_type, 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff' });
+    return res.send(row.image_data);
+  } catch (error) {
+    console.error('load birthday id image failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load the ID photo.' });
+  }
+});
+
+async function loadPendingVerification(conn, id) {
+  const [[row]] = await conn.query(
+    `SELECT v.id, v.customer_phone, v.date_of_birth, a.name FROM birthday_verifications v
+     JOIN applications a ON a.phone = v.customer_phone
+     WHERE v.id = ? AND v.status = 'pending' FOR UPDATE`,
+    [id],
+  );
+  return row || null;
+}
+
+router.post('/verifications/:id/approve', requireSupervisorAuth, express.json({ limit: '1kb' }), async (req, res) => {
+  const id = positiveId(req.params.id);
+  const { usId, nameMatches, dobMatches } = req.body || {};
+  if (!id) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Invalid verification.' });
+  if (usId !== true || nameMatches !== true || dobMatches !== true) {
+    return res.status(400).json({
+      success: false,
+      code: 'VALIDATION_ERROR',
+      message: 'Confirm it is a valid US government ID and that the name and date of birth match before approving.',
+    });
+  }
+
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const row = await loadPendingVerification(conn, id);
+    if (!row) {
+      await conn.rollback();
+      return res.status(409).json({ success: false, code: 'ALREADY_REVIEWED', message: 'This ID has already been reviewed.' });
+    }
+    const name = supervisorName(req);
+    await conn.query(
+      `INSERT INTO customer_birthdays (customer_phone, date_of_birth, verified_by, verification_id)
+       VALUES (?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE date_of_birth = VALUES(date_of_birth), verified_by = VALUES(verified_by),
+         verification_id = VALUES(verification_id), verified_at = NOW()`,
+      [row.customer_phone, row.date_of_birth, name, id],
+    );
+    // The ID photo is deleted as soon as it has been checked.
+    await conn.query(
+      "UPDATE birthday_verifications SET status = 'approved', image_data = NULL, reviewed_at = NOW(), reviewed_by = ? WHERE id = ?",
+      [name, id],
+    );
+    await writeAuditLog(req.user, 'birthday_id_approved', 'customer', row.customer_phone, { verificationId: id }, conn);
+    await createNotification({
+      connection: conn,
+      recipientRole: 'customer',
+      recipientId: row.customer_phone,
+      title: 'Birthday verified 🎂',
+      message: 'Your birthday is verified. Your freeplay will be added automatically on your birthday every year.',
+      type: 'success',
+      eventKey: `birthday-verified:${id}`,
+      actionUrl: '/customer/birthday',
+      metadata: { kind: 'birthday_verified' },
+    });
+    await conn.commit();
+    runBirthdayJobs();
+    return res.json({ success: true });
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    console.error('approve birthday verification failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to approve this ID.' });
+  } finally {
+    conn.release();
+  }
+});
+
+router.post('/verifications/:id/reject', requireSupervisorAuth, express.json({ limit: '1kb' }), async (req, res) => {
+  const id = positiveId(req.params.id);
+  const reasonText = REJECT_REASONS[req.body?.reason];
+  if (!id || !reasonText) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose a reason for rejecting.' });
+
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const row = await loadPendingVerification(conn, id);
+    if (!row) {
+      await conn.rollback();
+      return res.status(409).json({ success: false, code: 'ALREADY_REVIEWED', message: 'This ID has already been reviewed.' });
+    }
+    const name = supervisorName(req);
+    await conn.query(
+      "UPDATE birthday_verifications SET status = 'rejected', reject_reason = ?, image_data = NULL, reviewed_at = NOW(), reviewed_by = ? WHERE id = ?",
+      [reasonText, name, id],
+    );
+    await writeAuditLog(req.user, 'birthday_id_rejected', 'customer', row.customer_phone, { verificationId: id, reason: req.body.reason }, conn);
+    await createNotification({
+      connection: conn,
+      recipientRole: 'customer',
+      recipientId: row.customer_phone,
+      title: "We couldn't verify your ID",
+      message: `${reasonText} You can upload it again on the Birthday Freeplay page.`,
+      type: 'warning',
+      eventKey: `birthday-rejected:${id}`,
+      actionUrl: '/customer/birthday',
+      metadata: { kind: 'birthday_rejected' },
+    });
+    await conn.commit();
+    return res.json({ success: true });
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    console.error('reject birthday verification failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to reject this ID.' });
+  } finally {
+    conn.release();
+  }
+});
+
+router.get('/freeplay', requireSupervisorAuth, async (req, res) => {
+  try {
+    await createTodaysBirthdayRequests();
+    const given = req.query.tab === 'given';
+    const [rows] = await db.query(
+      `SELECT g.id, g.customer_phone, g.grant_year, g.birthday_date, g.status, g.amount, g.given_at, g.given_by,
+              a.name, a.player_id, b.date_of_birth, COALESCE(u.tier_override, u.reward_tier, 'Bronze') AS tier
+       FROM birthday_freeplay_grants g
+       JOIN applications a ON a.phone = g.customer_phone
+       LEFT JOIN customer_birthdays b ON b.customer_phone = g.customer_phone
+       LEFT JOIN customer_usage u ON u.phone = g.customer_phone
+       WHERE g.status = ?
+       ORDER BY ${given ? 'g.given_at DESC' : 'g.birthday_date ASC, a.name ASC'}
+       LIMIT 300`,
+      [given ? 'given' : 'pending'],
+    );
+    const today = easternToday();
+    return res.json({
+      success: true,
+      today: toIsoDate(today),
+      grants: rows.map((row) => {
+        const dob = dateFromDb(row.date_of_birth);
+        const birthday = dateFromDb(row.birthday_date);
+        return {
+          id: Number(row.id),
+          phone: row.customer_phone,
+          name: row.name,
+          playerId: row.player_id == null ? null : String(row.player_id),
+          tier: row.tier,
+          year: row.grant_year,
+          birthdayDate: toIsoDate(birthday),
+          turning: dob ? row.grant_year - dob.year : null,
+          isToday: compareDates(birthday, today) === 0,
+          status: row.status,
+          amount: row.amount == null ? null : Number(row.amount),
+          givenAt: row.given_at,
+          givenBy: row.given_by,
+        };
+      }),
+    });
+  } catch (error) {
+    console.error('load birthday freeplay failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load birthday freeplay.' });
+  }
+});
+
+router.post('/freeplay/:id/give', requireSupervisorAuth, express.json({ limit: '1kb' }), async (req, res) => {
+  try {
+    const id = positiveId(req.params.id);
+    const amount = Number(req.body?.amount);
+    if (!id) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Invalid request.' });
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000 || Math.round(amount * 100) !== amount * 100) {
+      return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Enter the freeplay amount you added (for example 10 or 10.50).' });
+    }
+    const [[grant]] = await db.query('SELECT customer_phone, grant_year FROM birthday_freeplay_grants WHERE id = ?', [id]);
+    if (!grant) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Request not found.' });
+    const [result] = await db.query(
+      "UPDATE birthday_freeplay_grants SET status = 'given', amount = ?, given_at = NOW(), given_by = ? WHERE id = ? AND status = 'pending'",
+      [amount, supervisorName(req), id],
+    );
+    if (!result.affectedRows) return res.status(409).json({ success: false, code: 'ALREADY_GIVEN', message: 'This freeplay has already been marked as given.' });
+    await writeAuditLog(req.user, 'birthday_freeplay_given', 'customer', grant.customer_phone, { year: grant.grant_year, amount });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('give birthday freeplay failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to update this request.' });
+  }
+});
+
+router.get('/birthdays', requireSupervisorAuth, async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT b.customer_phone, b.date_of_birth, b.verified_at, b.verified_by, b.updated_at, b.updated_by, a.name, a.player_id
+       FROM customer_birthdays b JOIN applications a ON a.phone = b.customer_phone
+       ORDER BY MONTH(b.date_of_birth), DAY(b.date_of_birth), a.name`,
+    );
+    const today = easternToday();
+    return res.json({
+      success: true,
+      birthdays: rows.map((row) => {
+        const dob = dateFromDb(row.date_of_birth);
+        return {
+          phone: row.customer_phone,
+          name: row.name,
+          playerId: row.player_id == null ? null : String(row.player_id),
+          dateOfBirth: toIsoDate(dob),
+          nextBirthday: nextBirthday(dob, today),
+          verifiedAt: row.verified_at,
+          verifiedBy: row.verified_by,
+          updatedAt: row.updated_at,
+          updatedBy: row.updated_by,
+        };
+      }),
+    });
+  } catch (error) {
+    console.error('load verified birthdays failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load verified birthdays.' });
+  }
+});
+
+// Only supervisors can change a verified birth date.
+router.put('/birthdays/:phone', requireSupervisorAuth, express.json({ limit: '1kb' }), async (req, res) => {
+  try {
+    const phone = String(req.params.phone || '');
+    const { dob, error } = validateDob(req.body?.dateOfBirth);
+    if (error) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: error });
+    const [[current]] = await db.query('SELECT date_of_birth FROM customer_birthdays WHERE customer_phone = ?', [phone]);
+    if (!current) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'This player has no verified birthday.' });
+    await db.query(
+      'UPDATE customer_birthdays SET date_of_birth = ?, updated_at = NOW(), updated_by = ? WHERE customer_phone = ?',
+      [toIsoDate(dob), supervisorName(req), phone],
+    );
+    await writeAuditLog(req.user, 'birthday_date_changed', 'customer', phone, {
+      from: toIsoDate(dateFromDb(current.date_of_birth)),
+      to: toIsoDate(dob),
+    });
+    runBirthdayJobs();
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('change birthday failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to change the birth date.' });
+  }
+});
+
+router.use((error, req, res, next) => {
+  if (error.type === 'entity.too.large') {
+    return res.status(413).json({ success: false, code: 'TOO_LARGE', message: 'The file must be 10 MB or smaller.' });
+  }
+  return next(error);
+});
+
+module.exports = {
+  router,
+  startBirthdayJobs,
+  createTodaysBirthdayRequests,
+  birthdayInYear,
+  nextBirthday,
+  validateDob,
+  easternToday,
+};

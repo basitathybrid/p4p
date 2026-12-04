@@ -1,0 +1,130 @@
+.lounge-reports-intro {
+  margin: -6px 0 16px;
+  color: #cdb7e6;
+}
+
+.lounge-reports-empty {
+  margin: 8px 0;
+  color: #a993c4;
+}
+
+.lounge-report-list {
+  display: grid;
+  gap: 14px;
+}
+
+.lounge-report-card {
+  padding: 14px 16px;
+  border: 1.5px solid #c45cff66;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #1c0a30, #12071f);
+}
+
+.lounge-report-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lounge-report-top strong {
+  display: block;
+  color: #fff;
+}
+
+.lounge-report-meta {
+  display: block;
+  margin: 2px 0 0;
+  color: #a993c4;
+  font-size: .8rem;
+}
+
+.lounge-report-count {
+  flex: none;
+  padding: 3px 10px;
+  border: 1px solid #ff6b8a99;
+  border-radius: 999px;
+  background: #3a1020;
+  color: #ffb3c4;
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.lounge-report-body {
+  margin: 12px 0 8px;
+  padding: 10px 12px;
+  border-left: 3px solid #c45cff;
+  border-radius: 6px;
+  background: #0d0517;
+  color: #f6ebff;
+  overflow-wrap: anywhere;
+}
+
+.lounge-report-actions,
+.lounge-ban-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.lounge-report-actions {
+  margin-top: 12px;
+  color: #f6ebff;
+  font-size: .85rem;
+}
+
+.lounge-report-actions button,
+.lounge-ban-list button {
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid #a84dff;
+  border-radius: 10px;
+  background: #2a1145;
+  color: #f0e4ff;
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lounge-report-actions button:hover:not(:disabled),
+.lounge-ban-list button:hover:not(:disabled) {
+  border-color: #e49bff;
+  box-shadow: 0 0 10px #b02cff66;
+}
+
+.lounge-report-actions button.danger {
+  border-color: #ff6b8a99;
+  background: #3a1020;
+  color: #ffb3c4;
+}
+
+.lounge-report-actions button:disabled,
+.lounge-ban-list button:disabled {
+  opacity: .5;
+  cursor: default;
+}
+
+.lounge-bans {
+  margin-top: 18px;
+}
+
+.lounge-ban-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 10px;
+}
+
+.lounge-ban-list li {
+  justify-content: space-between;
+  padding: 10px 12px;
+  border: 1px solid #c45cff44;
+  border-radius: 12px;
+}
+
+.lounge-ban-list strong {
+  color: #fff;
+}

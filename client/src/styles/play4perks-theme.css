@@ -841,6 +841,21 @@ html, body, #root {
   line-height: 1;
 }
 
+/* The customer's button reads "Lounge play", which needs a little more room than "Play Now". */
+.p4p-promo-button.is-lounge {
+  width: auto;
+  max-width: 100%;
+  gap: 8px;
+  padding: 8px 16px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.p4p-promo-button.is-lounge .p4p-promo-arrow {
+  font-size: 20px;
+}
+
 .sidebar-logout {
   margin-top: auto;
   padding: 12px 8px 2px;
@@ -1114,4 +1129,261 @@ html, body, #root {
   .mission-admin-table { overflow-x: auto; }
   .mission-admin-table-head, .mission-admin-row { min-width: 800px; }
   .mission-detail-action { align-items: flex-start; flex-direction: column; }
+}
+
+/* Long side menus (e.g. supervisor) must not squash the promo artwork onto the menu items;
+   keep every sidebar section at its natural height and let the sidebar scroll instead. */
+.sidebar > .brand-block,
+.sidebar > .sidebar-nav,
+.sidebar > .p4p-sidebar-promo,
+.sidebar > .sidebar-logout {
+  flex-shrink: 0;
+}
+
+/* Side menu icons as 3D gold coins with an engraved icon (customer, supervisor and basic dashboards). */
+.sidebar-nav .nav-item .nav-icon {
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border: 0;
+  border-radius: 50%;
+  color: #4a2b02;
+  background: radial-gradient(circle at 32% 28%, #fff6cf 0%, #ffd86b 22%, #e9a923 52%, #a8700c 78%, #6b4204 100%);
+  box-shadow:
+    inset 0 0 0 1.5px #ffe9a3,
+    inset 0 0 0 3px #b77d12,
+    inset 0 2px 4px rgba(255, 255, 255, 0.55),
+    inset 0 -3px 5px rgba(90, 58, 0, 0.6),
+    0 3px 7px rgba(0, 0, 0, 0.55),
+    0 0 10px rgba(246, 183, 60, 0.35);
+  filter: none;
+}
+
+.sidebar-nav .nav-item .nav-icon svg {
+  width: 64%;
+  height: 64%;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 1px 0 rgba(255, 238, 179, 0.8));
+}
+
+.sidebar-nav .nav-item:hover .nav-icon,
+.sidebar-nav .nav-item.active .nav-icon {
+  transform: translateY(-1px) scale(1.06);
+  background: radial-gradient(circle at 32% 28%, #fffbe6 0%, #ffe07f 24%, #f0b52e 54%, #b07810 80%, #6b4204 100%);
+  border-color: transparent;
+  box-shadow:
+    inset 0 0 0 1.5px #fff0b8,
+    inset 0 0 0 3px #b77d12,
+    inset 0 2px 4px rgba(255, 255, 255, 0.65),
+    inset 0 -3px 5px rgba(90, 58, 0, 0.6),
+    0 4px 9px rgba(0, 0, 0, 0.55),
+    0 0 16px rgba(255, 205, 100, 0.6);
+}
+
+/* Customer dashboard: small icons as the same 3D gold coins as the side menu. */
+.customer-shell .profile-summary-heading-icon,
+.customer-shell .verification-heading-icon,
+.customer-shell .dashboard-missions-mark,
+.customer-shell .detail-icon,
+.customer-shell .dashboard-mission-icon,
+.customer-shell .dashboard-stat-card .mini-icon,
+.customer-shell .dashboard-stat-card .mini-icon.mini-icon-wallet,
+.customer-shell .cta-mark.cta-mark-coin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  aspect-ratio: 1 / 1;
+  border: 0;
+  border-radius: 50%;
+  color: #4a2b02;
+  background: radial-gradient(circle at 32% 28%, #fff6cf 0%, #ffd86b 22%, #e9a923 52%, #a8700c 78%, #6b4204 100%);
+  box-shadow:
+    inset 0 0 0 1.5px #ffe9a3,
+    inset 0 0 0 3px #b77d12,
+    inset 0 2px 4px rgba(255, 255, 255, 0.55),
+    inset 0 -3px 5px rgba(90, 58, 0, 0.6),
+    0 3px 7px rgba(0, 0, 0, 0.5),
+    0 0 10px rgba(246, 183, 60, 0.35);
+  filter: none;
+}
+
+.customer-shell .profile-summary-heading-icon,
+.customer-shell .verification-heading-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.customer-shell .detail-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.customer-shell .dashboard-stat-card .mini-icon,
+.customer-shell .dashboard-stat-card .mini-icon.mini-icon-wallet {
+  width: 32px;
+  height: 32px;
+}
+
+.customer-shell .profile-summary-heading-icon svg,
+.customer-shell .verification-heading-icon svg,
+.customer-shell .dashboard-missions-mark svg,
+.customer-shell .detail-icon svg,
+.customer-shell .dashboard-mission-icon svg,
+.customer-shell .dashboard-stat-card .mini-icon svg,
+.customer-shell .cta-mark.cta-mark-coin svg {
+  flex: none;
+  width: 58%;
+  height: 58%;
+  color: inherit;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  filter: drop-shadow(0 1px 0 rgba(255, 238, 179, 0.8));
+}
+
+/* Wallet icon has filled parts; keep them in the engraved colour. */
+.customer-shell .dashboard-stat-card .mini-icon svg [fill="currentColor"] {
+  fill: currentColor;
+}
+
+/* ---------- Supervisor "Game Credit" menu item with a sub menu ---------- */
+.sidebar-nav .nav-group {
+  display: grid;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.sidebar-nav .nav-item-has-sub .nav-sub-arrow {
+  margin-left: auto;
+  color: #f0dcff;
+  font-size: 13px;
+  line-height: 1;
+  transition: transform .15s;
+}
+
+.sidebar-nav .nav-item-has-sub .nav-count-badge + .nav-sub-arrow { margin-left: 6px; }
+.sidebar-nav .nav-item-has-sub .nav-sub-arrow.is-open { transform: rotate(90deg); }
+
+.nav-count-badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 2px 7px;
+  border: 1px solid #f6b73c88;
+  border-radius: 999px;
+  background: #3a2a06;
+  color: #ffb72b;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.nav-sub-list {
+  display: grid;
+  gap: 6px;
+  margin: 0 0 2px 22px;
+  padding-left: 12px;
+  border-left: 2px solid #c45cff66;
+}
+
+.nav-sub-item,
+.nav-flyout-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  color: #f4ecff;
+  font-family: 'Poppins', sans-serif;
+  text-decoration: none;
+}
+
+.nav-sub-item {
+  min-height: 40px;
+  padding: 6px 10px;
+  border-color: #b46bff44;
+  background: #1c0a30;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.nav-sub-item.is-current,
+.nav-flyout-item.is-current { border-color: #e49bff; background: #2a1145; }
+
+.nav-sub-coin {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #4a2b02;
+  background: radial-gradient(circle at 32% 28%, #fff6cf 0%, #ffd86b 22%, #e9a923 52%, #a8700c 78%, #6b4204 100%);
+  box-shadow: inset 0 0 0 1.5px #ffe9a3, inset 0 0 0 3px #b77d12, inset 0 2px 4px #fff8, inset 0 -3px 5px #5a3a0099, 0 2px 5px #0009;
+}
+
+.nav-sub-coin svg {
+  width: 60%;
+  height: 60%;
+  stroke-width: 2.4;
+}
+
+.nav-flyout {
+  position: fixed;
+  z-index: 400;
+  width: 290px;
+  padding: 10px;
+  border: 1.5px solid #c45cff;
+  border-radius: 16px;
+  background: radial-gradient(80% 70% at 100% 0%, #8b1fd640, transparent 60%), #120625;
+  box-shadow: 0 10px 30px #000a, 0 0 22px #b02cff55;
+  animation: nav-flyout-in .12s ease-out;
+}
+
+/* Keeps the menu open while the mouse crosses the gap from the side menu. */
+.nav-flyout::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: -14px;
+  width: 14px;
+  height: 100%;
+}
+
+.nav-flyout::after {
+  content: '';
+  position: absolute;
+  top: 22px;
+  left: -8px;
+  width: 13px;
+  height: 13px;
+  border-bottom: 1.5px solid #c45cff;
+  border-left: 1.5px solid #c45cff;
+  background: #120625;
+  transform: rotate(45deg);
+}
+
+.nav-flyout-title {
+  margin: 2px 6px 8px;
+  color: #ffb72b;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+.nav-flyout-item { padding: 10px; }
+.nav-flyout-item:hover,
+.nav-flyout-item:focus-visible { border-color: #e49bff; background: #2a1145; outline: none; }
+.nav-flyout-text { display: grid; min-width: 0; }
+.nav-flyout-text b { font-size: 13.5px; }
+.nav-flyout-text small { color: #cdb7e6; font-size: 11.5px; }
+
+@keyframes nav-flyout-in {
+  from { opacity: 0; transform: translateX(-6px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (max-width: 760px) {
+  .nav-sub-item { min-height: 34px; padding: 4px 10px; font-size: 11px; }
+  .nav-sub-item .nav-sub-coin { width: 24px; height: 24px; }
 }

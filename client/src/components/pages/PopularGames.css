@@ -1,0 +1,247 @@
+.popular-games-page {
+  display: grid;
+  gap: 22px;
+  color: #fff;
+  animation: popular-games-in .3s ease-out;
+}
+
+@keyframes popular-games-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Header */
+.popular-games-hero {
+  position: relative;
+  padding: 26px 28px 30px;
+  border: 1.5px solid #c45cff;
+  border-radius: 22px;
+  background:
+    radial-gradient(70% 90% at 100% 0%, #8b1fd659 0%, transparent 60%),
+    radial-gradient(60% 80% at 0% 100%, #a600ff33 0%, transparent 65%),
+    #0d0517;
+  box-shadow: 0 10px 40px #0009, 0 0 22px #b02cff59, inset 0 0 24px #8a2be21f;
+  text-align: center;
+  overflow: hidden;
+}
+
+.popular-games-hero::after {
+  content: '';
+  position: absolute;
+  left: 12%;
+  right: 12%;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #d77bff 20%, #fff2ff 50%, #d77bff 80%, transparent);
+  box-shadow: 0 0 10px #c34dff, 0 0 18px #a600ff;
+}
+
+.popular-games-back {
+  position: absolute;
+  top: 16px;
+  left: 18px;
+  color: #d9b6ff;
+  font-size: .85rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: color .15s, text-shadow .15s;
+}
+
+.popular-games-back:hover {
+  color: #fff;
+  text-shadow: 0 0 10px #c45cff;
+}
+
+.popular-games-kicker {
+  margin: 14px 0 6px;
+  color: #ffb72b;
+  font-size: .78rem;
+  font-weight: 800;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+
+.popular-games-hero h1 {
+  margin: 0;
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  font-weight: 900;
+  letter-spacing: -.02em;
+  text-shadow: 0 0 18px #c45cffb3;
+}
+
+.popular-games-subtitle {
+  margin: 8px 0 0;
+  color: #d9c6f0;
+}
+
+/* Shared Play Now button (matches the sidebar Play Now button) */
+.popular-games-play {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 26px;
+  border-radius: 999px;
+  background: linear-gradient(100deg, #7b3cff, #c454ff);
+  box-shadow: 0 0 18px #a64dff99;
+  color: #fff;
+  font-weight: 800;
+  text-decoration: none;
+  transition: transform .15s, box-shadow .15s;
+}
+
+.popular-games-play:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 0 28px #c454ffcc;
+}
+
+.popular-games-play:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 3px;
+}
+
+.popular-games-play.small {
+  min-height: 40px;
+  padding: 0 18px;
+  font-size: .9rem;
+}
+
+/* Featured banner */
+.popular-games-featured {
+  position: relative;
+  min-height: 300px;
+  display: flex;
+  align-items: flex-end;
+  border: 1.5px solid #e49bff;
+  border-radius: 22px;
+  overflow: hidden;
+  box-shadow: 0 0 26px #b02cff80;
+}
+
+.popular-games-featured img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform .6s ease;
+}
+
+.popular-games-featured:hover img {
+  transform: scale(1.04);
+}
+
+.popular-games-featured-copy {
+  position: relative;
+  width: 100%;
+  padding: 80px 28px 26px;
+  background: linear-gradient(180deg, transparent, #0b0316e6 70%);
+}
+
+.popular-games-featured h2 {
+  margin: 8px 0 16px;
+  font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+  font-weight: 900;
+  text-shadow: 0 2px 14px #000;
+}
+
+.popular-games-badge {
+  display: inline-block;
+  padding: 5px 12px;
+  border: 1px solid #f6b73c;
+  border-radius: 999px;
+  background: #2a1145cc;
+  color: #ffb72b;
+  font-size: .72rem;
+  font-weight: 800;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+}
+
+/* Game cards */
+.popular-games-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+  gap: 18px;
+}
+
+.popular-games-card {
+  display: flex;
+  flex-direction: column;
+  border: 1.5px solid #c45cff;
+  border-radius: 20px;
+  overflow: hidden;
+  background: linear-gradient(180deg, #1c0a30, #12071f);
+  box-shadow: 0 0 12px #b02cff4d, inset 0 0 14px #8a2be226;
+  transition: transform .2s, box-shadow .2s, border-color .2s;
+}
+
+.popular-games-card:hover {
+  transform: translateY(-4px);
+  border-color: #e49bff;
+  box-shadow: 0 10px 28px #b02cff73;
+}
+
+.popular-games-card-art {
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+}
+
+.popular-games-card-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform .4s ease;
+}
+
+.popular-games-card:hover .popular-games-card-art img {
+  transform: scale(1.06);
+}
+
+.popular-games-card-body {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 16px;
+}
+
+.popular-games-card-body h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+@media (max-width: 600px) {
+  .popular-games-hero {
+    padding: 44px 18px 24px;
+  }
+
+  .popular-games-featured {
+    min-height: 220px;
+  }
+
+  .popular-games-featured-copy {
+    padding: 60px 18px 20px;
+  }
+
+  .popular-games-featured .popular-games-play {
+    width: 100%;
+  }
+
+  .popular-games-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .popular-games-page,
+  .popular-games-featured img,
+  .popular-games-card,
+  .popular-games-card-art img,
+  .popular-games-play {
+    animation: none;
+    transition: none;
+  }
+}
