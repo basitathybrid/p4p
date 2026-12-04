@@ -1130,3 +1130,117 @@ html, body, #root {
   .mission-admin-table-head, .mission-admin-row { min-width: 800px; }
   .mission-detail-action { align-items: flex-start; flex-direction: column; }
 }
+
+/* Long side menus (e.g. supervisor) must not squash the promo artwork onto the menu items;
+   keep every sidebar section at its natural height and let the sidebar scroll instead. */
+.sidebar > .brand-block,
+.sidebar > .sidebar-nav,
+.sidebar > .p4p-sidebar-promo,
+.sidebar > .sidebar-logout {
+  flex-shrink: 0;
+}
+
+/* Side menu icons as 3D gold coins with an engraved icon (customer, supervisor and basic dashboards). */
+.sidebar-nav .nav-item .nav-icon {
+  height: auto;
+  aspect-ratio: 1 / 1;
+  border: 0;
+  border-radius: 50%;
+  color: #4a2b02;
+  background: radial-gradient(circle at 32% 28%, #fff6cf 0%, #ffd86b 22%, #e9a923 52%, #a8700c 78%, #6b4204 100%);
+  box-shadow:
+    inset 0 0 0 1.5px #ffe9a3,
+    inset 0 0 0 3px #b77d12,
+    inset 0 2px 4px rgba(255, 255, 255, 0.55),
+    inset 0 -3px 5px rgba(90, 58, 0, 0.6),
+    0 3px 7px rgba(0, 0, 0, 0.55),
+    0 0 10px rgba(246, 183, 60, 0.35);
+  filter: none;
+}
+
+.sidebar-nav .nav-item .nav-icon svg {
+  width: 64%;
+  height: 64%;
+  stroke-width: 2.5;
+  filter: drop-shadow(0 1px 0 rgba(255, 238, 179, 0.8));
+}
+
+.sidebar-nav .nav-item:hover .nav-icon,
+.sidebar-nav .nav-item.active .nav-icon {
+  transform: translateY(-1px) scale(1.06);
+  background: radial-gradient(circle at 32% 28%, #fffbe6 0%, #ffe07f 24%, #f0b52e 54%, #b07810 80%, #6b4204 100%);
+  border-color: transparent;
+  box-shadow:
+    inset 0 0 0 1.5px #fff0b8,
+    inset 0 0 0 3px #b77d12,
+    inset 0 2px 4px rgba(255, 255, 255, 0.65),
+    inset 0 -3px 5px rgba(90, 58, 0, 0.6),
+    0 4px 9px rgba(0, 0, 0, 0.55),
+    0 0 16px rgba(255, 205, 100, 0.6);
+}
+
+/* Customer dashboard: small icons as the same 3D gold coins as the side menu. */
+.customer-shell .profile-summary-heading-icon,
+.customer-shell .verification-heading-icon,
+.customer-shell .dashboard-missions-mark,
+.customer-shell .detail-icon,
+.customer-shell .dashboard-mission-icon,
+.customer-shell .dashboard-stat-card .mini-icon,
+.customer-shell .dashboard-stat-card .mini-icon.mini-icon-wallet,
+.customer-shell .cta-mark.cta-mark-coin {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  aspect-ratio: 1 / 1;
+  border: 0;
+  border-radius: 50%;
+  color: #4a2b02;
+  background: radial-gradient(circle at 32% 28%, #fff6cf 0%, #ffd86b 22%, #e9a923 52%, #a8700c 78%, #6b4204 100%);
+  box-shadow:
+    inset 0 0 0 1.5px #ffe9a3,
+    inset 0 0 0 3px #b77d12,
+    inset 0 2px 4px rgba(255, 255, 255, 0.55),
+    inset 0 -3px 5px rgba(90, 58, 0, 0.6),
+    0 3px 7px rgba(0, 0, 0, 0.5),
+    0 0 10px rgba(246, 183, 60, 0.35);
+  filter: none;
+}
+
+.customer-shell .profile-summary-heading-icon,
+.customer-shell .verification-heading-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.customer-shell .detail-icon {
+  width: 24px;
+  height: 24px;
+}
+
+.customer-shell .dashboard-stat-card .mini-icon,
+.customer-shell .dashboard-stat-card .mini-icon.mini-icon-wallet {
+  width: 32px;
+  height: 32px;
+}
+
+.customer-shell .profile-summary-heading-icon svg,
+.customer-shell .verification-heading-icon svg,
+.customer-shell .dashboard-missions-mark svg,
+.customer-shell .detail-icon svg,
+.customer-shell .dashboard-mission-icon svg,
+.customer-shell .dashboard-stat-card .mini-icon svg,
+.customer-shell .cta-mark.cta-mark-coin svg {
+  flex: none;
+  width: 58%;
+  height: 58%;
+  color: inherit;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  filter: drop-shadow(0 1px 0 rgba(255, 238, 179, 0.8));
+}
+
+/* Wallet icon has filled parts; keep them in the engraved colour. */
+.customer-shell .dashboard-stat-card .mini-icon svg [fill="currentColor"] {
+  fill: currentColor;
+}

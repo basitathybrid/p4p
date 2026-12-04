@@ -1,0 +1,553 @@
+/* ---------- Shared ---------- */
+.bday-intro {
+  margin: -6px 0 16px;
+  color: #cdb7e6;
+  max-width: 820px;
+}
+
+.bday-muted {
+  color: #a993c4;
+}
+
+.bday-muted.small {
+  margin: 8px 0 0;
+  font-size: .78rem;
+}
+
+.bday-error {
+  display: block;
+  margin: 8px 0 0;
+  color: #ffb3c4;
+  font-size: .85rem;
+}
+
+.bday-tier {
+  display: inline-block;
+  padding: 1px 8px;
+  border: 1px solid #c45cff88;
+  border-radius: 999px;
+  background: #2a1145;
+  color: #e3cfff;
+  font-size: .62rem;
+  font-weight: 800;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.bday-tier.tier-gold { background: #3a2a06; color: #ffb72b; border-color: #f6b73c88; }
+.bday-tier.tier-silver { background: #22283a; color: #c9d6e6; border-color: #a7b5c488; }
+.bday-tier.tier-bronze { background: #33200f; color: #e0a465; border-color: #d9994d88; }
+.bday-tier.tier-diamond { background: #0f2440; color: #8cc4ff; border-color: #5da9ff88; }
+
+.bday-btn {
+  min-height: 38px;
+  padding: 0 16px;
+  border: 1px solid #a84dff;
+  border-radius: 10px;
+  background: #2a1145;
+  color: #f0e4ff;
+  font: inherit;
+  font-size: .85rem;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.bday-btn:hover:not(:disabled) {
+  border-color: #e49bff;
+  box-shadow: 0 0 10px #b02cff66;
+}
+
+.bday-btn.is-ok { border-color: #3ee07a99; background: #123321; color: #b6f5cf; }
+.bday-btn.is-no { border-color: #ff6b8a99; background: #3a1020; color: #ffb3c4; }
+
+.bday-btn:disabled {
+  opacity: .45;
+  cursor: not-allowed;
+}
+
+.bday-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.bday-tabs button {
+  padding: 7px 14px;
+  border: 1px solid #c45cff55;
+  border-radius: 999px;
+  background: none;
+  color: #cdb7e6;
+  font: inherit;
+  font-size: .85rem;
+  cursor: pointer;
+}
+
+.bday-tabs button.is-on {
+  border-color: #e49bff;
+  background: #2a1145;
+  color: #fff;
+}
+
+/* ---------- Player card ---------- */
+.bday-card {
+  max-width: 520px;
+  padding: 22px;
+  border: 1.5px solid #c45cff;
+  border-radius: 22px;
+  background: radial-gradient(70% 60% at 100% 0%, #8b1fd640, transparent 60%), #0d0517;
+  box-shadow: 0 0 22px #b02cff40;
+  color: #fff;
+}
+
+.bday-card h2 {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 6px;
+  font-size: 1.25rem;
+}
+
+.bday-sub {
+  margin: 0 0 16px;
+  color: #cdb7e6;
+  line-height: 1.5;
+}
+
+.bday-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: .62rem;
+  font-weight: 800;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+}
+
+.bday-pill.is-none { background: #2a1145; color: #e3cfff; border: 1px solid #c45cff88; }
+.bday-pill.is-pending { background: #3a2a06; color: #ffb72b; border: 1px solid #f6b73c88; }
+.bday-pill.is-verified { background: #123321; color: #9ff0bf; border: 1px solid #3ee07a77; }
+.bday-pill.is-rejected { background: #3a1020; color: #ffb3c4; border: 1px solid #ff6b8a77; }
+
+.bday-form {
+  display: grid;
+  gap: 10px;
+}
+
+.bday-field {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1.5px solid #a84dff80;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #170a28, #24103d);
+}
+
+.bday-field:focus-within {
+  border-color: #e49bff;
+  box-shadow: 0 0 12px #b02cff55;
+}
+
+.bday-field-icon {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  background: #3a2a06;
+  font-size: 1.05rem;
+}
+
+.bday-field-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.bday-field-body label {
+  display: block;
+  color: #cdb7e6;
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.bday-field-body label span {
+  color: #ffb72b;
+}
+
+.bday-field-body input,
+.bday-field-body select {
+  width: 100%;
+  padding: 2px 0;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  outline: none;
+  color-scheme: dark;
+}
+
+.bday-field-body select option {
+  background: #1a0b2d;
+}
+
+.bday-field-body input[readonly] {
+  color: #e3cfff;
+}
+
+.bday-drop {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 18px;
+  border: 1.5px dashed #c45cffaa;
+  border-radius: 14px;
+  background: #12071f;
+  color: #d9c6f0;
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+}
+
+.bday-drop span {
+  font-size: 1.6rem;
+}
+
+.bday-drop b {
+  color: #fff;
+  overflow-wrap: anywhere;
+}
+
+.bday-drop small {
+  color: #a993c4;
+}
+
+.bday-drop:hover,
+.bday-drop.has-file {
+  border-color: #e49bff;
+  background: #1a0b2d;
+}
+
+.bday-submit {
+  min-height: 48px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(100deg, #7b3cff, #c454ff);
+  box-shadow: 0 0 16px #a64dff88;
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.bday-submit:disabled {
+  opacity: .6;
+  cursor: default;
+}
+
+.bday-note {
+  margin: 8px 0 0;
+  color: #a993c4;
+  font-size: .78rem;
+  line-height: 1.5;
+  text-align: center;
+}
+
+.bday-reason {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-left: 3px solid #ff6b8a;
+  border-radius: 6px;
+  background: #2a0d18;
+  color: #ffd0da;
+}
+
+.bday-info {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  margin-bottom: 10px;
+  padding: 12px 14px;
+  border: 1px solid #c45cff44;
+  border-radius: 14px;
+  background: #170a28;
+}
+
+.bday-info span {
+  width: 100%;
+  color: #cdb7e6;
+  font-size: .75rem;
+  font-weight: 700;
+}
+
+.bday-info em {
+  margin-left: auto;
+  color: #a993c4;
+  font-size: .78rem;
+  font-style: normal;
+}
+
+.bday-big {
+  display: grid;
+  gap: 4px;
+  margin: 4px 0 14px;
+  padding: 18px;
+  border: 1px solid #c45cff55;
+  border-radius: 16px;
+  background: #1a0b2d;
+  text-align: center;
+}
+
+.bday-big span {
+  color: #cdb7e6;
+  font-size: .85rem;
+}
+
+.bday-big b {
+  font-size: 1.7rem;
+  font-weight: 900;
+  text-shadow: 0 0 14px #c45cffaa;
+}
+
+.bday-big.is-today {
+  border-color: #f6b73c99;
+  background: linear-gradient(135deg, #2a1145, #1a0b2d);
+  box-shadow: 0 0 18px #f6b73c33;
+}
+
+/* ---------- Supervisor: ID verifications ---------- */
+.bday-verify-list {
+  display: grid;
+  gap: 16px;
+}
+
+.bday-verify-card {
+  display: grid;
+  grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
+  gap: 20px;
+  padding: 16px;
+  border: 1.5px solid #c45cff55;
+  border-radius: 16px;
+  background: linear-gradient(180deg, #1c0a30, #12071f);
+  color: #fff;
+}
+
+.bday-id-image {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 220px;
+  padding: 0;
+  border: 1px solid #c45cff44;
+  border-radius: 12px;
+  background: #0d0517;
+  overflow: hidden;
+  cursor: zoom-in;
+}
+
+.bday-id-image img,
+.bday-id-image iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  object-fit: contain;
+}
+
+.bday-id-image.is-empty {
+  display: grid;
+  place-items: center;
+  color: #a993c4;
+  cursor: default;
+}
+
+.bday-id-zoom {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  background: #0b0316cc;
+  color: #fff;
+  font-size: .72rem;
+  text-decoration: none;
+}
+
+.bday-lightbox {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: #000d;
+}
+
+.bday-lightbox img {
+  max-width: 100%;
+  max-height: 100%;
+  border-radius: 10px;
+}
+
+.bday-lightbox-close {
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 40px;
+  height: 40px;
+  border: 1px solid #c45cff;
+  border-radius: 10px;
+  background: #2a1145;
+  color: #fff;
+  font-size: 1.4rem;
+  cursor: pointer;
+}
+
+.bday-compare {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.bday-compare th,
+.bday-compare td {
+  padding: 8px 10px 8px 0;
+  border-top: 1px solid #c45cff22;
+  text-align: left;
+}
+
+.bday-compare thead th {
+  border-top: 0;
+  color: #a993c4;
+  font-size: .7rem;
+  letter-spacing: .08em;
+  text-transform: uppercase;
+}
+
+.bday-compare tbody th {
+  width: 120px;
+  color: #cdb7e6;
+  font-weight: 600;
+}
+
+.bday-checks {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding: 12px 14px;
+  border: 1px solid #f6b73c55;
+  border-radius: 12px;
+  background: #1a0b2d;
+}
+
+.bday-checks legend {
+  padding: 0 6px;
+  color: #ffb72b;
+  font-size: .78rem;
+  font-weight: 800;
+}
+
+.bday-checks label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #f0e4ff;
+  font-size: .9rem;
+  cursor: pointer;
+}
+
+.bday-checks input {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  accent-color: #3ee07a;
+}
+
+.bday-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.bday-spacer {
+  flex: 1;
+}
+
+.bday-actions select {
+  min-height: 38px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid #ff6b8a99;
+  border-radius: 10px;
+  background: #1a0b2d;
+  color: #ffd0da;
+  font: inherit;
+  font-size: .85rem;
+}
+
+/* ---------- Supervisor: birthday freeplay ---------- */
+.bday-table td {
+  vertical-align: middle;
+}
+
+.bday-late {
+  color: #ffcf78;
+}
+
+.bday-amount {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border: 1.5px solid #a84dff;
+  border-radius: 10px;
+  background: #170a28;
+  color: #cdb7e6;
+}
+
+.bday-amount input {
+  width: 80px;
+  border: 0;
+  background: none;
+  color: #fff;
+  font: inherit;
+  outline: none;
+}
+
+.bday-row-actions {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.bday-date-edit {
+  padding: 6px 8px;
+  border: 1.5px solid #a84dff;
+  border-radius: 8px;
+  background: #170a28;
+  color: #fff;
+  font: inherit;
+  color-scheme: dark;
+}
+
+@media (max-width: 760px) {
+  .bday-verify-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bday-card {
+    padding: 18px 14px;
+  }
+
+  .bday-actions select,
+  .bday-actions .bday-btn {
+    width: 100%;
+  }
+
+  .bday-spacer {
+    display: none;
+  }
+}

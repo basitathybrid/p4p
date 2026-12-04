@@ -33,6 +33,7 @@ const {
 const { getSupervisorProfile, setSupervisorProfileImage } = require('./services/supervisorProfileService');
 const { router: supportChatRouter, startChatRetention } = require('./supportChat');
 const { router: gameLoungeRouter } = require('./gameLounge');
+const { router: birthdayRouter, startBirthdayJobs } = require('./birthdayFreeplay');
 const {
   createSignupSession,
   verifySignupOtp,
@@ -55,6 +56,7 @@ const profileImageBodyParser = express.raw({ type: '*/*', limit: MAX_PROFILE_IMA
 app.use(cors());
 app.use('/api/support', supportChatRouter);
 app.use('/api/lounge', gameLoungeRouter);
+app.use('/api/birthday', birthdayRouter);
 app.use(express.json());
 app.use(express.text({ type: ['text/csv', 'application/csv'] }));
 
@@ -1732,6 +1734,7 @@ app.use((error, req, res, next) => {
 async function startServer() {
   await migrateDatabase();
   startChatRetention();
+  startBirthdayJobs();
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });

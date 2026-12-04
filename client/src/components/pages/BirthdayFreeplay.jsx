@@ -1,0 +1,624 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import config from '../../config'
+import { notifyAuditLogUpdated } from '../../auditEvents'
+import { AppLayout } from '../layout/AppLayout'
+import './BirthdayFreeplay.css'
+
+const MAX_ID_BYTES = 10 * 1024 * 1024
+const ID_FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
+
+function authHeaders(role) {
+  const token = localStorage.getItem(role === 'supervisor' ? 'p4p_supervisor_token' : 'p4p_customer_token')
+  return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+async function requestJson(url, role, options = {}) {
+  const response = await fetch(url, {
+    cache: 'no-store',
+    ...options,
+    headers: { ...(options.body && !(options.body instanceof Blob) ? { 'Content-Type': 'application/json' } : {}), ...options.headers, ...authHeaders(role) },
+  })
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(data?.message || `Request failed (${response.status}).`)
+  return data
+}
+
+// Dates come as YYYY-MM-DD; show them without any time zone shift.
+function formatDay(iso, options = { month: 'long', day: 'numeric', year: 'numeric' }) {
+  if (!iso) return '—'
+  const [year, month, day] = iso.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, day)).toLocaleDateString('en-US', { ...options, timeZone: 'UTC' })
+}
+
+function formatDateTime(value) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+function latestAllowedDob() {
+  const now = new Date()
+  return `${now.getFullYear() - 18}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
+function useBirthdayOptions() {
+  const [options, setOptions] = useState({ idTypes: [], states: [], rejectReasons: [] })
+  useEffect(() => {
+    fetch(config.REST_API.Birthday.Options).then((response) => response.json()).then((data) => {
+      if (data?.success) setOptions(data)
+    }).catch(() => {})
+  }, [])
+  return options
+}
+
+function TierBadge({ tier }) {
+  return <span className={`bday-tier tier-${String(tier || 'bronze').toLowerCase()}`}>{tier || 'Bronze'}</span>
+}
+
+// ===================== Player =====================
+
+function StatusPill({ status }) {
+  const labels = { none: 'Not set up', pending: 'Being checked', verified: 'Verified', rejected: 'Not approved' }
+  return <span className={`bday-pill is-${status}`}>{labels[status] || status}</span>
+}
+
+function VerificationForm({ name, rejected, onSubmitted }) {
+  const options = useBirthdayOptions()
+  const [dob, setDob] = useState('')
+  const [idType, setIdType] = useState('')
+  const [idState, setIdState] = useState('')
+  const [file, setFile] = useState(null)
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const fileInput = useRef(null)
+  const selectedType = options.idTypes.find((type) => type.value === idType)
+
+  function chooseFile(chosen) {
+    setError('')
+    if (!chosen) return
+    if (!ID_FILE_TYPES.includes(chosen.type)) {
+      setError('Upload a JPG, PNG, WebP or PDF file.')
+      return
+    }
+    if (chosen.size > MAX_ID_BYTES) {
+      setError('The file must be 10 MB or smaller.')
+      return
+    }
+    setFile(chosen)
+  }
+
+  async function submit(event) {
+    event.preventDefault()
+    setError('')
+    if (!dob) return setError('Enter your date of birth.')
+    if (!idType) return setError('Choose your US ID type.')
+    if (selectedType?.needsState && !idState) return setError('Choose the state that issued your ID.')
+    if (!file) return setError('Upload a photo of your ID.')
+    setSubmitting(true)
+    try {
+      const query = new URLSearchParams({ dob, idType, ...(selectedType?.needsState ? { idState } : {}) })
+      const data = await requestJson(`${config.REST_API.Birthday.Upload}?${query}`, 'customer', {
+        method: 'POST',
+        body: file,
+        headers: { 'Content-Type': file.type },
+      })
+      onSubmitted(data)
+    } catch (submitError) {
+      setError(submitError.message)
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <form className="bday-form" onSubmit={submit} noValidate>
+      <div className="bday-field">
+        <span className="bday-field-icon" aria-hidden="true">👤</span>
+        <div className="bday-field-body">
+          <label htmlFor="bday-name">Name on your account</label>
+          <input id="bday-name" value={name} readOnly />
+        </div>
+      </div>
+
+      <div className="bday-field">
+        <span className="bday-field-icon" aria-hidden="true">📅</span>
+        <div className="bday-field-body">
+          <label htmlFor="bday-dob">Date of birth <span aria-hidden="true">*</span></label>
+          <input id="bday-dob" type="date" value={dob} max={latestAllowedDob()} min="1900-01-01" onChange={(event) => setDob(event.target.value)} required />
+        </div>
+      </div>
+
+      <div className="bday-field">
+        <span className="bday-field-icon" aria-hidden="true">🇺🇸</span>
+        <div className="bday-field-body">
+          <label htmlFor="bday-type">US government ID type <span aria-hidden="true">*</span></label>
+          <select id="bday-type" value={idType} onChange={(event) => { setIdType(event.target.value); setIdState('') }} required>
+            <option value="">Choose your ID</option>
+            {options.idTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+          </select>
+        </div>
+      </div>
+
+      {selectedType?.needsState && (
+        <div className="bday-field">
+          <span className="bday-field-icon" aria-hidden="true">📍</span>
+          <div className="bday-field-body">
+            <label htmlFor="bday-state">Issuing state <span aria-hidden="true">*</span></label>
+            <select id="bday-state" value={idState} onChange={(event) => setIdState(event.target.value)} required>
+              <option value="">Choose a state</option>
+              {options.states.map((state) => <option key={state} value={state}>{state}</option>)}
+            </select>
+          </div>
+        </div>
+      )}
+
+      <button
+        type="button"
+        className={`bday-drop ${file ? 'has-file' : ''}`}
+        onClick={() => fileInput.current?.click()}
+        onDragOver={(event) => event.preventDefault()}
+        onDrop={(event) => { event.preventDefault(); chooseFile(event.dataTransfer.files?.[0]) }}
+      >
+        <span aria-hidden="true">🪪</span>
+        <b>{file ? file.name : rejected ? 'Upload a new photo of your ID' : 'Upload a photo of your ID'}</b>
+        <small>{file ? 'Click to choose a different file' : 'United States ID only · JPG, PNG, WebP or PDF · up to 10 MB'}</small>
+      </button>
+      <input ref={fileInput} type="file" accept={ID_FILE_TYPES.join(',')} hidden onChange={(event) => chooseFile(event.target.files?.[0])} />
+
+      {error && <p className="bday-error" role="alert">{error}</p>}
+
+      <button type="submit" className="bday-submit" disabled={submitting}>
+        {submitting ? 'Uploading…' : rejected ? 'Submit again' : 'Submit for verification'}
+      </button>
+      <p className="bday-note">
+        Only United States government-issued IDs are accepted. The name and date of birth must match your ID.
+        Your ID photo is deleted as soon as a supervisor has checked it.
+      </p>
+    </form>
+  )
+}
+
+function BirthdayFreeplayCard() {
+  const [state, setState] = useState(null)
+  const [error, setError] = useState('')
+
+  const load = useCallback(async () => {
+    try {
+      setState(await requestJson(config.REST_API.Birthday.Me, 'customer'))
+      setError('')
+    } catch (loadError) {
+      setError(loadError.message)
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  if (error) return <div className="status-banner error" role="alert">{error}</div>
+  if (!state) return <p className="bday-muted" role="status">Loading…</p>
+
+  return (
+    <section className="bday-card" aria-labelledby="bday-title">
+      <h2 id="bday-title">🎂 Birthday Freeplay <StatusPill status={state.status} /></h2>
+
+      {(state.status === 'none' || state.status === 'rejected') && (
+        <>
+          <p className="bday-sub">
+            {state.status === 'rejected'
+              ? "We couldn't verify your ID. Please fix the issue below and try again."
+              : 'Verify your birthday once and get free play every year on your birthday.'}
+          </p>
+          {state.status === 'rejected' && <div className="bday-reason"><b>Reason:</b> {state.rejectReason}</div>}
+          <VerificationForm name={state.name} rejected={state.status === 'rejected'} onSubmitted={(data) => setState((current) => ({ ...current, ...data }))} />
+        </>
+      )}
+
+      {state.status === 'pending' && (
+        <>
+          <p className="bday-sub">Thanks! A supervisor is checking your ID. This usually takes less than a day.</p>
+          <div className="bday-info"><span>Date of birth</span><b>{formatDay(state.dateOfBirth)}</b></div>
+          <div className="bday-info"><span>ID submitted</span><b>{state.idTypeLabel} · {formatDateTime(state.submittedAt)}</b></div>
+          <p className="bday-note">We'll send you a notification when it's approved.</p>
+        </>
+      )}
+
+      {state.status === 'verified' && (
+        <>
+          {state.isBirthdayToday ? (
+            <div className="bday-big is-today">
+              <span>🎉 Happy birthday!</span>
+              <b>{state.thisYear?.status === 'given' ? 'Your freeplay has been added' : 'Your freeplay is being added today'}</b>
+              <span>{state.thisYear?.status === 'given' ? 'Enjoy your game!' : 'A supervisor will add it to your game account today.'}</span>
+            </div>
+          ) : (
+            <>
+              <p className="bday-sub">You're all set. Your free play is added on your birthday every year.</p>
+              <div className="bday-big">
+                <span>Your next birthday freeplay</span>
+                <b>{formatDay(state.nextBirthday.date)}</b>
+                <span>in {state.nextBirthday.daysUntil} {state.nextBirthday.daysUntil === 1 ? 'day' : 'days'}</span>
+              </div>
+            </>
+          )}
+          <div className="bday-info"><span>Date of birth</span><b>{formatDay(state.dateOfBirth)}</b><em>🔒 Locked</em></div>
+          <p className="bday-note">Need to fix your birth date? Contact support. Only a supervisor can change it.</p>
+        </>
+      )}
+    </section>
+  )
+}
+
+export function CustomerBirthdayPage() {
+  return (
+    <AppLayout route="customer">
+      <div className="page-header compact"><h1>Birthday Freeplay</h1></div>
+      <BirthdayFreeplayCard />
+    </AppLayout>
+  )
+}
+
+// ===================== Supervisor: ID verifications =====================
+
+function IdImage({ verification }) {
+  const [url, setUrl] = useState(null)
+  const [error, setError] = useState('')
+  const [enlarged, setEnlarged] = useState(false)
+
+  useEffect(() => {
+    if (!verification.hasImage) return undefined
+    let objectUrl
+    const controller = new AbortController()
+    fetch(config.REST_API.Birthday.VerificationImage(verification.id), { headers: authHeaders('supervisor'), signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error('This ID photo is no longer available.')
+        objectUrl = URL.createObjectURL(await response.blob())
+        setUrl(objectUrl)
+      })
+      .catch((loadError) => { if (!controller.signal.aborted) setError(loadError.message) })
+    return () => {
+      controller.abort()
+      if (objectUrl) URL.revokeObjectURL(objectUrl)
+    }
+  }, [verification.hasImage, verification.id])
+
+  if (!verification.hasImage) return <div className="bday-id-image is-empty">ID photo deleted</div>
+  if (error) return <div className="bday-id-image is-empty">{error}</div>
+  if (!url) return <div className="bday-id-image is-empty">Loading ID…</div>
+
+  if (verification.imageType === 'application/pdf') {
+    return (
+      <div className="bday-id-image">
+        <iframe src={url} title={`ID for ${verification.name}`} />
+        <a className="bday-id-zoom" href={url} target="_blank" rel="noopener noreferrer">Open PDF</a>
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <button type="button" className="bday-id-image" onClick={() => setEnlarged(true)} aria-label={`Enlarge ID for ${verification.name}`}>
+        <img src={url} alt={`ID uploaded by ${verification.name}`} />
+        <span className="bday-id-zoom">🔍 Click to enlarge</span>
+      </button>
+      {enlarged && (
+        <div className="bday-lightbox" role="dialog" aria-modal="true" aria-label="ID photo">
+          <button type="button" className="bday-lightbox-close" onClick={() => setEnlarged(false)} aria-label="Close">×</button>
+          <img src={url} alt={`ID uploaded by ${verification.name}`} />
+        </div>
+      )}
+    </>
+  )
+}
+
+function VerificationCard({ verification, rejectReasons, onDone }) {
+  const [checks, setChecks] = useState({ usId: false, nameMatches: false, dobMatches: false })
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const allChecked = checks.usId && checks.nameMatches && checks.dobMatches
+
+  async function act(kind) {
+    setBusy(true)
+    setError('')
+    try {
+      const url = kind === 'approve' ? config.REST_API.Birthday.Approve(verification.id) : config.REST_API.Birthday.Reject(verification.id)
+      await requestJson(url, 'supervisor', { method: 'POST', body: JSON.stringify(kind === 'approve' ? checks : { reason }) })
+      notifyAuditLogUpdated()
+      onDone(kind === 'approve' ? `${verification.name}'s birthday is verified.` : `${verification.name}'s ID was rejected. They can upload again.`)
+    } catch (actError) {
+      setError(actError.message)
+      setBusy(false)
+    }
+  }
+
+  const toggle = (key) => setChecks((current) => ({ ...current, [key]: !current[key] }))
+
+  return (
+    <article className="bday-verify-card">
+      <div>
+        <IdImage verification={verification} />
+        <p className="bday-muted small">Uploaded {formatDateTime(verification.submittedAt)} · deleted after your decision</p>
+      </div>
+      <div>
+        <table className="bday-compare">
+          <thead><tr><th scope="col" /><th scope="col">On the account</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Name</th><td>{verification.name}</td></tr>
+            <tr><th scope="row">Date of birth</th><td>{formatDay(verification.dateOfBirth)}</td></tr>
+            <tr><th scope="row">ID type</th><td>{verification.idTypeLabel}{verification.idState ? ` · ${verification.idState}` : ''}</td></tr>
+            <tr><th scope="row">Phone</th><td>{verification.phone}</td></tr>
+            <tr><th scope="row">Tier</th><td><TierBadge tier={verification.tier} /></td></tr>
+          </tbody>
+        </table>
+
+        <fieldset className="bday-checks">
+          <legend>Check the ID before approving</legend>
+          <label><input type="checkbox" checked={checks.usId} onChange={() => toggle('usId')} /> <span>This is a valid, unexpired <b>United States</b> government ID</span></label>
+          <label><input type="checkbox" checked={checks.nameMatches} onChange={() => toggle('nameMatches')} /> <span>The name matches the account</span></label>
+          <label><input type="checkbox" checked={checks.dobMatches} onChange={() => toggle('dobMatches')} /> <span>The date of birth matches</span></label>
+        </fieldset>
+
+        {error && <p className="bday-error" role="alert">{error}</p>}
+
+        <div className="bday-actions">
+          <button type="button" className="bday-btn is-ok" disabled={!allChecked || busy} onClick={() => act('approve')}>✓ Approve</button>
+          <span className="bday-spacer" />
+          <select value={reason} onChange={(event) => setReason(event.target.value)} aria-label="Reason for rejecting">
+            <option value="">Reason for rejecting…</option>
+            {rejectReasons.map((item) => <option key={item.value} value={item.value}>{item.text}</option>)}
+          </select>
+          <button type="button" className="bday-btn is-no" disabled={!reason || busy} onClick={() => act('reject')}>✕ Reject</button>
+        </div>
+      </div>
+    </article>
+  )
+}
+
+export function SupervisorIdVerificationsPage() {
+  const options = useBirthdayOptions()
+  const [tab, setTab] = useState('pending')
+  const [items, setItems] = useState([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const data = await requestJson(`${config.REST_API.Birthday.Verifications}?status=${tab}`, 'supervisor')
+      setItems(data.verifications)
+      setError('')
+    } catch (loadError) {
+      setError(loadError.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [tab])
+
+  useEffect(() => { load() }, [load])
+
+  return (
+    <AppLayout route="supervisor">
+      <div className="page-header compact"><h1>ID Verifications</h1></div>
+      <p className="bday-intro">Players upload a US government ID to verify their birthday. Compare it with the account, then approve or reject it. The photo is deleted either way.</p>
+      {status && <div className="status-banner success" role="status">{status}</div>}
+      {error && <div className="status-banner error" role="alert">{error}</div>}
+
+      <div className="bday-tabs" role="tablist">
+        {[['pending', 'Waiting'], ['approved', 'Approved'], ['rejected', 'Rejected']].map(([value, label]) => (
+          <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'is-on' : ''} onClick={() => { setTab(value); setStatus('') }}>{label}</button>
+        ))}
+      </div>
+
+      {loading && <p className="bday-muted">Loading…</p>}
+      {!loading && !items.length && <p className="bday-muted">{tab === 'pending' ? 'No IDs waiting. All clear.' : 'Nothing here yet.'}</p>}
+
+      {tab === 'pending' ? (
+        <div className="bday-verify-list">
+          {items.map((verification) => (
+            <VerificationCard
+              key={verification.id}
+              verification={verification}
+              rejectReasons={options.rejectReasons}
+              onDone={(message) => { setStatus(message); load() }}
+            />
+          ))}
+        </div>
+      ) : items.length > 0 && (
+        <div className="table-scroll">
+          <table className="data-table">
+            <thead><tr><th>Player</th><th>Date of birth</th><th>ID type</th><th>{tab === 'approved' ? 'Approved' : 'Rejected'}</th>{tab === 'rejected' && <th>Reason</th>}</tr></thead>
+            <tbody>
+              {items.map((item) => (
+                <tr key={item.id}>
+                  <td>{item.name}<br /><small>{item.phone}</small></td>
+                  <td>{formatDay(item.dateOfBirth)}</td>
+                  <td>{item.idTypeLabel}{item.idState ? ` · ${item.idState}` : ''}</td>
+                  <td>{formatDateTime(item.reviewedAt)}<br /><small>by {item.reviewedBy}</small></td>
+                  {tab === 'rejected' && <td>{item.rejectReason}</td>}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </AppLayout>
+  )
+}
+
+// ===================== Supervisor: birthday freeplay =====================
+
+function GiveRow({ grant, onDone }) {
+  const [amount, setAmount] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function give() {
+    setBusy(true)
+    setError('')
+    try {
+      await requestJson(config.REST_API.Birthday.Give(grant.id), 'supervisor', { method: 'POST', body: JSON.stringify({ amount: Number(amount) }) })
+      notifyAuditLogUpdated()
+      onDone(`Birthday freeplay for ${grant.name} marked as given.`)
+    } catch (giveError) {
+      setError(giveError.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <tr>
+      <td><b>{grant.name}</b><br /><small>{grant.phone}</small></td>
+      <td><TierBadge tier={grant.tier} /></td>
+      <td>
+        {grant.isToday ? 'Today' : <span className="bday-late">Missed · {formatDay(grant.birthdayDate, { month: 'short', day: 'numeric' })}</span>}
+        {grant.turning ? <><br /><small>turns {grant.turning}</small></> : null}
+      </td>
+      <td>{grant.playerId || '—'}</td>
+      <td>
+        <label className="bday-amount">
+          <span aria-hidden="true">$</span>
+          <input type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} aria-label={`Freeplay amount for ${grant.name}`} />
+        </label>
+        {error && <small className="bday-error">{error}</small>}
+      </td>
+      <td><button type="button" className="bday-btn is-ok" disabled={busy || !(Number(amount) > 0)} onClick={give}>Mark as given</button></td>
+    </tr>
+  )
+}
+
+function BirthdayRow({ birthday, onDone }) {
+  const [editing, setEditing] = useState(false)
+  const [value, setValue] = useState(birthday.dateOfBirth)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  async function save() {
+    setBusy(true)
+    setError('')
+    try {
+      await requestJson(config.REST_API.Birthday.ChangeBirthday(birthday.phone), 'supervisor', { method: 'PUT', body: JSON.stringify({ dateOfBirth: value }) })
+      notifyAuditLogUpdated()
+      onDone(`${birthday.name}'s birth date was changed.`)
+    } catch (saveError) {
+      setError(saveError.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <tr>
+      <td><b>{birthday.name}</b><br /><small>{birthday.phone}</small></td>
+      <td>
+        {editing ? (
+          <>
+            <input className="bday-date-edit" type="date" value={value} max={latestAllowedDob()} onChange={(event) => setValue(event.target.value)} aria-label={`New birth date for ${birthday.name}`} />
+            {error && <><br /><small className="bday-error">{error}</small></>}
+          </>
+        ) : formatDay(birthday.dateOfBirth)}
+      </td>
+      <td>{formatDay(birthday.nextBirthday.date)}<br /><small>{birthday.nextBirthday.daysUntil === 0 ? 'today' : `in ${birthday.nextBirthday.daysUntil} days`}</small></td>
+      <td>{birthday.verifiedBy}<br /><small>{formatDateTime(birthday.verifiedAt)}</small>{birthday.updatedBy && <><br /><small>Changed by {birthday.updatedBy}</small></>}</td>
+      <td>
+        {editing ? (
+          <span className="bday-row-actions">
+            <button type="button" className="bday-btn is-ok" disabled={busy || !value} onClick={save}>Save</button>
+            <button type="button" className="bday-btn" onClick={() => { setEditing(false); setValue(birthday.dateOfBirth); setError('') }}>Cancel</button>
+          </span>
+        ) : (
+          <button type="button" className="bday-btn" onClick={() => setEditing(true)}>Change date</button>
+        )}
+      </td>
+    </tr>
+  )
+}
+
+export function SupervisorBirthdayFreeplayPage() {
+  const [tab, setTab] = useState('give')
+  const [data, setData] = useState(null)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
+
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const url = tab === 'birthdays'
+        ? config.REST_API.Birthday.Birthdays
+        : `${config.REST_API.Birthday.Freeplay}${tab === 'given' ? '?tab=given' : ''}`
+      setData(await requestJson(url, 'supervisor'))
+      setError('')
+    } catch (loadError) {
+      setError(loadError.message)
+    } finally {
+      setLoading(false)
+    }
+  }, [tab])
+
+  useEffect(() => { load() }, [load])
+
+  const done = (message) => { setStatus(message); load() }
+  const rows = tab === 'birthdays' ? data?.birthdays || [] : data?.grants || []
+  const todayLabel = data?.today ? formatDay(data.today, { weekday: 'long', month: 'short', day: 'numeric' }) : ''
+
+  return (
+    <AppLayout route="supervisor">
+      <div className="page-header compact"><h1>Birthday Freeplay</h1></div>
+      <p className="bday-intro">
+        Players with a verified birthday show up here on their birthday (US Eastern time). Add their freeplay in the game, enter the amount and mark it as given. Each player can only get it once a year.
+      </p>
+      {status && <div className="status-banner success" role="status">{status}</div>}
+      {error && <div className="status-banner error" role="alert">{error}</div>}
+
+      <section className="supervisor-audit-panel card-light">
+        <div className="supervisor-audit-heading">
+          <div className="bday-tabs" role="tablist">
+            {[['give', 'To give'], ['given', 'Given'], ['birthdays', 'Verified birthdays']].map(([value, label]) => (
+              <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'is-on' : ''} onClick={() => { setTab(value); setStatus(''); setData(null) }}>{label}</button>
+            ))}
+          </div>
+          {tab === 'give' && todayLabel && <span className="secondary-badge">Today · {todayLabel} (Eastern)</span>}
+        </div>
+
+        {loading && !data && <p className="bday-muted">Loading…</p>}
+        {data && !rows.length && (
+          <p className="bday-muted">
+            {tab === 'give' ? 'No birthday freeplay to give right now.' : tab === 'given' ? 'No birthday freeplay given yet.' : 'No verified birthdays yet.'}
+          </p>
+        )}
+
+        {data && rows.length > 0 && (
+          <div className="table-scroll">
+            <table className="data-table bday-table">
+              {tab === 'give' && (
+                <>
+                  <thead><tr><th>Player</th><th>Tier</th><th>Birthday</th><th>Player ID</th><th>Amount</th><th /></tr></thead>
+                  <tbody>{rows.map((grant) => <GiveRow key={grant.id} grant={grant} onDone={done} />)}</tbody>
+                </>
+              )}
+              {tab === 'given' && (
+                <>
+                  <thead><tr><th>Player</th><th>Birthday</th><th>Amount</th><th>Given</th></tr></thead>
+                  <tbody>
+                    {rows.map((grant) => (
+                      <tr key={grant.id}>
+                        <td><b>{grant.name}</b><br /><small>{grant.phone}</small></td>
+                        <td>{formatDay(grant.birthdayDate)}</td>
+                        <td>{grant.amount == null ? '—' : grant.amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</td>
+                        <td>{formatDateTime(grant.givenAt)}<br /><small>by {grant.givenBy}</small></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </>
+              )}
+              {tab === 'birthdays' && (
+                <>
+                  <thead><tr><th>Player</th><th>Date of birth</th><th>Next birthday</th><th>Verified by</th><th /></tr></thead>
+                  <tbody>{rows.map((birthday) => <BirthdayRow key={birthday.phone} birthday={birthday} onDone={done} />)}</tbody>
+                </>
+              )}
+            </table>
+          </div>
+        )}
+      </section>
+    </AppLayout>
+  )
+}

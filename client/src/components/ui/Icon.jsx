@@ -52,6 +52,7 @@ export function Icon({ name, className = '' }) {
     arrowRight: (<svg {...common}><path d="M4 12h15M13 6l6 6-6 6" /></svg>),
     logout: (<svg {...common}><path d="M9 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6a2 2 0 0 1-2-2v-2" /><path d="M10 12H3" /><path d="m6 9 3 3-3 3" /></svg>),
     mail: (<svg {...common}><rect x="3.5" y="5" width="17" height="14" rx="2" /><path d="m4.5 7 7.5 6 7.5-6" /></svg>),
+    coins: (<svg {...common}><ellipse cx="12" cy="6" rx="6.5" ry="2.5" /><path d="M5.5 6v4c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5V6" /><path d="M5.5 10v4c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-4" /><path d="M5.5 14v4c0 1.4 2.9 2.5 6.5 2.5s6.5-1.1 6.5-2.5v-4" /></svg>),
     gamepad: (<svg {...common}><path d="M7.2 8.5h9.6c2.1 0 3.6 1.6 4.1 4l.7 3.1c.4 1.8-1 3.4-2.8 3.4-1 0-1.8-.5-2.4-1.3l-1.2-1.7H8.8l-1.2 1.7c-.6.8-1.4 1.3-2.4 1.3-1.8 0-3.2-1.6-2.8-3.4l.7-3.1c.5-2.4 2-4 4.1-4Z" /><path d="M7 11v4M5 13h4M16.5 12.5h.01M19 15h.01" /></svg>),
     facebook: (<svg {...common}><circle cx="12" cy="12" r="9" /><path d="M13.5 8.5h-1c-.8 0-1.5.7-1.5 1.5v8M8.5 13h6" /></svg>),
     instagram: (<svg {...common}><rect x="4" y="4" width="16" height="16" rx="4" /><circle cx="12" cy="12" r="3.5" /><path d="M17.3 6.7h.01" /></svg>),

@@ -18,6 +18,19 @@ const config = {
     Support: {
       Base: `${ROOT_URL}support`,
     },
+    Birthday: {
+      Options: `${ROOT_URL}birthday/options`,
+      Me: `${ROOT_URL}birthday/me`,
+      Upload: `${ROOT_URL}birthday/me/verification`,
+      Verifications: `${ROOT_URL}birthday/verifications`,
+      VerificationImage: (id) => `${ROOT_URL}birthday/verifications/${encodeURIComponent(id)}/image`,
+      Approve: (id) => `${ROOT_URL}birthday/verifications/${encodeURIComponent(id)}/approve`,
+      Reject: (id) => `${ROOT_URL}birthday/verifications/${encodeURIComponent(id)}/reject`,
+      Freeplay: `${ROOT_URL}birthday/freeplay`,
+      Give: (id) => `${ROOT_URL}birthday/freeplay/${encodeURIComponent(id)}/give`,
+      Birthdays: `${ROOT_URL}birthday/birthdays`,
+      ChangeBirthday: (phone) => `${ROOT_URL}birthday/birthdays/${encodeURIComponent(phone)}`,
+    },
     Lounge: {
       Games: `${ROOT_URL}lounge/games`,
       Messages: `${ROOT_URL}lounge/messages`,

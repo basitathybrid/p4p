@@ -18,7 +18,7 @@ export function AppLayout({ route, children }) {
     { label: 'Transactions', icon: 'history', to: '/customer' },
     { label: 'Daily Missions', icon: 'spark', to: '/customer/missions' },
     { label: 'Claim Game Credit', icon: 'controller', to: '/customer' },
-    { label: 'Birthday Freeplay', icon: 'gift', to: '/customer' },
+    { label: 'Birthday Freeplay', icon: 'gift', to: '/customer/birthday' },
     { label: 'My Profile', icon: 'user', to: '/customer' },
     { label: 'Settings', icon: 'settings', to: '/customer/settings' },
     { label: 'Chat With Us', icon: 'headset', to: '/customer/chat' },
@@ -29,13 +29,15 @@ export function AppLayout({ route, children }) {
     'Pending Approvals': 'pending',
     'Game credit requests': 'user',
     Transactions: 'money',
-    'Game Credit Points': 'upload',
+    'Game Credit Points': 'coins',
     'Tier Configuration': 'tier-config',
     'Daily Missions': 'spark',
     Reports: 'reports',
     'Audit Logs': 'audit',
     'Support Chat': 'headset',
     'Lounge Reports': 'alert',
+    'ID Verifications': 'shield',
+    'Birthday Freeplay': 'gift',
     Settings: 'settings',
   }
   const supervisorPaths = {
@@ -43,6 +45,8 @@ export function AppLayout({ route, children }) {
     Transactions: '/supervisor/transactions',
     'Tier Configuration': '/supervisor/tiers',
     'Lounge Reports': '/supervisor/lounge-reports',
+    'ID Verifications': '/supervisor/id-verifications',
+    'Birthday Freeplay': '/supervisor/birthday-freeplay',
   }
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)

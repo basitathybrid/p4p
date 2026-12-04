@@ -235,6 +235,7 @@ function recipientFromUser(user) {
 
 module.exports = {
   createNotification,
+  notifySupervisors,
   notifySignupPending,
   notifyMissionChange,
   createTierChangeNotification,

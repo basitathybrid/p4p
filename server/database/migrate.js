@@ -405,6 +405,59 @@ const MIGRATIONS = [
       `);
     },
   },
+  {
+    id: '020_birthday_freeplay',
+    async up(conn) {
+      // ID photos live here only until a supervisor approves or rejects them; then image_data is cleared.
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS birthday_verifications (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          customer_phone VARCHAR(20) NOT NULL,
+          date_of_birth DATE NOT NULL,
+          id_type VARCHAR(32) NOT NULL,
+          id_state CHAR(2) NULL,
+          image_type VARCHAR(64) NOT NULL,
+          image_data LONGBLOB NULL,
+          status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+          reject_reason VARCHAR(255) NULL,
+          submitted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          reviewed_at DATETIME NULL,
+          reviewed_by VARCHAR(255) NULL,
+          INDEX idx_birthday_verification_status (status, submitted_at),
+          INDEX idx_birthday_verification_customer (customer_phone, id),
+          CONSTRAINT fk_birthday_verification_customer FOREIGN KEY (customer_phone) REFERENCES applications(phone)
+        )
+      `);
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS customer_birthdays (
+          customer_phone VARCHAR(20) NOT NULL PRIMARY KEY,
+          date_of_birth DATE NOT NULL,
+          verified_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          verified_by VARCHAR(255) NOT NULL,
+          verification_id BIGINT UNSIGNED NULL,
+          updated_at DATETIME NULL,
+          updated_by VARCHAR(255) NULL,
+          CONSTRAINT fk_customer_birthday_customer FOREIGN KEY (customer_phone) REFERENCES applications(phone)
+        )
+      `);
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS birthday_freeplay_grants (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          customer_phone VARCHAR(20) NOT NULL,
+          grant_year SMALLINT UNSIGNED NOT NULL,
+          birthday_date DATE NOT NULL,
+          status ENUM('pending', 'given') NOT NULL DEFAULT 'pending',
+          amount DECIMAL(10, 2) NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          given_at DATETIME NULL,
+          given_by VARCHAR(255) NULL,
+          UNIQUE KEY uniq_birthday_grant_year (customer_phone, grant_year),
+          INDEX idx_birthday_grant_status (status, birthday_date),
+          CONSTRAINT fk_birthday_grant_customer FOREIGN KEY (customer_phone) REFERENCES applications(phone)
+        )
+      `);
+    },
+  },
 ];
 
 async function migrateDatabase() {

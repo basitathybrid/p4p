@@ -103,17 +103,17 @@ function CustomerOverview({ application, usage, profileImage }) {
             <strong>{application?.playerId || '—'}</strong>
           </div>
           <div className="profile-detail-item">
-            <span className="detail-icon"><Icon name="info" /></span>
+            <span className="detail-icon"><Icon name="facebook" /></span>
             <span className="detail-label">Facebook Link</span>
             <strong>{application?.facebook || '—'}</strong>
           </div>
           <div className="profile-detail-item">
-            <span className="detail-icon"><Icon name="info" /></span>
+            <span className="detail-icon"><Icon name="instagram" /></span>
             <span className="detail-label">Instagram Handle</span>
             <strong>{application?.instagram || '—'}</strong>
           </div>
           <div className="profile-detail-item">
-            <span className="detail-icon"><Icon name="info" /></span>
+            <span className="detail-icon"><Icon name="telegram" /></span>
             <span className="detail-label">Telegram ID</span>
             <strong>{application?.telegram || '—'}</strong>
           </div>
@@ -386,7 +386,7 @@ function CustomerApprovedDashboard({ application, usage, transactions }) {
 
         <section className="bottom-cta-row">
           <div className="panel-card cta-banner profile-cta">
-            <div className="cta-mark">
+            <div className={`cta-mark${profileImage ? '' : ' cta-mark-coin'}`}>
               {profileImage ? <img src={profileImage} alt="" /> : <Icon name="edit" />}
             </div>
             <div className="cta-copy">
@@ -399,7 +399,7 @@ function CustomerApprovedDashboard({ application, usage, transactions }) {
           </div>
 
           <div className="panel-card cta-banner referral-cta">
-            <div className="cta-mark">🎁</div>
+            <div className="cta-mark cta-mark-coin"><Icon name="gift" /></div>
             <div className="cta-copy">
               <h3>Refer a Friend</h3>
               <p>Invite friends and earn amazing rewards.</p> 
