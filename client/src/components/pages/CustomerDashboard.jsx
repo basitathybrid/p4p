@@ -9,6 +9,7 @@ import { POPULAR_GAMES } from '../../data/popularGames'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon, StatusBadge } from '../ui/Icon'
 import { GlobalLoader } from '../ui/GlobalLoader'
+import AnonymousSupportWidget from '../ui/AnonymousSupportWidget'
 
 function formatCurrency(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -185,6 +186,45 @@ function CustomerOverview({ application, usage, profileImage }) {
   )
 }
 
+function CustomerTransactionsTable({ transactions, total, showViewAll = false }) {
+  return (
+    <div className="panel-card transactions-card">
+      <div className="panel-header">
+        <h3>{showViewAll ? 'Recent Transactions' : 'Transaction History'} <span className="transaction-count">({total} total)</span></h3>
+        {showViewAll && <Link to="/customer/transactions" className="view-link">View All →</Link>}
+      </div>
+      <div className="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Date / Time</th>
+              <th>Type</th>
+              <th>Transaction System / GR Name</th>
+              <th>Amount (USD)</th>
+              <th>Status</th>
+              <th>Reference ID</th>
+            </tr>
+          </thead>
+          <tbody>
+            {transactions.length === 0 ? (
+              <tr><td colSpan="6">No transactions yet.</td></tr>
+            ) : transactions.map((row) => (
+              <tr key={row.transaction_id}>
+                <td>{formatActivityDate(row.transaction_datetime)}</td>
+                <td><span className="type-badge buy">{row.transaction_type.toUpperCase()}</span></td>
+                <td>{row.transaction_system || '—'}{row.gr_name ? <><br /><small>{row.gr_name}</small></> : null}</td>
+                <td>{formatCurrency(row.transaction_amount)}</td>
+                <td><StatusBadge text={row.transaction_status.toUpperCase()} tone="green" /></td>
+                <td>{row.transaction_id}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 function CustomerApprovedDashboard({ application, usage, transactions }) {
   const accountName = application?.name || ''
   const profileImageKey = `p4p_customer_profile_image_${application?.phone || 'demo'}`
@@ -226,7 +266,14 @@ function CustomerApprovedDashboard({ application, usage, transactions }) {
     }
   })
 
+  const sortedMissions = [...missionState.missions].sort((left, right) => {
+    const requirementOrder = Number(left.target) - Number(right.target)
+    const typeOrder = Number(left.missionType === 'Login Streak') - Number(right.missionType === 'Login Streak')
+    return requirementOrder || typeOrder
+  })
+
   return (
+    <>
     <div className="customer-dashboard-shell">
       <div className="dashboard-inner">
         <section className="welcome-banner">
@@ -271,7 +318,7 @@ function CustomerApprovedDashboard({ application, usage, transactions }) {
             {!missionState.loading && !missionState.error && missionState.missions.length === 0 && (
               <p className="dashboard-missions-message">No active missions right now. Check back later.</p>
             )}
-            {missionState.missions.map((mission) => {
+            {sortedMissions.map((mission) => {
               const progress = Number(mission.progress) || 0
               const target = Number(mission.target) || 0
               const percent = target > 0 ? Math.min(100, Math.max(0, (progress / target) * 100)) : 0
@@ -319,41 +366,11 @@ function CustomerApprovedDashboard({ application, usage, transactions }) {
         </section>
 
         <section className="lower-grid">
-          <div className="panel-card transactions-card">
-            <div className="panel-header">
-              <h3>Recent Transactions <span className="transaction-count">({usage?.transaction_count ?? transactions.length} total)</span></h3>
-              <button type="button" className="view-link">View All →</button>
-            </div>
-
-            <div className="table-scroll">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Date / Time</th>
-                    <th>Type</th>
-                    <th>Transaction System / GR Name</th>
-                    <th>Amount (USD)</th>
-                    <th>Status</th>
-                    <th>Reference ID</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {transactions.length === 0 ? (
-                    <tr><td colSpan="6">No transactions yet.</td></tr>
-                  ) : transactions.map((row) => (
-                    <tr key={row.transaction_id}>
-                      <td>{formatActivityDate(row.transaction_datetime)}</td>
-                      <td><span className="type-badge buy">{row.transaction_type.toUpperCase()}</span></td>
-                      <td>{row.transaction_system || '—'}{row.gr_name ? <><br /><small>{row.gr_name}</small></> : null}</td>
-                      <td>{formatCurrency(row.transaction_amount)}</td>
-                      <td><StatusBadge text={row.transaction_status.toUpperCase()} tone="green" /></td>
-                      <td>{row.transaction_id}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
+          <CustomerTransactionsTable
+            transactions={transactions}
+            total={usage?.transaction_count ?? transactions.length}
+            showViewAll
+          />
 
           <div className="panel-card games-card">
             <div className="panel-header">
@@ -409,6 +426,8 @@ function CustomerApprovedDashboard({ application, usage, transactions }) {
         </section>
       </div>
     </div>
+    <AnonymousSupportWidget role="customer" />
+    </>
   )
 }
 
@@ -541,6 +560,78 @@ export function CustomerPage() {
   return (
     <AppLayout route="customer">
       <CustomerDashboard />
+    </AppLayout>
+  )
+}
+
+function CustomerTransactions() {
+  const navigate = useNavigate()
+  const [page, setPage] = useState(1)
+  const [state, setState] = useState({ loading: true, error: '', status: null, application: null, transactions: [], pagination: null })
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const token = localStorage.getItem('p4p_customer_token')
+
+    fetch(`${config.REST_API.Customer.Transactions}?page=${page}`, {
+      headers: { Authorization: `Bearer ${token}` },
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const data = await response.json().catch(() => null)
+        if (response.status === 401) {
+          localStorage.removeItem('p4p_customer_token')
+          navigate('/login')
+          return
+        }
+        if (!response.ok) throw new Error(data?.message || 'Unable to load transactions.')
+        setState({
+          loading: false,
+          error: '',
+          status: data.status,
+          application: data.application,
+          transactions: data.transactions || [],
+          pagination: data.pagination,
+        })
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setState((current) => ({ ...current, loading: false, error: error.message || 'Unable to load transactions.' }))
+      })
+
+    return () => controller.abort()
+  }, [navigate, page])
+
+  if (state.loading) return <GlobalLoader message="Loading transactions..." />
+
+  if (state.error) return <div className="status-banner error" role="alert">{state.error}</div>
+
+  if (state.status !== 'approved') return <CustomerStatusCard status={state.status} application={state.application} />
+
+  return (
+    <div className="customer-transactions-page">
+      <header className="customer-transactions-heading">
+        <h1>Transactions</h1>
+        <p>Review your transaction history.</p>
+      </header>
+      <CustomerTransactionsTable
+        transactions={state.transactions}
+        total={state.pagination?.total ?? state.transactions.length}
+      />
+      {state.pagination?.pageCount > 1 && (
+        <nav className="customer-transactions-pagination" aria-label="Transaction pages">
+          <button type="button" onClick={() => setPage((current) => current - 1)} disabled={state.pagination.page <= 1}>Previous</button>
+          <span>Page {state.pagination.page} of {state.pagination.pageCount}</span>
+          <button type="button" onClick={() => setPage((current) => current + 1)} disabled={state.pagination.page >= state.pagination.pageCount}>Next</button>
+        </nav>
+      )}
+    </div>
+  )
+}
+
+export function CustomerTransactionsPage() {
+  return (
+    <AppLayout route="customer">
+      <CustomerTransactions />
     </AppLayout>
   )
 }

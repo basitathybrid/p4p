@@ -17,14 +17,12 @@ export function AppLayout({ route, children }) {
   const navigate = useNavigate()
   const customerSidebar = [
     { label: 'Home', icon: 'home', to: '/customer' },
-    { label: 'Transactions', icon: 'history', to: '/customer' },
+    { label: 'Transactions', icon: 'history', to: '/customer/transactions' },
     { label: 'Daily Missions', icon: 'spark', to: '/customer/missions' },
     { label: 'Claim Game Credit', icon: 'controller', to: '/customer/game-credit' },
     { label: 'Birthday Freeplay', icon: 'gift', to: '/customer/birthday' },
-    { label: 'My Profile', icon: 'user', to: '/customer' },
     { label: 'Settings', icon: 'settings', to: '/customer/settings' },
     { label: 'Chat With Us', icon: 'headset', to: '/customer/chat' },
-    { label: 'FAQ', icon: 'question', to: '/customer' },
   ]
   const supervisorSidebar = {
     Dashboard: 'dashboard',
@@ -44,6 +42,7 @@ export function AppLayout({ route, children }) {
     Settings: 'settings',
   }
   const supervisorPaths = {
+    'Pending Approvals': '/supervisor/approvals',
     'Audit Logs': '/supervisor/audit-logs',
     Transactions: '/supervisor/transactions',
     'Tier Configuration': '/supervisor/tiers',

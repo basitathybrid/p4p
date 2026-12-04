@@ -1,15 +1,16 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Navigate, useLocation } from 'react-router-dom'
 import * as XLSX from 'xlsx'
-import roles, { tierMap } from '../../data/roles'
+import roles from '../../data/roles'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import { AppLayout } from '../layout/AppLayout'
-import { Icon, StatCard, StatusBadge, TierBadge } from '../ui/Icon'
+import { Icon, StatCard, StatusBadge } from '../ui/Icon'
 import { SupervisorCustomerDirectory } from '../ui/SupervisorCustomerDirectory'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
 import { notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
+import { SupervisorTierManagement } from './SupervisorRecords'
 
 const SUPERVISOR_HEADERS = () => ({
   'Content-Type': 'application/json',
@@ -31,28 +32,11 @@ const emptyDetails = {
   status: 'Pending Review',
 }
 
-const DEFAULT_THRESHOLDS = [
-  { name: 'Bronze', minimum: 0 },
-  { name: 'Silver', minimum: 5000 },
-  { name: 'Gold', minimum: 10000 },
-  { name: 'Diamond', minimum: 15000 },
-]
-
 function formatPhone(phone) {
   if (!phone) return ''
   if (phone.startsWith('+')) return phone
   const digits = phone.replace(/\D/g, '')
   return digits.length === 10 ? `+1${digits}` : `+${digits}`
-}
-
-function formatCurrency(value) {
-  return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-}
-
-function formatActivityDate(value) {
-  if (!value) return '—'
-  const date = new Date(value)
-  return `${date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })} ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`
 }
 
 function formatSubmittedAt(value) {
@@ -97,10 +81,9 @@ function buildApprovedCustomersWorkbook(rows) {
   return workbook
 }
 
-function SupervisorTable({ onStatusCountsChange }) {
+function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = false }) {
   const location = useLocation()
   const [applications, setApplications] = useState([])
-  const [approvedCustomers, setApprovedCustomers] = useState([])
   const [selectedPhone, setSelectedPhone] = useState('')
   const [form, setForm] = useState(emptyDetails)
   const [status, setStatus] = useState({ type: 'idle', message: '' })
@@ -111,57 +94,11 @@ function SupervisorTable({ onStatusCountsChange }) {
   const [uploadStats, setUploadStats] = useState(roles.supervisor.upload)
   const [uploadStatus, setUploadStatus] = useState({ type: 'idle', message: '', details: [] })
   const [statusCounts, setStatusCounts] = useState({ submitted: 0, pendingReview: 0, decided: 0, active: 0 })
-  const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS)
-  const [savingThresholds, setSavingThresholds] = useState(false)
-  const [thresholdStatus, setThresholdStatus] = useState({ type: 'idle', message: '' })
-  const [selectedTierCustomer, setSelectedTierCustomer] = useState('')
-  const [tierCustomerDropdownOpen, setTierCustomerDropdownOpen] = useState(false)
-  const [tierCustomerSearch, setTierCustomerSearch] = useState('')
-  const [selectedTier, setSelectedTier] = useState('Bronze')
-  const [tierStatus, setTierStatus] = useState({ type: 'idle', message: '' })
-  const [manualTierCustomers, setManualTierCustomers] = useState([])
-  const [loadingManualTierCustomers, setLoadingManualTierCustomers] = useState(true)
-  const [manualTierLoadError, setManualTierLoadError] = useState('')
-  const [revertingTierPhone, setRevertingTierPhone] = useState('')
-  const tierCustomerPickerRef = useRef(null)
-  const tierCustomerSearchRef = useRef(null)
 
   const selectedApplication = useMemo(
     () => applications.find((item) => item.phone === selectedPhone) || null,
     [applications, selectedPhone],
   )
-
-  const filteredTierCustomers = useMemo(() => {
-    const query = tierCustomerSearch.trim().toLowerCase()
-    if (!query) return approvedCustomers
-    const phoneQuery = query.replace(/\D/g, '')
-    return approvedCustomers.filter((customer) =>
-      `${customer.name || ''} ${customer.phone || ''}`.toLowerCase().includes(query) ||
-      Boolean(phoneQuery) && String(customer.phone || '').replace(/\D/g, '').includes(phoneQuery),
-    )
-  }, [approvedCustomers, tierCustomerSearch])
-
-  useEffect(() => {
-    if (!tierCustomerDropdownOpen) return undefined
-
-    tierCustomerSearchRef.current?.focus()
-
-    const closeOnOutsideClick = (event) => {
-      if (!tierCustomerPickerRef.current?.contains(event.target)) {
-        setTierCustomerDropdownOpen(false)
-      }
-    }
-    const closeOnEscape = (event) => {
-      if (event.key === 'Escape') setTierCustomerDropdownOpen(false)
-    }
-
-    document.addEventListener('mousedown', closeOnOutsideClick)
-    document.addEventListener('keydown', closeOnEscape)
-    return () => {
-      document.removeEventListener('mousedown', closeOnOutsideClick)
-      document.removeEventListener('keydown', closeOnEscape)
-    }
-  }, [tierCustomerDropdownOpen])
 
   const playerIdError = useMemo(() => {
     if (!selectedApplication) return ''
@@ -193,7 +130,6 @@ function SupervisorTable({ onStatusCountsChange }) {
       const pendingApplications = allApplications.filter((item) => item.status === 'pending_review')
 
       setApplications(pendingApplications)
-      setApprovedCustomers(allApplications.filter((item) => item.status === 'approved'))
       const nextStatusCounts = {
         submitted: allApplications.length,
         pendingReview: pendingApplications.length,
@@ -226,92 +162,10 @@ function SupervisorTable({ onStatusCountsChange }) {
   useEffect(() => {
     const phone = new URLSearchParams(location.search).get('application')
     loadApplications(phone)
-    if (['#pending-applications', '#tier-configuration'].includes(location.hash)) {
+    if (location.hash === '#pending-applications') {
       document.getElementById(location.hash.slice(1))?.scrollIntoView()
     }
   }, [location.search, location.hash, location.key])
-
-  useEffect(() => {
-    fetch(config.REST_API.Tiers.Thresholds, { headers: SUPERVISOR_HEADERS() })
-      .then((response) => response.json())
-      .then((data) => { if (data.success) setThresholds(data.thresholds) })
-      .catch(() => {})
-  }, [])
-
-  const loadManualTierCustomers = async () => {
-    setLoadingManualTierCustomers(true)
-    try {
-      const response = await fetch(config.REST_API.Tiers.ManualTiers, { headers: SUPERVISOR_HEADERS() })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.message || 'Unable to load manually changed tiers.')
-      setManualTierCustomers(data.customers || [])
-      setManualTierLoadError('')
-    } catch (error) {
-      setManualTierLoadError(error.message || 'Unable to load manually changed tiers.')
-    } finally {
-      setLoadingManualTierCustomers(false)
-    }
-  }
-
-  useEffect(() => {
-    loadManualTierCustomers()
-  }, [])
-
-  const saveThresholds = async () => {
-    setSavingThresholds(true)
-    try {
-      const response = await fetch(config.REST_API.Tiers.Thresholds, {
-        method: 'PUT',
-        headers: SUPERVISOR_HEADERS(),
-        body: JSON.stringify({ thresholds }),
-      })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.message || 'Unable to save tier thresholds.')
-      setThresholdStatus({ type: 'success', message: 'Tier thresholds updated.' })
-      notifyAuditLogUpdated()
-    } catch (error) {
-      setThresholdStatus({ type: 'error', message: error.message })
-    } finally {
-      setSavingThresholds(false)
-    }
-  }
-
-  const updateCustomerTier = async () => {
-    if (!selectedTierCustomer) return
-    try {
-      const response = await fetch(config.REST_API.Tiers.CustomerTier(selectedTierCustomer), {
-        method: 'POST',
-        headers: SUPERVISOR_HEADERS(),
-        body: JSON.stringify({ tier: selectedTier }),
-      })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.message || 'Unable to update customer tier.')
-      await loadManualTierCustomers()
-      setTierStatus({ type: 'success', message: 'Customer tier updated.' })
-      notifyAuditLogUpdated()
-    } catch (error) {
-      setTierStatus({ type: 'error', message: error.message })
-    }
-  }
-
-  const revertCustomerTier = async (phone) => {
-    setRevertingTierPhone(phone)
-    try {
-      const response = await fetch(config.REST_API.Tiers.RevertCustomerTier(phone), {
-        method: 'POST',
-        headers: SUPERVISOR_HEADERS(),
-      })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.message || 'Unable to revert customer tier.')
-      await loadManualTierCustomers()
-      setTierStatus({ type: 'success', message: `Customer returned to automatic ${data.tier} tier.` })
-      notifyAuditLogUpdated()
-    } catch (error) {
-      setTierStatus({ type: 'error', message: error.message || 'Unable to revert customer tier.' })
-    } finally {
-      setRevertingTierPhone('')
-    }
-  }
 
   useEffect(() => {
     if (!selectedApplication) {
@@ -496,7 +350,6 @@ function SupervisorTable({ onStatusCountsChange }) {
         message: `Imported ${data.totals.imported} transaction(s).`,
         details: [`${data.totals.duplicates} duplicate(s) skipped, ${data.totals.unmatched} unmatched, ${data.totals.invalid} invalid.`],
       })
-      await loadManualTierCustomers()
       notifyAuditLogUpdated()
     } catch (error) {
       setUploadStatus({ type: 'error', message: error.message || 'Unable to process transaction upload.', details: [] })
@@ -514,7 +367,7 @@ function SupervisorTable({ onStatusCountsChange }) {
 
   return (
     <>
-    <div className="supervisor-layout">
+    <div className={`supervisor-layout${approvalsOnly ? ' supervisor-approvals-layout' : ''}`}>
       <div className="supervisor-main">
         <div className="supervisor-queue card-light" id="pending-applications">
           <div className="section-title-row">
@@ -553,7 +406,7 @@ function SupervisorTable({ onStatusCountsChange }) {
               </button>
             ))}
           </div>
-          <button className="ghost-link">View all pending applications</button>
+          {!approvalsOnly && <button className="ghost-link">View all pending applications</button>}
         </div>
 
         <div className="supervisor-details card-light">
@@ -613,6 +466,7 @@ function SupervisorTable({ onStatusCountsChange }) {
           </div>
         </div>
 
+        {!approvalsOnly && <>
         <div className="workflow-panel card-light">
           <div className="workflow-head">Application Status & Workflow</div>
           <div className="workflow-steps">
@@ -629,8 +483,10 @@ function SupervisorTable({ onStatusCountsChange }) {
         </div>
         <SupervisorCustomerDirectory />
         <SupervisorAuditLog />
+        </>}
       </div>
 
+      {!approvalsOnly && (
       <div className="supervisor-side">
         <div className="upload-panel card-light">
           <div className="upload-header">
@@ -664,145 +520,9 @@ function SupervisorTable({ onStatusCountsChange }) {
           </div>
           <button className="ghost-link block-link">View upload history</button>
         </div>
-
-        <div className="threshold-panel card-light" id="tier-configuration">
-          <div className="threshold-header">
-            <h3>Lifetime Tier Thresholds</h3>
-            <button className="edit-btn" onClick={saveThresholds} disabled={savingThresholds}>
-              {savingThresholds ? 'Saving...' : 'Save Thresholds'}
-            </button>
-          </div>
-          {thresholdStatus.message && (
-            <div className={`status-banner ${thresholdStatus.type}`}>{thresholdStatus.message}</div>
-          )}
-          <div className="threshold-list">
-            {thresholds.map(({ name, minimum }) => (
-              <div key={name} className="threshold-item">
-                <div className={`threshold-icon ${tierMap[name] || 'tier-default'}`}><Icon name="star" /></div>
-                <div className="threshold-copy">
-                  <div className="threshold-name">{name}</div>
-                  <div className="threshold-meta">Lifetime volume minimum</div>
-                </div>
-                <input
-                  className="threshold-amount"
-                  type="number"
-                  min="0"
-                  value={minimum}
-                  onChange={(event) => setThresholds((current) => current.map((tier) => tier.name === name ? { ...tier, minimum: Number(event.target.value) } : tier))}
-                />
-              </div>
-            ))}
-          </div>
-          <div className="tier-override-controls">
-            <strong>Manual Customer Tier</strong>
-            {tierStatus.message && (
-              <div className={`status-banner ${tierStatus.type}`}>{tierStatus.message}</div>
-            )}
-            <div className="tier-customer-picker" ref={tierCustomerPickerRef}>
-              <button
-                className="tier-customer-picker-trigger"
-                type="button"
-                aria-haspopup="dialog"
-                aria-expanded={tierCustomerDropdownOpen}
-                onClick={() => {
-                  setTierCustomerSearch('')
-                  setTierCustomerDropdownOpen((open) => !open)
-                }}
-              >
-                <span>
-                  {approvedCustomers.find((customer) => customer.phone === selectedTierCustomer)?.name || 'Select approved customer'}
-                </span>
-                <span className="tier-customer-picker-chevron" aria-hidden="true" />
-              </button>
-              {tierCustomerDropdownOpen && (
-                <div className="tier-customer-picker-dropdown" role="dialog" aria-label="Select approved customer">
-                  <input
-                    className="tier-customer-picker-search"
-                    ref={tierCustomerSearchRef}
-                    type="search"
-                    aria-label="Search approved customers"
-                    placeholder="Search by name or phone"
-                    value={tierCustomerSearch}
-                    onChange={(event) => setTierCustomerSearch(event.target.value)}
-                  />
-                  <div className="tier-customer-picker-options" role="listbox" aria-label="Approved customers">
-                    {filteredTierCustomers.length > 0 ? filteredTierCustomers.map((customer) => (
-                      <button
-                        key={customer.phone}
-                        className="tier-customer-picker-option"
-                        type="button"
-                        role="option"
-                        aria-selected={selectedTierCustomer === customer.phone}
-                        onClick={() => {
-                          setSelectedTierCustomer(customer.phone)
-                          setTierCustomerDropdownOpen(false)
-                          setTierCustomerSearch('')
-                        }}
-                      >
-                        <span>{customer.name}</span>
-                        <small>{formatPhone(customer.phone)}</small>
-                      </button>
-                    )) : (
-                      <div className="tier-customer-picker-empty">
-                        {approvedCustomers.length === 0 ? 'No approved customers.' : 'No customers found.'}
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-            <select value={selectedTier} onChange={(event) => setSelectedTier(event.target.value)}>
-              {['Bronze', 'Silver', 'Gold', 'Diamond'].map((tier) => <option key={tier} value={tier}>{tier}</option>)}
-            </select>
-            <button className="edit-btn" onClick={updateCustomerTier} disabled={!selectedTierCustomer}>Update Tier</button>
-          </div>
-          <div className="manual-tier-table-section">
-            <h4>Manually Changed Tiers</h4>
-            {manualTierLoadError && <div className="status-banner error">{manualTierLoadError}</div>}
-            <div className="table-scroll">
-              <table className="data-table manual-tier-table">
-                <thead>
-                  <tr>
-                    <th>Customer</th>
-                    <th>Manual Tier</th>
-                    <th>Original Tier (Usage)</th>
-                    <th>Lifetime Volume</th>
-                    <th>Last Activity</th>
-                    <th>Changed By</th>
-                    <th>Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {!loadingManualTierCustomers && !manualTierLoadError && manualTierCustomers.length === 0 && (
-                    <tr><td colSpan="7">No manually changed tiers.</td></tr>
-                  )}
-                  {manualTierCustomers.map((customer) => (
-                    <tr key={customer.phone}>
-                      <td>{customer.name}<br /><small>{formatPhone(customer.phone)}</small></td>
-                      <td><TierBadge label={customer.rewardTier} /></td>
-                      <td><TierBadge label={customer.originalTier} /></td>
-                      <td>{formatCurrency(customer.lifetimeVolume)}</td>
-                      <td>{formatActivityDate(customer.lastActivityAt)}</td>
-                      <td>{customer.changedBy || 'Unknown'}</td>
-                      <td>
-                        <button
-                          className="edit-btn"
-                          onClick={() => revertCustomerTier(customer.phone)}
-                          disabled={revertingTierPhone === customer.phone}
-                          title="Clear the manual override and resume automatic tier calculation"
-                        >
-                          {revertingTierPhone === customer.phone ? 'Reverting...' : 'Revert to Normal'}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                  {loadingManualTierCustomers && <tr><td colSpan="7">Loading manual tier overrides...</td></tr>}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+        <SupervisorTierManagement />
       </div>
+      )}
     </div>
     </>
   )
@@ -860,9 +580,29 @@ export function SupervisorDashboard() {
 }
 
 export function SupervisorPage() {
+  const location = useLocation()
+  if (new URLSearchParams(location.search).has('application')) {
+    return <Navigate to={{ pathname: '/supervisor/approvals', search: location.search, hash: location.hash }} replace />
+  }
+
   return (
     <AppLayout route="supervisor">
       <SupervisorDashboard />
+    </AppLayout>
+  )
+}
+
+export function SupervisorApprovalsPage() {
+  return (
+    <AppLayout route="supervisor">
+      <div className="page-header compact approvals-page-header">
+        <div className="page-header-copy">
+          <span className="page-header-kicker">Customer onboarding</span>
+          <h1>Pending Approvals</h1>
+          <p>Review applications, update customer details, and record approval decisions.</p>
+        </div>
+      </div>
+      <SupervisorTable approvalsOnly />
     </AppLayout>
   )
 }

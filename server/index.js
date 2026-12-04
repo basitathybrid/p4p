@@ -1026,6 +1026,49 @@ app.get('/api/customer/missions', requireCustomerAuth, async (req, res) => {
   }
 });
 
+app.get('/api/customer/transactions', requireCustomerAuth, async (req, res) => {
+  const requestedPage = Math.max(1, Number.parseInt(req.query.page, 10) || 1);
+  const pageSize = 25;
+
+  try {
+    const [applications] = await db.query('SELECT status FROM applications WHERE phone = ? LIMIT 1', [req.customerPhone]);
+    if (!applications[0]) {
+      return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Application not found.' });
+    }
+
+    let transactions = [];
+    let total = 0;
+    let pageCount = 1;
+    let page = 1;
+    if (applications[0].status === 'approved') {
+      const [[{ total: transactionTotal }]] = await db.query(
+        'SELECT COUNT(*) AS total FROM transactions WHERE phone = ?',
+        [req.customerPhone],
+      );
+      total = Number(transactionTotal) || 0;
+      pageCount = Math.max(1, Math.ceil(total / pageSize));
+      page = Math.min(requestedPage, pageCount);
+      [transactions] = await db.query(
+        `SELECT transaction_datetime, transaction_type, transaction_amount, transaction_amount_sats,
+                transaction_status, transaction_system, gr_name, transaction_id
+         FROM transactions WHERE phone = ? ORDER BY transaction_datetime DESC, transaction_id DESC
+         LIMIT ? OFFSET ?`,
+        [req.customerPhone, pageSize, (page - 1) * pageSize],
+      );
+    }
+
+    return res.status(200).json({
+      success: true,
+      status: applications[0].status,
+      transactions,
+      pagination: { page, pageSize, pageCount, total },
+    });
+  } catch (error) {
+    console.error('load customer transactions failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load transactions.' });
+  }
+});
+
 app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
   try {
     const application = await getApplication(req.customerPhone);

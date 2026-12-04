@@ -31,7 +31,7 @@ test('verified sign-ups and supervisor notifications commit together, and failur
         assert.equal(params[0], 'New player sign-up');
         assert.equal(params[1], 'New player sign-up is pending approval.');
         assert.match(params[2], /^signup:19195550147:/);
-        assert.equal(params[3], '/supervisor?application=19195550147#pending-applications');
+        assert.equal(params[3], '/supervisor/approvals?application=19195550147#pending-applications');
         assert.deepEqual(JSON.parse(params[4]), {
           kind: 'signup', phone: '19195550147', actionLabel: 'Open pending sign-ups',
         });
@@ -65,7 +65,7 @@ test('sign-up alerts are scoped to the authenticated supervisor', async () => {
   const notification = {
     id: 45, title: 'New player sign-up', message: 'New player sign-up is pending approval.',
     notification_type: 'info', event_key: 'signup:19195550147:test',
-    action_url: '/supervisor?application=19195550147#pending-applications',
+    action_url: '/supervisor/approvals?application=19195550147#pending-applications',
     metadata: JSON.stringify({ kind: 'signup', phone: '19195550147', actionLabel: 'Open pending sign-ups' }),
     read_at: null, created_at: new Date(), application_status: 'pending_review',
   };

@@ -65,7 +65,7 @@ async function notifySignupPending(connection, phone) {
     title: 'New player sign-up',
     message: 'New player sign-up is pending approval.',
     eventKey: `signup:${phone}:${crypto.randomUUID()}`,
-    actionUrl: `/supervisor?application=${encodeURIComponent(phone)}#pending-applications`,
+    actionUrl: `/supervisor/approvals?application=${encodeURIComponent(phone)}#pending-applications`,
     metadata: { kind: 'signup', phone, actionLabel: 'Open pending sign-ups' },
   });
 }

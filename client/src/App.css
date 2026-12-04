@@ -3199,6 +3199,49 @@ button {
   width: 100%;
 }
 
+.customer-transactions-page {
+  width: 100%;
+  min-width: 0;
+}
+
+.customer-transactions-heading {
+  margin: 0 0 16px;
+}
+
+.customer-transactions-heading h1 {
+  margin: 0;
+  color: #fff;
+  font-size: 1.5rem;
+}
+
+.customer-transactions-heading p {
+  margin: 6px 0 0;
+  color: rgba(228, 214, 255, 0.72);
+}
+
+.customer-transactions-pagination {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  color: rgba(228, 214, 255, 0.72);
+  font-size: 0.78rem;
+}
+
+.customer-transactions-pagination button {
+  padding: 7px 10px;
+  border: 1px solid rgba(199, 103, 255, 0.3);
+  border-radius: 6px;
+  background: rgba(16, 3, 46, 0.8);
+  color: #f6ebff;
+}
+
+.customer-transactions-pagination button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
 .transactions-card,
 .games-card {
   padding: 16px 18px 12px;
@@ -4514,6 +4557,22 @@ button {
   gap: 18px;
 }
 
+.supervisor-approvals-layout {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.supervisor-approvals-layout .supervisor-main {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.4fr);
+  align-items: start;
+}
+
+@media (max-width: 760px) {
+  .supervisor-approvals-layout .supervisor-main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .supervisor-directory-panel { min-width: 0; padding: 16px; border-radius: 16px; }
 .supervisor-directory-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
 .supervisor-directory-heading h3 { margin: 4px 0 0; color: #f6ebff; }
@@ -5325,7 +5384,10 @@ button {
 }
 
 .supervisor-shell .sidebar {
-  width: 150px;
+  flex: 0 0 210px;
+  width: 210px;
+  min-width: 210px;
+  max-width: 210px;
   background: linear-gradient(180deg, rgba(30, 8, 62, 0.96), rgba(16, 6, 34, 0.96));
   border-right: 1px solid rgba(199, 103, 255, 0.18);
   box-shadow: inset -1px 0 0 rgba(255,255,255,0.04);
@@ -5400,6 +5462,10 @@ button {
 .supervisor-shell .page-header > h1 {
   grid-column: 1 / -1;
   min-width: 0;
+}
+
+.supervisor-shell .approvals-page-header > .page-header-copy {
+  grid-column: 1 / -1;
 }
 
 .supervisor-profile-upload {
@@ -8435,10 +8501,10 @@ button {
   }
 
   .supervisor-shell .sidebar {
-    flex-basis: 170px;
-    width: 170px;
-    min-width: 170px;
-    max-width: 170px;
+    flex-basis: 190px;
+    width: 190px;
+    min-width: 190px;
+    max-width: 190px;
   }
 
   .supervisor-shell .content-area {

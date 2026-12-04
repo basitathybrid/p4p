@@ -32,9 +32,12 @@ function readSession() {
   }
 }
 
-export default function AnonymousSupportWidget() {
+export default function AnonymousSupportWidget({ role = 'anonymous' }) {
+  const isCustomer = role === 'customer'
   const [open, setOpen] = useState(false)
-  const [session, setSession] = useState(readSession)
+  const [session, setSession] = useState(() => isCustomer
+    ? { token: localStorage.getItem('p4p_customer_token') || '', id: 'customer' }
+    : readSession())
   const [messages, setMessages] = useState([])
   const [loadedConversation, setLoadedConversation] = useState('')
   const [text, setText] = useState('')
@@ -56,9 +59,9 @@ export default function AnonymousSupportWidget() {
   const detailsRef = useRef(details)
   detailsRef.current = details
   const base = config.REST_API.Support.Base
-  const conversationUrl = session.id
-    ? `${base}/conversations/${encodeURIComponent(`anon:${session.id}`)}`
-    : ''
+  const conversationUrl = isCustomer
+    ? `${base}/conversations/me`
+    : session.id ? `${base}/conversations/${encodeURIComponent(`anon:${session.id}`)}` : ''
 
   const request = useCallback(async (url, options = {}) => {
     const response = await fetch(url, {
@@ -115,7 +118,7 @@ export default function AnonymousSupportWidget() {
   }, [base])
 
   useEffect(() => {
-    if (session.token || session.id || savedDetailsRecoveryAttempted.current) return undefined
+    if (isCustomer || session.token || session.id || savedDetailsRecoveryAttempted.current) return undefined
     const savedDetails = readDetails()
     if (!validDetails(savedDetails)) return undefined
 
@@ -124,7 +127,7 @@ export default function AnonymousSupportWidget() {
       createSession(savedDetails)
     }, 0)
     return () => clearTimeout(timer)
-  }, [createSession, session.id, session.token])
+  }, [createSession, isCustomer, session.id, session.token])
 
   function startChat(event) {
     event.preventDefault()
@@ -168,6 +171,11 @@ export default function AnonymousSupportWidget() {
       } catch (streamError) {
         if (controller.signal.aborted) return
         if (streamError.status === 410 || streamError.status === 401 || streamError.status === 403) {
+          if (isCustomer) {
+            setConnection('Session expired')
+            setError('Your customer session has expired. Please sign in again.')
+            return
+          }
           savedDetailsRecoveryAttempted.current = true
           setMessages([])
           if (recoveryAttempted.current) {
@@ -214,7 +222,7 @@ export default function AnonymousSupportWidget() {
     }
     connect()
     return () => { controller.abort(); clearTimeout(reconnectTimer) }
-  }, [base, createSession, request, session.id, session.token])
+  }, [base, createSession, isCustomer, request, session.id, session.token])
 
   useEffect(() => {
     if (!conversationUrl) return undefined
@@ -367,9 +375,9 @@ export default function AnonymousSupportWidget() {
             {messages.map((message) => (
               <article
                 key={message.id}
-                className={`anonymous-support-message ${message.senderRole === 'anonymous' ? 'own' : ''}`}
+                className={`anonymous-support-message ${message.senderRole === (isCustomer ? 'customer' : 'anonymous') ? 'own' : ''}`}
               >
-                <strong>{message.senderRole === 'anonymous' ? 'You' : message.senderName}</strong>
+                <strong>{message.senderRole === (isCustomer ? 'customer' : 'anonymous') ? 'You' : message.senderName}</strong>
                 {message.body && <p>{message.body}</p>}
                 {message.attachmentName && <button type="button" onClick={() => download(message)}>Download {message.attachmentName}</button>}
                 <time>{new Date(message.createdAt).toLocaleString()}</time>

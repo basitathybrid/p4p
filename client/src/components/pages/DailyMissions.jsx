@@ -47,6 +47,12 @@ function CustomerMissions() {
     return () => controller.abort()
   }, [])
 
+  const sortedMissions = useMemo(() => [...missions].sort((left, right) => {
+    const requirementOrder = Number(left.target) - Number(right.target)
+    const typeOrder = Number(left.missionType === 'Login Streak') - Number(right.missionType === 'Login Streak')
+    return requirementOrder || typeOrder
+  }), [missions])
+
   return (
     <div className="missions-page">
       <section className="missions-header">
@@ -69,7 +75,7 @@ function CustomerMissions() {
             </div>
           </div>
         )}
-        {missions.map((mission) => (
+        {sortedMissions.map((mission) => (
           <div className="mission-card panel-card" key={mission.id}>
             <div className={`mission-card-icon ${mission.tone}`}><Icon name={mission.icon} /></div>
             <div className="mission-card-copy"><div className="mission-card-title"><h3>{mission.title}</h3></div><p>{mission.description}</p></div>
@@ -192,12 +198,17 @@ function SupervisorMissions() {
 
   const filteredMissions = useMemo(() => {
     const normalizedSearch = missionSearch.trim().toLowerCase()
-    if (!normalizedSearch) return missions
-    return missions.filter((mission) => (
-      mission.title.toLowerCase().includes(normalizedSearch)
-      || mission.description.toLowerCase().includes(normalizedSearch)
-      || mission.status.toLowerCase().includes(normalizedSearch)
-    ))
+    return missions
+      .filter((mission) => (
+        !normalizedSearch
+        || mission.title.toLowerCase().includes(normalizedSearch)
+        || mission.description.toLowerCase().includes(normalizedSearch)
+        || mission.status.toLowerCase().includes(normalizedSearch)
+      ))
+      .sort((left, right) => {
+        const typeOrder = Number(left.missionType === 'Login Streak') - Number(right.missionType === 'Login Streak')
+        return typeOrder || left.target - right.target
+      })
   }, [missionSearch, missions])
 
   return (
@@ -213,7 +224,7 @@ function SupervisorMissions() {
         {loading && <div className="mission-admin-row"><span role="status">Loading daily missions...</span></div>}
         {!loading && filteredMissions.map((mission) => (
           <div className="mission-admin-row" key={mission.id}>
-            <div className="mission-admin-name"><span className={`mission-card-icon ${mission.tone}`}><Icon name={mission.icon} /></span><div><strong>{mission.title}</strong><small>{mission.description}</small></div></div>
+            <div className="mission-admin-name"><span className={`mission-card-icon ${mission.tone}`}><Icon name={mission.icon} /></span><div><strong>{mission.title}</strong></div></div>
             <span>{mission.target} {mission.missionType === 'Login Streak' ? 'days' : 'transactions'}</span><strong>{mission.reward}</strong>
             <button type="button" className={`mission-status-toggle ${mission.status === 'Active' ? 'active' : ''}`} aria-pressed={mission.status === 'Active'} aria-label={`${mission.status === 'Active' ? 'Deactivate' : 'Activate'} ${mission.title}`} disabled={updatingMissionId === mission.id} onClick={() => toggleStatus(mission)}>
               <span />

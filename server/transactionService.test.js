@@ -73,7 +73,7 @@ test('upload recalculates reward tier from the updated lifetime volume', async (
   }
 });
 
-test('lifetime volume includes only completed send transactions', async () => {
+test('lifetime volume includes only completed send transactions with a GR name', async () => {
   const aggregateQueries = [];
   const auditEvents = [];
   const originalGetConnection = db.getConnection;
@@ -126,7 +126,7 @@ test('lifetime volume includes only completed send transactions', async () => {
 
     assert.equal(result.success, true);
     assert.equal(aggregateQueries.length, 1);
-    assert.match(aggregateQueries[0], /transaction_type = 'send' AND LOWER\(TRIM\(transaction_status\)\) = 'completed'/);
+    assert.match(aggregateQueries[0], /transaction_type = 'send' AND LOWER\(TRIM\(transaction_status\)\) = 'completed' AND NULLIF\(TRIM\(gr_name\), ''\) IS NOT NULL/);
     assert.equal(auditEvents.length, 1);
     assert.equal(auditEvents[0].params[3], 'transaction_csv_uploaded');
     assert.deepEqual(JSON.parse(auditEvents[0].params[6]), {

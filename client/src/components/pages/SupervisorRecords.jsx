@@ -1,12 +1,38 @@
-import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
+import { Icon, TierBadge } from '../ui/Icon'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
+import { tierMap } from '../../data/roles'
+import { notifyAuditLogUpdated } from '../../auditEvents'
 
 function supervisorHeaders() {
   const token = localStorage.getItem('p4p_supervisor_token')
   return token ? { Authorization: `Bearer ${token}` } : {}
+}
+
+const DEFAULT_THRESHOLDS = [
+  { name: 'Bronze', minimum: 0 },
+  { name: 'Silver', minimum: 5000 },
+  { name: 'Gold', minimum: 10000 },
+  { name: 'Diamond', minimum: 15000 },
+]
+
+function formatPhone(phone) {
+  if (!phone) return ''
+  if (phone.startsWith('+')) return phone
+  const digits = phone.replace(/\D/g, '')
+  return digits.length === 10 ? `+1${digits}` : `+${digits}`
+}
+
+function formatCurrency(value) {
+  return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+
+function formatActivityDate(value) {
+  if (!value) return '—'
+  const date = new Date(value)
+  return `${date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })} ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`
 }
 
 export function SupervisorAuditPage() {
@@ -87,47 +113,290 @@ export function SupervisorTransactionsPage() {
   )
 }
 
-export function SupervisorTierPage() {
-  const [tiers, setTiers] = useState([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
+export function SupervisorTierManagement() {
+  const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS)
+  const [approvedCustomers, setApprovedCustomers] = useState([])
+  const [manualTierCustomers, setManualTierCustomers] = useState([])
+  const [loadingThresholds, setLoadingThresholds] = useState(true)
+  const [savingThresholds, setSavingThresholds] = useState(false)
+  const [thresholdStatus, setThresholdStatus] = useState({ type: 'idle', message: '' })
+  const [loadingCustomers, setLoadingCustomers] = useState(true)
+  const [loadingManualTiers, setLoadingManualTiers] = useState(true)
+  const [manualTierError, setManualTierError] = useState('')
+  const [selectedCustomer, setSelectedCustomer] = useState('')
+  const [selectedTier, setSelectedTier] = useState('Bronze')
+  const [tierStatus, setTierStatus] = useState({ type: 'idle', message: '' })
+  const [updatingTier, setUpdatingTier] = useState(false)
+  const [revertingTierPhone, setRevertingTierPhone] = useState('')
+  const [customerPickerOpen, setCustomerPickerOpen] = useState(false)
+  const [customerSearch, setCustomerSearch] = useState('')
+  const customerPickerRef = useRef(null)
+  const customerSearchRef = useRef(null)
+
+  const filteredCustomers = useMemo(() => {
+    const query = customerSearch.trim().toLowerCase()
+    if (!query) return approvedCustomers
+    const phoneQuery = query.replace(/\D/g, '')
+    return approvedCustomers.filter((customer) => (
+      `${customer.name || ''} ${customer.phone || ''}`.toLowerCase().includes(query)
+      || Boolean(phoneQuery) && String(customer.phone || '').replace(/\D/g, '').includes(phoneQuery)
+    ))
+  }, [approvedCustomers, customerSearch])
+
+  async function loadManualTierCustomers(signal) {
+    setLoadingManualTiers(true)
+    try {
+      const response = await fetch(config.REST_API.Tiers.ManualTiers, { headers: supervisorHeaders(), signal })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.message || 'Unable to load manually changed tiers.')
+      setManualTierCustomers(data.customers || [])
+      setManualTierError('')
+    } catch (error) {
+      if (!signal?.aborted) setManualTierError(error.message || 'Unable to load manually changed tiers.')
+    } finally {
+      if (!signal?.aborted) setLoadingManualTiers(false)
+    }
+  }
 
   useEffect(() => {
     const controller = new AbortController()
-    fetch(config.REST_API.Supervisor.TierConfiguration, { headers: supervisorHeaders(), signal: controller.signal })
+    fetch(config.REST_API.Tiers.Thresholds, { headers: supervisorHeaders(), signal: controller.signal })
       .then(async (response) => {
         const data = await response.json()
         if (!response.ok) throw new Error(data.message || 'Unable to load tier configuration.')
-        setTiers(data.tiers)
+        setThresholds(data.thresholds || [])
       })
-      .catch((loadError) => {
-        if (!controller.signal.aborted) setError(loadError.message || 'Unable to load tier configuration.')
+      .catch((error) => {
+        if (!controller.signal.aborted) setThresholdStatus({ type: 'error', message: error.message || 'Unable to load tier configuration.' })
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false)
+        if (!controller.signal.aborted) setLoadingThresholds(false)
       })
+
+    fetch(config.REST_API.Review.Applications, { headers: supervisorHeaders(), signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json()
+        if (!response.ok) throw new Error(data.message || 'Unable to load approved customers.')
+        setApprovedCustomers((data.applications || []).filter((application) => application.status === 'approved'))
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setApprovedCustomers([])
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoadingCustomers(false)
+      })
+
+    loadManualTierCustomers(controller.signal)
     return () => controller.abort()
   }, [])
 
+  useEffect(() => {
+    if (!customerPickerOpen) return undefined
+    customerSearchRef.current?.focus()
+    const closeOnOutsideClick = (event) => {
+      if (!customerPickerRef.current?.contains(event.target)) setCustomerPickerOpen(false)
+    }
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setCustomerPickerOpen(false)
+    }
+    document.addEventListener('mousedown', closeOnOutsideClick)
+    document.addEventListener('keydown', closeOnEscape)
+    return () => {
+      document.removeEventListener('mousedown', closeOnOutsideClick)
+      document.removeEventListener('keydown', closeOnEscape)
+    }
+  }, [customerPickerOpen])
+
+  const saveThresholds = async () => {
+    setSavingThresholds(true)
+    try {
+      const response = await fetch(config.REST_API.Tiers.Thresholds, {
+        method: 'PUT',
+        headers: { ...supervisorHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ thresholds }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.message || 'Unable to save tier thresholds.')
+      setThresholds(data.thresholds || thresholds)
+      setThresholdStatus({ type: 'success', message: 'Tier thresholds updated.' })
+      notifyAuditLogUpdated()
+    } catch (error) {
+      setThresholdStatus({ type: 'error', message: error.message || 'Unable to save tier thresholds.' })
+    } finally {
+      setSavingThresholds(false)
+    }
+  }
+
+  const updateCustomerTier = async () => {
+    if (!selectedCustomer) return
+    setUpdatingTier(true)
+    try {
+      const response = await fetch(config.REST_API.Tiers.CustomerTier(selectedCustomer), {
+        method: 'POST',
+        headers: { ...supervisorHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tier: selectedTier }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.message || 'Unable to update customer tier.')
+      await loadManualTierCustomers()
+      setTierStatus({ type: 'success', message: 'Customer tier updated.' })
+      notifyAuditLogUpdated()
+    } catch (error) {
+      setTierStatus({ type: 'error', message: error.message || 'Unable to update customer tier.' })
+    } finally {
+      setUpdatingTier(false)
+    }
+  }
+
+  const revertCustomerTier = async (phone) => {
+    setRevertingTierPhone(phone)
+    try {
+      const response = await fetch(config.REST_API.Tiers.RevertCustomerTier(phone), {
+        method: 'POST',
+        headers: supervisorHeaders(),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.message || 'Unable to revert customer tier.')
+      await loadManualTierCustomers()
+      setTierStatus({ type: 'success', message: `Customer returned to automatic ${data.tier} tier.` })
+      notifyAuditLogUpdated()
+    } catch (error) {
+      setTierStatus({ type: 'error', message: error.message || 'Unable to revert customer tier.' })
+    } finally {
+      setRevertingTierPhone('')
+    }
+  }
+
+  return (
+    <section className="threshold-panel card-light tier-configuration-panel" id="tier-configuration">
+        <div className="threshold-header">
+          <h3>Lifetime Tier Thresholds</h3>
+          <button className="edit-btn" onClick={saveThresholds} disabled={savingThresholds || loadingThresholds}>
+            {savingThresholds ? 'Saving...' : 'Save Thresholds'}
+          </button>
+        </div>
+        {thresholdStatus.message && <div className={`status-banner ${thresholdStatus.type}`} role={thresholdStatus.type === 'error' ? 'alert' : 'status'}>{thresholdStatus.message}</div>}
+        <div className="threshold-list">
+          {loadingThresholds && <p role="status">Loading tier thresholds...</p>}
+          {!loadingThresholds && thresholds.map(({ name, minimum }) => (
+            <div key={name} className="threshold-item">
+              <div className={`threshold-icon ${tierMap[name] || 'tier-default'}`}><Icon name="star" /></div>
+              <div className="threshold-copy">
+                <div className="threshold-name">{name}</div>
+                <div className="threshold-meta">Minimum lifetime transaction volume</div>
+              </div>
+              <input
+                className="threshold-amount"
+                aria-label={`${name} tier minimum lifetime transaction volume`}
+                type="number"
+                min="0"
+                value={minimum}
+                onChange={(event) => setThresholds((current) => current.map((tier) => tier.name === name ? { ...tier, minimum: Number(event.target.value) } : tier))}
+              />
+            </div>
+          ))}
+        </div>
+        <div className="tier-override-controls">
+          <strong>Manual Customer Tier</strong>
+          {tierStatus.message && <div className={`status-banner ${tierStatus.type}`} role={tierStatus.type === 'error' ? 'alert' : 'status'}>{tierStatus.message}</div>}
+          <div className="tier-customer-picker" ref={customerPickerRef}>
+            <button
+              className="tier-customer-picker-trigger"
+              type="button"
+              aria-haspopup="dialog"
+              aria-expanded={customerPickerOpen}
+              onClick={() => {
+                setCustomerSearch('')
+                setCustomerPickerOpen((open) => !open)
+              }}
+            >
+              <span>
+                {approvedCustomers.find((customer) => customer.phone === selectedCustomer)?.name
+                  || (loadingCustomers ? 'Loading approved customers...' : 'Select approved customer')}
+              </span>
+              <span className="tier-customer-picker-chevron" aria-hidden="true" />
+            </button>
+            {customerPickerOpen && (
+              <div className="tier-customer-picker-dropdown" role="dialog" aria-label="Select approved customer">
+                <input
+                  className="tier-customer-picker-search"
+                  ref={customerSearchRef}
+                  type="search"
+                  aria-label="Search approved customers"
+                  placeholder="Search by name or phone"
+                  value={customerSearch}
+                  onChange={(event) => setCustomerSearch(event.target.value)}
+                />
+                <div className="tier-customer-picker-options" role="listbox" aria-label="Approved customers">
+                  {filteredCustomers.length > 0 ? filteredCustomers.map((customer) => (
+                    <button
+                      key={customer.phone}
+                      className="tier-customer-picker-option"
+                      type="button"
+                      role="option"
+                      aria-selected={selectedCustomer === customer.phone}
+                      onClick={() => {
+                        setSelectedCustomer(customer.phone)
+                        setCustomerPickerOpen(false)
+                        setCustomerSearch('')
+                      }}
+                    >
+                      <span>{customer.name}</span>
+                      <small>{formatPhone(customer.phone)}</small>
+                    </button>
+                  )) : (
+                    <div className="tier-customer-picker-empty">
+                      {loadingCustomers ? 'Loading approved customers...' : approvedCustomers.length === 0 ? 'No approved customers.' : 'No customers found.'}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+          <select aria-label="Manual tier" value={selectedTier} onChange={(event) => setSelectedTier(event.target.value)}>
+            {['Bronze', 'Silver', 'Gold', 'Diamond'].map((tier) => <option key={tier} value={tier}>{tier}</option>)}
+          </select>
+          <button className="edit-btn" onClick={updateCustomerTier} disabled={!selectedCustomer || updatingTier}>
+            {updatingTier ? 'Updating...' : 'Update Tier'}
+          </button>
+        </div>
+        <div className="manual-tier-table-section">
+          <h4>Manually Changed Tiers</h4>
+          {manualTierError && <div className="status-banner error" role="alert">{manualTierError}</div>}
+          <div className="table-scroll">
+            <table className="data-table manual-tier-table">
+              <thead><tr><th>Customer</th><th>Manual Tier</th><th>Original Tier (Usage)</th><th>Lifetime Volume</th><th>Last Activity</th><th>Changed By</th><th>Action</th></tr></thead>
+              <tbody>
+                {!loadingManualTiers && !manualTierError && manualTierCustomers.length === 0 && <tr><td colSpan="7">No manually changed tiers.</td></tr>}
+                {manualTierCustomers.map((customer) => (
+                  <tr key={customer.phone}>
+                    <td>{customer.name}<br /><small>{formatPhone(customer.phone)}</small></td>
+                    <td><TierBadge label={customer.rewardTier} /></td>
+                    <td><TierBadge label={customer.originalTier} /></td>
+                    <td>{formatCurrency(customer.lifetimeVolume)}</td>
+                    <td>{formatActivityDate(customer.lastActivityAt)}</td>
+                    <td>{customer.changedBy || 'Unknown'}</td>
+                    <td>
+                      <button className="edit-btn" onClick={() => revertCustomerTier(customer.phone)} disabled={revertingTierPhone === customer.phone} title="Clear the manual override and resume automatic tier calculation">
+                        {revertingTierPhone === customer.phone ? 'Reverting...' : 'Revert to Normal'}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {loadingManualTiers && <tr><td colSpan="7">Loading manual tier overrides...</td></tr>}
+              </tbody>
+            </table>
+          </div>
+        </div>
+    </section>
+  )
+}
+
+export function SupervisorTierPage() {
   return (
     <AppLayout route="supervisor">
       <div className="page-header compact"><h1>Tier Configuration</h1></div>
-      <section className="supervisor-audit-panel card-light" aria-label="Configured tiers">
-        <div className="supervisor-audit-heading"><h3>Lifetime Tier Thresholds</h3><Link to="/supervisor#tier-configuration">Edit thresholds and customer overrides</Link></div>
-        {error && <div className="status-banner error" role="alert">{error}</div>}
-        <div className="table-scroll">
-          <table className="data-table">
-            <thead><tr><th>Tier</th><th>Minimum lifetime transaction volume</th></tr></thead>
-            <tbody>
-              {loading && <tr><td colSpan="2">Loading tier configuration...</td></tr>}
-              {!loading && !error && tiers.length === 0 && <tr><td colSpan="2">No tiers are configured.</td></tr>}
-              {!loading && !error && tiers.map((tier) => (
-                <tr key={tier.name}><td>{tier.name}</td><td>{Number(tier.minimum).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</td></tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+      <SupervisorTierManagement />
     </AppLayout>
   )
 }

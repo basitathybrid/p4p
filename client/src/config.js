@@ -50,6 +50,7 @@ const config = {
     },
     Customer: {
       Session: `${ROOT_URL}customer/session`,
+      Transactions: `${ROOT_URL}customer/transactions`,
       Profile: `${ROOT_URL}customer/profile`,
       ProfilePicture: `${ROOT_URL}customer/profile-picture`,
       Missions: `${ROOT_URL}customer/missions`,
