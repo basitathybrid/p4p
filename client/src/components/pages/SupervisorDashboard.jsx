@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import * as XLSX from 'xlsx'
 import roles, { tierMap } from '../../data/roles'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
-import { AppLayout } from '../layout/AppLayout'
+import { AppLayout, useIsPhoneLayout } from '../layout/AppLayout'
 import { Icon, StatCard, StatusBadge, TierBadge } from '../ui/Icon'
 import { SupervisorCustomerDirectory } from '../ui/SupervisorCustomerDirectory'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
+import { SupervisorMobileHome } from '../ui/SupervisorMobileHome'
 import { notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
 
 const SUPERVISOR_HEADERS = () => ({
@@ -97,8 +98,15 @@ function buildApprovedCustomersWorkbook(rows) {
   return workbook
 }
 
-function SupervisorTable({ onStatusCountsChange }) {
+const DASHBOARD_SECTIONS = ['approvals', 'workflow', 'customers', 'audit', 'uploads', 'tiers']
+const MAIN_SECTIONS = ['approvals', 'reports', 'workflow', 'customers', 'audit']
+const SIDE_SECTIONS = ['uploads', 'tiers']
+
+function SupervisorTable({ onStatusCountsChange = () => {}, sections = DASHBOARD_SECTIONS }) {
   const location = useLocation()
+  const show = (section) => sections.includes(section)
+  const showMain = MAIN_SECTIONS.some(show)
+  const showSide = SIDE_SECTIONS.some(show)
   const [applications, setApplications] = useState([])
   const [approvedCustomers, setApprovedCustomers] = useState([])
   const [selectedPhone, setSelectedPhone] = useState('')
@@ -512,10 +520,15 @@ function SupervisorTable({ onStatusCountsChange }) {
     { label: 'Active & Eligible', count: String(statusCounts.active), active: statusCounts.active > 0 },
   ]
 
+  if (!showMain && !showSide) return null
+
   return (
     <>
-    <div className="supervisor-layout">
+    <div className={`supervisor-layout ${showMain && showSide ? '' : 'supervisor-layout-single'}`}>
+      {showMain && (
       <div className="supervisor-main">
+        {show('approvals') && (
+        <>
         <div className="supervisor-queue card-light" id="pending-applications">
           <div className="section-title-row">
             <h3>Pending Applications</h3>
@@ -612,7 +625,25 @@ function SupervisorTable({ onStatusCountsChange }) {
             <button className="reject-btn" onClick={() => handleDecision('rejected')} disabled={!selectedApplication || saving}>Reject</button>
           </div>
         </div>
+        </>
+        )}
 
+        {show('reports') && (
+          <div className="supervisor-reports-panel card-light">
+            <div className="section-title-row">
+              <h3>Approved Customers Export</h3>
+              <button className="ghost-link" onClick={handleExportApproved} disabled={exporting}>
+                {exporting ? 'Exporting…' : 'Export Approved (Excel)'}
+              </button>
+            </div>
+            <p className="supervisor-reports-copy">Download every approved customer as an Excel spreadsheet.</p>
+            {status.message && (
+              <div className={`status-banner ${status.type}`}>{status.message}</div>
+            )}
+          </div>
+        )}
+
+        {show('workflow') && (
         <div className="workflow-panel card-light">
           <div className="workflow-head">Application Status & Workflow</div>
           <div className="workflow-steps">
@@ -627,11 +658,15 @@ function SupervisorTable({ onStatusCountsChange }) {
             ))}
           </div>
         </div>
-        <SupervisorCustomerDirectory />
-        <SupervisorAuditLog />
+        )}
+        {show('customers') && <SupervisorCustomerDirectory />}
+        {show('audit') && <SupervisorAuditLog />}
       </div>
+      )}
 
+      {showSide && (
       <div className="supervisor-side">
+        {show('uploads') && (
         <div className="upload-panel card-light">
           <div className="upload-header">
             <h3>P3M Upload</h3>
@@ -664,7 +699,9 @@ function SupervisorTable({ onStatusCountsChange }) {
           </div>
           <button className="ghost-link block-link">View upload history</button>
         </div>
+        )}
 
+        {show('tiers') && (
         <div className="threshold-panel card-light" id="tier-configuration">
           <div className="threshold-header">
             <h3>Lifetime Tier Thresholds</h3>
@@ -802,13 +839,17 @@ function SupervisorTable({ onStatusCountsChange }) {
             </div>
           </div>
         </div>
+        )}
       </div>
+      )}
     </div>
     </>
   )
 }
 
 export function SupervisorDashboard() {
+  const location = useLocation()
+  const isPhone = useIsPhoneLayout()
   const [statusCounts, setStatusCounts] = useState({ submitted: 0, pendingReview: 0, decided: 0, active: 0 })
   const { profileImage } = useProfilePicture('supervisor')
 
@@ -831,6 +872,29 @@ export function SupervisorDashboard() {
       note: 'All time',
     },
   ]
+
+  if (isPhone) {
+    // Old links (e.g. supervisor notifications) point at sections of the dashboard;
+    // on phones those sections live on their own pages.
+    if (new URLSearchParams(location.search).get('application') || location.hash === '#pending-applications') {
+      return <Navigate to={`/supervisor/approvals${location.search}`} replace />
+    }
+    if (location.hash === '#tier-configuration') {
+      return (
+        <>
+          <div className="page-header compact"><h1>Tier Thresholds</h1></div>
+          <SupervisorTable sections={['tiers']} />
+        </>
+      )
+    }
+    return (
+      <>
+        <SupervisorMobileHome stats={stats} />
+        {/* Renders nothing; keeps the stat counts loading exactly as on desktop. */}
+        <SupervisorTable onStatusCountsChange={setStatusCounts} sections={[]} />
+      </>
+    )
+  }
 
   return (
     <>
@@ -863,6 +927,49 @@ export function SupervisorPage() {
   return (
     <AppLayout route="supervisor">
       <SupervisorDashboard />
+    </AppLayout>
+  )
+}
+
+function SupervisorSectionPage({ title, sections }) {
+  return (
+    <AppLayout route="supervisor">
+      <div className="page-header compact"><h1>{title}</h1></div>
+      <SupervisorTable sections={sections} />
+    </AppLayout>
+  )
+}
+
+export function SupervisorApprovalsPage() {
+  return <SupervisorSectionPage title="Pending Approvals" sections={['approvals']} />
+}
+
+export function SupervisorCustomersPage() {
+  return (
+    <AppLayout route="supervisor">
+      <div className="page-header compact"><h1>Customers</h1></div>
+      <SupervisorCustomerDirectory />
+    </AppLayout>
+  )
+}
+
+export function SupervisorUploadsPage() {
+  return <SupervisorSectionPage title="Uploads" sections={['uploads']} />
+}
+
+export function SupervisorReportsPage() {
+  return <SupervisorSectionPage title="Reports" sections={['reports', 'workflow']} />
+}
+
+export function SupervisorComingSoonPage({ title }) {
+  return (
+    <AppLayout route="supervisor">
+      <div className="page-header compact"><h1>{title}</h1></div>
+      <section className="supervisor-coming-soon card-light">
+        <Icon name="spark" />
+        <h3>Coming soon</h3>
+        <p>{title} is not available yet. Check back after the next update.</p>
+      </section>
     </AppLayout>
   )
 }

@@ -8848,3 +8848,347 @@ button {
     width: 100%;
   }
 }
+
+/* ── Supervisor phone tile home ───────────────────────────────────────────
+   Phone only (max-width: 760px, the same breakpoint the sidebar already uses).
+   Desktop and tablet keep the sidebar and full dashboard. */
+.supervisor-mobile-brand,
+.supervisor-mobile-identity,
+.supervisor-mobile-back {
+  display: none;
+}
+
+.supervisor-layout.supervisor-layout-single {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.supervisor-reports-panel {
+  padding: 18px 20px;
+}
+
+.supervisor-reports-copy {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+
+.supervisor-shell .supervisor-reports-copy {
+  color: rgba(228, 214, 255, 0.72);
+}
+
+.supervisor-coming-soon {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 36px 20px;
+  text-align: center;
+}
+
+.supervisor-coming-soon svg {
+  width: 40px;
+  height: 40px;
+  color: #c98cff;
+}
+
+.supervisor-coming-soon h3,
+.supervisor-coming-soon p {
+  margin: 0;
+}
+
+.supervisor-shell .supervisor-coming-soon h3 { color: #f6ebff; }
+.supervisor-shell .supervisor-coming-soon p { color: rgba(228, 214, 255, 0.72); }
+
+.supervisor-mobile-home .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .supervisor-shell .sidebar {
+    display: none;
+  }
+
+  .supervisor-shell .topbar {
+    position: sticky;
+    top: 0;
+    gap: 8px;
+    height: auto;
+    min-height: 64px;
+    padding: 10px 12px;
+    background: rgba(14, 5, 32, 0.86);
+  }
+
+  .supervisor-shell .supervisor-mobile-brand {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+  }
+
+  .supervisor-mobile-brand img {
+    display: block;
+    height: 36px;
+    width: auto;
+    max-width: 92px;
+    object-fit: contain;
+  }
+
+  .supervisor-shell .topbar-actions {
+    width: auto;
+    flex: 1 1 auto;
+    min-width: 0;
+    gap: 8px;
+  }
+
+  .supervisor-shell .supervisor-mobile-identity {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 0 1 auto;
+    margin-right: auto;
+    margin-left: auto;
+    padding: 4px 10px 4px 4px;
+    border: 1px solid rgba(199, 103, 255, 0.35);
+    border-radius: 999px;
+    background: rgba(38, 12, 78, 0.72);
+  }
+
+  .supervisor-mobile-identity-icon {
+    display: grid;
+    place-items: center;
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: rgba(141, 92, 255, 0.28);
+    color: #c79bff;
+  }
+
+  .supervisor-mobile-identity-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .supervisor-mobile-identity-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .supervisor-mobile-identity-tag {
+    padding: 1px 5px;
+    border: 1px solid rgba(242, 182, 45, 0.85);
+    border-radius: 4px;
+    color: #f4d97c;
+    font-size: 7px;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    line-height: 1.2;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .supervisor-mobile-identity-name {
+    max-width: 100%;
+    overflow: hidden;
+    color: #f6ebff;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* The bell is no longer at the right edge, so pin the dropdown under the whole top bar. */
+  .supervisor-shell .notifications-dropdown {
+    position: fixed;
+    top: 66px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+  }
+
+  .supervisor-shell .toolbar-user {
+    padding: 0;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  .supervisor-shell .supervisor-mobile-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin: 0 0 12px;
+    padding: 7px 14px 7px 8px;
+    border: 1px solid rgba(199, 103, 255, 0.4);
+    border-radius: 999px;
+    background: rgba(38, 12, 78, 0.72);
+    color: #f6ebff;
+    font-size: 13px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+
+  .supervisor-mobile-back-icon {
+    width: 18px;
+    height: 18px;
+    transform: rotate(180deg);
+  }
+
+  .supervisor-mobile-home {
+    display: grid;
+    gap: 16px;
+  }
+
+  .supervisor-mobile-stats {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    padding: 10px;
+    border: 1px solid rgba(199, 103, 255, 0.28);
+    border-radius: 20px;
+    background: linear-gradient(160deg, rgba(42, 14, 86, 0.82), rgba(18, 6, 40, 0.9));
+    box-shadow: 0 14px 30px rgba(6, 0, 18, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  }
+
+  .supervisor-mobile-stat {
+    --tone: #8d5cff;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    min-width: 0;
+    padding: 10px 8px;
+    border: 1px solid rgba(199, 103, 255, 0.18);
+    border-radius: 14px;
+    background: rgba(10, 3, 26, 0.55);
+  }
+
+  .supervisor-mobile-stat-icon {
+    display: grid;
+    place-items: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--tone) 22%, transparent);
+    color: var(--tone);
+  }
+
+  .supervisor-mobile-stat-icon svg {
+    width: 15px;
+    height: 15px;
+  }
+
+  .supervisor-mobile-stat-label {
+    max-width: 100%;
+    overflow: hidden;
+    color: rgba(228, 214, 255, 0.78);
+    font-size: 10px;
+    font-weight: 600;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .supervisor-mobile-stat-value {
+    color: #fff;
+    font-size: 22px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .supervisor-mobile-tiles {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .supervisor-mobile-tile {
+    --tone: #8d5cff;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    min-height: 104px;
+    padding: 14px 6px;
+    border: 1px solid rgba(199, 103, 255, 0.24);
+    border-radius: 20px;
+    background: linear-gradient(160deg, rgba(40, 13, 80, 0.86), rgba(16, 5, 36, 0.92));
+    box-shadow: 0 10px 22px rgba(6, 0, 18, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    color: #f6ebff;
+    text-align: center;
+    text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+    transition: transform 0.12s ease, border-color 0.12s ease;
+  }
+
+  .supervisor-mobile-tile:active {
+    transform: scale(0.97);
+  }
+
+  .supervisor-mobile-tile:focus-visible {
+    outline: 2px solid #c79bff;
+    outline-offset: 2px;
+  }
+
+  .supervisor-mobile-tile-icon {
+    color: var(--tone);
+    filter: drop-shadow(0 0 6px color-mix(in srgb, var(--tone) 55%, transparent));
+  }
+
+  .supervisor-mobile-tile-icon svg {
+    width: 32px;
+    height: 32px;
+  }
+
+  .supervisor-mobile-tile-label {
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.2;
+  }
+
+  .supervisor-mobile-tile.is-current {
+    border-color: rgba(214, 160, 255, 0.9);
+    background: linear-gradient(145deg, #9b4dff 0%, #7a2cf0 45%, #c13cff 100%);
+    box-shadow: 0 0 22px rgba(170, 70, 255, 0.65), 0 10px 22px rgba(6, 0, 18, 0.4);
+  }
+
+  .supervisor-mobile-tile.is-current .supervisor-mobile-tile-icon {
+    color: #fff;
+    filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.6));
+  }
+
+  .supervisor-mobile-tile-badge {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    min-width: 20px;
+    padding: 3px 5px;
+    border-radius: 999px;
+    background: #d72e55;
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1;
+  }
+
+  .supervisor-mobile-stat.tone-blue,
+  .supervisor-mobile-tile.tone-blue { --tone: #4da3ff; }
+  .supervisor-mobile-stat.tone-green,
+  .supervisor-mobile-tile.tone-green { --tone: #39d98a; }
+  .supervisor-mobile-stat.tone-purple,
+  .supervisor-mobile-tile.tone-purple { --tone: #b07cff; }
+  .supervisor-mobile-stat.tone-orange,
+  .supervisor-mobile-tile.tone-orange { --tone: #ff9f43; }
+  .supervisor-mobile-tile.tone-cyan { --tone: #35d6e8; }
+  .supervisor-mobile-tile.tone-gold { --tone: #f4c542; }
+  .supervisor-mobile-tile.tone-pink { --tone: #ff5fa8; }
+  .supervisor-mobile-tile.tone-slate { --tone: #c3b6e0; }
+}

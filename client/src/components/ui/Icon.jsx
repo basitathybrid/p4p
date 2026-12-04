@@ -12,6 +12,7 @@ export function Icon({ name, className = '' }) {
   const icons = {
     dashboard: (<svg {...common}><path d="M4 11.5h7V4H4zm9 0h7V4h-7zm-9 9h7v-7H4zm9 0h7v-7h-7z" /></svg>),
     home: (<svg {...common}><path d="M3 10.5 12 3l9 7.5" /><path d="M5.5 9.5V19h13V9.5" /><path d="M10 19v-6h4v6" /></svg>),
+    users: (<svg {...common}><path d="M14.5 19a4 4 0 0 0-8 0" /><circle cx="10.5" cy="8.5" r="3.2" /><path d="M16 5.6a3.1 3.1 0 0 1 0 5.8M21 19a4 4 0 0 0-3-3.9" /></svg>),
     user: (<svg {...common}><path d="M16 19a4 4 0 0 0-8 0" /><circle cx="12" cy="8" r="3.5" /></svg>),
     edit: (<svg {...common}><path d="M4 20h4l10.5-10.5a2.1 2.1 0 0 0-3-3L5 17v3Z" /><path d="M13.5 6.5l4 4" /></svg>),
     gift: (<svg {...common}><rect x="5" y="10" width="14" height="9" rx="2" /><path d="M12 10v9M5 14h14M9 10V7.8A1.8 1.8 0 0 1 10.8 6h2.4A1.8 1.8 0 0 1 15 7.8V10" /><path d="M9 10h6" /></svg>),

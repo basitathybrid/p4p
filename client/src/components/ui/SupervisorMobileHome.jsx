@@ -1,0 +1,65 @@
+import { Link } from 'react-router-dom'
+import { Icon } from './Icon'
+import { useAppLayout } from '../layout/AppLayout'
+
+// Phone-only home screen for supervisors: a stat strip and a grid of feature tiles.
+export const SUPERVISOR_HOME_TILES = [
+  { label: 'Home', icon: 'home', to: '/supervisor', tone: 'home', current: true },
+  { label: 'Pending Approvals', icon: 'pending', to: '/supervisor/approvals', tone: 'blue' },
+  { label: 'Customers', icon: 'users', to: '/supervisor/customers', tone: 'cyan' },
+  { label: 'Transactions', icon: 'money', to: '/supervisor/transactions', tone: 'green' },
+  { label: 'Uploads', icon: 'upload', to: '/supervisor/uploads', tone: 'purple' },
+  { label: 'Tier Configuration', icon: 'tier-config', to: '/supervisor/tiers', tone: 'gold' },
+  { label: 'Reports', icon: 'reports', to: '/supervisor/reports', tone: 'pink' },
+  { label: 'Audit Logs', icon: 'audit', to: '/supervisor/audit-logs', tone: 'orange' },
+  { label: 'Settings', icon: 'settings', to: '/supervisor/settings', tone: 'slate' },
+  { label: 'Daily Missions', icon: 'spark', to: '/supervisor/missions', tone: 'gold' },
+  { label: 'Support Chat', icon: 'headset', to: '/supervisor/chat', tone: 'cyan', badge: 'chat' },
+  { label: 'Game Credit Points', icon: 'gamepad', to: '/supervisor/game-credit-points', tone: 'green' },
+  { label: 'Game Credit Requests', icon: 'gift', to: '/supervisor/game-credit-requests', tone: 'pink' },
+]
+
+const STAT_ITEMS = [
+  { label: 'Pending', icon: 'user', tone: 'blue' },
+  { label: 'Approved', icon: 'check', tone: 'green' },
+  { label: 'Uploads', icon: 'upload', tone: 'purple' },
+  { label: 'Unmatched', icon: 'alert', tone: 'orange' },
+]
+
+export function SupervisorMobileHome({ stats }) {
+  const { unreadChatCount } = useAppLayout()
+
+  return (
+    <div className="supervisor-mobile-home">
+      <h1 className="sr-only">Supervisor home</h1>
+      <section className="supervisor-mobile-stats" aria-label="Today at a glance">
+        {STAT_ITEMS.map((item, index) => (
+          <div key={item.label} className={`supervisor-mobile-stat tone-${item.tone}`} title={stats[index]?.title}>
+            <span className="supervisor-mobile-stat-icon"><Icon name={item.icon} /></span>
+            <span className="supervisor-mobile-stat-label">{item.label}</span>
+            <strong className="supervisor-mobile-stat-value">{stats[index]?.value ?? '0'}</strong>
+          </div>
+        ))}
+      </section>
+
+      <nav className="supervisor-mobile-tiles" aria-label="Supervisor features">
+        {SUPERVISOR_HOME_TILES.map((tile) => (
+          <Link
+            key={tile.label}
+            to={tile.to}
+            className={`supervisor-mobile-tile tone-${tile.tone} ${tile.current ? 'is-current' : ''}`}
+            aria-current={tile.current ? 'page' : undefined}
+          >
+            <span className="supervisor-mobile-tile-icon"><Icon name={tile.icon} /></span>
+            <span className="supervisor-mobile-tile-label">{tile.label}</span>
+            {tile.badge === 'chat' && unreadChatCount > 0 && (
+              <span className="supervisor-mobile-tile-badge" aria-label={`${unreadChatCount} unread chat messages`}>
+                {unreadChatCount > 99 ? '99+' : unreadChatCount}
+              </span>
+            )}
+          </Link>
+        ))}
+      </nav>
+    </div>
+  )
+}

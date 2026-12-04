@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '../ui/Icon'
 import roles from '../../data/roles'
 import config from '../../config'
@@ -8,6 +8,33 @@ import { AccountSettings } from '../pages/AccountSettings'
 import { SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import moreThanJustPlay from '../../assets/more-than-just-play.png'
+
+// Phone breakpoint: matches the existing `@media (max-width: 760px)` rules in App.css.
+export const PHONE_LAYOUT_QUERY = '(max-width: 760px)'
+
+const matchesPhoneLayout = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' &&
+  window.matchMedia(PHONE_LAYOUT_QUERY).matches
+
+export function useIsPhoneLayout() {
+  const [isPhone, setIsPhone] = useState(matchesPhoneLayout)
+
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return undefined
+    const query = window.matchMedia(PHONE_LAYOUT_QUERY)
+    const update = () => setIsPhone(query.matches)
+    update()
+    query.addEventListener('change', update)
+    return () => query.removeEventListener('change', update)
+  }, [])
+
+  return isPhone
+}
+
+const AppLayoutContext = createContext({ unreadChatCount: 0 })
+
+export function useAppLayout() {
+  return useContext(AppLayoutContext)
+}
 
 export function AppLayout({ route, children }) {
   const currentRole = roles[route]
@@ -27,6 +54,8 @@ export function AppLayout({ route, children }) {
   const supervisorSidebar = {
     Dashboard: 'dashboard',
     'Pending Approvals': 'pending',
+    Customers: 'users',
+    Uploads: 'upload',
     'Game credit requests': 'user',
     Transactions: 'money',
     'Game Credit Points': 'upload',
@@ -38,6 +67,10 @@ export function AppLayout({ route, children }) {
     Settings: 'settings',
   }
   const supervisorPaths = {
+    'Pending Approvals': '/supervisor/approvals',
+    Customers: '/supervisor/customers',
+    Uploads: '/supervisor/uploads',
+    Reports: '/supervisor/reports',
     'Audit Logs': '/supervisor/audit-logs',
     Transactions: '/supervisor/transactions',
     'Tier Configuration': '/supervisor/tiers',
@@ -471,7 +504,22 @@ export function AppLayout({ route, children }) {
             <Icon name="menu" />
           </button>
 
+          {route === 'supervisor' && (
+            <Link to="/supervisor" className="supervisor-mobile-brand" aria-label="Supervisor home">
+              <img src={play4PerksLogo} alt="Play4Perks" />
+            </Link>
+          )}
+
           <div className="topbar-actions">
+            {route === 'supervisor' && (
+              <div className="supervisor-mobile-identity" aria-label={`Signed in as ${displayUser.name}`}>
+                <span className="supervisor-mobile-identity-icon"><Icon name="user" /></span>
+                <span className="supervisor-mobile-identity-copy">
+                  <span className="supervisor-mobile-identity-tag">Executive Oversight</span>
+                  <span className="supervisor-mobile-identity-name">{displayUser.name}</span>
+                </span>
+              </div>
+            )}
             <span className="notification-wrap" ref={notificationRef}>
               <button type="button" className="header-icon" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={handleNotificationToggle}><Icon name="bell" /></button>
               {unreadNotificationCount > 0 && <span className="notification-badge">{unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</span>}
@@ -541,6 +589,13 @@ export function AppLayout({ route, children }) {
         </header>
 
         <div className="content-area">
+          {route === 'supervisor' && (location.pathname !== '/supervisor' || location.hash) && (
+            <Link to="/supervisor" className="supervisor-mobile-back">
+              <Icon name="chevron" className="supervisor-mobile-back-icon" />
+              <span>Home</span>
+            </Link>
+          )}
+          <AppLayoutContext.Provider value={{ unreadChatCount }}>
           {location.pathname.endsWith('/settings') && ['customer', 'supervisor', 'basic'].includes(route)
             ? (
               <AccountSettings
@@ -554,6 +609,7 @@ export function AppLayout({ route, children }) {
               />
             )
             : children}
+          </AppLayoutContext.Provider>
         </div>
       </main>
 

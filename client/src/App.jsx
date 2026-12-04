@@ -4,7 +4,14 @@ import './App.css'
 import config from './config'
 import { CustomerPage } from './components/pages/CustomerDashboard'
 import { BasicUserPage } from './components/pages/BasicUserDashboard'
-import { SupervisorPage } from './components/pages/SupervisorDashboard'
+import {
+  SupervisorApprovalsPage,
+  SupervisorComingSoonPage,
+  SupervisorCustomersPage,
+  SupervisorPage,
+  SupervisorReportsPage,
+  SupervisorUploadsPage,
+} from './components/pages/SupervisorDashboard'
 import { SupervisorAuditPage, SupervisorTransactionsPage, SupervisorTierPage } from './components/pages/SupervisorRecords'
 import { CustomerMissionsPage, SupervisorMissionsPage } from './components/pages/DailyMissions'
 import { CustomerSignupPage } from './components/pages/CustomerSignup'
@@ -82,6 +89,12 @@ function App() {
       <Route path="/basic-user/chat" element={<ProtectedRoute allowedRole="basic"><SupportChatPage role="basic" /></ProtectedRoute>} />
       <Route path="/basic-user/settings" element={<ProtectedRoute allowedRole="basic"><BasicUserPage /></ProtectedRoute>} />
       <Route path="/supervisor" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPage /></ProtectedRoute>} />
+      <Route path="/supervisor/approvals" element={<ProtectedRoute allowedRole="supervisor"><SupervisorApprovalsPage /></ProtectedRoute>} />
+      <Route path="/supervisor/customers" element={<ProtectedRoute allowedRole="supervisor"><SupervisorCustomersPage /></ProtectedRoute>} />
+      <Route path="/supervisor/uploads" element={<ProtectedRoute allowedRole="supervisor"><SupervisorUploadsPage /></ProtectedRoute>} />
+      <Route path="/supervisor/reports" element={<ProtectedRoute allowedRole="supervisor"><SupervisorReportsPage /></ProtectedRoute>} />
+      <Route path="/supervisor/game-credit-points" element={<ProtectedRoute allowedRole="supervisor"><SupervisorComingSoonPage title="Game Credit Points" /></ProtectedRoute>} />
+      <Route path="/supervisor/game-credit-requests" element={<ProtectedRoute allowedRole="supervisor"><SupervisorComingSoonPage title="Game Credit Requests" /></ProtectedRoute>} />
       <Route path="/supervisor/chat" element={<ProtectedRoute allowedRole="supervisor"><SupportChatPage role="supervisor" /></ProtectedRoute>} />
       <Route path="/supervisor/missions" element={<ProtectedRoute allowedRole="supervisor"><SupervisorMissionsPage /></ProtectedRoute>} />
       <Route path="/supervisor/audit-logs" element={<ProtectedRoute allowedRole="supervisor"><SupervisorAuditPage /></ProtectedRoute>} />
