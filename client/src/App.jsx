@@ -15,6 +15,7 @@ import LiveChatWidget from './components/ui/LiveChatWidget'
 import { SupportChatPage } from './components/pages/SupportChat'
 import Home from './pages/Home'
 import { endAnonymousSupportSession } from './anonymousSupportSession'
+import { HOME_PATH, isHomePath } from './routes'
 
 function ProtectedRoute({ children, allowedRole }) {
   const role = localStorage.getItem('p4p_user_role')
@@ -65,15 +66,16 @@ function App() {
   const { pathname } = useLocation()
 
   useEffect(() => {
-    if (pathname !== '/' && pathname !== '/home') endAnonymousSupportSession()
+    if (!isHomePath(pathname)) endAnonymousSupportSession()
   }, [pathname])
 
   return (
     <>
       <LiveChatWidget />
       <Routes>
-      <Route path="/" element={<Navigate to="/home" replace />} />
-      <Route path="/home" element={<Home />} />
+      <Route path="/" element={<HomeRedirect />} />
+      <Route path="/home" element={<HomeRedirect />} />
+      <Route path={HOME_PATH} element={<Home />} />
       <Route path="/customer" element={<ProtectedRoute allowedRole="customer"><CustomerPage /></ProtectedRoute>} />
       <Route path="/customer/missions" element={<ProtectedRoute allowedRole="customer"><CustomerMissionsPage /></ProtectedRoute>} />
       <Route path="/customer/chat" element={<ProtectedRoute allowedRole="customer"><SupportChatPage role="customer" /></ProtectedRoute>} />
@@ -95,6 +97,11 @@ function App() {
       </Routes>
     </>
   )
+}
+
+function HomeRedirect() {
+  const { search, hash } = useLocation()
+  return <Navigate to={{ pathname: HOME_PATH, search, hash }} replace />
 }
 
 export default App

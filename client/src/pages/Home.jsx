@@ -13,6 +13,7 @@ import city from '../assets/play4perks-extracted/city-artwork.png'
 import diamond from '../assets/play4perks-extracted/diamond-artwork.png'
 import gift from '../assets/play4perks-extracted/gift-box-artwork.png'
 import AnonymousSupportWidget from '../components/ui/AnonymousSupportWidget'
+import { HOME_PATH } from '../routes'
 
 // Slider pictures, in order. `focus` keeps the character in view when the
 // wide picture is cropped to fit the card.
@@ -104,7 +105,7 @@ export default function Home() {
             <span /><span /><span /><span />
           </button>
 
-          <Link to="/home" className="p4p-brand">
+          <Link to={HOME_PATH} className="p4p-brand">
             <img src="/images/p4p-logo.png" alt="Play4Perks" />
           </Link>
 

@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
+import { isHomePath } from '../../routes'
 
 const SCRIPT_ID = 'livechat-tracking-script'
 const SCRIPT_SRC = 'https://cdn.livechatinc.com/tracking.js'
@@ -33,7 +34,7 @@ export default function LiveChatWidget() {
   const { pathname } = useLocation()
 
   useEffect(() => {
-    if (pathname === '/' || pathname === '/home') {
+    if (isHomePath(pathname)) {
       if (window.LiveChatWidget) window.LiveChatWidget.call('hide')
       return
     }
