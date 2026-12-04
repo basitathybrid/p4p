@@ -342,7 +342,7 @@ function CustomerApprovedDashboard({ application, usage, transactions }) {
                   <tr>
                     <th>Date / Time</th>
                     <th>Type</th>
-                    <th>Game / Channel</th>
+                    <th>Transaction System / GR Name</th>
                     <th>Amount (USD)</th>
                     <th>Status</th>
                     <th>Reference ID</th>
@@ -355,7 +355,7 @@ function CustomerApprovedDashboard({ application, usage, transactions }) {
                     <tr key={row.transaction_id}>
                       <td>{formatActivityDate(row.transaction_datetime)}</td>
                       <td><span className="type-badge buy">{row.transaction_type.toUpperCase()}</span></td>
-                      <td>P3M</td>
+                      <td>{row.transaction_system || '—'}{row.gr_name ? <><br /><small>{row.gr_name}</small></> : null}</td>
                       <td>{formatCurrency(row.transaction_amount)}</td>
                       <td><StatusBadge text={row.transaction_status.toUpperCase()} tone="green" /></td>
                       <td>{row.transaction_id}</td>
@@ -550,4 +550,3 @@ export function CustomerPage() {
     </AppLayout>
   )
 }
-

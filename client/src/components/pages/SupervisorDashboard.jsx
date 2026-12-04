@@ -650,6 +650,7 @@ function SupervisorTable({ onStatusCountsChange }) {
           )}
           <ul className="upload-list">
             <li>Source: P3M CSV file containing last 24 hours of transactions.</li>
+            <li>Required columns: Phone Number, Transaction ID (Unique ID), Transaction Type, Transaction Date/Time, Transaction Amount (USD), Transaction Amount (SATS), Transaction Status, Transaction System, GR Name.</li>
             <li>Match on Phone Number only.</li>
             <li>Skip duplicate transactions.</li>
             <li>Only transactions for approved profiles will be processed.</li>

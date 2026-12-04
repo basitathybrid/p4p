@@ -4,11 +4,90 @@ const assert = require('node:assert/strict');
 process.env.JWT_SECRET = 'support-chat-test-secret';
 const db = require('./db');
 const { app } = require('./index');
-const { signCustomerToken, signSupervisorToken, signBasicUserToken } = require('./auth');
+const { signCustomerToken, signSupervisorToken, signBasicUserToken, signAnonymousSupportToken } = require('./auth');
 const { validateFile, deleteExpiredMessages } = require('./supportChat');
 
 const prechatDetails = { facebookName: 'Player Name', currentIssue: 'Need help', groupName: 'My Group' };
 const startChatOptions = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(prechatDetails) };
+
+test('unread counts and read receipts are scoped to each recipient and shared by staff', async () => {
+  const originalQuery = db.query;
+  const sessionId = '00000000-0000-4000-8000-000000000001';
+  const rows = [
+    { id: 1, phone: 'customer-one', role: 'customer', read: false },
+    { id: 2, phone: 'customer-one', role: 'customer', read: false },
+    { id: 3, phone: 'customer-one', role: 'supervisor', read: false },
+    { id: 4, phone: 'customer-two', role: 'basic', read: false },
+    { id: 5, sessionId, role: 'anonymous', read: false },
+    { id: 6, sessionId, role: 'basic', read: false },
+    { id: 7, phone: 'customer-one', role: 'customer', read: false, expired: true },
+  ];
+  db.query = async (sql, params = []) => {
+    if (sql.includes('is_active = 1')) return [[{ id: params[0] }]];
+    if (sql.includes('FROM applications WHERE')) return [[{ phone: params[0], name: 'Player' }]];
+    if (sql.includes('SELECT id FROM support_messages')) return [[{ id: 1 }]];
+    if (sql.includes('COUNT(*) AS unreadCount')) {
+      assert.match(sql, /INTERVAL 30 DAY/);
+      const staff = sql.includes("m.sender_role IN ('customer', 'anonymous')");
+      const selected = rows.filter((row) => !row.read && !row.expired && (
+        staff ? ['customer', 'anonymous'].includes(row.role)
+          : (row.phone === params[0] || row.sessionId === params[0]) && ['supervisor', 'basic'].includes(row.role)
+      ));
+      return [[{ unreadCount: selected.length }]];
+    }
+    if (sql.includes('UPDATE support_messages SET read_at')) {
+      assert.match(sql, /id <= \?/);
+      assert.match(sql, /INTERVAL 30 DAY/);
+      const [key, throughId, ...roles] = params;
+      const selected = rows.filter((row) => !row.read && !row.expired && row.id <= throughId
+        && (row.phone === key || row.sessionId === key) && roles.includes(row.role));
+      selected.forEach((row) => { row.read = true; });
+      return [{ affectedRows: selected.length }];
+    }
+    throw new Error(`Unexpected SQL: ${sql}`);
+  };
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${server.address().port}/api/support`;
+  const supervisor = signSupervisorToken({ id: 1 });
+  const basic = signBasicUserToken({ id: 2 });
+  const customer = signCustomerToken('customer-one');
+  const other = signCustomerToken('customer-two');
+  const anonymous = signAnonymousSupportToken(sessionId);
+  const headers = (token) => ({ Authorization: `Bearer ${token}` });
+  const count = async (token) => (await (await fetch(`${base}/unread`, { headers: headers(token) })).json()).unreadCount;
+  const mark = async (token, conversation, throughId) => fetch(`${base}/conversations/${encodeURIComponent(conversation)}/read`, {
+    method: 'POST',
+    headers: { ...headers(token), 'Content-Type': 'application/json' },
+    body: JSON.stringify({ throughId }),
+  });
+  try {
+    assert.equal((await fetch(`${base}/unread`)).status, 401);
+    assert.equal(await count(supervisor), 3);
+    assert.equal(await count(basic), 3);
+    assert.equal(await count(customer), 1);
+    assert.equal(await count(other), 1);
+    assert.equal(await count(anonymous), 1);
+    assert.equal((await mark(supervisor, 'customer-one', 1)).status, 200);
+    assert.equal(await count(basic), 2);
+    assert.equal(await count(customer), 1);
+    assert.equal((await mark(basic, 'customer-one', 2)).status, 200);
+    assert.equal(await count(supervisor), 1);
+    assert.equal((await mark(customer, 'customer-two', 6)).status, 200);
+    assert.equal(await count(customer), 0);
+    assert.equal(await count(other), 1);
+    assert.equal((await mark(anonymous, `anon:${sessionId}`, 6)).status, 200);
+    assert.equal(await count(anonymous), 0);
+    assert.equal(await count(supervisor), 1);
+    assert.equal((await mark(anonymous, 'anon:00000000-0000-4000-8000-000000000002', 6)).status, 403);
+    assert.equal((await mark(supervisor, `anon:${sessionId}`, -1)).status, 400);
+    assert.equal((await mark(supervisor, `anon:${sessionId}`, 5)).status, 200);
+    assert.equal(await count(basic), 0);
+  } finally {
+    db.query = originalQuery;
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
 
 test('support chat isolates customers, prevents staff initiation and streams updates', async () => {
   const query = db.query;
@@ -17,7 +96,7 @@ test('support chat isolates customers, prevents staff initiation and streams upd
   db.query = async (sql, params = []) => {
     calls.push({ sql, params });
     if (sql.includes('is_active = 1')) return [params[0] === 99 ? [] : [{ id: params[0] }]];
-    if (sql.includes('FROM applications WHERE')) return [[{ phone: params[0] }]];
+    if (sql.includes('FROM applications WHERE')) return [[{ phone: params[0], name: 'Registered Player' }]];
     if (sql.includes('SELECT id FROM support_messages')) return [params[0] === 'new-customer' ? [] : [{ id: 1 }]];
     if (sql.includes('attachment_data FROM support_messages')) return [[]];
     if (sql.includes('FROM support_messages WHERE customer_phone')) return [[{
@@ -50,6 +129,15 @@ test('support chat isolates customers, prevents staff initiation and streams upd
       })).status, 404);
     }
     assert.equal((await fetch(`${base}/conversations/customer-two/messages`, { headers: headers(customer) })).status, 200);
+    const uncachedHistory = await fetch(`${base}/conversations/customer-two/messages`, { headers: headers(customer) });
+    assert.equal(uncachedHistory.headers.get('cache-control'), 'private, no-store');
+    assert.equal((await uncachedHistory.json()).messages[0].senderName, 'Registered Player');
+    for (const token of [supervisor, basic]) {
+      const history = await fetch(`${base}/conversations/customer-one/messages`, { headers: headers(token) });
+      assert.equal((await history.json()).messages[0].senderName, 'Registered Player');
+    }
+    const uncachedInbox = await fetch(`${base}/conversations`, { headers: headers(basic) });
+    assert.equal(uncachedInbox.headers.get('cache-control'), 'private, no-store');
     const historyQuery = calls.find((call) => call.sql.includes('sender_role AS senderRole'));
     assert.equal(historyQuery.params[0], 'customer-one');
     assert.match(historyQuery.sql, /INTERVAL 30 DAY/);
@@ -98,6 +186,7 @@ test('anonymous support sessions can message staff and are available in the shar
   const query = db.query;
   const execute = db.execute;
   const savedMessages = [];
+  const savedAttachments = [];
   let savedDetails;
   let sessionId;
   db.query = async (sql, params = []) => {
@@ -107,6 +196,14 @@ test('anonymous support sessions can message staff and are available in the shar
       assert.equal(params[0], sessionId);
       assert.match(sql, /INTERVAL 30 DAY/);
       return [[savedDetails]];
+    }
+    if (sql.includes('attachment_data FROM support_messages')) {
+      const attachment = savedAttachments.find((item) => item.id === params[0] && item.sessionId === params[1]);
+      return [attachment ? [{
+        attachment_name: attachment.name,
+        attachment_type: attachment.type,
+        attachment_data: attachment.data,
+      }] : []];
     }
     if (sql.includes('sender_role AS senderRole')) {
       return [[...savedMessages].reverse().map((message, index) => ({
@@ -133,6 +230,18 @@ test('anonymous support sessions can message staff and are available in the shar
   };
   db.execute = async (sql, params) => {
     assert.match(sql, /anonymous_session_id/);
+    if (sql.includes('attachment_data') && params[5]) {
+      const id = 100 + savedAttachments.length;
+      savedAttachments.push({
+        id,
+        sessionId: params[1],
+        senderRole: params[2],
+        name: params[5],
+        type: params[6],
+        data: params[7],
+      });
+      return [{ insertId: id }];
+    }
     if (sql.includes('prechat_details')) {
       savedDetails = JSON.parse(params[2]);
       savedMessages.push([null, params[0], 'anonymous', 'Anonymous visitor', params[1]]);
@@ -193,6 +302,16 @@ test('anonymous support sessions can message staff and are available in the shar
     assert.equal(savedMessages[1][3], 'Anonymous visitor');
     assert.match(Buffer.from((await reader.read()).value).toString(), /event: change/);
 
+    const anonymousAttachment = await fetch(`${thread}/attachments`, {
+      method: 'POST',
+      headers: { ...headers(session.token), 'Content-Type': 'application/pdf', 'X-File-Name': 'visitor.pdf' },
+      body: '%PDF-1.7\nvisitor file',
+    });
+    assert.equal(anonymousAttachment.status, 201);
+    const staffDownload = await fetch(`${thread}/attachments/100`, { headers: headers(supervisor) });
+    assert.equal(staffDownload.status, 200);
+    assert.equal(await staffDownload.text(), '%PDF-1.7\nvisitor file');
+
     const inboxResponse = await fetch(`${base}/conversations`, { headers: headers(supervisor) });
     assert.equal(inboxResponse.status, 200);
     const inbox = await inboxResponse.json();
@@ -207,6 +326,25 @@ test('anonymous support sessions can message staff and are available in the shar
       body: JSON.stringify({ message: 'We can help' }),
     });
     assert.equal(replyResponse.status, 201);
+    assert.match(Buffer.from((await reader.read()).value).toString(), /event: change/);
+    const basicAttachment = await fetch(`${thread}/attachments`, {
+      method: 'POST',
+      headers: { ...headers(basic), 'Content-Type': 'application/pdf', 'X-File-Name': 'basic.pdf' },
+      body: '%PDF-1.7\nbasic file',
+    });
+    assert.equal(basicAttachment.status, 201);
+    const anonymousDownload = await fetch(`${thread}/attachments/101`, { headers: headers(session.token) });
+    assert.equal(anonymousDownload.status, 200);
+    assert.equal(await anonymousDownload.text(), '%PDF-1.7\nbasic file');
+    const supervisorAttachment = await fetch(`${thread}/attachments`, {
+      method: 'POST',
+      headers: { ...headers(supervisor), 'Content-Type': 'application/pdf', 'X-File-Name': 'supervisor.pdf' },
+      body: '%PDF-1.7\nsupervisor file',
+    });
+    assert.equal(supervisorAttachment.status, 201);
+    const secondAnonymousDownload = await fetch(`${thread}/attachments/102`, { headers: headers(session.token) });
+    assert.equal(secondAnonymousDownload.status, 200);
+    assert.equal(await secondAnonymousDownload.text(), '%PDF-1.7\nsupervisor file');
     const historyResponse = await fetch(`${thread}/messages`, { headers: headers(session.token) });
     const history = await historyResponse.json();
     assert.equal(history.messages[2].senderRole, 'supervisor');
@@ -319,18 +457,33 @@ test('support attachment limits and signatures are enforced', () => {
   assert.equal(validateFile('image/png', Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), null);
   assert.match(validateFile('image/png', Buffer.from('fake')), /does not match/);
   assert.match(validateFile('text/html', Buffer.from('hello')), /Only/);
-  assert.match(validateFile('application/pdf', Buffer.alloc(50 * 1024 * 1024 + 1)), /50 MB/);
-  assert.equal(validateFile('application/pdf', Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(50 * 1024 * 1024 - 5)])), null);
+  assert.match(validateFile('application/pdf', Buffer.alloc(10 * 1024 * 1024 + 1)), /10 MiB/);
+  assert.equal(validateFile('application/pdf', Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(10 * 1024 * 1024 - 5)])), null);
 });
 
-test('retention deletes old messages in batches and propagates errors', async () => {
+test('retention deletes expired text and attachment rows in batches and propagates errors', async () => {
   const query = db.query;
+  const rows = [
+    { id: 1, ageDays: 31, body: 'Old message', attachmentData: null },
+    { id: 2, ageDays: 31, body: null, attachmentData: Buffer.from('%PDF-old') },
+    { id: 3, ageDays: 29, body: 'Recent message', attachmentData: null },
+    { id: 4, ageDays: 29, body: null, attachmentData: Buffer.from('%PDF-recent') },
+  ];
   let count = 0;
   db.query = async (sql) => {
-    assert.match(sql, /created_at < DATE_SUB\(NOW\(\), INTERVAL 30 DAY\) LIMIT 500/);
-    return [{ affectedRows: count++ === 0 ? 500 : 1 }];
+    assert.equal(sql, 'DELETE FROM support_messages WHERE created_at < DATE_SUB(NOW(), INTERVAL 30 DAY) LIMIT 500');
+    count += 1;
+    const expired = rows.filter((row) => row.ageDays > 30).slice(0, 500);
+    for (const row of expired) rows.splice(rows.indexOf(row), 1);
+    return [{ affectedRows: expired.length }];
   };
   try {
+    await deleteExpiredMessages();
+    assert.equal(count, 1);
+    assert.deepEqual(rows.map((row) => row.id), [3, 4]);
+    assert.equal(rows[1].attachmentData.toString(), '%PDF-recent');
+    count = 0;
+    db.query = async () => [{ affectedRows: count++ === 0 ? 500 : 1 }];
     await deleteExpiredMessages();
     assert.equal(count, 2);
     db.query = async () => { throw new Error('database unavailable'); };

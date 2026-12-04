@@ -48,6 +48,22 @@
 .support-inbox button { display: block; width: 100%; text-align: left; margin-bottom: 6px; overflow-wrap: anywhere; }
 .support-inbox button.selected { background: #6b2fad; border-color: #d0a4ff; color: #fff; }
 .support-inbox small { display: block; margin-top: 3px; color: #e2d4f1; }
+.support-inbox-unread {
+  float: right;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: #d72e55;
+  color: #fff;
+  font-size: .75rem;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+}
 
 .support-prechat-details { padding: 12px; border: 1px solid rgba(206, 146, 255, .3); border-radius: 8px; background: #302047; }
 .support-prechat-details h2 { margin: 0 0 10px; font-size: 1rem; }

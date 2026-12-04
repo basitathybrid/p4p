@@ -6,6 +6,7 @@ const { importTransactions } = require('./transactionService');
 
 test('upload recalculates reward tier from the updated lifetime volume', async () => {
   const tierUpdates = [];
+  const insertedTransactions = [];
   const originalGetConnection = db.getConnection;
   const connection = {
     async beginTransaction() {},
@@ -23,7 +24,10 @@ test('upload recalculates reward tier from the updated lifetime volume', async (
       }
       if (sql.includes("FROM applications WHERE status = 'approved'")) return [[{ phone: '19195550147' }]];
       if (sql.includes('SELECT transaction_id FROM transactions')) return [[]];
-      if (sql.includes('INSERT INTO transactions')) return [{}];
+      if (sql.includes('INSERT INTO transactions')) {
+        insertedTransactions.push({ sql, params });
+        return [{}];
+      }
       if (sql.includes('INSERT INTO customer_usage')) return [{}];
       if (sql.includes('SELECT lifetime_transaction_volume, reward_tier FROM customer_usage')) return [[{ lifetime_transaction_volume: 5600 }]];
       if (sql.includes('UPDATE customer_usage SET reward_tier')) {
@@ -42,8 +46,8 @@ test('upload recalculates reward tier from the updated lifetime volume', async (
   db.getConnection = async () => connection;
   try {
     const csv = [
-      'NO,MOBILE_NO,TRANSACTION_ID,TRANSACTION_TYPE,TRANSACTION_DATETIME,AMOUNT,STATUS',
-      '1,9195550147,send-completed,send,2026-09-27,5600,Completed',
+      'Phone Number,Transaction ID (Unique ID),Transaction Type,Transaction Date/Time,Transaction Amount (USD),Transaction Amount (SATS),Transaction Status,Transaction System,GR Name',
+      '9195550147,send-completed,send,2026-09-27,5600,560000,Completed,P3M,Golden Dragon',
     ].join('\n');
 
     const result = await importTransactions(csv);
@@ -51,6 +55,19 @@ test('upload recalculates reward tier from the updated lifetime volume', async (
     assert.equal(result.success, true);
     assert.equal(tierUpdates.length, 1);
     assert.deepEqual(tierUpdates[0], ['Silver', '19195550147']);
+    assert.deepEqual(insertedTransactions[0].params, [
+      'send-completed',
+      '19195550147',
+      'send',
+      new Date('2026-09-27'),
+      5600,
+      '560000',
+      'Completed',
+      'P3M',
+      'Golden Dragon',
+    ]);
+    assert.match(insertedTransactions[0].sql, /transaction_amount_sats/);
+    assert.match(insertedTransactions[0].sql, /transaction_system, gr_name/);
   } finally {
     db.getConnection = originalGetConnection;
   }
@@ -99,10 +116,10 @@ test('lifetime volume includes only completed send transactions', async () => {
   db.getConnection = async () => connection;
   try {
     const csv = [
-      'NO,MOBILE_NO,TRANSACTION_ID,TRANSACTION_TYPE,TRANSACTION_DATETIME,AMOUNT,STATUS',
-      '1,9195550147,send-completed,send,2026-09-27,10,Completed',
-      '2,9195550147,send-pending,send,2026-09-27,20,Pending',
-      '3,9195550147,buy-completed,buy,2026-09-27,30,Completed',
+      'Phone Number,Transaction ID (Unique ID),Transaction Type,Transaction Date/Time,Transaction Amount (USD),Transaction Amount (SATS),Transaction Status,Transaction System,GR Name',
+      '9195550147,send-completed,send,2026-09-27,10,1000,Completed,P3M,Golden Dragon',
+      '9195550147,send-pending,send,2026-09-27,20,2000,Pending,P3M,Golden Dragon',
+      '9195550147,buy-completed,buy,2026-09-27,30,3000,Completed,P3M,Golden Dragon',
     ].join('\n');
 
     const result = await importTransactions(csv, { id: 9, name: 'Supervisor', role: 'supervisor' });
@@ -118,4 +135,22 @@ test('lifetime volume includes only completed send transactions', async () => {
   } finally {
     db.getConnection = originalGetConnection;
   }
+});
+
+test('transaction upload reports the requested header names when required columns are missing', async () => {
+  const result = await importTransactions('Phone Number,Transaction ID (Unique ID)\n9195550147,tx-1');
+
+  assert.equal(result.success, false);
+  assert.equal(result.code, 'INVALID_HEADERS');
+  assert.deepEqual(result.expectedHeaders, [
+    'Phone Number',
+    'Transaction ID (Unique ID)',
+    'Transaction Type',
+    'Transaction Date/Time',
+    'Transaction Amount (USD)',
+    'Transaction Amount (SATS)',
+    'Transaction Status',
+    'Transaction System',
+    'GR Name',
+  ]);
 });

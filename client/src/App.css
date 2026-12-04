@@ -334,6 +334,40 @@ button {
   transform: translateY(-1px);
 }
 
+.nav-item .chat-unread-badge {
+  margin-left: auto;
+  min-width: 20px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: #d72e55;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.chat-unread-error {
+  margin: 0;
+  color: #ffe0e8;
+  font-size: 11px;
+}
+
+.mobile-nav-toggle { position: relative; }
+.mobile-chat-unread-badge {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 20px;
+  padding: 3px 5px;
+  border-radius: 999px;
+  background: #d72e55;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+}
+
 .nav-icon {
   position: relative;
   display: inline-flex;

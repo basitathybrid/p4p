@@ -6,13 +6,15 @@ const { createTierChangeNotification } = require('./notificationService');
 
 const TRANSACTION_TYPES = new Set(['buy', 'send', 'receive', 'sell']);
 const REQUIRED_HEADERS = [
-  ['no', 'NO'],
-  ['mobileno', 'MOBILE_NO'],
-  ['transactionid', 'TRANSACTION_ID'],
-  ['transactiontype', 'TRANSACTION_TYPE'],
-  ['transactiondatetime', 'TRANSACTION_DATETIME'],
-  ['amount', 'AMOUNT'],
-  ['status', 'STATUS'],
+  ['phonenumber', 'Phone Number'],
+  ['transactioniduniqueid', 'Transaction ID (Unique ID)'],
+  ['transactiontype', 'Transaction Type'],
+  ['transactiondatetime', 'Transaction Date/Time'],
+  ['transactionamountusd', 'Transaction Amount (USD)'],
+  ['transactionamountsats', 'Transaction Amount (SATS)'],
+  ['transactionstatus', 'Transaction Status'],
+  ['transactionsystem', 'Transaction System'],
+  ['grname', 'GR Name'],
 ];
 
 function parseCsv(csv) {
@@ -63,6 +65,12 @@ function parseAmount(value) {
   return Number(normalized);
 }
 
+function parseSats(value) {
+  const normalized = String(value || '').replace(/[,\s]/g, '');
+  if (!/^\d{1,20}$/.test(normalized)) return null;
+  return normalized;
+}
+
 function parseTransactionDate(value) {
   const date = new Date(String(value || '').trim());
   return Number.isNaN(date.getTime()) ? null : date;
@@ -75,21 +83,35 @@ function tierForVolume(volume) {
 function mapRow(headers, values, rowNumber) {
   const row = Object.fromEntries(headers.map((header, index) => [header, String(values[index] || '').trim()]));
   const transactionType = row.transactiontype.toLowerCase();
-  const amount = parseAmount(row.amount);
+  const amount = parseAmount(row.transactionamountusd);
+  const amountSats = parseSats(row.transactionamountsats);
   const transactionDate = parseTransactionDate(row.transactiondatetime);
 
-  if (!row.mobileno || !row.transactionid || !TRANSACTION_TYPES.has(transactionType) || amount === null || !transactionDate || !row.status) {
+  if (
+    !row.phonenumber ||
+    !row.transactioniduniqueid ||
+    !TRANSACTION_TYPES.has(transactionType) ||
+    amount === null ||
+    amountSats === null ||
+    !transactionDate ||
+    !row.transactionstatus ||
+    !row.transactionsystem ||
+    !row.grname
+  ) {
     return { rowNumber, error: 'Missing or invalid required field.' };
   }
 
   return {
     rowNumber,
-    phone: row.mobileno,
-    transactionId: row.transactionid,
+    phone: row.phonenumber,
+    transactionId: row.transactioniduniqueid,
     transactionType,
     transactionDate,
     amount,
-    status: row.status,
+    amountSats,
+    status: row.transactionstatus,
+    transactionSystem: row.transactionsystem,
+    grName: row.grname,
   };
 }
 
@@ -149,9 +171,20 @@ async function importTransactions(csv, actor = null) {
 
       await conn.query(
         `INSERT INTO transactions
-          (transaction_id, phone, transaction_type, transaction_datetime, transaction_amount, transaction_status)
-         VALUES (?, ?, ?, ?, ?, ?)`,
-        [row.transactionId, normalizedPhone, row.transactionType, row.transactionDate, row.amount, row.status]
+          (transaction_id, phone, transaction_type, transaction_datetime, transaction_amount, transaction_amount_sats,
+           transaction_status, transaction_system, gr_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          row.transactionId,
+          normalizedPhone,
+          row.transactionType,
+          row.transactionDate,
+          row.amount,
+          row.amountSats,
+          row.status,
+          row.transactionSystem,
+          row.grName,
+        ]
       );
       report.imported.push({ row: row.rowNumber, transactionId: row.transactionId, phone: normalizedPhone });
     }

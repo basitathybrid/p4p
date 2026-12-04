@@ -76,7 +76,10 @@ CREATE TABLE IF NOT EXISTS transactions (
   transaction_type     ENUM('buy', 'send', 'receive', 'sell') NOT NULL,
   transaction_datetime DATETIME NOT NULL,
   transaction_amount   DECIMAL(18, 2) NOT NULL,
+  transaction_amount_sats DECIMAL(20, 0) NULL,
   transaction_status   VARCHAR(50) NOT NULL,
+  transaction_system   VARCHAR(255) NULL,
+  gr_name              VARCHAR(255) NULL,
   imported_at           DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   INDEX idx_transactions_phone_date (phone, transaction_datetime),
   CONSTRAINT fk_transactions_application FOREIGN KEY (phone) REFERENCES applications(phone)

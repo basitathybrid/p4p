@@ -7,11 +7,16 @@ const { requireAuth, signAnonymousSupportToken } = require('./auth');
 const router = express.Router();
 const events = new EventEmitter();
 events.setMaxListeners(0);
-const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
 const retentionFilter = 'created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)';
 const staffRoles = new Set(['supervisor', 'basic']);
 const anonymousSessions = new Map();
 const RECONNECT_GRACE_MS = 10000;
+
+router.use((req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
 
 function isAnonymousSessionActive(sessionId) {
   const session = anonymousSessions.get(sessionId);
@@ -64,7 +69,7 @@ async function getPrechatDetails(sessionId) {
 
 function validateFile(type, data) {
   if (!Buffer.isBuffer(data) || !data.length) return 'Choose a file to upload.';
-  if (data.length > MAX_ATTACHMENT_BYTES) return 'Attachments must be 50 MB or smaller.';
+  if (data.length > MAX_ATTACHMENT_BYTES) return 'Attachments must be 10 MiB or smaller.';
   const valid = {
     'image/jpeg': () => data.length >= 3 && data[0] === 255 && data[1] === 216 && data[2] === 255,
     'image/png': () => data.length >= 8 && data.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])),
@@ -77,9 +82,9 @@ function validateFile(type, data) {
   return null;
 }
 
-async function customerExists(phone) {
-  const [rows] = await db.query("SELECT phone FROM applications WHERE phone = ? AND status = 'approved'", [phone]);
-  return Boolean(rows[0]);
+async function getApprovedCustomer(phone) {
+  const [rows] = await db.query("SELECT phone, name FROM applications WHERE phone = ? AND status = 'approved'", [phone]);
+  return rows[0] || null;
 }
 
 async function authorizeConversation(req, res, next) {
@@ -95,8 +100,11 @@ async function authorizeConversation(req, res, next) {
   }
 
   try {
-    if (req.chatPhone && !(await customerExists(req.chatPhone))) {
-      return res.status(404).json({ success: false, message: 'Conversation not found.' });
+    if (req.chatPhone) {
+      req.chatCustomer = await getApprovedCustomer(req.chatPhone);
+      if (!req.chatCustomer) {
+        return res.status(404).json({ success: false, message: 'Conversation not found.' });
+      }
     }
     if (isStaff(req.user)) {
       const filter = getConversationFilter(req);
@@ -221,6 +229,31 @@ router.get('/events', (req, res) => {
   });
 });
 
+router.get('/unread', async (req, res) => {
+  try {
+    let sql;
+    let params = [];
+    if (isStaff(req.user)) {
+      sql = `SELECT COUNT(*) AS unreadCount FROM support_messages m
+             LEFT JOIN applications a ON a.phone = m.customer_phone
+             WHERE m.read_at IS NULL AND m.sender_role IN ('customer', 'anonymous')
+               AND m.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+               AND (m.customer_phone IS NULL OR a.status = 'approved')`;
+    } else {
+      const column = req.user.role === 'customer' ? 'customer_phone' : 'anonymous_session_id';
+      params = [req.user.role === 'customer' ? req.user.phone : req.user.sessionId];
+      sql = `SELECT COUNT(*) AS unreadCount FROM support_messages
+             WHERE ${column} = ? AND read_at IS NULL AND sender_role IN ('supervisor', 'basic')
+               AND ${retentionFilter}`;
+    }
+    const [rows] = await db.query(sql, params);
+    return res.json({ success: true, unreadCount: Number(rows[0].unreadCount) });
+  } catch (error) {
+    console.error('load support unread count failed:', error);
+    return res.status(500).json({ success: false, message: 'Unable to load unread chat count.' });
+  }
+});
+
 router.get('/conversations', async (req, res) => {
   if (!isStaff(req.user)) return res.status(403).json({ success: false, message: 'Access denied.' });
   const before = Number(req.query.before || Number.MAX_SAFE_INTEGER);
@@ -238,9 +271,11 @@ router.get('/conversations', async (req, res) => {
                 'Anonymous visitor'
               ) ELSE COALESCE(a.name, 'Anonymous visitor') END AS name,
               m.customer_phone IS NULL AS isAnonymous,
-              m.id AS lastMessageId, m.created_at AS lastMessageAt
+              m.id AS lastMessageId, m.created_at AS lastMessageAt, latest.unread_count AS unreadCount
        FROM support_messages m LEFT JOIN applications a ON a.phone = m.customer_phone
-       JOIN (SELECT customer_phone, anonymous_session_id, MAX(id) AS last_id FROM support_messages
+       JOIN (SELECT customer_phone, anonymous_session_id, MAX(id) AS last_id,
+                    SUM(read_at IS NULL AND sender_role IN ('customer', 'anonymous')) AS unread_count
+             FROM support_messages
              WHERE ${retentionFilter} GROUP BY customer_phone, anonymous_session_id) latest ON latest.last_id = m.id
        WHERE m.id < ? AND (m.customer_phone IS NULL OR a.status = 'approved')
        ORDER BY m.id DESC LIMIT 51`, [before],
@@ -253,6 +288,29 @@ router.get('/conversations', async (req, res) => {
   } catch (error) {
     console.error('support inbox failed:', error);
     return res.status(500).json({ success: false, message: 'Unable to load conversations.' });
+  }
+});
+
+router.post('/conversations/:phone/read', authorizeConversation, express.json({ limit: '1kb' }), async (req, res) => {
+  const throughId = Number(req.body?.throughId);
+  if (!Number.isSafeInteger(throughId) || throughId < 1) {
+    return res.status(400).json({ success: false, message: 'Invalid message ID.' });
+  }
+  try {
+    const filter = getConversationFilter(req);
+    const senderRoles = isStaff(req.user) ? ['customer', 'anonymous'] : ['supervisor', 'basic'];
+    const [result] = await db.query(
+      `UPDATE support_messages SET read_at = NOW()
+       WHERE ${filter.sql} AND id <= ? AND sender_role IN (?, ?) AND read_at IS NULL AND ${retentionFilter}`,
+      [...filter.params, throughId, ...senderRoles],
+    );
+    if (result.affectedRows) {
+      events.emit('message', req.chatSessionId ? `anonymous:${req.chatSessionId}` : `customer:${req.chatPhone}`);
+    }
+    return res.json({ success: true, markedRead: result.affectedRows });
+  } catch (error) {
+    console.error('mark support messages read failed:', error);
+    return res.status(500).json({ success: false, message: 'Unable to mark chat messages as read.' });
   }
 });
 
@@ -273,7 +331,11 @@ router.get('/conversations/:phone/messages', authorizeConversation, async (req, 
     }
     return res.json({
       success: true,
-      messages: rows.slice(0, 50).reverse(),
+      messages: rows.slice(0, 50).reverse().map((message) => (
+        message.senderRole === 'customer' && req.chatCustomer?.name?.trim()
+          ? { ...message, senderName: req.chatCustomer.name.trim() }
+          : message
+      )),
       hasMore: rows.length > 50,
       isActive: req.chatSessionId ? isAnonymousSessionActive(req.chatSessionId) : true,
       ...(isStaff(req.user) && req.chatSessionId ? { prechatDetails } : {}),
@@ -349,7 +411,7 @@ router.get('/conversations/:phone/attachments/:id', authorizeConversation, async
 
 router.use((error, req, res, next) => {
   if (error.type === 'entity.too.large') {
-    return res.status(413).json({ success: false, message: 'Attachments must be 50 MB or smaller.' });
+    return res.status(413).json({ success: false, message: 'Attachments must be 10 MiB or smaller.' });
   }
   return next(error);
 });
