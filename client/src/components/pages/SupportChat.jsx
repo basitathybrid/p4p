@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { getSupportAttachmentError, getSupportSenderName, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
 import { AppLayout } from '../layout/AppLayout'
+import { SupportFieldIcon } from '../ui/SupportFieldIcon'
 import './SupportChat.css'
 
 export function SupportChatPage({ role }) {
@@ -267,9 +268,18 @@ export function SupportChatPage({ role }) {
               {prechatDetails && <section className="support-prechat-details" aria-label="Visitor details">
                 <h2>Visitor details</h2>
                 <dl>
-                  <dt>Facebook Name</dt><dd>{prechatDetails.facebookName}</dd>
-                  <dt>Current Issue</dt><dd>{prechatDetails.currentIssue}</dd>
-                  <dt>Group Name</dt><dd>{prechatDetails.groupName}</dd>
+                  <div className="support-detail-card">
+                    <span className="support-detail-icon" aria-hidden="true"><SupportFieldIcon name="facebook" /></span>
+                    <dt>Facebook Name</dt><dd>{prechatDetails.facebookName}</dd>
+                  </div>
+                  <div className="support-detail-card">
+                    <span className="support-detail-icon" aria-hidden="true"><SupportFieldIcon name="issue" /></span>
+                    <dt>Current Issue</dt><dd>{prechatDetails.currentIssue}</dd>
+                  </div>
+                  <div className="support-detail-card">
+                    <span className="support-detail-icon" aria-hidden="true"><SupportFieldIcon name="group" /></span>
+                    <dt>Group Name</dt><dd>{prechatDetails.groupName}</dd>
+                  </div>
                 </dl>
               </section>}
               {loading && <p role="status">Loading messages...</p>}
