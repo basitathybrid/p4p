@@ -1,0 +1,682 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import config from '../../config'
+import { notifyAuditLogUpdated } from '../../auditEvents'
+import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
+import { AppLayout } from '../layout/AppLayout'
+import { Icon } from '../ui/Icon'
+import './GameCredit.css'
+
+
+const API = config.REST_API.GameCredit
+const STATUS_LABELS = { pending: 'Pending', completed: 'Completed', cancelled: 'Cancelled', rejected: 'Rejected' }
+const REJECT_SUGGESTIONS = ['Wrong game username or ID', 'Game account not found', 'Duplicate request']
+
+async function requestJson(url, role, options = {}) {
+  const token = localStorage.getItem(`p4p_${role}_token`)
+  const response = await fetch(url, {
+    cache: 'no-store',
+    ...options,
+    headers: {
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+  })
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(data?.message || `Request failed (${response.status}).`)
+  return data
+}
+
+const formatPoints = (value) => Number(value || 0).toLocaleString('en-US')
+
+function formatDateTime(value) {
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+}
+
+function Coin({ name, size = 'md' }) {
+  return <span className={`gc-coin gc-coin-${size}`} aria-hidden="true"><Icon name={name} /></span>
+}
+
+function StatusPill({ status }) {
+  return <span className={`gc-pill is-${status}`}>{STATUS_LABELS[status] || status}</span>
+}
+
+function Modal({ label, onClose, children }) {
+  useEffect(() => {
+    const onKey = (event) => { if (event.key === 'Escape') onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  return (
+    <div className="gc-modal-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose() }}>
+      <div className="gc-modal" role="dialog" aria-modal="true" aria-label={label}>{children}</div>
+    </div>
+  )
+}
+
+// ===================== Player =====================
+
+function PlayerGameCredit() {
+  const navigate = useNavigate()
+  const [data, setData] = useState(null)
+  const [loadError, setLoadError] = useState('')
+  const [selected, setSelected] = useState(null)
+  const [form, setForm] = useState({ game: '', gameUsername: '', note: '' })
+  const [formError, setFormError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+  const [submitted, setSubmitted] = useState(null)
+  const [filter, setFilter] = useState('all')
+  const [confirmCancel, setConfirmCancel] = useState(null)
+  const [historyError, setHistoryError] = useState('')
+
+  const load = useCallback(async () => {
+    try {
+      const next = await requestJson(API.Me, 'customer')
+      setData(next)
+      setLoadError('')
+      return next
+    } catch (error) {
+      setLoadError(error.message)
+      return null
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  const available = data?.points.available ?? 0
+  const pendingRequests = data?.requests.filter((request) => request.status === 'pending') || []
+  const option = data?.options.find((item) => item.amount === selected) || null
+  const history = (data?.requests || []).filter((request) => filter === 'all' || (filter === 'closed' ? ['cancelled', 'rejected'].includes(request.status) : request.status === filter))
+
+  const choose = (amount) => {
+    setSelected(amount)
+    setFormError('')
+    if (window.matchMedia('(max-width: 900px)').matches) window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const submit = async (event) => {
+    event.preventDefault()
+    if (!option) return
+    if (!form.game) return setFormError('Choose your game.')
+    if (!form.gameUsername.trim()) return setFormError('Enter your game username or ID.')
+    setSubmitting(true)
+    setFormError('')
+    try {
+      const result = await requestJson(API.Request, 'customer', {
+        method: 'POST',
+        body: JSON.stringify({ amount: option.amount, ...form }),
+      })
+      setSubmitted(result.request)
+      setSelected(null)
+      setForm((current) => ({ ...current, gameUsername: '', note: '' }))
+      window.dispatchEvent(new Event(POINTS_CHANGED_EVENT))
+      await load()
+    } catch (error) {
+      setFormError(error.message)
+      load()
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const cancelRequest = async (request) => {
+    setHistoryError('')
+    try {
+      await requestJson(API.Cancel(request.id), 'customer', { method: 'POST' })
+      setConfirmCancel(null)
+      window.dispatchEvent(new Event(POINTS_CHANGED_EVENT))
+      await load()
+    } catch (error) {
+      setHistoryError(error.message)
+      setConfirmCancel(null)
+      load()
+    }
+  }
+
+  if (!data) {
+    return loadError
+      ? <div className="status-banner error" role="alert">{loadError}</div>
+      : <p className="gc-muted">Loading…</p>
+  }
+
+  return (
+    <div className={`gc-player ${option ? 'has-selection' : ''}`}>
+      <p className="gc-intro">Turn your points into game credit. Our team checks each request and adds the credit for you.</p>
+
+      <div className="gc-stats">
+        <div className="gc-stat is-gold">
+          <Coin name="coins" size="lg" />
+          <div>
+            <small>Available points</small>
+            <b>{formatPoints(available)}</b>
+            {data.points.held > 0 && <span className="gc-hold">{formatPoints(data.points.held)} on hold</span>}
+          </div>
+        </div>
+        <div className="gc-stat">
+          <Coin name="pending" />
+          <div>
+            <small>Pending requests</small>
+            <b>{pendingRequests.length}</b>
+            <span className="gc-hold is-plain">{pendingRequests.length ? 'Waiting for review' : 'Nothing waiting'}</span>
+          </div>
+        </div>
+        <ol className="gc-how">
+          <li><i>1</i>Pick an amount and enter your game details.</li>
+          <li><i>2</i>Your points go on hold while we check it.</li>
+          <li><i>3</i>We add the credit and you get a notification.</li>
+        </ol>
+      </div>
+
+      <div className="gc-work">
+        <section className="gc-options" aria-label="Game credit amounts">
+          <div className="gc-section-head">
+            <h2>Choose an amount <span>· {formatPoints(data.pointsPerDollar)} {data.pointsPerDollar === 1 ? 'point' : 'points'} = $1</span></h2>
+            <a className="gc-jump" href="#gc-history">My requests</a>
+          </div>
+          {data.options.length === 0 ? (
+            <p className="gc-muted">Game credit isn’t available right now. Please check back later.</p>
+          ) : (
+            <div className="gc-grid">
+              {data.options.map((item) => {
+                const short = item.points - available
+                const affordable = short <= 0
+                return (
+                  <button
+                    key={item.amount}
+                    type="button"
+                    className={`gc-tile ${selected === item.amount ? 'is-selected' : ''}`}
+                    disabled={!affordable}
+                    aria-pressed={selected === item.amount}
+                    onClick={() => choose(item.amount)}
+                  >
+                    <Coin name="gamepad" size="lg" />
+                    <b>${item.amount}</b>
+                    <span>{formatPoints(item.points)} points</span>
+                    {affordable
+                      ? <em>{selected === item.amount ? '✓ Chosen' : 'Choose'}</em>
+                      : <small>Need {formatPoints(short)} more points</small>}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </section>
+
+        <aside className="gc-panel" aria-label="Request game credit">
+          {!option ? (
+            <div className="gc-panel-empty">
+              <Coin name="gamepad" size="lg" />
+              <p>Choose an amount to start your request.</p>
+            </div>
+          ) : (
+            <form onSubmit={submit} noValidate>
+              <button type="button" className="gc-back" onClick={() => setSelected(null)}>← Back to amounts</button>
+              <h2>Request game credit</h2>
+              <div className="gc-chosen">
+                <Coin name="gamepad" />
+                <div><b>${option.amount} Game Credit</b><span>{formatPoints(option.points)} points</span></div>
+              </div>
+              <label className="gc-field">
+                <span>Game</span>
+                <select value={form.game} onChange={(event) => setForm({ ...form, game: event.target.value })}>
+                  <option value="">Choose your game</option>
+                  {data.games.map((game) => <option key={game} value={game}>{game}</option>)}
+                </select>
+              </label>
+              <label className="gc-field">
+                <span>Game username / ID</span>
+                <input value={form.gameUsername} maxLength={100} autoComplete="off" placeholder="Enter your game username or ID" onChange={(event) => setForm({ ...form, gameUsername: event.target.value })} />
+              </label>
+              <label className="gc-field">
+                <span>Notes (optional)</span>
+                <textarea value={form.note} maxLength={500} rows={2} placeholder="Anything we should know" onChange={(event) => setForm({ ...form, note: event.target.value })} />
+              </label>
+              <div className="gc-info">
+                <Coin name="info" size="sm" />
+                <span>{formatPoints(option.points)} points go on hold now. If the request is cancelled or rejected, you get them back.</span>
+              </div>
+              {formError && <p className="gc-error" role="alert">{formError}</p>}
+              <button type="submit" className="gc-primary" disabled={submitting}>{submitting ? 'Sending…' : 'Submit Request'}</button>
+            </form>
+          )}
+        </aside>
+      </div>
+
+      <section className="gc-history" id="gc-history" aria-label="My requests">
+        <div className="gc-section-head">
+          <h2>My requests</h2>
+          <div className="gc-filters" role="tablist">
+            {[['all', 'All'], ['pending', 'Pending'], ['completed', 'Completed'], ['closed', 'Cancelled / Rejected']].map(([value, label]) => (
+              <button key={value} type="button" role="tab" aria-selected={filter === value} className={filter === value ? 'is-on' : ''} onClick={() => setFilter(value)}>{label}</button>
+            ))}
+          </div>
+        </div>
+        {historyError && <p className="gc-error" role="alert">{historyError}</p>}
+        {history.length === 0 ? (
+          <p className="gc-muted">{data.requests.length ? 'No requests here.' : 'You haven’t asked for game credit yet.'}</p>
+        ) : (
+          <ul className="gc-history-list">
+            {history.map((request) => (
+              <li key={request.id}>
+                <Coin name="gamepad" />
+                <div className="gc-history-main">
+                  <b>${request.amount} Game Credit <small>#{request.code}</small></b>
+                  <span>{request.game} · {request.gameUsername}</span>
+                  <span>{formatPoints(request.points)} points · {formatDateTime(request.createdAt)}</span>
+                  {request.status === 'rejected' && <span className="gc-reason">{request.rejectReason} Points returned.</span>}
+                  {request.status === 'cancelled' && <span>Points returned.</span>}
+                </div>
+                <div className="gc-history-side">
+                  <StatusPill status={request.status} />
+                  {request.status === 'pending' && (confirmCancel === request.id ? (
+                    <span className="gc-confirm">
+                      <button type="button" className="gc-link is-danger" onClick={() => cancelRequest(request)}>Yes, cancel</button>
+                      <button type="button" className="gc-link" onClick={() => setConfirmCancel(null)}>Keep it</button>
+                    </span>
+                  ) : (
+                    <button type="button" className="gc-link is-danger" onClick={() => setConfirmCancel(request.id)}>Cancel request</button>
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      {submitted && (
+        <Modal label="Request submitted" onClose={() => setSubmitted(null)}>
+          <div className="gc-modal-center">
+            <Coin name="pending" size="xl" />
+            <h2>Request submitted!</h2>
+            <p>Your ${submitted.amount} game credit request is waiting for review.</p>
+          </div>
+          <dl className="gc-kv">
+            <div><dt>Request ID</dt><dd>#{submitted.code}</dd></div>
+            <div><dt>Game</dt><dd>{submitted.game}</dd></div>
+            <div><dt>Points on hold</dt><dd>{formatPoints(submitted.points)}</dd></div>
+            <div><dt>Status</dt><dd><StatusPill status="pending" /></dd></div>
+          </dl>
+          <div className="gc-modal-actions">
+            <button type="button" className="gc-primary" onClick={() => navigate('/customer/chat')}><Icon name="message" /> Message P4P Team</button>
+            <button type="button" className="gc-secondary" onClick={() => setSubmitted(null)}>Done</button>
+          </div>
+        </Modal>
+      )}
+    </div>
+  )
+}
+
+export function CustomerGameCreditPage() {
+  return (
+    <AppLayout route="customer">
+      <div className="page-header compact"><h1>Game Credit</h1></div>
+      <PlayerGameCredit />
+    </AppLayout>
+  )
+}
+
+// ===================== Supervisor: requests =====================
+
+function RequestDetails({ request, onClose, onDone }) {
+  const [mode, setMode] = useState('view')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [finished, setFinished] = useState(null)
+
+  const act = async (action) => {
+    setBusy(true)
+    setError('')
+    try {
+      const result = action === 'complete'
+        ? await requestJson(API.Complete(request.id), 'supervisor', { method: 'POST' })
+        : await requestJson(API.Reject(request.id), 'supervisor', { method: 'POST', body: JSON.stringify({ reason }) })
+      setFinished(result.request)
+      onDone()
+    } catch (error_) {
+      setError(error_.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const shown = finished || request
+
+  if (finished) {
+    const completed = finished.status === 'completed'
+    return (
+      <Modal label={completed ? 'Request completed' : 'Request rejected'} onClose={onClose}>
+        <div className="gc-modal-center">
+          <span className={`gc-done-mark ${completed ? '' : 'is-rejected'}`}>{completed ? '✓' : '✕'}</span>
+          <h2>{completed ? 'Request completed' : 'Request rejected'}</h2>
+          <p>{completed
+            ? `$${finished.amount} game credit was added for ${finished.player.name}.`
+            : `${finished.player.name} was told why, and their points were returned.`}</p>
+        </div>
+        <dl className="gc-kv">
+          <div><dt>Request ID</dt><dd>#{shown.code}</dd></div>
+          <div><dt>Amount</dt><dd>${shown.amount} Game Credit</dd></div>
+          <div><dt>{completed ? 'Points deducted' : 'Points returned'}</dt><dd>{formatPoints(shown.points)}</dd></div>
+          <div><dt>Status</dt><dd><StatusPill status={shown.status} /></dd></div>
+          <div><dt>{completed ? 'Completed' : 'Rejected'}</dt><dd>{formatDateTime(shown.processedAt)}</dd></div>
+          <div><dt>Processed by</dt><dd>{shown.processedBy}</dd></div>
+          {!completed && <div><dt>Reason</dt><dd>{shown.rejectReason}</dd></div>}
+        </dl>
+        <button type="button" className="gc-secondary is-wide" onClick={onClose}>Close</button>
+      </Modal>
+    )
+  }
+
+  return (
+    <Modal label="Request details" onClose={onClose}>
+      <div className="gc-modal-head">
+        <h2>Request details</h2>
+        <button type="button" className="gc-close" aria-label="Close" onClick={onClose}>×</button>
+      </div>
+      <div className="gc-player-row">
+        <div><b>{shown.player.name}</b><span>{shown.player.phone} · {shown.player.tier} tier</span></div>
+        <div className="gc-right"><span>Request ID</span><b>#{shown.code}</b></div>
+      </div>
+      <dl className="gc-kv">
+        <div><dt>Game</dt><dd>{shown.game}</dd></div>
+        <div><dt>Game username / ID</dt><dd className="gc-copyable">{shown.gameUsername}</dd></div>
+        <div><dt>Amount</dt><dd>${shown.amount} Game Credit</dd></div>
+        <div><dt>{shown.status === 'completed' ? 'Points deducted' : shown.status === 'pending' ? 'Points on hold' : 'Points (returned)'}</dt><dd>{formatPoints(shown.points)}</dd></div>
+        <div><dt>Requested</dt><dd>{formatDateTime(shown.createdAt)}</dd></div>
+        <div><dt>Status</dt><dd><StatusPill status={shown.status} /></dd></div>
+        {shown.processedAt && <div><dt>{STATUS_LABELS[shown.status]}</dt><dd>{formatDateTime(shown.processedAt)}{shown.processedBy ? ` · ${shown.processedBy}` : ''}</dd></div>}
+        {shown.rejectReason && <div><dt>Reason</dt><dd>{shown.rejectReason}</dd></div>}
+      </dl>
+      {shown.note && <div className="gc-note"><span>Player’s note</span>{shown.note}</div>}
+
+      {shown.status === 'pending' && mode === 'view' && (
+        <>
+          <div className="gc-actions">
+            <button type="button" className="gc-btn is-no" onClick={() => setMode('reject')} disabled={busy}>Reject…</button>
+            <button type="button" className="gc-btn is-ok" onClick={() => act('complete')} disabled={busy}>{busy ? 'Saving…' : '✓ Mark as completed'}</button>
+          </div>
+          <p className="gc-muted gc-small">Add the credit in the game first, then mark it as completed. The held points are then used for good.</p>
+        </>
+      )}
+
+      {shown.status === 'pending' && mode === 'reject' && (
+        <div className="gc-reject">
+          <label htmlFor="gc-reject-reason">Reason (the player sees this)</label>
+          <div className="gc-suggestions">
+            {REJECT_SUGGESTIONS.map((text) => <button key={text} type="button" onClick={() => setReason(text)}>{text}</button>)}
+          </div>
+          <textarea id="gc-reject-reason" rows={2} maxLength={255} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Why is this request rejected?" />
+          <div className="gc-actions">
+            <button type="button" className="gc-btn" onClick={() => { setMode('view'); setError('') }} disabled={busy}>Back</button>
+            <button type="button" className="gc-btn is-no" onClick={() => act('reject')} disabled={busy || reason.trim().length < 3}>{busy ? 'Saving…' : 'Reject and return points'}</button>
+          </div>
+        </div>
+      )}
+      {error && <p className="gc-error" role="alert">{error}</p>}
+    </Modal>
+  )
+}
+
+function SupervisorRequests() {
+  const [filter, setFilter] = useState('pending')
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [open, setOpen] = useState(null)
+
+  const load = useCallback(async () => {
+    try {
+      setData(await requestJson(`${API.Requests}?status=${filter}`, 'supervisor'))
+      setError('')
+    } catch (error_) {
+      setError(error_.message)
+    }
+  }, [filter])
+
+  useEffect(() => {
+    load()
+    const interval = window.setInterval(load, 30000)
+    return () => window.clearInterval(interval)
+  }, [load])
+
+  const onDone = () => {
+    load()
+    notifyAuditLogUpdated()
+    window.dispatchEvent(new Event(GAME_CREDIT_CHANGED_EVENT))
+  }
+
+  const counts = data?.counts || {}
+  return (
+    <>
+      <div className="gc-filters" role="tablist">
+        {[['all', 'All'], ['pending', 'Pending'], ['completed', 'Completed'], ['closed', 'Cancelled / Rejected']].map(([value, label]) => (
+          <button key={value} type="button" role="tab" aria-selected={filter === value} className={filter === value ? 'is-on' : ''} onClick={() => { setFilter(value); setData(null) }}>
+            {label}{counts[value] != null ? ` (${counts[value]})` : ''}
+          </button>
+        ))}
+      </div>
+      {error && <div className="status-banner error" role="alert">{error}</div>}
+      {!data && !error && <p className="gc-muted">Loading…</p>}
+      {data && data.requests.length === 0 && (
+        <p className="gc-muted">{filter === 'pending' ? 'No requests are waiting. 🎉' : 'No requests here yet.'}</p>
+      )}
+      {data && data.requests.length > 0 && (
+        <table className="data-table gc-table">
+          <thead>
+            <tr><th>Request</th><th>Player</th><th>Game</th><th>Username / ID</th><th>Amount</th><th>Points</th><th>Status</th><th /></tr>
+          </thead>
+          <tbody>
+            {data.requests.map((request) => (
+              <tr key={request.id}>
+                <td data-label="Request"><b>#{request.code}</b><small>{formatDateTime(request.createdAt)}</small></td>
+                <td data-label="Player"><b>{request.player.name}</b><small>{request.player.phone}</small></td>
+                <td data-label="Game">{request.game}</td>
+                <td data-label="Username / ID">{request.gameUsername}</td>
+                <td data-label="Amount">${request.amount}</td>
+                <td data-label="Points">{formatPoints(request.points)}</td>
+                <td data-label="Status"><StatusPill status={request.status} /></td>
+                <td className="gc-view-cell"><button type="button" className="gc-btn" onClick={() => setOpen(request)}><Icon name="eye" /> View</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+      {open && <RequestDetails request={open} onClose={() => setOpen(null)} onDone={onDone} />}
+    </>
+  )
+}
+
+// ===================== Configuration (supervisors edit, basic users view) =====================
+
+let draftKey = 0
+const toDraft = (settings) => ({
+  rate: String(settings.pointsPerDollar),
+  options: settings.options.map((option) => ({ key: ++draftKey, amount: String(option.amount), active: option.active })),
+})
+
+function validateDraft(draft) {
+  const rate = Number(draft.rate)
+  if (!/^\d+$/.test(draft.rate) || rate < 1 || rate > 1000000) return '$1 must equal a whole number of points from 1 to 1,000,000.'
+  if (!draft.options.length) return 'Add at least one credit amount.'
+  if (draft.options.length > 20) return 'You can have up to 20 credit amounts.'
+  const seen = new Set()
+  for (const option of draft.options) {
+    const amount = Number(option.amount)
+    if (option.amount === '') return 'Enter a dollar amount in each row, or delete the empty row.'
+    if (!/^\d+$/.test(option.amount) || amount < 1 || amount > 10000) return 'Each amount must be a whole dollar amount from $1 to $10,000.'
+    if (seen.has(amount)) return `$${amount} is listed twice.`
+    seen.add(amount)
+  }
+  return ''
+}
+
+function GameCreditConfig({ role }) {
+  const [saved, setSaved] = useState(null)
+  const [canEdit, setCanEdit] = useState(false)
+  const [draft, setDraft] = useState(null)
+  const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [focusKey, setFocusKey] = useState(null)
+
+  useEffect(() => {
+    requestJson(API.Config, role)
+      .then((result) => { setSaved(result.config); setCanEdit(result.canEdit); setDraft(toDraft(result.config)) })
+      .catch((error_) => setError(error_.message))
+  }, [role])
+
+  const savedDraft = useMemo(() => (saved ? JSON.stringify({ rate: String(saved.pointsPerDollar), options: saved.options.map((o) => [String(o.amount), o.active]) }) : ''), [saved])
+  const dirty = draft && JSON.stringify({ rate: draft.rate, options: draft.options.map((o) => [o.amount, o.active]) }) !== savedDraft
+  const problem = draft ? validateDraft(draft) : ''
+  const rate = /^\d+$/.test(draft?.rate || '') ? Number(draft.rate) : 0
+  // Unique amounts only: while typing, two rows can briefly hold the same amount.
+  const preview = [...new Set((draft?.options || [])
+    .filter((option) => option.active && /^\d+$/.test(option.amount) && Number(option.amount) > 0)
+    .map((option) => Number(option.amount)))]
+    .sort((a, b) => a - b)
+
+  const update = (key, changes) => {
+    setStatus('')
+    setDraft((current) => ({ ...current, options: current.options.map((option) => (option.key === key ? { ...option, ...changes } : option)) }))
+  }
+
+  const save = async () => {
+    if (problem) return setError(problem)
+    setSaving(true)
+    setError('')
+    try {
+      const result = await requestJson(API.Config, 'supervisor', {
+        method: 'PUT',
+        body: JSON.stringify({ pointsPerDollar: Number(draft.rate), options: draft.options.map((option) => ({ amount: Number(option.amount), active: option.active })) }),
+      })
+      setSaved(result.config)
+      setDraft(toDraft(result.config))
+      setStatus('Saved. Players now see these amounts.')
+      notifyAuditLogUpdated()
+    } catch (error_) {
+      setError(error_.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!draft) return error ? <div className="status-banner error" role="alert">{error}</div> : <p className="gc-muted">Loading…</p>
+
+  if (!canEdit) {
+    return (
+      <div className="gc-config is-readonly">
+        <div className="gc-lock"><Coin name="lock" size="sm" />View only. Only supervisors can change Game Credit settings.</div>
+        <div className="gc-rate"><Coin name="coins" />$1 = <b>{formatPoints(saved.pointsPerDollar)}</b> points</div>
+        <table className="data-table gc-config-table">
+          <thead><tr><th>Credit</th><th>Costs</th><th>Shown to players</th></tr></thead>
+          <tbody>
+            {saved.options.map((option) => (
+              <tr key={option.amount}><td>${option.amount}</td><td>{formatPoints(option.points)} points</td><td>{option.active ? 'Yes' : 'No (hidden)'}</td></tr>
+            ))}
+          </tbody>
+        </table>
+        {saved.updatedBy && <p className="gc-muted gc-small">Last changed by {saved.updatedBy} · {formatDateTime(saved.updatedAt)}</p>}
+      </div>
+    )
+  }
+
+  return (
+    <div className="gc-config">
+      <div className="gc-config-main">
+        <label className="gc-rate">
+          <Coin name="coins" />
+          <span>$1 =</span>
+          <input inputMode="numeric" value={draft.rate} aria-label="Points for one dollar" onChange={(event) => { setStatus(''); setDraft({ ...draft, rate: event.target.value.replace(/[^\d]/g, '') }) }} />
+          <span>points</span>
+        </label>
+        <table className="data-table gc-config-table">
+          <thead><tr><th>Credit</th><th>Costs (worked out)</th><th>Shown to players</th><th /></tr></thead>
+          <tbody>
+            {draft.options.map((option) => (
+              <tr key={option.key}>
+                <td data-label="Credit">
+                  <span className="gc-money"><span>$</span><input inputMode="numeric" value={option.amount} aria-label="Credit amount in dollars" autoFocus={option.key === focusKey} onChange={(event) => update(option.key, { amount: event.target.value.replace(/[^\d]/g, '') })} /></span>
+                </td>
+                <td data-label="Costs">{rate && /^\d+$/.test(option.amount) ? `${formatPoints(Number(option.amount) * rate)} points` : '—'}</td>
+                <td data-label="Shown">
+                  <label className="gc-toggle">
+                    <input type="checkbox" checked={option.active} onChange={(event) => update(option.key, { active: event.target.checked })} />
+                    <span aria-hidden="true" />
+                    <em>{option.active ? 'Shown' : 'Hidden'}</em>
+                  </label>
+                </td>
+                <td><button type="button" className="gc-link is-danger" onClick={() => { setStatus(''); setDraft({ ...draft, options: draft.options.filter((item) => item.key !== option.key) }) }}>Delete</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <button type="button" className="gc-add" disabled={draft.options.length >= 20} onClick={() => {
+          const key = ++draftKey
+          setStatus('')
+          setFocusKey(key)
+          setDraft({ ...draft, options: [...draft.options, { key, amount: '', active: true }] })
+        }}>+ Add a credit amount</button>
+
+        {(error || (dirty && problem)) && <p className="gc-error" role="alert">{dirty && problem ? problem : error}</p>}
+        {status && <div className="status-banner success" role="status">{status}</div>}
+        <div className="gc-save">
+          <span className="gc-muted gc-small">{saved.updatedBy ? `Last changed by ${saved.updatedBy} · ${formatDateTime(saved.updatedAt)}` : ''}</span>
+          <div>
+            {dirty && <button type="button" className="gc-secondary" onClick={() => { setDraft(toDraft(saved)); setError('') }} disabled={saving}>Undo changes</button>}
+            <button type="button" className="gc-primary" onClick={save} disabled={!dirty || saving || Boolean(problem)}>{saving ? 'Saving…' : 'Save changes'}</button>
+          </div>
+        </div>
+        <p className="gc-muted gc-small">Requests already sent keep the price they were sent at. Every change goes into the Audit Log.</p>
+      </div>
+
+      <aside className="gc-preview" aria-label="What players will see">
+        <h3>What players will see</h3>
+        {preview.length === 0 && <p className="gc-muted">No amounts are shown, so players can’t ask for game credit.</p>}
+        {preview.map((amount) => (
+          <div key={amount} className="gc-preview-row">
+            <Coin name="gamepad" />
+            <div><b>${amount} Game Credit</b><span>{rate ? `${formatPoints(amount * rate)} points` : '—'}</span></div>
+          </div>
+        ))}
+        {draft.options.some((option) => !option.active && option.amount) && (
+          <p className="gc-muted gc-small">Hidden: {draft.options.filter((option) => !option.active && option.amount).map((option) => `$${option.amount}`).join(', ')}</p>
+        )}
+      </aside>
+    </div>
+  )
+}
+
+export function SupervisorGameCreditPage() {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab = searchParams.get('tab') === 'configuration' ? 'configuration' : 'requests'
+  return (
+    <AppLayout route="supervisor">
+      <div className="page-header compact"><h1>Game Credit</h1></div>
+      <p className="gc-intro">
+        {tab === 'requests'
+          ? 'Check requests, add the credit in the game, then mark them completed.'
+          : 'Set how many points $1 of game credit costs and which amounts players can choose.'}
+      </p>
+      <section className="supervisor-audit-panel card-light gc-supervisor">
+        <div className="gc-tabs" role="tablist">
+          {[['requests', 'Requests'], ['configuration', 'Configuration']].map(([value, label]) => (
+            <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'is-on' : ''} onClick={() => setSearchParams({ tab: value })}>{label}</button>
+          ))}
+        </div>
+        {tab === 'requests' ? <SupervisorRequests /> : <GameCreditConfig role="supervisor" />}
+      </section>
+    </AppLayout>
+  )
+}
+
+export function BasicGameCreditConfigPage() {
+  return (
+    <AppLayout route="basic">
+      <div className="page-header compact gc-page-header"><h1>Game Credit Configuration</h1></div>
+      <p className="gc-intro">How many points $1 of game credit costs, and which amounts players can choose.</p>
+      <section className="supervisor-audit-panel card-light gc-supervisor">
+        <GameCreditConfig role="basic" />
+      </section>
+    </AppLayout>
+  )
+}

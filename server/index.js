@@ -34,6 +34,7 @@ const { getSupervisorProfile, setSupervisorProfileImage } = require('./services/
 const { router: supportChatRouter, startChatRetention } = require('./supportChat');
 const { router: gameLoungeRouter } = require('./gameLounge');
 const { router: birthdayRouter, startBirthdayJobs } = require('./birthdayFreeplay');
+const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
 const {
   createSignupSession,
   verifySignupOtp,
@@ -57,6 +58,7 @@ app.use(cors());
 app.use('/api/support', supportChatRouter);
 app.use('/api/lounge', gameLoungeRouter);
 app.use('/api/birthday', birthdayRouter);
+app.use('/api/game-credit', gameCreditRouter);
 app.use(express.json());
 app.use(express.text({ type: ['text/csv', 'application/csv'] }));
 
@@ -991,17 +993,14 @@ app.get('/api/customer/missions', requireCustomerAuth, async (req, res) => {
       `SELECT id, title, description, mission_type, target, reward_points, status, icon, tone
        FROM daily_missions WHERE status = 'Active' ORDER BY created_at ASC, id ASC`,
     );
-    const [[completionRows], [pointsRows]] = await Promise.all([
+    const [[completionRows], points] = await Promise.all([
       db.query(
         `SELECT mission_id
          FROM customer_points_ledger
          WHERE phone = ? AND activity_date = ?`,
         [req.customerPhone, activity.today],
       ),
-      db.query(
-        'SELECT COALESCE(SUM(points), 0) AS points_balance FROM customer_points_ledger WHERE phone = ?',
-        [req.customerPhone],
-      ),
+      getPointsSummary(req.customerPhone),
     ]);
     const completedMissionIds = new Set(completionRows.map((row) => Number(row.mission_id)));
     return res.status(200).json({
@@ -1019,7 +1018,7 @@ app.get('/api/customer/missions', requireCustomerAuth, async (req, res) => {
         };
       }),
       loginStreak: activity.loginStreak,
-      pointsBalance: Number(pointsRows[0]?.points_balance || 0),
+      pointsBalance: points.available,
     });
   } catch (error) {
     console.error('load customer daily missions failed:', error);
@@ -1053,16 +1052,14 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
     const [tierThresholds] = await db.query(
       'SELECT tier_name AS name, minimum_volume AS minimum FROM tier_thresholds ORDER BY minimum_volume ASC'
     );
-    const [pointsRows] = await db.query(
-      'SELECT COALESCE(SUM(points), 0) AS points_balance FROM customer_points_ledger WHERE phone = ?',
-      [req.customerPhone],
-    );
+    const points = await getPointsSummary(req.customerPhone);
 
     return res.status(200).json({
       success: true,
       status: application.status,
       application,
-      pointsBalance: Number(pointsRows[0]?.points_balance || 0),
+      // Spendable points: earned, minus points held by pending game credit requests and used by completed ones.
+      pointsBalance: points.available,
       usage: usageRows[0] || {
         lifetime_transaction_volume: 0,
         transaction_count: 0,

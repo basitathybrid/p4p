@@ -1,0 +1,419 @@
+const express = require('express');
+const db = require('./db');
+const { requireAuth, requireCustomerAuth, requireSupervisorAuth } = require('./auth');
+const { writeAuditLog } = require('./auditLog');
+const { createNotification, notifySupervisors } = require('./notificationService');
+
+// The games a player can ask for credit in: the Popular Games.
+const GAMES = ['Golden Dragon', 'Magic City', 'Ultrathunder', 'Dragon Fury', 'Play4Poker'];
+
+const MAX_RATE = 1000000;
+const MAX_AMOUNT = 10000;
+const MAX_OPTIONS = 20;
+const MAX_PENDING_PER_PLAYER = 5;
+const REQUEST_STATUSES = ['pending', 'completed', 'cancelled', 'rejected'];
+
+const router = express.Router();
+
+router.use((req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
+
+// ---------- Helpers ----------
+
+function positiveId(value) {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+function actorName(req) {
+  return String(req.user.name || req.user.username || 'Supervisor').slice(0, 255);
+}
+
+function requestCode(id) {
+  return `GC-${String(id).padStart(4, '0')}`;
+}
+
+// Plain text only: trims, and turns control characters and runs of whitespace into single spaces.
+function cleanText(value, maxLength) {
+  const text = String(value ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return text.length > maxLength ? null : text;
+}
+
+// My Points = points earned from missions, minus points held by pending requests and used by completed ones.
+async function getPointsSummary(phone, executor = db) {
+  const [[row]] = await executor.query(
+    `SELECT
+       (SELECT COALESCE(SUM(points), 0) FROM customer_points_ledger WHERE phone = ?) AS earned,
+       (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND status = 'pending') AS held,
+       (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND status = 'completed') AS used`,
+    [phone, phone, phone],
+  );
+  const earned = Number(row.earned) || 0;
+  const held = Number(row.held) || 0;
+  const used = Number(row.used) || 0;
+  return { earned, held, used, available: Math.max(0, earned - held - used) };
+}
+
+async function loadConfig(executor = db) {
+  const [[settings]] = await executor.query(
+    'SELECT points_per_dollar, updated_at, updated_by FROM game_credit_settings WHERE id = 1',
+  );
+  const [options] = await executor.query(
+    'SELECT amount_dollars, is_active FROM game_credit_options ORDER BY amount_dollars ASC',
+  );
+  const pointsPerDollar = Number(settings?.points_per_dollar) || 1000;
+  return {
+    pointsPerDollar,
+    updatedAt: settings?.updated_at || null,
+    updatedBy: settings?.updated_by || null,
+    options: options.map((option) => ({
+      amount: Number(option.amount_dollars),
+      points: Number(option.amount_dollars) * pointsPerDollar,
+      active: Boolean(option.is_active),
+    })),
+  };
+}
+
+function formatRequest(row, { withPlayer = false } = {}) {
+  const request = {
+    id: Number(row.id),
+    code: requestCode(row.id),
+    amount: Number(row.amount_dollars),
+    points: Number(row.points),
+    game: row.game_name,
+    gameUsername: row.game_username,
+    note: row.note || '',
+    status: row.status,
+    rejectReason: row.reject_reason || '',
+    createdAt: row.created_at,
+    processedAt: row.processed_at,
+    processedBy: row.processed_by,
+  };
+  if (withPlayer) {
+    request.player = {
+      name: row.player_name,
+      phone: row.customer_phone,
+      tier: row.tier || 'Bronze',
+    };
+  }
+  return request;
+}
+
+// ---------- Player ----------
+
+router.get('/me', requireCustomerAuth, async (req, res) => {
+  try {
+    const [config, points, [rows]] = await Promise.all([
+      loadConfig(),
+      getPointsSummary(req.customerPhone),
+      db.query('SELECT * FROM game_credit_requests WHERE customer_phone = ? ORDER BY id DESC LIMIT 100', [req.customerPhone]),
+    ]);
+    return res.json({
+      success: true,
+      pointsPerDollar: config.pointsPerDollar,
+      options: config.options.filter((option) => option.active).map(({ amount, points: cost }) => ({ amount, points: cost })),
+      points,
+      games: GAMES,
+      requests: rows.map((row) => formatRequest(row)),
+    });
+  } catch (error) {
+    console.error('load game credit for player failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load game credit.' });
+  }
+});
+
+router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }), async (req, res) => {
+  const phone = req.customerPhone;
+  const amount = Number(req.body?.amount);
+  const game = GAMES.find((name) => name === req.body?.game);
+  const gameUsername = cleanText(req.body?.gameUsername, 100);
+  const note = cleanText(req.body?.note, 500);
+
+  if (!Number.isSafeInteger(amount) || amount <= 0) {
+    return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose a game credit amount.' });
+  }
+  if (!game) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose your game.' });
+  if (!gameUsername) {
+    return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Enter your game username or ID (up to 100 characters).' });
+  }
+  if (note === null) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Notes can be up to 500 characters.' });
+
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    // Locking the player's account row makes two quick requests take turns, so points can't be spent twice.
+    const [[account]] = await conn.query('SELECT name, status FROM applications WHERE phone = ? FOR UPDATE', [phone]);
+    if (!account) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Account not found.' });
+    }
+    if (account.status !== 'approved') {
+      await conn.rollback();
+      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Your account must be approved first.' });
+    }
+
+    const config = await loadConfig(conn);
+    const option = config.options.find((item) => item.active && item.amount === amount);
+    if (!option) {
+      await conn.rollback();
+      return res.status(409).json({ success: false, code: 'OPTION_UNAVAILABLE', message: 'This amount is no longer available. Please choose another one.' });
+    }
+
+    const [[{ pending }]] = await conn.query(
+      "SELECT COUNT(*) AS pending FROM game_credit_requests WHERE customer_phone = ? AND status = 'pending'",
+      [phone],
+    );
+    if (Number(pending) >= MAX_PENDING_PER_PLAYER) {
+      await conn.rollback();
+      return res.status(409).json({ success: false, code: 'TOO_MANY_PENDING', message: `You can have up to ${MAX_PENDING_PER_PLAYER} requests waiting at once.` });
+    }
+
+    const points = await getPointsSummary(phone, conn);
+    if (points.available < option.points) {
+      await conn.rollback();
+      return res.status(409).json({
+        success: false,
+        code: 'NOT_ENOUGH_POINTS',
+        message: `You need ${(option.points - points.available).toLocaleString('en-US')} more points for $${amount} game credit.`,
+      });
+    }
+
+    const [result] = await conn.query(
+      `INSERT INTO game_credit_requests
+         (customer_phone, amount_dollars, points, points_per_dollar, game_name, game_username, note)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [phone, amount, option.points, config.pointsPerDollar, game, gameUsername, note || null],
+    );
+    const id = result.insertId;
+    await writeAuditLog(req.user, 'game_credit_requested', 'customer', phone, { request: requestCode(id), amount, points: option.points, game }, conn);
+    await notifySupervisors({
+      connection: conn,
+      title: 'New game credit request',
+      message: `${account.name || 'A player'} asked for $${amount} game credit in ${game}.`,
+      eventKey: `game-credit:new:${id}`,
+      actionUrl: '/supervisor/game-credit?tab=requests',
+      metadata: { kind: 'game_credit', requestId: id, actionLabel: 'Open game credit requests' },
+    });
+    await conn.commit();
+
+    const [[row]] = await db.query('SELECT * FROM game_credit_requests WHERE id = ?', [id]);
+    return res.status(201).json({ success: true, request: formatRequest(row), points: await getPointsSummary(phone) });
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    console.error('create game credit request failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to send your request.' });
+  } finally {
+    conn.release();
+  }
+});
+
+router.post('/me/requests/:id/cancel', requireCustomerAuth, async (req, res) => {
+  try {
+    const id = positiveId(req.params.id);
+    if (!id) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Invalid request.' });
+    const [result] = await db.query(
+      "UPDATE game_credit_requests SET status = 'cancelled', processed_at = NOW() WHERE id = ? AND customer_phone = ? AND status = 'pending'",
+      [id, req.customerPhone],
+    );
+    if (!result.affectedRows) {
+      return res.status(409).json({ success: false, code: 'NOT_PENDING', message: 'This request is no longer waiting, so it can’t be cancelled.' });
+    }
+    await writeAuditLog(req.user, 'game_credit_cancelled', 'customer', req.customerPhone, { request: requestCode(id) });
+    return res.json({ success: true, points: await getPointsSummary(req.customerPhone) });
+  } catch (error) {
+    console.error('cancel game credit request failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to cancel this request.' });
+  }
+});
+
+// ---------- Supervisor: requests ----------
+
+router.get('/summary', requireSupervisorAuth, async (req, res) => {
+  try {
+    const [[row]] = await db.query("SELECT COUNT(*) AS pending FROM game_credit_requests WHERE status = 'pending'");
+    return res.json({ success: true, pending: Number(row.pending) });
+  } catch (error) {
+    console.error('load game credit summary failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load game credit summary.' });
+  }
+});
+
+router.get('/requests', requireSupervisorAuth, async (req, res) => {
+  try {
+    const filter = ['pending', 'completed', 'closed', 'all'].includes(req.query.status) ? req.query.status : 'pending';
+    const where = {
+      pending: "r.status = 'pending'",
+      completed: "r.status = 'completed'",
+      closed: "r.status IN ('cancelled', 'rejected')",
+      all: '1 = 1',
+    }[filter];
+    const [rows] = await db.query(
+      `SELECT r.*, a.name AS player_name, COALESCE(u.tier_override, u.reward_tier) AS tier
+       FROM game_credit_requests r
+       JOIN applications a ON a.phone = r.customer_phone
+       LEFT JOIN customer_usage u ON u.phone = r.customer_phone
+       WHERE ${where}
+       ORDER BY ${filter === 'pending' ? 'r.id ASC' : 'r.id DESC'}
+       LIMIT 300`,
+    );
+    const [countRows] = await db.query('SELECT status, COUNT(*) AS total FROM game_credit_requests GROUP BY status');
+    const counts = Object.fromEntries(REQUEST_STATUSES.map((status) => [status, 0]));
+    countRows.forEach((row) => { counts[row.status] = Number(row.total); });
+    return res.json({
+      success: true,
+      requests: rows.map((row) => formatRequest(row, { withPlayer: true })),
+      counts: {
+        all: REQUEST_STATUSES.reduce((sum, status) => sum + counts[status], 0),
+        pending: counts.pending,
+        completed: counts.completed,
+        closed: counts.cancelled + counts.rejected,
+      },
+    });
+  } catch (error) {
+    console.error('load game credit requests failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load game credit requests.' });
+  }
+});
+
+async function finishRequest(req, res, { status, reason = null }) {
+  const id = positiveId(req.params.id);
+  if (!id) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Invalid request.' });
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[row]] = await conn.query('SELECT * FROM game_credit_requests WHERE id = ? FOR UPDATE', [id]);
+    if (!row) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Request not found.' });
+    }
+    if (row.status !== 'pending') {
+      await conn.rollback();
+      return res.status(409).json({ success: false, code: 'NOT_PENDING', message: `This request was already ${row.status}.` });
+    }
+    await conn.query(
+      'UPDATE game_credit_requests SET status = ?, reject_reason = ?, processed_at = NOW(), processed_by = ? WHERE id = ?',
+      [status, reason, actorName(req), id],
+    );
+    const code = requestCode(id);
+    const amount = Number(row.amount_dollars);
+    await writeAuditLog(
+      req.user,
+      status === 'completed' ? 'game_credit_completed' : 'game_credit_rejected',
+      'customer',
+      row.customer_phone,
+      { request: code, amount, points: Number(row.points), game: row.game_name, ...(reason ? { reason } : {}) },
+      conn,
+    );
+    await createNotification({
+      connection: conn,
+      recipientRole: 'customer',
+      recipientId: row.customer_phone,
+      title: status === 'completed' ? 'Game credit added 🎮' : 'Game credit request rejected',
+      message: status === 'completed'
+        ? `$${amount} game credit was added to your ${row.game_name} account (${code}).`
+        : `Your $${amount} request (${code}) was rejected: ${reason} Your ${Number(row.points).toLocaleString('en-US')} points were returned.`,
+      type: status === 'completed' ? 'success' : 'warning',
+      eventKey: `game-credit:${id}:${status}`,
+      actionUrl: '/customer/game-credit',
+    });
+    await conn.commit();
+
+    const [[updated]] = await db.query(
+      `SELECT r.*, a.name AS player_name, COALESCE(u.tier_override, u.reward_tier) AS tier
+       FROM game_credit_requests r
+       JOIN applications a ON a.phone = r.customer_phone
+       LEFT JOIN customer_usage u ON u.phone = r.customer_phone
+       WHERE r.id = ?`,
+      [id],
+    );
+    return res.json({ success: true, request: formatRequest(updated, { withPlayer: true }) });
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    console.error(`${status} game credit request failed:`, error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to update this request.' });
+  } finally {
+    conn.release();
+  }
+}
+
+router.post('/requests/:id/complete', requireSupervisorAuth, (req, res) => finishRequest(req, res, { status: 'completed' }));
+
+router.post('/requests/:id/reject', requireSupervisorAuth, express.json({ limit: '2kb' }), (req, res) => {
+  const reason = cleanText(req.body?.reason, 255);
+  if (!reason || reason.length < 3) {
+    return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Write a short reason for the player (up to 255 characters).' });
+  }
+  return finishRequest(req, res, { status: 'rejected', reason: /[.!?]$/.test(reason) ? reason : `${reason}.` });
+});
+
+// ---------- Configuration ----------
+
+// Supervisors and PayFe basic users can see the settings; only supervisors can change them.
+router.get('/config', requireAuth(), async (req, res) => {
+  if (!['supervisor', 'basic'].includes(req.user.role)) {
+    return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied.' });
+  }
+  try {
+    return res.json({ success: true, config: await loadConfig(), canEdit: req.user.role === 'supervisor' });
+  } catch (error) {
+    console.error('load game credit config failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load game credit settings.' });
+  }
+});
+
+router.put('/config', requireSupervisorAuth, express.json({ limit: '8kb' }), async (req, res) => {
+  const pointsPerDollar = Number(req.body?.pointsPerDollar);
+  const options = Array.isArray(req.body?.options) ? req.body.options : null;
+
+  if (!Number.isSafeInteger(pointsPerDollar) || pointsPerDollar < 1 || pointsPerDollar > MAX_RATE) {
+    return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: `$1 must equal a whole number of points from 1 to ${MAX_RATE.toLocaleString('en-US')}.` });
+  }
+  if (!options || options.length === 0 || options.length > MAX_OPTIONS) {
+    return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: `Add between 1 and ${MAX_OPTIONS} credit amounts.` });
+  }
+  const amounts = new Set();
+  const cleaned = [];
+  for (const option of options) {
+    const amount = Number(option?.amount);
+    if (!Number.isSafeInteger(amount) || amount < 1 || amount > MAX_AMOUNT) {
+      return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: `Each amount must be a whole dollar amount from $1 to $${MAX_AMOUNT.toLocaleString('en-US')}.` });
+    }
+    if (amounts.has(amount)) {
+      return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: `$${amount} is listed twice.` });
+    }
+    amounts.add(amount);
+    cleaned.push({ amount, active: option.active !== false });
+  }
+
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const before = await loadConfig(conn);
+    await conn.query(
+      'UPDATE game_credit_settings SET points_per_dollar = ?, updated_at = NOW(), updated_by = ? WHERE id = 1',
+      [pointsPerDollar, actorName(req)],
+    );
+    await conn.query('DELETE FROM game_credit_options');
+    await conn.query(
+      'INSERT INTO game_credit_options (amount_dollars, is_active) VALUES ?',
+      [cleaned.map((option) => [option.amount, option.active ? 1 : 0])],
+    );
+    const after = await loadConfig(conn);
+    await writeAuditLog(req.user, 'game_credit_config_updated', 'settings', 'game_credit', {
+      before: { pointsPerDollar: before.pointsPerDollar, options: before.options.map(({ amount, active }) => ({ amount, active })) },
+      after: { pointsPerDollar: after.pointsPerDollar, options: after.options.map(({ amount, active }) => ({ amount, active })) },
+    }, conn);
+    await conn.commit();
+    return res.json({ success: true, config: after, canEdit: true });
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    console.error('update game credit config failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to save game credit settings.' });
+  } finally {
+    conn.release();
+  }
+});
+
+module.exports = { router, getPointsSummary };

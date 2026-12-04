@@ -31,6 +31,16 @@ const config = {
       Birthdays: `${ROOT_URL}birthday/birthdays`,
       ChangeBirthday: (phone) => `${ROOT_URL}birthday/birthdays/${encodeURIComponent(phone)}`,
     },
+    GameCredit: {
+      Me: `${ROOT_URL}game-credit/me`,
+      Request: `${ROOT_URL}game-credit/me/requests`,
+      Cancel: (id) => `${ROOT_URL}game-credit/me/requests/${encodeURIComponent(id)}/cancel`,
+      Summary: `${ROOT_URL}game-credit/summary`,
+      Requests: `${ROOT_URL}game-credit/requests`,
+      Complete: (id) => `${ROOT_URL}game-credit/requests/${encodeURIComponent(id)}/complete`,
+      Reject: (id) => `${ROOT_URL}game-credit/requests/${encodeURIComponent(id)}/reject`,
+      Config: `${ROOT_URL}game-credit/config`,
+    },
     Lounge: {
       Games: `${ROOT_URL}lounge/games`,
       Messages: `${ROOT_URL}lounge/messages`,

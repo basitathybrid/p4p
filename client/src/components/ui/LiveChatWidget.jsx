@@ -34,7 +34,8 @@ export default function LiveChatWidget() {
 
   useEffect(() => {
     // Game play pages have their own lounge chat in that corner, so the LiveChat bubble stays hidden there.
-    if (pathname === '/' || pathname === '/home' || pathname.startsWith('/customer/games/')) {
+    // Game Credit has its own "Message P4P Team" button, and on phones the bubble would cover Submit Request.
+    if (pathname === '/' || pathname === '/home' || pathname.startsWith('/customer/games/') || pathname === '/customer/game-credit') {
       if (window.LiveChatWidget) window.LiveChatWidget.call('hide')
       return
     }

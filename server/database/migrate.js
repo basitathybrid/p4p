@@ -458,6 +458,52 @@ const MIGRATIONS = [
       `);
     },
   },
+  {
+    id: '021_game_credit',
+    async up(conn) {
+      // One row: how many points one dollar of game credit costs.
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS game_credit_settings (
+          id TINYINT UNSIGNED NOT NULL PRIMARY KEY,
+          points_per_dollar INT UNSIGNED NOT NULL,
+          updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_by VARCHAR(255) NULL
+        )
+      `);
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS game_credit_options (
+          id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          amount_dollars INT UNSIGNED NOT NULL,
+          is_active TINYINT(1) NOT NULL DEFAULT 1,
+          UNIQUE KEY uniq_game_credit_amount (amount_dollars)
+        )
+      `);
+      // Points on a request are held while it is pending and used for good once completed.
+      // Cancelled and rejected requests don't count, so the points go back to the player.
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS game_credit_requests (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          customer_phone VARCHAR(20) NOT NULL,
+          amount_dollars INT UNSIGNED NOT NULL,
+          points INT UNSIGNED NOT NULL,
+          points_per_dollar INT UNSIGNED NOT NULL,
+          game_name VARCHAR(100) NOT NULL,
+          game_username VARCHAR(100) NOT NULL,
+          note VARCHAR(500) NULL,
+          status ENUM('pending', 'completed', 'cancelled', 'rejected') NOT NULL DEFAULT 'pending',
+          reject_reason VARCHAR(255) NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          processed_at DATETIME NULL,
+          processed_by VARCHAR(255) NULL,
+          INDEX idx_game_credit_status (status, created_at),
+          INDEX idx_game_credit_customer (customer_phone, status),
+          CONSTRAINT fk_game_credit_customer FOREIGN KEY (customer_phone) REFERENCES applications(phone)
+        )
+      `);
+      await conn.query('INSERT IGNORE INTO game_credit_settings (id, points_per_dollar) VALUES (1, 1000)');
+      await conn.query('INSERT IGNORE INTO game_credit_options (amount_dollars) VALUES (5), (10), (25), (50), (100), (150)');
+    },
+  },
 ];
 
 async function migrateDatabase() {
