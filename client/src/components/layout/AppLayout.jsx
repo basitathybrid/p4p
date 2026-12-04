@@ -408,17 +408,22 @@ export function AppLayout({ route, children }) {
                 ? `${currentRole.path}/missions`
                 : currentRole.path,
             }))
-          ).map((item) => {
+          ).map((item, index, items) => {
             const isSettingsPage = location.pathname.endsWith('/settings')
+            // Several items still share a page (e.g. not-yet-built ones point at Home), so only the
+            // first item for an address counts as the current page; the others highlight on hover only.
+            const ownsPath = items.findIndex((other) => other.to === item.to) === index
             const isActive = isSettingsPage
               ? item.label === 'Settings'
-              : location.pathname === item.to && (route !== 'supervisor' || item.to !== currentRole.path || item.label === 'Home')
+              : location.pathname === item.to && ownsPath
             return (
               <NavLink
                 key={item.label}
                 to={item.to}
                 end={item.label !== 'Settings'}
-                className={`nav-item ${item.label === 'Game credit requests' ? 'nav-item-credit-requests' : ''} ${isActive ? 'active' : ''}`}
+                // A function, so NavLink doesn't add its own "active" class by matching the address.
+                aria-current={isActive ? 'page' : 'false'}
+                className={() => `nav-item ${item.label === 'Game credit requests' ? 'nav-item-credit-requests' : ''} ${isActive ? 'active' : ''}`}
                 onClick={() => setMobileNavOpen(false)}
               >
                 <span className="nav-icon"><Icon name={item.icon} /></span>
