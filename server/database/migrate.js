@@ -362,6 +362,49 @@ const MIGRATIONS = [
       await conn.query('ALTER TABLE support_messages MODIFY read_at DATETIME NULL DEFAULT NULL');
     },
   },
+  {
+    id: '019_game_lounge',
+    async up(conn) {
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS lounge_messages (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          game VARCHAR(32) NOT NULL,
+          customer_phone VARCHAR(20) NOT NULL,
+          sender_name VARCHAR(255) NOT NULL,
+          sender_tier VARCHAR(16) NOT NULL DEFAULT 'Bronze',
+          body VARCHAR(500) NOT NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          deleted_at DATETIME NULL,
+          deleted_by VARCHAR(255) NULL,
+          INDEX idx_lounge_game_id (game, id),
+          CONSTRAINT fk_lounge_customer FOREIGN KEY (customer_phone) REFERENCES applications(phone)
+        )
+      `);
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS lounge_reports (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          message_id BIGINT UNSIGNED NOT NULL,
+          reporter_phone VARCHAR(20) NOT NULL,
+          reason VARCHAR(255) NULL,
+          status ENUM('open', 'dismissed', 'actioned') NOT NULL DEFAULT 'open',
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          resolved_at DATETIME NULL,
+          resolved_by VARCHAR(255) NULL,
+          UNIQUE KEY uniq_lounge_report (message_id, reporter_phone),
+          INDEX idx_lounge_report_status (status),
+          CONSTRAINT fk_lounge_report_message FOREIGN KEY (message_id) REFERENCES lounge_messages(id)
+        )
+      `);
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS lounge_bans (
+          customer_phone VARCHAR(20) NOT NULL PRIMARY KEY,
+          banned_by VARCHAR(255) NOT NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          CONSTRAINT fk_lounge_ban_customer FOREIGN KEY (customer_phone) REFERENCES applications(phone)
+        )
+      `);
+    },
+  },
 ];
 
 async function migrateDatabase() {

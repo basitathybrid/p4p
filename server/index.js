@@ -32,6 +32,7 @@ const {
 } = require('./services/profileImageStorage');
 const { getSupervisorProfile, setSupervisorProfileImage } = require('./services/supervisorProfileService');
 const { router: supportChatRouter, startChatRetention } = require('./supportChat');
+const { router: gameLoungeRouter } = require('./gameLounge');
 const {
   createSignupSession,
   verifySignupOtp,
@@ -53,6 +54,7 @@ const profileImageBodyParser = express.raw({ type: '*/*', limit: MAX_PROFILE_IMA
 
 app.use(cors());
 app.use('/api/support', supportChatRouter);
+app.use('/api/lounge', gameLoungeRouter);
 app.use(express.json());
 app.use(express.text({ type: ['text/csv', 'application/csv'] }));
 

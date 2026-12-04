@@ -841,6 +841,21 @@ html, body, #root {
   line-height: 1;
 }
 
+/* The customer's button reads "Lounge play", which needs a little more room than "Play Now". */
+.p4p-promo-button.is-lounge {
+  width: auto;
+  max-width: 100%;
+  gap: 8px;
+  padding: 8px 16px;
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0;
+}
+
+.p4p-promo-button.is-lounge .p4p-promo-arrow {
+  font-size: 20px;
+}
+
 .sidebar-logout {
   margin-top: auto;
   padding: 12px 8px 2px;

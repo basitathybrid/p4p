@@ -35,12 +35,14 @@ export function AppLayout({ route, children }) {
     Reports: 'reports',
     'Audit Logs': 'audit',
     'Support Chat': 'headset',
+    'Lounge Reports': 'alert',
     Settings: 'settings',
   }
   const supervisorPaths = {
     'Audit Logs': '/supervisor/audit-logs',
     Transactions: '/supervisor/transactions',
     'Tier Configuration': '/supervisor/tiers',
+    'Lounge Reports': '/supervisor/lounge-reports',
   }
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
@@ -455,8 +457,12 @@ export function AppLayout({ route, children }) {
               />
 
               {route !== 'basic' && (
-                <button type="button" className="p4p-promo-button">
-                  <span>Play Now</span>
+                <button
+                  type="button"
+                  className={`p4p-promo-button ${route === 'customer' ? 'is-lounge' : ''}`}
+                  onClick={route === 'customer' ? () => { setMobileNavOpen(false); navigate('/customer/games') } : undefined}
+                >
+                  <span>{route === 'customer' ? 'Lounge play' : 'Play Now'}</span>
                   <span className="p4p-promo-arrow">→</span>
                 </button>
               )}

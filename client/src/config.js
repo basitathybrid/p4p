@@ -18,6 +18,13 @@ const config = {
     Support: {
       Base: `${ROOT_URL}support`,
     },
+    Lounge: {
+      Games: `${ROOT_URL}lounge/games`,
+      Messages: `${ROOT_URL}lounge/messages`,
+      Reports: `${ROOT_URL}lounge/reports`,
+      ResolveReport: (messageId) => `${ROOT_URL}lounge/reports/${encodeURIComponent(messageId)}/resolve`,
+      Ban: (phone) => `${ROOT_URL}lounge/bans/${encodeURIComponent(phone)}`,
+    },
     Customer: {
       Session: `${ROOT_URL}customer/session`,
       Profile: `${ROOT_URL}customer/profile`,

@@ -33,7 +33,8 @@ export default function LiveChatWidget() {
   const { pathname } = useLocation()
 
   useEffect(() => {
-    if (pathname === '/' || pathname === '/home') {
+    // Game play pages have their own lounge chat in that corner, so the LiveChat bubble stays hidden there.
+    if (pathname === '/' || pathname === '/home' || pathname.startsWith('/customer/games/')) {
       if (window.LiveChatWidget) window.LiveChatWidget.call('hide')
       return
     }
