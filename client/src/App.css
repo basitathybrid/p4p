@@ -10001,3 +10001,16 @@ button {
 .tier-card .tier-ladder-pill.is-current { background: #ffd56b; color: #3a2400; }
 .tier-card .tier-ladder-pill.is-next { background: rgba(163, 91, 255, 0.22); color: #d9b8ff; }
 .tier-card .tier-ladder-pill.is-locked { background: rgba(255, 255, 255, 0.06); color: rgba(200, 184, 230, 0.8); }
+
+/* Customer phones and tablets: the bell sits mid-bar, so hang the notifications panel
+   from the whole top bar instead of the bell, or it runs off the left edge. */
+@media (max-width: 1024px) {
+  .customer-shell .notification-wrap { position: static; }
+  .customer-shell .notifications-dropdown {
+    top: calc(100% + 4px);
+    right: 12px;
+    left: auto;
+    width: min(400px, calc(100% - 24px));
+  }
+  .customer-shell .notifications-list { max-height: min(360px, calc(100dvh - 260px)); }
+}
