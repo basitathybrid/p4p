@@ -41,6 +41,55 @@ function formatActivityDateParts(value) {
   }
 }
 
+function formatWholeCurrency(value) {
+  return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+}
+
+const TIER_LADDER_ICONS = { bronze: 'star', silver: 'star', gold: 'crown', diamond: 'spark' }
+
+// Every tier, with how much more lifetime volume the customer needs to reach it.
+function TierLadder({ tier, thresholds, lifetimeVolume, tierOverride }) {
+  if (!thresholds.length) return null
+  const byName = thresholds.findIndex((threshold) => threshold.name === tier)
+  const byVolume = thresholds.reduce((found, threshold, index) => (Number(threshold.minimum) <= lifetimeVolume ? index : found), 0)
+  const currentIndex = byName >= 0 ? byName : byVolume
+  const topTier = thresholds[thresholds.length - 1]
+  const atTop = currentIndex === thresholds.length - 1
+  const toTop = Math.max(0, Number(topTier.minimum) - lifetimeVolume)
+
+  return (
+    <div className="tier-ladder">
+      {atTop ? (
+        <div className="tier-ladder-goal"><Icon name="trophy" /><span>You&apos;ve reached <b>{topTier.name}</b>, the highest tier</span></div>
+      ) : !tierOverride && (
+        <div className="tier-ladder-goal"><Icon name="spark" /><span><b>{formatWholeCurrency(toTop)}</b> more to reach {topTier.name}, the top tier</span></div>
+      )}
+      <div className="tier-ladder-title">All tiers</div>
+      <ol className="tier-ladder-list">
+        {thresholds.map((threshold, index) => {
+          const key = threshold.name.toLowerCase()
+          const state = index < currentIndex ? 'reached' : index === currentIndex ? 'current' : 'locked'
+          let pill
+          if (state === 'reached') pill = <span className="tier-ladder-pill is-reached"><Icon name="check" /> Reached</span>
+          else if (state === 'current') pill = <span className="tier-ladder-pill is-current">You&apos;re here</span>
+          else if (tierOverride) pill = <span className="tier-ladder-pill is-locked">Locked</span>
+          else {
+            const toGo = Math.max(0, Number(threshold.minimum) - lifetimeVolume)
+            pill = <span className={`tier-ladder-pill ${index === currentIndex + 1 ? 'is-next' : 'is-locked'}`}>{formatWholeCurrency(toGo)} to go</span>
+          }
+          return (
+            <li key={threshold.name} className={`tier-ladder-step is-${state}`}>
+              <span className={`tier-ladder-badge tier-${key}`}><Icon name={TIER_LADDER_ICONS[key] || 'star'} /></span>
+              <span className="tier-ladder-name"><b>{threshold.name}</b><small>From {formatWholeCurrency(threshold.minimum)}</small></span>
+              {pill}
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
 const OVERVIEW_CARDS = ['profile', 'status', 'tier', 'promo']
 
 function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_CARDS }) {
@@ -156,9 +205,9 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
             <span className="verification-heading-icon"><Icon name="crown" /></span>
             <h3>Current Tier</h3>
           </div>
-          <button type="button" className="profile-summary-view-button">View Tiers <span>→</span></button>
+          <Link to="/customer/tiers" className="profile-summary-view-button">View Tiers <span>→</span></Link>
         </div>
-        <div className="tier-graphic"><Icon name="star" /></div>
+        <div className={`tier-graphic tier-${tier.toLowerCase()}`}><Icon name="star" /></div>
         <div className="tier-title">{tier}</div>
         <p>You&apos;re on the {tier} Tier!</p>
         {!usage?.tier_override && (
@@ -177,6 +226,8 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
             )}
           </>
         )}
+        {/* The desktop home row keeps the card short; the Tiers & Rewards page shows the full ladder. */}
+        {cards !== OVERVIEW_CARDS && <TierLadder tier={tier} thresholds={thresholds} lifetimeVolume={lifetimeVolume} tierOverride={Boolean(usage?.tier_override)} />}
       </div>
       )}
 

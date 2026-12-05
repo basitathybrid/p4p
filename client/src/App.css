@@ -9950,3 +9950,54 @@ button {
 /* Section pages (My Profile, Tiers & Rewards...) are already the "view" page. */
 .customer-overview-section .profile-summary-view-button { display: none; }
 .customer-overview.customer-overview-section { grid-template-columns: minmax(0, 1fr); }
+
+/* Tier ladder: every tier on the Current Tier card, with how much is left for each. */
+.tier-card .tier-ladder { width: 100%; margin-top: 14px; text-align: left; }
+.tier-card .tier-ladder-goal {
+  display: flex; align-items: center; gap: 8px;
+  padding: 9px 12px; border-radius: 12px;
+  background: rgba(255, 213, 107, 0.08); border: 1px dashed rgba(255, 213, 107, 0.45);
+  color: #f4e3b5; font-size: 0.8rem; line-height: 1.35;
+}
+.tier-card .tier-ladder-goal svg { width: 18px; height: 18px; flex: none; color: #ffd56b; }
+.tier-card .tier-ladder-goal b { color: #ffd56b; }
+.tier-card .tier-ladder-title {
+  margin: 14px 0 6px; font-size: 0.72rem; font-weight: 700;
+  letter-spacing: 0.04em; text-transform: uppercase; color: rgba(214, 196, 245, 0.8);
+}
+.tier-card .tier-ladder-list { list-style: none; margin: 0; padding: 0; position: relative; }
+.tier-card .tier-ladder-list::before {
+  content: ''; position: absolute; left: 25px; top: 22px; bottom: 22px; width: 2px;
+  background: rgba(143, 128, 183, 0.3);
+}
+.tier-card .tier-ladder-step {
+  position: relative; display: flex; align-items: center; gap: 10px;
+  padding: 6px 8px; border-radius: 14px;
+}
+.tier-card .tier-ladder-step.is-current {
+  background: rgba(255, 213, 107, 0.07); box-shadow: inset 0 0 0 1px rgba(255, 213, 107, 0.35);
+}
+.tier-card .tier-ladder-badge {
+  position: relative; z-index: 1; flex: none;
+  width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center;
+  color: #fff; background: linear-gradient(135deg, rgba(220, 208, 255, 0.9), rgba(111, 92, 184, 0.92));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.tier-card .tier-ladder-badge svg { width: 18px; height: 18px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3)); }
+.tier-card .tier-ladder-badge.tier-bronze { background: linear-gradient(135deg, #f2d5a0 0%, #d69646 45%, #6d4214 100%); }
+.tier-card .tier-ladder-badge.tier-silver { background: linear-gradient(135deg, #edf2f6 0%, #bfc9d6 38%, #56606c 100%); }
+.tier-card .tier-ladder-badge.tier-gold { background: linear-gradient(135deg, #f9df8a 0%, #efbc37 46%, #8a5d0d 100%); }
+.tier-card .tier-ladder-badge.tier-diamond { background: linear-gradient(135deg, #dfeeff 0%, #a6cbff 42%, #224eae 100%); }
+.tier-card .tier-ladder-step.is-locked .tier-ladder-badge { filter: grayscale(0.7) brightness(0.6); }
+.tier-card .tier-ladder-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.tier-card .tier-ladder-name b { color: #fff; font-size: 0.9rem; }
+.tier-card .tier-ladder-name small { margin: 1px 0 0; font-size: 0.72rem; color: rgba(200, 184, 230, 0.7); }
+.tier-card .tier-ladder-pill {
+  flex: none; display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap;
+}
+.tier-card .tier-ladder-pill svg { width: 12px; height: 12px; }
+.tier-card .tier-ladder-pill.is-reached { background: rgba(60, 214, 140, 0.15); color: #5fe3a5; }
+.tier-card .tier-ladder-pill.is-current { background: #ffd56b; color: #3a2400; }
+.tier-card .tier-ladder-pill.is-next { background: rgba(163, 91, 255, 0.22); color: #d9b8ff; }
+.tier-card .tier-ladder-pill.is-locked { background: rgba(255, 255, 255, 0.06); color: rgba(200, 184, 230, 0.8); }
