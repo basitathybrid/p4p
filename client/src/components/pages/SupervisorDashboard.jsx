@@ -33,6 +33,16 @@ const emptyDetails = {
   status: 'Pending Review',
 }
 
+// Excel date cells are written out with their display format, often date-only ("12/5/26"),
+// which drops the time. Write every date cell as a full date and time instead.
+function excelSheetToCsv(sheet) {
+  for (const [address, cell] of Object.entries(sheet)) {
+    if (address.startsWith('!') || cell?.t !== 'n' || !cell.z || !XLSX.SSF.is_date(cell.z)) continue
+    cell.w = XLSX.SSF.format('yyyy-mm-dd hh:mm:ss', cell.v)
+  }
+  return XLSX.utils.sheet_to_csv(sheet)
+}
+
 function formatPhone(phone) {
   if (!phone) return ''
   if (phone.startsWith('+')) return phone
@@ -325,9 +335,9 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
 
     try {
       const isExcel = /\.(xlsx|xls)$/i.test(file.name)
-      const workbook = isExcel ? XLSX.read(await file.arrayBuffer(), { type: 'array' }) : null
+      const workbook = isExcel ? XLSX.read(await file.arrayBuffer(), { type: 'array', cellNF: true }) : null
       const csv = isExcel
-        ? XLSX.utils.sheet_to_csv(workbook.Sheets[workbook.SheetNames[0]])
+        ? excelSheetToCsv(workbook.Sheets[workbook.SheetNames[0]])
         : await file.text()
       const response = await fetch(config.REST_API.Uploads.Transactions, {
         method: 'POST',

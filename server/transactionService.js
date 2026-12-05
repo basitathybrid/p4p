@@ -1,8 +1,9 @@
 const db = require('./db');
 const { writeAuditLog } = require('./auditLog');
-const { getCustomerMissionActivity, awardCompletedMissions } = require('./missionService');
+const { creditTransactionMissions } = require('./missionService');
 const { DEFAULT_THRESHOLDS, getTierThresholds, tierForVolume: calculateTier } = require('./tierService');
 const { createTierChangeNotification } = require('./notificationService');
+const { toEasternWallTime } = require('./easternTime');
 
 const TRANSACTION_TYPES = new Set(['buy', 'send', 'receive', 'sell']);
 const REQUIRED_HEADERS = [
@@ -71,9 +72,9 @@ function parseSats(value) {
   return normalized;
 }
 
+// P3M times are US Eastern; stored as Eastern wall-clock time whatever the server's time zone.
 function parseTransactionDate(value) {
-  const date = new Date(String(value || '').trim());
-  return Number.isNaN(date.getTime()) ? null : date;
+  return toEasternWallTime(value);
 }
 
 function tierForVolume(volume) {
@@ -186,7 +187,7 @@ async function importTransactions(csv, actor = null) {
           row.grName,
         ]
       );
-      report.imported.push({ row: row.rowNumber, transactionId: row.transactionId, phone: normalizedPhone });
+      report.imported.push({ row: row.rowNumber, transactionId: row.transactionId, phone: normalizedPhone, transactionDate: row.transactionDate });
     }
 
     const importedPhones = [...new Set(report.imported.map((row) => row.phone))];
@@ -228,8 +229,12 @@ async function importTransactions(csv, actor = null) {
         });
       }
 
-      const missionActivity = await getCustomerMissionActivity(conn, phone);
-      await awardCompletedMissions(conn, phone, missionActivity, { notify: true });
+      // Daily missions: credit the 5 AM to 5 AM mission days this file covers.
+      await creditTransactionMissions(
+        conn,
+        phone,
+        report.imported.filter((row) => row.phone === phone).map((row) => row.transactionDate),
+      );
     }
 
     if (actor) {

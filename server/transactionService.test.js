@@ -34,7 +34,6 @@ test('upload recalculates reward tier from the updated lifetime volume', async (
         tierUpdates.push(params);
         return [{}];
       }
-      if (sql.includes('DATE_FORMAT(CURRENT_DATE()')) return [[{ today: '2026-09-27' }]];
       if (sql.includes('SELECT COUNT(*) AS transaction_count')) return [[{ transaction_count: 1 }]];
       if (sql.includes('FROM customer_login_days')) return [[]];
       if (sql.includes('FROM customer_points_ledger')) return [[]];
@@ -59,7 +58,7 @@ test('upload recalculates reward tier from the updated lifetime volume', async (
       'send-completed',
       '19195550147',
       'send',
-      new Date('2026-09-27'),
+      '2026-09-27 00:00:00',
       5600,
       '560000',
       'Completed',

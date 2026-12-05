@@ -5,6 +5,7 @@ import { Icon, TierBadge } from '../ui/Icon'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
 import { tierMap } from '../../data/roles'
 import { notifyAuditLogUpdated } from '../../auditEvents'
+import { EASTERN_TIME_ZONE } from '../../easternTime'
 
 function supervisorHeaders() {
   const token = localStorage.getItem('p4p_supervisor_token')
@@ -32,7 +33,7 @@ function formatCurrency(value) {
 function formatActivityDate(value) {
   if (!value) return '—'
   const date = new Date(value)
-  return `${date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' })} ${date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true })}`
+  return `${date.toLocaleDateString('en-US', { timeZone: EASTERN_TIME_ZONE, year: 'numeric', month: 'short', day: 'numeric' })} ${date.toLocaleTimeString('en-US', { timeZone: EASTERN_TIME_ZONE, hour: 'numeric', minute: '2-digit', hour12: true })}`
 }
 
 export function SupervisorAuditPage() {
@@ -95,7 +96,7 @@ export function SupervisorTransactionsPage() {
                   <td>{transaction.status}</td>
                   <td>{transaction.transactionSystem || '—'}</td>
                   <td>{transaction.grName || '—'}</td>
-                  <td>{transaction.transactionDate ? new Date(transaction.transactionDate).toLocaleString() : '—'}</td>
+                  <td>{transaction.transactionDate ? formatActivityDate(transaction.transactionDate) : '—'}</td>
                 </tr>
               ))}
             </tbody>

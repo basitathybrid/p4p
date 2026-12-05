@@ -1,5 +1,12 @@
 const db = require('./db');
 const { createNotification } = require('./notificationService');
+const { addDays, missionDayString, missionDayBounds, missionDayOfWallTime } = require('./easternTime');
+
+// Only completed sends to a game room (with a GR Name) count toward transaction missions,
+// the same rule as tier volume.
+const MISSION_TRANSACTION_RULE = `LOWER(TRIM(transaction_type)) = 'send'
+       AND LOWER(TRIM(transaction_status)) = 'completed'
+       AND NULLIF(TRIM(gr_name), '') IS NOT NULL`;
 
 function dateOffset(dateString, days) {
   const date = new Date(`${dateString}T00:00:00.000Z`);
@@ -20,19 +27,18 @@ function calculateLoginStreak(activityDates, today, afterDate = null) {
   return streak;
 }
 
-async function getCustomerMissionActivity(conn, phone) {
-  const [dateRows] = await conn.query(
-    'SELECT DATE_FORMAT(CURRENT_DATE(), "%Y-%m-%d") AS today',
-  );
-  const today = dateRows[0].today;
+// A mission day runs 5 AM to 5 AM US Eastern (see easternTime.js), whatever the server or
+// database time zone. `today` is the mission day to look at, named by the date it starts on.
+async function getCustomerMissionActivity(conn, phone, today = missionDayString()) {
+  const [dayStart, dayEnd] = missionDayBounds(today);
   const [transactionRows] = await conn.query(
     `SELECT COUNT(*) AS transaction_count
      FROM transactions
      WHERE phone = ?
-       AND LOWER(TRIM(transaction_status)) = 'completed'
+       AND ${MISSION_TRANSACTION_RULE}
        AND transaction_datetime >= ?
-       AND transaction_datetime < DATE_ADD(?, INTERVAL 1 DAY)`,
-    [phone, today, today],
+       AND transaction_datetime < ?`,
+    [phone, dayStart, dayEnd],
   );
   const [loginRows] = await conn.query(
     `SELECT DATE_FORMAT(activity_date, "%Y-%m-%d") AS activity_date
@@ -68,26 +74,57 @@ function getMissionProgress(mission, activity) {
   );
 }
 
-async function awardCompletedMissions(conn, phone, activity, { notify = false } = {}) {
+const isTransactionMission = (mission) => mission.mission_type !== 'Login Streak';
+
+// Credits the missions the customer has completed for the mission day activity.today.
+// only: 'transactions' (the 5 AM upload), 'login' (logging in or opening the app) or null (both).
+// Transaction missions are credited only by the upload, which brings in the P3M data.
+async function awardCompletedMissions(conn, phone, activity, { notify = false, only = null } = {}) {
   const [missions] = await conn.query(
     `SELECT id, title, mission_type, target, reward_points
      FROM daily_missions WHERE status = 'Active'`,
   );
+  const missionsToCheck = missions.filter(
+    (mission) => !only || (only === 'transactions') === isTransactionMission(mission),
+  );
+  const credited = [];
 
-  for (const mission of missions) {
+  for (const mission of missionsToCheck) {
     const progress = getMissionProgress(mission, activity);
     if (progress < Number(mission.target)) continue;
     if (mission.mission_type === 'Login Streak' && !activity.loginDates.includes(activity.today)) continue;
 
-    await conn.query(
+    const [result] = await conn.query(
       `INSERT IGNORE INTO customer_points_ledger
          (phone, mission_id, points, activity_date, mission_title)
        VALUES (?, ?, ?, ?, ?)`,
       [phone, mission.id, mission.reward_points, activity.today, mission.title],
     );
+    if (result?.affectedRows) credited.push(mission);
   }
 
-  if (!notify || missions.length === 0) return;
+  if (!notify || missions.length === 0) return credited;
+
+  if (only === 'transactions') {
+    // The upload credits a mission day that has already ended: say what was credited for it.
+    const dayLabel = new Date(`${activity.today}T12:00:00Z`).toLocaleDateString('en-US', {
+      timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric',
+    });
+    for (const mission of credited) {
+      await createNotification({
+        connection: conn,
+        recipientRole: 'customer',
+        recipientId: phone,
+        title: 'Mission reward credited',
+        message: `You completed "${mission.title}" on ${dayLabel}. ${mission.reward_points} points have been added to your balance.`,
+        type: 'success',
+        eventKey: `mission-credited:${phone}:${mission.id}:${activity.today}`,
+        actionUrl: '/customer/missions',
+        metadata: { cycleDate: activity.today, missionId: mission.id, points: Number(mission.reward_points) },
+      });
+    }
+    return credited;
+  }
 
   const [completedRows] = await conn.query(
     `SELECT mission_id FROM customer_points_ledger
@@ -97,7 +134,7 @@ async function awardCompletedMissions(conn, phone, activity, { notify = false } 
   const completedMissionIds = new Set(completedRows.map((row) => String(row.mission_id)));
   const remaining = missions.length - missions.filter((mission) => completedMissionIds.has(String(mission.id))).length;
 
-  if (![0, 1, 2].includes(remaining)) return;
+  if (![0, 1, 2].includes(remaining)) return credited;
 
   const isComplete = remaining === 0;
   await createNotification({
@@ -122,18 +159,42 @@ async function awardCompletedMissions(conn, phone, activity, { notify = false } 
           : 'Complete final mission',
     },
   });
+  return credited;
+}
+
+// How many finished mission days an upload may still credit. The 5 AM upload credits the day
+// that just ended; a late or re-sent file can still credit the day before it. Older files
+// add their transactions but give no mission points.
+const UPLOAD_CREDIT_DAYS = 2;
+
+// Called by the P3M upload: credits transaction missions for each mission day the customer's
+// new transactions fall in, using that day's full 5 AM to 5 AM window.
+async function creditTransactionMissions(conn, phone, transactionWallTimes, now = new Date()) {
+  const currentDay = missionDayString(now);
+  const oldestDay = addDays(currentDay, -UPLOAD_CREDIT_DAYS);
+  const days = [...new Set(transactionWallTimes.map(missionDayOfWallTime).filter(Boolean))]
+    .filter((day) => day >= oldestDay && day <= currentDay)
+    .sort();
+  const credited = [];
+  for (const day of days) {
+    const activity = await getCustomerMissionActivity(conn, phone, day);
+    const missions = await awardCompletedMissions(conn, phone, activity, { notify: true, only: 'transactions' });
+    credited.push(...missions.map((mission) => ({ day, missionId: mission.id })));
+  }
+  return credited;
 }
 
 async function recordCustomerLogin(phone) {
+  const today = missionDayString();
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
     await conn.query(
-      'INSERT IGNORE INTO customer_login_days (phone, activity_date) VALUES (?, CURRENT_DATE())',
-      [phone],
+      'INSERT IGNORE INTO customer_login_days (phone, activity_date) VALUES (?, ?)',
+      [phone, today],
     );
-    const activity = await getCustomerMissionActivity(conn, phone);
-    await awardCompletedMissions(conn, phone, activity, { notify: true });
+    const activity = await getCustomerMissionActivity(conn, phone, today);
+    await awardCompletedMissions(conn, phone, activity, { notify: true, only: 'login' });
     await conn.commit();
     return activity;
   } catch (error) {
@@ -149,7 +210,7 @@ async function refreshCustomerMissionAwards(phone) {
   try {
     await conn.beginTransaction();
     const activity = await getCustomerMissionActivity(conn, phone);
-    await awardCompletedMissions(conn, phone, activity, { notify: true });
+    await awardCompletedMissions(conn, phone, activity, { notify: true, only: 'login' });
     await conn.commit();
     return activity;
   } catch (error) {
@@ -165,6 +226,7 @@ module.exports = {
   getMissionProgress,
   getCustomerMissionActivity,
   awardCompletedMissions,
+  creditTransactionMissions,
   recordCustomerLogin,
   refreshCustomerMissionAwards,
 };

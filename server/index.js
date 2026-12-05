@@ -10,6 +10,16 @@ const { sendTemporaryPasswordEmail } = require('./services/emailService');
 const { signCustomerToken, signSupervisorToken, signBasicUserToken, requireCustomerAuth, requireSupervisorAuth, requireBasicUserAuth, requireAuth } = require('./auth');
 const { importTransactions } = require('./transactionService');
 const { writeAuditLog } = require('./auditLog');
+const { easternIso } = require('./easternTime');
+
+// P3M times are stored as Eastern wall-clock time: send them with the Eastern offset.
+function withEasternTimes(rows, ...fields) {
+  return rows.map((row) => {
+    const copy = { ...row };
+    for (const field of fields) if (field in copy) copy[field] = easternIso(copy[field]);
+    return copy;
+  });
+}
 const {
   listNotifications,
   getUnreadCount,
@@ -1060,7 +1070,7 @@ app.get('/api/customer/transactions', requireCustomerAuth, async (req, res) => {
     return res.status(200).json({
       success: true,
       status: applications[0].status,
-      transactions,
+      transactions: withEasternTimes(transactions, 'transaction_datetime'),
       pagination: { page, pageSize, pageCount, total },
     });
   } catch (error) {
@@ -1103,7 +1113,7 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
       application,
       // Spendable points: earned, minus points held by pending game credit requests and used by completed ones.
       pointsBalance: points.available,
-      usage: usageRows[0] || {
+      usage: usageRows[0] ? withEasternTimes(usageRows, 'last_activity_at')[0] : {
         lifetime_transaction_volume: 0,
         transaction_count: 0,
         last_activity_at: null,
@@ -1112,7 +1122,7 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
         tier_override: null,
       },
       tierThresholds,
-      transactions: transactionRows,
+      transactions: withEasternTimes(transactionRows, 'transaction_datetime'),
     });
   } catch (error) {
     console.error('load customer session failed:', error);
@@ -1245,7 +1255,7 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
         filterFields: Object.keys(filters).filter((key) => key !== 'export'),
       });
     }
-    return res.status(200).json({ success: true, customers });
+    return res.status(200).json({ success: true, customers: withEasternTimes(customers, 'lastActivityAt') });
   } catch (error) {
     console.error('load basic user customers failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load customers.' });
@@ -1295,7 +1305,7 @@ app.get('/api/supervisor/transactions', requireSupervisorAuth, async (req, res) 
        LIMIT ? OFFSET ?`,
       [pageSize, (page - 1) * pageSize],
     );
-    return res.status(200).json({ success: true, transactions, pagination: { page, pageSize, pageCount, total: Number(total) } });
+    return res.status(200).json({ success: true, transactions: withEasternTimes(transactions, 'transactionDate'), pagination: { page, pageSize, pageCount, total: Number(total) } });
   } catch (error) {
     console.error('load supervisor transactions failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load transactions.' });
@@ -1421,8 +1431,8 @@ app.get('/api/internal/customers/:phone/profile', requireAuth(), async (req, res
     return res.status(200).json({
       success: true,
       application,
-      usage,
-      transactions,
+      usage: withEasternTimes([usage], 'lastActivityAt')[0],
+      transactions: withEasternTimes(transactions, 'transactionDate'),
       pagination: { page, pageSize, pageCount, total: Number(total) },
     });
   } catch (error) {
@@ -1548,7 +1558,7 @@ app.get('/api/review/customers/manual-tiers', requireSupervisorAuth, async (req,
        WHERE u.tier_override IS NOT NULL
        ORDER BY u.updated_at DESC, a.name ASC`
     );
-    return res.status(200).json({ success: true, customers });
+    return res.status(200).json({ success: true, customers: withEasternTimes(customers, 'lastActivityAt') });
   } catch (error) {
     console.error('load manually changed customer tiers failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load manually changed customer tiers.' });

@@ -56,7 +56,6 @@ test('streak cycles award once on the final login day and restart independently'
   let today;
   const conn = {
     async query(sql, params) {
-      if (sql.includes('DATE_FORMAT(CURRENT_DATE()')) return [[{ today }]];
       if (sql.includes('SELECT COUNT(*) AS transaction_count')) return [[{ transaction_count: 0 }]];
       if (sql.includes('FROM customer_login_days')) return [loginDates.map((date) => ({ activity_date: date }))];
       if (sql.includes('FROM customer_points_ledger')) {
@@ -81,7 +80,7 @@ test('streak cycles award once on the final login day and restart independently'
   async function check(date, login, expected) {
     today = date;
     if (login && !loginDates.includes(date)) loginDates.push(date);
-    const activity = await getCustomerMissionActivity(conn, 'customer');
+    const activity = await getCustomerMissionActivity(conn, 'customer', today);
     assert.deepEqual(missions.map((mission) => getMissionProgress(mission, activity)), expected);
     await awardCompletedMissions(conn, 'customer', activity);
   }
@@ -145,4 +144,60 @@ test('a one-day mission starts a new cycle only after its award date', () => {
   assert.equal(getMissionProgress(mission, activity), 0);
   activity.loginDates.push('2026-11-02');
   assert.equal(getMissionProgress(mission, activity), 1);
+});
+
+const { creditTransactionMissions } = require('./missionService');
+
+test('the 5 AM upload credits transaction missions for the mission days in the file', async () => {
+  const missions = [
+    { id: 1, title: 'Complete 3 transactions', mission_type: 'Transaction Count', target: 3, reward_points: 250 },
+    { id: 2, title: 'Keep Your Streak', mission_type: 'Login Streak', target: 1, reward_points: 100 },
+    { id: 4, title: 'Complete 5 transactions', mission_type: 'Transaction Count', target: 5, reward_points: 600 },
+  ];
+  // Completed sends with a GR Name, by mission day.
+  const sendsPerDay = { '2026-12-01': 4, '2026-11-25': 9 };
+  const countQueries = [];
+  const ledger = [];
+  const notifications = [];
+  const conn = {
+    async query(sql, params) {
+      if (sql.includes('SELECT COUNT(*) AS transaction_count')) {
+        countQueries.push({ sql, params });
+        return [[{ transaction_count: sendsPerDay[params[1].slice(0, 10)] || 0 }]];
+      }
+      if (sql.includes('FROM customer_login_days')) return [[{ activity_date: '2026-12-01' }]];
+      if (sql.includes('GROUP BY mission_id')) return [[]];
+      if (sql.includes('FROM daily_missions')) return [missions];
+      if (sql.includes('INSERT IGNORE INTO customer_points_ledger')) {
+        const [, missionId, , day] = params;
+        if (ledger.some((row) => row.missionId === missionId && row.day === day)) return [{ affectedRows: 0 }];
+        ledger.push({ missionId, day });
+        return [{ affectedRows: 1 }];
+      }
+      if (sql.startsWith('SELECT * FROM notifications')) return [[{ id: params[0], metadata: null }]];
+      if (sql.includes('notifications')) {
+        if (/INSERT/i.test(sql)) notifications.push(params);
+        return [{ insertId: notifications.length, affectedRows: 1 }];
+      }
+      throw new Error(`Unexpected query: ${sql}`);
+    },
+  };
+  const uploadedAt = new Date('2026-12-02T10:00:00Z'); // Dec 2, 5:00 AM Eastern
+  const file = ['2026-12-01 18:20:11', '2026-12-01 23:10:40', '2026-12-02 01:30:00', '2026-11-25 20:00:00'];
+
+  const credited = await creditTransactionMissions(conn, '15550000002', file, uploadedAt);
+
+  // Dec 1 evening and Dec 2 1:30 AM are both the Dec 1 mission day; Nov 25 is too old to credit.
+  assert.deepEqual(credited, [{ day: '2026-12-01', missionId: 1 }]);
+  assert.deepEqual(countQueries[0].params, ['15550000002', '2026-12-01 05:00:00', '2026-12-02 05:00:00']);
+  assert.equal(countQueries.length, 1);
+  assert.match(countQueries[0].sql, /transaction_type\)\) = 'send'/);
+  assert.match(countQueries[0].sql, /NULLIF\(TRIM\(gr_name\), ''\) IS NOT NULL/);
+  // The login streak is never credited by an upload.
+  assert.ok(!ledger.some((row) => row.missionId === 2));
+  assert.equal(notifications.length, 1);
+
+  // Uploading the same file again credits nothing more.
+  assert.deepEqual(await creditTransactionMissions(conn, '15550000002', file, uploadedAt), []);
+  assert.equal(ledger.length, 1);
 });

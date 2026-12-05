@@ -11,6 +11,7 @@ import { CustomerMobileHome } from '../ui/CustomerMobileHome'
 import { Icon, StatusBadge } from '../ui/Icon'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import AnonymousSupportWidget from '../ui/AnonymousSupportWidget'
+import { EASTERN_TIME_ZONE } from '../../easternTime'
 
 function formatCurrency(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -21,10 +22,12 @@ function formatActivityDate(value) {
 
   const date = new Date(value)
   return `${date.toLocaleDateString('en-US', {
+      timeZone: EASTERN_TIME_ZONE,
       year: 'numeric',
       month: 'short',
       day: 'numeric',
     })} ${date.toLocaleTimeString('en-US', {
+      timeZone: EASTERN_TIME_ZONE,
       hour: 'numeric',
       minute: '2-digit',
       hour12: true,
@@ -36,8 +39,8 @@ function formatActivityDateParts(value) {
 
   const date = new Date(value)
   return {
-    date: date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' }),
-    time: date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true }),
+    date: date.toLocaleDateString('en-US', { timeZone: EASTERN_TIME_ZONE, year: 'numeric', month: 'short', day: 'numeric' }),
+    time: date.toLocaleTimeString('en-US', { timeZone: EASTERN_TIME_ZONE, hour: 'numeric', minute: '2-digit', hour12: true }),
   }
 }
 

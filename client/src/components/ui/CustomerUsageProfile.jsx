@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { notifyAuditLogUpdated, CUSTOMER_STATUS_UPDATED_EVENT } from '../../auditEvents'
 import { StatusBadge } from './Icon'
+import { EASTERN_TIME_ZONE } from '../../easternTime'
 
 function formatCurrency(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -10,6 +11,7 @@ function formatCurrency(value) {
 function formatDate(value) {
   if (!value) return '—'
   return new Date(value).toLocaleString('en-US', {
+    timeZone: EASTERN_TIME_ZONE,
     year: 'numeric',
     month: 'short',
     day: 'numeric',

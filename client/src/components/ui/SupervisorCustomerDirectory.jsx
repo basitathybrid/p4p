@@ -4,6 +4,7 @@ import { notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditE
 import { CustomerUsageProfile } from './CustomerUsageProfile'
 import { SupervisorMissionRewards } from './SupervisorMissionRewards'
 import { Icon, StatusBadge, TierBadge } from './Icon'
+import { EASTERN_TIME_ZONE } from '../../easternTime'
 
 const EMPTY_FILTERS = {
   search: '', tier: '', status: '', transactionType: '',
@@ -23,7 +24,7 @@ function formatCurrency(value) {
 }
 
 function formatDate(value) {
-  return value ? new Date(value).toLocaleDateString() : '—'
+  return value ? new Date(value).toLocaleDateString(undefined, { timeZone: EASTERN_TIME_ZONE }) : '—'
 }
 
 function statusLabel(value) {

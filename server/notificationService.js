@@ -1,5 +1,6 @@
 const db = require('./db');
 const crypto = require('crypto');
+const { easternDateString } = require('./easternTime');
 
 const SUPPORTED_ROLES = new Set(['customer', 'supervisor', 'basic']);
 
@@ -127,7 +128,7 @@ async function createTierChangeNotification({
   phone,
   previousTier,
   newTier,
-  effectiveDate = new Date().toISOString().slice(0, 10),
+  effectiveDate = easternDateString(),
 }) {
   if (!previousTier || !newTier || previousTier === newTier) return null;
 

@@ -7,6 +7,7 @@ import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon, StatusBadge, TierBadge } from '../ui/Icon'
 import { CustomerUsageProfile } from '../ui/CustomerUsageProfile'
+import { EASTERN_TIME_ZONE } from '../../easternTime'
 
 function formatPhone(phone) {
   const digits = String(phone || '').replace(/\D/g, '')
@@ -20,7 +21,7 @@ function formatCurrency(value) {
 }
 
 function formatDate(value) {
-  return value ? new Date(value).toLocaleDateString() : '—'
+  return value ? new Date(value).toLocaleDateString(undefined, { timeZone: EASTERN_TIME_ZONE }) : '—'
 }
 
 function statusLabel(value) {
