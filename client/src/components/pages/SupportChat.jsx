@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { getSupportAttachmentError, getSupportSenderName, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
 import { AppLayout } from '../layout/AppLayout'
+import { SupportAttachment } from '../ui/SupportAttachment'
 import { SupportFieldIcon } from '../ui/SupportFieldIcon'
 import './SupportChat.css'
 
@@ -26,6 +27,10 @@ export function SupportChatPage({ role }) {
   const [prechatDetails, setPrechatDetails] = useState(null)
   const fileInput = useRef(null)
   const messagesRef = useRef([])
+  const messagesBox = useRef(null)
+  // Stay pinned to the newest message unless the reader has scrolled up to read older ones.
+  const pinnedToBottom = useRef(true)
+  const olderAnchor = useRef(null)
   const tokenKey = role === 'customer' ? 'p4p_customer_token' : role === 'supervisor' ? 'p4p_supervisor_token' : 'p4p_basic_token'
   const token = localStorage.getItem(tokenKey)
   const base = config.REST_API.Support.Base
@@ -109,7 +114,34 @@ export function SupportChatPage({ role }) {
     setConversationActive(null)
     setPrechatDetails(null)
     setLoading(Boolean(phone))
+    pinnedToBottom.current = true
   }, [phone])
+
+  const scrollToNewest = useCallback(() => {
+    const box = messagesBox.current
+    if (box && pinnedToBottom.current) box.scrollTop = box.scrollHeight
+  }, [])
+
+  useLayoutEffect(() => {
+    const box = messagesBox.current
+    if (!box) return
+    if (olderAnchor.current) {
+      // Older messages were added above: keep the reader on the message they were reading.
+      box.scrollTop = box.scrollHeight - olderAnchor.current.fromBottom
+      olderAnchor.current = null
+      return
+    }
+    scrollToNewest()
+  }, [messages, scrollToNewest])
+
+  function onMessagesScroll() {
+    const box = messagesBox.current
+    if (box) pinnedToBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80
+  }
+
+  const loadAttachment = useCallback(async (message) => (
+    (await request(`${conversationUrl}/attachments/${message.id}`)).blob()
+  ), [conversationUrl, request])
 
   useEffect(() => {
     if (!phone) return undefined
@@ -202,6 +234,8 @@ export function SupportChatPage({ role }) {
   async function loadOlder() {
     try {
       const data = await (await request(`${conversationUrl}/messages?before=${messages[0].id}`)).json()
+      const box = messagesBox.current
+      if (box) olderAnchor.current = { fromBottom: box.scrollHeight - box.scrollTop }
       messagesRef.current = [...data.messages, ...messagesRef.current]
       setMessages(messagesRef.current)
       setMessageMore(data.hasMore)
@@ -214,6 +248,7 @@ export function SupportChatPage({ role }) {
     if (sending || fileError || (!text.trim() && !file)) return
     setSending(true)
     setError('')
+    pinnedToBottom.current = true
     try {
       if (text.trim()) {
         await request(`${conversationUrl}/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) })
@@ -285,12 +320,12 @@ export function SupportChatPage({ role }) {
               {loading && <p role="status">Loading messages...</p>}
               {!loading && !messages.length && !error && <p>No messages yet. Send a message to start the conversation.</p>}
               {messageMore && messages.length > 0 && <button type="button" onClick={loadOlder}>Load older messages</button>}
-              <div className="support-messages" aria-label="Messages">
+              <div className="support-messages" aria-label="Messages" ref={messagesBox} onScroll={onMessagesScroll}>
                 {messages.map((message) => <article key={message.id} className={`support-message ${message.senderRole === role ? 'own' : ''}`}>
                   <strong>{getSupportSenderName(message, prechatDetails)} ({message.senderRole === 'anonymous' ? 'anonymous visitor' : message.senderRole})</strong>
                   <time>{new Date(message.createdAt).toLocaleString()}</time>
                   {message.body && <p>{message.body}</p>}
-                  {message.attachmentName && <button type="button" onClick={() => download(message)}>Download {message.attachmentName}</button>}
+                  {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} onDownload={download} onResize={scrollToNewest} />}
                 </article>)}
               </div>
               {!isCustomer && phone.startsWith('anon:') && conversationActive === false && <p role="status">This visitor is no longer connected. Replies are disabled.</p>}

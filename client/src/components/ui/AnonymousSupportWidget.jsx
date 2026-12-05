@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { Icon } from './Icon'
+import { SupportAttachment } from './SupportAttachment'
 import { SupportFieldIcon } from './SupportFieldIcon'
 import { clearAnonymousSupportSession, SESSION_DETAILS_KEY, SESSION_ID_KEY, SESSION_TOKEN_KEY } from '../../anonymousSupportSession'
 import { getSupportAttachmentError, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS } from '../../supportChat'
@@ -267,6 +268,11 @@ export default function AnonymousSupportWidget({ role = 'anonymous' }) {
     messagesEnd.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
+  const scrollToNewest = useCallback(() => messagesEnd.current?.scrollIntoView(), [])
+  const loadAttachment = useCallback(async (message) => (
+    (await request(`${conversationUrl}/attachments/${message.id}`)).blob()
+  ), [conversationUrl, request])
+
   useEffect(() => {
     if (!open || !conversationUrl || loadedConversation !== conversationUrl || !messages.length) return undefined
     const controller = new AbortController()
@@ -379,7 +385,7 @@ export default function AnonymousSupportWidget({ role = 'anonymous' }) {
               >
                 <strong>{message.senderRole === (isCustomer ? 'customer' : 'anonymous') ? 'You' : message.senderName}</strong>
                 {message.body && <p>{message.body}</p>}
-                {message.attachmentName && <button type="button" onClick={() => download(message)}>Download {message.attachmentName}</button>}
+                {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} onDownload={download} onResize={scrollToNewest} />}
                 <time>{new Date(message.createdAt).toLocaleString()}</time>
               </article>
             ))}

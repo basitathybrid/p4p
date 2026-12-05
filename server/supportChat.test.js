@@ -463,8 +463,8 @@ test('support attachment limits and signatures are enforced', () => {
   assert.match(validateFile('image/png', Buffer.from('fake')), /does not match/);
   assert.match(validateFile('video/mp4', Buffer.from('not a video')), /does not match/);
   assert.match(validateFile('text/html', Buffer.from('hello')), /Only/);
-  assert.match(validateFile('application/pdf', Buffer.alloc(100 * 1024 * 1024 + 1)), /100 MiB/);
-  assert.equal(validateFile('application/pdf', Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(100 * 1024 * 1024 - 5)])), null);
+  assert.match(validateFile('application/pdf', Buffer.alloc(50 * 1024 * 1024 + 1)), /50 MB/);
+  assert.equal(validateFile('application/pdf', Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(50 * 1024 * 1024 - 5)])), null);
 });
 
 test('retention deletes expired text and attachment rows in batches and propagates errors', async () => {

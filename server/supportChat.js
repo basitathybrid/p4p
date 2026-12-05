@@ -7,7 +7,8 @@ const { requireAuth, signAnonymousSupportToken } = require('./auth');
 const router = express.Router();
 const events = new EventEmitter();
 events.setMaxListeners(0);
-const MAX_ATTACHMENT_BYTES = 100 * 1024 * 1024;
+// MySQL refuses rows over max_allowed_packet (64 MB by default), so stay well under it.
+const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
 const retentionFilter = 'created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)';
 const staffRoles = new Set(['supervisor', 'basic']);
 const anonymousSessions = new Map();
@@ -69,7 +70,7 @@ async function getPrechatDetails(sessionId) {
 
 function validateFile(type, data) {
   if (!Buffer.isBuffer(data) || !data.length) return 'Choose a file to upload.';
-  if (data.length > MAX_ATTACHMENT_BYTES) return 'Attachments must be 100 MiB or smaller.';
+  if (data.length > MAX_ATTACHMENT_BYTES) return 'Attachments must be 50 MB or smaller.';
   const isIsoBmff = data.length >= 12 && data.toString('ascii', 4, 8) === 'ftyp';
   const brand = isIsoBmff ? data.toString('ascii', 8, 12) : '';
   const is3gp = /^3gp\d$/.test(brand);
@@ -423,7 +424,7 @@ router.get('/conversations/:phone/attachments/:id', authorizeConversation, async
 
 router.use((error, req, res, next) => {
   if (error.type === 'entity.too.large') {
-    return res.status(413).json({ success: false, message: 'Attachments must be 100 MiB or smaller.' });
+    return res.status(413).json({ success: false, message: 'Attachments must be 50 MB or smaller.' });
   }
   return next(error);
 });

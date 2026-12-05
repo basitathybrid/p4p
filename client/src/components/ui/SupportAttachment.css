@@ -1,0 +1,77 @@
+/* Chat attachments: photo and video previews inside a message, plus the download button. */
+.support-attachment {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  justify-items: start;
+}
+
+.support-attachment img,
+.support-attachment video {
+  display: block;
+  max-width: min(100%, 320px);
+  max-height: 260px;
+  border-radius: 10px;
+  background: #0d0618;
+}
+
+.support-attachment video { width: 100%; }
+
+.support-attachment .support-attachment-image {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+  cursor: zoom-in;
+  line-height: 0;
+}
+
+.support-attachment-image img { object-fit: cover; }
+
+.support-attachment-placeholder {
+  display: grid;
+  place-items: center;
+  width: min(100%, 240px);
+  height: 140px;
+  border-radius: 10px;
+  background: #ffffff10;
+  color: #d3c4e8;
+  font-size: .85rem;
+}
+
+.support-attachment .support-attachment-download {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: .85rem;
+}
+
+/* Full-size photo over the page; tap anywhere or Close to go back. */
+.support-attachment-viewer {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  gap: 12px;
+  padding: 24px 16px calc(24px + env(safe-area-inset-bottom));
+  background: #000000e6;
+  cursor: zoom-out;
+}
+
+.support-attachment-viewer img {
+  max-width: 100%;
+  max-height: calc(100dvh - 120px);
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+.support-attachment-viewer button {
+  min-width: 120px;
+  padding: 10px 18px;
+  border: 1px solid #ffffff55;
+  border-radius: 999px;
+  background: #ffffff1a;
+  color: #fff;
+  font-weight: 600;
+}
