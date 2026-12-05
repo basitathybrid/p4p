@@ -56,3 +56,10 @@ test('message times come from the server age and stay fixed between refreshes', 
   const [old] = withSupportMessageTimes([{ id: 8, createdAt: '2026-12-06T15:00:00.000Z' }], [], now)
   assert.equal(supportMessageTime(old), Date.UTC(2026, 11, 6, 15, 0, 0))
 })
+
+test('iPhone HEIC photos get a clear message telling the customer what to do instead', () => {
+  for (const file of [{ type: 'image/heic', name: 'IMG_0001.HEIC', size: 10 }, { type: '', name: 'IMG_0002.heic', size: 10 }, { type: 'image/heif', name: 'x', size: 10 }]) {
+    assert.match(getSupportAttachmentError(file), /HEIC photos are not supported.*Photos library or send a screenshot/)
+  }
+  assert.equal(getSupportAttachmentError({ type: 'image/jpeg', name: 'IMG_0001.JPG', size: 10 }), '')
+})

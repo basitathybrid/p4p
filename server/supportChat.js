@@ -13,6 +13,12 @@ const retentionFilter = 'created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)';
 const staffRoles = new Set(['supervisor', 'basic']);
 const anonymousSessions = new Map();
 const RECONNECT_GRACE_MS = 10000;
+// Which visitors are connected lives in memory, so a restart or deploy forgets every open
+// visitor chat. For a short while after start-up, a visitor whose chat this server never saw
+// (and that has messages) is let back into the same chat. Chats this server ended stay ended.
+const SERVER_STARTED_AT = Date.now();
+const RESTART_RECOVERY_MS = 2 * 60 * 1000;
+const endedSessions = new Set();
 
 router.use((req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
@@ -29,6 +35,7 @@ function endAnonymousSession(sessionId) {
   if (!session) return;
   clearTimeout(session.timer);
   anonymousSessions.delete(sessionId);
+  endedSessions.add(sessionId);
   events.emit('message', `anonymous:${sessionId}`);
 }
 
@@ -90,6 +97,9 @@ function validateFile(type, data) {
     'video/webm': () => isWebm,
     'video/x-m4v': () => isIsoBmff && (brand.startsWith('M4V') || brand === 'mp42'),
   };
+  if (['image/heic', 'image/heif', 'image/heic-sequence', 'image/heif-sequence'].includes(type)) {
+    return 'iPhone HEIC photos are not supported. Choose the photo from your Photos library or send a screenshot instead.';
+  }
   if (!valid[type]) return 'Only JPEG, PNG, GIF, WebP, PDF, MP4, MOV, 3GP, 3G2 and WebM files are supported.';
   if (!valid[type]()) return 'The file does not match its declared type.';
   return null;
@@ -204,9 +214,33 @@ router.get('/anonymous/session/details', async (req, res) => {
   }
 });
 
-router.get('/events', (req, res) => {
+async function recoverSessionAfterRestart(sessionId) {
+  if (Date.now() - SERVER_STARTED_AT > RESTART_RECOVERY_MS || endedSessions.has(sessionId)) return null;
+  const [rows] = await db.query(
+    `SELECT id FROM support_messages WHERE anonymous_session_id = ? AND ${retentionFilter} LIMIT 1`,
+    [sessionId],
+  );
+  if (!rows[0] || endedSessions.has(sessionId)) return null;
+  if (!anonymousSessions.has(sessionId)) anonymousSessions.set(sessionId, { connections: 0, timer: null });
+  return anonymousSessions.get(sessionId);
+}
+
+router.get('/events', async (req, res) => {
   if (!isStaff(req.user) && req.user.role !== 'customer' && req.user.role !== 'anonymous') return res.status(403).end();
-  const session = req.user.role === 'anonymous' ? anonymousSessions.get(req.user.sessionId) : null;
+  let session = req.user.role === 'anonymous' ? anonymousSessions.get(req.user.sessionId) : null;
+  if (req.user.role === 'anonymous' && !session) {
+    try {
+      session = await recoverSessionAfterRestart(req.user.sessionId);
+    } catch (error) {
+      console.error('recover anonymous support session failed:', error);
+      return res.status(500).json({ success: false, message: 'Unable to reconnect your chat. Please try again.' });
+    }
+    // The visitor may have gone while we checked; do not count a connection nobody holds.
+    if (req.socket.destroyed) {
+      if (session && session.connections === 0) scheduleSessionEnd(req.user.sessionId, session);
+      return undefined;
+    }
+  }
   if (req.user.role === 'anonymous' && !session) {
     return res.status(410).json({ success: false, message: 'This chat session has ended. Start a new chat.' });
   }

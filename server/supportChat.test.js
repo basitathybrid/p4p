@@ -452,8 +452,50 @@ test('disconnected anonymous sessions are inactive and may reconnect only during
   }
 });
 
+test('after a server restart, visitors with messages get their chat back; others and ended chats do not', async () => {
+  const query = db.query;
+  const { randomUUID } = require('crypto');
+  const known = randomUUID();
+  const unknown = randomUUID();
+  db.query = async (sql, params = []) => {
+    if (sql.includes('is_active = 1')) return [[{ id: params[0] }]];
+    if (sql.includes('SELECT id FROM support_messages WHERE anonymous_session_id')) return [params[0] === known ? [{ id: 1 }] : []];
+    if (sql.includes('JSON_EXTRACT(prechat_details')) return [[prechatDetails]];
+    if (sql.includes('sender_role AS senderRole')) return [[]];
+    throw new Error(`Unexpected SQL: ${sql}`);
+  };
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${server.address().port}/api/support`;
+  const headers = (token) => ({ Authorization: `Bearer ${token}` });
+  const controller = new AbortController();
+  try {
+    // A visitor whose chat started before the restart: this server has never seen it.
+    const knownToken = signAnonymousSupportToken(known);
+    const stream = await fetch(`${base}/events`, { headers: headers(knownToken), signal: controller.signal });
+    assert.equal(stream.status, 200);
+    await stream.body.getReader().read();
+    const staff = signSupervisorToken({ id: 1 });
+    const thread = `${base}/conversations/${encodeURIComponent(`anon:${known}`)}`;
+    assert.equal((await (await fetch(`${thread}/messages`, { headers: headers(staff) })).json()).isActive, true);
+
+    // A chat with no messages is not brought back.
+    assert.equal((await fetch(`${base}/events`, { headers: headers(signAnonymousSupportToken(unknown)) })).status, 410);
+
+    // Once the visitor ends the chat, it stays ended.
+    controller.abort();
+    assert.equal((await fetch(`${base}/anonymous/session/end`, { method: 'POST', headers: headers(knownToken) })).status, 200);
+    assert.equal((await fetch(`${base}/events`, { headers: headers(knownToken) })).status, 410);
+  } finally {
+    controller.abort();
+    db.query = query;
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
 test('support attachment limits and signatures are enforced', () => {
   assert.equal(validateFile('application/pdf', Buffer.from('%PDF-1.7')), null);
+  assert.match(validateFile('image/heic', Buffer.from('0000ftypheic')), /HEIC photos are not supported/);
   assert.equal(validateFile('image/png', Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])), null);
   assert.equal(validateFile('video/mp4', Buffer.from('0000ftypisom')), null);
   assert.equal(validateFile('video/quicktime', Buffer.from('0000ftypqt  ')), null);

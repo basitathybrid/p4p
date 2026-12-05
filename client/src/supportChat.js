@@ -3,7 +3,14 @@ export const SUPPORT_MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024
 export const SUPPORT_MAX_ATTACHMENT_LABEL = '50 MB'
 export const SUPPORT_UNREAD_CHANGED = 'p4p-support-unread-changed'
 
+export const SUPPORT_HEIC_MESSAGE = 'iPhone HEIC photos are not supported. Choose the photo from your Photos library or send a screenshot instead.'
+
+export function isHeicFile(file) {
+  return Boolean(file) && (/^image\/hei[cf]/i.test(file.type || '') || /\.hei[cf]$/i.test(file.name || ''))
+}
+
 export function getSupportAttachmentError(file) {
+  if (isHeicFile(file)) return SUPPORT_HEIC_MESSAGE
   return file && file.size > SUPPORT_MAX_ATTACHMENT_BYTES
     ? `Attachments must be ${SUPPORT_MAX_ATTACHMENT_LABEL} or smaller. Please choose another file.`
     : ''
