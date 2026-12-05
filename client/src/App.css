@@ -10014,3 +10014,47 @@ button {
   }
   .customer-shell .notifications-list { max-height: min(360px, calc(100dvh - 260px)); }
 }
+
+/* Supervisor Daily Missions on phones and small tablets: each mission becomes a card
+   instead of a wide table that hides Reward, Status and Edit off to the right. */
+@media (max-width: 850px) {
+  .supervisor-missions-page .mission-admin-table { overflow: hidden; }
+  .supervisor-missions-page .mission-admin-table-head { display: none; }
+  .supervisor-missions-page .mission-admin-row {
+    min-width: 0;
+    grid-template-columns: auto auto 1fr auto;
+    grid-template-areas:
+      "name name name edit"
+      "req reward . toggle";
+    gap: 10px 12px;
+    padding: 14px 16px;
+    min-height: 0;
+  }
+  .supervisor-missions-page .mission-admin-table-head + .mission-admin-row { border-top: 0; }
+  .supervisor-missions-page .mission-admin-row > :only-child { grid-column: 1 / -1; grid-row: 1; }
+  .supervisor-missions-page .mission-admin-row > .mission-admin-name { grid-area: name; min-width: 0; }
+  .supervisor-missions-page .mission-admin-row > span:not(:only-child) {
+    grid-area: req;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(123, 32, 255, 0.16);
+    color: var(--p4p-text);
+    white-space: nowrap;
+  }
+  .supervisor-missions-page .mission-admin-row > strong {
+    grid-area: reward;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(255, 213, 107, 0.1);
+    white-space: nowrap;
+  }
+  .supervisor-missions-page .mission-admin-row > .mission-status-toggle { grid-area: toggle; justify-self: end; }
+  .supervisor-missions-page .mission-admin-row > .mission-row-action {
+    grid-area: edit;
+    justify-self: end;
+    padding: 6px 12px;
+    border: 1px solid rgba(153, 50, 255, 0.45);
+    border-radius: 10px;
+  }
+  .supervisor-missions-page .mission-list-header .mission-filter { width: 100%; }
+}
