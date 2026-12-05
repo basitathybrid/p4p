@@ -1,0 +1,189 @@
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
+import config from '../../config'
+import { Icon } from './Icon'
+import { useAppLayout } from '../layout/AppLayout'
+
+// Phone and tablet home screen for customers: a summary card, at most one prompt,
+// and a tile for every customer feature so nothing is hidden behind a menu.
+
+const PROMPT_DISMISS_KEY = 'p4p_customer_prompt_dismissed'
+
+function formatMoney(value) {
+  return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+}
+
+function formatShortPoints(points) {
+  if (points >= 1000000) return `${Math.floor(points / 100000) / 10}M pts`
+  if (points >= 1000) return `${Math.floor(points / 100) / 10}K pts`
+  return `${points} pts`
+}
+
+function useBirthdayStatus() {
+  const [birthday, setBirthday] = useState(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    const token = window.localStorage.getItem('p4p_customer_token')
+    fetch(config.REST_API.Birthday.Me, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => { if (data) setBirthday(data) })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
+
+  return birthday
+}
+
+function birthdayBadge(birthday) {
+  if (!birthday) return null
+  if (birthday.status === 'verified' && birthday.isBirthdayToday) {
+    return birthday.thisYear?.status === 'given' ? { text: 'Added', tone: 'green' } : { text: 'Today', tone: 'green' }
+  }
+  if (birthday.status === 'pending') return { text: 'Checking', tone: 'purple' }
+  if (birthday.status === 'none' || birthday.status === 'rejected') return { text: 'Set up', tone: 'gold' }
+  return null
+}
+
+function choosePrompt({ birthday, profileImage }) {
+  if (birthday?.status === 'verified' && birthday.isBirthdayToday) {
+    return {
+      id: 'birthday-today',
+      icon: 'gift',
+      title: 'Happy birthday! 🎉',
+      text: birthday.thisYear?.status === 'given' ? 'Your birthday freeplay has been added.' : 'Your birthday freeplay is being added today.',
+      action: 'View',
+      to: '/customer/birthday',
+    }
+  }
+  if (!profileImage) {
+    return {
+      id: 'profile-photo',
+      icon: 'edit',
+      title: 'Complete your profile',
+      text: 'Add a profile photo for a safer, smoother experience.',
+      action: 'Add',
+      to: '/customer/settings',
+    }
+  }
+  if (birthday?.status === 'none') {
+    return {
+      id: 'birthday-setup',
+      icon: 'gift',
+      title: 'Get a free play on your birthday',
+      text: 'Verify your birthday once to qualify.',
+      action: 'Set up',
+      to: '/customer/birthday',
+    }
+  }
+  return null
+}
+
+export function CustomerMobileHome({ application, usage, profileImage, pointsBalance, missions, children }) {
+  const { unreadChatCount } = useAppLayout()
+  const birthday = useBirthdayStatus()
+  const [dismissedPrompt, setDismissedPrompt] = useState(() => window.sessionStorage.getItem(PROMPT_DISMISS_KEY) || '')
+
+  const name = application?.name || ''
+  const firstName = name.split(' ')[0]
+  const initials = name.split(' ').map((part) => part[0]).slice(0, 2).join('') || '?'
+  const tier = usage?.reward_tier || 'Bronze'
+  const lifetimeVolume = Number(usage?.lifetime_transaction_volume || 0)
+  const thresholds = usage?.tier_thresholds || []
+  const nextTier = thresholds.find((threshold) => Number(threshold.minimum) > lifetimeVolume)
+  const currentTierMinimum = Number(thresholds.find((threshold) => threshold.name === (usage?.original_reward_tier || tier))?.minimum || 0)
+  const tierPercent = nextTier
+    ? Math.min(100, Math.max(0, ((lifetimeVolume - currentTierMinimum) / (Number(nextTier.minimum) - currentTierMinimum)) * 100))
+    : 100
+  const points = Number(pointsBalance || 0)
+  const missionsLeft = missions.filter((mission) => !mission.completed).length
+
+  const prompt = choosePrompt({ birthday, profileImage })
+  const showPrompt = prompt && dismissedPrompt !== prompt.id
+
+  const dismissPrompt = () => {
+    window.sessionStorage.setItem(PROMPT_DISMISS_KEY, prompt.id)
+    setDismissedPrompt(prompt.id)
+  }
+
+  const birthdayTileBadge = birthdayBadge(birthday)
+  const tiles = [
+    { label: 'Popular Games', icon: 'gamepad', to: '/customer/games' },
+    { label: 'Golden Dragon Lounge', icon: 'crown', to: '/customer/games/golden-dragon' },
+    { label: 'Claim Game Credit', icon: 'coins', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
+    { label: 'Daily Missions', icon: 'spark', to: '/customer/missions', badge: missions.length ? (missionsLeft ? { text: `${missionsLeft} left`, tone: 'purple' } : { text: 'Done', tone: 'green' }) : null },
+    { label: 'Transactions', icon: 'history', to: '/customer/transactions' },
+    { label: 'Birthday Freeplay', icon: 'gift', to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
+    { label: 'Chat With Us', icon: 'headset', to: '/customer/chat', badge: unreadChatCount > 0 ? { text: unreadChatCount > 99 ? '99+' : String(unreadChatCount), tone: 'red' } : null },
+    { label: 'My Profile', icon: 'user', to: '/customer/profile' },
+    { label: 'Tiers & Rewards', icon: 'trophy', to: '/customer/tiers' },
+    { label: 'Bonus & Promos', icon: 'star', to: '/customer/promos' },
+    { label: 'Refer a Friend', icon: 'users', to: '/customer/refer' },
+    { label: 'Settings', icon: 'settings', to: '/customer/settings' },
+  ]
+
+  return (
+    <div className="customer-mobile-home">
+      <Link to="/customer/tiers" className="cm-summary" aria-label="See your tier and rewards">
+        <div className="cm-summary-top">
+          <span className="cm-summary-photo">
+            {profileImage ? <img src={profileImage} alt="" /> : initials}
+          </span>
+          <span className="cm-summary-name">
+            <strong>{firstName ? `Hi, ${firstName}! 👋` : 'Welcome back! 👋'}</strong>
+            <span className="cm-member"><Icon name="star" /> {tier} Member</span>
+          </span>
+          <Icon name="chevron" className="cm-summary-chevron" />
+        </div>
+        <div className="cm-summary-stats">
+          <span className="cm-stat">
+            <span className="cm-coin"><Icon name="coins" /></span>
+            <span><small>My Points</small><b className="gold">{points.toLocaleString('en-US')}</b></span>
+          </span>
+          <span className="cm-stat">
+            <span className="cm-coin"><Icon name="trophy" /></span>
+            <span><small>Rewards</small><b>$0.00</b></span>
+          </span>
+          <span className="cm-stat">
+            <span className="cm-coin"><Icon name="table" /></span>
+            <span><small>Volume</small><b>{formatMoney(lifetimeVolume)}</b></span>
+          </span>
+        </div>
+        {!usage?.tier_override && (
+          <span className="cm-tier">
+            <span className="cm-tier-row">
+              <span>{nextTier ? `${tier} → ${nextTier.name}` : `${tier} · top tier`}</span>
+              <b>{nextTier ? `${formatMoney(Math.max(0, Number(nextTier.minimum) - lifetimeVolume))} to go` : 'Top tier reached'}</b>
+            </span>
+            <span className="cm-tier-track"><span style={{ width: `${tierPercent}%` }} /></span>
+          </span>
+        )}
+      </Link>
+
+      {showPrompt && (
+        <div className="cm-prompt" role="status">
+          <span className="cm-coin cm-prompt-coin"><Icon name={prompt.icon} /></span>
+          <span className="cm-prompt-copy"><b>{prompt.title}</b><small>{prompt.text}</small></span>
+          <Link to={prompt.to} className="cm-prompt-action">{prompt.action}</Link>
+          <button type="button" className="cm-prompt-close" aria-label="Hide this message" onClick={dismissPrompt}><Icon name="x" /></button>
+        </div>
+      )}
+
+      <div className="cm-tiles-head">
+        <h2>Everything you can do</h2>
+        <span>Tap a tile</span>
+      </div>
+      <nav className="cm-tiles" aria-label="Customer features">
+        {tiles.map((tile) => (
+          <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}`}>
+            {tile.badge && <span className={`cm-tile-badge tone-${tile.badge.tone}`}>{tile.badge.text}</span>}
+            <span className="cm-coin cm-tile-coin"><Icon name={tile.icon} /></span>
+            <span className="cm-tile-label">{tile.label}</span>
+          </Link>
+        ))}
+      </nav>
+
+      <div className="cm-below">{children}</div>
+    </div>
+  )
+}

@@ -87,6 +87,10 @@ function App() {
       <Route path="/home" element={<HomeRedirect />} />
       <Route path={HOME_PATH} element={<Home />} />
       <Route path="/customer" element={<ProtectedRoute allowedRole="customer"><CustomerPage /></ProtectedRoute>} />
+      <Route path="/customer/profile" element={<ProtectedRoute allowedRole="customer"><CustomerPage section="profile" /></ProtectedRoute>} />
+      <Route path="/customer/tiers" element={<ProtectedRoute allowedRole="customer"><CustomerPage section="tiers" /></ProtectedRoute>} />
+      <Route path="/customer/promos" element={<ProtectedRoute allowedRole="customer"><CustomerPage section="promos" /></ProtectedRoute>} />
+      <Route path="/customer/refer" element={<ProtectedRoute allowedRole="customer"><CustomerPage section="refer" /></ProtectedRoute>} />
       <Route path="/customer/transactions" element={<ProtectedRoute allowedRole="customer"><CustomerTransactionsPage /></ProtectedRoute>} />
       <Route path="/customer/missions" element={<ProtectedRoute allowedRole="customer"><CustomerMissionsPage /></ProtectedRoute>} />
       <Route path="/customer/games" element={<ProtectedRoute allowedRole="customer"><CustomerGamesPage /></ProtectedRoute>} />

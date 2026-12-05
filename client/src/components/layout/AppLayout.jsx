@@ -52,6 +52,14 @@ export function AppLayout({ route, children }) {
     { label: 'Settings', icon: 'settings', to: '/customer/settings' },
     { label: 'Chat With Us', icon: 'headset', to: '/customer/chat' },
   ]
+  // Phones and tablets: always-visible quick links at the bottom of customer pages.
+  const customerBottomBar = [
+    { label: 'Home', icon: 'home', to: '/customer', match: (path) => path === '/customer' },
+    { label: 'Games', icon: 'gamepad', to: '/customer/games', match: (path) => path.startsWith('/customer/games') },
+    { label: 'Claim', icon: 'coins', to: '/customer/game-credit', match: (path) => path.startsWith('/customer/game-credit') },
+    { label: 'Chat', icon: 'headset', to: '/customer/chat', match: (path) => path.startsWith('/customer/chat') },
+    { label: 'Profile', icon: 'user', to: '/customer/profile', match: (path) => path.startsWith('/customer/profile') },
+  ]
   const supervisorSidebar = {
     Dashboard: 'dashboard',
     'Pending Approvals': 'pending',
@@ -638,6 +646,12 @@ export function AppLayout({ route, children }) {
               <span>Home</span>
             </Link>
           )}
+          {route === 'customer' && location.pathname !== '/customer' && (
+            <Link to="/customer" className="customer-mobile-back">
+              <Icon name="chevron" className="customer-mobile-back-icon" />
+              <span>Home</span>
+            </Link>
+          )}
           <AppLayoutContext.Provider value={{ unreadChatCount }}>
           {location.pathname.endsWith('/settings') && ['customer', 'supervisor', 'basic'].includes(route)
             ? (
@@ -654,6 +668,25 @@ export function AppLayout({ route, children }) {
             : children}
           </AppLayoutContext.Provider>
         </div>
+
+        {route === 'customer' && (
+          <nav className="customer-bottom-bar" aria-label="Quick links">
+            {customerBottomBar.map((item) => {
+              const active = item.match(location.pathname)
+              return (
+                <Link key={item.label} to={item.to} className={`customer-bottom-tab${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined}>
+                  <span className="customer-bottom-icon">
+                    <Icon name={item.icon} />
+                    {item.label === 'Chat' && unreadChatCount > 0 && (
+                      <span className="customer-bottom-badge" aria-label={`${unreadChatCount} unread chat messages`}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>
+                    )}
+                  </span>
+                  <span>{item.label}</span>
+                </Link>
+              )
+            })}
+          </nav>
+        )}
       </main>
 
       {showChangePassword && (

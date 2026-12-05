@@ -6,7 +6,8 @@ import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import promoGiftBox from '../../assets/more-than-just-play.png'
 import { POPULAR_GAMES } from '../../data/popularGames'
-import { AppLayout } from '../layout/AppLayout'
+import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
+import { CustomerMobileHome } from '../ui/CustomerMobileHome'
 import { Icon, StatusBadge } from '../ui/Icon'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import AnonymousSupportWidget from '../ui/AnonymousSupportWidget'
@@ -40,7 +41,10 @@ function formatActivityDateParts(value) {
   }
 }
 
-function CustomerOverview({ application, usage, profileImage }) {
+const OVERVIEW_CARDS = ['profile', 'status', 'tier', 'promo']
+
+function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_CARDS }) {
+  const show = (card) => cards.includes(card)
   const tier = usage?.reward_tier || 'Bronze'
   const lifetimeVolume = Number(usage?.lifetime_transaction_volume || 0)
   const thresholds = usage?.tier_thresholds || []
@@ -53,7 +57,8 @@ function CustomerOverview({ application, usage, profileImage }) {
   const avatarText = profileName.split(' ').map((part) => part[0]).slice(0, 2).join('')
 
   return (
-    <div className="customer-overview">
+    <div className={`customer-overview${cards === OVERVIEW_CARDS ? '' : ' customer-overview-section'}`}>
+      {show('profile') && (
       <div className="profile-summary-card panel-card">
         <div className="profile-summary-heading">
           <div className="profile-summary-heading-title">
@@ -120,7 +125,9 @@ function CustomerOverview({ application, usage, profileImage }) {
           </div>
         </div>
       </div>
+      )}
 
+      {show('status') && (
       <div className="verification-card panel-card">
         <div className="verification-heading">
           <div className="verification-heading-title">
@@ -140,7 +147,9 @@ function CustomerOverview({ application, usage, profileImage }) {
           </span>
         </div>
       </div>
+      )}
 
+      {show('tier') && (
       <div className="tier-card panel-card">
         <div className="verification-heading">
           <div className="verification-heading-title">
@@ -169,7 +178,9 @@ function CustomerOverview({ application, usage, profileImage }) {
           </>
         )}
       </div>
+      )}
 
+      {show('promo') && (
       <div className="promo-card panel-card">
         <span className="promo-chip">LIMITED TIME</span>
         <div className="promo-art" aria-hidden="true">
@@ -182,6 +193,7 @@ function CustomerOverview({ application, usage, profileImage }) {
         <p>More Play. More Perks.</p>
         <button type="button" className="promo-button">Check Now <span>→</span></button>
       </div>
+      )}
     </div>
   )
 }
@@ -225,11 +237,48 @@ function CustomerTransactionsTable({ transactions, total, showViewAll = false })
   )
 }
 
-function CustomerApprovedDashboard({ application, usage, transactions }) {
+// Phones and tablets: a short list instead of the wide desktop table.
+function CustomerRecentTransactionsList({ transactions }) {
+  return (
+    <section className="panel-card cm-tx-card">
+      <div className="panel-header">
+        <h3>Recent Transactions</h3>
+        <Link to="/customer/transactions" className="view-link">View All →</Link>
+      </div>
+      {transactions.length === 0 ? (
+        <p className="cm-tx-empty">No transactions yet.</p>
+      ) : (
+        <ul className="cm-tx-list">
+          {transactions.map((row) => {
+            const when = formatActivityDateParts(row.transaction_datetime)
+            return (
+              <li key={row.transaction_id}>
+                <span className="cm-tx-date"><b>{when.date}</b><small>{when.time}</small></span>
+                <span className="cm-tx-game"><b>{row.gr_name || row.transaction_system || '—'}</b><small>{row.transaction_type}</small></span>
+                <span className="cm-tx-amount">{formatCurrency(row.transaction_amount)}</span>
+                <StatusBadge text={row.transaction_status.toUpperCase()} tone="green" />
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </section>
+  )
+}
+
+const SECTION_TITLES = {
+  profile: 'My Profile',
+  tiers: 'Tiers & Rewards',
+  promos: 'Bonus & Promos',
+  refer: 'Refer a Friend',
+}
+
+function CustomerApprovedDashboard({ application, usage, transactions, section = null }) {
+  const isCompact = useIsCompactLayout()
   const accountName = application?.name || ''
   const profileImageKey = `p4p_customer_profile_image_${application?.phone || 'demo'}`
   const { profileImage } = useProfilePicture('customer', profileImageKey)
-  const [missionState, setMissionState] = useState({ loading: true, error: '', missions: [] })
+  const [missionState, setMissionState] = useState({ loading: true, error: '', missions: [], pointsBalance: null })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -242,11 +291,11 @@ function CustomerApprovedDashboard({ application, usage, transactions }) {
       .then(async (response) => {
         const data = await response.json().catch(() => null)
         if (!response.ok) throw new Error(data?.message || 'Unable to load daily missions.')
-        setMissionState({ loading: false, error: '', missions: data?.missions || [] })
+        setMissionState({ loading: false, error: '', missions: data?.missions || [], pointsBalance: data?.pointsBalance ?? null })
       })
       .catch((error) => {
         if (controller.signal.aborted) return
-        setMissionState({ loading: false, error: error.message, missions: [] })
+        setMissionState({ loading: false, error: error.message, missions: [], pointsBalance: null })
       })
 
     return () => controller.abort()
@@ -271,6 +320,137 @@ function CustomerApprovedDashboard({ application, usage, transactions }) {
     const typeOrder = Number(left.missionType === 'Login Streak') - Number(right.missionType === 'Login Streak')
     return requirementOrder || typeOrder
   })
+
+  const missionsSection = (
+    <section className="dashboard-missions panel-card" aria-labelledby="dashboard-missions-title">
+      <div className="dashboard-missions-header">
+        <div className="dashboard-missions-heading">
+          <span className="dashboard-missions-mark"><Icon name="spark" /></span>
+          <div>
+            <h2 id="dashboard-missions-title">Complete Today&apos;s Missions</h2>
+            <p>Play, transact and log in daily to earn extra points!</p>
+          </div>
+        </div>
+        <Link to="/customer/missions" className="dashboard-missions-view">View all <Icon name="arrowRight" /></Link>
+      </div>
+
+      <div className="dashboard-mission-list">
+        {missionState.loading && <p className="dashboard-missions-message" role="status">Loading daily missions...</p>}
+        {missionState.error && <p className="dashboard-missions-message error" role="alert">{missionState.error}</p>}
+        {!missionState.loading && !missionState.error && missionState.missions.length === 0 && (
+          <p className="dashboard-missions-message">No active missions right now. Check back later.</p>
+        )}
+        {sortedMissions.map((mission) => {
+          const progress = Number(mission.progress) || 0
+          const target = Number(mission.target) || 0
+          const percent = target > 0 ? Math.min(100, Math.max(0, (progress / target) * 100)) : 0
+          const reward = String(mission.reward)
+
+          return (
+            <article className={`dashboard-mission-row${mission.completed ? ' complete' : ''}`} key={mission.id}>
+              <span className="dashboard-mission-icon"><Icon name={mission.icon} /></span>
+              <div className="dashboard-mission-copy">
+                <h3>{mission.title}</h3>
+                <p>{mission.description}</p>
+              </div>
+              <div className="dashboard-mission-progress">
+                <div className="dashboard-mission-progress-label"><span>{progress} / {target}{mission.missionType === 'Login Streak' ? ' days' : ''}</span><strong>{Math.round(percent)}%</strong></div>
+                <div className="dashboard-mission-progress-track" role="progressbar" aria-label={`${mission.title} progress`} aria-valuemin="0" aria-valuemax={target} aria-valuenow={Math.min(progress, target)}>
+                  <span style={{ width: `${percent}%` }} />
+                </div>
+              </div>
+              <span className="dashboard-mission-status">{mission.completed ? 'Completed' : 'In Progress'}</span>
+              <strong className="dashboard-mission-reward">{reward.startsWith('+') ? reward : `+${reward}`}</strong>
+            </article>
+          )
+        })}
+      </div>
+    </section>
+  )
+
+  const statsSection = (
+    <section className="dashboard-stat-grid">
+      {dashboardStats.map((metric) => (
+        <div className="dashboard-stat-card" key={metric.label}>
+          <div className="stat-head">
+            <span>{metric.label}</span>
+            <span className={`mini-icon${metric.icon === 'wallet' ? ' mini-icon-wallet' : ''}`}><Icon name={metric.icon} /></span>
+          </div>
+          {metric.activityParts ? (
+            <div className="stat-value stat-activity">
+              <span className="stat-activity-date">{metric.activityParts.date}</span>
+              {metric.activityParts.time && <span className="stat-activity-time">{metric.activityParts.time}</span>}
+            </div>
+          ) : (
+            <div className="stat-value">{metric.value}</div>
+          )}
+          {!metric.activityParts && <div className="stat-change">{metric.change}</div>}
+        </div>
+      ))}
+    </section>
+  )
+
+  const ctaSection = (
+    <section className="bottom-cta-row">
+      <div className="panel-card cta-banner profile-cta">
+        <div className={`cta-mark${profileImage ? '' : ' cta-mark-coin'}`}>
+          {profileImage ? <img src={profileImage} alt="" /> : <Icon name="edit" />}
+        </div>
+        <div className="cta-copy">
+          <h3>{profileImage ? 'Profile Photo Updated!' : 'Complete Your Profile'}</h3>
+          <p>{profileImage
+            ? 'Your new profile picture has been uploaded successfully.'
+            : 'Keep your profile up to date for a safer and smoother experience.'}</p>
+          {profileImage && <span className="profile-photo-status"><Icon name="check" /> Profile photo saved</span>}
+        </div>
+      </div>
+
+      <div className="panel-card cta-banner referral-cta">
+        <div className="cta-mark cta-mark-coin"><Icon name="gift" /></div>
+        <div className="cta-copy">
+          <h3>Refer a Friend</h3>
+          <p>Invite friends and earn amazing rewards.</p> 
+        </div>
+        <button type="button" className="cta-action">Invite Now →</button>
+      </div>
+    </section>
+  )
+
+  if (section) {
+    return (
+      <div className="customer-dashboard-shell customer-section-page">
+        <div className="dashboard-inner">
+          <div className="page-header compact"><h1>{SECTION_TITLES[section]}</h1></div>
+          {section === 'profile' && <CustomerOverview application={application} usage={usage} profileImage={profileImage} cards={['profile', 'status']} />}
+          {section === 'tiers' && (
+            <>
+              <CustomerOverview application={application} usage={usage} profileImage={profileImage} cards={['tier']} />
+              {statsSection}
+            </>
+          )}
+          {section === 'promos' && <CustomerOverview application={application} usage={usage} profileImage={profileImage} cards={['promo']} />}
+          {section === 'refer' && ctaSection}
+        </div>
+      </div>
+    )
+  }
+
+  if (isCompact) {
+    return (
+      <div className="customer-dashboard-shell customer-compact-home">
+        <CustomerMobileHome
+          application={application}
+          usage={usage}
+          profileImage={profileImage}
+          pointsBalance={missionState.pointsBalance}
+          missions={missionState.missions}
+        >
+          {missionsSection}
+          <CustomerRecentTransactionsList transactions={transactions.slice(0, 3)} />
+        </CustomerMobileHome>
+      </div>
+    )
+  }
 
   return (
     <>
@@ -300,70 +480,9 @@ function CustomerApprovedDashboard({ application, usage, transactions }) {
           <CustomerOverview application={application} usage={usage} profileImage={profileImage} />
         </section>
 
-        <section className="dashboard-missions panel-card" aria-labelledby="dashboard-missions-title">
-          <div className="dashboard-missions-header">
-            <div className="dashboard-missions-heading">
-              <span className="dashboard-missions-mark"><Icon name="spark" /></span>
-              <div>
-                <h2 id="dashboard-missions-title">Complete Today&apos;s Missions</h2>
-                <p>Play, transact and log in daily to earn extra points!</p>
-              </div>
-            </div>
-            <Link to="/customer/missions" className="dashboard-missions-view">View all <Icon name="arrowRight" /></Link>
-          </div>
+        {missionsSection}
 
-          <div className="dashboard-mission-list">
-            {missionState.loading && <p className="dashboard-missions-message" role="status">Loading daily missions...</p>}
-            {missionState.error && <p className="dashboard-missions-message error" role="alert">{missionState.error}</p>}
-            {!missionState.loading && !missionState.error && missionState.missions.length === 0 && (
-              <p className="dashboard-missions-message">No active missions right now. Check back later.</p>
-            )}
-            {sortedMissions.map((mission) => {
-              const progress = Number(mission.progress) || 0
-              const target = Number(mission.target) || 0
-              const percent = target > 0 ? Math.min(100, Math.max(0, (progress / target) * 100)) : 0
-              const reward = String(mission.reward)
-
-              return (
-                <article className={`dashboard-mission-row${mission.completed ? ' complete' : ''}`} key={mission.id}>
-                  <span className="dashboard-mission-icon"><Icon name={mission.icon} /></span>
-                  <div className="dashboard-mission-copy">
-                    <h3>{mission.title}</h3>
-                    <p>{mission.description}</p>
-                  </div>
-                  <div className="dashboard-mission-progress">
-                    <div className="dashboard-mission-progress-label"><span>{progress} / {target}{mission.missionType === 'Login Streak' ? ' days' : ''}</span><strong>{Math.round(percent)}%</strong></div>
-                    <div className="dashboard-mission-progress-track" role="progressbar" aria-label={`${mission.title} progress`} aria-valuemin="0" aria-valuemax={target} aria-valuenow={Math.min(progress, target)}>
-                      <span style={{ width: `${percent}%` }} />
-                    </div>
-                  </div>
-                  <span className="dashboard-mission-status">{mission.completed ? 'Completed' : 'In Progress'}</span>
-                  <strong className="dashboard-mission-reward">{reward.startsWith('+') ? reward : `+${reward}`}</strong>
-                </article>
-              )
-            })}
-          </div>
-        </section>
-
-        <section className="dashboard-stat-grid">
-          {dashboardStats.map((metric) => (
-            <div className="dashboard-stat-card" key={metric.label}>
-              <div className="stat-head">
-                <span>{metric.label}</span>
-                <span className={`mini-icon${metric.icon === 'wallet' ? ' mini-icon-wallet' : ''}`}><Icon name={metric.icon} /></span>
-              </div>
-              {metric.activityParts ? (
-                <div className="stat-value stat-activity">
-                  <span className="stat-activity-date">{metric.activityParts.date}</span>
-                  {metric.activityParts.time && <span className="stat-activity-time">{metric.activityParts.time}</span>}
-                </div>
-              ) : (
-                <div className="stat-value">{metric.value}</div>
-              )}
-              {!metric.activityParts && <div className="stat-change">{metric.change}</div>}
-            </div>
-          ))}
-        </section>
+        {statsSection}
 
         <section className="lower-grid">
           <CustomerTransactionsTable
@@ -401,29 +520,7 @@ function CustomerApprovedDashboard({ application, usage, transactions }) {
           </div>
         </section>
 
-        <section className="bottom-cta-row">
-          <div className="panel-card cta-banner profile-cta">
-            <div className={`cta-mark${profileImage ? '' : ' cta-mark-coin'}`}>
-              {profileImage ? <img src={profileImage} alt="" /> : <Icon name="edit" />}
-            </div>
-            <div className="cta-copy">
-              <h3>{profileImage ? 'Profile Photo Updated!' : 'Complete Your Profile'}</h3>
-              <p>{profileImage
-                ? 'Your new profile picture has been uploaded successfully.'
-                : 'Keep your profile up to date for a safer and smoother experience.'}</p>
-              {profileImage && <span className="profile-photo-status"><Icon name="check" /> Profile photo saved</span>}
-            </div>
-          </div>
-
-          <div className="panel-card cta-banner referral-cta">
-            <div className="cta-mark cta-mark-coin"><Icon name="gift" /></div>
-            <div className="cta-copy">
-              <h3>Refer a Friend</h3>
-              <p>Invite friends and earn amazing rewards.</p> 
-            </div>
-            <button type="button" className="cta-action">Invite Now →</button>
-          </div>
-        </section>
+        {ctaSection}
       </div>
     </div>
     <AnonymousSupportWidget role="customer" />
@@ -506,7 +603,7 @@ function CustomerStatusCard({ status, application }) {
   )
 }
 
-export function CustomerDashboard() {
+export function CustomerDashboard({ section = null }) {
   const navigate = useNavigate()
   const [state, setState] = useState({ loading: true, error: null, status: null, application: null, usage: null, transactions: [] })
 
@@ -553,13 +650,13 @@ export function CustomerDashboard() {
     return <CustomerStatusCard status={state.status} application={state.application} />
   }
 
-  return <CustomerApprovedDashboard application={state.application} usage={state.usage} transactions={state.transactions} />
+  return <CustomerApprovedDashboard application={state.application} usage={state.usage} transactions={state.transactions} section={section} />
 }
 
-export function CustomerPage() {
+export function CustomerPage({ section = null }) {
   return (
     <AppLayout route="customer">
-      <CustomerDashboard />
+      <CustomerDashboard section={section} />
     </AppLayout>
   )
 }
