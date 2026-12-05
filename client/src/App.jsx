@@ -23,7 +23,6 @@ import { CustomerSignupPage } from './components/pages/CustomerSignup'
 import { CustomerLoginPage } from './components/pages/CustomerLogin'
 import { SupervisorLoginPage } from './components/pages/SupervisorLogin'
 import { BasicUserLoginPage } from './components/pages/BasicUserLogin'
-import LiveChatWidget from './components/ui/LiveChatWidget'
 import { SupportChatPage } from './components/pages/SupportChat'
 import Home from './pages/Home'
 import { endAnonymousSupportSession } from './anonymousSupportSession'
@@ -83,7 +82,6 @@ function App() {
 
   return (
     <>
-      <LiveChatWidget />
       <Routes>
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/home" element={<HomeRedirect />} />
