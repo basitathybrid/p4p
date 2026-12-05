@@ -9349,3 +9349,51 @@ button {
     background: rgba(42, 15, 78, 0.8) !important;
   }
 }
+
+/* Supervisor tiles use the same 3D gold coin icons as the desktop side menu. */
+@media (max-width: 1024px) {
+  .supervisor-mobile-tile .supervisor-mobile-tile-icon {
+    display: grid;
+    place-items: center;
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    color: #4a2b02;
+    background: radial-gradient(circle at 32% 28%, #fff6cf 0%, #ffd86b 22%, #e9a923 52%, #a8700c 78%, #6b4204 100%);
+    box-shadow:
+      inset 0 0 0 1.5px #ffe9a3,
+      inset 0 0 0 3px #b77d12,
+      inset 0 2px 4px rgba(255, 255, 255, 0.55),
+      inset 0 -3px 5px rgba(90, 58, 0, 0.6),
+      0 3px 7px rgba(0, 0, 0, 0.55),
+      0 0 10px rgba(246, 183, 60, 0.35);
+    filter: none;
+  }
+
+  .supervisor-mobile-tile .supervisor-mobile-tile-icon svg {
+    width: 62%;
+    height: 62%;
+    stroke-width: 2.5;
+    filter: drop-shadow(0 1px 0 rgba(255, 238, 179, 0.8));
+  }
+
+  .supervisor-mobile-tile.is-current .supervisor-mobile-tile-icon {
+    color: #4a2b02;
+    background: radial-gradient(circle at 32% 28%, #fffbe6 0%, #ffe07f 24%, #f0b52e 54%, #b07810 80%, #6b4204 100%);
+    box-shadow:
+      inset 0 0 0 1.5px #fff0b8,
+      inset 0 0 0 3px #b77d12,
+      inset 0 2px 4px rgba(255, 255, 255, 0.65),
+      inset 0 -3px 5px rgba(90, 58, 0, 0.6),
+      0 4px 9px rgba(0, 0, 0, 0.55),
+      0 0 16px rgba(255, 205, 100, 0.6);
+    filter: none;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 1024px) {
+  .supervisor-mobile-tile .supervisor-mobile-tile-icon {
+    width: 58px;
+    height: 58px;
+  }
+}
