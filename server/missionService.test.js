@@ -201,3 +201,40 @@ test('the 5 AM upload credits transaction missions for the mission days in the f
   assert.deepEqual(await creditTransactionMissions(conn, '15550000002', file, uploadedAt), []);
   assert.equal(ledger.length, 1);
 });
+
+test('opening the app while signed in records the streak day, once per 5 AM to 5 AM day', async () => {
+  const db = require('./db');
+  const { refreshCustomerMissionAwards } = require('./missionService');
+  const { missionDayString } = require('./easternTime');
+  const loginDays = new Set();
+  const inserts = [];
+  const conn = {
+    beginTransaction: async () => {},
+    commit: async () => {},
+    rollback: async () => {},
+    release: () => {},
+    async query(sql, params) {
+      if (sql.includes('INSERT IGNORE INTO customer_login_days')) {
+        inserts.push(params);
+        loginDays.add(params[1]);
+        return [{ affectedRows: 1 }];
+      }
+      if (sql.includes('SELECT COUNT(*) AS transaction_count')) return [[{ transaction_count: 0 }]];
+      if (sql.includes('FROM customer_login_days')) return [[...loginDays].map((day) => ({ activity_date: day }))];
+      if (sql.includes('GROUP BY mission_id')) return [[]];
+      if (sql.includes('FROM daily_missions')) return [[]];
+      throw new Error(`Unexpected query: ${sql}`);
+    },
+  };
+  const originalConnection = db.getConnection;
+  db.getConnection = async () => conn;
+  try {
+    const activity = await refreshCustomerMissionAwards('15550000002');
+    await refreshCustomerMissionAwards('15550000002');
+    assert.deepEqual(inserts.map((params) => params[1]), [missionDayString(), missionDayString()]);
+    assert.equal(loginDays.size, 1);
+    assert.equal(activity.loginStreak, 1);
+  } finally {
+    db.getConnection = originalConnection;
+  }
+});

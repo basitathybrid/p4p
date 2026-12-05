@@ -12,6 +12,7 @@ import { Icon, StatusBadge } from '../ui/Icon'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import AnonymousSupportWidget from '../ui/AnonymousSupportWidget'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
+import { compareMissions, missionIcon } from '../../missionDisplay'
 
 function formatCurrency(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -376,11 +377,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, section =
     }
   })
 
-  const sortedMissions = [...missionState.missions].sort((left, right) => {
-    const requirementOrder = Number(left.target) - Number(right.target)
-    const typeOrder = Number(left.missionType === 'Login Streak') - Number(right.missionType === 'Login Streak')
-    return requirementOrder || typeOrder
-  })
+  const sortedMissions = [...missionState.missions].sort(compareMissions)
 
   const missionsSection = (
     <section className="dashboard-missions panel-card" aria-labelledby="dashboard-missions-title">
@@ -409,7 +406,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, section =
 
           return (
             <article className={`dashboard-mission-row${mission.completed ? ' complete' : ''}`} key={mission.id}>
-              <span className="dashboard-mission-icon"><Icon name={mission.icon} /></span>
+              <span className="dashboard-mission-icon"><Icon name={missionIcon(mission)} /></span>
               <div className="dashboard-mission-copy">
                 <h3>{mission.title}</h3>
                 <p>{mission.description}</p>

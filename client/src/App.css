@@ -10067,3 +10067,152 @@ button {
 .cm-tx-list .status-badge.red { color: #ff8c95; background: rgba(255, 76, 92, 0.16); }
 .cm-tx-game small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cm-tx-card .transaction-count { color: #a993c4; font-size: 0.8em; font-weight: 600; }
+
+/* Daily Missions (customer and supervisor): each mission's icon sits on the same 3D gold coin as the menu. */
+.supervisor-missions-page .mission-admin-name .mission-card-icon,
+.missions-page .mission-card .mission-card-icon {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  color: #4a2b02;
+  background: radial-gradient(circle at 32% 28%, #fff6cf 0%, #ffd86b 22%, #e9a923 52%, #a8700c 78%, #6b4204 100%);
+  box-shadow:
+    inset 0 0 0 1.5px #ffe9a3,
+    inset 0 0 0 3px #b77d12,
+    inset 0 2px 4px rgba(255, 255, 255, 0.55),
+    inset 0 -3px 5px rgba(90, 58, 0, 0.6),
+    0 3px 7px rgba(0, 0, 0, 0.55),
+    0 0 10px rgba(246, 183, 60, 0.35);
+}
+
+.supervisor-missions-page .mission-admin-name .mission-card-icon svg,
+.missions-page .mission-card .mission-card-icon svg {
+  width: 58%;
+  height: 58%;
+  stroke-width: 2.4;
+  filter: drop-shadow(0 1px 0 rgba(255, 238, 179, 0.8));
+}
+
+/* Customer mission cards have more room: a larger coin. */
+.missions-page .mission-card .mission-card-icon {
+  width: 48px;
+  height: 48px;
+}
+
+/* Customer mission cards on phones and tablets: compact, with the coin beside the title. */
+@media (max-width: 1024px) {
+  .missions-page .mission-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .missions-page .mission-card {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      "icon copy"
+      "progress progress"
+      "footer footer";
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+  }
+
+  .missions-page .mission-card .mission-card-icon {
+    grid-area: icon;
+    width: 40px;
+    height: 40px;
+  }
+
+  .missions-page .mission-card .mission-card-copy { grid-area: copy; }
+  .missions-page .mission-card .mission-progress { grid-area: progress; }
+  .missions-page .mission-card .mission-card-footer { grid-area: footer; }
+
+  .missions-page .mission-card-title h3 {
+    font-size: 15px;
+    line-height: 1.25;
+  }
+
+  .missions-page .mission-card-copy p {
+    min-height: 0;
+    margin-top: 2px;
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  .missions-page .mission-progress-track {
+    height: 6px;
+    margin-top: 6px;
+  }
+}
+
+@media (max-width: 600px) {
+  .missions-page .mission-card-grid { grid-template-columns: 1fr; }
+
+  .missions-page:not(.supervisor-missions-page) .mission-list-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+  }
+}
+
+/* Mission edit form: a mission's type and requirement are fixed once created. */
+.mission-form select:disabled,
+.mission-form input:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.mission-form-locked-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 204, 51, 0.3);
+  border-radius: 10px;
+  color: #f3e3b0;
+  background: rgba(255, 204, 51, 0.08);
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.mission-form-locked-note svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+  margin-top: 1px;
+  color: #ffd86b;
+}
+
+/* Login streak cards: where the customer is in the current cycle. */
+.missions-page .mission-streak-line {
+  margin: 0;
+  color: #f3e3b0;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+@media (max-width: 1024px) {
+  .missions-page .mission-card .mission-streak-line {
+    grid-column: 1 / -1;
+    margin-top: -4px;
+  }
+}
+
+/* Below the coin and title, card parts stack full width in page order (progress, streak line, points). */
+@media (max-width: 1024px) {
+  .missions-page .mission-card {
+    grid-template-areas: "icon copy";
+  }
+
+  .missions-page .mission-card .mission-progress,
+  .missions-page .mission-card .mission-card-footer {
+    grid-area: auto;
+    grid-column: 1 / -1;
+  }
+}

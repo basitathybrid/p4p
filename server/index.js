@@ -145,6 +145,8 @@ function validateDailyMissionPayload(payload = {}) {
   };
 }
 
+const MISSION_REQUIREMENT_LOCKED_MESSAGE = 'A mission\'s type and requirement can\'t be changed after it is created. Create a new mission and turn this one off instead.';
+
 async function changeMission(actor, operation) {
   const conn = await db.getConnection();
   try {
@@ -663,6 +665,13 @@ app.put('/api/supervisor/missions/:id', requireSupervisorAuth, async (req, res) 
       );
       if (!existing[0]) return null;
       const previous = existing[0];
+      // A mission keeps the requirement and type it was created with, so rewards customers earned
+      // under it always match what the page shows. To change them, create a new mission.
+      if (previous.mission_type !== missionType || Number(previous.target) !== target) {
+        const error = new Error(MISSION_REQUIREMENT_LOCKED_MESSAGE);
+        error.code = 'REQUIREMENT_LOCKED';
+        throw error;
+      }
       const changed = previous.title !== title || previous.description !== description
         || previous.mission_type !== missionType || Number(previous.target) !== target
         || Number(previous.reward_points) !== rewardPoints || previous.status !== status;
@@ -684,6 +693,9 @@ app.put('/api/supervisor/missions/:id', requireSupervisorAuth, async (req, res) 
     }
     return res.status(200).json({ success: true, mission });
   } catch (error) {
+    if (error.code === 'REQUIREMENT_LOCKED') {
+      return res.status(409).json({ success: false, code: 'REQUIREMENT_LOCKED', message: error.message });
+    }
     console.error('update daily mission failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to update daily mission.' });
   }
@@ -1028,6 +1040,10 @@ app.get('/api/customer/missions', requireCustomerAuth, async (req, res) => {
         };
       }),
       loginStreak: activity.loginStreak,
+      // For the streak card text: has the customer logged in during the current 5 AM to 5 AM day,
+      // and have they ever logged in.
+      loggedInToday: activity.loginDates.includes(activity.today),
+      hasLoginHistory: activity.loginDates.length > 0,
       pointsBalance: points.available,
     });
   } catch (error) {

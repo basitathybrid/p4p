@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import config from '../../config'
+import { compareMissions, missionIcon, streakCardLine } from '../../missionDisplay'
 
 function MissionProgress({ mission }) {
   const percent = Math.min(100, (mission.progress / mission.target) * 100)
@@ -19,6 +20,7 @@ function MissionProgress({ mission }) {
 function CustomerMissions() {
   const [missions, setMissions] = useState([])
   const [loginStreak, setLoginStreak] = useState(null)
+  const [streakInfo, setStreakInfo] = useState({})
   const [loading, setLoading] = useState(true)
   const [missionError, setMissionError] = useState('')
 
@@ -35,6 +37,11 @@ function CustomerMissions() {
         if (!response.ok) throw new Error(data?.message || 'Unable to load daily missions.')
         setMissions(data?.missions || [])
         setLoginStreak(Number(data?.loginStreak) || 0)
+        setStreakInfo({
+          loginStreak: Number(data?.loginStreak) || 0,
+          loggedInToday: Boolean(data?.loggedInToday),
+          hasLoginHistory: Boolean(data?.hasLoginHistory),
+        })
       })
       .catch((error) => {
         if (controller.signal.aborted) return
@@ -47,11 +54,7 @@ function CustomerMissions() {
     return () => controller.abort()
   }, [])
 
-  const sortedMissions = useMemo(() => [...missions].sort((left, right) => {
-    const requirementOrder = Number(left.target) - Number(right.target)
-    const typeOrder = Number(left.missionType === 'Login Streak') - Number(right.missionType === 'Login Streak')
-    return requirementOrder || typeOrder
-  }), [missions])
+  const sortedMissions = useMemo(() => [...missions].sort(compareMissions), [missions])
 
   return (
     <div className="missions-page">
@@ -77,9 +80,10 @@ function CustomerMissions() {
         )}
         {sortedMissions.map((mission) => (
           <div className="mission-card panel-card" key={mission.id}>
-            <div className={`mission-card-icon ${mission.tone}`}><Icon name={mission.icon} /></div>
+            <div className="mission-card-icon"><Icon name={missionIcon(mission)} /></div>
             <div className="mission-card-copy"><div className="mission-card-title"><h3>{mission.title}</h3></div><p>{mission.description}</p></div>
             <MissionProgress mission={mission} />
+            {streakCardLine(mission, streakInfo) && <p className="mission-streak-line">{streakCardLine(mission, streakInfo)}</p>}
             <div className="mission-card-footer"><span><Icon name="gift" /> {mission.reward}</span><strong>{mission.completed ? 'Points earned' : 'In progress'}</strong></div>
           </div>
         ))}
@@ -205,10 +209,7 @@ function SupervisorMissions() {
         || mission.description.toLowerCase().includes(normalizedSearch)
         || mission.status.toLowerCase().includes(normalizedSearch)
       ))
-      .sort((left, right) => {
-        const typeOrder = Number(left.missionType === 'Login Streak') - Number(right.missionType === 'Login Streak')
-        return typeOrder || left.target - right.target
-      })
+      .sort(compareMissions)
   }, [missionSearch, missions])
 
   return (
@@ -224,7 +225,7 @@ function SupervisorMissions() {
         {loading && <div className="mission-admin-row"><span role="status">Loading daily missions...</span></div>}
         {!loading && filteredMissions.map((mission) => (
           <div className="mission-admin-row" key={mission.id}>
-            <div className="mission-admin-name"><span className={`mission-card-icon ${mission.tone}`}><Icon name={mission.icon} /></span><div><strong>{mission.title}</strong></div></div>
+            <div className="mission-admin-name"><span className="mission-card-icon"><Icon name={missionIcon(mission)} /></span><div><strong>{mission.title}</strong></div></div>
             <span>{mission.target} {mission.missionType === 'Login Streak' ? 'days' : 'transactions'}</span><strong>{mission.reward}</strong>
             <button type="button" className={`mission-status-toggle ${mission.status === 'Active' ? 'active' : ''}`} aria-pressed={mission.status === 'Active'} aria-label={`${mission.status === 'Active' ? 'Deactivate' : 'Activate'} ${mission.title}`} disabled={updatingMissionId === mission.id} onClick={() => toggleStatus(mission)}>
               <span />
@@ -248,11 +249,14 @@ function SupervisorMissions() {
             <form className="mission-form" onSubmit={saveMission}>
               {missionError && <p className="mission-api-message" role="alert">{missionError}</p>}
               <label>Mission Name<input name="title" value={missionForm.title} onChange={handleMissionFormChange} placeholder="e.g. Play 3 Games" required /></label>
-              <label>Mission Type<select name="missionType" value={missionForm.missionType} onChange={handleMissionFormChange}><option>Transaction Count</option><option>Login Streak</option></select></label>
+              <label>Mission Type<select name="missionType" value={missionForm.missionType} onChange={handleMissionFormChange} disabled={Boolean(editingMission)}><option>Transaction Count</option><option>Login Streak</option></select></label>
               <div className="mission-form-row">
-                <label>Requirement<span className="mission-number-with-unit"><input name="target" type="number" min="1" value={missionForm.target} onChange={handleMissionFormChange} required /><span>{missionForm.missionType === 'Login Streak' ? 'days' : 'transactions'}</span></span></label>
+                <label>Requirement<span className="mission-number-with-unit"><input name="target" type="number" min="1" value={missionForm.target} onChange={handleMissionFormChange} disabled={Boolean(editingMission)} required /><span>{missionForm.missionType === 'Login Streak' ? 'days' : 'transactions'}</span></span></label>
                 <label>Reward points<input name="reward" type="number" min="0" value={missionForm.reward} onChange={handleMissionFormChange} placeholder="250" required /></label>
               </div>
+              {editingMission && (
+                <p className="mission-form-locked-note"><Icon name="lock" /> Type and requirement can't be changed after a mission is created, so customers' rewards always match. To change them, add a new mission and turn this one off.</p>
+              )}
               <div className="mission-form-status-row"><span>Status</span><button type="button" className={`mission-status-toggle ${missionForm.status === 'Active' ? 'active' : ''}`} aria-pressed={missionForm.status === 'Active'} onClick={() => setMissionForm((current) => ({ ...current, status: current.status === 'Active' ? 'Inactive' : 'Active' }))}><span /></button><strong>{missionForm.status}</strong>
               </div>
               <div className="mission-form-actions">

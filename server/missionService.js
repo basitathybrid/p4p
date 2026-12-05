@@ -184,6 +184,9 @@ async function creditTransactionMissions(conn, phone, transactionWallTimes, now 
   return credited;
 }
 
+// Records that the customer used the app during the current 5 AM to 5 AM day (once per day),
+// then credits any login streak missions they have reached.
+// Called when they sign in with their password and whenever they open the app while signed in.
 async function recordCustomerLogin(phone) {
   const today = missionDayString();
   const conn = await db.getConnection();
@@ -205,20 +208,10 @@ async function recordCustomerLogin(phone) {
   }
 }
 
+// Opening the app while still signed in counts as a streak day, the same as signing in:
+// customers stay signed in for days and would otherwise lose their streak.
 async function refreshCustomerMissionAwards(phone) {
-  const conn = await db.getConnection();
-  try {
-    await conn.beginTransaction();
-    const activity = await getCustomerMissionActivity(conn, phone);
-    await awardCompletedMissions(conn, phone, activity, { notify: true, only: 'login' });
-    await conn.commit();
-    return activity;
-  } catch (error) {
-    await conn.rollback();
-    throw error;
-  } finally {
-    conn.release();
-  }
+  return recordCustomerLogin(phone);
 }
 
 module.exports = {

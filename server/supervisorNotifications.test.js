@@ -234,6 +234,19 @@ test('creating and editing missions alerts supervisors only when settings change
     assert.equal(notices.length, 2);
     assert.match(notices[1][1], /updated.*Maria/);
     assert.notEqual(notices[0][2], notices[1][2]);
+
+    // Type and requirement are fixed once a mission exists: refused, nothing saved, no alert.
+    for (const change of [{ target: 3 }, { missionType: 'Login Streak' }]) {
+      const response = await request(`${base}/3`, 'PUT', { ...payload, rewardPoints: 20, ...change });
+      assert.equal(response.status, 409);
+      assert.equal((await response.json()).code, 'REQUIREMENT_LOCKED');
+    }
+    assert.equal(mission.target, 1);
+    assert.equal(mission.mission_type, 'Transaction Count');
+    assert.equal(notices.length, 2);
+    // The name and points can still be changed.
+    assert.equal((await request(`${base}/3`, 'PUT', { ...payload, title: 'Complete 1 transaction', rewardPoints: 30 })).status, 200);
+    assert.equal(mission.title, 'Complete 1 transaction');
   } finally {
     db.getConnection = originalConnection;
     await new Promise((resolve) => server.close(resolve));
