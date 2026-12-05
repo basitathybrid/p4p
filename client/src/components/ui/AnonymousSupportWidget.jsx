@@ -4,7 +4,7 @@ import { Icon } from './Icon'
 import { SupportAttachment } from './SupportAttachment'
 import { SupportFieldIcon } from './SupportFieldIcon'
 import { clearAnonymousSupportSession, SESSION_DETAILS_KEY, SESSION_ID_KEY, SESSION_TOKEN_KEY } from '../../anonymousSupportSession'
-import { getSupportAttachmentError, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS } from '../../supportChat'
+import { formatSupportTime, getSupportAttachmentError, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, supportMessageTime, withSupportMessageTimes } from '../../supportChat'
 import './AnonymousSupportWidget.css'
 
 const EMPTY_DETAILS = { facebookName: '', currentIssue: '', groupName: '' }
@@ -253,7 +253,7 @@ export default function AnonymousSupportWidget({ role = 'anonymous' }) {
       .then((response) => response.json())
       .then((data) => {
         if (!controller.signal.aborted) {
-          setMessages(data.messages)
+          setMessages((previous) => withSupportMessageTimes(data.messages, previous))
           setLoadedConversation(conversationUrl)
           setError('')
         }
@@ -386,7 +386,7 @@ export default function AnonymousSupportWidget({ role = 'anonymous' }) {
                 <strong>{message.senderRole === (isCustomer ? 'customer' : 'anonymous') ? 'You' : message.senderName}</strong>
                 {message.body && <p>{message.body}</p>}
                 {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} onDownload={download} onResize={scrollToNewest} />}
-                <time>{new Date(message.createdAt).toLocaleString()}</time>
+                <time dateTime={new Date(supportMessageTime(message)).toISOString()}>{formatSupportTime(new Date(supportMessageTime(message)))}</time>
               </article>
             ))}
             <div ref={messagesEnd} />

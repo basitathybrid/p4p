@@ -1,10 +1,50 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import config from '../../config'
-import { getSupportAttachmentError, getSupportSenderName, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
+import { formatSupportTime, formatSupportWaiting, getSupportAttachmentError, getSupportSenderName, getSupportWaitLevel, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED, supportMessageTime, withSupportMessageTimes } from '../../supportChat'
 import { AppLayout } from '../layout/AppLayout'
 import { SupportAttachment } from '../ui/SupportAttachment'
 import { SupportFieldIcon } from '../ui/SupportFieldIcon'
 import './SupportChat.css'
+
+// The server sends ages in seconds (from the database clock); turn them into moments on this device.
+function withInboxTimes(rows) {
+  const now = Date.now()
+  return rows.map((row) => ({
+    ...row,
+    lastMessageAtMs: row.lastMessageSecondsAgo === null || row.lastMessageSecondsAgo === undefined ? null : now - row.lastMessageSecondsAgo * 1000,
+    waitingSinceMs: row.waitingSeconds === null || row.waitingSeconds === undefined ? null : now - row.waitingSeconds * 1000,
+  }))
+}
+
+// "3 customers waiting · longest 22 min", so the team sees at a glance who needs a reply.
+function WaitingSummary({ conversations }) {
+  const waits = conversations
+    .filter((item) => item.waitingSinceMs !== null && !(item.isAnonymous && !item.isActive))
+    .map((item) => (Date.now() - item.waitingSinceMs) / 1000)
+  if (!waits.length) return conversations.length ? <p className="support-inbox-summary all-replied" role="status">Everyone has a reply</p> : null
+  const longest = Math.max(...waits)
+  return (
+    <p className={`support-inbox-summary ${getSupportWaitLevel(longest)}`} role="status">
+      {waits.length} {waits.length === 1 ? 'customer' : 'customers'} waiting · longest {formatSupportWaiting(longest).replace('Waiting ', '')}
+    </p>
+  )
+}
+
+function InboxTimes({ item }) {
+  const lastAt = item.lastMessageAtMs === null ? null : new Date(item.lastMessageAtMs)
+  const waitingFor = item.waitingSinceMs === null ? null : (Date.now() - item.waitingSinceMs) / 1000
+  const visitorLeft = item.isAnonymous && !item.isActive
+  let status = null
+  if (waitingFor !== null && visitorLeft) status = <span className="support-inbox-wait missed">Not answered · visitor left</span>
+  else if (waitingFor !== null) status = <span className={`support-inbox-wait ${getSupportWaitLevel(waitingFor)}`}>{formatSupportWaiting(waitingFor)}</span>
+  else if (item.lastSenderRole === 'supervisor' || item.lastSenderRole === 'basic') status = <span className="support-inbox-wait replied">Replied</span>
+  return (
+    <span className="support-inbox-times">
+      {lastAt && <time dateTime={lastAt.toISOString()}>Last message {formatSupportTime(lastAt)}</time>}
+      {status}
+    </span>
+  )
+}
 
 export function SupportChatPage({ role }) {
   const isCustomer = role === 'customer'
@@ -100,7 +140,7 @@ export function SupportChatPage({ role }) {
     const controller = new AbortController()
     request(`${base}/conversations`, { signal: controller.signal })
       .then((response) => response.json())
-      .then((data) => { setConversations(data.conversations); setInboxMore(data.hasMore); setError('') })
+      .then((data) => { setConversations(withInboxTimes(data.conversations)); setInboxMore(data.hasMore); setError('') })
       .catch((err) => { if (!controller.signal.aborted) setError(err.message) })
       .finally(() => { if (!controller.signal.aborted) setInboxLoading(false) })
     return () => controller.abort()
@@ -158,13 +198,13 @@ export function SupportChatPage({ role }) {
           setConversationActive(data.isActive)
           setPrechatDetails(data.prechatDetails || null)
         }
-        fresh = [...data.messages, ...fresh]
+        fresh = [...withSupportMessageTimes(data.messages, previous), ...fresh]
         hasMore = data.hasMore
         before = data.messages.length ? data.messages[0].id : ''
       } while (lastId && hasMore && before && before > lastId)
       if (controller.signal.aborted) return
       const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000
-      const combined = new Map([...previous, ...fresh].filter((item) => new Date(item.createdAt).getTime() > cutoff).map((item) => [item.id, item]))
+      const combined = new Map([...previous, ...fresh].filter((item) => supportMessageTime(item) > cutoff).map((item) => [item.id, item]))
       const result = [...combined.values()].sort((a, b) => a.id - b.id)
       messagesRef.current = result
       setMessages(result)
@@ -182,10 +222,10 @@ export function SupportChatPage({ role }) {
 
   useEffect(() => {
     if (!messages.length) return undefined
-    const expiresAt = new Date(messages[0].createdAt).getTime() + 30 * 24 * 60 * 60 * 1000
+    const expiresAt = supportMessageTime(messages[0]) + 30 * 24 * 60 * 60 * 1000
     if (!Number.isFinite(expiresAt)) return undefined
     const timer = setTimeout(() => {
-      messagesRef.current = messagesRef.current.filter((item) => new Date(item.createdAt).getTime() + 30 * 24 * 60 * 60 * 1000 > Date.now())
+      messagesRef.current = messagesRef.current.filter((item) => supportMessageTime(item) + 30 * 24 * 60 * 60 * 1000 > Date.now())
       setMessages(messagesRef.current)
       setRevision((value) => value + 1)
     }, Math.max(0, Math.min(expiresAt - Date.now(), 2147483647)))
@@ -225,7 +265,7 @@ export function SupportChatPage({ role }) {
   async function loadMoreInbox() {
     try {
       const data = await (await request(`${base}/conversations?before=${conversations[conversations.length - 1].lastMessageId}`)).json()
-      setConversations((old) => [...old, ...data.conversations])
+      setConversations((old) => [...old, ...withInboxTimes(data.conversations)])
       setInboxMore(data.hasMore)
       setError('')
     } catch (err) { setError(err.message) }
@@ -236,7 +276,7 @@ export function SupportChatPage({ role }) {
       const data = await (await request(`${conversationUrl}/messages?before=${messages[0].id}`)).json()
       const box = messagesBox.current
       if (box) olderAnchor.current = { fromBottom: box.scrollHeight - box.scrollTop }
-      messagesRef.current = [...data.messages, ...messagesRef.current]
+      messagesRef.current = [...withSupportMessageTimes(data.messages), ...messagesRef.current]
       setMessages(messagesRef.current)
       setMessageMore(data.hasMore)
       setError('')
@@ -291,10 +331,11 @@ export function SupportChatPage({ role }) {
         <div className="support-chat-layout">
           {!isCustomer && <aside aria-label="Support conversations" className="support-inbox">
             <h2>Conversations</h2>
+            <WaitingSummary conversations={conversations} />
             {inboxLoading && <p role="status">Loading conversations...</p>}
             {!inboxLoading && !conversations.length && !error && <p>No conversations yet.</p>}
             <div className="support-conversation-list" role="region" aria-label="Conversation list" tabIndex={0}>
-              {conversations.map((item) => <button key={item.phone} type="button" className={phone === item.phone ? 'selected' : ''} onClick={() => setPhone(item.phone)}>{item.name}{Number(item.unreadCount) > 0 && <span className="support-inbox-unread" aria-label={`${item.unreadCount} unread messages`}>{Number(item.unreadCount) > 99 ? '99+' : item.unreadCount}</span>}<small>{item.isAnonymous ? `Anonymous visitor · ${item.isActive ? 'Active' : 'Inactive'}` : item.phone}</small></button>)}
+              {conversations.map((item) => <button key={item.phone} type="button" className={phone === item.phone ? 'selected' : ''} onClick={() => setPhone(item.phone)}>{item.name}{Number(item.unreadCount) > 0 && <span className="support-inbox-unread" aria-label={`${item.unreadCount} unread messages`}>{Number(item.unreadCount) > 99 ? '99+' : item.unreadCount}</span>}<small>{item.isAnonymous ? `Anonymous visitor · ${item.isActive ? 'Active' : 'Inactive'}` : item.phone}</small><InboxTimes item={item} /></button>)}
               {inboxMore && <button type="button" onClick={loadMoreInbox}>Load more conversations</button>}
             </div>
           </aside>}
@@ -323,7 +364,7 @@ export function SupportChatPage({ role }) {
               <div className="support-messages" aria-label="Messages" ref={messagesBox} onScroll={onMessagesScroll}>
                 {messages.map((message) => <article key={message.id} className={`support-message ${message.senderRole === role ? 'own' : ''}`}>
                   <strong>{getSupportSenderName(message, prechatDetails)} ({message.senderRole === 'anonymous' ? 'anonymous visitor' : message.senderRole})</strong>
-                  <time>{new Date(message.createdAt).toLocaleString()}</time>
+                  <time dateTime={new Date(supportMessageTime(message)).toISOString()}>{formatSupportTime(new Date(supportMessageTime(message)))}</time>
                   {message.body && <p>{message.body}</p>}
                   {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} onDownload={download} onResize={scrollToNewest} />}
                 </article>)}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { getSupportAttachmentError, getSupportPreviewKind, getSupportSenderName, SUPPORT_MAX_ATTACHMENT_BYTES } from './supportChat.js'
+import { formatSupportTime, formatSupportWaiting, getSupportAttachmentError, getSupportPreviewKind, getSupportSenderName, getSupportWaitLevel, SUPPORT_MAX_ATTACHMENT_BYTES, supportMessageTime, withSupportMessageTimes } from './supportChat.js'
 
 test('support attachments show a validation message only above the size limit', () => {
   assert.equal(getSupportAttachmentError(null), '')
@@ -20,4 +20,39 @@ test('photos and playable videos get a preview, other files are download only', 
   for (const type of ['image/jpeg', 'image/png', 'image/gif', 'IMAGE/WEBP']) assert.equal(getSupportPreviewKind(type), 'image')
   for (const type of ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v']) assert.equal(getSupportPreviewKind(type), 'video')
   for (const type of ['application/pdf', 'video/3gpp', 'video/3gpp2', '', null, undefined]) assert.equal(getSupportPreviewKind(type), 'file')
+})
+
+test('inbox times are shown in Eastern time with today, yesterday or the date', () => {
+  const now = new Date('2026-12-06T20:00:00Z') // 3:00 PM ET on Dec 6
+  assert.equal(formatSupportTime(new Date('2026-12-06T19:42:00Z'), now), '2:42 PM ET')
+  assert.equal(formatSupportTime(new Date('2026-12-06T06:10:00Z'), now), '1:10 AM ET')
+  assert.equal(formatSupportTime(new Date('2026-12-06T04:30:00Z'), now), 'Yesterday, 11:30 PM ET')
+  assert.equal(formatSupportTime(new Date('2026-12-04T15:05:00Z'), now), 'Dec 4, 10:05 AM ET')
+  assert.equal(formatSupportTime(new Date('2026-07-04T16:00:00Z'), new Date('2026-07-04T20:00:00Z')), '12:00 PM ET')
+  assert.equal(formatSupportTime(new Date('nope'), now), '')
+})
+
+test('waiting customers are flagged late after 5 minutes and overdue after 15', () => {
+  assert.equal(getSupportWaitLevel(null), null)
+  assert.equal(getSupportWaitLevel(299), 'new')
+  assert.equal(getSupportWaitLevel(300), 'late')
+  assert.equal(getSupportWaitLevel(899), 'late')
+  assert.equal(getSupportWaitLevel(900), 'overdue')
+  assert.equal(formatSupportWaiting(null), '')
+  assert.equal(formatSupportWaiting(30), 'Waiting under 1 min')
+  assert.equal(formatSupportWaiting(12 * 60 + 40), 'Waiting 12 min')
+  assert.equal(formatSupportWaiting(2 * 3600), 'Waiting 2 h')
+  assert.equal(formatSupportWaiting(2 * 3600 + 5 * 60), 'Waiting 2 h 5 min')
+  assert.equal(formatSupportWaiting(27 * 3600), 'Waiting 1 d 3 h')
+})
+
+test('message times come from the server age and stay fixed between refreshes', () => {
+  const now = Date.UTC(2026, 11, 6, 20, 0, 0)
+  const [first] = withSupportMessageTimes([{ id: 7, secondsAgo: 120, createdAt: '2026-12-07T01:58:00.000Z' }], [], now)
+  assert.equal(first.createdAtMs, now - 120000)
+  assert.equal(formatSupportTime(new Date(supportMessageTime(first)), new Date(now)), '2:58 PM ET')
+  const [again] = withSupportMessageTimes([{ id: 7, secondsAgo: 125 }], [first], now + 4000)
+  assert.equal(again.createdAtMs, first.createdAtMs)
+  const [old] = withSupportMessageTimes([{ id: 8, createdAt: '2026-12-06T15:00:00.000Z' }], [], now)
+  assert.equal(supportMessageTime(old), Date.UTC(2026, 11, 6, 15, 0, 0))
 })

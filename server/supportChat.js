@@ -284,17 +284,32 @@ router.get('/conversations', async (req, res) => {
                 'Anonymous visitor'
               ) ELSE COALESCE(a.name, 'Anonymous visitor') END AS name,
               m.customer_phone IS NULL AS isAnonymous,
-              m.id AS lastMessageId, m.created_at AS lastMessageAt, latest.unread_count AS unreadCount
+              m.id AS lastMessageId, m.created_at AS lastMessageAt, latest.unread_count AS unreadCount,
+              m.sender_role AS lastSenderRole,
+              TIMESTAMPDIFF(SECOND, m.created_at, NOW()) AS lastMessageSecondsAgo,
+              (SELECT TIMESTAMPDIFF(SECOND, MIN(w.created_at), NOW())
+               FROM support_messages w
+               WHERE w.customer_phone <=> m.customer_phone AND w.anonymous_session_id <=> m.anonymous_session_id
+                 AND w.sender_role IN ('customer', 'anonymous') AND w.id > COALESCE(latest.last_staff_id, 0)
+                 AND w.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)) AS waitingSeconds
        FROM support_messages m LEFT JOIN applications a ON a.phone = m.customer_phone
        JOIN (SELECT customer_phone, anonymous_session_id, MAX(id) AS last_id,
+                    MAX(CASE WHEN sender_role IN ('supervisor', 'basic') THEN id END) AS last_staff_id,
                     SUM(read_at IS NULL AND sender_role IN ('customer', 'anonymous')) AS unread_count
              FROM support_messages
              WHERE ${retentionFilter} GROUP BY customer_phone, anonymous_session_id) latest ON latest.last_id = m.id
        WHERE m.id < ? AND (m.customer_phone IS NULL OR a.status = 'approved')
        ORDER BY m.id DESC LIMIT 51`, [before],
     );
+    // Ages come from the database clock, so they stay right whatever time zone the
+    // database or this server runs in. waitingSeconds: how long the customer's oldest
+    // unanswered message has waited for a staff reply (null when nothing is waiting).
     const conversations = rows.slice(0, 50).map((row) => ({
       ...row,
+      lastMessageSecondsAgo: row.lastMessageSecondsAgo === null || row.lastMessageSecondsAgo === undefined
+        ? null : Math.max(0, Number(row.lastMessageSecondsAgo)),
+      waitingSeconds: row.waitingSeconds === null || row.waitingSeconds === undefined
+        ? null : Math.max(0, Number(row.waitingSeconds)),
       isActive: row.isAnonymous ? isAnonymousSessionActive(anonymousSessionId(row.phone)) : true,
     }));
     return res.json({ success: true, conversations, hasMore: rows.length > 50 });
@@ -334,7 +349,8 @@ router.get('/conversations/:phone/messages', authorizeConversation, async (req, 
     const filter = getConversationFilter(req);
     const [rows] = await db.query(
       `SELECT id, sender_role AS senderRole, sender_name AS senderName, body,
-              attachment_name AS attachmentName, attachment_type AS attachmentType, created_at AS createdAt
+              attachment_name AS attachmentName, attachment_type AS attachmentType, created_at AS createdAt,
+              TIMESTAMPDIFF(SECOND, created_at, NOW()) AS secondsAgo
        FROM support_messages WHERE ${filter.sql} AND ${retentionFilter} AND id < ?
        ORDER BY id DESC LIMIT 51`, [...filter.params, before],
     );
@@ -344,11 +360,13 @@ router.get('/conversations/:phone/messages', authorizeConversation, async (req, 
     }
     return res.json({
       success: true,
-      messages: rows.slice(0, 50).reverse().map((message) => (
-        message.senderRole === 'customer' && req.chatCustomer?.name?.trim()
-          ? { ...message, senderName: req.chatCustomer.name.trim() }
-          : message
-      )),
+      // secondsAgo comes from the database clock, so browsers can show the real moment
+      // whatever time zone the database or this server runs in.
+      messages: rows.slice(0, 50).reverse().map((message) => ({
+        ...message,
+        ...(message.senderRole === 'customer' && req.chatCustomer?.name?.trim() ? { senderName: req.chatCustomer.name.trim() } : {}),
+        secondsAgo: message.secondsAgo === null || message.secondsAgo === undefined ? null : Math.max(0, Number(message.secondsAgo)),
+      })),
       hasMore: rows.length > 50,
       isActive: req.chatSessionId ? isAnonymousSessionActive(req.chatSessionId) : true,
       ...(isStaff(req.user) && req.chatSessionId ? { prechatDetails } : {}),

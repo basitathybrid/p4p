@@ -367,3 +367,43 @@
   .support-message { max-width: 92%; }
   .support-compose button[type='submit'] { justify-self: stretch; }
 }
+
+/* ---------- Inbox reply-time tracking ---------- */
+.support-inbox-times {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 6px;
+  font-size: .78rem;
+  color: #cdb7e6;
+}
+
+.support-inbox-wait {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+
+.support-inbox-wait.new { background: #1f6f4a40; border-color: #4ade8099; color: #bbf7d0; }
+.support-inbox-wait.late { background: #a1620740; border-color: #f6b73c; color: #fde68a; }
+.support-inbox-wait.overdue { background: #b91c1c55; border-color: #f87171; color: #fecaca; }
+.support-inbox-wait.replied { padding: 0; font-weight: 600; color: #a7f3d0; }
+.support-inbox-wait.missed { background: #ffffff12; border-color: #ffffff33; color: #d3c4e8; }
+
+.support-inbox-summary {
+  margin: -4px 0 10px;
+  padding: 6px 10px;
+  border: 1px solid #ffffff26;
+  border-radius: 10px;
+  font-size: .82rem;
+  font-weight: 700;
+}
+
+.support-inbox .support-inbox-summary.new { color: #bbf7d0; border-color: #4ade8080; }
+.support-inbox .support-inbox-summary.late { color: #fde68a; border-color: #f6b73c; background: #a1620726; }
+.support-inbox .support-inbox-summary.overdue { color: #fecaca; border-color: #f87171; background: #b91c1c33; }
+.support-inbox .support-inbox-summary.all-replied { color: #a7f3d0; font-weight: 600; }

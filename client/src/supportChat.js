@@ -24,3 +24,58 @@ export function getSupportPreviewKind(type) {
   if (['video/mp4', 'video/webm', 'video/quicktime', 'video/x-m4v'].includes(value)) return 'video'
   return 'file'
 }
+
+const EASTERN = 'America/New_York'
+const easternDay = (date) => new Intl.DateTimeFormat('en-CA', { timeZone: EASTERN, year: 'numeric', month: '2-digit', day: '2-digit' }).format(date)
+const easternClock = (date) => new Intl.DateTimeFormat('en-US', { timeZone: EASTERN, hour: 'numeric', minute: '2-digit' }).format(date)
+
+// When a chat message was sent, in Eastern time like the rest of the app:
+// "3:42 PM ET", "Yesterday, 3:42 PM ET" or "Dec 4, 3:42 PM ET".
+export function formatSupportTime(date, now = new Date()) {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return ''
+  const clock = `${easternClock(date)} ET`
+  const day = easternDay(date)
+  if (day === easternDay(now)) return clock
+  if (day === easternDay(new Date(now.getTime() - 24 * 60 * 60 * 1000))) return `Yesterday, ${clock}`
+  const label = new Intl.DateTimeFormat('en-US', { timeZone: EASTERN, month: 'short', day: 'numeric' }).format(date)
+  return `${label}, ${clock}`
+}
+
+// Reply-time targets for staff: a customer waiting 5+ minutes is late, 15+ minutes overdue.
+export const SUPPORT_REPLY_LATE_SECONDS = 5 * 60
+export const SUPPORT_REPLY_OVERDUE_SECONDS = 15 * 60
+
+export function getSupportWaitLevel(seconds) {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return null
+  if (seconds >= SUPPORT_REPLY_OVERDUE_SECONDS) return 'overdue'
+  if (seconds >= SUPPORT_REPLY_LATE_SECONDS) return 'late'
+  return 'new'
+}
+
+// "Waiting under 1 min", "Waiting 12 min", "Waiting 2 h 5 min", "Waiting 1 d 3 h".
+export function formatSupportWaiting(seconds) {
+  if (seconds === null || seconds === undefined || !Number.isFinite(seconds)) return ''
+  const minutes = Math.floor(Math.max(0, seconds) / 60)
+  if (minutes < 1) return 'Waiting under 1 min'
+  if (minutes < 60) return `Waiting ${minutes} min`
+  const hours = Math.floor(minutes / 60)
+  if (hours < 24) return `Waiting ${hours} h${minutes % 60 ? ` ${minutes % 60} min` : ''}`
+  const days = Math.floor(hours / 24)
+  return `Waiting ${days} d${hours % 24 ? ` ${hours % 24} h` : ''}`
+}
+
+// The moment each message was sent, on this device's clock: the server says how many seconds
+// ago (from the database clock). A message keeps the moment it was first given, so its time
+// does not flicker between refreshes.
+export function withSupportMessageTimes(messages, previous = [], now = Date.now()) {
+  const known = new Map(previous.filter((item) => Number.isFinite(item.createdAtMs)).map((item) => [item.id, item.createdAtMs]))
+  return messages.map((message) => {
+    if (known.has(message.id)) return { ...message, createdAtMs: known.get(message.id) }
+    const fromAge = Number.isFinite(message.secondsAgo) ? now - message.secondsAgo * 1000 : NaN
+    return { ...message, createdAtMs: Number.isFinite(fromAge) ? fromAge : new Date(message.createdAt).getTime() }
+  })
+}
+
+export function supportMessageTime(message) {
+  return Number.isFinite(message.createdAtMs) ? message.createdAtMs : new Date(message.createdAt).getTime()
+}
