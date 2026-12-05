@@ -10058,3 +10058,12 @@ button {
   }
   .supervisor-missions-page .mission-list-header .mission-filter { width: 100%; }
 }
+
+/* Recent transactions on the phone home: light text on the dark card, and dark-theme status colours. */
+.cm-tx-card, .cm-tx-list li { color: #f3eaff; }
+.cm-tx-list .status-badge { white-space: nowrap; font-size: 10.5px; }
+.cm-tx-list .status-badge.green { color: #6ff0a8; background: rgba(28, 219, 117, 0.14); }
+.cm-tx-list .status-badge.orange { color: #ffd36b; background: rgba(255, 196, 70, 0.14); }
+.cm-tx-list .status-badge.red { color: #ff8c95; background: rgba(255, 76, 92, 0.16); }
+.cm-tx-game small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-tx-card .transaction-count { color: #a993c4; font-size: 0.8em; font-weight: 600; }

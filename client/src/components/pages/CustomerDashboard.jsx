@@ -277,7 +277,7 @@ function CustomerTransactionsTable({ transactions, total, showViewAll = false })
                 <td><span className="type-badge buy">{row.transaction_type.toUpperCase()}</span></td>
                 <td>{row.transaction_system || '—'}{row.gr_name ? <><br /><small>{row.gr_name}</small></> : null}</td>
                 <td>{formatCurrency(row.transaction_amount)}</td>
-                <td><StatusBadge text={row.transaction_status.toUpperCase()} tone="green" /></td>
+                <td><StatusBadge text={row.transaction_status.toUpperCase()} tone={transactionStatusTone(row.transaction_status)} /></td>
                 <td>{row.transaction_id}</td>
               </tr>
             ))}
@@ -288,13 +288,20 @@ function CustomerTransactionsTable({ transactions, total, showViewAll = false })
   )
 }
 
+function transactionStatusTone(status) {
+  const value = String(status || '').trim().toLowerCase()
+  if (value === 'completed') return 'green'
+  if (['failed', 'cancelled', 'canceled', 'rejected', 'declined'].includes(value)) return 'red'
+  return 'orange'
+}
+
 // Phones and tablets: a short list instead of the wide desktop table.
-function CustomerRecentTransactionsList({ transactions }) {
+function CustomerRecentTransactionsList({ transactions, title = 'Recent Transactions', total = null, showViewAll = true }) {
   return (
     <section className="panel-card cm-tx-card">
       <div className="panel-header">
-        <h3>Recent Transactions</h3>
-        <Link to="/customer/transactions" className="view-link">View All →</Link>
+        <h3>{title}{total !== null && <> <span className="transaction-count">({total} total)</span></>}</h3>
+        {showViewAll && <Link to="/customer/transactions" className="view-link">View All →</Link>}
       </div>
       {transactions.length === 0 ? (
         <p className="cm-tx-empty">No transactions yet.</p>
@@ -305,9 +312,9 @@ function CustomerRecentTransactionsList({ transactions }) {
             return (
               <li key={row.transaction_id}>
                 <span className="cm-tx-date"><b>{when.date}</b><small>{when.time}</small></span>
-                <span className="cm-tx-game"><b>{row.gr_name || row.transaction_system || '—'}</b><small>{row.transaction_type}</small></span>
+                <span className="cm-tx-game"><b>{row.gr_name || row.transaction_system || '—'}</b><small>{row.transaction_type}{row.transaction_id ? ` · #${row.transaction_id}` : ''}</small></span>
                 <span className="cm-tx-amount">{formatCurrency(row.transaction_amount)}</span>
-                <StatusBadge text={row.transaction_status.toUpperCase()} tone="green" />
+                <StatusBadge text={row.transaction_status.toUpperCase()} tone={transactionStatusTone(row.transaction_status)} />
               </li>
             )
           })}
@@ -714,6 +721,7 @@ export function CustomerPage({ section = null }) {
 
 function CustomerTransactions() {
   const navigate = useNavigate()
+  const isCompact = useIsCompactLayout()
   const [page, setPage] = useState(1)
   const [state, setState] = useState({ loading: true, error: '', status: null, application: null, transactions: [], pagination: null })
 
@@ -761,10 +769,19 @@ function CustomerTransactions() {
         <h1>Transactions</h1>
         <p>Review your transaction history.</p>
       </header>
-      <CustomerTransactionsTable
-        transactions={state.transactions}
-        total={state.pagination?.total ?? state.transactions.length}
-      />
+      {isCompact ? (
+        <CustomerRecentTransactionsList
+          transactions={state.transactions}
+          title="Transaction History"
+          total={state.pagination?.total ?? state.transactions.length}
+          showViewAll={false}
+        />
+      ) : (
+        <CustomerTransactionsTable
+          transactions={state.transactions}
+          total={state.pagination?.total ?? state.transactions.length}
+        />
+      )}
       {state.pagination?.pageCount > 1 && (
         <nav className="customer-transactions-pagination" aria-label="Transaction pages">
           <button type="button" onClick={() => setPage((current) => current - 1)} disabled={state.pagination.page <= 1}>Previous</button>
