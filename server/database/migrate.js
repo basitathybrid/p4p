@@ -504,6 +504,21 @@ const MIGRATIONS = [
       await conn.query('INSERT IGNORE INTO game_credit_options (amount_dollars) VALUES (5), (10), (25), (50), (100), (150)');
     },
   },
+  {
+    // Every lounge poll asks which messages a supervisor removed since the player opened the
+    // lounge. Without this index that check reads every message since then, so polls slow down
+    // the longer players stay; with it the check reads only the removed messages.
+    id: '022_lounge_removed_messages_index',
+    async up(conn) {
+      const [indexes] = await conn.query(
+        `SELECT COUNT(*) AS count FROM information_schema.statistics
+         WHERE table_schema = DATABASE() AND table_name = 'lounge_messages' AND index_name = 'idx_lounge_game_deleted'`
+      );
+      if (!indexes[0].count) {
+        await conn.query('CREATE INDEX idx_lounge_game_deleted ON lounge_messages (game, deleted_at)');
+      }
+    },
+  },
 ];
 
 async function migrateDatabase() {
