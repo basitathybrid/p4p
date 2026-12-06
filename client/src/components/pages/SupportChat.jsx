@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { formatSupportTime, formatSupportWaiting, getSupportAttachmentError, getSupportSenderName, getSupportWaitLevel, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED, supportMessageTime, withSupportMessageTimes } from '../../supportChat'
+import { useNavigate } from 'react-router-dom'
 import { AppLayout } from '../layout/AppLayout'
+import { Icon } from '../ui/Icon'
 import { SupportAttachment } from '../ui/SupportAttachment'
 import { SupportFieldIcon } from '../ui/SupportFieldIcon'
 import './SupportChat.css'
@@ -48,6 +50,12 @@ function InboxTimes({ item }) {
 
 export function SupportChatPage({ role }) {
   const isCustomer = role === 'customer'
+  const navigate = useNavigate()
+  // Phones: "Minimize" goes back to where the customer opened the chat from (usually the dashboard).
+  const minimize = () => {
+    if (window.history.state && window.history.state.idx > 0) navigate(-1)
+    else navigate('/customer')
+  }
   const [phone, setPhone] = useState(isCustomer ? 'me' : '')
   const [conversations, setConversations] = useState([])
   const [inboxMore, setInboxMore] = useState(false)
@@ -325,7 +333,14 @@ export function SupportChatPage({ role }) {
   return (
     <AppLayout route={role}>
       <div className="page-header compact"><h1>{isCustomer ? 'Chat With Us' : 'Support Chat'}</h1></div>
-      <section className="support-chat card-light">
+      <section className={`support-chat card-light${isCustomer ? ' support-chat-customer' : ''}`}>
+        {isCustomer && <div className="support-mobile-bar">
+          <button type="button" className="support-minimize" onClick={minimize}><Icon name="chevron-down" /><span>Minimize</span></button>
+          <div className="support-mobile-title">
+            <strong>P4P Support</strong>
+            <small className={connection === 'Connected' ? 'online' : ''}>{connection === 'Connected' ? 'Online' : connection}</small>
+          </div>
+        </div>}
         <p role="status">Live updates: {connection}. Messages and attachments are kept for 30 days.</p>
         {error && <div className="status-banner error" role="alert">{error}</div>}
         <div className="support-chat-layout">
@@ -372,12 +387,13 @@ export function SupportChatPage({ role }) {
               {!isCustomer && phone.startsWith('anon:') && conversationActive === false && <p role="status">This visitor is no longer connected. Replies are disabled.</p>}
               <form className="support-compose" onSubmit={send}>
                 <label htmlFor="support-message">Message</label>
-                <textarea id="support-message" value={text} onChange={(event) => setText(event.target.value)} maxLength={4000} rows={3} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
+                {isCustomer && <label htmlFor="support-file" className="support-attach-button" title="Attach a photo, video or PDF"><Icon name="paperclip" /><span className="support-sr-only">Attach a file</span></label>}
+                <textarea id="support-message" value={text} onChange={(event) => setText(event.target.value)} maxLength={4000} rows={3} placeholder={isCustomer ? 'Type a message' : undefined} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
                 <label htmlFor="support-file">Attachment (images, PDF, MP4, MOV, 3GP or WebM, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</label>
                 <input ref={fileInput} id="support-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v" onChange={(event) => setFile(event.target.files[0] || null)} aria-invalid={Boolean(fileError)} aria-describedby={fileError ? 'support-file-error' : undefined} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
                 {fileError && <div id="support-file-error" className="status-banner error" role="alert">{fileError}</div>}
-                {file && <button type="button" disabled={sending} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = '' }}>Remove attachment</button>}
-                <button type="submit" disabled={sending || Boolean(fileError) || (!isCustomer && phone.startsWith('anon:') && conversationActive !== true) || (!text.trim() && !file)}>{sending ? 'Sending...' : 'Send'}</button>
+                {file && <div className="support-file-chip"><span className="support-file-name">{file.name}</span><button type="button" disabled={sending} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = '' }}>Remove attachment</button></div>}
+                <button type="submit" disabled={sending || Boolean(fileError) || (!isCustomer && phone.startsWith('anon:') && conversationActive !== true) || (!text.trim() && !file)}>{isCustomer && <Icon name="send" className="support-send-icon" />}<span className="support-send-label">{sending ? 'Sending...' : 'Send'}</span></button>
               </form>
             </>}
           </div>
