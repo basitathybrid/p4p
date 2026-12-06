@@ -86,3 +86,11 @@ export function withSupportMessageTimes(messages, previous = [], now = Date.now(
 export function supportMessageTime(message) {
   return Number.isFinite(message.createdAtMs) ? message.createdAtMs : new Date(message.createdAt).getTime()
 }
+
+// Leaving the customer chat on a phone ("Minimize", or tapping Chat again in the
+// bottom bar): go back to where the chat was opened from, or to the dashboard when
+// the chat was opened directly (no earlier page in this tab).
+export function leaveSupportChat(navigate, historyState = typeof window === 'undefined' ? null : window.history.state) {
+  if (historyState && historyState.idx > 0) navigate(-1)
+  else navigate('/customer')
+}

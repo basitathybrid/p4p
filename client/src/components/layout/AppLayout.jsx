@@ -6,7 +6,7 @@ import roles from '../../data/roles'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import { AccountSettings } from '../pages/AccountSettings'
-import { SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
+import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import moreThanJustPlay from '../../assets/more-than-just-play.png'
@@ -674,7 +674,14 @@ export function AppLayout({ route, children }) {
             {customerBottomBar.map((item) => {
               const active = item.match(location.pathname)
               return (
-                <Link key={item.label} to={item.to} className={`customer-bottom-tab${active ? ' is-active' : ''}`} aria-current={active ? 'page' : undefined}>
+                <Link
+                  key={item.label}
+                  to={item.to}
+                  className={`customer-bottom-tab${active ? ' is-active' : ''}`}
+                  aria-current={active ? 'page' : undefined}
+                  // Like other chat apps: tapping Chat while the chat is open minimizes it.
+                  onClick={item.label === 'Chat' && active ? (event) => { event.preventDefault(); leaveSupportChat(navigate) } : undefined}
+                >
                   <span className="customer-bottom-icon">
                     <Icon name={item.icon} />
                     {item.label === 'Chat' && unreadChatCount > 0 && (

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { formatSupportTime, formatSupportWaiting, getSupportAttachmentError, getSupportPreviewKind, getSupportSenderName, getSupportWaitLevel, SUPPORT_MAX_ATTACHMENT_BYTES, supportMessageTime, withSupportMessageTimes } from './supportChat.js'
+import { formatSupportTime, formatSupportWaiting, getSupportAttachmentError, getSupportPreviewKind, getSupportSenderName, getSupportWaitLevel, leaveSupportChat, SUPPORT_MAX_ATTACHMENT_BYTES, supportMessageTime, withSupportMessageTimes } from './supportChat.js'
 
 test('support attachments show a validation message only above the size limit', () => {
   assert.equal(getSupportAttachmentError(null), '')
@@ -62,4 +62,13 @@ test('iPhone HEIC photos get a clear message telling the customer what to do ins
     assert.match(getSupportAttachmentError(file), /HEIC photos are not supported.*Photos library or send a screenshot/)
   }
   assert.equal(getSupportAttachmentError({ type: 'image/jpeg', name: 'IMG_0001.JPG', size: 10 }), '')
+})
+
+test('leaving the chat goes back to the previous page, or to the dashboard when the chat was opened directly', () => {
+  const calls = []
+  const navigate = (to) => calls.push(to)
+  leaveSupportChat(navigate, { idx: 3 })
+  leaveSupportChat(navigate, { idx: 0 })
+  leaveSupportChat(navigate, null)
+  assert.deepEqual(calls, [-1, '/customer', '/customer'])
 })

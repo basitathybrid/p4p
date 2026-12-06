@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import config from '../../config'
-import { formatSupportTime, formatSupportWaiting, getSupportAttachmentError, getSupportSenderName, getSupportWaitLevel, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED, supportMessageTime, withSupportMessageTimes } from '../../supportChat'
+import { formatSupportTime, leaveSupportChat, formatSupportWaiting, getSupportAttachmentError, getSupportSenderName, getSupportWaitLevel, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED, supportMessageTime, withSupportMessageTimes } from '../../supportChat'
 import { useNavigate } from 'react-router-dom'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
@@ -52,10 +52,7 @@ export function SupportChatPage({ role }) {
   const isCustomer = role === 'customer'
   const navigate = useNavigate()
   // Phones: "Minimize" goes back to where the customer opened the chat from (usually the dashboard).
-  const minimize = () => {
-    if (window.history.state && window.history.state.idx > 0) navigate(-1)
-    else navigate('/customer')
-  }
+  const minimize = () => leaveSupportChat(navigate)
   const [phone, setPhone] = useState(isCustomer ? 'me' : '')
   const [conversations, setConversations] = useState([])
   const [inboxMore, setInboxMore] = useState(false)
