@@ -314,6 +314,14 @@ export function SupportChatPage({ role }) {
     } finally { setSending(false) }
   }
 
+  // Enter sends, like other chat apps; Shift+Enter starts a new line. Enter while an
+  // input method is still composing a word (for example Urdu or Chinese) is left alone.
+  function sendOnEnter(event) {
+    if (event.key !== 'Enter' || event.shiftKey || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    event.currentTarget.form?.requestSubmit()
+  }
+
   async function download(message) {
     try {
       const response = await request(`${conversationUrl}/attachments/${message.id}`)
@@ -394,7 +402,7 @@ export function SupportChatPage({ role }) {
               <form className="support-compose" onSubmit={send}>
                 <label htmlFor="support-message">Message</label>
                 {isCustomer && <label htmlFor="support-file" className="support-attach-button" title="Attach a photo, video or PDF"><Icon name="paperclip" /><span className="support-sr-only">Attach a file</span></label>}
-                <textarea id="support-message" value={text} onChange={(event) => setText(event.target.value)} maxLength={4000} rows={3} placeholder={isCustomer ? 'Type a message' : undefined} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
+                <textarea id="support-message" value={text} onChange={(event) => setText(event.target.value)} onKeyDown={sendOnEnter} enterKeyHint="send" maxLength={4000} rows={3} placeholder={isCustomer ? 'Type a message' : undefined} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
                 <label htmlFor="support-file">Attachment (images, PDF, MP4, MOV, 3GP or WebM, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</label>
                 <input ref={fileInput} id="support-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v" onChange={(event) => setFile(event.target.files[0] || null)} aria-invalid={Boolean(fileError)} aria-describedby={fileError ? 'support-file-error' : undefined} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
                 {fileError && <div id="support-file-error" className="status-banner error" role="alert">{fileError}</div>}
