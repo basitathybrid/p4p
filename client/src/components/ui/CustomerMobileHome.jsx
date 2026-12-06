@@ -138,7 +138,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
         <div className="cm-summary-stats">
           <span className="cm-stat">
             <span className="cm-coin"><Icon name="coins" /></span>
-            <span><small>My Points</small><b className="gold">{points.toLocaleString('en-US')}</b></span>
+            <span><small>My Points</small><b className="gold">{pointsBalance === null || pointsBalance === undefined ? '—' : points.toLocaleString('en-US')}</b></span>
           </span>
           <span className="cm-stat">
             <span className="cm-coin"><Icon name="trophy" /></span>

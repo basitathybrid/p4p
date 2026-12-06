@@ -6,6 +6,7 @@ import roles from '../../data/roles'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import { AccountSettings } from '../pages/AccountSettings'
+import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
@@ -39,8 +40,22 @@ export function useAppLayout() {
   return useContext(AppLayoutContext)
 }
 
+// The name and contact shown in the top bar for a signed-in customer.
+function customerDisplayUser(data, roleUser) {
+  if (!data?.application?.name) return null
+  return {
+    name: data.application.name,
+    role: roleUser.role,
+    email: data.application.email || roleUser.email || 'ava.johnson@example.com',
+    phone: data.application.phone || roleUser.phone,
+  }
+}
+
 export function AppLayout({ route, children }) {
   const currentRole = roles[route]
+  // Customers: start from the account loaded on the previous page, so the name,
+  // avatar and points don't blink to placeholders on every page change.
+  const cachedSession = route === 'customer' ? recallCustomerData('session') : null
   const location = useLocation()
   const navigate = useNavigate()
   const customerSidebar = [
@@ -92,8 +107,8 @@ export function AppLayout({ route, children }) {
   }
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const [displayUser, setDisplayUser] = useState(currentRole.user)
-  const [pointsBalance, setPointsBalance] = useState(null)
+  const [displayUser, setDisplayUser] = useState(() => customerDisplayUser(cachedSession, currentRole.user) || currentRole.user)
+  const [pointsBalance, setPointsBalance] = useState(() => (cachedSession ? Number(cachedSession.pointsBalance) || 0 : null))
   const { profileImage: toolbarProfileImage } = useProfilePicture(route)
   const [toolbarImageFailed, setToolbarImageFailed] = useState(false)
   const [showChangePassword, setShowChangePassword] = useState(false)
@@ -212,7 +227,8 @@ export function AppLayout({ route, children }) {
 
   useEffect(() => {
     const nextDisplayUser = { ...currentRole.user }
-    setPointsBalance(null)
+    const remembered = route === 'customer' ? recallCustomerData('session') : null
+    setPointsBalance(remembered ? Number(remembered.pointsBalance) || 0 : null)
 
     if (route === 'supervisor') {
       const name = localStorage.getItem('p4p_supervisor_name')
@@ -275,19 +291,16 @@ export function AppLayout({ route, children }) {
     fetch(config.REST_API.Customer.Session, { headers: { Authorization: `Bearer ${token}` } })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
-        setPointsBalance(data ? Number(data.pointsBalance) || 0 : null)
-        if (data?.application?.name) {
-          setDisplayUser({
-            name: data.application.name,
-            role: currentRole.user.role,
-            email: data.application.email || currentRole.user.email || 'ava.johnson@example.com',
-            phone: data.application.phone || currentRole.user.phone,
-          })
-        } else {
-          setDisplayUser(nextDisplayUser)
+        if (!data) {
+          // Keep what is on screen if this refresh failed but an earlier load worked.
+          if (!remembered) { setPointsBalance(null); setDisplayUser(nextDisplayUser) }
+          return
         }
+        rememberCustomerData('session', data)
+        setPointsBalance(Number(data.pointsBalance) || 0)
+        setDisplayUser(customerDisplayUser(data, currentRole.user) || nextDisplayUser)
       })
-      .catch(() => setDisplayUser(nextDisplayUser))
+      .catch(() => { if (!remembered) setDisplayUser(nextDisplayUser) })
   }, [route, currentRole.user])
 
   // Game credit requests hold and use points, so refresh My points when they change.
@@ -298,7 +311,11 @@ export function AppLayout({ route, children }) {
       if (!token) return
       fetch(config.REST_API.Customer.Session, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store' })
         .then((response) => (response.ok ? response.json() : null))
-        .then((data) => { if (data) setPointsBalance(Number(data.pointsBalance) || 0) })
+        .then((data) => {
+          if (!data) return
+          rememberCustomerData('session', data)
+          setPointsBalance(Number(data.pointsBalance) || 0)
+        })
         .catch(() => {})
     }
     window.addEventListener(POINTS_CHANGED_EVENT, refreshPoints)

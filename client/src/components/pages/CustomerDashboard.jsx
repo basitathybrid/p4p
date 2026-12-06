@@ -13,6 +13,7 @@ import { GlobalLoader } from '../ui/GlobalLoader'
 import AnonymousSupportWidget from '../ui/AnonymousSupportWidget'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { compareMissions, missionIcon } from '../../missionDisplay'
+import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 
 function formatCurrency(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -340,7 +341,13 @@ function CustomerApprovedDashboard({ application, usage, transactions, section =
   const accountName = application?.name || ''
   const profileImageKey = `p4p_customer_profile_image_${application?.phone || 'demo'}`
   const { profileImage } = useProfilePicture('customer', profileImageKey)
-  const [missionState, setMissionState] = useState({ loading: true, error: '', missions: [], pointsBalance: null })
+  // Show the missions and points from the last visit at once; the fetch below refreshes them.
+  const [missionState, setMissionState] = useState(() => {
+    const cached = recallCustomerData('missions')
+    return cached
+      ? { loading: false, error: '', missions: cached.missions || [], pointsBalance: cached.pointsBalance ?? null }
+      : { loading: true, error: '', missions: [], pointsBalance: null }
+  })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -353,11 +360,13 @@ function CustomerApprovedDashboard({ application, usage, transactions, section =
       .then(async (response) => {
         const data = await response.json().catch(() => null)
         if (!response.ok) throw new Error(data?.message || 'Unable to load daily missions.')
+        rememberCustomerData('missions', data || {})
         setMissionState({ loading: false, error: '', missions: data?.missions || [], pointsBalance: data?.pointsBalance ?? null })
       })
       .catch((error) => {
         if (controller.signal.aborted) return
-        setMissionState({ loading: false, error: error.message, missions: [], pointsBalance: null })
+        // Keep showing the last missions if a refresh fails; only show the error when there is nothing to show.
+        setMissionState((current) => (current.loading ? { loading: false, error: error.message, missions: [], pointsBalance: null } : current))
       })
 
     return () => controller.abort()
@@ -661,9 +670,18 @@ function CustomerStatusCard({ status, application }) {
   )
 }
 
+function dashboardStateFromSession(data) {
+  return { loading: false, error: null, status: data.status, application: data.application, usage: { ...data.usage, tier_thresholds: data.tierThresholds || [] }, transactions: data.transactions || [] }
+}
+
 export function CustomerDashboard({ section = null }) {
   const navigate = useNavigate()
-  const [state, setState] = useState({ loading: true, error: null, status: null, application: null, usage: null, transactions: [] })
+  // Coming back to the dashboard shows the account from the last visit straight away
+  // and refreshes it quietly; the full-screen loader is only for the first load.
+  const [state, setState] = useState(() => {
+    const cached = recallCustomerData('session')
+    return cached ? dashboardStateFromSession(cached) : { loading: true, error: null, status: null, application: null, usage: null, transactions: [] }
+  })
 
   useEffect(() => {
     const token = localStorage.getItem('p4p_customer_token')
@@ -685,14 +703,16 @@ export function CustomerDashboard({ section = null }) {
             navigate('/login')
             return
           }
-          setState({ loading: false, error: data.message || 'Unable to load account status.', status: null, application: null, usage: null, transactions: [] })
+          const message = data?.message || 'Unable to load account status.'
+          setState((current) => (current.loading ? { loading: false, error: message, status: null, application: null, usage: null, transactions: [] } : current))
           return
         }
 
-        setState({ loading: false, error: null, status: data.status, application: data.application, usage: { ...data.usage, tier_thresholds: data.tierThresholds || [] }, transactions: data.transactions || [] })
+        rememberCustomerData('session', data)
+        setState(dashboardStateFromSession(data))
       })
       .catch(() => {
-        setState({ loading: false, error: 'Unable to load account status.', status: null, application: null, usage: null, transactions: [] })
+        setState((current) => (current.loading ? { loading: false, error: 'Unable to load account status.', status: null, application: null, usage: null, transactions: [] } : current))
       })
   }, [navigate])
 
