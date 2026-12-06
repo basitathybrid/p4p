@@ -562,3 +562,101 @@
   .support-chat-customer .support-file-chip button { padding: 6px 10px; font-size: .85rem; }
   .support-chat-customer #support-file-error { grid-area: error; margin: 0; }
 }
+
+/* Supervisor and staff chat on phones: the list fills the screen, and picking a
+   conversation opens it full screen like a messaging app, with a "Conversations"
+   back button on top, only the messages scrolling, and the reply box at the bottom.
+   Before, the chat opened below the list, off screen, so it looked like nothing
+   happened and the page had to be scrolled to find it. */
+.support-thread-bar { display: none; }
+@media (max-width: 700px) {
+  .app-shell .support-chat.support-thread-open {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: #10091e;
+  }
+  .support-thread-open > p[role='status'],
+  .support-thread-open .support-inbox { display: none; }
+  .support-thread-open > .status-banner { margin: 8px 12px 0; }
+  .support-thread-open .support-chat-layout,
+  .support-thread-open .support-thread {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .support-thread-open .support-thread-bar {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+    border-bottom: 1px solid rgba(206, 146, 255, .3);
+    background: #1c0f33;
+  }
+  .support-thread-open .support-thread-back {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 2px;
+    min-height: 40px;
+    padding: 6px 12px 6px 6px;
+    border-radius: 999px;
+    font-weight: 700;
+  }
+  .support-thread-open .support-thread-back svg { width: 20px; height: 20px; }
+  .support-thread-open .support-mobile-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .support-thread-open .support-thread > p,
+  .support-thread-open .support-thread > button { margin: 10px 12px 0; }
+  .support-thread-open .support-thread > button { align-self: center; }
+  .support-thread-open .support-prechat-details {
+    flex-shrink: 0;
+    max-height: 30vh;
+    overflow-y: auto;
+    margin: 10px 12px 0;
+  }
+  .support-thread-open .support-messages {
+    flex: 1 1 0;
+    min-height: 0;
+    max-height: none;
+    margin: 0;
+    padding: 12px;
+  }
+  .support-thread-open .support-compose {
+    flex-shrink: 0;
+    gap: 8px;
+    margin: 0;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+    border-width: 1.5px 0 0;
+    border-radius: 0;
+  }
+  .support-thread-open .support-compose {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+  .support-thread-open .support-compose label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .support-thread-open .support-compose textarea {
+    grid-column: 1 / -1;
+    min-height: 44px;
+    max-height: 120px;
+    field-sizing: content;
+    resize: none;
+  }
+  .support-thread-open .support-compose input[type='file'] { min-width: 0; font-size: .8rem; }
+  .support-thread-open .support-compose .status-banner,
+  .support-thread-open .support-compose .support-file-chip { grid-column: 1 / -1; }
+  .support-thread-open .support-compose button[type='submit'] { grid-column: 2; padding: 0 20px; }
+}

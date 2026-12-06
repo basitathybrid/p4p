@@ -327,10 +327,12 @@ export function SupportChatPage({ role }) {
     } catch (err) { setError(err.message) }
   }
 
+  const selectedConversation = conversations.find((item) => item.phone === phone)
+
   return (
     <AppLayout route={role}>
       <div className="page-header compact"><h1>{isCustomer ? 'Chat With Us' : 'Support Chat'}</h1></div>
-      <section className={`support-chat card-light${isCustomer ? ' support-chat-customer' : ''}`}>
+      <section className={`support-chat card-light${isCustomer ? ' support-chat-customer' : ''}${!isCustomer && phone ? ' support-thread-open' : ''}`}>
         {isCustomer && <div className="support-mobile-bar">
           <button type="button" className="support-minimize" onClick={minimize}><Icon name="chevron-down" /><span>Minimize</span></button>
           <div className="support-mobile-title">
@@ -353,6 +355,13 @@ export function SupportChatPage({ role }) {
           </aside>}
           <div className="support-thread">
             {!phone ? <p>Select a conversation to reply. Customers start conversations.</p> : <>
+              {!isCustomer && <div className="support-thread-bar">
+                <button type="button" className="support-thread-back" onClick={() => setPhone('')}><Icon name="chevron-left" /><span>Conversations</span></button>
+                <div className="support-mobile-title">
+                  <strong>{selectedConversation?.name || (phone.startsWith('anon:') ? 'Anonymous visitor' : phone)}</strong>
+                  <small>{selectedConversation?.isAnonymous ? `Anonymous visitor · ${selectedConversation.isActive ? 'Active' : 'Inactive'}` : (selectedConversation?.phone || '')}</small>
+                </div>
+              </div>}
               {prechatDetails && <section className="support-prechat-details" aria-label="Visitor details">
                 <h2>Visitor details</h2>
                 <dl>

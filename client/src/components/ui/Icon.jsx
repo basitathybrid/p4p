@@ -44,6 +44,7 @@ export function Icon({ name, className = '' }) {
     info: (<svg {...common}><circle cx="12" cy="12" r="8" /><path d="M12 10.5V16M12 7.8h.01" /></svg>),
     trophy: (<svg {...common}><path d="M7 4h10v3a5 5 0 0 1-10 0V4Zm0 0H5.5a2.5 2.5 0 0 0 0 5M17 4h1.5a2.5 2.5 0 0 1 0 5M12 15v3M9 20h6" /></svg>),
     chevron: (<svg {...common}><path d="m9 6 6 6-6 6" /></svg>),
+    'chevron-left': (<svg {...common}><path d="m15 6-6 6 6 6" /></svg>),
     'chevron-down': (<svg {...common}><path d="m6 9 6 6 6-6" /></svg>),
     paperclip: (<svg {...common}><path d="m20 11.5-7.6 7.6a5 5 0 0 1-7.1-7.1l7.9-7.9a3.3 3.3 0 0 1 4.7 4.7l-7.9 7.9a1.7 1.7 0 0 1-2.4-2.4l7.3-7.3" /></svg>),
     send: (<svg {...common}><path d="M4 12 20 4l-4 16-4-6.5L4 12Z" /><path d="m12 13.5 8-9.5" /></svg>),
