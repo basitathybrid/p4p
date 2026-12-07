@@ -429,7 +429,7 @@
   display: none;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 860px), (max-height: 500px) {
   .game-play-bar {
     gap: 10px;
     min-height: 50px;
@@ -515,6 +515,70 @@
     line-height: 1;
     text-align: center;
   }
+}
+
+/* Phone held sideways, or turned sideways for the player (see GamePlay.jsx): a slim top
+   bar, the game filling the rest, and the lounge sliding in from the right. */
+.game-play-page.is-landscape .game-play-bar {
+  min-height: 42px;
+  padding: 4px 12px;
+}
+
+/* Wide enough to label the buttons again. */
+.game-play-page.is-landscape .game-play-tool span {
+  display: inline;
+}
+
+.game-play-page.is-landscape .game-play-lounge {
+  top: 0;
+  bottom: 0;
+  left: auto;
+  right: 0;
+  width: min(340px, 50%);
+  height: auto;
+  transform: translateX(100%);
+}
+
+.game-play-page.is-landscape.lounge-open .game-play-lounge {
+  transform: none;
+}
+
+.game-play-page.is-landscape .game-lounge {
+  border-top: 0;
+  border-left: 1.5px solid #c45cff;
+  border-radius: 18px 0 0 18px;
+  box-shadow: -10px 0 30px #000c, 0 0 18px #b02cff66;
+  padding-bottom: 0;
+}
+
+.game-play-page.is-landscape .game-play-fab {
+  right: 14px;
+  bottom: 14px;
+  width: 50px;
+  height: 50px;
+  font-size: 1.3rem;
+}
+
+/* Rotation lock on: the screen stays upright, so turn the whole page a quarter turn
+   clockwise. The player holds the phone on its side, the same way Golden Dragon turns
+   itself on iPhones. Things inside position against this turned page. */
+.game-play-page.is-sideways {
+  inset: auto;
+  top: 0;
+  left: 0;
+  width: 100vh;
+  width: 100dvh;
+  height: 100vw;
+  transform-origin: 0 0;
+  transform: translateX(100vw) rotate(90deg);
+}
+
+.game-play-page.is-sideways .game-play-bar {
+  padding-left: max(12px, env(safe-area-inset-top));
+}
+
+.game-play-page.is-sideways .game-lounge {
+  padding-right: env(safe-area-inset-bottom);
 }
 
 @media (prefers-reduced-motion: reduce) {
