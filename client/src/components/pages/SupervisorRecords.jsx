@@ -6,6 +6,7 @@ import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
 import { tierMap } from '../../data/roles'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
+import { cleanThresholdInput, thresholdsForEditing, thresholdsForSave } from '../../tierThresholds'
 
 function supervisorHeaders() {
   const token = localStorage.getItem('p4p_supervisor_token')
@@ -115,7 +116,7 @@ export function SupervisorTransactionsPage() {
 }
 
 export function SupervisorTierManagement() {
-  const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS)
+  const [thresholds, setThresholds] = useState(() => thresholdsForEditing(DEFAULT_THRESHOLDS))
   const [approvedCustomers, setApprovedCustomers] = useState([])
   const [manualTierCustomers, setManualTierCustomers] = useState([])
   const [loadingThresholds, setLoadingThresholds] = useState(true)
@@ -165,7 +166,7 @@ export function SupervisorTierManagement() {
       .then(async (response) => {
         const data = await response.json()
         if (!response.ok) throw new Error(data.message || 'Unable to load tier configuration.')
-        setThresholds(data.thresholds || [])
+        setThresholds(thresholdsForEditing(data.thresholds))
       })
       .catch((error) => {
         if (!controller.signal.aborted) setThresholdStatus({ type: 'error', message: error.message || 'Unable to load tier configuration.' })
@@ -209,16 +210,21 @@ export function SupervisorTierManagement() {
   }, [customerPickerOpen])
 
   const saveThresholds = async () => {
+    const checked = thresholdsForSave(thresholds)
+    if (checked.error) {
+      setThresholdStatus({ type: 'error', message: checked.error })
+      return
+    }
     setSavingThresholds(true)
     try {
       const response = await fetch(config.REST_API.Tiers.Thresholds, {
         method: 'PUT',
         headers: { ...supervisorHeaders(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ thresholds }),
+        body: JSON.stringify({ thresholds: checked.thresholds }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.message || 'Unable to save tier thresholds.')
-      setThresholds(data.thresholds || thresholds)
+      setThresholds(thresholdsForEditing(data.thresholds || checked.thresholds))
       setThresholdStatus({ type: 'success', message: 'Tier thresholds updated.' })
       notifyAuditLogUpdated()
     } catch (error) {
@@ -289,10 +295,15 @@ export function SupervisorTierManagement() {
               <input
                 className="threshold-amount"
                 aria-label={`${name} tier minimum lifetime transaction volume`}
-                type="number"
-                min="0"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
                 value={minimum}
-                onChange={(event) => setThresholds((current) => current.map((tier) => tier.name === name ? { ...tier, minimum: Number(event.target.value) } : tier))}
+                onChange={(event) => {
+                  const minimum = cleanThresholdInput(event.target.value)
+                  setThresholdStatus({ type: 'idle', message: '' })
+                  setThresholds((current) => current.map((tier) => tier.name === name ? { ...tier, minimum } : tier))
+                }}
               />
             </div>
           ))}

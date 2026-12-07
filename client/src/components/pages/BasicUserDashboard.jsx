@@ -8,6 +8,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { Icon, StatusBadge, TierBadge } from '../ui/Icon'
 import { CustomerUsageProfile } from '../ui/CustomerUsageProfile'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
+import { cleanThresholdInput, thresholdsForEditing, thresholdsForSave } from '../../tierThresholds'
 
 function formatPhone(phone) {
   const digits = String(phone || '').replace(/\D/g, '')
@@ -36,7 +37,7 @@ const DEFAULT_THRESHOLDS = [
 ]
 
 function BasicTierThresholds() {
-  const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS)
+  const [thresholds, setThresholds] = useState(() => thresholdsForEditing(DEFAULT_THRESHOLDS))
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState({ type: 'idle', message: '' })
 
@@ -46,11 +47,16 @@ function BasicTierThresholds() {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
       .then((response) => response.json())
-      .then((data) => { if (data.success) setThresholds(data.thresholds) })
+      .then((data) => { if (data.success) setThresholds(thresholdsForEditing(data.thresholds)) })
       .catch(() => {})
   }, [])
 
   const saveThresholds = async () => {
+    const checked = thresholdsForSave(thresholds)
+    if (checked.error) {
+      setStatus({ type: 'error', message: checked.error })
+      return
+    }
     setSaving(true)
     setStatus({ type: 'idle', message: '' })
     try {
@@ -58,10 +64,11 @@ function BasicTierThresholds() {
       const response = await fetch(config.REST_API.Tiers.Thresholds, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ thresholds }),
+        body: JSON.stringify({ thresholds: checked.thresholds }),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.message || 'Unable to save tier thresholds.')
+      if (data.thresholds) setThresholds(thresholdsForEditing(data.thresholds))
       setStatus({ type: 'success', message: 'Tier thresholds updated.' })
     } catch (saveError) {
       setStatus({ type: 'error', message: saveError.message || 'Unable to save tier thresholds.' })
@@ -88,10 +95,16 @@ function BasicTierThresholds() {
             </div>
             <input
               className="threshold-amount basic-threshold-amount"
-              type="number"
-              min="0"
+              type="text"
+              inputMode="decimal"
+              autoComplete="off"
+              aria-label={`${tier.name} tier minimum lifetime transaction volume`}
               value={tier.minimum}
-              onChange={(event) => setThresholds((current) => current.map((item) => item.name === tier.name ? { ...item, minimum: Number(event.target.value) } : item))}
+              onChange={(event) => {
+                const minimum = cleanThresholdInput(event.target.value)
+                setStatus({ type: 'idle', message: '' })
+                setThresholds((current) => current.map((item) => item.name === tier.name ? { ...item, minimum } : item))
+              }}
             />
           </div>
         ))}

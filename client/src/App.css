@@ -4298,8 +4298,10 @@ button {
   font-size: 0.82rem;
 }
 
+/* The whole app is dark now: a near-white hover made rows flash white on phones, where a
+   tap or scroll leaves the row "hovered". Use the same soft purple as the other tables. */
 .data-table tbody tr:hover {
-  background: #f8fbff;
+  background: rgba(124, 34, 213, 0.16);
 }
 
 .tier-badge {
