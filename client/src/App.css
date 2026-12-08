@@ -10067,13 +10067,13 @@ button {
     white-space: nowrap;
   }
   .supervisor-missions-page .mission-admin-row > .mission-status-toggle { grid-area: toggle; justify-self: end; }
-  .supervisor-missions-page .mission-admin-row > .mission-row-action {
-    grid-area: edit;
-    justify-self: end;
+  .supervisor-missions-page .mission-admin-row > .mission-row-actions { grid-area: edit; justify-self: end; }
+  .supervisor-missions-page .mission-row-actions .mission-row-action {
     padding: 6px 12px;
     border: 1px solid rgba(153, 50, 255, 0.45);
     border-radius: 10px;
   }
+  .supervisor-missions-page .mission-row-actions .mission-row-delete { border-color: rgba(255, 92, 108, 0.45); }
   .supervisor-missions-page .mission-list-header .mission-filter { width: 100%; }
 }
 
@@ -10234,3 +10234,31 @@ button {
     grid-column: 1 / -1;
   }
 }
+
+/* Daily Missions: Edit and Delete side by side, and the delete confirmation. */
+.mission-row-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.mission-row-action.mission-row-delete { color: #ff8c95; }
+.mission-form-delete {
+  margin-right: auto;
+  border: 1px solid rgba(255, 92, 108, 0.45);
+  border-radius: 10px;
+  padding: 11px 16px;
+  color: #ff8c95;
+  background: transparent;
+  cursor: pointer;
+  font-weight: 700;
+}
+.mission-danger-button {
+  border: 0;
+  border-radius: 10px;
+  padding: 11px 18px;
+  color: #fff;
+  background: linear-gradient(135deg, #ff6b78, #e0283d);
+  cursor: pointer;
+  font-weight: 800;
+}
+.mission-danger-button:disabled, .mission-form-cancel:disabled { opacity: 0.6; cursor: default; }
+.mission-delete-modal { max-width: 460px; }
+.mission-delete-text { margin: 0; line-height: 1.5; color: var(--p4p-text, #f3eaff); }
+.mission-delete-hint { margin: 0; font-size: 0.85rem; color: var(--p4p-muted, #bfaee0); }
+.mission-api-message.mission-api-notice { color: #6ff0a8; }

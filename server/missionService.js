@@ -82,7 +82,7 @@ const isTransactionMission = (mission) => mission.mission_type !== 'Login Streak
 async function awardCompletedMissions(conn, phone, activity, { notify = false, only = null } = {}) {
   const [missions] = await conn.query(
     `SELECT id, title, mission_type, target, reward_points
-     FROM daily_missions WHERE status = 'Active'`,
+     FROM daily_missions WHERE status = 'Active' AND deleted_at IS NULL`,
   );
   const missionsToCheck = missions.filter(
     (mission) => !only || (only === 'transactions') === isTransactionMission(mission),

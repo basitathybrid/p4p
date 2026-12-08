@@ -101,6 +101,10 @@ function SupervisorMissions() {
   const [saving, setSaving] = useState(false)
   const [updatingMissionId, setUpdatingMissionId] = useState(null)
   const [missionError, setMissionError] = useState('')
+  const [missionNotice, setMissionNotice] = useState('')
+  const [deletingMission, setDeletingMission] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
   const [missionForm, setMissionForm] = useState({ title: '', missionType: 'Transaction Count', target: '1', reward: '', status: 'Active' })
 
   useEffect(() => {
@@ -146,7 +150,41 @@ function SupervisorMissions() {
       setUpdatingMissionId(null)
     }
   }
+  const askToDelete = (mission) => {
+    setDeleteError('')
+    setMissionNotice('')
+    setMissionFormOpen(false)
+    setEditingMission(null)
+    setDeletingMission(mission)
+  }
+  const closeDeleteDialog = () => {
+    if (!deleting) setDeletingMission(null)
+  }
+  const deleteMission = async () => {
+    const mission = deletingMission
+    if (!mission) return
+    setDeleteError('')
+    setDeleting(true)
+    try {
+      const token = window.localStorage.getItem('p4p_supervisor_token')
+      const response = await fetch(`${config.REST_API.Supervisor.Missions}/${mission.id}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      const data = await response.json().catch(() => null)
+      // Already gone (for example deleted in another tab): just take it off the list.
+      if (!response.ok && response.status !== 404) throw new Error(data?.message || 'Unable to delete daily mission.')
+      setMissions((current) => current.filter((item) => item.id !== mission.id))
+      setMissionNotice(`"${mission.title}" was deleted.`)
+      setDeletingMission(null)
+    } catch (error) {
+      setDeleteError(error.message)
+    } finally {
+      setDeleting(false)
+    }
+  }
   const openMissionForm = (mission = null) => {
+    setMissionNotice('')
     setEditingMission(mission)
     setMissionFormOpen(true)
     setMissionForm(mission
@@ -230,6 +268,7 @@ function SupervisorMissions() {
         <button type="button" className="mission-primary-button" onClick={() => openMissionForm()}><Icon name="plus" /> Add New Mission</button>
       </section>
       {missionError && <p className="mission-api-message" role="alert">{missionError}</p>}
+      {missionNotice && <p className="mission-api-message mission-api-notice" role="status">{missionNotice}</p>}
       <div className="mission-list-header"><div className="mission-filter"><Icon name="search" /><input aria-label="Search missions" placeholder="Search missions" value={missionSearch} onChange={(event) => setMissionSearch(event.target.value)} /></div></div>
       <section className="panel-card mission-admin-table">
         <div className="mission-admin-table-head"><span>Mission Name</span><span>Requirements</span><span>Reward Points</span><span>Status</span><span>Actions</span></div>
@@ -241,7 +280,10 @@ function SupervisorMissions() {
             <button type="button" className={`mission-status-toggle ${mission.status === 'Active' ? 'active' : ''}`} aria-pressed={mission.status === 'Active'} aria-label={`${mission.status === 'Active' ? 'Deactivate' : 'Activate'} ${mission.title}`} disabled={updatingMissionId === mission.id} onClick={() => toggleStatus(mission)}>
               <span />
             </button>
-            <button type="button" className="mission-row-action" onClick={() => openMissionForm(mission)}>Edit</button>
+            <div className="mission-row-actions">
+              <button type="button" className="mission-row-action" onClick={() => openMissionForm(mission)} aria-label={`Edit ${mission.title}`}>Edit</button>
+              <button type="button" className="mission-row-action mission-row-delete" onClick={() => askToDelete(mission)} aria-label={`Delete ${mission.title}`}>Delete</button>
+            </div>
           </div>
         ))}
         {!loading && !missionError && filteredMissions.length === 0 && (
@@ -271,10 +313,34 @@ function SupervisorMissions() {
               <div className="mission-form-status-row"><span>Status</span><button type="button" className={`mission-status-toggle ${missionForm.status === 'Active' ? 'active' : ''}`} aria-pressed={missionForm.status === 'Active'} onClick={() => setMissionForm((current) => ({ ...current, status: current.status === 'Active' ? 'Inactive' : 'Active' }))}><span /></button><strong>{missionForm.status}</strong>
               </div>
               <div className="mission-form-actions">
+                {editingMission && (
+                  <button type="button" className="mission-form-delete" onClick={() => askToDelete(editingMission)}>Delete</button>
+                )}
                 <button type="button" className="mission-form-cancel" onClick={closeMissionForm}>Cancel</button>
                 <button type="submit" className="mission-primary-button" disabled={saving}>{saving ? 'Saving...' : editingMission ? 'Save Changes' : 'Add Mission'}</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {deletingMission && (
+        <div className="modal-overlay" onClick={closeDeleteDialog}>
+          <div className="modal-card mission-form-modal mission-delete-modal" role="alertdialog" aria-modal="true" aria-labelledby="mission-delete-title" aria-describedby="mission-delete-text" onClick={(event) => event.stopPropagation()}>
+            <div className="modal-header">
+              <h3 id="mission-delete-title">Delete mission?</h3>
+              <button type="button" className="modal-close" aria-label="Close" onClick={closeDeleteDialog} disabled={deleting}><Icon name="x" /></button>
+            </div>
+            <div className="mission-form">
+              <p id="mission-delete-text" className="mission-delete-text">
+                <strong>{deletingMission.title}</strong> ({deletingMission.target} {deletingMission.missionType === 'Login Streak' ? 'days' : 'transactions'}, {deletingMission.reward}) will be removed. Players will stop seeing it and can't earn it any more. Points players already earned from it are kept.
+              </p>
+              <p className="mission-delete-hint">To pause a mission for a while instead, turn it off with its status switch.</p>
+              {deleteError && <p className="mission-api-message" role="alert">{deleteError}</p>}
+              <div className="mission-form-actions">
+                <button type="button" className="mission-form-cancel" onClick={closeDeleteDialog} disabled={deleting}>Cancel</button>
+                <button type="button" className="mission-danger-button" onClick={deleteMission} disabled={deleting}>{deleting ? 'Deleting...' : 'Delete mission'}</button>
+              </div>
+            </div>
           </div>
         </div>
       )}

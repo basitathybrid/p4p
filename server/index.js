@@ -607,7 +607,7 @@ app.get('/api/supervisor/missions', requireSupervisorAuth, async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT id, title, description, mission_type, target, reward_points, status, icon, tone
-       FROM daily_missions ORDER BY created_at ASC, id ASC`,
+       FROM daily_missions WHERE deleted_at IS NULL ORDER BY created_at ASC, id ASC`,
     );
     return res.status(200).json({ success: true, missions: rows.map(formatDailyMission) });
   } catch (error) {
@@ -660,7 +660,7 @@ app.put('/api/supervisor/missions/:id', requireSupervisorAuth, async (req, res) 
     const { title, description, missionType, target, rewardPoints, status } = validation.value;
     const mission = await changeMission(req.user, async (conn) => {
       const [existing] = await conn.query(
-        'SELECT id, title, description, mission_type, target, reward_points, status, icon, tone FROM daily_missions WHERE id = ? FOR UPDATE',
+        'SELECT id, title, description, mission_type, target, reward_points, status, icon, tone FROM daily_missions WHERE id = ? AND deleted_at IS NULL FOR UPDATE',
         [id],
       );
       if (!existing[0]) return null;
@@ -711,7 +711,7 @@ app.patch('/api/supervisor/missions/:id/status', requireSupervisorAuth, async (r
   try {
     const mission = await changeMission(req.user, async (conn) => {
       const [existing] = await conn.query(
-        'SELECT id, status FROM daily_missions WHERE id = ? FOR UPDATE', [id],
+        'SELECT id, status FROM daily_missions WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [id],
       );
       if (!existing[0]) return null;
       await conn.query('UPDATE daily_missions SET status = ? WHERE id = ?', [status, id]);
@@ -729,6 +729,61 @@ app.patch('/api/supervisor/missions/:id/status', requireSupervisorAuth, async (r
   } catch (error) {
     console.error('update daily mission status failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to update daily mission status.' });
+  }
+});
+
+// Deletes a daily mission. A mission no one has earned points from is removed for good;
+// one that has paid points is hidden instead (from supervisors, players and the daily
+// credit), so players' point history still shows where those points came from.
+app.delete('/api/supervisor/missions/:id', requireSupervisorAuth, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) {
+    return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Select a valid mission.' });
+  }
+
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [existing] = await conn.query(
+      `SELECT id, title, description, mission_type, target, reward_points, status, icon, tone
+       FROM daily_missions WHERE id = ? AND deleted_at IS NULL FOR UPDATE`,
+      [id],
+    );
+    if (!existing[0]) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Daily mission not found.' });
+    }
+    const mission = formatDailyMission(existing[0]);
+    const [[{ awards }]] = await conn.query(
+      'SELECT COUNT(*) AS awards FROM customer_points_ledger WHERE mission_id = ?',
+      [id],
+    );
+    const awardCount = Number(awards) || 0;
+    if (awardCount === 0) {
+      await conn.query('DELETE FROM daily_missions WHERE id = ?', [id]);
+    } else {
+      await conn.query(
+        "UPDATE daily_missions SET deleted_at = NOW(), deleted_by = ?, status = 'Inactive' WHERE id = ?",
+        [Number.isSafeInteger(Number(req.user.id)) ? Number(req.user.id) : null, id],
+      );
+    }
+    await writeAuditLog(req.user, 'daily_mission_deleted', 'daily_mission', id, {
+      title: existing[0].title,
+      missionType: existing[0].mission_type,
+      target: Number(existing[0].target),
+      rewardPoints: Number(existing[0].reward_points),
+      timesAwarded: awardCount,
+      kept: awardCount > 0 ? 'hidden, kept for players\' point history' : 'removed',
+    }, conn);
+    await notifyMissionChange(conn, req.user, mission, 'deleted');
+    await conn.commit();
+    return res.status(200).json({ success: true, missionId: id, removed: awardCount === 0 });
+  } catch (error) {
+    await conn.rollback();
+    console.error('delete daily mission failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to delete daily mission.' });
+  } finally {
+    conn.release();
   }
 });
 
@@ -1013,7 +1068,7 @@ app.get('/api/customer/missions', requireCustomerAuth, async (req, res) => {
     const activity = await refreshCustomerMissionAwards(req.customerPhone);
     const [rows] = await db.query(
       `SELECT id, title, description, mission_type, target, reward_points, status, icon, tone
-       FROM daily_missions WHERE status = 'Active' ORDER BY created_at ASC, id ASC`,
+       FROM daily_missions WHERE status = 'Active' AND deleted_at IS NULL ORDER BY created_at ASC, id ASC`,
     );
     const [[completionRows], points] = await Promise.all([
       db.query(

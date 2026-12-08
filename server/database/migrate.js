@@ -519,6 +519,20 @@ const MIGRATIONS = [
       }
     },
   },
+  {
+    // A supervisor can delete a daily mission. One that never paid points is removed; one
+    // that did stays in the table, marked deleted, so players' point history keeps its name.
+    id: '023_daily_mission_deleted_at',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT column_name AS name FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'daily_missions' AND column_name IN ('deleted_at', 'deleted_by')`
+      );
+      const existing = new Set(columns.map((column) => column.name || column.NAME || column.COLUMN_NAME));
+      if (!existing.has('deleted_at')) await conn.query('ALTER TABLE daily_missions ADD COLUMN deleted_at DATETIME NULL');
+      if (!existing.has('deleted_by')) await conn.query('ALTER TABLE daily_missions ADD COLUMN deleted_by BIGINT UNSIGNED NULL');
+    },
+  },
 ];
 
 async function migrateDatabase() {
