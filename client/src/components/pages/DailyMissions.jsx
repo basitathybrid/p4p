@@ -101,7 +101,7 @@ function SupervisorMissions() {
   const [saving, setSaving] = useState(false)
   const [updatingMissionId, setUpdatingMissionId] = useState(null)
   const [missionError, setMissionError] = useState('')
-  const [missionForm, setMissionForm] = useState({ title: '', missionType: 'Transaction Count', target: 1, reward: '', status: 'Active' })
+  const [missionForm, setMissionForm] = useState({ title: '', missionType: 'Transaction Count', target: '1', reward: '', status: 'Active' })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -150,8 +150,8 @@ function SupervisorMissions() {
     setEditingMission(mission)
     setMissionFormOpen(true)
     setMissionForm(mission
-      ? { title: mission.title, missionType: mission.missionType || 'Transaction Count', target: mission.target, reward: mission.reward.replace(' points', ''), status: mission.status }
-      : { title: '', missionType: 'Transaction Count', target: 1, reward: '', status: 'Active' })
+      ? { title: mission.title, missionType: mission.missionType || 'Transaction Count', target: String(mission.target), reward: mission.reward.replace(' points', ''), status: mission.status }
+      : { title: '', missionType: 'Transaction Count', target: '1', reward: '', status: 'Active' })
   }
   const closeMissionForm = () => {
     setEditingMission(null)
@@ -159,11 +159,22 @@ function SupervisorMissions() {
   }
   const handleMissionFormChange = (event) => {
     const { name, value } = event.target
-    setMissionForm((current) => ({ ...current, [name]: name === 'target' ? Number(value) : value }))
+    // Number boxes keep what is typed as text: an emptied box stays empty instead of
+    // snapping back to 0 (which turned "7" into "07"), and only whole numbers go in.
+    const cleaned = name === 'target' || name === 'reward' ? value.replace(/\D/g, '').replace(/^0+(?=\d)/, '') : value
+    setMissionForm((current) => ({ ...current, [name]: cleaned }))
   }
   const saveMission = async (event) => {
     event.preventDefault()
     setMissionError('')
+    if (!(Number(missionForm.target) >= 1)) {
+      setMissionError(`Enter how many ${missionForm.missionType === 'Login Streak' ? 'days' : 'transactions'} are needed (1 or more).`)
+      return
+    }
+    if (String(missionForm.reward).trim() === '') {
+      setMissionError('Enter the reward points.')
+      return
+    }
     setSaving(true)
     const payload = {
       title: missionForm.title.trim(),
@@ -251,8 +262,8 @@ function SupervisorMissions() {
               <label>Mission Name<input name="title" value={missionForm.title} onChange={handleMissionFormChange} placeholder="e.g. Play 3 Games" required /></label>
               <label>Mission Type<select name="missionType" value={missionForm.missionType} onChange={handleMissionFormChange} disabled={Boolean(editingMission)}><option>Transaction Count</option><option>Login Streak</option></select></label>
               <div className="mission-form-row">
-                <label>Requirement<span className="mission-number-with-unit"><input name="target" type="number" min="1" value={missionForm.target} onChange={handleMissionFormChange} disabled={Boolean(editingMission)} required /><span>{missionForm.missionType === 'Login Streak' ? 'days' : 'transactions'}</span></span></label>
-                <label>Reward points<input name="reward" type="number" min="0" value={missionForm.reward} onChange={handleMissionFormChange} placeholder="250" required /></label>
+                <label>Requirement<span className="mission-number-with-unit"><input name="target" type="text" inputMode="numeric" autoComplete="off" value={missionForm.target} onChange={handleMissionFormChange} disabled={Boolean(editingMission)} required /><span>{missionForm.missionType === 'Login Streak' ? 'days' : 'transactions'}</span></span></label>
+                <label>Reward points<input name="reward" type="text" inputMode="numeric" autoComplete="off" value={missionForm.reward} onChange={handleMissionFormChange} placeholder="250" required /></label>
               </div>
               {editingMission && (
                 <p className="mission-form-locked-note"><Icon name="lock" /> Type and requirement can't be changed after a mission is created, so customers' rewards always match. To change them, add a new mission and turn this one off.</p>

@@ -322,16 +322,15 @@ export function AppLayout({ route, children }) {
     return () => window.removeEventListener(POINTS_CHANGED_EVENT, refreshPoints)
   }, [route])
 
+  // Signs out of this dashboard only; other dashboards open in other tabs stay signed in.
   const handleLogout = () => {
+    const keys = {
+      supervisor: ['p4p_supervisor_token', 'p4p_supervisor_name', 'p4p_supervisor_email'],
+      basic: ['p4p_basic_token', 'p4p_basic_username', 'p4p_basic_email'],
+      customer: ['p4p_customer_token', 'p4p_customer_phone'],
+    }[route === 'supervisor' || route === 'basic' ? route : 'customer']
+    keys.forEach((key) => localStorage.removeItem(key))
     localStorage.removeItem('p4p_user_role')
-    localStorage.removeItem('p4p_supervisor_token')
-    localStorage.removeItem('p4p_supervisor_name')
-    localStorage.removeItem('p4p_supervisor_email')
-    localStorage.removeItem('p4p_customer_token')
-    localStorage.removeItem('p4p_customer_phone')
-    localStorage.removeItem('p4p_basic_token')
-    localStorage.removeItem('p4p_basic_username')
-    localStorage.removeItem('p4p_basic_email')
     navigate(route === 'supervisor' ? '/supervisorlogin' : route === 'basic' ? '/basicuserlogin' : '/login')
   }
 
@@ -589,8 +588,10 @@ export function AppLayout({ route, children }) {
               </div>
             )}
             <span className="notification-wrap" ref={notificationRef}>
-              <button type="button" className="header-icon" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={handleNotificationToggle}><Icon name="bell" /></button>
-              {unreadNotificationCount > 0 && <span className="notification-badge">{unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</span>}
+              <span className="notification-bell">
+                <button type="button" className="header-icon" aria-label={unreadNotificationCount > 0 ? `Notifications, ${unreadNotificationCount} unread` : 'Notifications'} aria-expanded={notificationsOpen} onClick={handleNotificationToggle}><Icon name="bell" /></button>
+                {unreadNotificationCount > 0 && <span className="notification-badge" aria-hidden="true">{unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</span>}
+              </span>
               {notificationsOpen && (
                 <div className="notifications-dropdown" role="dialog" aria-label="Notifications">
                   <div className="notifications-header">

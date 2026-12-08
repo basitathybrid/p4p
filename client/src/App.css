@@ -762,7 +762,19 @@ button {
   justify-content: center;
 }
 
+/* The bell and its count move together, even when the panel hangs from the whole bar. */
+.notification-bell {
+  position: relative;
+  display: inline-flex;
+}
+
+.notification-wrap .header-icon {
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
 .notification-badge {
+  pointer-events: none; /* a tap on the count opens the bell too */
   position: absolute;
   top: -6px;
   right: -6px;
@@ -10015,6 +10027,10 @@ button {
     width: min(400px, calc(100% - 24px));
   }
   .customer-shell .notifications-list { max-height: min(360px, calc(100dvh - 260px)); }
+  /* A full-size bell on phones, as big as a fingertip and the points card beside it. */
+  .customer-shell .notification-wrap .header-icon { width: 46px; height: 46px; }
+  .customer-shell .notification-wrap .header-icon svg { width: 22px; height: 22px; }
+  .customer-shell .notification-badge { top: -4px; right: -4px; }
 }
 
 /* Supervisor Daily Missions on phones and small tablets: each mission becomes a card

@@ -28,19 +28,21 @@ import Home from './pages/Home'
 import { endAnonymousSupportSession } from './anonymousSupportSession'
 import { HOME_PATH, isHomePath } from './routes'
 
+// Each dashboard (customer, supervisor, basic user) keeps its own token, so a person can
+// stay signed in to several of them in different tabs at once. Only that dashboard's own
+// token is checked here: signing in to another dashboard no longer signs this one out.
 function ProtectedRoute({ children, allowedRole }) {
-  const role = localStorage.getItem('p4p_user_role')
   const tokenKey = allowedRole === 'supervisor'
     ? 'p4p_supervisor_token'
     : allowedRole === 'basic'
       ? 'p4p_basic_token'
       : 'p4p_customer_token'
   const token = localStorage.getItem(tokenKey)
-  const [authStatus, setAuthStatus] = useState(token && role === allowedRole ? 'checking' : 'invalid')
+  const [authStatus, setAuthStatus] = useState(token ? 'checking' : 'invalid')
   const loginPath = allowedRole === 'supervisor' ? '/supervisorlogin' : allowedRole === 'basic' ? '/basicuserlogin' : '/login'
 
   useEffect(() => {
-    if (!token || role !== allowedRole) {
+    if (!token) {
       setAuthStatus('invalid')
       return undefined
     }
@@ -65,7 +67,7 @@ function ProtectedRoute({ children, allowedRole }) {
       })
 
     return () => controller.abort()
-  }, [allowedRole, role, token, tokenKey])
+  }, [allowedRole, token, tokenKey])
 
   if (authStatus === 'invalid') return <Navigate to={loginPath} replace />
   if (authStatus !== 'valid') return <div role="status">Checking your session...</div>
