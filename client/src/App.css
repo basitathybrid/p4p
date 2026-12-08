@@ -10040,10 +10040,10 @@ button {
   .supervisor-missions-page .mission-admin-table-head { display: none; }
   .supervisor-missions-page .mission-admin-row {
     min-width: 0;
-    grid-template-columns: auto auto 1fr auto;
+    grid-template-columns: minmax(0, 1fr) auto;
     grid-template-areas:
-      "name name name edit"
-      "req reward . toggle";
+      "name edit"
+      "meta toggle";
     gap: 10px 12px;
     padding: 14px 16px;
     min-height: 0;
@@ -10051,23 +10051,31 @@ button {
   .supervisor-missions-page .mission-admin-table-head + .mission-admin-row { border-top: 0; }
   .supervisor-missions-page .mission-admin-row > :only-child { grid-column: 1 / -1; grid-row: 1; }
   .supervisor-missions-page .mission-admin-row > .mission-admin-name { grid-area: name; min-width: 0; }
-  .supervisor-missions-page .mission-admin-row > span:not(:only-child) {
-    grid-area: req;
+  .supervisor-missions-page .mission-admin-meta {
+    grid-area: meta;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .supervisor-missions-page .mission-admin-meta > span {
     padding: 4px 10px;
     border-radius: 999px;
     background: rgba(123, 32, 255, 0.16);
     color: var(--p4p-text);
     white-space: nowrap;
   }
-  .supervisor-missions-page .mission-admin-row > strong {
-    grid-area: reward;
+  .supervisor-missions-page .mission-admin-meta > strong {
     padding: 4px 10px;
     border-radius: 999px;
     background: rgba(255, 213, 107, 0.1);
     white-space: nowrap;
   }
   .supervisor-missions-page .mission-admin-row > .mission-status-toggle { grid-area: toggle; justify-self: end; }
-  .supervisor-missions-page .mission-admin-row > .mission-row-actions { grid-area: edit; justify-self: end; }
+  .supervisor-missions-page .mission-admin-row > .mission-row-actions { grid-area: edit; justify-self: end; align-self: center; flex-wrap: nowrap; }
+  .supervisor-missions-page .mission-admin-row > .mission-admin-name { align-self: center; }
+  .supervisor-missions-page .mission-admin-row > .mission-status-toggle { align-self: center; }
   .supervisor-missions-page .mission-row-actions .mission-row-action {
     padding: 6px 12px;
     border: 1px solid rgba(153, 50, 255, 0.45);
@@ -10235,8 +10243,12 @@ button {
   }
 }
 
-/* Daily Missions: Edit and Delete side by side, and the delete confirmation. */
-.mission-row-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* Daily Missions: Edit and Delete side by side, and the delete confirmation. On wide
+   screens the requirement and reward wrapper steps aside so they stay table columns. */
+.mission-admin-meta { display: contents; }
+@media (max-width: 850px) { .supervisor-missions-page .mission-admin-meta { display: flex; } }
+.mission-row-actions { display: flex; align-items: center; gap: 8px; flex-wrap: nowrap; }
+.mission-row-actions .mission-row-action { white-space: nowrap; }
 .mission-row-action.mission-row-delete { color: #ff8c95; }
 .mission-form-delete {
   margin-right: auto;
@@ -10262,3 +10274,7 @@ button {
 .mission-delete-text { margin: 0; line-height: 1.5; color: var(--p4p-text, #f3eaff); }
 .mission-delete-hint { margin: 0; font-size: 0.85rem; color: var(--p4p-muted, #bfaee0); }
 .mission-api-message.mission-api-notice { color: #6ff0a8; }
+@media (max-width: 400px) {
+  .supervisor-missions-page .mission-row-actions { gap: 6px; }
+  .supervisor-missions-page .mission-row-actions .mission-row-action { padding: 6px 9px; font-size: 0.85rem; }
+}

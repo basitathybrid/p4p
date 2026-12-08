@@ -276,7 +276,9 @@ function SupervisorMissions() {
         {!loading && filteredMissions.map((mission) => (
           <div className="mission-admin-row" key={mission.id}>
             <div className="mission-admin-name"><span className="mission-card-icon"><Icon name={missionIcon(mission)} /></span><div><strong>{mission.title}</strong></div></div>
-            <span>{mission.target} {mission.missionType === 'Login Streak' ? 'days' : 'transactions'}</span><strong>{mission.reward}</strong>
+            <div className="mission-admin-meta">
+              <span>{mission.target} {mission.missionType === 'Login Streak' ? (Number(mission.target) === 1 ? 'day' : 'days') : (Number(mission.target) === 1 ? 'transaction' : 'transactions')}</span><strong>{mission.reward}</strong>
+            </div>
             <button type="button" className={`mission-status-toggle ${mission.status === 'Active' ? 'active' : ''}`} aria-pressed={mission.status === 'Active'} aria-label={`${mission.status === 'Active' ? 'Deactivate' : 'Activate'} ${mission.title}`} disabled={updatingMissionId === mission.id} onClick={() => toggleStatus(mission)}>
               <span />
             </button>
