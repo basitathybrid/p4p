@@ -551,3 +551,8 @@
     display: none;
   }
 }
+
+/* Give today: one more look at the amount before the player is notified. */
+.bday-confirm { display: grid; gap: 8px; min-width: 220px; }
+.bday-confirm > span:first-child { font-size: 0.85rem; line-height: 1.4; }
+.bday-confirming td { background: rgba(60, 214, 140, 0.06); }

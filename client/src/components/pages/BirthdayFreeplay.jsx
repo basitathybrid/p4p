@@ -2,7 +2,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { AppLayout } from '../layout/AppLayout'
+import { cleanThresholdInput } from '../../tierThresholds'
 import './BirthdayFreeplay.css'
+
+function formatMoney(amount) {
+  return Number(amount).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
+}
 
 const MAX_ID_BYTES = 10 * 1024 * 1024
 const ID_FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
@@ -225,7 +230,9 @@ function BirthdayFreeplayCard() {
           {state.isBirthdayToday ? (
             <div className="bday-big is-today">
               <span>🎉 Happy birthday!</span>
-              <b>{state.thisYear?.status === 'given' ? 'Your freeplay has been added' : 'Your freeplay is being added today'}</b>
+              <b>{state.thisYear?.status === 'given'
+                ? (state.thisYear.amount != null ? `Your ${formatMoney(state.thisYear.amount)} freeplay has been added` : 'Your freeplay has been added')
+                : 'Your freeplay is being added today'}</b>
               <span>{state.thisYear?.status === 'given' ? 'Enjoy your game!' : 'A supervisor will add it to your game account today.'}</span>
             </div>
           ) : (
@@ -425,11 +432,12 @@ export function SupervisorIdVerificationsPage() {
       ) : items.length > 0 && (
         <div className="table-scroll">
           <table className="data-table">
-            <thead><tr><th>Player</th><th>Date of birth</th><th>ID type</th><th>{tab === 'approved' ? 'Approved' : 'Rejected'}</th>{tab === 'rejected' && <th>Reason</th>}</tr></thead>
+            <thead><tr><th>Player</th><th>Tier</th><th>Date of birth</th><th>ID type</th><th>{tab === 'approved' ? 'Approved' : 'Rejected'}</th>{tab === 'rejected' && <th>Reason</th>}</tr></thead>
             <tbody>
               {items.map((item) => (
                 <tr key={item.id}>
                   <td>{item.name}<br /><small>{item.phone}</small></td>
+                  <td><TierBadge tier={item.tier} /></td>
                   <td>{formatDay(item.dateOfBirth)}</td>
                   <td>{item.idTypeLabel}{item.idState ? ` · ${item.idState}` : ''}</td>
                   <td>{formatDateTime(item.reviewedAt)}<br /><small>by {item.reviewedBy}</small></td>
@@ -448,24 +456,29 @@ export function SupervisorIdVerificationsPage() {
 
 function GiveRow({ grant, onDone }) {
   const [amount, setAmount] = useState('')
+  const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const valid = Number(amount) > 0
 
+  // The player is told the amount as soon as it is marked given, so the supervisor checks
+  // it once more first ("Give Sara $25.00?") to catch a typo like 250 for 25.
   async function give() {
     setBusy(true)
     setError('')
     try {
       await requestJson(config.REST_API.Birthday.Give(grant.id), 'supervisor', { method: 'POST', body: JSON.stringify({ amount: Number(amount) }) })
       notifyAuditLogUpdated()
-      onDone(`Birthday freeplay for ${grant.name} marked as given.`)
+      onDone(`${formatMoney(amount)} birthday freeplay for ${grant.name} marked as given. ${grant.name.split(' ')[0]} has been notified.`)
     } catch (giveError) {
       setError(giveError.message)
+      setConfirming(false)
       setBusy(false)
     }
   }
 
   return (
-    <tr>
+    <tr className={confirming ? 'bday-confirming' : undefined}>
       <td><b>{grant.name}</b><br /><small>{grant.phone}</small></td>
       <td><TierBadge tier={grant.tier} /></td>
       <td>
@@ -476,11 +489,23 @@ function GiveRow({ grant, onDone }) {
       <td>
         <label className="bday-amount">
           <span aria-hidden="true">$</span>
-          <input type="number" min="0.01" step="0.01" inputMode="decimal" placeholder="0.00" value={amount} onChange={(event) => setAmount(event.target.value)} aria-label={`Freeplay amount for ${grant.name}`} />
+          <input type="text" inputMode="decimal" autoComplete="off" placeholder="0.00" value={amount} disabled={confirming} onChange={(event) => setAmount(cleanThresholdInput(event.target.value))} aria-label={`Freeplay amount for ${grant.name}`} />
         </label>
         {error && <small className="bday-error">{error}</small>}
       </td>
-      <td><button type="button" className="bday-btn is-ok" disabled={busy || !(Number(amount) > 0)} onClick={give}>Mark as given</button></td>
+      <td>
+        {confirming ? (
+          <div className="bday-confirm" role="group" aria-label={`Confirm freeplay for ${grant.name}`}>
+            <span>Give <b>{grant.name}</b> ({grant.tier || 'Bronze'}) <b>{formatMoney(amount)}</b>? They'll be notified.</span>
+            <span className="bday-row-actions">
+              <button type="button" className="bday-btn is-ok" disabled={busy} onClick={give}>{busy ? 'Saving...' : 'Yes, give it'}</button>
+              <button type="button" className="bday-btn" disabled={busy} onClick={() => setConfirming(false)}>Back</button>
+            </span>
+          </div>
+        ) : (
+          <button type="button" className="bday-btn is-ok" disabled={!valid} onClick={() => { setError(''); setConfirming(true) }}>Mark as given</button>
+        )}
+      </td>
     </tr>
   )
 }
@@ -507,6 +532,7 @@ function BirthdayRow({ birthday, onDone }) {
   return (
     <tr>
       <td><b>{birthday.name}</b><br /><small>{birthday.phone}</small></td>
+      <td><TierBadge tier={birthday.tier} /></td>
       <td>
         {editing ? (
           <>
@@ -596,13 +622,14 @@ export function SupervisorBirthdayFreeplayPage() {
               )}
               {tab === 'given' && (
                 <>
-                  <thead><tr><th>Player</th><th>Birthday</th><th>Amount</th><th>Given</th></tr></thead>
+                  <thead><tr><th>Player</th><th>Tier when given</th><th>Birthday</th><th>Amount</th><th>Given</th></tr></thead>
                   <tbody>
                     {rows.map((grant) => (
                       <tr key={grant.id}>
                         <td><b>{grant.name}</b><br /><small>{grant.phone}</small></td>
+                        <td>{grant.givenTier ? <TierBadge tier={grant.givenTier} /> : <span title="Given before tiers were saved with freeplay">—</span>}</td>
                         <td>{formatDay(grant.birthdayDate)}</td>
-                        <td>{grant.amount == null ? '—' : grant.amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</td>
+                        <td>{grant.amount == null ? '—' : formatMoney(grant.amount)}</td>
                         <td>{formatDateTime(grant.givenAt)}<br /><small>by {grant.givenBy}</small></td>
                       </tr>
                     ))}
@@ -611,7 +638,7 @@ export function SupervisorBirthdayFreeplayPage() {
               )}
               {tab === 'birthdays' && (
                 <>
-                  <thead><tr><th>Player</th><th>Date of birth</th><th>Next birthday</th><th>Verified by</th><th /></tr></thead>
+                  <thead><tr><th>Player</th><th>Tier</th><th>Date of birth</th><th>Next birthday</th><th>Verified by</th><th /></tr></thead>
                   <tbody>{rows.map((birthday) => <BirthdayRow key={birthday.phone} birthday={birthday} onDone={done} />)}</tbody>
                 </>
               )}

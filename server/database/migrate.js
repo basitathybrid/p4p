@@ -533,6 +533,18 @@ const MIGRATIONS = [
       if (!existing.has('deleted_by')) await conn.query('ALTER TABLE daily_missions ADD COLUMN deleted_by BIGINT UNSIGNED NULL');
     },
   },
+  {
+    // Birthday freeplay keeps the tier the player was on when it was given, so History still
+    // shows it after the player moves up or down a tier.
+    id: '024_birthday_grant_tier',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT COUNT(*) AS count FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'birthday_freeplay_grants' AND column_name = 'tier_at_given'`
+      );
+      if (!columns[0].count) await conn.query('ALTER TABLE birthday_freeplay_grants ADD COLUMN tier_at_given VARCHAR(16) NULL');
+    },
+  },
 ];
 
 async function migrateDatabase() {

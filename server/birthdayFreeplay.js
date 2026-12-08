@@ -202,7 +202,7 @@ async function playerStatus(phone) {
     const dob = dateFromDb(birthday.date_of_birth);
     const today = easternToday();
     const [[grant]] = await db.query(
-      'SELECT status, birthday_date FROM birthday_freeplay_grants WHERE customer_phone = ? AND grant_year = ?',
+      'SELECT status, birthday_date, amount FROM birthday_freeplay_grants WHERE customer_phone = ? AND grant_year = ?',
       [phone, today.year],
     );
     return {
@@ -211,7 +211,9 @@ async function playerStatus(phone) {
       verifiedAt: birthday.verified_at,
       nextBirthday: nextBirthday(dob, today),
       isBirthdayToday: compareDates(birthdayInYear(dob, today.year), today) === 0,
-      thisYear: grant ? { status: grant.status } : null,
+      thisYear: grant
+        ? { status: grant.status, amount: grant.status === 'given' && grant.amount != null ? Number(grant.amount) : null }
+        : null,
     };
   }
 
@@ -486,7 +488,7 @@ router.get('/freeplay', requireSupervisorAuth, async (req, res) => {
     await createTodaysBirthdayRequests();
     const given = req.query.tab === 'given';
     const [rows] = await db.query(
-      `SELECT g.id, g.customer_phone, g.grant_year, g.birthday_date, g.status, g.amount, g.given_at, g.given_by,
+      `SELECT g.id, g.customer_phone, g.grant_year, g.birthday_date, g.status, g.amount, g.given_at, g.given_by, g.tier_at_given,
               a.name, a.player_id, b.date_of_birth, COALESCE(u.tier_override, u.reward_tier, 'Bronze') AS tier
        FROM birthday_freeplay_grants g
        JOIN applications a ON a.phone = g.customer_phone
@@ -516,6 +518,7 @@ router.get('/freeplay', requireSupervisorAuth, async (req, res) => {
           isToday: compareDates(birthday, today) === 0,
           status: row.status,
           amount: row.amount == null ? null : Number(row.amount),
+          givenTier: row.tier_at_given || null,
           givenAt: row.given_at,
           givenBy: row.given_by,
         };
@@ -532,18 +535,57 @@ router.post('/freeplay/:id/give', requireSupervisorAuth, express.json({ limit: '
     const id = positiveId(req.params.id);
     const amount = Number(req.body?.amount);
     if (!id) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Invalid request.' });
-    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000 || Math.round(amount * 100) !== amount * 100) {
+    if (!Number.isFinite(amount) || amount <= 0 || amount > 100000 || Math.abs(Math.round(amount * 100) - amount * 100) > 1e-6) {
       return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Enter the freeplay amount you added (for example 10 or 10.50).' });
     }
-    const [[grant]] = await db.query('SELECT customer_phone, grant_year FROM birthday_freeplay_grants WHERE id = ?', [id]);
-    if (!grant) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Request not found.' });
-    const [result] = await db.query(
-      "UPDATE birthday_freeplay_grants SET status = 'given', amount = ?, given_at = NOW(), given_by = ? WHERE id = ? AND status = 'pending'",
-      [amount, supervisorName(req), id],
-    );
-    if (!result.affectedRows) return res.status(409).json({ success: false, code: 'ALREADY_GIVEN', message: 'This freeplay has already been marked as given.' });
-    await writeAuditLog(req.user, 'birthday_freeplay_given', 'customer', grant.customer_phone, { year: grant.grant_year, amount });
-    return res.json({ success: true });
+    // Marking it given saves the amount and the player's tier at that moment, tells the
+    // player how much was added, and records it in the audit log, all together or not at all.
+    const conn = await db.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [[grant]] = await conn.query(
+        `SELECT g.customer_phone, g.grant_year, g.status, a.name, COALESCE(u.tier_override, u.reward_tier, 'Bronze') AS tier
+         FROM birthday_freeplay_grants g
+         JOIN applications a ON a.phone = g.customer_phone
+         LEFT JOIN customer_usage u ON u.phone = g.customer_phone
+         WHERE g.id = ? FOR UPDATE`,
+        [id],
+      );
+      if (!grant) {
+        await conn.rollback();
+        return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Request not found.' });
+      }
+      if (grant.status !== 'pending') {
+        await conn.rollback();
+        return res.status(409).json({ success: false, code: 'ALREADY_GIVEN', message: 'This freeplay has already been marked as given.' });
+      }
+      await conn.query(
+        "UPDATE birthday_freeplay_grants SET status = 'given', amount = ?, tier_at_given = ?, given_at = NOW(), given_by = ? WHERE id = ?",
+        [amount, grant.tier, supervisorName(req), id],
+      );
+      const money = amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
+      await createNotification({
+        connection: conn,
+        recipientRole: 'customer',
+        recipientId: grant.customer_phone,
+        title: `🎁 ${money} birthday freeplay added`,
+        message: `Your ${money} birthday freeplay has been added to your game account. Enjoy your game!`,
+        type: 'success',
+        eventKey: `birthday-freeplay-given:${grant.customer_phone}:${grant.grant_year}`,
+        actionUrl: '/customer/birthday',
+        metadata: { kind: 'birthday_freeplay_given', year: grant.grant_year, amount },
+      });
+      await writeAuditLog(req.user, 'birthday_freeplay_given', 'customer', grant.customer_phone, {
+        player: grant.name, year: grant.grant_year, tier: grant.tier, amount,
+      }, conn);
+      await conn.commit();
+      return res.json({ success: true, amount, tier: grant.tier });
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
+    }
   } catch (error) {
     console.error('give birthday freeplay failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to update this request.' });
@@ -553,8 +595,10 @@ router.post('/freeplay/:id/give', requireSupervisorAuth, express.json({ limit: '
 router.get('/birthdays', requireSupervisorAuth, async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT b.customer_phone, b.date_of_birth, b.verified_at, b.verified_by, b.updated_at, b.updated_by, a.name, a.player_id
+      `SELECT b.customer_phone, b.date_of_birth, b.verified_at, b.verified_by, b.updated_at, b.updated_by, a.name, a.player_id,
+              COALESCE(u.tier_override, u.reward_tier, 'Bronze') AS tier
        FROM customer_birthdays b JOIN applications a ON a.phone = b.customer_phone
+       LEFT JOIN customer_usage u ON u.phone = b.customer_phone
        ORDER BY MONTH(b.date_of_birth), DAY(b.date_of_birth), a.name`,
     );
     const today = easternToday();
@@ -566,6 +610,7 @@ router.get('/birthdays', requireSupervisorAuth, async (req, res) => {
           phone: row.customer_phone,
           name: row.name,
           playerId: row.player_id == null ? null : String(row.player_id),
+          tier: row.tier,
           dateOfBirth: toIsoDate(dob),
           nextBirthday: nextBirthday(dob, today),
           verifiedAt: row.verified_at,
