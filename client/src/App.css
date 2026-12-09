@@ -10885,3 +10885,65 @@ button {
     justify-self: center;
   }
 }
+
+/* Phones and tablets: the bell and profile sit in the logo row next to ☰, so the strip
+   under the logo is free for the home banners (Damian's layout). */
+@media (max-width: 1024px) {
+  .customer-shell.app-shell { position: relative; }
+  .customer-shell .main-panel > .topbar {
+    position: absolute;
+    top: 0;
+    right: calc(14px + 40px + 10px);
+    z-index: 41;
+    display: flex;
+    align-items: center;
+    width: auto;
+    height: 62px;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    box-shadow: none;
+    /* No blur here: it would trap the header's pop-up lists inside this small box. */
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .customer-shell .main-panel > .topbar .header-menu { display: none; }
+  .customer-shell .main-panel > .topbar .topbar-actions { gap: 8px; width: auto; padding: 0; }
+  .customer-shell .main-panel > .topbar .header-icon { width: 40px; height: 40px; }
+}
+
+@media (min-width: 761px) and (max-width: 1024px) {
+  .customer-shell .main-panel > .topbar { right: calc(22px + 40px + 12px); }
+}
+
+/* Upright phones and tablets: the banner runs edge to edge right under the logo row. */
+@media (max-width: 1024px) and (orientation: portrait) {
+  .cm-banners {
+    justify-self: start;
+    width: 100vw;
+    margin: -16px 0 0 calc(50% - 50vw);
+    border: 0;
+    border-radius: 0;
+  }
+}
+
+/* With the header buttons in the logo row, open their lists across the screen width. */
+@media (max-width: 1024px) {
+  .customer-shell .main-panel > .topbar .notifications-dropdown {
+    position: fixed;
+    top: 66px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: 420px;
+    margin-left: auto;
+  }
+  .customer-shell .main-panel > .topbar .toolbar-dropdown {
+    position: fixed;
+    top: 66px;
+    right: 12px;
+    left: auto;
+  }
+}
