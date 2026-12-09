@@ -957,11 +957,6 @@ html, body, #root {
   background: rgba(255, 204, 51, .1);
 }
 
-.topbar-points-card { display: flex; align-items: center; gap: 9px; min-width: 112px; padding: 6px 12px; border: 1px solid rgba(255, 216, 61, .55); border-radius: 10px; background: rgba(255, 204, 51, .1); }
-.topbar-points-coin { display: grid; width: 27px; height: 27px; place-items: center; border: 2px solid #fff0a1; border-radius: 50%; color: #7d4a00; background: linear-gradient(145deg, #fff49c, #ffc928); box-shadow: 0 0 10px rgba(255, 216, 61, .5); font-size: 16px; font-weight: 900; }
-.topbar-points-card strong, .topbar-points-card small { display: block; }
-.topbar-points-card strong { color: var(--p4p-yellow); font-size: 15px; line-height: 1.1; }
-.topbar-points-card small { margin-top: 2px; color: var(--p4p-muted); font-size: 10px; }
 .streak-flame { color: var(--p4p-yellow); font-size: 28px; }
 .mission-streak-card strong,
 .mission-streak-card small { display: block; }

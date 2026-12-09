@@ -108,7 +108,6 @@ export function AppLayout({ route, children }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [displayUser, setDisplayUser] = useState(() => customerDisplayUser(cachedSession, currentRole.user) || currentRole.user)
-  const [pointsBalance, setPointsBalance] = useState(() => (cachedSession ? Number(cachedSession.pointsBalance) || 0 : null))
   const { profileImage: toolbarProfileImage } = useProfilePicture(route)
   const [toolbarImageFailed, setToolbarImageFailed] = useState(false)
   const [showChangePassword, setShowChangePassword] = useState(false)
@@ -228,7 +227,6 @@ export function AppLayout({ route, children }) {
   useEffect(() => {
     const nextDisplayUser = { ...currentRole.user }
     const remembered = route === 'customer' ? recallCustomerData('session') : null
-    setPointsBalance(remembered ? Number(remembered.pointsBalance) || 0 : null)
 
     if (route === 'supervisor') {
       const name = localStorage.getItem('p4p_supervisor_name')
@@ -293,17 +291,16 @@ export function AppLayout({ route, children }) {
       .then((data) => {
         if (!data) {
           // Keep what is on screen if this refresh failed but an earlier load worked.
-          if (!remembered) { setPointsBalance(null); setDisplayUser(nextDisplayUser) }
+          if (!remembered) setDisplayUser(nextDisplayUser)
           return
         }
         rememberCustomerData('session', data)
-        setPointsBalance(Number(data.pointsBalance) || 0)
         setDisplayUser(customerDisplayUser(data, currentRole.user) || nextDisplayUser)
       })
       .catch(() => { if (!remembered) setDisplayUser(nextDisplayUser) })
   }, [route, currentRole.user])
 
-  // Game credit requests hold and use points, so refresh My points when they change.
+  // Game credit requests hold and use points, so keep the remembered session's points current.
   useEffect(() => {
     if (route !== 'customer') return undefined
     const refreshPoints = () => {
@@ -314,7 +311,6 @@ export function AppLayout({ route, children }) {
         .then((data) => {
           if (!data) return
           rememberCustomerData('session', data)
-          setPointsBalance(Number(data.pointsBalance) || 0)
         })
         .catch(() => {})
     }
@@ -629,12 +625,6 @@ export function AppLayout({ route, children }) {
                 </div>
               )}
             </span>
-            {route === 'customer' && (
-              <div className="topbar-points-card" aria-label="My points">
-                <span className="topbar-points-coin">$</span>
-                <div><strong>{pointsBalance === null ? '—' : pointsBalance.toLocaleString()}</strong><small>My points</small></div>
-              </div>
-            )}
             <div className="toolbar-user-menu" ref={menuRef}>
               <button className="toolbar-user" onClick={() => setMenuOpen((open) => !open)}>
                 <div className="toolbar-avatar">
