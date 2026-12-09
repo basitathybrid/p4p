@@ -10876,3 +10876,12 @@ button {
   color: #f3e3b0;
   font-size: 13.5px;
 }
+
+/* Phone turned sideways: keep the banner to under half the screen height, centred. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .cm-banners {
+    width: 100%;
+    max-width: calc(42vh * 3);
+    justify-self: center;
+  }
+}
