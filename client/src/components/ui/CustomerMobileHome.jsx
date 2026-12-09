@@ -4,6 +4,7 @@ import config from '../../config'
 import { Icon } from './Icon'
 import { useAppLayout } from '../layout/AppLayout'
 import { POPULAR_GAMES } from '../../data/popularGames'
+import { HomeBannerCarousel } from './HomeBannerCarousel'
 import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
 
 // Phone and tablet home screen for customers: a summary card, at most one prompt,
@@ -207,6 +208,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
 
   return (
     <div className="customer-mobile-home">
+      <HomeBannerCarousel />
       <Link to="/customer/tiers" className={`cm-summary${welcome ? ' is-welcome' : ''}`} aria-label="See your tier and rewards">
         <div className="cm-summary-top">
           <span className="cm-summary-photo">

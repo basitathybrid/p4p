@@ -28,6 +28,7 @@ export function Icon({ name, className = '' }) {
     plus: (<svg {...common}><path d="M12 5v14M5 12h14" /></svg>),
     search: (<svg {...common}><circle cx="11" cy="11" r="5.5" /><path d="M16 16l4 4" /></svg>),
     calendar: (<svg {...common}><rect x="3.5" y="5.5" width="17" height="15" rx="2" /><path d="M8 3.5v4M16 3.5v4M3.5 9.5h17" /></svg>),
+    image: (<svg {...common}><rect x="3.5" y="5" width="17" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m20.5 16-4.5-4.5L7 19" /></svg>),
     upload: (<svg {...common}><path d="M12 15V4m0 0 4 4m-4-4-4 4M5 18.5v.5h14v-.5" /></svg>),
     shield: (<svg {...common}><path d="M12 3.5 18 6v5.6c0 4.1-2.1 7.9-6 10.9-3.9-3-6-6.8-6-10.9V6l6-2.5Z" /><path d="M9.5 12.5 11 14l3.5-4" /></svg>),
     money: (<svg {...common}><path d="M12 3.5v17M16 7.5c0-1.5-1.8-2.5-4-2.5s-4 1-4 2.5 1.8 2.5 4 2.5 4 1 4 2.5-1.8 2.5-4 2.5-4-1-4-2.5" /></svg>),

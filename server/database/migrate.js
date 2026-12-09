@@ -566,6 +566,31 @@ const MIGRATIONS = [
       await conn.query('INSERT IGNORE INTO tier_welcome_month (id, enabled) VALUES (1, 0)');
     },
   },
+  {
+    // Sliding banners on the customer home screen. Only a supervisor marked as the master
+    // account (supervisors.is_master) can change them.
+    id: '026_home_banners',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT COUNT(*) AS count FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'supervisors' AND column_name = 'is_master'`,
+      );
+      if (!columns[0].count) await conn.query('ALTER TABLE supervisors ADD COLUMN is_master TINYINT(1) NOT NULL DEFAULT 0');
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS home_banners (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          image_type VARCHAR(32) NOT NULL,
+          image_data MEDIUMBLOB NOT NULL,
+          sort_order INT NOT NULL DEFAULT 0,
+          is_active TINYINT(1) NOT NULL DEFAULT 1,
+          created_by VARCHAR(120) NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          INDEX idx_home_banners_order (is_active, sort_order)
+        )
+      `);
+    },
+  },
 ];
 
 async function migrateDatabase() {

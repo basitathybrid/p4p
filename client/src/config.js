@@ -95,6 +95,14 @@ const config = {
       WelcomeStart: `${ROOT_URL}supervisor/tier-welcome/start`,
       WelcomeStop: `${ROOT_URL}supervisor/tier-welcome/stop`,
     },
+    Banners: {
+      List: `${ROOT_URL}banners`,
+      Image: (id, version) => `${ROOT_URL}banners/${encodeURIComponent(id)}/image?v=${encodeURIComponent(version)}`,
+      Access: `${ROOT_URL}banners/access`,
+      Manage: `${ROOT_URL}banners/manage`,
+      ManageItem: (id) => `${ROOT_URL}banners/manage/${encodeURIComponent(id)}`,
+      Order: `${ROOT_URL}banners/manage/order`,
+    },
   },
 }
 

@@ -5,6 +5,7 @@ import { Icon } from '../ui/Icon'
 import roles from '../../data/roles'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
+import { useIsMasterSupervisor } from '../../bannerAccess'
 import { AccountSettings } from '../pages/AccountSettings'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
@@ -83,6 +84,7 @@ export function AppLayout({ route, children }) {
     Transactions: 'money',
     'Game Credit Points': 'coins',
     'Tier Configuration': 'tier-config',
+    'Home Banners': 'image',
     'Daily Missions': 'spark',
     Reports: 'reports',
     'Audit Logs': 'audit',
@@ -97,6 +99,7 @@ export function AppLayout({ route, children }) {
     'Audit Logs': '/supervisor/audit-logs',
     Transactions: '/supervisor/transactions',
     'Tier Configuration': '/supervisor/tiers',
+    'Home Banners': '/supervisor/banners',
     'Lounge Reports': '/supervisor/lounge-reports',
     'ID Verifications': '/supervisor/id-verifications',
     'Birthday Freeplay': '/supervisor/birthday-freeplay',
@@ -105,6 +108,8 @@ export function AppLayout({ route, children }) {
   const basicPaths = {
     'Game Credit Configuration': '/basic-user/game-credit-configuration',
   }
+  // Home Banners is only for the master supervisor account.
+  const isMasterSupervisor = useIsMasterSupervisor(route === 'supervisor')
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [displayUser, setDisplayUser] = useState(() => customerDisplayUser(cachedSession, currentRole.user) || currentRole.user)
@@ -470,7 +475,7 @@ export function AppLayout({ route, children }) {
         <nav className={`sidebar-nav ${mobileNavOpen ? 'mobile-nav-open' : ''}`}>
           {(route === 'customer'
             ? customerSidebar
-            : currentRole.sidebar.map((item, index) => ({
+            : currentRole.sidebar.filter((item) => item !== 'Home Banners' || (route === 'supervisor' && isMasterSupervisor)).map((item, index) => ({
               label: index === 0 ? 'Home' : route === 'supervisor' && item === 'Transactions' ? 'Recent Transactions' : item,
               icon: index === 0 ? 'home' : supervisorSidebar[item] || 'info',
             to: route === 'supervisor' && supervisorPaths[item]

@@ -23,6 +23,7 @@ import { CustomerSignupPage } from './components/pages/CustomerSignup'
 import { CustomerLoginPage } from './components/pages/CustomerLogin'
 import { SupervisorLoginPage } from './components/pages/SupervisorLogin'
 import { BasicUserLoginPage } from './components/pages/BasicUserLogin'
+import { SupervisorBannersPage } from './components/pages/SupervisorBanners'
 import { SupportChatPage } from './components/pages/SupportChat'
 import Home from './pages/Home'
 import { endAnonymousSupportSession } from './anonymousSupportSession'
@@ -116,6 +117,7 @@ function App() {
       <Route path="/supervisor/audit-logs" element={<ProtectedRoute allowedRole="supervisor"><SupervisorAuditPage /></ProtectedRoute>} />
       <Route path="/supervisor/transactions" element={<ProtectedRoute allowedRole="supervisor"><SupervisorTransactionsPage /></ProtectedRoute>} />
       <Route path="/supervisor/tiers" element={<ProtectedRoute allowedRole="supervisor"><SupervisorTierPage /></ProtectedRoute>} />
+      <Route path="/supervisor/banners" element={<ProtectedRoute allowedRole="supervisor"><SupervisorBannersPage /></ProtectedRoute>} />
       <Route path="/supervisor/lounge-reports" element={<ProtectedRoute allowedRole="supervisor"><SupervisorLoungeReportsPage /></ProtectedRoute>} />
       <Route path="/supervisor/id-verifications" element={<ProtectedRoute allowedRole="supervisor"><SupervisorIdVerificationsPage /></ProtectedRoute>} />
       <Route path="/supervisor/game-credit" element={<ProtectedRoute allowedRole="supervisor"><SupervisorGameCreditPage /></ProtectedRoute>} />

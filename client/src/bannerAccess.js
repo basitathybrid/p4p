@@ -1,0 +1,38 @@
+import { useEffect, useState } from 'react'
+import config from './config'
+
+// Whether the signed-in supervisor is the master account (the only one who can change
+// the home banners). The server checks this on every change; this only decides what to show.
+
+const CACHE_KEY = 'p4p_supervisor_master'
+
+function cached(token) {
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(CACHE_KEY) || 'null')
+    return value && value.token === token ? value.isMaster : null
+  } catch {
+    return null
+  }
+}
+
+export function useIsMasterSupervisor(enabled = true) {
+  const token = typeof window !== 'undefined' ? window.localStorage.getItem('p4p_supervisor_token') : null
+  const [isMaster, setIsMaster] = useState(() => (enabled && token ? cached(token) : false))
+
+  useEffect(() => {
+    if (!enabled || !token) return undefined
+    const controller = new AbortController()
+    fetch(config.REST_API.Banners.Access, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!data) return
+        const value = Boolean(data.isMaster)
+        setIsMaster(value)
+        window.sessionStorage.setItem(CACHE_KEY, JSON.stringify({ token, isMaster: value }))
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [enabled, token])
+
+  return Boolean(isMaster)
+}

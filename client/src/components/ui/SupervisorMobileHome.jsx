@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Icon } from './Icon'
 import { useAppLayout } from '../layout/AppLayout'
+import { useIsMasterSupervisor } from '../../bannerAccess'
 
 // Phone and tablet home screen for supervisors: a stat strip and a grid of feature tiles.
 export const SUPERVISOR_HOME_TILES = [
@@ -10,6 +11,7 @@ export const SUPERVISOR_HOME_TILES = [
   { label: 'Transactions', icon: 'money', to: '/supervisor/transactions', tone: 'green' },
   { label: 'Uploads', icon: 'upload', to: '/supervisor/uploads', tone: 'purple' },
   { label: 'Tier Configuration', icon: 'tier-config', to: '/supervisor/tiers', tone: 'gold' },
+  { label: 'Home Banners', icon: 'image', to: '/supervisor/banners', tone: 'purple', masterOnly: true },
   { label: 'Daily Missions', icon: 'spark', to: '/supervisor/missions', tone: 'gold' },
   { label: 'Game Credit Requests', icon: 'gamepad', to: '/supervisor/game-credit?tab=requests', tone: 'green' },
   { label: 'Game Credit Configuration', icon: 'coins', to: '/supervisor/game-credit?tab=configuration', tone: 'gold' },
@@ -32,6 +34,7 @@ const STAT_ITEMS = [
 
 export function SupervisorMobileHome({ stats }) {
   const { unreadChatCount } = useAppLayout()
+  const isMaster = useIsMasterSupervisor()
 
   return (
     <div className="supervisor-mobile-home">
@@ -47,7 +50,7 @@ export function SupervisorMobileHome({ stats }) {
       </section>
 
       <nav className="supervisor-mobile-tiles" aria-label="Supervisor features">
-        {SUPERVISOR_HOME_TILES.map((tile) => (
+        {SUPERVISOR_HOME_TILES.filter((tile) => !tile.masterOnly || isMaster).map((tile) => (
           <Link
             key={tile.label}
             to={tile.to}
