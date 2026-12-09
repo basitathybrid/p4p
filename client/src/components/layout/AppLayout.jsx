@@ -583,7 +583,10 @@ export function AppLayout({ route, children }) {
               <div className="supervisor-mobile-identity" aria-label={`Signed in as ${displayUser.name}`}>
                 <span className="supervisor-mobile-identity-icon"><Icon name="user" /></span>
                 <span className="supervisor-mobile-identity-copy">
-                  <span className="supervisor-mobile-identity-tag">Executive Oversight</span>
+                  <span className="supervisor-mobile-identity-tags">
+                    <span className="supervisor-mobile-identity-tag">Executive Oversight</span>
+                    {isMasterSupervisor && <span className="master-badge">Master</span>}
+                  </span>
                   <span className="supervisor-mobile-identity-name">{displayUser.name}</span>
                 </span>
               </div>
@@ -638,7 +641,10 @@ export function AppLayout({ route, children }) {
                     : displayUser.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}
                 </div>
                 <div className="toolbar-user-text">
-                  <div className="toolbar-name">{displayUser.name}</div>
+                  <div className="toolbar-name">
+                    {displayUser.name}
+                    {route === 'supervisor' && isMasterSupervisor && <span className="master-badge" title="Master account: can change the home banners">Master</span>}
+                  </div>
                   <div className="toolbar-role">{route === 'supervisor' ? displayUser.email : displayUser.email || displayUser.role}</div>
                 </div>
                 <span className="toolbar-chevron"><Icon name="chevron" /></span>

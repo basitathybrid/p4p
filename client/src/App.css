@@ -10941,3 +10941,33 @@ button {
     left: auto;
   }
 }
+
+/* "Master" badge next to the master supervisor's name. */
+.master-badge {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f5c542, #ffdd7a);
+  color: #2a1600;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  line-height: 1.5;
+  text-transform: uppercase;
+  vertical-align: middle;
+}
+
+.supervisor-mobile-identity-tags {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.supervisor-mobile-identity-tags .master-badge {
+  margin-left: 0;
+  padding: 0 5px;
+  font-size: 7px;
+  line-height: 1.6;
+}
