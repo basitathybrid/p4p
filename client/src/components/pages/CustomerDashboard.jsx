@@ -9,6 +9,7 @@ import { POPULAR_GAMES } from '../../data/popularGames'
 import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { CustomerMobileHome } from '../ui/CustomerMobileHome'
+import { HomeBannerCarousel } from '../ui/HomeBannerCarousel'
 import { Icon, StatusBadge } from '../ui/Icon'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import AnonymousSupportWidget from '../ui/AnonymousSupportWidget'
@@ -535,6 +536,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, section =
     <>
     <div className="customer-dashboard-shell">
       <div className="dashboard-inner">
+        <HomeBannerCarousel />
         <section className="welcome-banner">
           <div className="welcome-brand">
             <div className="welcome-profile-upload">
