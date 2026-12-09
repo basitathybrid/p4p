@@ -3,11 +3,11 @@ import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import { notifyAuditLogUpdated } from '../../auditEvents'
+import { BANNER_TYPES, formatBytes, prepareBannerImage } from '../../bannerImage'
 
 // Master account only: the banners that slide across the top of the customer home screen.
 
-const MAX_BYTES = 5 * 1024 * 1024
-const TYPES = ['image/jpeg', 'image/png', 'image/webp']
+const TYPES = BANNER_TYPES
 
 function headers(extra = {}) {
   const token = localStorage.getItem('p4p_supervisor_token')
@@ -22,6 +22,11 @@ function SupervisorBanners() {
   const fileRef = useRef(null)
   const replaceRef = useRef(null)
   const replaceTarget = useRef(null)
+  // A picture waiting for "Save": { blob, type, url, width, height, originalBytes, shrunk, target }
+  const [pending, setPending] = useState(null)
+  const [preparing, setPreparing] = useState(false)
+
+  useEffect(() => () => { if (pending?.url) URL.revokeObjectURL(pending.url) }, [pending])
 
   const apply = (data) => setState((previous) => ({ ...previous, loading: false, banners: data.banners, maxBanners: data.maxBanners }))
 
@@ -48,6 +53,7 @@ function SupervisorBanners() {
       if (!response.ok) throw new Error(data.message || 'Something went wrong. Please try again.')
       apply(data)
       setConfirmDelete(null)
+      setPending(null)
       setStatus({ type: 'success', message: successMessage })
       notifyAuditLogUpdated()
     } catch (error) {
@@ -57,19 +63,25 @@ function SupervisorBanners() {
     }
   }
 
-  function pickedFile(event) {
+  // Shrink the picture if needed, then show it as players will see it before saving.
+  async function preview(event, target) {
     const file = event.target.files?.[0]
     event.target.value = ''
-    if (!file) return null
-    if (!TYPES.includes(file.type)) { setStatus({ type: 'error', message: 'Choose a JPG, PNG or WebP image.' }); return null }
-    if (file.size > MAX_BYTES) { setStatus({ type: 'error', message: 'The image must be 5 MB or smaller.' }); return null }
-    return file
+    if (!file) return
+    setStatus({ type: '', message: '' })
+    setPreparing(true)
+    try {
+      const prepared = await prepareBannerImage(file)
+      setPending({ ...prepared, url: URL.createObjectURL(prepared.blob), target })
+    } catch (error) {
+      setStatus({ type: 'error', message: error.message })
+    } finally {
+      setPreparing(false)
+    }
   }
 
   function upload(event) {
-    const file = pickedFile(event)
-    if (!file) return
-    send(config.REST_API.Banners.Manage, { method: 'POST', headers: headers({ 'Content-Type': file.type }), body: file }, 'Banner added. Players see it on their home screen now.')
+    preview(event, null)
   }
 
   function chooseReplacement(banner, index) {
@@ -78,10 +90,22 @@ function SupervisorBanners() {
   }
 
   function replace(event) {
-    const file = pickedFile(event)
-    const target = replaceTarget.current
-    if (!file || !target) return
-    send(config.REST_API.Banners.ReplaceImage(target.id), { method: 'PUT', headers: headers({ 'Content-Type': file.type }), body: file }, `Banner ${target.number} updated. Players see the new image now.`)
+    preview(event, replaceTarget.current)
+  }
+
+  function savePending() {
+    if (!pending) return
+    const options = { headers: headers({ 'Content-Type': pending.type }), body: pending.blob }
+    if (pending.target) {
+      send(config.REST_API.Banners.ReplaceImage(pending.target.id), { method: 'PUT', ...options }, `Banner ${pending.target.number} updated. Players see the new image now.`)
+    } else {
+      send(config.REST_API.Banners.Manage, { method: 'POST', ...options }, 'Banner added. Players see it on their home screen now.')
+    }
+  }
+
+  function choosePendingAgain() {
+    if (pending?.target) replaceRef.current?.click()
+    else fileRef.current?.click()
   }
 
   function move(index, step) {
@@ -115,13 +139,33 @@ function SupervisorBanners() {
           <h2 id="banner-admin-title">Home banners</h2>
           <p>They slide across the top of every player&apos;s home screen, one every 5 seconds. {shown} of {banners.length} shown · up to {maxBanners}.</p>
         </div>
-        <button type="button" className="banner-admin-add" disabled={busy || full} onClick={() => fileRef.current?.click()}>
+        <button type="button" className="banner-admin-add" disabled={busy || full || preparing} onClick={() => fileRef.current?.click()}>
           <Icon name="upload" /> {full ? `${maxBanners} banners (the most)` : 'Add banner'}
         </button>
         <input ref={fileRef} type="file" accept={TYPES.join(',')} hidden onChange={upload} />
         <input ref={replaceRef} type="file" accept={TYPES.join(',')} hidden onChange={replace} />
       </div>
-      <p className="banner-admin-tip">Best size: 1200 × 400 pixels (3 to 1). JPG, PNG or WebP, up to 5 MB.</p>
+      <p className="banner-admin-tip">Best shape: 3 times wider than tall, e.g. 1200 × 400. JPG, PNG or WebP. Big pictures are shrunk for you.</p>
+      {preparing && <p className="banner-admin-tip" role="status">Getting the picture ready...</p>}
+
+      {pending && (
+        <div className="banner-preview" role="region" aria-labelledby="banner-preview-title">
+          <h3 id="banner-preview-title">{pending.target ? `New image for banner ${pending.target.number}` : 'New banner'}: what players will see</h3>
+          <div className="banner-preview-frame"><img src={pending.url} alt="Preview of the banner as players will see it" /></div>
+          <p className="banner-preview-info">
+            {pending.width} × {pending.height} pixels · {formatBytes(pending.blob.size)}
+            {pending.shrunk && ` (shrunk from ${formatBytes(pending.originalBytes)})`}
+          </p>
+          {Math.abs(pending.width / pending.height - 3) > 0.35 && (
+            <p className="banner-preview-warn">This picture isn&apos;t 3 times wider than tall, so its {pending.width / pending.height < 3 ? 'top and bottom' : 'sides'} are trimmed, as shown above. Check that nothing important is cut off.</p>
+          )}
+          <div className="banner-preview-actions">
+            <button type="button" className="banner-admin-add" disabled={busy} onClick={savePending}>{busy ? 'Saving...' : 'Save banner'}</button>
+            <button type="button" className="banner-preview-secondary" disabled={busy} onClick={choosePendingAgain}>Choose another picture</button>
+            <button type="button" className="banner-preview-secondary" disabled={busy} onClick={() => setPending(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
       {full && <p className="banner-admin-full">You have {maxBanners} banners, the most. Use <b>Upload new image</b> on a banner to change it.</p>}
 
       {status.message && <div className={`status-banner ${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.message}</div>}
