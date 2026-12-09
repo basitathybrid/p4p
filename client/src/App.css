@@ -10877,15 +10877,6 @@ button {
   font-size: 13.5px;
 }
 
-/* Phone turned sideways: keep the banner to under half the screen height, centred. */
-@media (orientation: landscape) and (max-height: 540px) {
-  .cm-banners {
-    width: 100%;
-    max-width: calc(42vh * 3);
-    justify-self: center;
-  }
-}
-
 /* Phones and tablets: the bell and profile sit in the logo row next to ☰, so the strip
    under the logo is free for the home banners (Damian's layout). */
 @media (max-width: 1024px) {
@@ -10918,8 +10909,8 @@ button {
   .customer-shell .main-panel > .topbar { right: calc(22px + 40px + 12px); }
 }
 
-/* Upright phones and tablets: the banner runs edge to edge right under the logo row. */
-@media (max-width: 1024px) and (orientation: portrait) {
+/* Phones and tablets, upright or sideways: the banner runs edge to edge right under the logo row. */
+@media (max-width: 1024px) {
   .cm-banners {
     justify-self: start;
     width: 100vw;
