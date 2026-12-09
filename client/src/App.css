@@ -10628,19 +10628,21 @@ button {
 
 /* Diamond Welcome Month on customer screens. */
 .cm-summary.is-welcome {
-  border-color: rgba(127, 214, 255, 0.7);
-  background: linear-gradient(150deg, rgba(35, 70, 107, 0.95), rgba(46, 26, 82, 0.95) 60%);
+  border-color: rgba(214, 140, 255, 0.65);
+  box-shadow: 0 0 22px rgba(176, 92, 255, 0.35);
 }
 
 .cm-member.is-welcome {
-  border-color: #7fd6ff;
-  background: #7fd6ff;
-  color: #0e2a3d;
+  border-color: rgba(255, 207, 85, 0.75);
+  background: linear-gradient(90deg, #7b2fd6, #b45cff);
+  color: #fff;
 }
 
-.cm-welcome .cm-tier-row b { color: #7fd6ff; }
-.cm-welcome .cm-tier-track span { background: #7fd6ff; }
-.cm-welcome-earned { color: #c9e9fa; }
+.cm-member.is-welcome svg { color: #ffcf55; }
+
+.cm-welcome .cm-tier-row b { color: #ffcf55; }
+.cm-welcome .cm-tier-track span { background: linear-gradient(90deg, #a64dff, #ffcf55); }
+.cm-welcome-earned { color: #d9c6f0; }
 .cm-welcome-earned b { color: #fff; }
 
 .tier-welcome {
@@ -10655,8 +10657,9 @@ button {
   justify-self: center;
   padding: 4px 12px;
   border-radius: 999px;
-  background: rgba(127, 214, 255, 0.18);
-  color: #bfe9ff;
+  border: 1px solid rgba(255, 207, 85, 0.6);
+  background: linear-gradient(90deg, rgba(123, 47, 214, 0.55), rgba(180, 92, 255, 0.55));
+  color: #fff;
   font-size: 12px;
   font-weight: 700;
 }
@@ -10664,11 +10667,11 @@ button {
 .tier-welcome-row {
   display: flex;
   justify-content: space-between;
-  color: #c9e9fa;
+  color: #d9c6f0;
   font-size: 12px;
 }
 
-.tier-welcome-row b { color: #7fd6ff; }
+.tier-welcome-row b { color: #ffcf55; }
 
 .tier-welcome-track {
   height: 7px;
@@ -10681,7 +10684,7 @@ button {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: #7fd6ff;
+  background: linear-gradient(90deg, #a64dff, #ffcf55);
 }
 
 .tier-card p.tier-welcome-earned {
