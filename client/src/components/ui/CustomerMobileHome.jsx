@@ -4,6 +4,7 @@ import config from '../../config'
 import { Icon } from './Icon'
 import { useAppLayout } from '../layout/AppLayout'
 import { POPULAR_GAMES } from '../../data/popularGames'
+import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
 
 // Phone and tablet home screen for customers: a summary card, at most one prompt,
 // and a tile for every customer feature so nothing is hidden behind a menu.
@@ -169,6 +170,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   const firstName = name.split(' ')[0]
   const initials = name.split(' ').map((part) => part[0]).slice(0, 2).join('') || '?'
   const tier = usage?.reward_tier || 'Bronze'
+  const welcome = welcomeFor(usage)
   const lifetimeVolume = Number(usage?.lifetime_transaction_volume || 0)
   const thresholds = usage?.tier_thresholds || []
   const nextTier = thresholds.find((threshold) => Number(threshold.minimum) > lifetimeVolume)
@@ -205,14 +207,14 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
 
   return (
     <div className="customer-mobile-home">
-      <Link to="/customer/tiers" className="cm-summary" aria-label="See your tier and rewards">
+      <Link to="/customer/tiers" className={`cm-summary${welcome ? ' is-welcome' : ''}`} aria-label="See your tier and rewards">
         <div className="cm-summary-top">
           <span className="cm-summary-photo">
             {profileImage ? <img src={profileImage} alt="" /> : initials}
           </span>
           <span className="cm-summary-name">
             <strong>{firstName ? `Hi, ${firstName}! 👋` : 'Welcome back! 👋'}</strong>
-            <span className="cm-member"><Icon name="star" /> {tier} Member</span>
+            <span className={`cm-member${welcome ? ' is-welcome' : ''}`}><Icon name="star" /> {welcome ? 'Diamond Member · Welcome Month' : `${tier} Member`}</span>
           </span>
           <Icon name="chevron" className="cm-summary-chevron" />
         </div>
@@ -230,7 +232,20 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
             <span><small>Volume</small><b>{formatMoney(lifetimeVolume)}</b></span>
           </span>
         </div>
-        {!usage?.tier_override && (
+        {welcome && (
+          <span className="cm-tier cm-welcome">
+            <span className="cm-tier-row">
+              <span>Welcome Month ends {shortDate(welcome.endsOn)}</span>
+              <b>{daysLeftLabel(welcome)}</b>
+            </span>
+            <span className="cm-tier-track"><span style={{ width: `${Math.max(3, elapsedPercent(welcome))}%` }} /></span>
+            <span className="cm-welcome-earned">
+              Your earned tier: <b>{welcome.earnedTier}</b>
+              {nextTier ? ` · ${formatMoney(Math.max(0, Number(nextTier.minimum) - lifetimeVolume))} to ${nextTier.name}` : ' · top tier'}
+            </span>
+          </span>
+        )}
+        {!usage?.tier_override && !welcome && (
           <span className="cm-tier">
             <span className="cm-tier-row">
               <span>{nextTier ? `${tier} → ${nextTier.name}` : `${tier} · top tier`}</span>

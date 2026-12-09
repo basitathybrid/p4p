@@ -3,6 +3,7 @@ import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon, TierBadge } from '../ui/Icon'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
+import { SupervisorWelcomeMonth } from '../ui/SupervisorWelcomeMonth'
 import { tierMap } from '../../data/roles'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
@@ -408,6 +409,7 @@ export function SupervisorTierPage() {
   return (
     <AppLayout route="supervisor">
       <div className="page-header compact"><h1>Tier Configuration</h1></div>
+      <SupervisorWelcomeMonth />
       <SupervisorTierManagement />
     </AppLayout>
   )

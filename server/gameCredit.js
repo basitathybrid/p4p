@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('./db');
+const { shownTierSql } = require('./tierWelcome');
 const { requireAuth, requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
@@ -250,7 +251,7 @@ router.get('/requests', requireSupervisorAuth, async (req, res) => {
       all: '1 = 1',
     }[filter];
     const [rows] = await db.query(
-      `SELECT r.*, a.name AS player_name, COALESCE(u.tier_override, u.reward_tier) AS tier
+      `SELECT r.*, a.name AS player_name, ${shownTierSql('u')} AS tier
        FROM game_credit_requests r
        JOIN applications a ON a.phone = r.customer_phone
        LEFT JOIN customer_usage u ON u.phone = r.customer_phone
@@ -321,7 +322,7 @@ async function finishRequest(req, res, { status, reason = null }) {
     await conn.commit();
 
     const [[updated]] = await db.query(
-      `SELECT r.*, a.name AS player_name, COALESCE(u.tier_override, u.reward_tier) AS tier
+      `SELECT r.*, a.name AS player_name, ${shownTierSql('u')} AS tier
        FROM game_credit_requests r
        JOIN applications a ON a.phone = r.customer_phone
        LEFT JOIN customer_usage u ON u.phone = r.customer_phone

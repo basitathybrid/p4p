@@ -1,0 +1,29 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { shownTierSql, earnedTierSql, easternMidnightUtc, oneMonthAfter, validateEndDate } = require('./tierWelcome');
+const { easternDateString, addDays } = require('./easternTime');
+
+test('a hand-set tier wins, then the welcome month, then the earned tier', () => {
+  const sql = shownTierSql('u');
+  assert.ok(sql.indexOf('u.tier_override') < sql.indexOf("'Diamond'"));
+  assert.ok(sql.indexOf("'Diamond'") < sql.indexOf('u.reward_tier'));
+  assert.equal(earnedTierSql(''), "COALESCE(tier_override, reward_tier, 'Bronze')");
+});
+
+test('the month ends at midnight Eastern, winter and summer', () => {
+  assert.equal(easternMidnightUtc('2027-01-10').toISOString(), '2027-01-10T05:00:00.000Z');
+  assert.equal(easternMidnightUtc('2027-07-10').toISOString(), '2027-07-10T04:00:00.000Z');
+});
+
+test('one month later stays inside the month', () => {
+  assert.equal(oneMonthAfter('2026-12-09'), '2027-01-09');
+  assert.equal(oneMonthAfter('2027-01-31'), '2027-02-28');
+});
+
+test('end date must be a real date after today and at most 92 days away', () => {
+  const today = easternDateString();
+  assert.match(validateEndDate(today), /after today/);
+  assert.match(validateEndDate('2027-02-30'), /valid end date/);
+  assert.equal(validateEndDate(addDays(today, 30)), null);
+  assert.match(validateEndDate(addDays(today, 93)), /at most 92 days/);
+});

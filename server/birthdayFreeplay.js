@@ -1,5 +1,6 @@
 const express = require('express');
 const db = require('./db');
+const { shownTierSql } = require('./tierWelcome');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
@@ -323,7 +324,7 @@ router.get('/verifications', requireSupervisorAuth, async (req, res) => {
     const [rows] = await db.query(
       `SELECT v.id, v.customer_phone, v.date_of_birth, v.id_type, v.id_state, v.image_type, v.status, v.reject_reason,
               v.submitted_at, v.reviewed_at, v.reviewed_by, v.image_data IS NOT NULL AS has_image,
-              a.name, a.player_id, COALESCE(u.tier_override, u.reward_tier, 'Bronze') AS tier
+              a.name, a.player_id, ${shownTierSql('u')} AS tier
        FROM birthday_verifications v
        JOIN applications a ON a.phone = v.customer_phone
        LEFT JOIN customer_usage u ON u.phone = v.customer_phone
@@ -489,7 +490,7 @@ router.get('/freeplay', requireSupervisorAuth, async (req, res) => {
     const given = req.query.tab === 'given';
     const [rows] = await db.query(
       `SELECT g.id, g.customer_phone, g.grant_year, g.birthday_date, g.status, g.amount, g.given_at, g.given_by, g.tier_at_given,
-              a.name, a.player_id, b.date_of_birth, COALESCE(u.tier_override, u.reward_tier, 'Bronze') AS tier
+              a.name, a.player_id, b.date_of_birth, ${shownTierSql('u')} AS tier
        FROM birthday_freeplay_grants g
        JOIN applications a ON a.phone = g.customer_phone
        LEFT JOIN customer_birthdays b ON b.customer_phone = g.customer_phone
@@ -544,7 +545,7 @@ router.post('/freeplay/:id/give', requireSupervisorAuth, express.json({ limit: '
     try {
       await conn.beginTransaction();
       const [[grant]] = await conn.query(
-        `SELECT g.customer_phone, g.grant_year, g.status, a.name, COALESCE(u.tier_override, u.reward_tier, 'Bronze') AS tier
+        `SELECT g.customer_phone, g.grant_year, g.status, a.name, ${shownTierSql('u')} AS tier
          FROM birthday_freeplay_grants g
          JOIN applications a ON a.phone = g.customer_phone
          LEFT JOIN customer_usage u ON u.phone = g.customer_phone
@@ -596,7 +597,7 @@ router.get('/birthdays', requireSupervisorAuth, async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT b.customer_phone, b.date_of_birth, b.verified_at, b.verified_by, b.updated_at, b.updated_by, a.name, a.player_id,
-              COALESCE(u.tier_override, u.reward_tier, 'Bronze') AS tier
+              ${shownTierSql('u')} AS tier
        FROM customer_birthdays b JOIN applications a ON a.phone = b.customer_phone
        LEFT JOIN customer_usage u ON u.phone = b.customer_phone
        ORDER BY MONTH(b.date_of_birth), DAY(b.date_of_birth), a.name`,

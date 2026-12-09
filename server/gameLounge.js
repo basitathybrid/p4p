@@ -1,6 +1,7 @@
 const express = require('express');
 const { createHash } = require('crypto');
 const db = require('./db');
+const { shownTierSql } = require('./tierWelcome');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 
@@ -63,7 +64,7 @@ function mapMessage(row, phone) {
 
 async function getPlayer(phone) {
   const [rows] = await db.query(
-    `SELECT a.name, a.status, COALESCE(u.tier_override, u.reward_tier, 'Bronze') AS tier,
+    `SELECT a.name, a.status, ${shownTierSql('u')} AS tier,
             b.customer_phone IS NOT NULL AS banned
      FROM applications a
      LEFT JOIN customer_usage u ON u.phone = a.phone

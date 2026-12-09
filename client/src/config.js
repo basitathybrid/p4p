@@ -91,6 +91,9 @@ const config = {
       CustomerTier: (phone) => `${ROOT_URL}review/customers/${encodeURIComponent(phone)}/tier`,
       ManualTiers: `${ROOT_URL}review/customers/manual-tiers`,
       RevertCustomerTier: (phone) => `${ROOT_URL}review/customers/${encodeURIComponent(phone)}/tier/revert`,
+      Welcome: `${ROOT_URL}supervisor/tier-welcome`,
+      WelcomeStart: `${ROOT_URL}supervisor/tier-welcome/start`,
+      WelcomeStop: `${ROOT_URL}supervisor/tier-welcome/stop`,
     },
   },
 }

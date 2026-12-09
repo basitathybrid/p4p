@@ -6,6 +6,7 @@ import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import promoGiftBox from '../../assets/more-than-just-play.png'
 import { POPULAR_GAMES } from '../../data/popularGames'
+import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { CustomerMobileHome } from '../ui/CustomerMobileHome'
 import { Icon, StatusBadge } from '../ui/Icon'
@@ -100,6 +101,8 @@ const OVERVIEW_CARDS = ['profile', 'status', 'tier', 'promo']
 function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_CARDS }) {
   const show = (card) => cards.includes(card)
   const tier = usage?.reward_tier || 'Bronze'
+  const welcome = welcomeFor(usage)
+  const earnedTier = welcome ? welcome.earnedTier : tier
   const lifetimeVolume = Number(usage?.lifetime_transaction_volume || 0)
   const thresholds = usage?.tier_thresholds || []
   const nextTier = thresholds.find((threshold) => Number(threshold.minimum) > lifetimeVolume)
@@ -214,7 +217,16 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
         </div>
         <div className={`tier-graphic tier-${tier.toLowerCase()}`}><Icon name="star" /></div>
         <div className="tier-title">{tier}</div>
-        <p>You&apos;re on the {tier} Tier!</p>
+        {welcome ? (
+          <div className="tier-welcome">
+            <span className="tier-welcome-pill">Diamond Welcome Month · until {welcome.endsOnLabel}</span>
+            <div className="tier-welcome-row"><span>Ends {shortDate(welcome.endsOn)}</span><b>{daysLeftLabel(welcome)}</b></div>
+            <div className="tier-welcome-track"><span style={{ width: `${Math.max(3, elapsedPercent(welcome))}%` }} /></div>
+            <p className="tier-welcome-earned">Your earned tier: <b>{earnedTier}</b>. On {shortDate(welcome.endsOn)} you move to the tier you&apos;ve earned.</p>
+          </div>
+        ) : (
+          <p>You&apos;re on the {tier} Tier!</p>
+        )}
         {!usage?.tier_override && (
           <>
             <div className="tier-progress"><span style={{ width: `${progressPercent}%` }} /></div>
@@ -232,7 +244,7 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
           </>
         )}
         {/* The desktop home row keeps the card short; the Tiers & Rewards page shows the full ladder. */}
-        {cards !== OVERVIEW_CARDS && <TierLadder tier={tier} thresholds={thresholds} lifetimeVolume={lifetimeVolume} tierOverride={Boolean(usage?.tier_override)} />}
+        {cards !== OVERVIEW_CARDS && <TierLadder tier={earnedTier} thresholds={thresholds} lifetimeVolume={lifetimeVolume} tierOverride={Boolean(usage?.tier_override)} />}
       </div>
       )}
 
@@ -671,7 +683,7 @@ function CustomerStatusCard({ status, application }) {
 }
 
 function dashboardStateFromSession(data) {
-  return { loading: false, error: null, status: data.status, application: data.application, usage: { ...data.usage, tier_thresholds: data.tierThresholds || [] }, transactions: data.transactions || [] }
+  return { loading: false, error: null, status: data.status, application: data.application, usage: { ...data.usage, tier_thresholds: data.tierThresholds || [], tier_welcome: data.tierWelcome || null }, transactions: data.transactions || [] }
 }
 
 export function CustomerDashboard({ section = null }) {

@@ -3,6 +3,7 @@ const { writeAuditLog } = require('./auditLog');
 const { creditTransactionMissions } = require('./missionService');
 const { DEFAULT_THRESHOLDS, getTierThresholds, tierForVolume: calculateTier } = require('./tierService');
 const { createTierChangeNotification } = require('./notificationService');
+const { isWelcomeMonthActive } = require('./tierWelcome');
 const { toEasternWallTime } = require('./easternTime');
 
 const TRANSACTION_TYPES = new Set(['buy', 'send', 'receive', 'sell']);
@@ -221,12 +222,16 @@ async function importTransactions(csv, actor = null) {
           'UPDATE customer_usage SET reward_tier = ? WHERE phone = ?',
           [nextTier, phone]
         );
-        await createTierChangeNotification({
-          connection: conn,
-          phone,
-          previousTier,
-          newTier: nextTier,
-        });
+        // During the Diamond Welcome Month everyone is shown as Diamond, so a change to the
+        // earned tier is not news yet: the end-of-month notification tells each player.
+        if (!(await isWelcomeMonthActive(conn))) {
+          await createTierChangeNotification({
+            connection: conn,
+            phone,
+            previousTier,
+            newTier: nextTier,
+          });
+        }
       }
 
       // Daily missions: credit the 5 AM to 5 AM mission days this file covers.

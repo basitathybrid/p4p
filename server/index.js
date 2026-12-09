@@ -45,6 +45,7 @@ const { router: supportChatRouter, startChatRetention } = require('./supportChat
 const { router: gameLoungeRouter } = require('./gameLounge');
 const { router: birthdayRouter, startBirthdayJobs } = require('./birthdayFreeplay');
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
+const { router: tierWelcomeRouter, shownTierSql, isWelcomeMonthActive, customerWelcomeStatus, startWelcomeMonthJobs } = require('./tierWelcome');
 const {
   createSignupSession,
   verifySignupOtp,
@@ -69,6 +70,7 @@ app.use('/api/support', supportChatRouter);
 app.use('/api/lounge', gameLoungeRouter);
 app.use('/api/birthday', birthdayRouter);
 app.use('/api/game-credit', gameCreditRouter);
+app.use('/api/supervisor/tier-welcome', tierWelcomeRouter);
 app.use(express.json());
 app.use(express.text({ type: ['text/csv', 'application/csv'] }));
 
@@ -1161,7 +1163,7 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
     await refreshCustomerMissionAwards(req.customerPhone);
     const [usageRows] = await db.query(
       `SELECT lifetime_transaction_volume, transaction_count, last_activity_at,
-              COALESCE(tier_override, reward_tier) AS reward_tier,
+              ${shownTierSql('')} AS reward_tier,
               reward_tier AS original_reward_tier,
               tier_override
        FROM customer_usage WHERE phone = ?`,
@@ -1177,18 +1179,21 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
       'SELECT tier_name AS name, minimum_volume AS minimum FROM tier_thresholds ORDER BY minimum_volume ASC'
     );
     const points = await getPointsSummary(req.customerPhone);
+    const tierWelcome = await customerWelcomeStatus(req.customerPhone);
 
     return res.status(200).json({
       success: true,
       status: application.status,
       application,
+      // Diamond Welcome Month: when active, usage.reward_tier is Diamond and earnedTier is the real one.
+      tierWelcome,
       // Spendable points: earned, minus points held by pending game credit requests and used by completed ones.
       pointsBalance: points.available,
       usage: usageRows[0] ? withEasternTimes(usageRows, 'last_activity_at')[0] : {
         lifetime_transaction_volume: 0,
         transaction_count: 0,
         last_activity_at: null,
-        reward_tier: 'Bronze',
+        reward_tier: tierWelcome.active ? 'Diamond' : 'Bronze',
         original_reward_tier: 'Bronze',
         tier_override: null,
       },
@@ -1278,7 +1283,7 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
     }
     if (filters.tier) {
       if (!tiers.includes(filters.tier)) return res.status(400).json({ success: false, message: 'Select a valid customer tier.' });
-      where.push("COALESCE(u.tier_override, u.reward_tier, 'Bronze') = ?");
+      where.push(`${shownTierSql('u')} = ?`);
       params.push(filters.tier);
     }
     if (filters.status) {
@@ -1304,7 +1309,7 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
             a.facebook, a.instagram, a.telegram, a.status,
             a.submitted_at AS submittedAt, a.reviewed_at AS reviewedAt,
             a.review_decision AS reviewDecision, a.review_reviewer AS reviewReviewer,
-              COALESCE(u.tier_override, u.reward_tier, 'Bronze') AS rewardTier,
+              ${shownTierSql('u')} AS rewardTier,
               COALESCE(u.reward_tier, 'Bronze') AS originalTier,
               COALESCE(u.lifetime_transaction_volume, 0) AS lifetimeVolume,
               COALESCE(u.transaction_count, 0) AS transactionCount,
@@ -1464,7 +1469,7 @@ app.get('/api/internal/customers/:phone/profile', requireAuth(), async (req, res
     }
 
     const [usageRows] = await db.query(
-      `SELECT COALESCE(tier_override, reward_tier, 'Bronze') AS rewardTier,
+      `SELECT ${shownTierSql('')} AS rewardTier,
               COALESCE(lifetime_transaction_volume, 0) AS lifetimeVolume,
               COALESCE(transaction_count, 0) AS transactionCount,
               last_activity_at AS lastActivityAt,
@@ -1586,11 +1591,12 @@ app.put('/api/tier-thresholds', requireAuth(), async (req, res) => {
       await conn.query('UPDATE tier_thresholds SET minimum_volume = ? WHERE tier_name = ?', [tier.minimum, tier.name]);
     }
     const [usageRows] = await conn.query('SELECT phone, lifetime_transaction_volume, reward_tier FROM customer_usage');
+    const welcomeMonth = await isWelcomeMonthActive(conn);
     for (const usage of usageRows) {
       const nextTier = tierForVolume(usage.lifetime_transaction_volume, thresholds);
       await conn.query('UPDATE customer_usage SET reward_tier = ? WHERE phone = ?', [nextTier, usage.phone]);
       if (usage.reward_tier !== nextTier) {
-        await createTierChangeNotification({
+        if (!welcomeMonth) await createTierChangeNotification({
           connection: conn,
           phone: usage.phone,
           previousTier: usage.reward_tier,
@@ -1856,6 +1862,7 @@ async function startServer() {
   await migrateDatabase();
   startChatRetention();
   startBirthdayJobs();
+  startWelcomeMonthJobs();
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });

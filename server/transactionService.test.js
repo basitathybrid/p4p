@@ -38,6 +38,7 @@ test('upload recalculates reward tier from the updated lifetime volume', async (
       if (sql.includes('FROM customer_login_days')) return [[]];
       if (sql.includes('FROM customer_points_ledger')) return [[]];
       if (sql.includes('FROM daily_missions')) return [[]];
+      if (sql.includes("tier_welcome_month")) return [[{ active: 0 }]];
       throw new Error(`Unexpected query: ${sql}`);
     },
   };
@@ -108,6 +109,7 @@ test('lifetime volume includes only completed send transactions with a GR name',
       if (sql.includes('FROM customer_login_days')) return [[]];
       if (sql.includes('FROM customer_points_ledger')) return [[]];
       if (sql.includes('FROM daily_missions')) return [[]];
+      if (sql.includes("tier_welcome_month")) return [[{ active: 0 }]];
       throw new Error(`Unexpected query: ${sql}`);
     },
   };

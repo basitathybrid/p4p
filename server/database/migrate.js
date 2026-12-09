@@ -545,6 +545,27 @@ const MIGRATIONS = [
       if (!columns[0].count) await conn.query('ALTER TABLE birthday_freeplay_grants ADD COLUMN tier_at_given VARCHAR(16) NULL');
     },
   },
+  {
+    // Diamond Welcome Month: one settings row. While it is on, every player is shown as
+    // Diamond until ends_at (UTC); ends_on is the Eastern date supervisors chose.
+    id: '025_tier_welcome_month',
+    async up(conn) {
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS tier_welcome_month (
+          id TINYINT UNSIGNED PRIMARY KEY,
+          enabled TINYINT(1) NOT NULL DEFAULT 0,
+          started_at DATETIME NULL,
+          started_by VARCHAR(120) NULL,
+          ends_on DATE NULL,
+          ends_at DATETIME NULL,
+          reminder_sent_at DATETIME NULL,
+          ended_at DATETIME NULL,
+          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        )
+      `);
+      await conn.query('INSERT IGNORE INTO tier_welcome_month (id, enabled) VALUES (1, 0)');
+    },
+  },
 ];
 
 async function migrateDatabase() {

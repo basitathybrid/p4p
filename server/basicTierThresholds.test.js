@@ -34,6 +34,7 @@ test('basic user can update tier thresholds and the change is audited', async ()
         auditInserts.push(params);
         return [{ affectedRows: 1 }];
       }
+      if (sql.includes("tier_welcome_month")) return [[{ active: 0 }]];
       throw new Error(`Unexpected query: ${sql}`);
     },
   });

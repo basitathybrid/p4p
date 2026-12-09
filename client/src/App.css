@@ -10444,3 +10444,251 @@ button {
   .supervisor-missions-page .mission-row-actions { gap: 6px; }
   .supervisor-missions-page .mission-row-actions .mission-row-action { padding: 6px 9px; font-size: 0.85rem; }
 }
+
+/* Diamond Welcome Month (supervisor Tier Configuration). */
+.welcome-month {
+  display: grid;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 20px 22px;
+  border: 1px solid rgba(216, 170, 255, 0.28);
+  border-radius: 20px;
+  background: linear-gradient(135deg, rgba(48, 26, 88, 0.92), rgba(28, 14, 52, 0.95));
+  color: #f3eeff;
+}
+
+.welcome-month.is-on {
+  border-color: #5fb8e8;
+  background: linear-gradient(135deg, #1f3b5c, #2a1a47);
+}
+
+.welcome-month-head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.welcome-month-icon {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: #7fd6ff;
+  color: #0e2a3d;
+}
+
+.welcome-month-icon svg { width: 26px; height: 26px; }
+
+.welcome-month-heading { flex: 1; min-width: 0; }
+.welcome-month-heading h3 { margin: 0; font-size: 20px; color: #fff; }
+.welcome-month-heading p { margin: 4px 0 0; color: #d4c8ee; font-size: 13.5px; line-height: 1.5; }
+.welcome-month.is-on .welcome-month-heading p { color: #c9e9fa; }
+
+.welcome-month-state {
+  flex: none;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #d4c8ee;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.welcome-month-state.is-on { background: #3bb273; color: #0d2416; }
+
+.welcome-month-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.welcome-month-field { display: grid; gap: 6px; align-content: start; }
+.welcome-month-field label { color: #c9e9fa; font-size: 13px; }
+
+.welcome-month-field input {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #5fb8e8;
+  border-radius: 10px;
+  background: #140b26;
+  color: #f3eeff;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  color-scheme: dark;
+}
+
+.welcome-month-stat {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: rgba(20, 11, 38, 0.6);
+}
+
+.welcome-month-stat span { color: #c9e9fa; font-size: 13px; }
+.welcome-month-stat strong { font-size: 26px; color: #fff; }
+.welcome-month-stat small { color: #a9d3ec; font-size: 12px; }
+
+.welcome-month-after {
+  padding: 16px 18px;
+  border-radius: 14px;
+  background: rgba(20, 11, 38, 0.55);
+}
+
+.welcome-month-after h4 { margin: 0; color: #fff; font-size: 16px; }
+.welcome-month-after p { margin: 4px 0 12px; color: #b9acd9; font-size: 12.5px; }
+
+.welcome-month-after ul {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-month-tier {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: #241645;
+}
+
+.welcome-month-tier strong, .welcome-month-tier small { grid-column: 1 / -1; }
+.welcome-month-tier b { color: #fff; font-size: 14px; }
+.welcome-month-tier strong { margin-top: 6px; color: #fff; font-size: 24px; }
+.welcome-month-tier small { color: #b9acd9; font-size: 12px; }
+
+.welcome-month-dot { width: 10px; height: 10px; border-radius: 50%; background: #d08a52; }
+.welcome-month-tier.tier-silver .welcome-month-dot { background: #c7ccd6; }
+.welcome-month-tier.tier-gold .welcome-month-dot { background: #f5c542; }
+.welcome-month-tier.tier-diamond .welcome-month-dot { background: #7fd6ff; }
+
+.welcome-month-actions,
+.welcome-month-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.welcome-month-actions span { color: #c9bfe3; font-size: 13px; }
+
+.welcome-month-confirm {
+  padding: 14px 16px;
+  border: 1px solid #f5c542;
+  border-radius: 14px;
+  background: rgba(46, 31, 85, 0.9);
+}
+
+.welcome-month-confirm.is-start { border-color: #5fb8e8; align-items: flex-end; }
+.welcome-month-confirm p { flex: 1 1 320px; margin: 0; color: #e7defa; font-size: 14px; line-height: 1.5; }
+.welcome-month-confirm p b { color: #fff; }
+.welcome-month-confirm > div { display: flex; flex-wrap: wrap; gap: 10px; }
+.welcome-month-confirm .welcome-month-field { flex: 0 1 220px; }
+
+.welcome-month-btn {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid #4a3880;
+  border-radius: 10px;
+  background: transparent;
+  color: #f3eeff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.welcome-month-btn:disabled { opacity: 0.6; cursor: default; }
+.welcome-month-btn.is-gold { border: 0; background: #f5c542; color: #140b26; }
+.welcome-month-btn.is-diamond { border: 0; background: #7fd6ff; color: #0e2a3d; }
+.welcome-month-btn.is-danger { border: 0; background: #e5484d; color: #fff; }
+.welcome-month-btn.is-danger-outline { border-color: #a3485c; color: #ffb4c2; }
+
+@media (max-width: 760px) {
+  .welcome-month { padding: 16px; }
+  .welcome-month-head { flex-wrap: wrap; }
+  .welcome-month-stats { grid-template-columns: minmax(0, 1fr); }
+  .welcome-month-after ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .welcome-month-actions .welcome-month-btn,
+  .welcome-month-confirm > div,
+  .welcome-month-confirm .welcome-month-btn { width: 100%; }
+  .welcome-month-confirm .welcome-month-field { flex-basis: 100%; }
+}
+
+/* Diamond Welcome Month on customer screens. */
+.cm-summary.is-welcome {
+  border-color: rgba(127, 214, 255, 0.7);
+  background: linear-gradient(150deg, rgba(35, 70, 107, 0.95), rgba(46, 26, 82, 0.95) 60%);
+}
+
+.cm-member.is-welcome {
+  border-color: #7fd6ff;
+  background: #7fd6ff;
+  color: #0e2a3d;
+}
+
+.cm-welcome .cm-tier-row b { color: #7fd6ff; }
+.cm-welcome .cm-tier-track span { background: #7fd6ff; }
+.cm-welcome-earned { color: #c9e9fa; }
+.cm-welcome-earned b { color: #fff; }
+
+.tier-welcome {
+  display: grid;
+  gap: 8px;
+  width: 100%;
+  margin: 6px 0 10px;
+  text-align: left;
+}
+
+.tier-welcome-pill {
+  justify-self: center;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(127, 214, 255, 0.18);
+  color: #bfe9ff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.tier-welcome-row {
+  display: flex;
+  justify-content: space-between;
+  color: #c9e9fa;
+  font-size: 12px;
+}
+
+.tier-welcome-row b { color: #7fd6ff; }
+
+.tier-welcome-track {
+  height: 7px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.tier-welcome-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #7fd6ff;
+}
+
+.tier-card p.tier-welcome-earned {
+  margin: 0;
+  color: #d9cdf2;
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.tier-welcome-earned b { color: #fff; }
