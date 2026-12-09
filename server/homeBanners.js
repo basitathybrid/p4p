@@ -161,6 +161,32 @@ router.put('/manage/order', requireSupervisorAuth, requireMaster, express.json({
   }
 });
 
+// Swap a banner's picture and keep its place in the order.
+router.put('/manage/:id/image', requireSupervisorAuth, requireMaster,
+  express.raw({ type: () => true, limit: MAX_BANNER_BYTES }),
+  async (req, res) => {
+    const type = String(req.header('content-type') || '').toLowerCase().split(';')[0];
+    if (!BANNER_TYPES.has(type)) {
+      return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Upload a JPG, PNG or WebP image.' });
+    }
+    const problem = validateFile(type, req.body);
+    if (problem) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: problem });
+    try {
+      const before = await allBanners();
+      // Bump updated_at by a second at least, so the new picture gets a new address and no old copy is shown.
+      const [result] = await db.query(
+        'UPDATE home_banners SET image_type = ?, image_data = ?, updated_at = GREATEST(CURRENT_TIMESTAMP, updated_at + INTERVAL 1 SECOND) WHERE id = ?',
+        [type, req.body, req.params.id],
+      );
+      if (!result.affectedRows) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'That banner no longer exists.' });
+      await writeAuditLog(req.user, 'home_banner_replaced', 'home_banner', req.params.id, { banner: bannerLabel(before, req.params.id), bytes: req.body.length });
+      return res.json({ success: true, maxBanners: MAX_BANNERS, banners: await allBanners() });
+    } catch (error) {
+      console.error('replace banner failed:', error);
+      return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to upload the new image.' });
+    }
+  });
+
 router.put('/manage/:id', requireSupervisorAuth, requireMaster, express.json({ limit: '1kb' }), async (req, res) => {
   if (typeof req.body?.isActive !== 'boolean') {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose whether to show the banner.' });

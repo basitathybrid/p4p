@@ -101,6 +101,7 @@ const config = {
       Access: `${ROOT_URL}banners/access`,
       Manage: `${ROOT_URL}banners/manage`,
       ManageItem: (id) => `${ROOT_URL}banners/manage/${encodeURIComponent(id)}`,
+      ReplaceImage: (id) => `${ROOT_URL}banners/manage/${encodeURIComponent(id)}/image`,
       Order: `${ROOT_URL}banners/manage/order`,
     },
   },

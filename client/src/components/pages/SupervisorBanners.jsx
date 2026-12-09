@@ -20,6 +20,8 @@ function SupervisorBanners() {
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(null)
   const fileRef = useRef(null)
+  const replaceRef = useRef(null)
+  const replaceTarget = useRef(null)
 
   const apply = (data) => setState((previous) => ({ ...previous, loading: false, banners: data.banners, maxBanners: data.maxBanners }))
 
@@ -55,13 +57,31 @@ function SupervisorBanners() {
     }
   }
 
-  function upload(event) {
+  function pickedFile(event) {
     const file = event.target.files?.[0]
     event.target.value = ''
+    if (!file) return null
+    if (!TYPES.includes(file.type)) { setStatus({ type: 'error', message: 'Choose a JPG, PNG or WebP image.' }); return null }
+    if (file.size > MAX_BYTES) { setStatus({ type: 'error', message: 'The image must be 5 MB or smaller.' }); return null }
+    return file
+  }
+
+  function upload(event) {
+    const file = pickedFile(event)
     if (!file) return
-    if (!TYPES.includes(file.type)) return setStatus({ type: 'error', message: 'Choose a JPG, PNG or WebP image.' })
-    if (file.size > MAX_BYTES) return setStatus({ type: 'error', message: 'The image must be 5 MB or smaller.' })
-    return send(config.REST_API.Banners.Manage, { method: 'POST', headers: headers({ 'Content-Type': file.type }), body: file }, 'Banner added. Players see it on their home screen now.')
+    send(config.REST_API.Banners.Manage, { method: 'POST', headers: headers({ 'Content-Type': file.type }), body: file }, 'Banner added. Players see it on their home screen now.')
+  }
+
+  function chooseReplacement(banner, index) {
+    replaceTarget.current = { id: banner.id, number: index + 1 }
+    replaceRef.current?.click()
+  }
+
+  function replace(event) {
+    const file = pickedFile(event)
+    const target = replaceTarget.current
+    if (!file || !target) return
+    send(config.REST_API.Banners.ReplaceImage(target.id), { method: 'PUT', headers: headers({ 'Content-Type': file.type }), body: file }, `Banner ${target.number} updated. Players see the new image now.`)
   }
 
   function move(index, step) {
@@ -99,8 +119,10 @@ function SupervisorBanners() {
           <Icon name="upload" /> {full ? `${maxBanners} banners (the most)` : 'Add banner'}
         </button>
         <input ref={fileRef} type="file" accept={TYPES.join(',')} hidden onChange={upload} />
+        <input ref={replaceRef} type="file" accept={TYPES.join(',')} hidden onChange={replace} />
       </div>
       <p className="banner-admin-tip">Best size: 1200 × 400 pixels (3 to 1). JPG, PNG or WebP, up to 5 MB.</p>
+      {full && <p className="banner-admin-full">You have {maxBanners} banners, the most. Use <b>Upload new image</b> on a banner to change it.</p>}
 
       {status.message && <div className={`status-banner ${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.message}</div>}
 
@@ -113,6 +135,9 @@ function SupervisorBanners() {
               <span className="banner-admin-number">{index + 1}</span>
               <img src={config.REST_API.Banners.Image(banner.id, banner.version)} alt={`Banner ${index + 1}`} />
               <div className="banner-admin-actions">
+                <button type="button" className="is-upload" disabled={busy} onClick={() => chooseReplacement(banner, index)}>
+                  <Icon name="upload" /> Upload new image
+                </button>
                 <span className={`banner-admin-state${banner.isActive ? ' is-on' : ''}`}>{banner.isActive ? 'Shown' : 'Hidden'}</span>
                 <button type="button" disabled={busy || index === 0} onClick={() => move(index, -1)} aria-label={`Move banner ${index + 1} earlier`}>↑</button>
                 <button type="button" disabled={busy || index === banners.length - 1} onClick={() => move(index, 1)} aria-label={`Move banner ${index + 1} later`}>↓</button>
