@@ -1,13 +1,94 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
 import { Icon } from './Icon'
 import { useAppLayout } from '../layout/AppLayout'
+import { POPULAR_GAMES } from '../../data/popularGames'
 
 // Phone and tablet home screen for customers: a summary card, at most one prompt,
 // and a tile for every customer feature so nothing is hidden behind a menu.
 
 const PROMPT_DISMISS_KEY = 'p4p_customer_prompt_dismissed'
+
+// A swipeable row of popular games: arrows and dots move one game at a time.
+function PopularGamesStrip() {
+  const trackRef = useRef(null)
+  const [first, setFirst] = useState(0)
+  const [atEnd, setAtEnd] = useState(false)
+  // How many scroll stops there are: one per game, less the ones already in view.
+  const [stops, setStops] = useState(POPULAR_GAMES.length)
+
+  function step() {
+    const track = trackRef.current
+    const tile = track?.firstElementChild
+    if (!tile) return 0
+    return tile.getBoundingClientRect().width + parseFloat(getComputedStyle(track).columnGap || 0)
+  }
+
+  function onScroll() {
+    const track = trackRef.current
+    if (!track) return
+    const width = step()
+    if (width) {
+      setFirst(Math.round(track.scrollLeft / width))
+      const gap = parseFloat(getComputedStyle(track).columnGap || 0)
+      setStops(Math.max(1, POPULAR_GAMES.length - Math.floor((track.clientWidth + gap + 1) / width) + 1))
+    }
+    setAtEnd(track.scrollLeft + track.clientWidth >= track.scrollWidth - 4)
+  }
+
+  useEffect(() => {
+    onScroll()
+    window.addEventListener('resize', onScroll)
+    return () => window.removeEventListener('resize', onScroll)
+  }, [])
+
+  function goTo(index) {
+    const track = trackRef.current
+    if (!track) return
+    const target = Math.max(0, Math.min(stops - 1, index))
+    track.scrollTo({ left: target * step(), behavior: 'smooth' })
+  }
+
+  return (
+    <section className="cm-games" aria-labelledby="cm-games-title">
+      <div className="cm-games-head">
+        <h2 id="cm-games-title"><Icon name="gamepad" /> Popular Games</h2>
+        <Link to="/customer/games" className="cm-games-all">View All <Icon name="arrowRight" /></Link>
+      </div>
+      <div className="cm-games-body">
+        <div className="cm-games-track" ref={trackRef} onScroll={onScroll}>
+          {POPULAR_GAMES.map((game) => {
+            const inner = (<><img src={game.image} alt="" /><span>{game.name}</span></>)
+            return game.slug ? (
+              <Link key={game.name} to={`/customer/games/${game.slug}`} className="cm-game">{inner}</Link>
+            ) : (
+              <a key={game.name} href={game.url} target="_blank" rel="noopener noreferrer" className="cm-game">{inner}</a>
+            )
+          })}
+        </div>
+        {first > 0 && (
+          <button type="button" className="cm-games-arrow is-prev" aria-label="Previous games" onClick={() => goTo(first - 1)}><Icon name="chevron-left" /></button>
+        )}
+        {!atEnd && (
+          <button type="button" className="cm-games-arrow is-next" aria-label="More games" onClick={() => goTo(first + 1)}><Icon name="chevron" /></button>
+        )}
+      </div>
+      <div className="cm-games-dots">
+        {stops > 1 && Array.from({ length: stops }, (_, index) => (
+          <button
+            key={index}
+            type="button"
+            className={index === Math.min(first, stops - 1) ? 'is-active' : ''}
+            aria-label={`Show games from ${POPULAR_GAMES[index].name}`}
+            aria-current={index === Math.min(first, stops - 1) ? 'true' : undefined}
+            onClick={() => goTo(index)}
+          />
+        ))}
+      </div>
+    </section>
+  )
+}
 
 function formatMoney(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
@@ -159,6 +240,8 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
           </span>
         )}
       </Link>
+
+      <PopularGamesStrip />
 
       {showPrompt && (
         <div className="cm-prompt" role="status">
