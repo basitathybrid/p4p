@@ -27,6 +27,7 @@ test('customers and supervisors can update their own account names and emails', 
     profile_image_key: null,
   };
   let customerPasswordHash = await bcrypt.hash('customer-current-password', 4);
+  const feedRenames = []
   let supervisorPasswordHash = await bcrypt.hash('supervisor-current-password', 4);
 
   db.query = async (sql, params = []) => {
@@ -41,6 +42,10 @@ test('customers and supervisors can update their own account names and emails', 
     if (sql.includes('UPDATE supervisors SET full_name = ?, email = ?')) {
       [supervisor.full_name, supervisor.email] = params;
       return [{ affectedRows: 1 }];
+    }
+    if (/^UPDATE feed_(posts|comments) SET author_name = \? WHERE author_role = 'supervisor' AND author_id = \?$/.test(sql)) {
+      feedRenames.push(params);
+      return [{ affectedRows: 0 }];
     }
     if (sql.includes('SELECT password_hash FROM customers WHERE phone = ?')) return [[{ password_hash: customerPasswordHash }]];
     if (sql.includes('UPDATE customers SET password_hash = ? WHERE phone = ?')) {
@@ -92,6 +97,7 @@ test('customers and supervisors can update their own account names and emails', 
     const supervisorBody = await supervisorResponse.json();
     assert.equal(supervisorResponse.status, 200);
     assert.equal(supervisorBody.profile.name, 'Maria Updated');
+    assert.deepEqual(feedRenames, [['Maria Updated', '7'], ['Maria Updated', '7']]);
     assert.equal(supervisorBody.profile.email, 'maria.updated@example.com');
 
     const duplicateEmailResponse = await fetch(`${base}/supervisor/profile`, {

@@ -601,6 +601,10 @@ app.put('/api/supervisor/profile', requireSupervisorAuth, async (req, res) => {
       'UPDATE supervisors SET full_name = ?, email = ? WHERE id = ? AND is_active = 1',
       [name, email, req.user.id],
     );
+    // The feed keeps the author's name with each post and comment; show the new name there too.
+    const feedName = name.slice(0, 120);
+    await db.query("UPDATE feed_posts SET author_name = ? WHERE author_role = 'supervisor' AND author_id = ?", [feedName, String(req.user.id)]);
+    await db.query("UPDATE feed_comments SET author_name = ? WHERE author_role = 'supervisor' AND author_id = ?", [feedName, String(req.user.id)]);
     const profile = await getSupervisorProfile(req.user.id);
     return res.status(200).json({ success: true, profile, token: signSupervisorToken(profile) });
   } catch (error) {
