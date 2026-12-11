@@ -263,15 +263,6 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
 
       <PopularGamesStrip />
 
-      {showPrompt && (
-        <div className="cm-prompt" role="status">
-          <span className="cm-coin cm-prompt-coin"><Icon name={prompt.icon} /></span>
-          <span className="cm-prompt-copy"><b>{prompt.title}</b><small>{prompt.text}</small></span>
-          <Link to={prompt.to} className="cm-prompt-action">{prompt.action}</Link>
-          <button type="button" className="cm-prompt-close" aria-label="Hide this message" onClick={dismissPrompt}><Icon name="x" /></button>
-        </div>
-      )}
-
       <div className="cm-tiles-head">
         <h2>Everything you can do</h2>
         <span>Tap a tile</span>
@@ -287,6 +278,16 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
       </nav>
 
       <div className="cm-below">{children}</div>
+
+      {/* Reminders (profile photo, birthday) sit at the very bottom of the home page. */}
+      {showPrompt && (
+        <div className="cm-prompt" role="status">
+          <span className="cm-coin cm-prompt-coin"><Icon name={prompt.icon} /></span>
+          <span className="cm-prompt-copy"><b>{prompt.title}</b><small>{prompt.text}</small></span>
+          <Link to={prompt.to} className="cm-prompt-action">{prompt.action}</Link>
+          <button type="button" className="cm-prompt-close" aria-label="Hide this message" onClick={dismissPrompt}><Icon name="x" /></button>
+        </div>
+      )}
     </div>
   )
 }
