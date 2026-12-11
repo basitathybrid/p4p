@@ -9,6 +9,7 @@ import { POPULAR_GAMES } from '../../data/popularGames'
 import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { CustomerMobileHome } from '../ui/CustomerMobileHome'
+import { MissionCarousel } from '../ui/MissionCarousel'
 import { HomeBannerCarousel } from '../ui/HomeBannerCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { Icon, StatusBadge } from '../ui/Icon'
@@ -363,6 +364,10 @@ function CustomerApprovedDashboard({ application, usage, transactions, section =
       : { loading: true, error: '', missions: [], pointsBalance: null }
   })
 
+  // Bumped by the refresh button on the phone mission card to load the missions again.
+  const [missionsReload, setMissionsReload] = useState(0)
+  const [missionsRefreshing, setMissionsRefreshing] = useState(false)
+
   useEffect(() => {
     const controller = new AbortController()
     const token = window.localStorage.getItem('p4p_customer_token')
@@ -382,9 +387,10 @@ function CustomerApprovedDashboard({ application, usage, transactions, section =
         // Keep showing the last missions if a refresh fails; only show the error when there is nothing to show.
         setMissionState((current) => (current.loading ? { loading: false, error: error.message, missions: [], pointsBalance: null } : current))
       })
+      .finally(() => { if (!controller.signal.aborted) setMissionsRefreshing(false) })
 
     return () => controller.abort()
-  }, [])
+  }, [missionsReload])
 
   const dashboardStats = roles.customer.metrics.map((metric) => {
     const isLastActivity = metric.label.includes('Last Activity')
@@ -526,7 +532,13 @@ function CustomerApprovedDashboard({ application, usage, transactions, section =
           pointsBalance={missionState.pointsBalance}
           missions={missionState.missions}
         >
-          {missionsSection}
+          <MissionCarousel
+            missions={sortedMissions}
+            loading={missionState.loading}
+            error={missionState.error}
+            refreshing={missionsRefreshing}
+            onRefresh={() => { setMissionsRefreshing(true); setMissionsReload((count) => count + 1) }}
+          />
           <CustomerRecentTransactionsList transactions={transactions.slice(0, 3)} />
         </CustomerMobileHome>
       </div>

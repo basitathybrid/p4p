@@ -9,9 +9,12 @@ import { FeedHomeSection } from '../feed/CustomerFeed'
 import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
 
 // Phone and tablet home screen for customers: a summary card, at most one prompt,
-// and a tile for every customer feature so nothing is hidden behind a menu.
+// six main tiles, and "See all" for a tile for every customer feature.
 
 const PROMPT_DISMISS_KEY = 'p4p_customer_prompt_dismissed'
+
+// The tiles shown before "See all" is tapped, in this order.
+const MAIN_TILES = ['Golden Dragon Lounge', 'Transactions', 'Birthday Freeplay', 'My Profile', 'Refer a Friend', 'Settings']
 
 // A swipeable row of popular games: arrows and dots move one game at a time.
 function PopularGamesStrip() {
@@ -166,6 +169,7 @@ function choosePrompt({ birthday, profileImage }) {
 export function CustomerMobileHome({ application, usage, profileImage, pointsBalance, missions, children }) {
   const { unreadChatCount } = useAppLayout()
   const birthday = useBirthdayStatus()
+  const [showAllTiles, setShowAllTiles] = useState(false)
   const [dismissedPrompt, setDismissedPrompt] = useState(() => window.sessionStorage.getItem(PROMPT_DISMISS_KEY) || '')
 
   const name = application?.name || ''
@@ -265,10 +269,12 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
 
       <div className="cm-tiles-head">
         <h2>Everything you can do</h2>
-        <span>Tap a tile</span>
+        <button type="button" className="cm-tiles-toggle" aria-expanded={showAllTiles} aria-controls="cm-tiles" onClick={() => setShowAllTiles((value) => !value)}>
+          {showAllTiles ? 'Show less' : 'See all'} <Icon name={showAllTiles ? 'chevron-up' : 'arrowRight'} />
+        </button>
       </div>
-      <nav className="cm-tiles" aria-label="Customer features">
-        {tiles.map((tile) => (
+      <nav className={`cm-tiles${showAllTiles ? '' : ' is-main'}`} id="cm-tiles" aria-label="Customer features">
+        {(showAllTiles ? tiles : MAIN_TILES.map((label) => tiles.find((tile) => tile.label === label)).filter(Boolean)).map((tile) => (
           <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}`}>
             {tile.badge && <span className={`cm-tile-badge tone-${tile.badge.tone}`}>{tile.badge.text}</span>}
             <span className="cm-coin cm-tile-coin"><Icon name={tile.icon} /></span>
