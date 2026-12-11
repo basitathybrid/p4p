@@ -690,6 +690,20 @@ const MIGRATIONS = [
       `);
     },
   },
+  {
+    // Small settings the master account controls, such as the community name on the customer home.
+    id: '029_site_settings',
+    async up(conn) {
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS site_settings (
+          setting_key VARCHAR(64) NOT NULL PRIMARY KEY,
+          setting_value VARCHAR(500) NOT NULL DEFAULT '',
+          updated_by VARCHAR(120) NULL,
+          updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        )
+      `);
+    },
+  },
 ];
 
 async function migrateDatabase() {

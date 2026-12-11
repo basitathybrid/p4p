@@ -25,6 +25,9 @@ function SupervisorBanners() {
   // A picture waiting for "Save": { blob, type, url, width, height, originalBytes, shrunk, target }
   const [pending, setPending] = useState(null)
   const [preparing, setPreparing] = useState(false)
+  const [community, setCommunity] = useState({ saved: '', draft: '', max: 40 })
+  const [nameStatus, setNameStatus] = useState({ type: '', message: '' })
+  const [nameBusy, setNameBusy] = useState(false)
 
   useEffect(() => () => { if (pending?.url) URL.revokeObjectURL(pending.url) }, [pending])
 
@@ -36,6 +39,7 @@ function SupervisorBanners() {
       const data = await response.json()
       if (response.status === 403) return setState((previous) => ({ ...previous, loading: false, forbidden: true }))
       if (!response.ok) throw new Error(data.message || 'Unable to load banners.')
+      setCommunity({ saved: data.communityName || '', draft: data.communityName || '', max: data.maxCommunityName || 40 })
       return apply(data)
     } catch (error) {
       return setState((previous) => ({ ...previous, loading: false, error: error.message }))
@@ -108,6 +112,26 @@ function SupervisorBanners() {
     else fileRef.current?.click()
   }
 
+  async function saveCommunityName(event) {
+    event.preventDefault()
+    setNameBusy(true)
+    setNameStatus({ type: '', message: '' })
+    try {
+      const response = await fetch(config.REST_API.Banners.CommunityName, {
+        method: 'PUT', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ name: community.draft }),
+      })
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.message || 'Unable to save the community name.')
+      setCommunity((previous) => ({ ...previous, saved: data.communityName, draft: data.communityName }))
+      setNameStatus({ type: 'success', message: data.communityName ? 'Saved. Players see the new name on their home screen now.' : 'Name removed. Players no longer see a community name.' })
+      notifyAuditLogUpdated()
+    } catch (error) {
+      setNameStatus({ type: 'error', message: error.message })
+    } finally {
+      setNameBusy(false)
+    }
+  }
+
   function move(index, step) {
     const ids = state.banners.map((banner) => banner.id)
     const target = index + step
@@ -132,7 +156,39 @@ function SupervisorBanners() {
   const full = banners.length >= maxBanners
   const shown = banners.filter((banner) => banner.isActive).length
 
+  const nameChanged = community.draft.trim() !== community.saved
+
   return (
+    <>
+    <section className="banner-admin card-light community-name-admin" aria-labelledby="community-name-title">
+      <div>
+        <h2 id="community-name-title">Community name</h2>
+        <p>Shown in bold under the banners on every player&apos;s home screen, with &ldquo;Official Gaming Community&rdquo; beneath it. Leave it empty to show nothing.</p>
+      </div>
+      <form className="community-name-form" onSubmit={saveCommunityName}>
+        <input
+          id="community-name-input"
+          aria-labelledby="community-name-title"
+          type="text"
+          value={community.draft}
+          maxLength={community.max}
+          placeholder="e.g. BamBam Games"
+          autoComplete="off"
+          onChange={(event) => setCommunity((previous) => ({ ...previous, draft: event.target.value }))}
+        />
+        <button type="submit" className="banner-admin-add" disabled={nameBusy || !nameChanged}>{nameBusy ? 'Saving...' : 'Save name'}</button>
+      </form>
+      <p className="community-name-count">{community.draft.length} / {community.max}</p>
+      {community.draft.trim() && (
+        <div className="community-name-preview" aria-label="Preview of what players will see">
+          <div className="cm-community">
+            <strong className="cm-community-name">{community.draft.trim()}</strong>
+            <span className="cm-community-tag">Official Gaming Community</span>
+          </div>
+        </div>
+      )}
+      {nameStatus.message && <div className={`status-banner ${nameStatus.type}`} role={nameStatus.type === 'error' ? 'alert' : 'status'}>{nameStatus.message}</div>}
+    </section>
     <section className="banner-admin card-light" aria-labelledby="banner-admin-title">
       <div className="banner-admin-head">
         <div>
@@ -203,6 +259,7 @@ function SupervisorBanners() {
         </ol>
       )}
     </section>
+    </>
   )
 }
 

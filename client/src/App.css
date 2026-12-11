@@ -10769,6 +10769,89 @@ button {
   .cm-banners-track { scroll-behavior: auto; }
 }
 
+/* The community name the master account set, in bold under the banners. */
+.cm-community {
+  display: grid;
+  justify-items: center;
+  gap: 4px;
+  padding: 2px 8px 0;
+  text-align: center;
+}
+
+.cm-community-name {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: clamp(1.6rem, 7vw, 2.4rem);
+  font-weight: 900;
+  font-style: italic;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 0 18px rgba(186, 120, 255, 0.55);
+}
+
+.cm-community-tag {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  color: #e9ddff;
+}
+
+.cm-community-tag::before,
+.cm-community-tag::after {
+  content: '';
+  width: 28px;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #b67cff);
+}
+
+.cm-community-tag::after { transform: scaleX(-1); }
+
+/* Master account: the community name form on the Home Banners page. */
+.community-name-admin { margin-bottom: 18px; }
+.community-name-admin h2 { margin: 0 0 4px; }
+.community-name-admin p { margin: 0; color: #d9ccf5; }
+
+.community-name-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.community-name-form input {
+  flex: 1 1 240px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid rgba(216, 170, 255, 0.35);
+  border-radius: 12px;
+  background: rgba(14, 7, 30, 0.7);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+}
+
+.community-name-form input:focus-visible {
+  outline: 2px solid #f5c542;
+  outline-offset: 1px;
+}
+
+.community-name-admin .community-name-count {
+  font-size: 0.8rem;
+  color: #b8a6dc;
+}
+
+.community-name-preview {
+  padding: 16px 12px;
+  border-radius: 14px;
+  background: #140b26;
+}
+
 /* Supervisor Home Banners page (master account). */
 .banner-admin {
   display: grid;

@@ -106,6 +106,7 @@ const config = {
       ManageItem: (id) => `${ROOT_URL}banners/manage/${encodeURIComponent(id)}`,
       ReplaceImage: (id) => `${ROOT_URL}banners/manage/${encodeURIComponent(id)}/image`,
       Order: `${ROOT_URL}banners/manage/order`,
+      CommunityName: `${ROOT_URL}banners/manage/community-name`,
     },
   },
 }

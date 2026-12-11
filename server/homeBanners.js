@@ -8,6 +8,8 @@ const { validateFile } = require('./supportChat');
 // banners in order; only the master supervisor account can add, order, hide or delete them.
 
 const MAX_BANNERS = 6;
+const MAX_COMMUNITY_NAME = 40;
+const COMMUNITY_NAME_KEY = 'community_name';
 const MAX_BANNER_BYTES = 5 * 1024 * 1024;
 const BANNER_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
@@ -47,6 +49,17 @@ async function allBanners() {
   }));
 }
 
+// The community name shown in bold under the banners. Empty means nothing is shown.
+async function getCommunityName(conn = db) {
+  const [[row]] = await conn.query('SELECT setting_value FROM site_settings WHERE setting_key = ?', [COMMUNITY_NAME_KEY]);
+  return row?.setting_value || '';
+}
+
+function cleanCommunityName(value) {
+  if (typeof value !== 'string') return null;
+  return value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
 function bannerLabel(banners, id) {
   const index = banners.findIndex((banner) => String(banner.id) === String(id));
   return index >= 0 ? `Banner ${index + 1}` : `Banner ${id}`;
@@ -57,7 +70,11 @@ function bannerLabel(banners, id) {
 router.get('/', requireCustomerAuth, async (req, res) => {
   try {
     const [rows] = await db.query('SELECT id, updated_at FROM home_banners WHERE is_active = 1 ORDER BY sort_order, id LIMIT ?', [MAX_BANNERS]);
-    return res.json({ success: true, banners: rows.map((row) => ({ id: row.id, version: version(row) })) });
+    return res.json({
+      success: true,
+      communityName: await getCommunityName(),
+      banners: rows.map((row) => ({ id: row.id, version: version(row) })),
+    });
   } catch (error) {
     console.error('load home banners failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load banners.' });
@@ -93,7 +110,13 @@ router.get('/access', requireSupervisorAuth, async (req, res) => {
 
 router.get('/manage', requireSupervisorAuth, requireMaster, async (req, res) => {
   try {
-    return res.json({ success: true, maxBanners: MAX_BANNERS, banners: await allBanners() });
+    return res.json({
+      success: true,
+      maxBanners: MAX_BANNERS,
+      maxCommunityName: MAX_COMMUNITY_NAME,
+      communityName: await getCommunityName(),
+      banners: await allBanners(),
+    });
   } catch (error) {
     console.error('load banners for master failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load banners.' });
@@ -161,6 +184,38 @@ router.put('/manage/order', requireSupervisorAuth, requireMaster, express.json({
   }
 });
 
+router.put('/manage/community-name', requireSupervisorAuth, requireMaster, express.json({ limit: '2kb' }), async (req, res) => {
+  const name = cleanCommunityName(req.body?.name);
+  if (name === null) {
+    return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Type the community name.' });
+  }
+  if (name.length > MAX_COMMUNITY_NAME) {
+    return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: `Keep the name to ${MAX_COMMUNITY_NAME} characters or fewer.` });
+  }
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const before = await getCommunityName(conn);
+    const updatedBy = String(req.user.name || req.user.username || 'Supervisor').slice(0, 120);
+    await conn.query(
+      `INSERT INTO site_settings (setting_key, setting_value, updated_by) VALUES (?, ?, ?)
+       ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_by = VALUES(updated_by)`,
+      [COMMUNITY_NAME_KEY, name, updatedBy],
+    );
+    if (before !== name) {
+      await writeAuditLog(req.user, 'community_name_changed', 'site_setting', null, { from: before, to: name }, conn);
+    }
+    await conn.commit();
+    return res.json({ success: true, communityName: name });
+  } catch (error) {
+    await conn.rollback();
+    console.error('save community name failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to save the community name.' });
+  } finally {
+    conn.release();
+  }
+});
+
 // Swap a banner's picture and keep its place in the order.
 router.put('/manage/:id/image', requireSupervisorAuth, requireMaster,
   express.raw({ type: () => true, limit: MAX_BANNER_BYTES }),
@@ -216,4 +271,4 @@ router.delete('/manage/:id', requireSupervisorAuth, requireMaster, async (req, r
   }
 });
 
-module.exports = { router, MAX_BANNERS, isMasterSupervisor };
+module.exports = { router, MAX_BANNERS, MAX_COMMUNITY_NAME, isMasterSupervisor, getCommunityName };

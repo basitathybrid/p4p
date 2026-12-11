@@ -3,11 +3,13 @@ import config from '../../config'
 
 // Banners the master account chose, sliding right to left on their own every few seconds.
 // Players can swipe too; a swipe restarts the timer. Shows nothing when there are no banners.
+// Under them, in bold, the community name the master account set (if any).
 
 const SLIDE_MS = 5000
 
 export function HomeBannerCarousel() {
   const [banners, setBanners] = useState([])
+  const [communityName, setCommunityName] = useState('')
   const [current, setCurrent] = useState(0)
   const trackRef = useRef(null)
   const timerRef = useRef(null)
@@ -17,7 +19,10 @@ export function HomeBannerCarousel() {
     const token = window.localStorage.getItem('p4p_customer_token')
     fetch(config.REST_API.Banners.List, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
-      .then((data) => { if (Array.isArray(data?.banners)) setBanners(data.banners) })
+      .then((data) => {
+        if (Array.isArray(data?.banners)) setBanners(data.banners)
+        if (typeof data?.communityName === 'string') setCommunityName(data.communityName.trim())
+      })
       .catch(() => {})
     return () => controller.abort()
   }, [])
@@ -54,9 +59,17 @@ export function HomeBannerCarousel() {
     return () => window.clearTimeout(timerRef.current)
   }, [current, banners.length])
 
-  if (!banners.length) return null
+  const nameBlock = communityName ? (
+    <div className="cm-community">
+      <strong className="cm-community-name">{communityName}</strong>
+      <span className="cm-community-tag">Official Gaming Community</span>
+    </div>
+  ) : null
+
+  if (!banners.length) return nameBlock
 
   return (
+    <>
     <section className="cm-banners" aria-roledescription="carousel" aria-label="Featured">
       <div className="cm-banners-track" ref={trackRef}>
         {banners.map((banner, index) => (
@@ -80,5 +93,7 @@ export function HomeBannerCarousel() {
         </div>
       )}
     </section>
+    {nameBlock}
+    </>
   )
 }
