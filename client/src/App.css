@@ -9091,6 +9091,8 @@ button {
     right: 12px;
     left: 12px;
     width: auto;
+    max-width: 420px;
+    margin-left: auto;
   }
 
   .supervisor-shell .toolbar-user {
@@ -10899,9 +10901,10 @@ button {
     border: 0;
     background: none;
     box-shadow: none;
-    /* No blur here: it would trap the header's pop-up lists inside this small box. */
+    /* No blur here: it would trap the header's pop-up lists inside this small box.
+       Written once, unprefixed: with both spellings the production build kept only the
+       -webkit- one, so Chrome still blurred and squeezed the notifications panel. */
     backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
   .customer-shell .main-panel > .topbar .header-menu { display: none; }
   .customer-shell .main-panel > .topbar .topbar-actions { gap: 8px; width: auto; padding: 0; }
@@ -11047,4 +11050,18 @@ button {
   background: linear-gradient(145deg, #ffe58f 0%, #f5c542 45%, #c98a12 100%);
   color: #3a2200;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 3px 10px rgba(245, 197, 66, 0.3);
+}
+
+/* Staff (basic user) portal on phones and tablets: the bell is not at the right edge, so
+   the notifications panel ran off the left of the screen. Hang it from the whole top bar. */
+@media (max-width: 1024px) {
+  .basic-shell .notification-wrap { position: static; }
+  .basic-shell .notifications-dropdown {
+    top: calc(100% + 6px);
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-width: 420px;
+    margin-left: auto;
+  }
 }
