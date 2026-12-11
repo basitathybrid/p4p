@@ -33,6 +33,7 @@ function FeedTab({ summary, openApprovals }) {
       const data = await feedRequest(ROLE, `/posts?offset=${offset}`)
       setPosts((previous) => (offset ? [...previous, ...data.posts.filter((post) => !previous.some((item) => item.id === post.id))] : data.posts))
       setPaging({ loading: false, busy: false, hasMore: data.hasMore, nextOffset: data.nextOffset, error: '' })
+      if (!offset) feedRequest(ROLE, '/seen', { method: 'POST' }).catch(() => {})
     } catch (error) {
       setPaging((previous) => ({ ...previous, loading: false, busy: false, error: error.message }))
     }

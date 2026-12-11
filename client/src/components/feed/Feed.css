@@ -708,4 +708,4 @@ span.feed-image { cursor: default; }
 }
 
 /* Desktop home: keep the feed at a readable width. */
-.feed-home-desktop { width: 100%; max-width: 720px; margin: 0 auto; }
+.feed-home-desktop { width: 100%; max-width: 720px; margin: 0 auto 16px; }

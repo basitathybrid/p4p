@@ -10,6 +10,7 @@ import { Icon, StatCard, StatusBadge } from '../ui/Icon'
 import { SupervisorCustomerDirectory } from '../ui/SupervisorCustomerDirectory'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
 import { SupervisorMobileHome } from '../ui/SupervisorMobileHome'
+import { FeedHomeSection } from '../feed/CustomerFeed'
 import { notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
 import { SupervisorTierManagement } from './SupervisorRecords'
 
@@ -638,6 +639,7 @@ export function SupervisorDashboard() {
           <StatCard key={card.title} title={card.title} value={card.value} note={card.note} tone={card.tone} />
         ))}
       </div>
+      <div className="feed-home-desktop"><FeedHomeSection role="supervisor" /></div>
       <SupervisorTable onStatusCountsChange={setStatusCounts} />
     </>
   )

@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 import { Icon } from './Icon'
 import { useAppLayout } from '../layout/AppLayout'
+import { FeedHomeSection } from '../feed/CustomerFeed'
 import { useIsMasterSupervisor } from '../../bannerAccess'
 
 // Phone and tablet home screen for supervisors: a stat strip and a grid of feature tiles.
@@ -49,6 +50,8 @@ export function SupervisorMobileHome({ stats }) {
           </div>
         ))}
       </section>
+
+      <FeedHomeSection role="supervisor" />
 
       <nav className="supervisor-mobile-tiles" aria-label="Supervisor features">
         {SUPERVISOR_HOME_TILES.filter((tile) => !tile.masterOnly || isMaster).map((tile) => (

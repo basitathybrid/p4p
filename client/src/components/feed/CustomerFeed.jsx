@@ -7,9 +7,9 @@ import { CommentComposer, FeedComment, FeedGallery, FeedPost, LoadMore, PostComp
 
 const ROLE = 'customer'
 
-function ShareBar({ author }) {
+function ShareBar({ author, to = '/customer/feed/new' }) {
   return (
-    <Link to="/customer/feed/new" className="feed-share">
+    <Link to={to} className="feed-share">
       <span className="feed-avatar feed-avatar-sm" aria-hidden="true">{author?.initials || <Icon name="user" />}</span>
       <span>Share something with the community…</span>
       <span className="feed-share-icon" aria-hidden="true"><Icon name="image" /></span>
@@ -17,26 +17,35 @@ function ShareBar({ author }) {
   )
 }
 
-function useViewer() {
+function useViewer(role = ROLE) {
   const [viewer, setViewer] = useState(null)
   useEffect(() => {
-    feedRequest(ROLE, '/my-posts').then((data) => setViewer(data.viewer)).catch(() => {})
-  }, [])
+    feedRequest(role, '/my-posts').then((data) => setViewer(data.viewer)).catch(() => {})
+  }, [role])
   return viewer
 }
 
-// Member home: the newest post with its latest comments, plus links to the feed.
-export function FeedHomeSection() {
+// Home page box: the newest post with its latest comments, plus links to the feed.
+// Members see it on their home; supervisors see it on theirs, linking to the Community Feed page.
+export function FeedHomeSection({ role = ROLE }) {
   const [state, setState] = useState({ loading: true, posts: [], newCount: 0, hasMore: false, error: '' })
-  const viewer = useViewer()
+  const [waiting, setWaiting] = useState(0)
+  const viewer = useViewer(role)
+  const isStaff = role === 'supervisor'
+  const feedLink = isStaff ? '/supervisor/community' : '/customer/feed'
+
+  useEffect(() => {
+    if (!isStaff) return
+    feedRequest(role, '/manage/summary').then((data) => setWaiting(data.pendingPosts + data.openReports)).catch(() => {})
+  }, [isStaff, role])
 
   useEffect(() => {
     let alive = true
-    feedRequest(ROLE, '/posts')
+    feedRequest(role, '/posts')
       .then((data) => { if (alive) setState({ loading: false, posts: data.posts, newCount: data.newCount, hasMore: data.hasMore, error: '' }) })
       .catch((error) => { if (alive) setState((previous) => ({ ...previous, loading: false, error: error.message })) })
     return () => { alive = false }
-  }, [])
+  }, [role])
 
   if (state.error) return null
   const [latest, ...rest] = state.posts
@@ -46,23 +55,30 @@ export function FeedHomeSection() {
       <div className="feed-home-head">
         <h2 id="feed-home-title">Community feed</h2>
         {state.newCount > 0 && <span className="feed-new">{state.newCount} new</span>}
-        <Link to="/customer/feed">See all posts →</Link>
+        <Link to={feedLink}>See all posts →</Link>
       </div>
-      <ShareBar author={viewer} />
+      {isStaff && waiting > 0 && (
+        <Link to="/supervisor/community?tab=approvals" className="feed-waiting">
+          <span className="feed-waiting-count">{waiting}</span>
+          <span className="feed-waiting-copy"><b>Waiting for you</b><small>Member posts and reports to review</small></span>
+          <span className="feed-waiting-go">Review →</span>
+        </Link>
+      )}
+      <ShareBar author={viewer} to={isStaff ? '/supervisor/community' : undefined} />
       {state.loading && <div className="feed-empty">Loading posts…</div>}
       {!state.loading && !latest && <div className="feed-empty">No posts yet. Be the first to share something!</div>}
       {latest && (
         <FeedPost
-          role={ROLE}
+          role={role}
           post={latest}
           isNew={state.newCount > 0}
           inlineComments
-          commentsLink={`/customer/feed/${latest.id}`}
+          commentsLink={isStaff ? undefined : `/customer/feed/${latest.id}`}
           onDeleted={() => setState((previous) => ({ ...previous, posts: previous.posts.slice(1) }))}
         />
       )}
       {older > 0 && (
-        <Link to="/customer/feed" className="feed-older">
+        <Link to={feedLink} className="feed-older">
           {state.hasMore ? 'Older posts' : `${rest.length} older post${rest.length === 1 ? '' : 's'}`} · See all posts
         </Link>
       )}
