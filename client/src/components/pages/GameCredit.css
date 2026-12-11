@@ -826,4 +826,5 @@
 }
 
 /* The basic user's page header is a three-column grid meant for other content; a plain title needs none. */
-.basic-shell .gc-page-header { display: block; }
+/* Just a title here: no tall dashboard banner height on staff phones. */
+.basic-shell .page-header.gc-page-header { display: block; min-height: 0; }

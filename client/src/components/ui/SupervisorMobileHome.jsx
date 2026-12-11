@@ -74,3 +74,59 @@ export function SupervisorMobileHome({ stats }) {
     </div>
   )
 }
+
+// Phone and tablet home screen for staff (basic users): the same stat strip and tiles as
+// supervisors, with only the screens staff can open.
+export const BASIC_HOME_TILES = [
+  { label: 'Home', icon: 'home', to: '/basic-user', tone: 'home', current: true },
+  { label: 'Customers', icon: 'users', to: '/basic-user/customers', tone: 'cyan' },
+  { label: 'Rewards & Tiers', icon: 'tier-config', to: '/basic-user/tiers', tone: 'gold' },
+  { label: 'Game Credit Configuration', icon: 'coins', to: '/basic-user/game-credit-configuration', tone: 'gold' },
+  { label: 'Support Chat', icon: 'headset', to: '/basic-user/chat', tone: 'cyan', badge: 'chat' },
+  { label: 'Settings', icon: 'settings', to: '/basic-user/settings', tone: 'slate' },
+]
+
+const BASIC_STAT_ITEMS = [
+  { label: 'Approved', icon: 'user', tone: 'blue' },
+  { label: 'Bronze', icon: 'trophy', tone: 'orange' },
+  { label: 'Silver', icon: 'shield', tone: 'purple' },
+  { label: 'Gold', icon: 'star', tone: 'green' },
+]
+
+export function BasicMobileHome({ stats }) {
+  const { unreadChatCount } = useAppLayout()
+
+  return (
+    <div className="supervisor-mobile-home">
+      <h1 className="sr-only">Staff home</h1>
+      <section className="supervisor-mobile-stats" aria-label="Customers at a glance">
+        {BASIC_STAT_ITEMS.map((item, index) => (
+          <div key={item.label} className={`supervisor-mobile-stat tone-${item.tone}`} title={stats[index]?.title}>
+            <span className="supervisor-mobile-stat-icon"><Icon name={item.icon} /></span>
+            <span className="supervisor-mobile-stat-label">{item.label}</span>
+            <strong className="supervisor-mobile-stat-value">{stats[index]?.value ?? '0'}</strong>
+          </div>
+        ))}
+      </section>
+
+      <nav className="supervisor-mobile-tiles" aria-label="Staff features">
+        {BASIC_HOME_TILES.map((tile) => (
+          <Link
+            key={tile.label}
+            to={tile.to}
+            className={`supervisor-mobile-tile tone-${tile.tone} ${tile.current ? 'is-current' : ''}`}
+            aria-current={tile.current ? 'page' : undefined}
+          >
+            <span className="supervisor-mobile-tile-icon"><Icon name={tile.icon} /></span>
+            <span className="supervisor-mobile-tile-label">{tile.label}</span>
+            {tile.badge === 'chat' && unreadChatCount > 0 && (
+              <span className="supervisor-mobile-tile-badge" aria-label={`${unreadChatCount} unread chat messages`}>
+                {unreadChatCount > 99 ? '99+' : unreadChatCount}
+              </span>
+            )}
+          </Link>
+        ))}
+      </nav>
+    </div>
+  )
+}

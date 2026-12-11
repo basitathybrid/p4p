@@ -108,6 +108,8 @@ function App() {
       <Route path="/customer/chat" element={<ProtectedRoute allowedRole="customer"><SupportChatPage role="customer" /></ProtectedRoute>} />
       <Route path="/customer/settings" element={<ProtectedRoute allowedRole="customer"><CustomerPage /></ProtectedRoute>} />
       <Route path="/basic-user" element={<ProtectedRoute allowedRole="basic"><BasicUserPage /></ProtectedRoute>} />
+      <Route path="/basic-user/customers" element={<ProtectedRoute allowedRole="basic"><BasicUserPage section="customers" /></ProtectedRoute>} />
+      <Route path="/basic-user/tiers" element={<ProtectedRoute allowedRole="basic"><BasicUserPage section="tiers" /></ProtectedRoute>} />
       <Route path="/basic-user/chat" element={<ProtectedRoute allowedRole="basic"><SupportChatPage role="basic" /></ProtectedRoute>} />
       <Route path="/basic-user/game-credit-configuration" element={<ProtectedRoute allowedRole="basic"><BasicGameCreditConfigPage /></ProtectedRoute>} />
       <Route path="/basic-user/settings" element={<ProtectedRoute allowedRole="basic"><BasicUserPage /></ProtectedRoute>} />

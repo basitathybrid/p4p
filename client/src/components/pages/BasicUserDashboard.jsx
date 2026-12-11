@@ -4,7 +4,8 @@ import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import { notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
-import { AppLayout } from '../layout/AppLayout'
+import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
+import { BasicMobileHome } from '../ui/SupervisorMobileHome'
 import { Icon, StatusBadge, TierBadge } from '../ui/Icon'
 import { CustomerUsageProfile } from '../ui/CustomerUsageProfile'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
@@ -389,10 +390,30 @@ export function BasicUserDashboard() {
   )
 }
 
-export function BasicUserPage() {
-  return (
-    <AppLayout route="basic">
-      <BasicUserDashboard />
-    </AppLayout>
-  )
+// Phones and tablets get the supervisor-style tile home; each section opens on its own
+// screen from a tile. Desktop keeps everything on one dashboard.
+export function BasicUserPage({ section }) {
+  const isCompact = useIsCompactLayout()
+  let content = <BasicUserDashboard />
+  if (isCompact && section === 'customers') {
+    content = (
+      <>
+        <h1 className="basic-section-title">Customers</h1>
+        <div className="view-only-alert">
+          <Icon name="info" /> Select an approved customer to edit profile details.
+        </div>
+        <BasicUserTable />
+      </>
+    )
+  } else if (isCompact && section === 'tiers') {
+    content = (
+      <>
+        <h1 className="basic-section-title">Rewards &amp; Tiers</h1>
+        <BasicTierThresholds />
+      </>
+    )
+  } else if (isCompact) {
+    content = <BasicMobileHome stats={roles.basic.stats} />
+  }
+  return <AppLayout route="basic">{content}</AppLayout>
 }

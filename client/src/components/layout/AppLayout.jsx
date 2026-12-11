@@ -113,6 +113,8 @@ export function AppLayout({ route, children }) {
   }
   // Home Banners is only for the master supervisor account.
   const isMasterSupervisor = useIsMasterSupervisor(route === 'supervisor')
+  // Supervisors and staff (basic users) share the same phone header, tiles and Home link.
+  const isStaffPortal = route === 'supervisor' || route === 'basic'
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [displayUser, setDisplayUser] = useState(() => customerDisplayUser(cachedSession, currentRole.user) || currentRole.user)
@@ -575,19 +577,19 @@ export function AppLayout({ route, children }) {
             <Icon name="menu" />
           </button>
 
-          {route === 'supervisor' && (
-            <Link to="/supervisor" className="supervisor-mobile-brand" aria-label="Supervisor home">
+          {isStaffPortal && (
+            <Link to={currentRole.path} className="supervisor-mobile-brand" aria-label={route === 'supervisor' ? 'Supervisor home' : 'Home'}>
               <img src={play4PerksLogo} alt="Play4Perks" />
             </Link>
           )}
 
           <div className="topbar-actions">
-            {route === 'supervisor' && (
+            {isStaffPortal && (
               <div className="supervisor-mobile-identity" aria-label={`Signed in as ${displayUser.name}`}>
                 <span className="supervisor-mobile-identity-icon"><Icon name="user" /></span>
                 <span className="supervisor-mobile-identity-copy">
                   <span className="supervisor-mobile-identity-tags">
-                    <span className="supervisor-mobile-identity-tag">Executive Oversight</span>
+                    <span className="supervisor-mobile-identity-tag">{route === 'supervisor' ? 'Executive Oversight' : 'PayFe Operations'}</span>
                     {isMasterSupervisor && <span className="master-badge">Master</span>}
                   </span>
                   <span className="supervisor-mobile-identity-name">{displayUser.name}</span>
@@ -662,8 +664,8 @@ export function AppLayout({ route, children }) {
         </header>
 
         <div className="content-area">
-          {route === 'supervisor' && (location.pathname !== '/supervisor' || location.hash) && (
-            <Link to="/supervisor" className="supervisor-mobile-back">
+          {isStaffPortal && (location.pathname !== currentRole.path || location.hash) && (
+            <Link to={currentRole.path} className="supervisor-mobile-back">
               <Icon name="chevron" className="supervisor-mobile-back-icon" />
               <span>Home</span>
             </Link>

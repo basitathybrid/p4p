@@ -8716,10 +8716,6 @@ button {
     padding: 12px 10px 20px;
   }
 
-  .basic-shell .page-header {
-    min-height: 299.828125px;
-  }
-
   .supervisor-shell .hero-left {
     padding: 12px !important;
   }
@@ -8987,11 +8983,11 @@ button {
 }
 
 @media (max-width: 1024px) {
-  .supervisor-shell .sidebar {
+  :is(.supervisor-shell, .basic-shell) .sidebar {
     display: none;
   }
 
-  .supervisor-shell .topbar {
+  :is(.supervisor-shell, .basic-shell) .topbar {
     position: sticky;
     top: 0;
     gap: 8px;
@@ -9001,7 +8997,7 @@ button {
     background: rgba(14, 5, 32, 0.86);
   }
 
-  .supervisor-shell .supervisor-mobile-brand {
+  :is(.supervisor-shell, .basic-shell) .supervisor-mobile-brand {
     display: flex;
     align-items: center;
     flex: 0 0 auto;
@@ -9015,14 +9011,14 @@ button {
     object-fit: contain;
   }
 
-  .supervisor-shell .topbar-actions {
+  :is(.supervisor-shell, .basic-shell) .topbar-actions {
     width: auto;
     flex: 1 1 auto;
     min-width: 0;
     gap: 8px;
   }
 
-  .supervisor-shell .supervisor-mobile-identity {
+  :is(.supervisor-shell, .basic-shell) .supervisor-mobile-identity {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -9085,7 +9081,7 @@ button {
   }
 
   /* The bell is no longer at the right edge, so pin the dropdown under the whole top bar. */
-  .supervisor-shell .notifications-dropdown {
+  :is(.supervisor-shell, .basic-shell) .notifications-dropdown {
     position: fixed;
     top: 66px;
     right: 12px;
@@ -9095,14 +9091,14 @@ button {
     margin-left: auto;
   }
 
-  .supervisor-shell .toolbar-user {
+  :is(.supervisor-shell, .basic-shell) .toolbar-user {
     padding: 0;
     border: none;
     background: transparent;
     box-shadow: none;
   }
 
-  .supervisor-shell .supervisor-mobile-back {
+  :is(.supervisor-shell, .basic-shell) .supervisor-mobile-back {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -9277,7 +9273,7 @@ button {
 
 /* Tablets: more room, so four tiles a row and larger figures. */
 @media (min-width: 600px) and (max-width: 1024px) {
-  .supervisor-shell .content-area {
+  :is(.supervisor-shell, .basic-shell) .content-area {
     padding-left: 24px;
     padding-right: 24px;
   }
@@ -11021,9 +11017,9 @@ button {
   .banner-preview-actions > button { width: 100%; }
 }
 
-/* Customer and supervisor headers: a solid gold bell and a gold-ringed avatar. */
+/* Customer, supervisor and staff headers: a solid gold bell and a gold-ringed avatar. */
 .customer-shell .notification-wrap .header-icon,
-.supervisor-shell .notification-wrap .header-icon {
+:is(.supervisor-shell, .basic-shell) .notification-wrap .header-icon {
   border: 1.5px solid #ffe08a;
   background: linear-gradient(145deg, #ffe58f 0%, #f5c542 45%, #c98a12 100%);
   color: #3a2200;
@@ -11031,39 +11027,31 @@ button {
 }
 
 .customer-shell .notification-wrap .header-icon::before,
-.supervisor-shell .notification-wrap .header-icon::before {
+:is(.supervisor-shell, .basic-shell) .notification-wrap .header-icon::before {
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.35), transparent 55%);
 }
 
 .customer-shell .notification-wrap .header-icon svg,
-.supervisor-shell .notification-wrap .header-icon svg { filter: none; }
+:is(.supervisor-shell, .basic-shell) .notification-wrap .header-icon svg { filter: none; }
 
 .customer-shell .toolbar-avatar,
-.supervisor-shell .toolbar-avatar {
+:is(.supervisor-shell, .basic-shell) .toolbar-avatar {
   border: 2px solid #f5c542;
   background: linear-gradient(145deg, #3a1468, #1d0a33);
   color: #ffcf55;
   box-shadow: 0 0 0 2px rgba(245, 197, 66, 0.18), 0 6px 16px rgba(245, 197, 66, 0.25);
 }
 
-/* Person icon in the supervisor's phone name box: solid gold, like the bell. */
-.supervisor-shell .supervisor-mobile-identity-icon {
+/* Person icon in the supervisor's and staff's phone name box: solid gold, like the bell. */
+:is(.supervisor-shell, .basic-shell) .supervisor-mobile-identity-icon {
   border: 1px solid #ffe08a;
   background: linear-gradient(145deg, #ffe58f 0%, #f5c542 45%, #c98a12 100%);
   color: #3a2200;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 3px 10px rgba(245, 197, 66, 0.3);
 }
 
-/* Staff (basic user) portal on phones and tablets: the bell is not at the right edge, so
-   the notifications panel ran off the left of the screen. Hang it from the whole top bar. */
-@media (max-width: 1024px) {
-  .basic-shell .notification-wrap { position: static; }
-  .basic-shell .notifications-dropdown {
-    top: calc(100% + 6px);
-    left: 12px;
-    right: 12px;
-    width: auto;
-    max-width: 420px;
-    margin-left: auto;
-  }
-}
+/* Supervisor and staff menu buttons: gold lines, like the customer header. */
+:is(.supervisor-shell, .basic-shell) .mobile-nav-toggle { color: #f5c542; }
+
+/* Staff phone screens opened from a tile (Customers, Rewards & Tiers). */
+.basic-section-title { margin: 0 0 12px; color: #fff; font-size: 22px; font-weight: 800; }
