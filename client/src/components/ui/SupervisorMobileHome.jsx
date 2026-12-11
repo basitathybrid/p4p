@@ -12,6 +12,7 @@ export const SUPERVISOR_HOME_TILES = [
   { label: 'Uploads', icon: 'upload', to: '/supervisor/uploads', tone: 'purple' },
   { label: 'Tier Configuration', icon: 'tier-config', to: '/supervisor/tiers', tone: 'gold' },
   { label: 'Home Banners', icon: 'image', to: '/supervisor/banners', tone: 'purple', masterOnly: true },
+  { label: 'Community Feed', icon: 'feed', to: '/supervisor/community', tone: 'gold' },
   { label: 'Daily Missions', icon: 'spark', to: '/supervisor/missions', tone: 'gold' },
   { label: 'Game Credit Requests', icon: 'gamepad', to: '/supervisor/game-credit?tab=requests', tone: 'green' },
   { label: 'Game Credit Configuration', icon: 'coins', to: '/supervisor/game-credit?tab=configuration', tone: 'gold' },

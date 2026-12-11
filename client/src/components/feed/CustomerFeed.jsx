@@ -1,0 +1,292 @@
+import { useCallback, useEffect, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router-dom'
+import { AppLayout } from '../layout/AppLayout'
+import { Icon } from '../ui/Icon'
+import { feedRequest } from '../../feedApi'
+import { CommentComposer, FeedComment, FeedGallery, FeedPost, LoadMore, PostComposer } from './Feed'
+
+const ROLE = 'customer'
+
+function ShareBar({ author }) {
+  return (
+    <Link to="/customer/feed/new" className="feed-share">
+      <span className="feed-avatar feed-avatar-sm" aria-hidden="true">{author?.initials || <Icon name="user" />}</span>
+      <span>Share something with the community…</span>
+      <span className="feed-share-icon" aria-hidden="true"><Icon name="image" /></span>
+    </Link>
+  )
+}
+
+function useViewer() {
+  const [viewer, setViewer] = useState(null)
+  useEffect(() => {
+    feedRequest(ROLE, '/my-posts').then((data) => setViewer(data.viewer)).catch(() => {})
+  }, [])
+  return viewer
+}
+
+// Member home: the newest post with its latest comments, plus links to the feed.
+export function FeedHomeSection() {
+  const [state, setState] = useState({ loading: true, posts: [], newCount: 0, hasMore: false, error: '' })
+  const viewer = useViewer()
+
+  useEffect(() => {
+    let alive = true
+    feedRequest(ROLE, '/posts')
+      .then((data) => { if (alive) setState({ loading: false, posts: data.posts, newCount: data.newCount, hasMore: data.hasMore, error: '' }) })
+      .catch((error) => { if (alive) setState((previous) => ({ ...previous, loading: false, error: error.message })) })
+    return () => { alive = false }
+  }, [])
+
+  if (state.error) return null
+  const [latest, ...rest] = state.posts
+  const older = rest.length + (state.hasMore ? 1 : 0)
+  return (
+    <section className="feed-home" aria-labelledby="feed-home-title">
+      <div className="feed-home-head">
+        <h2 id="feed-home-title">Community feed</h2>
+        {state.newCount > 0 && <span className="feed-new">{state.newCount} new</span>}
+        <Link to="/customer/feed">See all posts →</Link>
+      </div>
+      <ShareBar author={viewer} />
+      {state.loading && <div className="feed-empty">Loading posts…</div>}
+      {!state.loading && !latest && <div className="feed-empty">No posts yet. Be the first to share something!</div>}
+      {latest && (
+        <FeedPost
+          role={ROLE}
+          post={latest}
+          isNew={state.newCount > 0}
+          inlineComments
+          commentsLink={`/customer/feed/${latest.id}`}
+          onDeleted={() => setState((previous) => ({ ...previous, posts: previous.posts.slice(1) }))}
+        />
+      )}
+      {older > 0 && (
+        <Link to="/customer/feed" className="feed-older">
+          {state.hasMore ? 'Older posts' : `${rest.length} older post${rest.length === 1 ? '' : 's'}`} · See all posts
+        </Link>
+      )}
+    </section>
+  )
+}
+
+function CustomerFeed() {
+  const [posts, setPosts] = useState([])
+  const [state, setState] = useState({ loading: true, busy: false, hasMore: false, nextOffset: 0, newCount: 0, error: '' })
+  const [waiting, setWaiting] = useState(0)
+  const viewer = useViewer()
+
+  const load = useCallback(async (offset) => {
+    setState((previous) => ({ ...previous, busy: true }))
+    try {
+      const data = await feedRequest(ROLE, `/posts?offset=${offset}`)
+      setPosts((previous) => (offset ? [...previous, ...data.posts.filter((post) => !previous.some((item) => item.id === post.id))] : data.posts))
+      setState((previous) => ({
+        ...previous, loading: false, busy: false, hasMore: data.hasMore, nextOffset: data.nextOffset,
+        newCount: offset ? previous.newCount : data.newCount, error: '',
+      }))
+      if (!offset) feedRequest(ROLE, '/seen', { method: 'POST' }).catch(() => {})
+    } catch (error) {
+      setState((previous) => ({ ...previous, loading: false, busy: false, error: error.message }))
+    }
+  }, [])
+
+  useEffect(() => { load(0) }, [load])
+  useEffect(() => {
+    feedRequest(ROLE, '/my-posts').then((data) => setWaiting(data.posts.filter((post) => post.status === 'pending').length)).catch(() => {})
+  }, [])
+
+  const more = useCallback(() => { if (!state.busy && state.hasMore) load(state.nextOffset) }, [load, state.busy, state.hasMore, state.nextOffset])
+
+  return (
+    <div className="feed-page">
+      <div className="feed-page-head">
+        <Link to="/customer" className="feed-back" aria-label="Back to home"><Icon name="chevron-left" /></Link>
+        <h1>Community feed</h1>
+      </div>
+      <ShareBar author={viewer} />
+      {waiting > 0 && (
+        <Link to="/customer/feed/new" className="feed-waiting">
+          <span className="feed-waiting-count">{waiting}</span>
+          <span className="feed-waiting-copy"><b>Your post{waiting === 1 ? ' is' : 's are'} waiting for approval</b><small>Only you can see {waiting === 1 ? 'it' : 'them'} until a supervisor approves.</small></span>
+          <span className="feed-waiting-go">View →</span>
+        </Link>
+      )}
+      {state.loading && <div className="feed-empty">Loading posts…</div>}
+      {state.error && <p className="feed-error" role="alert">{state.error}</p>}
+      {!state.loading && !state.error && !posts.length && <div className="feed-empty">No posts yet. Be the first to share something!</div>}
+      {posts.map((post, index) => (
+        <FeedPost
+          key={post.id}
+          role={ROLE}
+          post={post}
+          isNew={index < state.newCount}
+          commentsLink={`/customer/feed/${post.id}`}
+          onDeleted={(gone) => setPosts((list) => list.filter((item) => item.id !== gone.id))}
+        />
+      ))}
+      <LoadMore onMore={more} busy={state.busy} hasMore={state.hasMore} />
+    </div>
+  )
+}
+
+function CustomerFeedPost() {
+  const { id } = useParams()
+  const navigate = useNavigate()
+  const [post, setPost] = useState(null)
+  const [comments, setComments] = useState([])
+  const [paging, setPaging] = useState({ hasMore: false, nextOffset: 0, busy: false })
+  const [error, setError] = useState('')
+
+  const loadComments = useCallback(async (offset) => {
+    setPaging((previous) => ({ ...previous, busy: true }))
+    try {
+      const data = await feedRequest(ROLE, `/posts/${id}/comments?offset=${offset}`)
+      setComments((previous) => (offset ? [...previous, ...data.comments] : data.comments))
+      setPaging({ hasMore: data.hasMore, nextOffset: data.nextOffset, busy: false })
+    } catch (failure) {
+      setPaging((previous) => ({ ...previous, busy: false }))
+      setError(failure.message)
+    }
+  }, [id])
+
+  useEffect(() => {
+    setPost(null)
+    setError('')
+    feedRequest(ROLE, `/posts/${id}`).then((data) => setPost(data.post)).catch((failure) => setError(failure.message))
+    loadComments(0)
+    feedRequest(ROLE, '/seen', { method: 'POST' }).catch(() => {})
+  }, [id, loadComments])
+
+  return (
+    <div className="feed-page">
+      <div className="feed-page-head">
+        <Link to="/customer/feed" className="feed-back" aria-label="Back to the feed"><Icon name="chevron-left" /></Link>
+        <h1>Comments</h1>
+      </div>
+      {error && <div className="feed-empty">{error}</div>}
+      {post && (
+        <FeedPost
+          role={ROLE}
+          post={{ ...post, commentCount: Math.max(post.commentCount, comments.length) }}
+          onChange={setPost}
+          onDeleted={() => navigate('/customer/feed')}
+        />
+      )}
+      {post && post.status === 'approved' && (
+        <>
+          <div className="feed-comments-panel" aria-label="Comments">
+            {!comments.length && !paging.busy && <p className="feed-muted">No comments yet. Say something nice!</p>}
+            {comments.map((comment) => (
+              <FeedComment
+                key={comment.id}
+                role={ROLE}
+                comment={comment}
+                onDeleted={(gone) => {
+                  setComments((list) => list.filter((item) => item.id !== gone.id))
+                  setPost((previous) => ({ ...previous, commentCount: Math.max(0, previous.commentCount - 1) }))
+                }}
+              />
+            ))}
+            {paging.hasMore && (
+              <button type="button" className="feed-link-button" disabled={paging.busy} onClick={() => loadComments(paging.nextOffset)}>
+                {paging.busy ? 'Loading…' : 'Show older comments'}
+              </button>
+            )}
+          </div>
+          <div className="feed-sticky-composer">
+            <CommentComposer
+              role={ROLE}
+              postId={post.id}
+              onAdded={(comment) => {
+                setComments((list) => [comment, ...list])
+                setPost((previous) => ({ ...previous, commentCount: previous.commentCount + 1 }))
+              }}
+            />
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
+
+function MyPost({ post, onDeleted }) {
+  const [error, setError] = useState('')
+  const declined = post.status === 'declined'
+  async function remove() {
+    try {
+      await feedRequest(ROLE, `/posts/${post.id}`, { method: 'DELETE' })
+      onDeleted(post)
+    } catch (failure) {
+      setError(failure.message)
+    }
+  }
+  return (
+    <article className={`feed-post feed-mine${declined ? ' is-declined' : ''}`}>
+      <div className="feed-mine-label">
+        <Icon name={declined ? 'x' : 'pending'} />
+        <span>{declined ? 'Not approved' : 'Waiting for approval'}</span>
+        <span>Only you can see this</span>
+      </div>
+      {declined && <p className="feed-mine-reason" style={{ paddingTop: 12 }}>Reason: {post.declineReason}</p>}
+      {post.body && <p className="feed-post-text" style={{ paddingTop: declined ? 0 : 12 }}>{post.body}</p>}
+      <FeedGallery role={ROLE} images={post.images} />
+      <div className="feed-post-actions">
+        <button type="button" className="is-danger" onClick={remove}><Icon name="trash" /> {declined ? 'Remove' : 'Delete post'}</button>
+      </div>
+      {error && <p className="feed-error" role="alert" style={{ padding: '0 12px 12px' }}>{error}</p>}
+    </article>
+  )
+}
+
+function CustomerNewPost() {
+  const [mine, setMine] = useState({ loading: true, posts: [], viewer: null, maxPending: 5 })
+  const [sent, setSent] = useState(false)
+
+  const loadMine = useCallback(() => {
+    feedRequest(ROLE, '/my-posts')
+      .then((data) => setMine({ loading: false, posts: data.posts, viewer: data.viewer, maxPending: data.maxPending }))
+      .catch(() => setMine((previous) => ({ ...previous, loading: false })))
+  }, [])
+  useEffect(() => { loadMine() }, [loadMine])
+
+  const pending = mine.posts.filter((post) => post.status === 'pending').length
+  const full = pending >= mine.maxPending
+
+  return (
+    <div className="feed-page">
+      <div className="feed-page-head">
+        <Link to="/customer/feed" className="feed-back" aria-label="Back to the feed"><Icon name="chevron-left" /></Link>
+        <h1>New post</h1>
+      </div>
+      {sent && <p className="feed-status" role="status">Sent! A supervisor will check your post. You'll get a notification when it's live.</p>}
+      {full
+        ? <div className="feed-empty">You have {mine.maxPending} posts waiting for approval. You can share more once a supervisor has checked them.</div>
+        : (
+          <PostComposer
+            role={ROLE}
+            author={mine.viewer}
+            submitLabel="Send for approval"
+            note="A supervisor checks member posts before everyone can see them. You'll get a notification when yours is approved."
+            onPosted={() => { setSent(true); loadMine() }}
+          />
+        )}
+      {mine.posts.length > 0 && <h2 className="feed-section-title">Your posts</h2>}
+      {mine.posts.map((post) => (
+        <MyPost key={post.id} post={post} onDeleted={(gone) => setMine((previous) => ({ ...previous, posts: previous.posts.filter((item) => item.id !== gone.id) }))} />
+      ))}
+    </div>
+  )
+}
+
+export function CustomerFeedPage() {
+  return <AppLayout route="customer"><CustomerFeed /></AppLayout>
+}
+
+export function CustomerFeedPostPage() {
+  return <AppLayout route="customer"><CustomerFeedPost /></AppLayout>
+}
+
+export function CustomerNewPostPage() {
+  return <AppLayout route="customer"><CustomerNewPost /></AppLayout>
+}

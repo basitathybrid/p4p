@@ -95,6 +95,9 @@ const config = {
       WelcomeStart: `${ROOT_URL}supervisor/tier-welcome/start`,
       WelcomeStop: `${ROOT_URL}supervisor/tier-welcome/stop`,
     },
+    Feed: {
+      Base: `${ROOT_URL}feed`,
+    },
     Banners: {
       List: `${ROOT_URL}banners`,
       Image: (id, version) => `${ROOT_URL}banners/${encodeURIComponent(id)}/image?v=${encodeURIComponent(version)}`,

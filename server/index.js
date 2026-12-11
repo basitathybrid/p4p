@@ -46,6 +46,7 @@ const { router: gameLoungeRouter } = require('./gameLounge');
 const { router: birthdayRouter, startBirthdayJobs } = require('./birthdayFreeplay');
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
 const { router: homeBannersRouter } = require('./homeBanners');
+const { router: communityFeedRouter, startFeedCleanup } = require('./communityFeed');
 const { router: tierWelcomeRouter, shownTierSql, isWelcomeMonthActive, customerWelcomeStatus, startWelcomeMonthJobs } = require('./tierWelcome');
 const {
   createSignupSession,
@@ -73,6 +74,7 @@ app.use('/api/birthday', birthdayRouter);
 app.use('/api/game-credit', gameCreditRouter);
 app.use('/api/supervisor/tier-welcome', tierWelcomeRouter);
 app.use('/api/banners', homeBannersRouter);
+app.use('/api/feed', communityFeedRouter);
 app.use(express.json());
 app.use(express.text({ type: ['text/csv', 'application/csv'] }));
 
@@ -1863,6 +1865,7 @@ app.use((error, req, res, next) => {
 async function startServer() {
   await migrateDatabase();
   startChatRetention();
+  startFeedCleanup();
   startBirthdayJobs();
   startWelcomeMonthJobs();
   app.listen(PORT, () => {

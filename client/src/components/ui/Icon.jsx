@@ -11,6 +11,12 @@ export function Icon({ name, className = '' }) {
 
   const icons = {
     dashboard: (<svg {...common}><path d="M4 11.5h7V4H4zm9 0h7V4h-7zm-9 9h7v-7H4zm9 0h7v-7h-7z" /></svg>),
+    heart: (<svg {...common}><path d="M12 20.5s-7.2-4.4-9.3-8.7C1.1 8.5 3.1 4.8 6.8 4.8c2.2 0 3.6 1.3 5.2 3 1.6-1.7 3-3 5.2-3 3.7 0 5.7 3.7 4.1 7-2.1 4.3-9.3 8.7-9.3 8.7z" /></svg>),
+    'heart-filled': (<svg {...common} fill="currentColor"><path d="M12 20.5s-7.2-4.4-9.3-8.7C1.1 8.5 3.1 4.8 6.8 4.8c2.2 0 3.6 1.3 5.2 3 1.6-1.7 3-3 5.2-3 3.7 0 5.7 3.7 4.1 7-2.1 4.3-9.3 8.7-9.3 8.7z" /></svg>),
+    more: (<svg {...common}><circle cx="5" cy="12" r="1.4" fill="currentColor" /><circle cx="12" cy="12" r="1.4" fill="currentColor" /><circle cx="19" cy="12" r="1.4" fill="currentColor" /></svg>),
+    flag: (<svg {...common}><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></svg>),
+    trash: (<svg {...common}><path d="M4 7h16M9 7V4.5h6V7M6.5 7l1 12.5h9l1-12.5" /><path d="M10 11v5M14 11v5" /></svg>),
+    feed: (<svg {...common}><rect x="3.5" y="4" width="17" height="16" rx="3" /><path d="M7.5 9h9M7.5 12.5h9M7.5 16h5" /></svg>),
     home: (<svg {...common}><path d="M3 10.5 12 3l9 7.5" /><path d="M5.5 9.5V19h13V9.5" /><path d="M10 19v-6h4v6" /></svg>),
     users: (<svg {...common}><path d="M14.5 19a4 4 0 0 0-8 0" /><circle cx="10.5" cy="8.5" r="3.2" /><path d="M16 5.6a3.1 3.1 0 0 1 0 5.8M21 19a4 4 0 0 0-3-3.9" /></svg>),
     user: (<svg {...common}><path d="M16 19a4 4 0 0 0-8 0" /><circle cx="12" cy="8" r="3.5" /></svg>),

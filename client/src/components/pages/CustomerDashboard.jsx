@@ -10,6 +10,7 @@ import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tier
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { CustomerMobileHome } from '../ui/CustomerMobileHome'
 import { HomeBannerCarousel } from '../ui/HomeBannerCarousel'
+import { FeedHomeSection } from '../feed/CustomerFeed'
 import { Icon, StatusBadge } from '../ui/Icon'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import AnonymousSupportWidget from '../ui/AnonymousSupportWidget'
@@ -560,6 +561,8 @@ function CustomerApprovedDashboard({ application, usage, transactions, section =
         <section className="top-cards-grid">
           <CustomerOverview application={application} usage={usage} profileImage={profileImage} />
         </section>
+
+        <div className="feed-home-desktop"><FeedHomeSection /></div>
 
         {missionsSection}
 

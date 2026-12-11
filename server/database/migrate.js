@@ -605,6 +605,91 @@ const MIGRATIONS = [
       }
     },
   },
+  {
+    // Community feed: supervisor posts go live at once, member posts wait for a supervisor.
+    // Pictures live in S3 (feed-images/) or server/storage locally; rows keep only their keys.
+    id: '028_community_feed',
+    async up(conn) {
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS feed_posts (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          author_role ENUM('supervisor', 'customer') NOT NULL,
+          author_id VARCHAR(32) NOT NULL,
+          author_name VARCHAR(120) NOT NULL,
+          body TEXT NOT NULL,
+          status ENUM('pending', 'approved', 'declined') NOT NULL,
+          decline_reason VARCHAR(300) NULL,
+          reviewed_by VARCHAR(120) NULL,
+          reviewed_at DATETIME NULL,
+          published_at DATETIME NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+          deleted_at DATETIME NULL,
+          INDEX idx_feed_posts_live (status, deleted_at, id),
+          INDEX idx_feed_posts_author (author_role, author_id, status)
+        )
+      `);
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS feed_images (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          post_id BIGINT UNSIGNED NULL,
+          uploader_key VARCHAR(40) NOT NULL,
+          image_key VARCHAR(80) NOT NULL,
+          image_type VARCHAR(32) NOT NULL,
+          width INT NOT NULL DEFAULT 0,
+          height INT NOT NULL DEFAULT 0,
+          bytes INT NOT NULL DEFAULT 0,
+          sort_order INT NOT NULL DEFAULT 0,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          INDEX idx_feed_images_post (post_id, sort_order),
+          INDEX idx_feed_images_unclaimed (post_id, created_at)
+        )
+      `);
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS feed_likes (
+          post_id BIGINT UNSIGNED NOT NULL,
+          liker_key VARCHAR(40) NOT NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          PRIMARY KEY (post_id, liker_key)
+        )
+      `);
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS feed_comments (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          post_id BIGINT UNSIGNED NOT NULL,
+          author_role ENUM('supervisor', 'customer') NOT NULL,
+          author_id VARCHAR(32) NOT NULL,
+          author_name VARCHAR(120) NOT NULL,
+          body VARCHAR(1000) NOT NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          deleted_at DATETIME NULL,
+          INDEX idx_feed_comments_post (post_id, deleted_at, id),
+          INDEX idx_feed_comments_author (author_role, author_id, created_at)
+        )
+      `);
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS feed_reports (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          target_type ENUM('post', 'comment') NOT NULL,
+          target_id BIGINT UNSIGNED NOT NULL,
+          reporter_key VARCHAR(40) NOT NULL,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          resolved_at DATETIME NULL,
+          resolved_by VARCHAR(120) NULL,
+          resolution ENUM('removed', 'kept') NULL,
+          UNIQUE KEY uq_feed_reports (target_type, target_id, reporter_key),
+          INDEX idx_feed_reports_open (resolved_at, target_type, target_id)
+        )
+      `);
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS feed_seen (
+          viewer_key VARCHAR(40) NOT NULL PRIMARY KEY,
+          last_seen_at DATETIME NULL,
+          updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        )
+      `);
+    },
+  },
 ];
 
 async function migrateDatabase() {

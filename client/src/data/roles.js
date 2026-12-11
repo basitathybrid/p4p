@@ -71,7 +71,7 @@ export const roles = {
   supervisor: {
     name: 'Supervisor',
     path: '/supervisor',
-    sidebar: ['Dashboard', 'Pending Approvals', 'Transactions', 'Tier Configuration', 'Home Banners', 'Daily Missions', 'Game Credit Points', 'Game Credit', 'Reports', 'Audit Logs', 'Support Chat', 'Lounge Reports', 'ID Verifications', 'Birthday Freeplay', 'Settings'],
+    sidebar: ['Dashboard', 'Pending Approvals', 'Transactions', 'Tier Configuration', 'Home Banners', 'Community Feed', 'Daily Missions', 'Game Credit Points', 'Game Credit', 'Reports', 'Audit Logs', 'Support Chat', 'Lounge Reports', 'ID Verifications', 'Birthday Freeplay', 'Settings'],
     user: { name: 'Maria Rodriguez', role: 'Supervisor' },
     stats: [
       { title: 'Pending Applications', value: '0', note: 'Queue is clear', tone: 'blue' },

@@ -61,6 +61,7 @@ export function AppLayout({ route, children }) {
   const navigate = useNavigate()
   const customerSidebar = [
     { label: 'Home', icon: 'home', to: '/customer' },
+    { label: 'Community Feed', icon: 'feed', to: '/customer/feed' },
     { label: 'Transactions', icon: 'history', to: '/customer/transactions' },
     { label: 'Daily Missions', icon: 'spark', to: '/customer/missions' },
     { label: 'Claim Game Credit', icon: 'controller', to: '/customer/game-credit' },
@@ -85,6 +86,7 @@ export function AppLayout({ route, children }) {
     'Game Credit Points': 'coins',
     'Tier Configuration': 'tier-config',
     'Home Banners': 'image',
+    'Community Feed': 'feed',
     'Daily Missions': 'spark',
     Reports: 'reports',
     'Audit Logs': 'audit',
@@ -100,6 +102,7 @@ export function AppLayout({ route, children }) {
     Transactions: '/supervisor/transactions',
     'Tier Configuration': '/supervisor/tiers',
     'Home Banners': '/supervisor/banners',
+    'Community Feed': '/supervisor/community',
     'Lounge Reports': '/supervisor/lounge-reports',
     'ID Verifications': '/supervisor/id-verifications',
     'Birthday Freeplay': '/supervisor/birthday-freeplay',
