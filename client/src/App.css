@@ -11055,3 +11055,32 @@ button {
 
 /* Staff phone screens opened from a tile (Customers, Rewards & Tiers). */
 .basic-section-title { margin: 0 0 12px; color: #fff; font-size: 22px; font-weight: 800; }
+
+/* Staff (basic user) view-only screens: a gold lock note, plain status text, fixed amounts. */
+.staff-view-only-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px;
+  padding: 10px 14px;
+  border: 1px solid rgba(245, 197, 66, 0.45);
+  border-radius: 12px;
+  background: rgba(245, 197, 66, 0.08);
+  color: #ffe6a3;
+  font-size: 14px;
+  font-weight: 600;
+}
+.staff-view-only-note svg { width: 18px; height: 18px; flex: none; color: #f5c542; }
+@media (min-width: 851px) {
+  .mission-admin-table.is-read-only .mission-admin-table-head,
+  .mission-admin-table.is-read-only .mission-admin-row { grid-template-columns: 2fr 1.3fr .9fr .7fr; }
+}
+@media (max-width: 850px) {
+  .supervisor-missions-page .mission-admin-row > .mission-status-text { grid-area: toggle; justify-self: end; align-self: center; }
+}
+.mission-status-text { justify-self: start; padding: 4px 10px; border-radius: 999px; background: rgba(195, 182, 224, 0.14); color: #c3b6e0; font-size: 12px; font-weight: 700; }
+.mission-status-text.active { background: rgba(57, 217, 138, 0.16); color: #39d98a; }
+.basic-threshold-amount.is-read-only { display: flex; align-items: center; justify-content: flex-end; font-weight: 800; color: #fff; }
+.bday-verify-card.is-read-only { grid-template-columns: minmax(0, 1fr); }
+/* Staff pages whose header is just a title: no banner grid, so the title stays on one line. */
+.basic-shell .page-header.staff-title-header { display: block; min-height: 0; }

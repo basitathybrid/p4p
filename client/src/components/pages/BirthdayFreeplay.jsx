@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { AppLayout } from '../layout/AppLayout'
+import { Icon } from '../ui/Icon'
 import { cleanThresholdInput } from '../../tierThresholds'
 import './BirthdayFreeplay.css'
 
@@ -13,7 +14,7 @@ const MAX_ID_BYTES = 10 * 1024 * 1024
 const ID_FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
 
 function authHeaders(role) {
-  const token = localStorage.getItem(role === 'supervisor' ? 'p4p_supervisor_token' : 'p4p_customer_token')
+  const token = localStorage.getItem(role === 'supervisor' ? 'p4p_supervisor_token' : role === 'basic' ? 'p4p_basic_token' : 'p4p_customer_token')
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
@@ -379,7 +380,29 @@ function VerificationCard({ verification, rejectReasons, onDone }) {
   )
 }
 
-export function SupervisorIdVerificationsPage() {
+// Staff see a waiting ID's account details only: no photo, no checks, no approve or reject.
+function VerificationSummary({ verification }) {
+  return (
+    <article className="bday-verify-card is-read-only">
+      <div>
+        <table className="bday-compare">
+          <thead><tr><th scope="col" /><th scope="col">On the account</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Name</th><td>{verification.name}</td></tr>
+            <tr><th scope="row">Date of birth</th><td>{formatDay(verification.dateOfBirth)}</td></tr>
+            <tr><th scope="row">ID type</th><td>{verification.idTypeLabel}{verification.idState ? ` · ${verification.idState}` : ''}</td></tr>
+            <tr><th scope="row">Phone</th><td>{verification.phone}</td></tr>
+            <tr><th scope="row">Tier</th><td><TierBadge tier={verification.tier} /></td></tr>
+          </tbody>
+        </table>
+        <p className="bday-muted small">Uploaded {formatDateTime(verification.submittedAt)} · waiting for a supervisor</p>
+      </div>
+    </article>
+  )
+}
+
+export function SupervisorIdVerificationsPage({ role = 'supervisor' }) {
+  const readOnly = role !== 'supervisor'
   const options = useBirthdayOptions()
   const [tab, setTab] = useState('pending')
   const [items, setItems] = useState([])
@@ -390,7 +413,7 @@ export function SupervisorIdVerificationsPage() {
   const load = useCallback(async () => {
     setLoading(true)
     try {
-      const data = await requestJson(`${config.REST_API.Birthday.Verifications}?status=${tab}`, 'supervisor')
+      const data = await requestJson(`${config.REST_API.Birthday.Verifications}?status=${tab}`, role)
       setItems(data.verifications)
       setError('')
     } catch (loadError) {
@@ -398,14 +421,15 @@ export function SupervisorIdVerificationsPage() {
     } finally {
       setLoading(false)
     }
-  }, [tab])
+  }, [tab, role])
 
   useEffect(() => { load() }, [load])
 
   return (
-    <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>ID Verifications</h1></div>
-      <p className="bday-intro">Players upload a US government ID to verify their birthday. Compare it with the account, then approve or reject it. The photo is deleted either way.</p>
+    <AppLayout route={role}>
+      <div className="page-header compact staff-title-header"><h1>ID Verifications</h1></div>
+      <p className="bday-intro">Players upload a US government ID to verify their birthday. {readOnly ? 'A supervisor compares it with the account and approves or rejects it.' : 'Compare it with the account, then approve or reject it.'} The photo is deleted either way.</p>
+      {readOnly && <p className="staff-view-only-note"><Icon name="lock" /> View only. Only supervisors can approve or reject IDs.</p>}
       {status && <div className="status-banner success" role="status">{status}</div>}
       {error && <div className="status-banner error" role="alert">{error}</div>}
 
@@ -420,7 +444,9 @@ export function SupervisorIdVerificationsPage() {
 
       {tab === 'pending' ? (
         <div className="bday-verify-list">
-          {items.map((verification) => (
+          {items.map((verification) => readOnly ? (
+            <VerificationSummary key={verification.id} verification={verification} />
+          ) : (
             <VerificationCard
               key={verification.id}
               verification={verification}
@@ -454,7 +480,7 @@ export function SupervisorIdVerificationsPage() {
 
 // ===================== Supervisor: birthday freeplay =====================
 
-function GiveRow({ grant, onDone }) {
+function GiveRow({ grant, onDone, readOnly }) {
   const [amount, setAmount] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -486,6 +512,7 @@ function GiveRow({ grant, onDone }) {
         {grant.turning ? <><br /><small>turns {grant.turning}</small></> : null}
       </td>
       <td>{grant.playerId || '—'}</td>
+      {readOnly ? <td colSpan={2}><span className="bday-muted">Waiting for a supervisor</span></td> : <>
       <td>
         <label className="bday-amount">
           <span aria-hidden="true">$</span>
@@ -506,11 +533,12 @@ function GiveRow({ grant, onDone }) {
           <button type="button" className="bday-btn is-ok" disabled={!valid} onClick={() => { setError(''); setConfirming(true) }}>Mark as given</button>
         )}
       </td>
+      </>}
     </tr>
   )
 }
 
-function BirthdayRow({ birthday, onDone }) {
+function BirthdayRow({ birthday, onDone, readOnly }) {
   const [editing, setEditing] = useState(false)
   const [value, setValue] = useState(birthday.dateOfBirth)
   const [busy, setBusy] = useState(false)
@@ -543,7 +571,7 @@ function BirthdayRow({ birthday, onDone }) {
       </td>
       <td>{formatDay(birthday.nextBirthday.date)}<br /><small>{birthday.nextBirthday.daysUntil === 0 ? 'today' : `in ${birthday.nextBirthday.daysUntil} days`}</small></td>
       <td>{birthday.verifiedBy}<br /><small>{formatDateTime(birthday.verifiedAt)}</small>{birthday.updatedBy && <><br /><small>Changed by {birthday.updatedBy}</small></>}</td>
-      <td>
+      {!readOnly && <td>
         {editing ? (
           <span className="bday-row-actions">
             <button type="button" className="bday-btn is-ok" disabled={busy || !value} onClick={save}>Save</button>
@@ -552,12 +580,13 @@ function BirthdayRow({ birthday, onDone }) {
         ) : (
           <button type="button" className="bday-btn" onClick={() => setEditing(true)}>Change date</button>
         )}
-      </td>
+      </td>}
     </tr>
   )
 }
 
-export function SupervisorBirthdayFreeplayPage() {
+export function SupervisorBirthdayFreeplayPage({ role = 'supervisor' }) {
+  const readOnly = role !== 'supervisor'
   const [tab, setTab] = useState('give')
   const [data, setData] = useState(null)
   const [loading, setLoading] = useState(true)
@@ -570,14 +599,14 @@ export function SupervisorBirthdayFreeplayPage() {
       const url = tab === 'birthdays'
         ? config.REST_API.Birthday.Birthdays
         : `${config.REST_API.Birthday.Freeplay}${tab === 'given' ? '?tab=given' : ''}`
-      setData(await requestJson(url, 'supervisor'))
+      setData(await requestJson(url, role))
       setError('')
     } catch (loadError) {
       setError(loadError.message)
     } finally {
       setLoading(false)
     }
-  }, [tab])
+  }, [tab, role])
 
   useEffect(() => { load() }, [load])
 
@@ -586,11 +615,12 @@ export function SupervisorBirthdayFreeplayPage() {
   const todayLabel = data?.today ? formatDay(data.today, { weekday: 'long', month: 'short', day: 'numeric' }) : ''
 
   return (
-    <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>Birthday Freeplay</h1></div>
+    <AppLayout route={role}>
+      <div className="page-header compact staff-title-header"><h1>Birthday Freeplay</h1></div>
       <p className="bday-intro">
-        Players with a verified birthday show up here on their birthday (US Eastern time). Add their freeplay in the game, enter the amount and mark it as given. Each player can only get it once a year.
+        Players with a verified birthday show up here on their birthday (US Eastern time). {readOnly ? 'A supervisor adds their freeplay in the game and marks it as given.' : 'Add their freeplay in the game, enter the amount and mark it as given.'} Each player can only get it once a year.
       </p>
+      {readOnly && <p className="staff-view-only-note"><Icon name="lock" /> View only. Only supervisors can give freeplay or change birth dates.</p>}
       {status && <div className="status-banner success" role="status">{status}</div>}
       {error && <div className="status-banner error" role="alert">{error}</div>}
 
@@ -616,8 +646,8 @@ export function SupervisorBirthdayFreeplayPage() {
             <table className="data-table bday-table">
               {tab === 'give' && (
                 <>
-                  <thead><tr><th>Player</th><th>Tier</th><th>Birthday</th><th>Player ID</th><th>Amount</th><th /></tr></thead>
-                  <tbody>{rows.map((grant) => <GiveRow key={grant.id} grant={grant} onDone={done} />)}</tbody>
+                  <thead><tr><th>Player</th><th>Tier</th><th>Birthday</th><th>Player ID</th>{readOnly ? <th colSpan={2}>Status</th> : <><th>Amount</th><th /></>}</tr></thead>
+                  <tbody>{rows.map((grant) => <GiveRow key={grant.id} grant={grant} onDone={done} readOnly={readOnly} />)}</tbody>
                 </>
               )}
               {tab === 'given' && (
@@ -638,8 +668,8 @@ export function SupervisorBirthdayFreeplayPage() {
               )}
               {tab === 'birthdays' && (
                 <>
-                  <thead><tr><th>Player</th><th>Tier</th><th>Date of birth</th><th>Next birthday</th><th>Verified by</th><th /></tr></thead>
-                  <tbody>{rows.map((birthday) => <BirthdayRow key={birthday.phone} birthday={birthday} onDone={done} />)}</tbody>
+                  <thead><tr><th>Player</th><th>Tier</th><th>Date of birth</th><th>Next birthday</th><th>Verified by</th>{!readOnly && <th />}</tr></thead>
+                  <tbody>{rows.map((birthday) => <BirthdayRow key={birthday.phone} birthday={birthday} onDone={done} readOnly={readOnly} />)}</tbody>
                 </>
               )}
             </table>

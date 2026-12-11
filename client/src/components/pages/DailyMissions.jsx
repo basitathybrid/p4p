@@ -92,7 +92,8 @@ function CustomerMissions() {
   )
 }
 
-function SupervisorMissions() {
+// Staff (basic users) get the same list read only: no add, edit, delete or on/off switch.
+function SupervisorMissions({ readOnly = false }) {
   const [missions, setMissions] = useState([])
   const [editingMission, setEditingMission] = useState(null)
   const [missionFormOpen, setMissionFormOpen] = useState(false)
@@ -109,7 +110,7 @@ function SupervisorMissions() {
 
   useEffect(() => {
     const controller = new AbortController()
-    const token = window.localStorage.getItem('p4p_supervisor_token')
+    const token = window.localStorage.getItem(readOnly ? 'p4p_basic_token' : 'p4p_supervisor_token')
 
     fetch(config.REST_API.Supervisor.Missions, {
       headers: { Authorization: `Bearer ${token}` },
@@ -129,7 +130,7 @@ function SupervisorMissions() {
       })
 
     return () => controller.abort()
-  }, [])
+  }, [readOnly])
 
   const toggleStatus = async (mission) => {
     setMissionError('')
@@ -264,14 +265,15 @@ function SupervisorMissions() {
   return (
     <div className="missions-page supervisor-missions-page">
       <section className="missions-header supervisor-missions-header">
-        <div><h1>Daily Missions</h1><p>Configure and manage daily missions for your customers.</p></div>
-        <button type="button" className="mission-primary-button" onClick={() => openMissionForm()}><Icon name="plus" /> Add New Mission</button>
+        <div><h1>Daily Missions</h1><p>{readOnly ? 'The daily missions customers can complete right now.' : 'Configure and manage daily missions for your customers.'}</p></div>
+        {!readOnly && <button type="button" className="mission-primary-button" onClick={() => openMissionForm()}><Icon name="plus" /> Add New Mission</button>}
       </section>
+      {readOnly && <p className="staff-view-only-note"><Icon name="lock" /> View only. Only supervisors can change daily missions.</p>}
       {missionError && <p className="mission-api-message" role="alert">{missionError}</p>}
       {missionNotice && <p className="mission-api-message mission-api-notice" role="status">{missionNotice}</p>}
       <div className="mission-list-header"><div className="mission-filter"><Icon name="search" /><input aria-label="Search missions" placeholder="Search missions" value={missionSearch} onChange={(event) => setMissionSearch(event.target.value)} /></div></div>
-      <section className="panel-card mission-admin-table">
-        <div className="mission-admin-table-head"><span>Mission Name</span><span>Requirements</span><span>Reward Points</span><span>Status</span><span>Actions</span></div>
+      <section className={`panel-card mission-admin-table ${readOnly ? 'is-read-only' : ''}`}>
+        <div className="mission-admin-table-head"><span>Mission Name</span><span>Requirements</span><span>Reward Points</span><span>Status</span>{!readOnly && <span>Actions</span>}</div>
         {loading && <div className="mission-admin-row"><span role="status">Loading daily missions...</span></div>}
         {!loading && filteredMissions.map((mission) => (
           <div className="mission-admin-row" key={mission.id}>
@@ -279,6 +281,9 @@ function SupervisorMissions() {
             <div className="mission-admin-meta">
               <span>{mission.target} {mission.missionType === 'Login Streak' ? (Number(mission.target) === 1 ? 'day' : 'days') : (Number(mission.target) === 1 ? 'transaction' : 'transactions')}</span><strong>{mission.reward}</strong>
             </div>
+            {readOnly ? (
+              <span className={`mission-status-text ${mission.status === 'Active' ? 'active' : ''}`}>{mission.status}</span>
+            ) : <>
             <button type="button" className={`mission-status-toggle ${mission.status === 'Active' ? 'active' : ''}`} aria-pressed={mission.status === 'Active'} aria-label={`${mission.status === 'Active' ? 'Deactivate' : 'Activate'} ${mission.title}`} disabled={updatingMissionId === mission.id} onClick={() => toggleStatus(mission)}>
               <span />
             </button>
@@ -286,6 +291,7 @@ function SupervisorMissions() {
               <button type="button" className="mission-row-action" onClick={() => openMissionForm(mission)} aria-label={`Edit ${mission.title}`}>Edit</button>
               <button type="button" className="mission-row-action mission-row-delete" onClick={() => askToDelete(mission)} aria-label={`Delete ${mission.title}`}>Delete</button>
             </div>
+            </>}
           </div>
         ))}
         {!loading && !missionError && filteredMissions.length === 0 && (
@@ -356,4 +362,8 @@ export function CustomerMissionsPage() {
 
 export function SupervisorMissionsPage() {
   return <AppLayout route="supervisor"><SupervisorMissions /></AppLayout>
+}
+
+export function BasicMissionsPage() {
+  return <AppLayout route="basic"><SupervisorMissions readOnly /></AppLayout>
 }

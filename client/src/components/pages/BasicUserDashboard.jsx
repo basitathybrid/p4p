@@ -9,7 +9,6 @@ import { BasicMobileHome } from '../ui/SupervisorMobileHome'
 import { Icon, StatusBadge, TierBadge } from '../ui/Icon'
 import { CustomerUsageProfile } from '../ui/CustomerUsageProfile'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
-import { cleanThresholdInput, thresholdsForEditing, thresholdsForSave } from '../../tierThresholds'
 
 function formatPhone(phone) {
   const digits = String(phone || '').replace(/\D/g, '')
@@ -37,10 +36,9 @@ const DEFAULT_THRESHOLDS = [
   { name: 'Diamond', minimum: 15000 },
 ]
 
+// Staff see the tier thresholds read only; only supervisors change them (Tier Configuration).
 function BasicTierThresholds() {
-  const [thresholds, setThresholds] = useState(() => thresholdsForEditing(DEFAULT_THRESHOLDS))
-  const [saving, setSaving] = useState(false)
-  const [status, setStatus] = useState({ type: 'idle', message: '' })
+  const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS)
 
   useEffect(() => {
     const token = localStorage.getItem('p4p_basic_token')
@@ -48,45 +46,16 @@ function BasicTierThresholds() {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
       .then((response) => response.json())
-      .then((data) => { if (data.success) setThresholds(thresholdsForEditing(data.thresholds)) })
+      .then((data) => { if (data.success) setThresholds(data.thresholds) })
       .catch(() => {})
   }, [])
-
-  const saveThresholds = async () => {
-    const checked = thresholdsForSave(thresholds)
-    if (checked.error) {
-      setStatus({ type: 'error', message: checked.error })
-      return
-    }
-    setSaving(true)
-    setStatus({ type: 'idle', message: '' })
-    try {
-      const token = localStorage.getItem('p4p_basic_token')
-      const response = await fetch(config.REST_API.Tiers.Thresholds, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-        body: JSON.stringify({ thresholds: checked.thresholds }),
-      })
-      const data = await response.json()
-      if (!response.ok) throw new Error(data.message || 'Unable to save tier thresholds.')
-      if (data.thresholds) setThresholds(thresholdsForEditing(data.thresholds))
-      setStatus({ type: 'success', message: 'Tier thresholds updated.' })
-    } catch (saveError) {
-      setStatus({ type: 'error', message: saveError.message || 'Unable to save tier thresholds.' })
-    } finally {
-      setSaving(false)
-    }
-  }
 
   return (
     <section className="basic-threshold-panel card-light" aria-labelledby="basic-threshold-title">
       <div className="threshold-header">
         <h3 id="basic-threshold-title">Lifetime Tier Thresholds</h3>
-        <button type="button" className="clear-button" onClick={saveThresholds} disabled={saving}>
-          {saving ? 'Saving...' : 'Save Thresholds'}
-        </button>
       </div>
-      {status.message && <div className={`status-banner ${status.type}`} role="alert">{status.message}</div>}
+      <p className="staff-view-only-note"><Icon name="lock" /> View only. Only supervisors can change tier thresholds.</p>
       <div className="threshold-list basic-threshold-list">
         {thresholds.map((tier) => (
           <div key={tier.name} className="threshold-item basic-threshold-item">
@@ -94,19 +63,7 @@ function BasicTierThresholds() {
               <div className="threshold-name">{tier.name}</div>
               <div className="threshold-meta">Lifetime volume minimum</div>
             </div>
-            <input
-              className="threshold-amount basic-threshold-amount"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
-              aria-label={`${tier.name} tier minimum lifetime transaction volume`}
-              value={tier.minimum}
-              onChange={(event) => {
-                const minimum = cleanThresholdInput(event.target.value)
-                setStatus({ type: 'idle', message: '' })
-                setThresholds((current) => current.map((item) => item.name === tier.name ? { ...item, minimum } : item))
-              }}
-            />
+            <div className="threshold-amount basic-threshold-amount is-read-only">{formatCurrency(tier.minimum)}</div>
           </div>
         ))}
       </div>

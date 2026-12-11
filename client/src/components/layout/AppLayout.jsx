@@ -110,6 +110,8 @@ export function AppLayout({ route, children }) {
   }
   const basicPaths = {
     'Game Credit Configuration': '/basic-user/game-credit-configuration',
+    'Birthday Freeplay': '/basic-user/birthday-freeplay',
+    'ID Verifications': '/basic-user/id-verifications',
   }
   // Home Banners is only for the master supervisor account.
   const isMasterSupervisor = useIsMasterSupervisor(route === 'supervisor')

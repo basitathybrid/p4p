@@ -1,7 +1,7 @@
 const express = require('express');
 const db = require('./db');
 const { shownTierSql } = require('./tierWelcome');
-const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
+const { requireCustomerAuth, requireSupervisorAuth, requireStaffViewAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { validateFile } = require('./supportChat');
@@ -318,7 +318,7 @@ function supervisorName(req) {
   return String(req.user.name || req.user.username || 'Supervisor').slice(0, 255);
 }
 
-router.get('/verifications', requireSupervisorAuth, async (req, res) => {
+router.get('/verifications', requireStaffViewAuth, async (req, res) => {
   try {
     const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'pending';
     const [rows] = await db.query(
@@ -484,7 +484,7 @@ router.post('/verifications/:id/reject', requireSupervisorAuth, express.json({ l
   }
 });
 
-router.get('/freeplay', requireSupervisorAuth, async (req, res) => {
+router.get('/freeplay', requireStaffViewAuth, async (req, res) => {
   try {
     await createTodaysBirthdayRequests();
     const given = req.query.tab === 'given';
@@ -593,7 +593,7 @@ router.post('/freeplay/:id/give', requireSupervisorAuth, express.json({ limit: '
   }
 });
 
-router.get('/birthdays', requireSupervisorAuth, async (req, res) => {
+router.get('/birthdays', requireStaffViewAuth, async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT b.customer_phone, b.date_of_birth, b.verified_at, b.verified_by, b.updated_at, b.updated_by, a.name, a.player_id,

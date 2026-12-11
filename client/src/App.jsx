@@ -13,7 +13,7 @@ import {
   SupervisorUploadsPage,
 } from './components/pages/SupervisorDashboard'
 import { SupervisorAuditPage, SupervisorTransactionsPage, SupervisorTierPage } from './components/pages/SupervisorRecords'
-import { CustomerMissionsPage, SupervisorMissionsPage } from './components/pages/DailyMissions'
+import { BasicMissionsPage, CustomerMissionsPage, SupervisorMissionsPage } from './components/pages/DailyMissions'
 import { CustomerGamesPage } from './components/pages/PopularGames'
 import { CustomerGamePlayPage } from './components/pages/GamePlay'
 import { SupervisorLoungeReportsPage } from './components/pages/LoungeReports'
@@ -112,6 +112,9 @@ function App() {
       <Route path="/basic-user/tiers" element={<ProtectedRoute allowedRole="basic"><BasicUserPage section="tiers" /></ProtectedRoute>} />
       <Route path="/basic-user/chat" element={<ProtectedRoute allowedRole="basic"><SupportChatPage role="basic" /></ProtectedRoute>} />
       <Route path="/basic-user/game-credit-configuration" element={<ProtectedRoute allowedRole="basic"><BasicGameCreditConfigPage /></ProtectedRoute>} />
+      <Route path="/basic-user/missions" element={<ProtectedRoute allowedRole="basic"><BasicMissionsPage /></ProtectedRoute>} />
+      <Route path="/basic-user/birthday-freeplay" element={<ProtectedRoute allowedRole="basic"><SupervisorBirthdayFreeplayPage role="basic" /></ProtectedRoute>} />
+      <Route path="/basic-user/id-verifications" element={<ProtectedRoute allowedRole="basic"><SupervisorIdVerificationsPage role="basic" /></ProtectedRoute>} />
       <Route path="/basic-user/settings" element={<ProtectedRoute allowedRole="basic"><BasicUserPage /></ProtectedRoute>} />
       <Route path="/supervisor" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPage /></ProtectedRoute>} />
       <Route path="/supervisor/approvals" element={<ProtectedRoute allowedRole="supervisor"><SupervisorApprovalsPage /></ProtectedRoute>} />

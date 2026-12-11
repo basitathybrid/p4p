@@ -82,6 +82,9 @@ export const BASIC_HOME_TILES = [
   { label: 'Customers', icon: 'users', to: '/basic-user/customers', tone: 'cyan' },
   { label: 'Rewards & Tiers', icon: 'tier-config', to: '/basic-user/tiers', tone: 'gold' },
   { label: 'Game Credit Configuration', icon: 'coins', to: '/basic-user/game-credit-configuration', tone: 'gold' },
+  { label: 'Daily Missions', icon: 'spark', to: '/basic-user/missions', tone: 'gold' },
+  { label: 'Birthday Freeplay', icon: 'gift', to: '/basic-user/birthday-freeplay', tone: 'pink' },
+  { label: 'ID Verifications', icon: 'shield', to: '/basic-user/id-verifications', tone: 'blue' },
   { label: 'Support Chat', icon: 'headset', to: '/basic-user/chat', tone: 'cyan', badge: 'chat' },
   { label: 'Settings', icon: 'settings', to: '/basic-user/settings', tone: 'slate' },
 ]

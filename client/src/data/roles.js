@@ -26,7 +26,7 @@ export const roles = {
   basic: {
     name: 'Basic User',
     path: '/basic-user',
-    sidebar: ['Dashboard', 'Customers', 'Transactions', 'Rewards & Tiers', 'Usage Summary', 'Game Credit Configuration', 'Reports', 'Audit Logs', 'Support Chat', 'Settings'],
+    sidebar: ['Dashboard', 'Customers', 'Transactions', 'Rewards & Tiers', 'Usage Summary', 'Game Credit Configuration', 'Daily Missions', 'Birthday Freeplay', 'ID Verifications', 'Reports', 'Audit Logs', 'Support Chat', 'Settings'],
     user: { name: 'Jordan Lee', role: 'PayFe Basic User' },
     stats: [
       { title: 'Total Approved Customers', value: '0', percent: '0% Approved', tone: 'blue' },

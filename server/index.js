@@ -7,7 +7,7 @@ const db = require('./db');
 const { migrateDatabase } = require('./database/migrate');
 const { startOtpVerification, checkOtpVerification, sendReviewDecisionSms } = require('./services/twilioService');
 const { sendTemporaryPasswordEmail } = require('./services/emailService');
-const { signCustomerToken, signSupervisorToken, signBasicUserToken, requireCustomerAuth, requireSupervisorAuth, requireBasicUserAuth, requireAuth } = require('./auth');
+const { signCustomerToken, signSupervisorToken, signBasicUserToken, requireCustomerAuth, requireSupervisorAuth, requireBasicUserAuth, requireStaffViewAuth, requireAuth } = require('./auth');
 const { importTransactions } = require('./transactionService');
 const { writeAuditLog } = require('./auditLog');
 const { easternIso } = require('./easternTime');
@@ -613,7 +613,8 @@ app.put('/api/supervisor/profile', requireSupervisorAuth, async (req, res) => {
   }
 });
 
-app.get('/api/supervisor/missions', requireSupervisorAuth, async (req, res) => {
+// Staff can see the missions too (read only); adding and changing them stays supervisor-only.
+app.get('/api/supervisor/missions', requireStaffViewAuth, async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT id, title, description, mission_type, target, reward_points, status, icon, tone
@@ -1582,9 +1583,10 @@ app.get('/api/tier-thresholds', requireAuth(), async (req, res) => {
   }
 });
 
+// Only supervisors change the tier thresholds; staff see them read only.
 app.put('/api/tier-thresholds', requireAuth(), async (req, res) => {
-  if (!['supervisor', 'basic'].includes(req.user.role)) {
-    return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied.' });
+  if (req.user.role !== 'supervisor') {
+    return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Only supervisors can change tier thresholds.' });
   }
 
   const thresholds = (req.body?.thresholds || []).map((tier) => ({ name: tier.name, minimum: Number(tier.minimum) }));

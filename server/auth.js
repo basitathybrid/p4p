@@ -71,6 +71,17 @@ function requireBasicUserAuth(req, res, next) {
   return requireAuth('basic')(req, res, next);
 }
 
+// Supervisors and staff (PayFe basic users). Use it only on routes that read: staff can
+// look at configuration and approvals but never change them.
+function requireStaffViewAuth(req, res, next) {
+  return requireAuth()(req, res, () => {
+    if (!['supervisor', 'basic'].includes(req.user.role)) {
+      return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied for this account role.' });
+    }
+    return next();
+  });
+}
+
 module.exports = {
   signCustomerToken,
   signAnonymousSupportToken,
@@ -79,5 +90,6 @@ module.exports = {
   requireCustomerAuth,
   requireSupervisorAuth,
   requireBasicUserAuth,
+  requireStaffViewAuth,
   requireAuth,
 };
