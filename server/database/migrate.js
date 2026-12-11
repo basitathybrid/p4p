@@ -591,6 +591,20 @@ const MIGRATIONS = [
       `);
     },
   },
+  {
+    // Support chat files move out of the database (to S3, or server/storage locally).
+    // attachment_data stays for files sent before this change until they age out.
+    id: '027_support_attachment_key',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT COUNT(*) AS count FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'support_messages' AND column_name = 'attachment_key'`,
+      );
+      if (!columns[0].count) {
+        await conn.query('ALTER TABLE support_messages ADD COLUMN attachment_key VARCHAR(80) NULL AFTER attachment_type');
+      }
+    },
+  },
 ];
 
 async function migrateDatabase() {

@@ -3,13 +3,17 @@ const { EventEmitter } = require('events');
 const { randomUUID } = require('crypto');
 const db = require('./db');
 const { requireAuth, signAnonymousSupportToken } = require('./auth');
+const { storeChatAttachment, readChatAttachment, removeChatAttachment } = require('./services/chatAttachmentStorage');
 
 const router = express.Router();
 const events = new EventEmitter();
 events.setMaxListeners(0);
 // MySQL refuses rows over max_allowed_packet (64 MB by default), so stay well under it.
 const MAX_ATTACHMENT_BYTES = 50 * 1024 * 1024;
+// Chats show the last 30 days. Older messages and their files are hidden but kept until
+// day 90 so they can be recovered if needed, then deleted for good.
 const retentionFilter = 'created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)';
+const KEEP_DAYS = 90;
 const staffRoles = new Set(['supervisor', 'basic']);
 const anonymousSessions = new Map();
 const RECONNECT_GRACE_MS = 10000;
@@ -421,11 +425,17 @@ async function insertMessage(req, res, body, name, type, data) {
     if (req.chatSessionId && !isAnonymousSessionActive(req.chatSessionId)) {
       return res.status(409).json({ success: false, code: 'CHAT_SESSION_INACTIVE', message: 'This visitor is no longer connected. Replies are disabled.' });
     }
-    await db.execute(
-      `INSERT INTO support_messages (customer_phone, anonymous_session_id, sender_role, sender_name, body, attachment_name, attachment_type, attachment_data)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [req.chatPhone || null, req.chatSessionId || null, req.user.role, senderName, body, name, type, data],
-    );
+    const attachmentKey = data ? await storeChatAttachment(type, data) : null;
+    try {
+      await db.execute(
+        `INSERT INTO support_messages (customer_phone, anonymous_session_id, sender_role, sender_name, body, attachment_name, attachment_type, attachment_key)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [req.chatPhone || null, req.chatSessionId || null, req.user.role, senderName, body, name, type, attachmentKey],
+      );
+    } catch (error) {
+      if (attachmentKey) await removeChatAttachment(attachmentKey).catch(() => {});
+      throw error;
+    }
     const conversationKey = req.chatSessionId ? `anonymous:${req.chatSessionId}` : `customer:${req.chatPhone}`;
     events.emit('message', conversationKey);
     return res.status(201).json({ success: true });
@@ -462,12 +472,14 @@ router.get('/conversations/:phone/attachments/:id', authorizeConversation, async
   try {
     const filter = getConversationFilter(req);
     const [rows] = await db.query(
-      `SELECT attachment_name, attachment_type, attachment_data FROM support_messages
-       WHERE id = ? AND ${filter.sql} AND ${retentionFilter} AND attachment_data IS NOT NULL`, [id, ...filter.params],
+      `SELECT attachment_name, attachment_type, attachment_key, attachment_data FROM support_messages
+       WHERE id = ? AND ${filter.sql} AND ${retentionFilter} AND (attachment_key IS NOT NULL OR attachment_data IS NOT NULL)`, [id, ...filter.params],
     );
-    if (!rows[0]) return res.status(404).json({ success: false, message: 'Attachment not found.' });
+    // Files sent before attachments moved out of the database are still read from attachment_data.
+    const data = rows[0] ? (rows[0].attachment_key ? await readChatAttachment(rows[0].attachment_key) : rows[0].attachment_data) : null;
+    if (!data) return res.status(404).json({ success: false, message: 'Attachment not found.' });
     res.set({ 'Content-Type': rows[0].attachment_type, 'Content-Disposition': `attachment; filename*=UTF-8''${encodeURIComponent(rows[0].attachment_name).replace(/['()*]/g, c => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)}`, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
-    return res.send(rows[0].attachment_data);
+    return res.send(data);
   } catch (error) {
     console.error('download support attachment failed:', error);
     return res.status(500).json({ success: false, message: 'Unable to download attachment.' });
@@ -481,11 +493,21 @@ router.use((error, req, res, next) => {
   return next(error);
 });
 
+// Deletes messages (and their files) older than KEEP_DAYS, 500 at a time. A file is removed
+// before its row, so a failure leaves the row to be retried next hour rather than an orphan file.
 async function deleteExpiredMessages() {
-  let affectedRows;
+  let rows;
   do {
-    [ { affectedRows } ] = await db.query('DELETE FROM support_messages WHERE created_at < DATE_SUB(NOW(), INTERVAL 30 DAY) LIMIT 500');
-  } while (affectedRows === 500);
+    [rows] = await db.query(
+      `SELECT id, attachment_key AS attachmentKey FROM support_messages
+       WHERE created_at < DATE_SUB(NOW(), INTERVAL ${KEEP_DAYS} DAY) ORDER BY id LIMIT 500`,
+    );
+    if (!rows.length) return;
+    for (const row of rows) {
+      if (row.attachmentKey) await removeChatAttachment(row.attachmentKey);
+    }
+    await db.query('DELETE FROM support_messages WHERE id IN (?)', [rows.map((row) => row.id)]);
+  } while (rows.length === 500);
 }
 
 function startChatRetention() {

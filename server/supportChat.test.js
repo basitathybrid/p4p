@@ -2,6 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 process.env.JWT_SECRET = 'support-chat-test-secret';
+const os = require('os');
+const fsSync = require('fs');
+const path = require('path');
+// Chat files go to a throwaway folder in tests (no S3 bucket is set).
+process.env.AWS_S3_BUCKET = ''; // dotenv never overrides a variable that is already set
+process.env.CHAT_ATTACHMENT_STORAGE_DIR = fsSync.mkdtempSync(path.join(os.tmpdir(), 'p4p-chat-files-'));
 const db = require('./db');
 const { app } = require('./index');
 const { signCustomerToken, signSupervisorToken, signBasicUserToken, signAnonymousSupportToken } = require('./auth');
@@ -202,7 +208,8 @@ test('anonymous support sessions can message staff and are available in the shar
       return [attachment ? [{
         attachment_name: attachment.name,
         attachment_type: attachment.type,
-        attachment_data: attachment.data,
+        attachment_key: attachment.key,
+        attachment_data: null,
       }] : []];
     }
     if (sql.includes('sender_role AS senderRole')) {
@@ -230,7 +237,8 @@ test('anonymous support sessions can message staff and are available in the shar
   };
   db.execute = async (sql, params) => {
     assert.match(sql, /anonymous_session_id/);
-    if (sql.includes('attachment_data') && params[5]) {
+    if (sql.includes('attachment_key') && params[5]) {
+      assert.match(params[7], /^\d{4}-\d{2}\/[0-9a-f-]{36}$/, 'the file is saved outside the database and only its key is stored');
       const id = 100 + savedAttachments.length;
       savedAttachments.push({
         id,
@@ -238,7 +246,7 @@ test('anonymous support sessions can message staff and are available in the shar
         senderRole: params[2],
         name: params[5],
         type: params[6],
-        data: params[7],
+        key: params[7],
       });
       return [{ insertId: id }];
     }
@@ -509,31 +517,46 @@ test('support attachment limits and signatures are enforced', () => {
   assert.equal(validateFile('application/pdf', Buffer.concat([Buffer.from('%PDF-'), Buffer.alloc(50 * 1024 * 1024 - 5)])), null);
 });
 
-test('retention deletes expired text and attachment rows in batches and propagates errors', async () => {
+test('retention keeps messages 90 days, then deletes rows and their files in batches', async () => {
   const query = db.query;
+  const { storeChatAttachment, readChatAttachment } = require('./services/chatAttachmentStorage');
+  const oldKey = await storeChatAttachment('application/pdf', Buffer.from('%PDF-old'));
+  const recentKey = await storeChatAttachment('application/pdf', Buffer.from('%PDF-recent'));
   const rows = [
-    { id: 1, ageDays: 31, body: 'Old message', attachmentData: null },
-    { id: 2, ageDays: 31, body: null, attachmentData: Buffer.from('%PDF-old') },
-    { id: 3, ageDays: 29, body: 'Recent message', attachmentData: null },
-    { id: 4, ageDays: 29, body: null, attachmentData: Buffer.from('%PDF-recent') },
+    { id: 1, ageDays: 91, attachmentKey: null },
+    { id: 2, ageDays: 91, attachmentKey: oldKey },
+    { id: 3, ageDays: 45, attachmentKey: null },
+    { id: 4, ageDays: 45, attachmentKey: recentKey },
   ];
-  let count = 0;
-  db.query = async (sql) => {
-    assert.equal(sql, 'DELETE FROM support_messages WHERE created_at < DATE_SUB(NOW(), INTERVAL 30 DAY) LIMIT 500');
-    count += 1;
-    const expired = rows.filter((row) => row.ageDays > 30).slice(0, 500);
-    for (const row of expired) rows.splice(rows.indexOf(row), 1);
-    return [{ affectedRows: expired.length }];
+  const sqls = [];
+  db.query = async (sql, params) => {
+    sqls.push(sql);
+    if (sql.startsWith('SELECT')) {
+      assert.match(sql, /INTERVAL 90 DAY/);
+      return [rows.filter((row) => row.ageDays > 90).slice(0, 500).map(({ id, attachmentKey }) => ({ id, attachmentKey }))];
+    }
+    assert.equal(sql, 'DELETE FROM support_messages WHERE id IN (?)');
+    for (const id of params[0]) rows.splice(rows.findIndex((row) => row.id === id), 1);
+    return [{ affectedRows: params[0].length }];
   };
   try {
     await deleteExpiredMessages();
-    assert.equal(count, 1);
-    assert.deepEqual(rows.map((row) => row.id), [3, 4]);
-    assert.equal(rows[1].attachmentData.toString(), '%PDF-recent');
-    count = 0;
-    db.query = async () => [{ affectedRows: count++ === 0 ? 500 : 1 }];
+    assert.deepEqual(rows.map((row) => row.id), [3, 4], 'messages between 30 and 90 days old are kept');
+    assert.equal(await readChatAttachment(oldKey), null, 'the old file is deleted with its message');
+    assert.equal((await readChatAttachment(recentKey)).toString(), '%PDF-recent');
+    assert.equal(sqls.length, 2);
+
+    let batches = 0;
+    db.query = async (sql) => {
+      if (sql.startsWith('SELECT')) {
+        batches += 1;
+        const size = batches === 1 ? 500 : 1;
+        return [Array.from({ length: size }, (_, index) => ({ id: batches * 1000 + index, attachmentKey: null }))];
+      }
+      return [{ affectedRows: 1 }];
+    };
     await deleteExpiredMessages();
-    assert.equal(count, 2);
+    assert.equal(batches, 2);
     db.query = async () => { throw new Error('database unavailable'); };
     await assert.rejects(deleteExpiredMessages(), /database unavailable/);
   } finally { db.query = query; }
