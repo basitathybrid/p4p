@@ -12,6 +12,7 @@ import {
   uploadFeedImage,
 } from '../../feedApi'
 import './Feed.css'
+import { trackEvent } from '../../analytics'
 
 // Building blocks of the community feed, used by the member pages and the supervisor page.
 // `role` is 'customer' or 'supervisor' and picks the login sent with each request.
@@ -230,6 +231,7 @@ export function CommentComposer({ role, postId, onAdded, autoFocus = false }) {
     try {
       const data = await feedRequest(role, `/posts/${postId}/comments`, { method: 'POST', body: { body } })
       setText('')
+      if (role === 'customer') trackEvent('feed_comment_added')
       onAdded?.(data.comment)
     } catch (failure) {
       setError(failure.message)
@@ -422,6 +424,7 @@ export function PostComposer({ role, author, submitLabel, note, onPosted }) {
       pictures.forEach((picture) => URL.revokeObjectURL(picture.preview))
       setPictures([])
       setText('')
+      if (role === 'customer') trackEvent('feed_post_created', { picture_count: ready.length })
       onPosted?.(data.post)
     } catch (failure) {
       setError(failure.message)

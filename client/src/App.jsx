@@ -30,6 +30,7 @@ import { SupportChatPage } from './components/pages/SupportChat'
 import Home from './pages/Home'
 import { endAnonymousSupportSession } from './anonymousSupportSession'
 import { HOME_PATH, isHomePath } from './routes'
+import { trackPageView } from './analytics'
 
 // Each dashboard (customer, supervisor, basic user) keeps its own token, so a person can
 // stay signed in to several of them in different tabs at once. Only that dashboard's own
@@ -83,6 +84,11 @@ function App() {
 
   useEffect(() => {
     if (!isHomePath(pathname)) endAnonymousSupportSession()
+  }, [pathname])
+
+  // Count each screen the player opens (does nothing without a GA_MEASUREMENT_ID).
+  useEffect(() => {
+    trackPageView(pathname)
   }, [pathname])
 
   return (

@@ -4,6 +4,7 @@ import config from '../../config'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import { Icon } from '../ui/Icon'
 import { UsFlag } from '../ui/UsFlag'
+import { trackEvent } from '../../analytics'
 
 const emptyForm = {
   name: '',
@@ -200,6 +201,7 @@ export function CustomerSignupPage() {
 
       setStatus({ type: 'success', message: 'OTP verified. Your application is now pending review.' })
       setStep('success')
+      trackEvent('sign_up', { method: 'phone' })
     } catch (error) {
       setStatus({ type: 'error', message: 'Unable to verify the OTP right now.' })
     } finally {

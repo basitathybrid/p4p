@@ -7,6 +7,7 @@ import { POPULAR_GAMES } from '../../data/popularGames'
 import { HomeBannerCarousel } from './HomeBannerCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
+import { trackEvent } from '../../analytics'
 
 // Phone and tablet home screen for customers: a summary card, at most one prompt,
 // six main tiles, and "See all" for a tile for every customer feature.
@@ -69,7 +70,7 @@ function PopularGamesStrip() {
             return game.slug ? (
               <Link key={game.name} to={`/customer/games/${game.slug}`} className="cm-game">{inner}</Link>
             ) : (
-              <a key={game.name} href={game.url} target="_blank" rel="noopener noreferrer" className="cm-game">{inner}</a>
+              <a key={game.name} href={game.url} target="_blank" rel="noopener noreferrer" className="cm-game" onClick={() => trackEvent('open_game', { game_name: game.name, where: 'external' })}>{inner}</a>
             )
           })}
         </div>

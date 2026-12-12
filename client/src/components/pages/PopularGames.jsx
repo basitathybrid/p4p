@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { POPULAR_GAMES } from '../../data/popularGames'
 import { AppLayout } from '../layout/AppLayout'
 import './PopularGames.css'
+import { trackEvent } from '../../analytics'
 
 function PlayLink({ game, className }) {
   if (game.slug) {
@@ -14,7 +15,7 @@ function PlayLink({ game, className }) {
   }
 
   return (
-    <a href={game.url} target="_blank" rel="noopener noreferrer" className={className} aria-label={`Play ${game.name} (opens in a new tab)`}>
+    <a href={game.url} target="_blank" rel="noopener noreferrer" className={className} aria-label={`Play ${game.name} (opens in a new tab)`} onClick={() => trackEvent('open_game', { game_name: game.name, where: 'external' })}>
       <span>Play Now</span>
       <span aria-hidden="true">→</span>
     </a>

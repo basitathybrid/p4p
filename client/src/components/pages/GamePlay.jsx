@@ -3,6 +3,7 @@ import { Link, Navigate, useParams } from 'react-router-dom'
 import { getLoungeGame } from '../../data/popularGames'
 import { GameLounge } from '../ui/GameLounge'
 import './GamePlay.css'
+import { trackEvent } from '../../analytics'
 
 // Phones, upright or turned sideways (a phone on its side is wide but short).
 const MOBILE_QUERY = '(max-width: 860px), (max-height: 500px)'
@@ -27,6 +28,7 @@ function savedUpright() {
 export function CustomerGamePlayPage() {
   const { slug } = useParams()
   const game = getLoungeGame(slug)
+  useEffect(() => { if (game) trackEvent('open_game', { game_name: game.name, where: 'lounge' }) }, [game])
   const isMobile = useMedia(MOBILE_QUERY)
   const portrait = useMedia('(orientation: portrait)')
   const touch = useMedia('(pointer: coarse)')

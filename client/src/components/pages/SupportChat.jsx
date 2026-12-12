@@ -7,6 +7,7 @@ import { Icon } from '../ui/Icon'
 import { SupportAttachment } from '../ui/SupportAttachment'
 import { SupportFieldIcon } from '../ui/SupportFieldIcon'
 import './SupportChat.css'
+import { trackEvent } from '../../analytics'
 
 // The server sends ages in seconds (from the database clock); turn them into moments on this device.
 function withInboxTimes(rows) {
@@ -304,6 +305,7 @@ export function SupportChatPage({ role }) {
         setFile(null)
         if (fileInput.current) fileInput.current.value = ''
       }
+      if (isCustomer) trackEvent('chat_message_sent', { with_file: Boolean(file) })
       setRevision((value) => value + 1)
     } catch (err) {
       setError(err.message)

@@ -6,6 +6,7 @@ import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCredi
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import './GameCredit.css'
+import { trackEvent } from '../../analytics'
 
 
 const API = config.REST_API.GameCredit
@@ -108,6 +109,7 @@ function PlayerGameCredit() {
         body: JSON.stringify({ amount: option.amount, ...form }),
       })
       setSubmitted(result.request)
+      trackEvent('claim_game_credit', { credit_amount: Number(option.amount) || 0, game_name: String(form.game || '').slice(0, 60) })
       setSelected(null)
       setForm((current) => ({ ...current, gameUsername: '', note: '' }))
       window.dispatchEvent(new Event(POINTS_CHANGED_EVENT))
