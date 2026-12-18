@@ -4,7 +4,7 @@ const { requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { notifySupervisors } = require('./notificationService');
 const { easternDateString, addDays } = require('./easternTime');
-const { requestRoomId, playerRoomSql, getPlayerRoomId } = require('./gameRooms');
+const { requestRoomId } = require('./gameRooms');
 
 // Diamond Welcome Month: while a supervisor has it switched on, every player is shown as
 // Diamond until the end date. Uploads keep counting real volume underneath, so when it ends
@@ -25,12 +25,12 @@ function welcomeActiveSql(roomSql) {
   WHERE twm.game_room_id = ${roomSql} AND twm.enabled = 1 AND twm.ends_at > UTC_TIMESTAMP())`;
 }
 
-// The tier a player is shown: a hand-set tier, else Diamond during their own game room's
-// welcome month, else the tier their volume earned. `alias` is the customer_usage table
-// alias ('' when the table is not aliased).
+// The tier a player is shown: a hand-set tier, else Diamond during the welcome month of
+// that membership's game room, else the tier their volume earned. `alias` is the
+// customer_usage table alias ('' when the table is not aliased).
 function shownTierSql(alias = 'u') {
   const column = (name) => (alias ? `${alias}.${name}` : name);
-  const roomSql = playerRoomSql(alias ? `${alias}.phone` : 'customer_usage.phone');
+  const roomSql = alias ? `${alias}.game_room_id` : 'customer_usage.game_room_id';
   return `COALESCE(${column('tier_override')}, CASE WHEN ${welcomeActiveSql(roomSql)} THEN 'Diamond' END, ${column('reward_tier')}, 'Bronze')`;
 }
 
@@ -113,13 +113,16 @@ async function isWelcomeMonthActive(conn, gameRoomId) {
   return Boolean(Number(row?.active));
 }
 
-// What a customer's screens need: whether it is on, when it ends and their earned tier.
-async function customerWelcomeStatus(phone, conn = db) {
-  const gameRoomId = await getPlayerRoomId(phone, conn);
+// What a customer's screens need in the room they are signed in to: whether it is on,
+// when it ends and their earned tier.
+async function customerWelcomeStatus(phone, gameRoomId, conn = db) {
   if (!gameRoomId) return { active: false };
   const settings = await readSettings(conn, gameRoomId);
   if (!settings.active) return { active: false };
-  const [[usage]] = await conn.query(`SELECT ${earnedTierSql('')} AS earnedTier FROM customer_usage WHERE phone = ?`, [phone]);
+  const [[usage]] = await conn.query(
+    `SELECT ${earnedTierSql('')} AS earnedTier FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
+    [phone, gameRoomId],
+  );
   return {
     active: true,
     endsOn: settings.endsOn,
@@ -136,10 +139,10 @@ async function customerWelcomeStatus(phone, conn = db) {
 async function notifyAllPlayers(conn, { gameRoomId, title, messageSql, params = [], keyPrefix, type = 'info' }) {
   await conn.query(
     `INSERT INTO notifications
-       (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata)
-     SELECT 'customer', a.phone, ?, ${messageSql}, ?, LEFT(CONCAT(?, a.phone), 128), '/customer/tiers', ?
+       (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata, game_room_id)
+     SELECT 'customer', a.phone, ?, ${messageSql}, ?, LEFT(CONCAT(?, a.phone), 128), '/customer/tiers', ?, a.game_room_id
      FROM applications a
-     LEFT JOIN customer_usage u ON u.phone = a.phone
+     LEFT JOIN customer_usage u ON u.phone = a.phone AND u.game_room_id = a.game_room_id
      WHERE a.status = 'approved' AND a.game_room_id = ?
      ON DUPLICATE KEY UPDATE id = id`,
     [title, ...params, type, keyPrefix, JSON.stringify({ kind: 'tier_welcome', actionLabel: 'View my tier' }), gameRoomId],
@@ -255,13 +258,13 @@ async function supervisorView(gameRoomId) {
     `SELECT COUNT(*) AS total,
             SUM(CASE WHEN u.tier_override IS NULL THEN 1 ELSE 0 END) AS withoutOverride,
             SUM(CASE WHEN a.submitted_at >= NOW() - INTERVAL 1 DAY THEN 1 ELSE 0 END) AS joinedLastDay
-     FROM applications a LEFT JOIN customer_usage u ON u.phone = a.phone
+     FROM applications a LEFT JOIN customer_usage u ON u.phone = a.phone AND u.game_room_id = a.game_room_id
      WHERE a.status = 'approved' AND a.game_room_id = ?`,
     [gameRoomId],
   );
   const [earned] = await db.query(
     `SELECT ${earnedTierSql()} AS tier, COUNT(*) AS count
-     FROM applications a LEFT JOIN customer_usage u ON u.phone = a.phone
+     FROM applications a LEFT JOIN customer_usage u ON u.phone = a.phone AND u.game_room_id = a.game_room_id
      WHERE a.status = 'approved' AND a.game_room_id = ? GROUP BY tier`,
     [gameRoomId],
   );

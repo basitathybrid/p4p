@@ -42,7 +42,7 @@ test('basic customer endpoint applies dashboard filters with bound values', asyn
     assert.equal(response.status, 200);
     assert.equal(body.customers[0].status, 'approved');
     assert.match(capturedQuery.sql, /a\.name LIKE \? OR a\.phone LIKE \?/);
-    assert.match(capturedQuery.sql, /EXISTS \(SELECT 1 FROM transactions t WHERE t\.phone = a\.phone AND t\.transaction_type = \?\)/);
+    assert.match(capturedQuery.sql, /EXISTS \(SELECT 1 FROM transactions t WHERE t\.phone = a\.phone AND t\.game_room_id = a\.game_room_id AND t\.transaction_type = \?\)/);
     assert.match(capturedQuery.sql, /DATE\(u\.last_activity_at\) >= \?/);
     assert.match(capturedQuery.sql, /DATE\(a\.submitted_at\) <= \?/);
     // The first value is the staff member's game room (Freeplay Kingz, room 1).

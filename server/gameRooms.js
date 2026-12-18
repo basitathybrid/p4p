@@ -20,15 +20,35 @@ function requestRoomId(req) {
   return toRoomId(req.gameRoomId) || roomIdFromPayload(req.user);
 }
 
-// SQL for the room of the player whose phone is `phoneSql` (a column or a placeholder).
-// For code that has a phone but no signed-in request, such as uploads and timed jobs.
-function playerRoomSql(phoneSql) {
-  return `(SELECT room_app.game_room_id FROM applications room_app WHERE room_app.phone = ${phoneSql})`;
+// A player can belong to several game rooms (one membership per room), so a phone alone
+// never says which room: the room always comes from the sign-in or from the row itself.
+
+// Every room this phone belongs to, with the membership's status, oldest first.
+async function listMemberships(phone, conn = db) {
+  const [rows] = await conn.query(
+    `SELECT a.game_room_id, a.status, a.submitted_at, r.name, r.room_code
+     FROM applications a JOIN game_rooms r ON r.id = a.game_room_id
+     WHERE a.phone = ? AND r.is_active = 1
+     ORDER BY a.submitted_at, a.game_room_id`,
+    [phone],
+  );
+  return rows.map((row) => ({
+    gameRoomId: Number(row.game_room_id),
+    name: row.name,
+    roomCode: row.room_code,
+    status: row.status,
+  }));
 }
 
-async function getPlayerRoomId(phone, conn = db) {
-  const [rows] = await conn.query('SELECT game_room_id FROM applications WHERE phone = ? LIMIT 1', [phone]);
-  return rows[0] ? toRoomId(rows[0].game_room_id) : null;
+// The active room with this game room ID (the number players type or get in a link).
+async function findRoomByCode(code, conn = db) {
+  const roomCode = String(code ?? '').replace(/\s+/g, '');
+  if (!/^\d{3,32}$/.test(roomCode)) return null;
+  const [rows] = await conn.query(
+    'SELECT id, room_code, name FROM game_rooms WHERE room_code = ? AND is_active = 1 LIMIT 1',
+    [roomCode],
+  );
+  return rows[0] ? { id: Number(rows[0].id), roomCode: rows[0].room_code, name: rows[0].name } : null;
 }
 
 // True when the player with this phone belongs to the room. Staff routes that take a phone
@@ -46,7 +66,8 @@ module.exports = {
   FREEPLAY_KINGZ_ROOM_CODE,
   roomIdFromPayload,
   requestRoomId,
-  playerRoomSql,
-  getPlayerRoomId,
+  toRoomId,
+  listMemberships,
+  findRoomByCode,
   isPlayerInRoom,
 };

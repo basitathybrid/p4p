@@ -112,3 +112,99 @@
   .room-features { padding: 16px; }
   .room-features-list li { padding: 10px 12px; }
 }
+
+/* Adding a game room */
+.room-new-open {
+  justify-self: start;
+}
+
+.room-new {
+  display: grid;
+  gap: 14px;
+  padding: 18px;
+  border: 1px solid rgba(194, 133, 255, 0.28);
+  border-radius: 16px;
+  background: rgba(27, 16, 48, 0.75);
+}
+
+.room-new h2,
+.room-new p,
+.room-new-fields label,
+.room-new-details dd,
+.room-new-details code {
+  color: #fff;
+}
+
+.room-new.is-done {
+  border-color: rgba(155, 231, 176, 0.4);
+}
+
+.room-new h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.room-new p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.room-new-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.room-new-fields label {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+}
+
+.room-new-fields input {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid rgba(194, 133, 255, 0.35);
+  border-radius: 10px;
+  background: rgba(10, 4, 22, 0.6);
+  color: #fff;
+  font: inherit;
+}
+
+.room-new-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.room-new-details {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 14px;
+  margin: 0;
+}
+
+.room-new-details dt {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.room-new-details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+}
+
+.room-new-note {
+  color: rgba(255, 255, 255, 0.7);
+}
+
+@media (max-width: 520px) {
+  .room-new-details {
+    grid-template-columns: 1fr;
+  }
+
+  .room-new-details dd {
+    margin-bottom: 6px;
+  }
+}

@@ -33,7 +33,7 @@ test('mission awards are only inserted when the corresponding target is reached'
     },
   };
 
-  await awardCompletedMissions(conn, '19195550147', {
+  await awardCompletedMissions(conn, '19195550147', 1, {
     today: '2026-11-12',
     transactionCount: 3,
     loginDates: ['2026-11-12', '2026-11-11'],
@@ -41,8 +41,8 @@ test('mission awards are only inserted when the corresponding target is reached'
   });
 
   assert.deepEqual(awards, [
-    ['19195550147', 1, 250, '2026-11-12', 'Transactions'],
-    ['19195550147', 2, 100, '2026-11-12', 'Streak'],
+    ['19195550147', 1, 250, '2026-11-12', 'Transactions', 1],
+    ['19195550147', 2, 100, '2026-11-12', 'Streak', 1],
   ]);
 });
 
@@ -80,9 +80,9 @@ test('streak cycles award once on the final login day and restart independently'
   async function check(date, login, expected) {
     today = date;
     if (login && !loginDates.includes(date)) loginDates.push(date);
-    const activity = await getCustomerMissionActivity(conn, 'customer', today);
+    const activity = await getCustomerMissionActivity(conn, 'customer', 1, today);
     assert.deepEqual(missions.map((mission) => getMissionProgress(mission, activity)), expected);
-    await awardCompletedMissions(conn, 'customer', activity);
+    await awardCompletedMissions(conn, 'customer', 1, activity);
   }
 
   await check('2026-11-01', true, [1, 1]);
@@ -125,7 +125,7 @@ test('a missed day breaks mission progress and yesterday alone cannot trigger an
     lastMissionAwards: new Map(),
   };
   assert.equal(getMissionProgress(mission, activity), 2);
-  await awardCompletedMissions(conn, 'customer', activity);
+  await awardCompletedMissions(conn, 'customer', 1, activity);
   assert.deepEqual(awards, []);
 
   activity.today = '2026-11-04';
@@ -163,7 +163,7 @@ test('the 5 AM upload credits transaction missions for the mission days in the f
     async query(sql, params) {
       if (sql.includes('SELECT COUNT(*) AS transaction_count')) {
         countQueries.push({ sql, params });
-        return [[{ transaction_count: sendsPerDay[params[1].slice(0, 10)] || 0 }]];
+        return [[{ transaction_count: sendsPerDay[params[2].slice(0, 10)] || 0 }]];
       }
       if (sql.includes('FROM customer_login_days')) return [[{ activity_date: '2026-12-01' }]];
       if (sql.includes('GROUP BY mission_id')) return [[]];
@@ -185,11 +185,11 @@ test('the 5 AM upload credits transaction missions for the mission days in the f
   const uploadedAt = new Date('2026-12-02T10:00:00Z'); // Dec 2, 5:00 AM Eastern
   const file = ['2026-12-01 18:20:11', '2026-12-01 23:10:40', '2026-12-02 01:30:00', '2026-11-25 20:00:00'];
 
-  const credited = await creditTransactionMissions(conn, '15550000002', file, uploadedAt);
+  const credited = await creditTransactionMissions(conn, '15550000002', 1, file, uploadedAt);
 
   // Dec 1 evening and Dec 2 1:30 AM are both the Dec 1 mission day; Nov 25 is too old to credit.
   assert.deepEqual(credited, [{ day: '2026-12-01', missionId: 1 }]);
-  assert.deepEqual(countQueries[0].params, ['15550000002', '2026-12-01 05:00:00', '2026-12-02 05:00:00']);
+  assert.deepEqual(countQueries[0].params, ['15550000002', 1, '2026-12-01 05:00:00', '2026-12-02 05:00:00']);
   assert.equal(countQueries.length, 1);
   assert.match(countQueries[0].sql, /transaction_type\)\) = 'send'/);
   assert.match(countQueries[0].sql, /NULLIF\(TRIM\(gr_name\), ''\) IS NOT NULL/);
@@ -198,7 +198,7 @@ test('the 5 AM upload credits transaction missions for the mission days in the f
   assert.equal(notifications.length, 1);
 
   // Uploading the same file again credits nothing more.
-  assert.deepEqual(await creditTransactionMissions(conn, '15550000002', file, uploadedAt), []);
+  assert.deepEqual(await creditTransactionMissions(conn, '15550000002', 1, file, uploadedAt), []);
   assert.equal(ledger.length, 1);
 });
 
@@ -229,8 +229,8 @@ test('opening the app while signed in records the streak day, once per 5 AM to 5
   const originalConnection = db.getConnection;
   db.getConnection = async () => conn;
   try {
-    const activity = await refreshCustomerMissionAwards('15550000002');
-    await refreshCustomerMissionAwards('15550000002');
+    const activity = await refreshCustomerMissionAwards('15550000002', 1);
+    await refreshCustomerMissionAwards('15550000002', 1);
     assert.deepEqual(inserts.map((params) => params[1]), [missionDayString(), missionDayString()]);
     assert.equal(loginDays.size, 1);
     assert.equal(activity.loginStreak, 1);

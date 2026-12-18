@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
 import './App.css'
 import config from './config'
+import { rememberRoomLink } from './gameRooms'
 import { CustomerPage, CustomerTransactionsPage } from './components/pages/CustomerDashboard'
 import { BasicUserPage } from './components/pages/BasicUserDashboard'
 import {
@@ -21,6 +22,7 @@ import { CustomerBirthdayPage, SupervisorIdVerificationsPage, SupervisorBirthday
 import { CustomerGameCreditPage, SupervisorGameCreditPage, BasicGameCreditConfigPage } from './components/pages/GameCredit'
 import { CustomerSignupPage } from './components/pages/CustomerSignup'
 import { CustomerLoginPage } from './components/pages/CustomerLogin'
+import { ChooseGameRoomPage, JoinGameRoomPage } from './components/pages/CustomerGameRooms'
 import { SupervisorLoginPage } from './components/pages/SupervisorLogin'
 import { BasicUserLoginPage } from './components/pages/BasicUserLogin'
 import { SupervisorBannersPage } from './components/pages/SupervisorBanners'
@@ -33,6 +35,13 @@ import { HOME_PATH, isHomePath } from './routes'
 import { trackPageView } from './analytics'
 import { isPathOn, useRoomFeatures } from './roomFeatures'
 import { SupervisorFeaturesPage } from './components/pages/SupervisorFeatures'
+
+// A client's room link, /r/<game room ID>: remembered, then on to sign-up for that room.
+function RoomLink() {
+  const { roomCode } = useParams()
+  const code = rememberRoomLink(roomCode)
+  return <Navigate to={code ? `/signup?room=${code}` : '/signup'} replace />
+}
 
 // Each dashboard (customer, supervisor, basic user) keeps its own token, so a person can
 // stay signed in to several of them in different tabs at once. Only that dashboard's own
@@ -131,6 +140,8 @@ function App() {
       <Route path="/customer/birthday" element={<ProtectedRoute allowedRole="customer"><CustomerBirthdayPage /></ProtectedRoute>} />
       <Route path="/customer/chat" element={<ProtectedRoute allowedRole="customer"><SupportChatPage role="customer" /></ProtectedRoute>} />
       <Route path="/customer/settings" element={<ProtectedRoute allowedRole="customer"><CustomerPage /></ProtectedRoute>} />
+      <Route path="/customer/choose-room" element={<ProtectedRoute allowedRole="customer"><ChooseGameRoomPage /></ProtectedRoute>} />
+      <Route path="/customer/join-room" element={<ProtectedRoute allowedRole="customer"><JoinGameRoomPage /></ProtectedRoute>} />
       <Route path="/basic-user" element={<ProtectedRoute allowedRole="basic"><BasicUserPage /></ProtectedRoute>} />
       <Route path="/basic-user/customers" element={<ProtectedRoute allowedRole="basic"><BasicUserPage section="customers" /></ProtectedRoute>} />
       <Route path="/basic-user/tiers" element={<ProtectedRoute allowedRole="basic"><BasicUserPage section="tiers" /></ProtectedRoute>} />
@@ -160,6 +171,7 @@ function App() {
       <Route path="/supervisor/features" element={<ProtectedRoute allowedRole="supervisor"><SupervisorFeaturesPage /></ProtectedRoute>} />
       <Route path="/supervisor/settings" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPage /></ProtectedRoute>} />
       <Route path="/signup" element={<CustomerSignupPage />} />
+      <Route path="/r/:roomCode" element={<RoomLink />} />
       <Route path="/login" element={<CustomerLoginPage />} />
       <Route path="/supervisorlogin" element={<SupervisorLoginPage />} />
       <Route path="/basicuserlogin" element={<BasicUserLoginPage />} />

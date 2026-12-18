@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { GameRoomSwitcher } from '../ui/GameRoomSwitcher'
 import { Icon } from '../ui/Icon'
 import roles from '../../data/roles'
 import { isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
@@ -612,6 +613,7 @@ export function AppLayout({ route, children }) {
                 </span>
               </div>
             )}
+            {route === 'customer' && <GameRoomSwitcher />}
             <span className="notification-wrap" ref={notificationRef}>
               <span className="notification-bell">
                 <button type="button" className="header-icon" aria-label={unreadNotificationCount > 0 ? `Notifications, ${unreadNotificationCount} unread` : 'Notifications'} aria-expanded={notificationsOpen} onClick={handleNotificationToggle}><Icon name="bell" /></button>

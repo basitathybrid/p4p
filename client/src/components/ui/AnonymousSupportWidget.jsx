@@ -6,6 +6,7 @@ import { SupportFieldIcon } from './SupportFieldIcon'
 import { clearAnonymousSupportSession, SESSION_DETAILS_KEY, SESSION_ID_KEY, SESSION_TOKEN_KEY } from '../../anonymousSupportSession'
 import { formatSupportTime, getSupportAttachmentError, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, supportMessageTime, withSupportMessageTimes } from '../../supportChat'
 import './AnonymousSupportWidget.css'
+import { linkedRoomCode } from '../../gameRooms'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
 
 const EMPTY_DETAILS = { facebookName: '', currentIssue: '', groupName: '' }
@@ -99,7 +100,8 @@ function SupportWidget({ role }) {
       const response = await fetch(`${base}/anonymous/session`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(trimmed),
+        // The chat goes to the game room of the room link the visitor came from.
+        body: JSON.stringify({ ...trimmed, roomCode: linkedRoomCode() || undefined }),
         signal: controller.signal,
       })
       const data = await response.json()

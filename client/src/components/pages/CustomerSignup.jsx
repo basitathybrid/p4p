@@ -5,8 +5,10 @@ import play4PerksLogo from '../../assets/play4perks-logo.png'
 import { Icon } from '../ui/Icon'
 import { UsFlag } from '../ui/UsFlag'
 import { trackEvent } from '../../analytics'
+import { cleanRoomCode, linkedRoomCode, lookUpGameRoom } from '../../gameRooms'
 
 const emptyForm = {
+  roomCode: '',
   name: '',
   phone: '',
   email: '',
@@ -27,7 +29,7 @@ const sanitizePhoneInput = (value) => {
   return normalized.startsWith('+') ? `+${digits}` : digits
 }
 
-const REQUIRED_SIGNUP_FIELDS = ['name', 'phone', 'email', 'playerMobileId', 'password', 'confirmPassword']
+const REQUIRED_SIGNUP_FIELDS = ['roomCode', 'name', 'phone', 'email', 'playerMobileId', 'password', 'confirmPassword']
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -48,6 +50,10 @@ const validateSignupForm = (form) => {
       errors[field] = 'This field is required.'
     }
   })
+
+  if (!errors.roomCode && !cleanRoomCode(form.roomCode)) {
+    errors.roomCode = 'Enter the game room ID your game room gave you (numbers only).'
+  }
 
   if (!errors.name && !NAME_PATTERN.test(form.name.trim())) {
     errors.name = 'Enter a valid name using letters only.'
@@ -79,7 +85,10 @@ const validateSignupForm = (form) => {
 export function CustomerSignupPage() {
   const location = useLocation()
   const navigate = useNavigate()
-  const [form, setForm] = useState(emptyForm)
+  // The game room comes from the client's room link when there is one.
+  const [form, setForm] = useState(() => ({ ...emptyForm, roomCode: linkedRoomCode(location.search) }))
+  const [room, setRoom] = useState(null)
+  const [roomError, setRoomError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
   const [otpCode, setOtpCode] = useState('')
   const [showPasswords, setShowPasswords] = useState({ password: false, confirmPassword: false })
@@ -97,6 +106,28 @@ export function CustomerSignupPage() {
     }
   }, [location.state])
 
+  // Shows the room's name once a full game room ID is there, so players know where they sign up.
+  useEffect(() => {
+    const code = cleanRoomCode(form.roomCode)
+    setRoom(null)
+    setRoomError('')
+    if (!code) return undefined
+    let active = true
+    const timer = setTimeout(() => {
+      lookUpGameRoom(code)
+        .then((found) => {
+          if (!active) return
+          setRoom(found)
+          setRoomError(found ? '' : 'We could not find that game room ID. Check the number with your game room.')
+        })
+        .catch(() => {})
+    }, 350)
+    return () => {
+      active = false
+      clearTimeout(timer)
+    }
+  }, [form.roomCode])
+
   useEffect(() => {
     if (step !== 'locked' || lockoutRemaining <= 0) return undefined
 
@@ -109,7 +140,7 @@ export function CustomerSignupPage() {
 
   const handleChange = (event) => {
     const { name, value } = event.target
-    const nextValue = name === 'phone' ? sanitizePhoneInput(value) : value
+    const nextValue = name === 'phone' ? sanitizePhoneInput(value) : name === 'roomCode' ? value.replace(/\D/g, '').slice(0, 32) : value
     setForm((current) => ({ ...current, [name]: nextValue }))
     setFieldErrors((current) => {
       if (!current[name]) return current
@@ -136,7 +167,7 @@ export function CustomerSignupPage() {
       const response = await fetch(config.REST_API.Signup.Request, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, roomCode: cleanRoomCode(form.roomCode) }),
       })
 
       const data = await response.json()
@@ -151,6 +182,10 @@ export function CustomerSignupPage() {
 
         if (data.code === 'PHONE_EXISTS') {
           setStatus({ type: 'error', message: 'This phone number is already registered in P4P.' })
+        } else if (data.code === 'INVALID_GAME_ROOM') {
+          setFieldErrors({ roomCode: data.message })
+        } else if (data.code === 'ACCOUNT_EXISTS') {
+          setStatus({ type: 'error', message: data.message, loginLink: true })
         } else {
           setStatus({ type: 'error', message: data.message || 'Unable to send OTP.' })
         }
@@ -210,7 +245,7 @@ export function CustomerSignupPage() {
   }
 
   const startOver = () => {
-    setForm(emptyForm)
+    setForm({ ...emptyForm, roomCode: form.roomCode })
     setFieldErrors({})
     setOtpCode('')
     setOtpError('')
@@ -240,11 +275,23 @@ export function CustomerSignupPage() {
         </div>
 
         {status.message && (
-          <div className={`status-banner ${status.type}`}>{status.message}</div>
+          <div className={`status-banner ${status.type}`}>
+            {status.message}
+            {status.loginLink && <> <Link to="/login">Go to Login</Link></>}
+          </div>
         )}
 
         {step === 'form' && (
           <form onSubmit={handleRequestOtp} className="signup-form" noValidate>
+            <div className="field-row">
+              <label>
+                Game Room ID
+                <span className="signup-input-wrap"><Icon name="gamepad" /><input name="roomCode" inputMode="numeric" autoComplete="off" value={form.roomCode} onChange={handleChange} placeholder="Given to you by your game room" className={fieldErrors.roomCode || roomError ? 'input-error' : ''} /></span>
+                {room && <span className="signup-room-found"><Icon name="check" /> You are joining {room.name}</span>}
+                {(fieldErrors.roomCode || roomError) && <span className="field-error-msg">{fieldErrors.roomCode || roomError}</span>}
+              </label>
+            </div>
+
             <div className="field-row two-up">
               <label>
                 Full Name
@@ -354,7 +401,7 @@ export function CustomerSignupPage() {
         {step === 'success' && (
           <div className="success-state">
             <h2>Application Submitted</h2>
-            <p>Your signup has passed SMS verification and is now in Pending Review.</p>
+            <p>Your signup has passed SMS verification and is now in Pending Review{room ? ` with ${room.name}` : ''}.</p>
             <button type="button" className="primary-btn" onClick={startOver}>Create Another Application</button>
             <Link to="/login" className="secondary-btn">Go to Login</Link>
           </div>

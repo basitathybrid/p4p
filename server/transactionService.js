@@ -204,33 +204,34 @@ async function importTransactions(csv, actor, gameRoomId) {
     const importedPhones = [...new Set(report.imported.map((row) => row.phone))];
     for (const phone of importedPhones) {
       await conn.query(
-        `INSERT INTO customer_usage (phone, lifetime_transaction_volume, transaction_count, last_activity_at, buy_total, send_total, receive_total, sell_total, reward_tier)
-         SELECT phone,
+        `INSERT INTO customer_usage (phone, game_room_id, lifetime_transaction_volume, transaction_count, last_activity_at, buy_total, send_total, receive_total, sell_total, reward_tier)
+         SELECT phone, game_room_id,
            COALESCE(SUM(CASE WHEN transaction_type = 'send' AND LOWER(TRIM(transaction_status)) = 'completed' AND NULLIF(TRIM(gr_name), '') IS NOT NULL THEN transaction_amount ELSE 0 END), 0), COUNT(*), MAX(transaction_datetime),
            COALESCE(SUM(CASE WHEN transaction_type = 'buy' THEN transaction_amount ELSE 0 END), 0),
            COALESCE(SUM(CASE WHEN transaction_type = 'send' THEN transaction_amount ELSE 0 END), 0),
            COALESCE(SUM(CASE WHEN transaction_type = 'receive' THEN transaction_amount ELSE 0 END), 0),
            COALESCE(SUM(CASE WHEN transaction_type = 'sell' THEN transaction_amount ELSE 0 END), 0),
            'Bronze'
-         FROM transactions WHERE phone = ?
+         FROM transactions WHERE phone = ? AND game_room_id = ?
+         GROUP BY phone, game_room_id
          ON DUPLICATE KEY UPDATE
            lifetime_transaction_volume = VALUES(lifetime_transaction_volume),
            transaction_count = VALUES(transaction_count), last_activity_at = VALUES(last_activity_at),
            buy_total = VALUES(buy_total), send_total = VALUES(send_total),
            receive_total = VALUES(receive_total), sell_total = VALUES(sell_total)`,
-        [phone]
+        [phone, gameRoomId]
       );
 
       const [usageRows] = await conn.query(
-        'SELECT lifetime_transaction_volume, reward_tier FROM customer_usage WHERE phone = ?',
-        [phone]
+        'SELECT lifetime_transaction_volume, reward_tier FROM customer_usage WHERE phone = ? AND game_room_id = ?',
+        [phone, gameRoomId]
       );
       if (usageRows[0]) {
         const previousTier = usageRows[0].reward_tier;
         const nextTier = calculateTier(usageRows[0].lifetime_transaction_volume, thresholds);
         await conn.query(
-          'UPDATE customer_usage SET reward_tier = ? WHERE phone = ?',
-          [nextTier, phone]
+          'UPDATE customer_usage SET reward_tier = ? WHERE phone = ? AND game_room_id = ?',
+          [nextTier, phone, gameRoomId]
         );
         // During the Diamond Welcome Month everyone is shown as Diamond, so a change to the
         // earned tier is not news yet: the end-of-month notification tells each player.
@@ -238,6 +239,7 @@ async function importTransactions(csv, actor, gameRoomId) {
           await createTierChangeNotification({
             connection: conn,
             phone,
+            gameRoomId,
             previousTier,
             newTier: nextTier,
           });
@@ -248,6 +250,7 @@ async function importTransactions(csv, actor, gameRoomId) {
       await creditTransactionMissions(
         conn,
         phone,
+        gameRoomId,
         report.imported.filter((row) => row.phone === phone).map((row) => row.transactionDate),
       );
     }

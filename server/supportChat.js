@@ -3,13 +3,16 @@ const { EventEmitter } = require('events');
 const { randomUUID } = require('crypto');
 const db = require('./db');
 const { requireAuth, signAnonymousSupportToken } = require('./auth');
-const { DEFAULT_GAME_ROOM_ID, requestRoomId } = require('./gameRooms');
+const { DEFAULT_GAME_ROOM_ID, requestRoomId, findRoomByCode, roomIdFromPayload } = require('./gameRooms');
 const { storeChatAttachment, readChatAttachment, removeChatAttachment } = require('./services/chatAttachmentStorage');
 
 const router = express.Router();
 // Every chat belongs to one game room, and a room's staff only see their own room's chats.
-// Anonymous visitors don't sign in to a room yet, so their chats go to Freeplay Kingz.
-const ANONYMOUS_GAME_ROOM_ID = DEFAULT_GAME_ROOM_ID;
+// Anonymous visitors reach the room whose link they came from (Freeplay Kingz without one);
+// their chat token names that room.
+function anonymousRoomId(user) {
+  return roomIdFromPayload(user) || DEFAULT_GAME_ROOM_ID;
+}
 
 // 'message' events carry (conversationKey, gameRoomId) so staff streams only wake for their room.
 const events = new EventEmitter();
@@ -46,7 +49,7 @@ function endAnonymousSession(sessionId) {
   clearTimeout(session.timer);
   anonymousSessions.delete(sessionId);
   endedSessions.add(sessionId);
-  events.emit('message', `anonymous:${sessionId}`, ANONYMOUS_GAME_ROOM_ID);
+  events.emit('message', `anonymous:${sessionId}`, session.gameRoomId);
 }
 
 function scheduleSessionEnd(sessionId, session) {
@@ -138,7 +141,7 @@ async function authorizeConversation(req, res, next) {
   }
   // The conversation's room: the player's or the staff member's own room. Another room's
   // chat is then simply not found.
-  req.chatRoomId = req.user.role === 'anonymous' ? ANONYMOUS_GAME_ROOM_ID : requestRoomId(req);
+  req.chatRoomId = req.user.role === 'anonymous' ? anonymousRoomId(req.user) : requestRoomId(req);
 
   try {
     if (req.chatPhone) {
@@ -176,17 +179,19 @@ router.post('/anonymous/session', express.json({ limit: '64kb' }), async (req, r
 
   const sessionId = randomUUID();
   try {
-    const token = signAnonymousSupportToken(sessionId);
+    const room = req.body?.roomCode ? await findRoomByCode(req.body.roomCode) : null;
+    const gameRoomId = room?.id || DEFAULT_GAME_ROOM_ID;
+    const token = signAnonymousSupportToken(sessionId, gameRoomId);
     await db.execute(
       `INSERT INTO support_messages
        (customer_phone, anonymous_session_id, sender_role, sender_name, body, prechat_details, game_room_id)
        VALUES (NULL, ?, 'anonymous', 'Anonymous visitor', ?, ?, ?)`,
-      [sessionId, details.currentIssue, JSON.stringify(details), ANONYMOUS_GAME_ROOM_ID],
+      [sessionId, details.currentIssue, JSON.stringify(details), gameRoomId],
     );
-    const session = { connections: 0, timer: null };
+    const session = { connections: 0, timer: null, gameRoomId };
     anonymousSessions.set(sessionId, session);
     scheduleSessionEnd(sessionId, session);
-    events.emit('message', `anonymous:${sessionId}`, ANONYMOUS_GAME_ROOM_ID);
+    events.emit('message', `anonymous:${sessionId}`, gameRoomId);
     return res.status(201).json({ success: true, sessionId, token });
   } catch (error) {
     console.error('start anonymous support session failed:', error);
@@ -236,14 +241,14 @@ router.get('/anonymous/session/details', async (req, res) => {
   }
 });
 
-async function recoverSessionAfterRestart(sessionId) {
+async function recoverSessionAfterRestart(sessionId, gameRoomId) {
   if (Date.now() - SERVER_STARTED_AT > RESTART_RECOVERY_MS || endedSessions.has(sessionId)) return null;
   const [rows] = await db.query(
-    `SELECT id FROM support_messages WHERE anonymous_session_id = ? AND ${retentionFilter} LIMIT 1`,
-    [sessionId],
+    `SELECT id FROM support_messages WHERE anonymous_session_id = ? AND game_room_id = ? AND ${retentionFilter} LIMIT 1`,
+    [sessionId, gameRoomId],
   );
   if (!rows[0] || endedSessions.has(sessionId)) return null;
-  if (!anonymousSessions.has(sessionId)) anonymousSessions.set(sessionId, { connections: 0, timer: null });
+  if (!anonymousSessions.has(sessionId)) anonymousSessions.set(sessionId, { connections: 0, timer: null, gameRoomId });
   return anonymousSessions.get(sessionId);
 }
 
@@ -252,7 +257,7 @@ router.get('/events', async (req, res) => {
   let session = req.user.role === 'anonymous' ? anonymousSessions.get(req.user.sessionId) : null;
   if (req.user.role === 'anonymous' && !session) {
     try {
-      session = await recoverSessionAfterRestart(req.user.sessionId);
+      session = await recoverSessionAfterRestart(req.user.sessionId, anonymousRoomId(req.user));
     } catch (error) {
       console.error('recover anonymous support session failed:', error);
       return res.status(500).json({ success: false, message: 'Unable to reconnect your chat. Please try again.' });
@@ -269,7 +274,7 @@ router.get('/events', async (req, res) => {
   if (session) {
     clearTimeout(session.timer);
     session.connections += 1;
-    if (session.connections === 1) events.emit('message', `anonymous:${req.user.sessionId}`, ANONYMOUS_GAME_ROOM_ID);
+    if (session.connections === 1) events.emit('message', `anonymous:${req.user.sessionId}`, session.gameRoomId);
   }
   res.set({ 'Content-Type': 'text/event-stream', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no' });
   res.flushHeaders();
@@ -277,9 +282,10 @@ router.get('/events', async (req, res) => {
   const userConversationKey = req.user.role === 'anonymous'
     ? `anonymous:${req.user.sessionId}`
     : `customer:${req.user.phone}`;
-  const staffRoomId = isStaff(req.user) ? requestRoomId(req) : null;
+  const ownRoomId = req.user.role === 'anonymous' ? anonymousRoomId(req.user) : requestRoomId(req);
   const onMessage = (conversationKey, gameRoomId) => {
-    if ((isStaff(req.user) && gameRoomId === staffRoomId) || conversationKey === userConversationKey) {
+    // Staff hear about their own room; a player about their own chat in the room they are in.
+    if (gameRoomId === ownRoomId && (isStaff(req.user) || conversationKey === userConversationKey)) {
       res.write('event: change\ndata: {}\n\n');
     }
   };
@@ -294,7 +300,7 @@ router.get('/events', async (req, res) => {
     if (session && anonymousSessions.get(req.user.sessionId) === session) {
       session.connections -= 1;
       if (session.connections === 0) {
-        events.emit('message', `anonymous:${req.user.sessionId}`, ANONYMOUS_GAME_ROOM_ID);
+        events.emit('message', `anonymous:${req.user.sessionId}`, session.gameRoomId);
         scheduleSessionEnd(req.user.sessionId, session);
       }
     }
@@ -307,16 +313,19 @@ router.get('/unread', async (req, res) => {
     let params = [];
     if (isStaff(req.user)) {
       sql = `SELECT COUNT(*) AS unreadCount FROM support_messages m
-             LEFT JOIN applications a ON a.phone = m.customer_phone
+             LEFT JOIN applications a ON a.phone = m.customer_phone AND a.game_room_id = m.game_room_id
              WHERE m.game_room_id = ? AND m.read_at IS NULL AND m.sender_role IN ('customer', 'anonymous')
                AND m.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
                AND (m.customer_phone IS NULL OR a.status = 'approved')`;
       params = [requestRoomId(req)];
     } else {
       const column = req.user.role === 'customer' ? 'customer_phone' : 'anonymous_session_id';
-      params = [req.user.role === 'customer' ? req.user.phone : req.user.sessionId];
+      params = [
+        req.user.role === 'customer' ? req.user.phone : req.user.sessionId,
+        req.user.role === 'customer' ? requestRoomId(req) : anonymousRoomId(req.user),
+      ];
       sql = `SELECT COUNT(*) AS unreadCount FROM support_messages
-             WHERE ${column} = ? AND read_at IS NULL AND sender_role IN ('supervisor', 'basic')
+             WHERE ${column} = ? AND game_room_id = ? AND read_at IS NULL AND sender_role IN ('supervisor', 'basic')
                AND ${retentionFilter}`;
     }
     const [rows] = await db.query(sql, params);
@@ -349,10 +358,10 @@ router.get('/conversations', async (req, res) => {
               TIMESTAMPDIFF(SECOND, m.created_at, NOW()) AS lastMessageSecondsAgo,
               (SELECT TIMESTAMPDIFF(SECOND, MIN(w.created_at), NOW())
                FROM support_messages w
-               WHERE w.customer_phone <=> m.customer_phone AND w.anonymous_session_id <=> m.anonymous_session_id
+               WHERE w.game_room_id = m.game_room_id AND w.customer_phone <=> m.customer_phone AND w.anonymous_session_id <=> m.anonymous_session_id
                  AND w.sender_role IN ('customer', 'anonymous') AND w.id > COALESCE(latest.last_staff_id, 0)
                  AND w.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)) AS waitingSeconds
-       FROM support_messages m LEFT JOIN applications a ON a.phone = m.customer_phone
+       FROM support_messages m LEFT JOIN applications a ON a.phone = m.customer_phone AND a.game_room_id = m.game_room_id
        JOIN (SELECT customer_phone, anonymous_session_id, MAX(id) AS last_id,
                     MAX(CASE WHEN sender_role IN ('supervisor', 'basic') THEN id END) AS last_staff_id,
                     SUM(read_at IS NULL AND sender_role IN ('customer', 'anonymous')) AS unread_count

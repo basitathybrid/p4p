@@ -53,6 +53,88 @@ function RoomCard({ room, catalog, saving, onSwitch }) {
   )
 }
 
+const EMPTY_ROOM = { name: '', roomCode: '', masterName: '', masterUsername: '', masterEmail: '' }
+
+// Adds a client's game room with its own master supervisor. The temporary password is shown
+// once, here, to pass on privately; the master changes it in Account Settings.
+function NewRoomForm({ onCreated }) {
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState(EMPTY_ROOM)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [created, setCreated] = useState(null)
+
+  const change = (event) => {
+    const { name, value } = event.target
+    setForm((current) => ({ ...current, [name]: name === 'roomCode' ? value.replace(/\D/g, '').slice(0, 32) : value }))
+  }
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    try {
+      const response = await fetch(config.REST_API.Features.Rooms, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token()}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify(form),
+      })
+      const data = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(data?.message || 'Unable to create the game room.')
+      setCreated(data)
+      setForm(EMPTY_ROOM)
+      onCreated(data.room)
+      notifyAuditLogUpdated()
+    } catch (createError) {
+      setError(createError.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (created) {
+    const link = `${window.location.origin}/r/${created.room.roomCode}`
+    return (
+      <section className="room-new is-done" aria-live="polite">
+        <h2>{created.room.name} is ready</h2>
+        <p>Every feature is on. Share these with the room&apos;s owner privately. The password is shown only now.</p>
+        <dl className="room-new-details">
+          <dt>Room link for players</dt><dd><code>{link}</code></dd>
+          <dt>Game room ID</dt><dd><code>{created.room.roomCode}</code></dd>
+          <dt>Master supervisor login</dt><dd><code>{created.master.username}</code></dd>
+          <dt>Temporary password</dt><dd><code>{created.master.temporaryPassword}</code></dd>
+        </dl>
+        <p className="room-new-note">They sign in at the supervisor login and change the password in Account Settings.</p>
+        <button type="button" className="secondary-btn" onClick={() => { setCreated(null); setOpen(false) }}>Done</button>
+      </section>
+    )
+  }
+
+  if (!open) {
+    return (
+      <button type="button" className="primary-btn room-new-open" onClick={() => setOpen(true)}>Add a game room</button>
+    )
+  }
+
+  return (
+    <form className="room-new" onSubmit={submit} noValidate>
+      <h2>Add a game room</h2>
+      {error && <p className="status-banner error" role="alert">{error}</p>}
+      <div className="room-new-fields">
+        <label>Game room name<input name="name" value={form.name} onChange={change} maxLength={120} autoComplete="off" required /></label>
+        <label>Game room ID (numbers)<input name="roomCode" inputMode="numeric" value={form.roomCode} onChange={change} autoComplete="off" required /></label>
+        <label>Master supervisor&apos;s full name<input name="masterName" value={form.masterName} onChange={change} maxLength={255} autoComplete="off" required /></label>
+        <label>Their username<input name="masterUsername" value={form.masterUsername} onChange={change} maxLength={100} autoComplete="off" required /></label>
+        <label>Their email<input type="email" name="masterEmail" value={form.masterEmail} onChange={change} maxLength={255} autoComplete="off" required /></label>
+      </div>
+      <div className="room-new-actions">
+        <button type="submit" className="primary-btn" disabled={saving}>{saving ? 'Creating...' : 'Create game room'}</button>
+        <button type="button" className="secondary-btn" onClick={() => { setOpen(false); setError('') }} disabled={saving}>Cancel</button>
+      </div>
+    </form>
+  )
+}
+
 function SupervisorFeatures() {
   const [state, setState] = useState({ loading: true, error: '', rooms: [], catalog: [] })
   const [saving, setSaving] = useState('')
@@ -112,6 +194,7 @@ function SupervisorFeatures() {
       {status.message && (
         <p className={`status-banner ${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.message}</p>
       )}
+      <NewRoomForm onCreated={(room) => setState((current) => ({ ...current, rooms: [...current.rooms, room] }))} />
       {state.rooms.map((room) => (
         <RoomCard key={room.id} room={room} catalog={state.catalog} saving={saving} onSwitch={onSwitch} />
       ))}

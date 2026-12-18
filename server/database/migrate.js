@@ -811,6 +811,109 @@ const MIGRATIONS = [
         await conn.query('UPDATE supervisors SET is_platform_owner = 1 WHERE is_master = 1 AND game_room_id = 1');
       }
     },
+  },  {
+    // One player, several game rooms. A player keeps one login (customers: phone and
+    // password) and has one membership per room (applications, keyed by phone and room),
+    // each with its own approval, tier, points, logins, birthday and lounge ban. Every
+    // existing row belongs to Freeplay Kingz (room 1), so nothing changes for anyone today.
+    id: '032_room_memberships',
+    async up(conn) {
+      const hasColumn = async (table, column) => {
+        const [rows] = await conn.query(
+          `SELECT COUNT(*) AS count FROM information_schema.columns
+           WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
+          [table, column],
+        );
+        return Number(rows[0].count) > 0;
+      };
+      const indexColumns = async (table, index) => {
+        const [rows] = await conn.query(
+          `SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) AS columns FROM information_schema.statistics
+           WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?`,
+          [table, index],
+        );
+        return rows[0].columns || '';
+      };
+      const addRoomColumn = async (table) => {
+        if (!(await hasColumn(table, 'game_room_id'))) {
+          await conn.query(`ALTER TABLE ${table}
+            ADD COLUMN game_room_id INT UNSIGNED NOT NULL DEFAULT 1,
+            ADD CONSTRAINT fk_${table}_game_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)`);
+        }
+      };
+
+      // 1. Every link to applications was by phone alone; it becomes phone and room.
+      const [links] = await conn.query(
+        `SELECT table_name AS tableName, constraint_name AS name FROM information_schema.referential_constraints
+         WHERE constraint_schema = DATABASE() AND referenced_table_name = 'applications'`,
+      );
+      for (const link of links) {
+        await conn.query(`ALTER TABLE ${link.tableName} DROP FOREIGN KEY ${link.name}`);
+      }
+
+      // 2. Player data that was one row per phone gets its room.
+      for (const table of ['customer_usage', 'customer_points_ledger', 'customer_login_days', 'customer_birthdays',
+        'lounge_bans', 'notifications', 'signup_sessions']) {
+        await addRoomColumn(table);
+      }
+
+      // 3. Keys: one membership per phone and room, and one of each per membership.
+      if ((await indexColumns('applications', 'PRIMARY')) === 'phone') {
+        await conn.query('ALTER TABLE applications DROP PRIMARY KEY, ADD PRIMARY KEY (phone, game_room_id)');
+      }
+      if ((await indexColumns('customer_usage', 'PRIMARY')) === 'phone') {
+        await conn.query('ALTER TABLE customer_usage DROP PRIMARY KEY, ADD PRIMARY KEY (phone, game_room_id)');
+      }
+      if ((await indexColumns('customer_birthdays', 'PRIMARY')) === 'customer_phone') {
+        await conn.query('ALTER TABLE customer_birthdays DROP PRIMARY KEY, ADD PRIMARY KEY (customer_phone, game_room_id)');
+      }
+      if ((await indexColumns('lounge_bans', 'PRIMARY')) === 'customer_phone') {
+        await conn.query('ALTER TABLE lounge_bans DROP PRIMARY KEY, ADD PRIMARY KEY (customer_phone, game_room_id)');
+      }
+      if ((await indexColumns('customer_login_days', 'PRIMARY')) === 'phone,activity_date') {
+        await conn.query('ALTER TABLE customer_login_days DROP PRIMARY KEY, ADD PRIMARY KEY (phone, game_room_id, activity_date)');
+      }
+      if ((await indexColumns('birthday_freeplay_grants', 'uniq_birthday_grant_year')) === 'customer_phone,grant_year') {
+        await conn.query(`ALTER TABLE birthday_freeplay_grants DROP INDEX uniq_birthday_grant_year,
+          ADD UNIQUE KEY uniq_birthday_grant_year (customer_phone, game_room_id, grant_year)`);
+      }
+      if ((await indexColumns('notifications', 'uq_notifications_recipient_event')) === 'recipient_role,recipient_id,event_key') {
+        await conn.query(`ALTER TABLE notifications DROP INDEX uq_notifications_recipient_event,
+          ADD UNIQUE KEY uq_notifications_recipient_event (recipient_role, recipient_id, game_room_id, event_key)`);
+      }
+      if (!(await indexColumns('customer_points_ledger', 'idx_points_ledger_member'))) {
+        await conn.query('ALTER TABLE customer_points_ledger ADD INDEX idx_points_ledger_member (phone, game_room_id)');
+      }
+
+      // 4. The links again, now to the membership (phone and room). customers is the login
+      // and no longer points at one application.
+      const memberLinks = [
+        ['birthday_freeplay_grants', 'customer_phone', 'fk_birthday_grant_member'],
+        ['birthday_verifications', 'customer_phone', 'fk_birthday_verification_member'],
+        ['customer_birthdays', 'customer_phone', 'fk_customer_birthday_member'],
+        ['customer_usage', 'phone', 'fk_customer_usage_member'],
+        ['game_credit_requests', 'customer_phone', 'fk_game_credit_member'],
+        ['lounge_bans', 'customer_phone', 'fk_lounge_ban_member'],
+        ['lounge_messages', 'customer_phone', 'fk_lounge_member'],
+        ['support_messages', 'customer_phone', 'fk_support_member'],
+        ['transactions', 'phone', 'fk_transactions_member'],
+      ];
+      for (const [table, column, name] of memberLinks) {
+        await conn.query(`ALTER TABLE ${table} ADD CONSTRAINT ${name}
+          FOREIGN KEY (${column}, game_room_id) REFERENCES applications (phone, game_room_id)`);
+      }
+
+      // 5. The login remembers the room the player used last, and whether to ask which room
+      // to open (once, after they join another room).
+      if (!(await hasColumn('customers', 'last_game_room_id'))) {
+        await conn.query(`ALTER TABLE customers
+          ADD COLUMN last_game_room_id INT UNSIGNED NULL,
+          ADD COLUMN choose_room_on_login TINYINT(1) NOT NULL DEFAULT 0`);
+      }
+
+      // 6. "New posts" in the feed are counted per room.
+      await conn.query("UPDATE feed_seen SET viewer_key = CONCAT(viewer_key, '@1') WHERE viewer_key NOT LIKE '%@%'");
+    },
   },
 ];
 

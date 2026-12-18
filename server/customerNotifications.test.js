@@ -30,7 +30,7 @@ test('mission progress emits customer-scoped reminders and completion alerts at 
   const phone = '19195550147';
   for (const ids of [[], [1], [1, 2], [1, 2, 3]]) {
     completed = ids;
-    await awardCompletedMissions(conn, phone, activity, { notify: true });
+    await awardCompletedMissions(conn, phone, 1, activity, { notify: true });
   }
   assert.equal(inserts.length, 3);
   for (const [index, remaining] of [2, 1, 0].entries()) {
@@ -39,6 +39,8 @@ test('mission progress emits customer-scoped reminders and completion alerts at 
     assert.equal(values[1], phone);
     assert.equal(values[6], '/customer/missions');
     assert.equal(JSON.parse(values[7]).remainingMissions, remaining);
+    // Each notice belongs to the game room the missions are in.
+    assert.equal(values[8], 1);
     assert.match(values[5], new RegExp(`^daily-reward:${phone}:2026-11-23:`));
   }
   assert.equal(inserts[2][2], 'Daily reward credited');
@@ -54,8 +56,9 @@ test('tier changes address the correct customer and link to their tier details',
     },
   };
   await createTierChangeNotification({
-    connection: conn, phone: '19195550147', previousTier: 'Bronze', newTier: 'Silver', effectiveDate: '2026-11-23',
+    connection: conn, phone: '19195550147', gameRoomId: 2, previousTier: 'Bronze', newTier: 'Silver', effectiveDate: '2026-11-23',
   });
+  assert.equal(inserted[8], 2);
   assert.deepEqual(inserted.slice(0, 3), ['customer', '19195550147', 'Tier upgraded']);
   assert.equal(inserted[6], '/customer');
   assert.equal(JSON.parse(inserted[7]).newTier, 'Silver');
@@ -81,12 +84,17 @@ test('notification API reads and updates only the authenticated customer recipie
   try {
     assert.equal((await fetch(url)).status, 401);
     assert.equal((await fetch(url, { headers })).status, 200);
-    assert.deepEqual(calls[0].params, ['customer', '19195550147', 30]);
-    assert.deepEqual(calls[1].params, ['customer', '19195550147']);
+    // Read in the game room the player has open.
+    assert.deepEqual(calls[0].params, ['customer', '19195550147', 1, 30]);
+    assert.deepEqual(calls[1].params, ['customer', '19195550147', 1]);
     assert.equal((await fetch(`${url}/8/read`, { method: 'PATCH', headers })).status, 404);
-    assert.deepEqual(calls[2].params, [8, 'customer', '19195550147']);
+    assert.deepEqual(calls[2].params, [8, 'customer', '19195550147', 1]);
     assert.equal((await fetch(`${url}/8/read`, { method: 'PATCH', headers: { Authorization: `Bearer ${signSupervisorToken({ id: 7 })}` } })).status, 404);
-    assert.deepEqual(calls[3].params, [8, 'supervisor', '7']);
+    assert.deepEqual(calls[3].params, [8, 'supervisor', '7', 1]);
+    // The same player with room 2 open sees room 2's notices.
+    calls.length = 0;
+    await fetch(url, { headers: { Authorization: `Bearer ${signCustomerToken('19195550147', 2)}` } });
+    assert.deepEqual(calls[0].params, ['customer', '19195550147', 2, 30]);
   } finally {
     db.query = originalQuery;
     await new Promise((resolve) => server.close(resolve));

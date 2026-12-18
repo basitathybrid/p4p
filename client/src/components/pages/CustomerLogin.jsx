@@ -84,7 +84,8 @@ export function CustomerLoginPage() {
       localStorage.setItem('p4p_customer_token', data.token)
       localStorage.setItem('p4p_customer_phone', data.phone)
       trackEvent('login', { method: 'phone' })
-      navigate('/customer')
+      // Opens the room used last; once after joining another room, asks which room to open.
+      navigate(data.role === 'customer' && data.needsRoomChoice ? '/customer/choose-room' : '/customer')
     } catch (error) {
       setStatus({ type: 'error', message: 'Something went wrong while logging in.' })
     } finally {

@@ -1096,6 +1096,21 @@ button {
   font-weight: 600;
 }
 
+/* Sign-up: the game room the player is joining, shown once its ID is recognised. */
+.signup-room-found {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #2f9e58;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.signup-room-found svg {
+  width: 16px;
+  height: 16px;
+}
+
 .modal-overlay {
   position: fixed;
   inset: 0;

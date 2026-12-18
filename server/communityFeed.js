@@ -218,7 +218,7 @@ router.get('/posts', async (req, res) => {
     if (offset === 0) {
       const [[seen]] = await db.query(
         `SELECT COUNT(*) AS total FROM feed_posts p
-         LEFT JOIN feed_seen s ON s.viewer_key = ?
+         LEFT JOIN feed_seen s ON s.viewer_key = CONCAT(?, '@', p.game_room_id)
          WHERE p.game_room_id = ? AND p.status = 'approved' AND p.deleted_at IS NULL
            AND (s.last_seen_at IS NULL OR p.published_at > s.last_seen_at)
            AND NOT (p.author_role = ? AND p.author_id = ?)`,
@@ -237,8 +237,9 @@ router.get('/posts', async (req, res) => {
 router.post('/seen', async (req, res) => {
   try {
     await db.query(
+      // "Seen" is per game room: a player in two rooms has two feeds.
       'INSERT INTO feed_seen (viewer_key, last_seen_at) VALUES (?, NOW()) ON DUPLICATE KEY UPDATE last_seen_at = NOW()',
-      [req.viewer.key],
+      [`${req.viewer.key}@${req.viewer.roomId}`],
     );
     return res.json({ success: true });
   } catch (error) {
@@ -393,8 +394,8 @@ router.post('/posts', express.json({ limit: '32kb' }), async (req, res) => {
     await conn.beginTransaction();
     if (!viewer.isStaff) {
       const [[pending]] = await conn.query(
-        "SELECT COUNT(*) AS total FROM feed_posts WHERE author_role = 'customer' AND author_id = ? AND status = 'pending' AND deleted_at IS NULL FOR UPDATE",
-        [viewer.id],
+        "SELECT COUNT(*) AS total FROM feed_posts WHERE author_role = 'customer' AND author_id = ? AND game_room_id = ? AND status = 'pending' AND deleted_at IS NULL FOR UPDATE",
+        [viewer.id, viewer.roomId],
       );
       if (Number(pending.total) >= MAX_PENDING_POSTS) {
         await conn.rollback();
@@ -426,8 +427,8 @@ router.post('/posts', express.json({ limit: '32kb' }), async (req, res) => {
       // Every approved member gets a bell notification for a supervisor post.
       await conn.query(
         `INSERT IGNORE INTO notifications
-           (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata)
-         SELECT 'customer', phone, ?, ?, 'info', ?, ?, ?
+           (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata, game_room_id)
+         SELECT 'customer', phone, ?, ?, 'info', ?, ?, ?, game_room_id
          FROM applications WHERE status = 'approved' AND game_room_id = ?`,
         [
           `New post from ${viewer.name}`,
@@ -703,6 +704,7 @@ async function reviewPost(req, res, approve) {
     }
     await createNotification({
       connection: conn,
+      gameRoomId: req.viewer.roomId,
       recipientRole: 'customer',
       recipientId: row.author_id,
       title: approve ? 'Your post is live' : 'Your post was not approved',
@@ -837,7 +839,7 @@ router.get('/manage/comments', requireStaff, async (req, res) => {
 // and pictures uploaded but never sent are deleted after a day.
 async function cleanUpFeed() {
   const [stale] = await db.query(
-    `SELECT id, author_id FROM feed_posts WHERE status = 'pending' AND deleted_at IS NULL
+    `SELECT id, author_id, game_room_id FROM feed_posts WHERE status = 'pending' AND deleted_at IS NULL
      AND created_at < DATE_SUB(NOW(), INTERVAL ${PENDING_DAYS} DAY) LIMIT 200`,
   );
   for (const post of stale) {
@@ -853,6 +855,7 @@ async function cleanUpFeed() {
         keys = await removePostImages(post.id, conn);
         await createNotification({
           connection: conn,
+          gameRoomId: post.game_room_id,
           recipientRole: 'customer',
           recipientId: post.author_id,
           title: 'Your post was not approved',

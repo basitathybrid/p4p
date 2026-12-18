@@ -5,7 +5,7 @@ const { requireCustomerAuth, requireSupervisorAuth, requireStaffViewAuth } = req
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { validateFile } = require('./supportChat');
-const { requestRoomId, isPlayerInRoom } = require('./gameRooms');
+const { requestRoomId } = require('./gameRooms');
 const { featureOnSql } = require('./roomFeatures');
 
 // Birthdays are decided in US Eastern time for everyone.
@@ -125,7 +125,7 @@ async function createTodaysBirthdayRequests() {
   const matchFeb29 = today.month === 2 && today.day === 28 && !isLeapYear(today.year);
   const [birthdays] = await db.query(
     `SELECT b.customer_phone, b.date_of_birth, a.name, a.game_room_id FROM customer_birthdays b
-     JOIN applications a ON a.phone = b.customer_phone
+     JOIN applications a ON a.phone = b.customer_phone AND a.game_room_id = b.game_room_id
      WHERE ((MONTH(b.date_of_birth) = ? AND DAY(b.date_of_birth) = ?)
         OR (? AND MONTH(b.date_of_birth) = 2 AND DAY(b.date_of_birth) = 29))
        AND ${featureOnSql('a.game_room_id', 'birthday_freeplay')}`,
@@ -145,6 +145,7 @@ async function createTodaysBirthdayRequests() {
     createdByRoom.set(row.game_room_id, (createdByRoom.get(row.game_room_id) || 0) + 1);
     const firstName = String(row.name || '').trim().split(/\s+/)[0] || 'there';
     await createNotification({
+      gameRoomId: row.game_room_id,
       recipientRole: 'customer',
       recipientId: row.customer_phone,
       title: `Happy birthday, ${firstName}! 🎉`,
@@ -205,14 +206,18 @@ function startBirthdayJobs() {
 
 // ---------- Players ----------
 
-async function playerStatus(phone) {
-  const [[birthday]] = await db.query('SELECT date_of_birth, verified_at FROM customer_birthdays WHERE customer_phone = ?', [phone]);
+// A player's birthday freeplay in one game room: each room checks the ID and gives its own.
+async function playerStatus(phone, gameRoomId) {
+  const [[birthday]] = await db.query(
+    'SELECT date_of_birth, verified_at FROM customer_birthdays WHERE customer_phone = ? AND game_room_id = ?',
+    [phone, gameRoomId],
+  );
   if (birthday) {
     const dob = dateFromDb(birthday.date_of_birth);
     const today = easternToday();
     const [[grant]] = await db.query(
-      'SELECT status, birthday_date, amount FROM birthday_freeplay_grants WHERE customer_phone = ? AND grant_year = ?',
-      [phone, today.year],
+      'SELECT status, birthday_date, amount FROM birthday_freeplay_grants WHERE customer_phone = ? AND game_room_id = ? AND grant_year = ?',
+      [phone, gameRoomId, today.year],
     );
     return {
       status: 'verified',
@@ -228,8 +233,8 @@ async function playerStatus(phone) {
 
   const [[latest]] = await db.query(
     `SELECT status, date_of_birth, id_type, reject_reason, submitted_at FROM birthday_verifications
-     WHERE customer_phone = ? ORDER BY id DESC LIMIT 1`,
-    [phone],
+     WHERE customer_phone = ? AND game_room_id = ? ORDER BY id DESC LIMIT 1`,
+    [phone, gameRoomId],
   );
   if (!latest) return { status: 'none' };
   return {
@@ -253,8 +258,9 @@ router.get('/options', (req, res) => {
 
 router.get('/me', requireCustomerAuth, async (req, res) => {
   try {
-    const [[account]] = await db.query('SELECT name FROM applications WHERE phone = ?', [req.customerPhone]);
-    return res.json({ success: true, name: account?.name || '', ...(await playerStatus(req.customerPhone)) });
+    const gameRoomId = requestRoomId(req);
+    const [[account]] = await db.query('SELECT name FROM applications WHERE phone = ? AND game_room_id = ?', [req.customerPhone, gameRoomId]);
+    return res.json({ success: true, name: account?.name || '', ...(await playerStatus(req.customerPhone, gameRoomId)) });
   } catch (error) {
     console.error('load birthday status failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load your birthday freeplay.' });
@@ -284,31 +290,38 @@ router.post('/me/verification', requireCustomerAuth,
       const fileError = validateFile(type, req.body);
       if (fileError) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: fileError });
 
-      const [[account]] = await db.query('SELECT name, status FROM applications WHERE phone = ?', [phone]);
+      const gameRoomId = requestRoomId(req);
+      const [[account]] = await db.query('SELECT name, status FROM applications WHERE phone = ? AND game_room_id = ?', [phone, gameRoomId]);
       if (!account) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Account not found.' });
       if (account.status !== 'approved') {
         return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Your account must be approved first.' });
       }
 
-      const [[verified]] = await db.query('SELECT 1 AS yes FROM customer_birthdays WHERE customer_phone = ?', [phone]);
+      const [[verified]] = await db.query(
+        'SELECT 1 AS yes FROM customer_birthdays WHERE customer_phone = ? AND game_room_id = ?',
+        [phone, gameRoomId],
+      );
       if (verified) return res.status(409).json({ success: false, code: 'ALREADY_VERIFIED', message: 'Your birthday is already verified.' });
-      const [[pending]] = await db.query("SELECT 1 AS yes FROM birthday_verifications WHERE customer_phone = ? AND status = 'pending'", [phone]);
+      const [[pending]] = await db.query(
+        "SELECT 1 AS yes FROM birthday_verifications WHERE customer_phone = ? AND game_room_id = ? AND status = 'pending'",
+        [phone, gameRoomId],
+      );
       if (pending) return res.status(409).json({ success: false, code: 'ALREADY_PENDING', message: 'Your ID is already being checked.' });
 
       await db.query(
         `INSERT INTO birthday_verifications (customer_phone, date_of_birth, id_type, id_state, image_type, image_data, game_room_id)
          VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [phone, toIsoDate(dob), idType, idState, type, req.body, requestRoomId(req)],
+        [phone, toIsoDate(dob), idType, idState, type, req.body, gameRoomId],
       );
       await notifySupervisors({
-        gameRoomId: requestRoomId(req),
+        gameRoomId,
         title: 'New ID to verify',
         message: `${account.name} uploaded an ID for Birthday Freeplay.`,
         eventKey: `birthday-id:${phone}:${Date.now()}`,
         actionUrl: '/supervisor/id-verifications',
         metadata: { kind: 'birthday_id', phone, actionLabel: 'Open ID Verifications' },
       });
-      return res.status(201).json({ success: true, ...(await playerStatus(phone)) });
+      return res.status(201).json({ success: true, ...(await playerStatus(phone, gameRoomId)) });
     } catch (error) {
       console.error('submit birthday verification failed:', error);
       return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to upload your ID.' });
@@ -335,8 +348,8 @@ router.get('/verifications', requireStaffViewAuth, async (req, res) => {
               v.submitted_at, v.reviewed_at, v.reviewed_by, v.image_data IS NOT NULL AS has_image,
               a.name, a.player_id, ${shownTierSql('u')} AS tier
        FROM birthday_verifications v
-       JOIN applications a ON a.phone = v.customer_phone
-       LEFT JOIN customer_usage u ON u.phone = v.customer_phone
+       JOIN applications a ON a.phone = v.customer_phone AND a.game_room_id = v.game_room_id
+       LEFT JOIN customer_usage u ON u.phone = v.customer_phone AND u.game_room_id = v.game_room_id
        WHERE v.game_room_id = ? AND v.status = ?
        ORDER BY ${status === 'pending' ? 'v.submitted_at ASC' : 'v.reviewed_at DESC'}
        LIMIT 200`,
@@ -387,8 +400,8 @@ router.get('/verifications/:id/image', requireSupervisorAuth, async (req, res) =
 
 async function loadPendingVerification(conn, id, gameRoomId) {
   const [[row]] = await conn.query(
-    `SELECT v.id, v.customer_phone, v.date_of_birth, a.name FROM birthday_verifications v
-     JOIN applications a ON a.phone = v.customer_phone
+    `SELECT v.id, v.customer_phone, v.date_of_birth, v.game_room_id, a.name FROM birthday_verifications v
+     JOIN applications a ON a.phone = v.customer_phone AND a.game_room_id = v.game_room_id
      WHERE v.id = ? AND v.game_room_id = ? AND v.status = 'pending' FOR UPDATE`,
     [id, gameRoomId],
   );
@@ -417,11 +430,11 @@ router.post('/verifications/:id/approve', requireSupervisorAuth, express.json({ 
     }
     const name = supervisorName(req);
     await conn.query(
-      `INSERT INTO customer_birthdays (customer_phone, date_of_birth, verified_by, verification_id)
-       VALUES (?, ?, ?, ?)
+      `INSERT INTO customer_birthdays (customer_phone, date_of_birth, verified_by, verification_id, game_room_id)
+       VALUES (?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE date_of_birth = VALUES(date_of_birth), verified_by = VALUES(verified_by),
          verification_id = VALUES(verification_id), verified_at = NOW()`,
-      [row.customer_phone, row.date_of_birth, name, id],
+      [row.customer_phone, row.date_of_birth, name, id, row.game_room_id],
     );
     // The ID photo is deleted as soon as it has been checked.
     await conn.query(
@@ -431,6 +444,7 @@ router.post('/verifications/:id/approve', requireSupervisorAuth, express.json({ 
     await writeAuditLog(req.user, 'birthday_id_approved', 'customer', row.customer_phone, { verificationId: id }, conn);
     await createNotification({
       connection: conn,
+      gameRoomId: row.game_room_id,
       recipientRole: 'customer',
       recipientId: row.customer_phone,
       title: 'Birthday verified 🎂',
@@ -473,6 +487,7 @@ router.post('/verifications/:id/reject', requireSupervisorAuth, express.json({ l
     await writeAuditLog(req.user, 'birthday_id_rejected', 'customer', row.customer_phone, { verificationId: id, reason: req.body.reason }, conn);
     await createNotification({
       connection: conn,
+      gameRoomId: row.game_room_id,
       recipientRole: 'customer',
       recipientId: row.customer_phone,
       title: "We couldn't verify your ID",
@@ -501,9 +516,9 @@ router.get('/freeplay', requireStaffViewAuth, async (req, res) => {
       `SELECT g.id, g.customer_phone, g.grant_year, g.birthday_date, g.status, g.amount, g.given_at, g.given_by, g.tier_at_given,
               a.name, a.player_id, b.date_of_birth, ${shownTierSql('u')} AS tier
        FROM birthday_freeplay_grants g
-       JOIN applications a ON a.phone = g.customer_phone
-       LEFT JOIN customer_birthdays b ON b.customer_phone = g.customer_phone
-       LEFT JOIN customer_usage u ON u.phone = g.customer_phone
+       JOIN applications a ON a.phone = g.customer_phone AND a.game_room_id = g.game_room_id
+       LEFT JOIN customer_birthdays b ON b.customer_phone = g.customer_phone AND b.game_room_id = g.game_room_id
+       LEFT JOIN customer_usage u ON u.phone = g.customer_phone AND u.game_room_id = g.game_room_id
        WHERE g.game_room_id = ? AND g.status = ?
        ORDER BY ${given ? 'g.given_at DESC' : 'g.birthday_date ASC, a.name ASC'}
        LIMIT 300`,
@@ -556,8 +571,8 @@ router.post('/freeplay/:id/give', requireSupervisorAuth, express.json({ limit: '
       const [[grant]] = await conn.query(
         `SELECT g.customer_phone, g.grant_year, g.status, a.name, ${shownTierSql('u')} AS tier
          FROM birthday_freeplay_grants g
-         JOIN applications a ON a.phone = g.customer_phone
-         LEFT JOIN customer_usage u ON u.phone = g.customer_phone
+         JOIN applications a ON a.phone = g.customer_phone AND a.game_room_id = g.game_room_id
+         LEFT JOIN customer_usage u ON u.phone = g.customer_phone AND u.game_room_id = g.game_room_id
          WHERE g.id = ? AND g.game_room_id = ? FOR UPDATE`,
         [id, requestRoomId(req)],
       );
@@ -576,6 +591,7 @@ router.post('/freeplay/:id/give', requireSupervisorAuth, express.json({ limit: '
       const money = amount.toLocaleString('en-US', { style: 'currency', currency: 'USD' });
       await createNotification({
         connection: conn,
+        gameRoomId: requestRoomId(req),
         recipientRole: 'customer',
         recipientId: grant.customer_phone,
         title: `🎁 ${money} birthday freeplay added`,
@@ -607,8 +623,8 @@ router.get('/birthdays', requireStaffViewAuth, async (req, res) => {
     const [rows] = await db.query(
       `SELECT b.customer_phone, b.date_of_birth, b.verified_at, b.verified_by, b.updated_at, b.updated_by, a.name, a.player_id,
               ${shownTierSql('u')} AS tier
-       FROM customer_birthdays b JOIN applications a ON a.phone = b.customer_phone
-       LEFT JOIN customer_usage u ON u.phone = b.customer_phone
+       FROM customer_birthdays b JOIN applications a ON a.phone = b.customer_phone AND a.game_room_id = b.game_room_id
+       LEFT JOIN customer_usage u ON u.phone = b.customer_phone AND u.game_room_id = b.game_room_id
        WHERE a.game_room_id = ?
        ORDER BY MONTH(b.date_of_birth), DAY(b.date_of_birth), a.name`,
       [requestRoomId(req)],
@@ -644,11 +660,15 @@ router.put('/birthdays/:phone', requireSupervisorAuth, express.json({ limit: '1k
     const phone = String(req.params.phone || '');
     const { dob, error } = validateDob(req.body?.dateOfBirth);
     if (error) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: error });
-    const [[current]] = await db.query('SELECT date_of_birth FROM customer_birthdays WHERE customer_phone = ?', [phone]);
-    if (!current || !(await isPlayerInRoom(phone, requestRoomId(req)))) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'This player has no verified birthday.' });
+    const gameRoomId = requestRoomId(req);
+    const [[current]] = await db.query(
+      'SELECT date_of_birth FROM customer_birthdays WHERE customer_phone = ? AND game_room_id = ?',
+      [phone, gameRoomId],
+    );
+    if (!current) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'This player has no verified birthday.' });
     await db.query(
-      'UPDATE customer_birthdays SET date_of_birth = ?, updated_at = NOW(), updated_by = ? WHERE customer_phone = ?',
-      [toIsoDate(dob), supervisorName(req), phone],
+      'UPDATE customer_birthdays SET date_of_birth = ?, updated_at = NOW(), updated_by = ? WHERE customer_phone = ? AND game_room_id = ?',
+      [toIsoDate(dob), supervisorName(req), phone, gameRoomId],
     );
     await writeAuditLog(req.user, 'birthday_date_changed', 'customer', phone, {
       from: toIsoDate(dateFromDb(current.date_of_birth)),

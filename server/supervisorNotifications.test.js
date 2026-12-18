@@ -15,18 +15,38 @@ test('verified sign-ups and supervisor notifications commit together, and failur
   const originalQuery = db.query;
   const calls = [];
   let failNotification = false;
-  let resultCode = 'OK';
+  const session = {
+    phone: '19195550147', profile_id: 'profile-19195550147', name: 'Ava', email: 'ava@example.com',
+    player_mobile_id: 'M-1', player_id: null, facebook: '', instagram: '', telegram: '',
+    password_hash: 'hash', otp_code: '123456', attempts: 0, age_seconds: 10, is_locked: 0,
+    retry_after_seconds: 0, game_room_id: 1,
+  };
   const conn = {
     beginTransaction: async () => calls.push('begin'),
     commit: async () => calls.push('commit'),
     rollback: async () => calls.push('rollback'),
     release: () => calls.push('release'),
     query: async (sql, params) => {
-      if (sql.includes('CALL sp_verify_otp')) { calls.push('verify'); return [[]]; }
-      if (sql.includes('@p_result_code AS result_code')) return [[{ result_code: resultCode, attempts: 0 }]];
-      if (sql.includes('UPDATE notifications')) { calls.push('supersede'); return [{}]; }
-      if (sql.includes('SELECT * FROM applications')) return [[{ phone: '19195550147', status: 'pending_review' }]];
-      if (sql.includes('AS game_room_id')) return [[{ game_room_id: 1 }]];
+      if (sql.includes('FROM signup_sessions WHERE phone = ? FOR UPDATE')) { calls.push('verify'); return [[session]]; }
+      if (sql.includes('UPDATE signup_sessions SET attempts')) { calls.push('attempt'); return [{}]; }
+      if (sql.includes('INSERT INTO customers')) {
+        // The login remembers the room the player signed up to.
+        assert.deepEqual(params, ['19195550147', 'hash', 1]);
+        calls.push('login');
+        return [{}];
+      }
+      if (sql.includes('INSERT INTO applications')) {
+        assert.deepEqual(params.slice(0, 2), ['19195550147', 1]);
+        calls.push('membership');
+        return [{}];
+      }
+      if (sql.includes('DELETE FROM signup_sessions')) return [{}];
+      if (sql.includes('UPDATE notifications')) {
+        assert.deepEqual(params, [1, '19195550147']);
+        calls.push('supersede');
+        return [{}];
+      }
+      if (sql.includes('SELECT * FROM applications')) return [[{ phone: '19195550147', game_room_id: 1, status: 'pending_review' }]];
       if (sql.includes('INSERT INTO notifications')) {
         calls.push('notify');
         // Only the supervisors of this game room (Freeplay Kingz, room 1).
@@ -50,15 +70,16 @@ test('verified sign-ups and supervisor notifications commit together, and failur
   db.query = async () => [[{ phone: '19195550147', status: 'pending_review' }]];
   try {
     assert.equal((await verifySignupOtp('9195550147', '123456')).success, true);
-    assert.deepEqual(calls, ['begin', 'verify', 'supersede', 'notify', 'commit', 'release']);
+    assert.deepEqual(calls, ['begin', 'verify', 'login', 'membership', 'supersede', 'notify', 'commit', 'release']);
     calls.length = 0;
     failNotification = true;
     await assert.rejects(verifySignupOtp('9195550147', '123456'), /notification insert failed/);
-    assert.deepEqual(calls, ['begin', 'verify', 'supersede', 'notify', 'rollback', 'release']);
+    assert.deepEqual(calls, ['begin', 'verify', 'login', 'membership', 'supersede', 'notify', 'rollback', 'release']);
     calls.length = 0;
-    resultCode = 'OTP_INVALID';
-    assert.equal((await verifySignupOtp('9195550147', '000000')).success, false);
-    assert.deepEqual(calls, ['begin', 'verify', 'commit', 'release']);
+    const wrong = await verifySignupOtp('9195550147', '000000');
+    assert.equal(wrong.success, false);
+    assert.equal(wrong.code, 'OTP_INVALID');
+    assert.deepEqual(calls, ['begin', 'verify', 'attempt', 'commit', 'release']);
   } finally {
     db.getConnection = originalConnection;
     db.query = originalQuery;
@@ -113,8 +134,8 @@ test('sign-up alerts are scoped to the authenticated supervisor', async () => {
 test('notification list reports current and superseded sign-up status and scopes recipients', async () => {
   const originalQuery = db.query;
   db.query = async (sql, params) => {
-    assert.deepEqual(params, ['supervisor', '7', 'supervisor', '7', 30]);
-    assert.match(sql, /n.recipient_role = \? AND n.recipient_id = \?/);
+    assert.deepEqual(params, ['supervisor', '7', 1, 'supervisor', '7', 1, 30]);
+    assert.match(sql, /n.recipient_role = \? AND n.recipient_id = \? AND n.game_room_id = \?/);
     assert.match(sql, /LEFT JOIN applications/);
     return [[
       { id: 1, metadata: JSON.stringify({ kind: 'signup', phone: '1' }), application_status: 'approved' },
@@ -125,7 +146,7 @@ test('notification list reports current and superseded sign-up status and scopes
     ]];
   };
   try {
-    const notifications = await listNotifications('supervisor', 7);
+    const notifications = await listNotifications('supervisor', 7, { gameRoomId: 1 });
     assert.deepEqual(notifications.map((item) => item.metadata.approvalStatus), ['approved', 'superseded', 'unavailable', 'rejected', 'pending_review']);
     assert.ok(notifications[4].readAt);
   } finally {

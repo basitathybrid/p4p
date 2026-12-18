@@ -46,8 +46,8 @@ test('mission reward history is supervisor-only, paginated and scoped to the cus
     assert.equal(body.rewards[0].usesCurrentMissionTitle, false);
     assert.equal(body.rewards[1].usesCurrentMissionTitle, true);
     assert.match(queries[2].sql, /COALESCE\(ledger\.mission_title, mission\.title\)/);
-    assert.deepEqual(queries[2].params, ['19195550147', 25, 25]);
-    assert.deepEqual(queries[1].params, ['19195550147']);
+    assert.deepEqual(queries[2].params, ['19195550147', 1, 25, 25]);
+    assert.deepEqual(queries[1].params, ['19195550147', 1]);
 
     const missing = await fetch(`${base}/19195550999/mission-rewards`, {
       headers: { Authorization: `Bearer ${supervisor}` },

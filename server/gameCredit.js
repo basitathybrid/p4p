@@ -43,14 +43,16 @@ function cleanText(value, maxLength) {
   return text.length > maxLength ? null : text;
 }
 
-// My Points = points earned from missions, minus points held by pending requests and used by completed ones.
-async function getPointsSummary(phone, executor = db) {
+// My Points in one game room = points earned there from missions, minus points held by
+// pending requests and used by completed ones there. Each room's points are separate.
+async function getPointsSummary(phone, gameRoomId, executor = db) {
+  if (!gameRoomId) throw new Error('getPointsSummary needs the game room.');
   const [[row]] = await executor.query(
     `SELECT
-       (SELECT COALESCE(SUM(points), 0) FROM customer_points_ledger WHERE phone = ?) AS earned,
-       (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND status = 'pending') AS held,
-       (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND status = 'completed') AS used`,
-    [phone, phone, phone],
+       (SELECT COALESCE(SUM(points), 0) FROM customer_points_ledger WHERE phone = ? AND game_room_id = ?) AS earned,
+       (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'pending') AS held,
+       (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'completed') AS used`,
+    [phone, gameRoomId, phone, gameRoomId, phone, gameRoomId],
   );
   const earned = Number(row.earned) || 0;
   const held = Number(row.held) || 0;
@@ -112,8 +114,11 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
   try {
     const [config, points, [rows]] = await Promise.all([
       loadConfig(db, requestRoomId(req)),
-      getPointsSummary(req.customerPhone),
-      db.query('SELECT * FROM game_credit_requests WHERE customer_phone = ? ORDER BY id DESC LIMIT 100', [req.customerPhone]),
+      getPointsSummary(req.customerPhone, requestRoomId(req)),
+      db.query(
+        'SELECT * FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? ORDER BY id DESC LIMIT 100',
+        [req.customerPhone, requestRoomId(req)],
+      ),
     ]);
     return res.json({
       success: true,
@@ -149,7 +154,10 @@ router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }),
   try {
     await conn.beginTransaction();
     // Locking the player's account row makes two quick requests take turns, so points can't be spent twice.
-    const [[account]] = await conn.query('SELECT name, status FROM applications WHERE phone = ? FOR UPDATE', [phone]);
+    const [[account]] = await conn.query(
+      'SELECT name, status FROM applications WHERE phone = ? AND game_room_id = ? FOR UPDATE',
+      [phone, requestRoomId(req)],
+    );
     if (!account) {
       await conn.rollback();
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Account not found.' });
@@ -167,15 +175,15 @@ router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }),
     }
 
     const [[{ pending }]] = await conn.query(
-      "SELECT COUNT(*) AS pending FROM game_credit_requests WHERE customer_phone = ? AND status = 'pending'",
-      [phone],
+      "SELECT COUNT(*) AS pending FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'pending'",
+      [phone, requestRoomId(req)],
     );
     if (Number(pending) >= MAX_PENDING_PER_PLAYER) {
       await conn.rollback();
       return res.status(409).json({ success: false, code: 'TOO_MANY_PENDING', message: `You can have up to ${MAX_PENDING_PER_PLAYER} requests waiting at once.` });
     }
 
-    const points = await getPointsSummary(phone, conn);
+    const points = await getPointsSummary(phone, requestRoomId(req), conn);
     if (points.available < option.points) {
       await conn.rollback();
       return res.status(409).json({
@@ -205,7 +213,7 @@ router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }),
     await conn.commit();
 
     const [[row]] = await db.query('SELECT * FROM game_credit_requests WHERE id = ?', [id]);
-    return res.status(201).json({ success: true, request: formatRequest(row), points: await getPointsSummary(phone) });
+    return res.status(201).json({ success: true, request: formatRequest(row), points: await getPointsSummary(phone, requestRoomId(req)) });
   } catch (error) {
     await conn.rollback().catch(() => {});
     console.error('create game credit request failed:', error);
@@ -220,14 +228,14 @@ router.post('/me/requests/:id/cancel', requireCustomerAuth, async (req, res) => 
     const id = positiveId(req.params.id);
     if (!id) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Invalid request.' });
     const [result] = await db.query(
-      "UPDATE game_credit_requests SET status = 'cancelled', processed_at = NOW() WHERE id = ? AND customer_phone = ? AND status = 'pending'",
-      [id, req.customerPhone],
+      "UPDATE game_credit_requests SET status = 'cancelled', processed_at = NOW() WHERE id = ? AND customer_phone = ? AND game_room_id = ? AND status = 'pending'",
+      [id, req.customerPhone, requestRoomId(req)],
     );
     if (!result.affectedRows) {
       return res.status(409).json({ success: false, code: 'NOT_PENDING', message: 'This request is no longer waiting, so it can’t be cancelled.' });
     }
     await writeAuditLog(req.user, 'game_credit_cancelled', 'customer', req.customerPhone, { request: requestCode(id) });
-    return res.json({ success: true, points: await getPointsSummary(req.customerPhone) });
+    return res.json({ success: true, points: await getPointsSummary(req.customerPhone, requestRoomId(req)) });
   } catch (error) {
     console.error('cancel game credit request failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to cancel this request.' });
@@ -261,8 +269,8 @@ router.get('/requests', requireSupervisorAuth, async (req, res) => {
     const [rows] = await db.query(
       `SELECT r.*, a.name AS player_name, ${shownTierSql('u')} AS tier
        FROM game_credit_requests r
-       JOIN applications a ON a.phone = r.customer_phone
-       LEFT JOIN customer_usage u ON u.phone = r.customer_phone
+       JOIN applications a ON a.phone = r.customer_phone AND a.game_room_id = r.game_room_id
+       LEFT JOIN customer_usage u ON u.phone = r.customer_phone AND u.game_room_id = r.game_room_id
        WHERE r.game_room_id = ? AND ${where}
        ORDER BY ${filter === 'pending' ? 'r.id ASC' : 'r.id DESC'}
        LIMIT 300`,
@@ -325,6 +333,7 @@ async function finishRequest(req, res, { status, reason = null }) {
     );
     await createNotification({
       connection: conn,
+      gameRoomId: row.game_room_id,
       recipientRole: 'customer',
       recipientId: row.customer_phone,
       title: status === 'completed' ? 'Game credit added 🎮' : 'Game credit request rejected',
@@ -340,8 +349,8 @@ async function finishRequest(req, res, { status, reason = null }) {
     const [[updated]] = await db.query(
       `SELECT r.*, a.name AS player_name, ${shownTierSql('u')} AS tier
        FROM game_credit_requests r
-       JOIN applications a ON a.phone = r.customer_phone
-       LEFT JOIN customer_usage u ON u.phone = r.customer_phone
+       JOIN applications a ON a.phone = r.customer_phone AND a.game_room_id = r.game_room_id
+       LEFT JOIN customer_usage u ON u.phone = r.customer_phone AND u.game_room_id = r.game_room_id
        WHERE r.id = ?`,
       [id],
     );

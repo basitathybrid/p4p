@@ -11,7 +11,7 @@ const db = require('./db');
 require('./roomFeatures').readFeatureRows = async () => [];
 const { app } = require('./index');
 const { signSupervisorToken, signBasicUserToken, signCustomerToken } = require('./auth');
-const { roomIdFromPayload, playerRoomSql } = require('./gameRooms');
+const { roomIdFromPayload } = require('./gameRooms');
 const { notifySupervisors } = require('./notificationService');
 
 // Two game rooms: Freeplay Kingz is room 1, a second client is room 2.
@@ -26,6 +26,9 @@ const ROOM_TABLES = [
   'birthday_verifications', 'birthday_freeplay_grants', 'support_messages',
   'lounge_messages', 'feed_posts', 'feed_comments', 'tier_thresholds', 'site_settings',
   'game_credit_settings', 'tier_welcome_month',
+  // Per-membership player data (see migration 032_room_memberships).
+  'customer_usage', 'customer_points_ledger', 'customer_login_days', 'customer_birthdays',
+  'lounge_bans', 'notifications', 'signup_sessions',
 ];
 
 function serverSourceFiles() {
@@ -109,7 +112,6 @@ test('supervisor notices always name the room to notify', async () => {
     }
   }
   assert.deepEqual(missing, []);
-  assert.match(playerRoomSql('?'), /SELECT room_app\.game_room_id FROM applications room_app WHERE room_app\.phone = \?/);
 });
 
 test("staff lists only read their own room's rows", async () => {

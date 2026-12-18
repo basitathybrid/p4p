@@ -54,7 +54,7 @@ test('upload recalculates reward tier from the updated lifetime volume', async (
 
     assert.equal(result.success, true);
     assert.equal(tierUpdates.length, 1);
-    assert.deepEqual(tierUpdates[0], ['Silver', '19195550147']);
+    assert.deepEqual(tierUpdates[0], ['Silver', '19195550147', 1]);
     assert.deepEqual(insertedTransactions[0].params, [
       'send-completed',
       '19195550147',

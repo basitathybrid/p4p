@@ -30,7 +30,15 @@ test('basic user can edit an approved customer profile and the change is audited
 
   db.query = async (sql, params = []) => {
     if (sql.includes('SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ?')) return [[{ found: 1 }]];
-    if (sql.includes('SELECT * FROM applications WHERE phone = ?')) return [[application]];
+    if (sql.includes('SELECT * FROM applications WHERE phone = ? AND game_room_id = ?')) {
+      assert.deepEqual(params, ['19195550147', 1]);
+      return [[application]];
+    }
+    if (sql.includes('UPDATE applications') && sql.includes('WHERE phone = ? AND game_room_id = ?')) {
+      assert.deepEqual(params.slice(-2), ['19195550147', 1]);
+      application = { ...application, name: params[0] };
+      return [{ affectedRows: 1 }];
+    }
     if (sql.includes('INSERT INTO audit_logs')) {
       auditInserts.push(params);
       return [{ affectedRows: 1 }];

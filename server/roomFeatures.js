@@ -1,8 +1,10 @@
 const express = require('express');
+const crypto = require('crypto');
+const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('./db');
 const { requireAuth, requireSupervisorAuth } = require('./auth');
-const { DEFAULT_GAME_ROOM_ID, requestRoomId, roomIdFromPayload } = require('./gameRooms');
+const { DEFAULT_GAME_ROOM_ID, requestRoomId, roomIdFromPayload, findRoomByCode } = require('./gameRooms');
 const { writeAuditLog } = require('./auditLog');
 
 // Features the platform owner (Damian's master account) can switch on or off for each game
@@ -113,12 +115,14 @@ router.use((req, res, next) => {
 });
 
 // The features of the caller's own room, for showing or hiding menus and tiles. The public
-// home page (no sign-in) gets Freeplay Kingz's.
+// pages (no sign-in) get the room of the room link they came from (?room=<game room ID>),
+// else Freeplay Kingz's.
 router.get('/', async (req, res) => {
   try {
-    const gameRoomId = callerRoomId(req);
-    let platformOwner = false;
     const header = String(req.header('authorization') || '');
+    const linkedRoom = !header.startsWith('Bearer ') && req.query.room ? await findRoomByCode(req.query.room) : null;
+    const gameRoomId = linkedRoom?.id || callerRoomId(req);
+    let platformOwner = false;
     if (header.startsWith('Bearer ')) {
       try {
         const payload = jwt.verify(header.slice(7), process.env.JWT_SECRET);
@@ -203,6 +207,104 @@ router.put('/rooms/:roomId/:featureKey', requireSupervisorAuth, requirePlatformO
     await conn.rollback();
     console.error('change room feature failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to change the feature.' });
+  } finally {
+    conn.release();
+  }
+});
+
+// ---------- New game rooms ----------
+
+// The settings every new room starts with. The room's master supervisor can change them.
+const NEW_ROOM_TIERS = [['Bronze', 0], ['Silver', 5000], ['Gold', 10000], ['Diamond', 15000]];
+const NEW_ROOM_POINTS_PER_DOLLAR = 1000;
+const NEW_ROOM_CREDIT_AMOUNTS = [5, 10, 20, 50];
+
+function cleanField(value, maxLength) {
+  const text = String(value ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return text && text.length <= maxLength ? text : null;
+}
+
+// Validates a new room and its master account; returns the cleaned values or an error.
+function readNewRoom(body) {
+  const name = cleanField(body?.name, 120);
+  const roomCode = String(body?.roomCode ?? '').replace(/\s+/g, '');
+  const masterName = cleanField(body?.masterName, 255);
+  const masterUsername = String(body?.masterUsername ?? '').trim();
+  const masterEmail = String(body?.masterEmail ?? '').trim().toLowerCase();
+  if (!name || name.length < 2) return { error: 'Enter the game room name (2 to 120 characters).' };
+  if (!/^\d{3,32}$/.test(roomCode)) return { error: 'The game room ID must be numbers only (3 to 32 digits).' };
+  if (!masterName) return { error: "Enter the full name of the room's master supervisor." };
+  // A username of digits only could be mistaken for a player's phone number at sign-in.
+  if (!/^[A-Za-z0-9._-]{3,100}$/.test(masterUsername) || !/[A-Za-z]/.test(masterUsername)) {
+    return { error: 'The username needs 3 to 100 letters, numbers, dots, dashes or underscores, with at least one letter.' };
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(masterEmail) || masterEmail.length > 255) return { error: 'Enter a valid email address.' };
+  return { name, roomCode, masterName, masterUsername, masterEmail };
+}
+
+// The platform owner adds a client's game room, with its own master supervisor. The room
+// starts with every feature on and standard settings; the master's temporary password is
+// shown once so it can be passed on privately and changed at first sign-in.
+router.post('/rooms', requireSupervisorAuth, requirePlatformOwner, express.json({ limit: '4kb' }), async (req, res) => {
+  const room = readNewRoom(req.body);
+  if (room.error) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: room.error });
+
+  const temporaryPassword = `${crypto.randomBytes(12).toString('base64url')}a1`;
+  const passwordHash = await bcrypt.hash(temporaryPassword, 10);
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const [[codeTaken]] = await conn.query('SELECT id FROM game_rooms WHERE room_code = ? FOR UPDATE', [room.roomCode]);
+    if (codeTaken) {
+      await conn.rollback();
+      return res.status(409).json({ success: false, code: 'ROOM_CODE_TAKEN', message: 'Another game room already uses this game room ID.' });
+    }
+    // Staff sign in with a username or email, so it must not belong to anyone else.
+    const [[loginTaken]] = await conn.query(
+      `SELECT 1 AS taken FROM supervisors WHERE LOWER(username) IN (LOWER(?), LOWER(?)) OR LOWER(email) IN (LOWER(?), LOWER(?))
+       UNION SELECT 1 FROM basic_users WHERE LOWER(username) IN (LOWER(?), LOWER(?)) OR LOWER(email) IN (LOWER(?), LOWER(?))
+       LIMIT 1`,
+      Array(4).fill([room.masterUsername, room.masterEmail]).flat(),
+    );
+    if (loginTaken) {
+      await conn.rollback();
+      return res.status(409).json({ success: false, code: 'LOGIN_TAKEN', message: 'That username or email is already used by another staff account.' });
+    }
+
+    const [created] = await conn.query('INSERT INTO game_rooms (room_code, name) VALUES (?, ?)', [room.roomCode, room.name]);
+    const gameRoomId = Number(created.insertId);
+    for (const [tier, minimum] of NEW_ROOM_TIERS) {
+      await conn.query('INSERT INTO tier_thresholds (game_room_id, tier_name, minimum_volume) VALUES (?, ?, ?)', [gameRoomId, tier, minimum]);
+    }
+    await conn.query(
+      'INSERT INTO game_credit_settings (game_room_id, points_per_dollar, updated_by) VALUES (?, ?, ?)',
+      [gameRoomId, NEW_ROOM_POINTS_PER_DOLLAR, 'New game room'],
+    );
+    for (const amount of NEW_ROOM_CREDIT_AMOUNTS) {
+      await conn.query('INSERT INTO game_credit_options (game_room_id, amount_dollars, is_active) VALUES (?, ?, 1)', [gameRoomId, amount]);
+    }
+    await conn.query(
+      "INSERT INTO site_settings (game_room_id, setting_key, setting_value, updated_by) VALUES (?, 'community_name', ?, ?)",
+      [gameRoomId, room.name, 'New game room'],
+    );
+    await conn.query(
+      `INSERT INTO supervisors (full_name, username, email, password_hash, is_master, is_platform_owner, game_room_id)
+       VALUES (?, ?, ?, ?, 1, 0, ?)`,
+      [room.masterName, room.masterUsername, room.masterEmail, passwordHash, gameRoomId],
+    );
+    await writeAuditLog(req.user, 'game_room_created', 'game_room', gameRoomId, {
+      room: room.name, roomCode: room.roomCode, master: room.masterUsername,
+    }, conn);
+    await conn.commit();
+    return res.status(201).json({
+      success: true,
+      room: { id: gameRoomId, roomCode: room.roomCode, name: room.name, isActive: true, features: await roomFeatures(gameRoomId) },
+      master: { name: room.masterName, username: room.masterUsername, email: room.masterEmail, temporaryPassword },
+    });
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    console.error('create game room failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to create the game room.' });
   } finally {
     conn.release();
   }

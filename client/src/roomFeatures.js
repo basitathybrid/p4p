@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import config from './config'
+import { linkedRoomCode } from './gameRooms'
 
 // Features the platform owner switches on or off for each game room. The server blocks a
 // switched-off feature; this only decides which menus, tiles and pages to show.
@@ -19,8 +20,9 @@ function tokenFor(role) {
   return role ? window.localStorage.getItem(TOKEN_KEYS[role]) : null
 }
 
+// Visitors who came from a client's room link see that room's features.
 function cacheId(token) {
-  return token ? token.slice(-24) : 'visitor'
+  return token ? token.slice(-24) : `visitor:${linkedRoomCode()}`
 }
 
 function readCache(token) {
@@ -38,7 +40,9 @@ const pending = new Map()
 function load(token) {
   const id = cacheId(token)
   if (!pending.has(id)) {
-    const request = fetch(config.REST_API.Features.Mine, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)
+    const roomCode = token ? '' : linkedRoomCode()
+    const url = roomCode ? `${config.REST_API.Features.Mine}?room=${encodeURIComponent(roomCode)}` : config.REST_API.Features.Mine
+    const request = fetch(url, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
         if (!data) return null

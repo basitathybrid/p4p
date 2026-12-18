@@ -1,7 +1,7 @@
 const db = require('./db');
 const crypto = require('crypto');
 const { easternDateString } = require('./easternTime');
-const { roomIdFromPayload, playerRoomSql } = require('./gameRooms');
+const { roomIdFromPayload, toRoomId } = require('./gameRooms');
 
 const SUPPORTED_ROLES = new Set(['customer', 'supervisor', 'basic']);
 
@@ -52,28 +52,25 @@ async function notifySupervisors({ connection = db, gameRoomId, title, message, 
   }
   await connection.query(
     `INSERT INTO notifications
-       (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata)
-     SELECT 'supervisor', CAST(id AS CHAR), ?, ?, 'info', ?, ?, ?
+       (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata, game_room_id)
+     SELECT 'supervisor', CAST(id AS CHAR), ?, ?, 'info', ?, ?, ?, game_room_id
      FROM supervisors WHERE is_active = 1 AND game_room_id = ?`,
     [title, message, eventKey, actionUrl, JSON.stringify(metadata), Number(gameRoomId)],
   );
 }
 
-async function notifySignupPending(connection, phone) {
+// A sign-up (or a request to join another room) waiting for that room's supervisors.
+async function notifySignupPending(connection, phone, gameRoomId) {
   await connection.query(
     `UPDATE notifications SET metadata = JSON_SET(metadata, '$.superseded', true)
-     WHERE recipient_role = 'supervisor'
+     WHERE recipient_role = 'supervisor' AND game_room_id = ?
        AND JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.kind')) = 'signup'
        AND JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.phone')) = ?`,
-    [phone],
-  );
-  const [[player]] = await connection.query(
-    `SELECT ${playerRoomSql('?')} AS game_room_id`,
-    [phone],
+    [gameRoomId, phone],
   );
   await notifySupervisors({
     connection,
-    gameRoomId: player?.game_room_id,
+    gameRoomId,
     title: 'New player sign-up',
     message: 'New player sign-up is pending approval.',
     eventKey: `signup:${phone}:${crypto.randomUUID()}`,
@@ -105,8 +102,12 @@ async function createNotification({
   actionUrl = null,
   metadata = null,
   connection = db,
+  gameRoomId,
 }) {
   const recipient = normalizeRecipient(recipientRole, recipientId);
+  // A player can be in several rooms, so every notice names the room it is about.
+  const roomId = toRoomId(gameRoomId);
+  if (!roomId) throw new Error('createNotification needs the game room it is about.');
   const normalizedTitle = String(title || '').trim();
   const normalizedMessage = String(message || '').trim();
 
@@ -116,8 +117,8 @@ async function createNotification({
 
   const [result] = await connection.query(
     `INSERT INTO notifications
-      (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata, game_room_id)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)`,
     [
       recipient.recipientRole,
@@ -128,6 +129,7 @@ async function createNotification({
       eventKey ? String(eventKey).slice(0, 128) : null,
       actionUrl ? String(actionUrl).slice(0, 512) : null,
       metadata == null ? null : JSON.stringify(metadata),
+      roomId,
     ],
   );
 
@@ -138,6 +140,7 @@ async function createNotification({
 async function createTierChangeNotification({
   connection = db,
   phone,
+  gameRoomId,
   previousTier,
   newTier,
   effectiveDate = easternDateString(),
@@ -154,6 +157,7 @@ async function createTierChangeNotification({
 
   return createNotification({
     connection,
+    gameRoomId,
     recipientRole: 'customer',
     recipientId: phone,
     title: upgraded ? 'Tier upgraded' : 'Tier changed',
@@ -173,9 +177,18 @@ async function createTierChangeNotification({
   });
 }
 
-async function listNotifications(role, id, { limit = 30, unreadOnly = false } = {}) {
+// Notices are read in the room the person is signed in to: a player in two rooms sees each
+// room's own notices there.
+function requireRoom(gameRoomId) {
+  const roomId = toRoomId(gameRoomId);
+  if (!roomId) throw new Error('Notifications are read in one game room.');
+  return roomId;
+}
+
+async function listNotifications(role, id, { limit = 30, unreadOnly = false, gameRoomId } = {}) {
   const recipient = normalizeRecipient(role, id);
   if (!recipient) throw new Error('Valid notification recipient is required.');
+  const roomId = requireRoom(gameRoomId);
 
   const safeLimit = Math.min(Math.max(Number(limit) || 30, 1), 100);
   const supervisor = recipient.recipientRole === 'supervisor';
@@ -184,7 +197,7 @@ async function listNotifications(role, id, { limit = 30, unreadOnly = false } = 
   const recentFilter = supervisor
     ? ` AND ((${pendingSignup}) OR n.id IN (
         SELECT recent.id FROM (
-          SELECT id FROM notifications WHERE recipient_role = ? AND recipient_id = ?${unreadOnly ? ' AND read_at IS NULL' : ''}
+          SELECT id FROM notifications WHERE recipient_role = ? AND recipient_id = ? AND game_room_id = ?${unreadOnly ? ' AND read_at IS NULL' : ''}
           ORDER BY created_at DESC, id DESC LIMIT ?
         ) recent
       ))`
@@ -194,49 +207,52 @@ async function listNotifications(role, id, { limit = 30, unreadOnly = false } = 
      ${supervisor ? ', a.status AS application_status' : ''}
      FROM notifications n
      ${supervisor ? `LEFT JOIN applications a ON JSON_UNQUOTE(JSON_EXTRACT(n.metadata, '$.kind')) = 'signup'
-       AND a.phone = JSON_UNQUOTE(JSON_EXTRACT(n.metadata, '$.phone'))` : ''}
-     WHERE n.recipient_role = ? AND n.recipient_id = ?${unreadOnly ? ' AND n.read_at IS NULL' : ''}${recentFilter}
+       AND a.phone = JSON_UNQUOTE(JSON_EXTRACT(n.metadata, '$.phone')) AND a.game_room_id = n.game_room_id` : ''}
+     WHERE n.recipient_role = ? AND n.recipient_id = ? AND n.game_room_id = ?${unreadOnly ? ' AND n.read_at IS NULL' : ''}${recentFilter}
      ORDER BY ${supervisor ? `(CASE WHEN ${pendingSignup} THEN 0 ELSE 1 END), ` : ''}n.created_at DESC, n.id DESC
      ${supervisor ? '' : 'LIMIT ?'}`,
     supervisor
-      ? [recipient.recipientRole, recipient.recipientId, recipient.recipientRole, recipient.recipientId, safeLimit]
-      : [recipient.recipientRole, recipient.recipientId, safeLimit],
+      ? [recipient.recipientRole, recipient.recipientId, roomId, recipient.recipientRole, recipient.recipientId, roomId, safeLimit]
+      : [recipient.recipientRole, recipient.recipientId, roomId, safeLimit],
   );
   return rows.map(mapNotification);
 }
 
-async function getUnreadCount(role, id) {
+async function getUnreadCount(role, id, gameRoomId) {
   const recipient = normalizeRecipient(role, id);
   if (!recipient) throw new Error('Valid notification recipient is required.');
+  const roomId = requireRoom(gameRoomId);
 
   const [rows] = await db.query(
     `SELECT COUNT(*) AS count FROM notifications
-     WHERE recipient_role = ? AND recipient_id = ? AND read_at IS NULL`,
-    [recipient.recipientRole, recipient.recipientId],
+     WHERE recipient_role = ? AND recipient_id = ? AND game_room_id = ? AND read_at IS NULL`,
+    [recipient.recipientRole, recipient.recipientId, roomId],
   );
   return Number(rows[0].count);
 }
 
-async function markNotificationRead(id, role, recipientId) {
+async function markNotificationRead(id, role, recipientId, gameRoomId) {
   const recipient = normalizeRecipient(role, recipientId);
   if (!recipient) throw new Error('Valid notification recipient is required.');
+  const roomId = requireRoom(gameRoomId);
 
   const [result] = await db.query(
     `UPDATE notifications SET read_at = COALESCE(read_at, CURRENT_TIMESTAMP)
-     WHERE id = ? AND recipient_role = ? AND recipient_id = ?`,
-    [id, recipient.recipientRole, recipient.recipientId],
+     WHERE id = ? AND recipient_role = ? AND recipient_id = ? AND game_room_id = ?`,
+    [id, recipient.recipientRole, recipient.recipientId, roomId],
   );
   return result.affectedRows > 0;
 }
 
-async function markAllNotificationsRead(role, recipientId) {
+async function markAllNotificationsRead(role, recipientId, gameRoomId) {
   const recipient = normalizeRecipient(role, recipientId);
   if (!recipient) throw new Error('Valid notification recipient is required.');
+  const roomId = requireRoom(gameRoomId);
 
   const [result] = await db.query(
     `UPDATE notifications SET read_at = CURRENT_TIMESTAMP
-     WHERE recipient_role = ? AND recipient_id = ? AND read_at IS NULL`,
-    [recipient.recipientRole, recipient.recipientId],
+     WHERE recipient_role = ? AND recipient_id = ? AND game_room_id = ? AND read_at IS NULL`,
+    [recipient.recipientRole, recipient.recipientId, roomId],
   );
   return result.affectedRows;
 }

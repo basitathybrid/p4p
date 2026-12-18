@@ -1,5 +1,4 @@
 const db = require('./db');
-const { playerRoomSql } = require('./gameRooms');
 const { featureOnSql } = require('./roomFeatures');
 const { createNotification } = require('./notificationService');
 const { addDays, missionDayString, missionDayBounds, missionDayOfWallTime } = require('./easternTime');
@@ -31,30 +30,31 @@ function calculateLoginStreak(activityDates, today, afterDate = null) {
 
 // A mission day runs 5 AM to 5 AM US Eastern (see easternTime.js), whatever the server or
 // database time zone. `today` is the mission day to look at, named by the date it starts on.
-async function getCustomerMissionActivity(conn, phone, today = missionDayString()) {
+// Missions, logins and points are counted per game room: a player in two rooms has two.
+async function getCustomerMissionActivity(conn, phone, gameRoomId, today = missionDayString()) {
   const [dayStart, dayEnd] = missionDayBounds(today);
   const [transactionRows] = await conn.query(
     `SELECT COUNT(*) AS transaction_count
      FROM transactions
-     WHERE phone = ?
+     WHERE phone = ? AND game_room_id = ?
        AND ${MISSION_TRANSACTION_RULE}
        AND transaction_datetime >= ?
        AND transaction_datetime < ?`,
-    [phone, dayStart, dayEnd],
+    [phone, gameRoomId, dayStart, dayEnd],
   );
   const [loginRows] = await conn.query(
     `SELECT DATE_FORMAT(activity_date, "%Y-%m-%d") AS activity_date
      FROM customer_login_days
-     WHERE phone = ? AND activity_date >= DATE_SUB(?, INTERVAL 100 YEAR)
+     WHERE phone = ? AND game_room_id = ? AND activity_date >= DATE_SUB(?, INTERVAL 100 YEAR)
      ORDER BY activity_date DESC`,
-    [phone, today],
+    [phone, gameRoomId, today],
   );
   const [awardRows] = await conn.query(
     `SELECT mission_id, DATE_FORMAT(MAX(activity_date), "%Y-%m-%d") AS last_award_date
      FROM customer_points_ledger
-     WHERE phone = ? AND activity_date < ?
+     WHERE phone = ? AND game_room_id = ? AND activity_date < ?
      GROUP BY mission_id`,
-    [phone, today],
+    [phone, gameRoomId, today],
   );
   const loginDates = loginRows.map((row) => row.activity_date);
 
@@ -81,14 +81,14 @@ const isTransactionMission = (mission) => mission.mission_type !== 'Login Streak
 // Credits the missions the customer has completed for the mission day activity.today.
 // only: 'transactions' (the 5 AM upload), 'login' (logging in or opening the app) or null (both).
 // Transaction missions are credited only by the upload, which brings in the P3M data.
-async function awardCompletedMissions(conn, phone, activity, { notify = false, only = null } = {}) {
-  // Only the missions of the player's own game room, and none while the room has Daily
-  // Missions switched off.
+async function awardCompletedMissions(conn, phone, gameRoomId, activity, { notify = false, only = null } = {}) {
+  // Only the missions of this game room, and none while the room has Daily Missions
+  // switched off.
   const [missions] = await conn.query(
     `SELECT id, title, mission_type, target, reward_points
-     FROM daily_missions WHERE game_room_id = ${playerRoomSql('?')} AND status = 'Active' AND deleted_at IS NULL
+     FROM daily_missions WHERE game_room_id = ? AND status = 'Active' AND deleted_at IS NULL
        AND ${featureOnSql('daily_missions.game_room_id', 'daily_missions')}`,
-    [phone],
+    [gameRoomId],
   );
   const missionsToCheck = missions.filter(
     (mission) => !only || (only === 'transactions') === isTransactionMission(mission),
@@ -102,9 +102,9 @@ async function awardCompletedMissions(conn, phone, activity, { notify = false, o
 
     const [result] = await conn.query(
       `INSERT IGNORE INTO customer_points_ledger
-         (phone, mission_id, points, activity_date, mission_title)
-       VALUES (?, ?, ?, ?, ?)`,
-      [phone, mission.id, mission.reward_points, activity.today, mission.title],
+         (phone, mission_id, points, activity_date, mission_title, game_room_id)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+      [phone, mission.id, mission.reward_points, activity.today, mission.title, gameRoomId],
     );
     if (result?.affectedRows) credited.push(mission);
   }
@@ -119,6 +119,7 @@ async function awardCompletedMissions(conn, phone, activity, { notify = false, o
     for (const mission of credited) {
       await createNotification({
         connection: conn,
+        gameRoomId,
         recipientRole: 'customer',
         recipientId: phone,
         title: 'Mission reward credited',
@@ -134,8 +135,8 @@ async function awardCompletedMissions(conn, phone, activity, { notify = false, o
 
   const [completedRows] = await conn.query(
     `SELECT mission_id FROM customer_points_ledger
-     WHERE phone = ? AND activity_date = ?`,
-    [phone, activity.today],
+     WHERE phone = ? AND game_room_id = ? AND activity_date = ?`,
+    [phone, gameRoomId, activity.today],
   );
   const completedMissionIds = new Set(completedRows.map((row) => String(row.mission_id)));
   const remaining = missions.length - missions.filter((mission) => completedMissionIds.has(String(mission.id))).length;
@@ -145,6 +146,7 @@ async function awardCompletedMissions(conn, phone, activity, { notify = false, o
   const isComplete = remaining === 0;
   await createNotification({
     connection: conn,
+    gameRoomId,
     recipientRole: 'customer',
     recipientId: phone,
     title: isComplete ? 'Daily reward credited' : 'Daily mission reminder',
@@ -175,7 +177,7 @@ const UPLOAD_CREDIT_DAYS = 2;
 
 // Called by the P3M upload: credits transaction missions for each mission day the customer's
 // new transactions fall in, using that day's full 5 AM to 5 AM window.
-async function creditTransactionMissions(conn, phone, transactionWallTimes, now = new Date()) {
+async function creditTransactionMissions(conn, phone, gameRoomId, transactionWallTimes, now = new Date()) {
   const currentDay = missionDayString(now);
   const oldestDay = addDays(currentDay, -UPLOAD_CREDIT_DAYS);
   const days = [...new Set(transactionWallTimes.map(missionDayOfWallTime).filter(Boolean))]
@@ -183,8 +185,8 @@ async function creditTransactionMissions(conn, phone, transactionWallTimes, now 
     .sort();
   const credited = [];
   for (const day of days) {
-    const activity = await getCustomerMissionActivity(conn, phone, day);
-    const missions = await awardCompletedMissions(conn, phone, activity, { notify: true, only: 'transactions' });
+    const activity = await getCustomerMissionActivity(conn, phone, gameRoomId, day);
+    const missions = await awardCompletedMissions(conn, phone, gameRoomId, activity, { notify: true, only: 'transactions' });
     credited.push(...missions.map((mission) => ({ day, missionId: mission.id })));
   }
   return credited;
@@ -193,17 +195,19 @@ async function creditTransactionMissions(conn, phone, transactionWallTimes, now 
 // Records that the customer used the app during the current 5 AM to 5 AM day (once per day),
 // then credits any login streak missions they have reached.
 // Called when they sign in with their password and whenever they open the app while signed in.
-async function recordCustomerLogin(phone) {
+// A login counts for the game room the player opened.
+async function recordCustomerLogin(phone, gameRoomId) {
+  if (!gameRoomId) throw new Error('recordCustomerLogin needs the game room.');
   const today = missionDayString();
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
     await conn.query(
-      'INSERT IGNORE INTO customer_login_days (phone, activity_date) VALUES (?, ?)',
-      [phone, today],
+      'INSERT IGNORE INTO customer_login_days (phone, activity_date, game_room_id) VALUES (?, ?, ?)',
+      [phone, today, gameRoomId],
     );
-    const activity = await getCustomerMissionActivity(conn, phone, today);
-    await awardCompletedMissions(conn, phone, activity, { notify: true, only: 'login' });
+    const activity = await getCustomerMissionActivity(conn, phone, gameRoomId, today);
+    await awardCompletedMissions(conn, phone, gameRoomId, activity, { notify: true, only: 'login' });
     await conn.commit();
     return activity;
   } catch (error) {
@@ -216,8 +220,8 @@ async function recordCustomerLogin(phone) {
 
 // Opening the app while still signed in counts as a streak day, the same as signing in:
 // customers stay signed in for days and would otherwise lose their streak.
-async function refreshCustomerMissionAwards(phone) {
-  return recordCustomerLogin(phone);
+async function refreshCustomerMissionAwards(phone, gameRoomId) {
+  return recordCustomerLogin(phone, gameRoomId);
 }
 
 module.exports = {

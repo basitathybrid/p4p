@@ -12,8 +12,8 @@ function signCustomerToken(phone, gameRoomId) {
   return signToken({ phone, gameRoomId: roomIdFromPayload({ gameRoomId }) }, 'customer');
 }
 
-function signAnonymousSupportToken(sessionId) {
-  return jwt.sign({ sessionId, role: 'anonymous' }, JWT_SECRET, { expiresIn: '30d' });
+function signAnonymousSupportToken(sessionId, gameRoomId) {
+  return jwt.sign({ sessionId, gameRoomId: roomIdFromPayload({ gameRoomId }), role: 'anonymous' }, JWT_SECRET, { expiresIn: '30d' });
 }
 
 function signSupervisorToken(user) {

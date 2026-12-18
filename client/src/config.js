@@ -98,6 +98,13 @@ const config = {
     Feed: {
       Base: `${ROOT_URL}feed`,
     },
+    GameRooms: {
+      // Public: the name of a game room from its game room ID.
+      Lookup: (code) => `${ROOT_URL}game-rooms/${encodeURIComponent(code)}`,
+      Mine: `${ROOT_URL}customer/game-rooms`,
+      Switch: (id) => `${ROOT_URL}customer/game-rooms/${encodeURIComponent(id)}/switch`,
+      Join: `${ROOT_URL}customer/game-rooms/join`,
+    },
     Features: {
       Mine: `${ROOT_URL}features`,
       Rooms: `${ROOT_URL}features/rooms`,

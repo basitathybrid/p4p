@@ -11,7 +11,7 @@ const { signCustomerToken, signSupervisorToken, signBasicUserToken, requireCusto
 const { importTransactions } = require('./transactionService');
 const { writeAuditLog } = require('./auditLog');
 const { easternIso } = require('./easternTime');
-const { requestRoomId, isPlayerInRoom } = require('./gameRooms');
+const { requestRoomId, isPlayerInRoom, listMemberships, findRoomByCode, toRoomId } = require('./gameRooms');
 
 // P3M times are stored as Eastern wall-clock time: send them with the Eastern offset.
 function withEasternTimes(rows, ...fields) {
@@ -59,7 +59,8 @@ const {
   listApplications,
   updateApplication,
   decideApplication,
-  getRegisteredPhones,
+  pickLoginRoom,
+  joinGameRoom,
   loginCustomer,
   createCustomerPasswordReset,
   updateCustomerPassword,
@@ -307,14 +308,19 @@ app.post('/api/signup/request', async (req, res) => {
       facebook: payload.facebook || '',
       instagram: payload.instagram || '',
       telegram: payload.telegram || '',
+      roomCode: payload.roomCode,
     });
 
     if (!created.success) {
-      const statusCode = created.code === 'PHONE_EXISTS' ? 409 : created.code === 'SIGNUP_LOCKED' ? 423 : 400;
+      const statusCode = ['PHONE_EXISTS', 'ACCOUNT_EXISTS'].includes(created.code) ? 409 : created.code === 'SIGNUP_LOCKED' ? 423 : 400;
       const message = created.code === 'INVALID_PASSWORD'
         ? 'Password must be at least 8 characters.'
+        : created.code === 'INVALID_GAME_ROOM'
+          ? 'We could not find that game room ID. Check the number with your game room.'
         : created.code === 'PHONE_EXISTS'
           ? 'This phone number is already registered.'
+        : created.code === 'ACCOUNT_EXISTS'
+          ? 'You already have a Play4Perks account. Log in, then choose "Join another game room" to join this room.'
           : created.code === 'SIGNUP_LOCKED'
             ? 'Signup is temporarily locked after too many incorrect OTP attempts.'
           : 'Unable to create signup request.';
@@ -330,6 +336,7 @@ app.post('/api/signup/request', async (req, res) => {
       sms: verificationResult,
       expiresInMinutes: created.expiresInMinutes,
       sessionId: created.sessionId,
+      gameRoom: created.gameRoom,
     });
   } catch (error) {
     if (error.code === 'INVALID_PHONE') {
@@ -387,9 +394,15 @@ app.post('/api/auth/login', async (req, res) => {
     const customerResult = await loginCustomer(loginIdentifier, password);
 
     if (customerResult.success) {
-      await recordCustomerLogin(customerResult.phone);
-      const application = await getApplication(customerResult.phone);
-      const token = signCustomerToken(customerResult.phone, application?.gameRoomId);
+      // One login, possibly several game rooms: open the room they used last.
+      const choice = await pickLoginRoom(customerResult.phone);
+      if (!choice.gameRoomId) {
+        return res.status(401).json({ success: false, code: 'INVALID_CREDENTIALS', message: 'Phone number or password is incorrect.' });
+      }
+      await recordCustomerLogin(customerResult.phone, choice.gameRoomId);
+      await rememberCustomerRoom(customerResult.phone, choice.gameRoomId);
+      const application = await getApplication(customerResult.phone, choice.gameRoomId);
+      const token = signCustomerToken(customerResult.phone, choice.gameRoomId);
 
       return res.status(200).json({
         success: true,
@@ -397,6 +410,9 @@ app.post('/api/auth/login', async (req, res) => {
         role: 'customer',
         phone: customerResult.phone,
         status: application ? application.status : null,
+        gameRoomId: choice.gameRoomId,
+        gameRooms: choice.memberships,
+        needsRoomChoice: choice.needsRoomChoice,
       });
     }
 
@@ -477,6 +493,89 @@ app.get('/api/auth/session', requireAuth(), (req, res) => {
   return res.status(200).json({ success: true, role: req.user.role });
 });
 
+// ---------- Game rooms for players ----------
+// One login per phone, one membership per game room. The token names the room the player
+// has open; switching rooms gives them a new token for the other room.
+
+async function rememberCustomerRoom(phone, gameRoomId, { clearChoice = false } = {}) {
+  await db.query(
+    `UPDATE customers SET last_game_room_id = ?${clearChoice ? ', choose_room_on_login = 0' : ''} WHERE phone = ?`,
+    [gameRoomId, phone],
+  );
+}
+
+// Public: the name of the game room behind a room link or a typed game room ID, so the
+// sign-up form can say which room the player is joining.
+app.get('/api/game-rooms/:code', async (req, res) => {
+  try {
+    const room = await findRoomByCode(req.params.code);
+    if (!room) return res.status(404).json({ success: false, code: 'INVALID_GAME_ROOM', message: 'We could not find that game room ID.' });
+    return res.json({ success: true, gameRoom: { name: room.name, roomCode: room.roomCode } });
+  } catch (error) {
+    console.error('look up game room failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to look up the game room.' });
+  }
+});
+
+app.get('/api/customer/game-rooms', requireCustomerAuth, async (req, res) => {
+  try {
+    const gameRooms = await listMemberships(req.customerPhone);
+    return res.json({ success: true, gameRoomId: requestRoomId(req), gameRooms });
+  } catch (error) {
+    console.error('list player game rooms failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load your game rooms.' });
+  }
+});
+
+app.post('/api/customer/game-rooms/:id/switch', requireCustomerAuth, async (req, res) => {
+  try {
+    const gameRoomId = toRoomId(req.params.id);
+    const gameRooms = await listMemberships(req.customerPhone);
+    const target = gameRooms.find((room) => room.gameRoomId === gameRoomId);
+    if (!target || target.status === 'rejected') {
+      return res.status(404).json({ success: false, code: 'NOT_A_MEMBER', message: 'You are not a member of this game room.' });
+    }
+    await rememberCustomerRoom(req.customerPhone, gameRoomId, { clearChoice: true });
+    await recordCustomerLogin(req.customerPhone, gameRoomId);
+    return res.json({
+      success: true,
+      token: signCustomerToken(req.customerPhone, gameRoomId),
+      gameRoomId,
+      status: target.status,
+      gameRooms,
+    });
+  } catch (error) {
+    console.error('switch game room failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to open this game room.' });
+  }
+});
+
+app.post('/api/customer/game-rooms/join', requireCustomerAuth, async (req, res) => {
+  try {
+    const result = await joinGameRoom(req.customerPhone, req.body || {}, requestRoomId(req));
+    if (!result.success) {
+      const messages = {
+        INVALID_GAME_ROOM: 'We could not find that game room ID. Check the number with your game room.',
+        INVALID_PLAYER_MOBILE_ID: 'Enter your player mobile ID for this game room.',
+        INVALID_PLAYER_ID: 'Player ID must be numeric.',
+        ALREADY_MEMBER: 'You are already a member of this game room.',
+        ALREADY_PENDING: 'You already asked to join this game room. It is waiting for approval.',
+        NOT_FOUND: 'Your account could not be found.',
+      };
+      const statusCode = ['ALREADY_MEMBER', 'ALREADY_PENDING'].includes(result.code) ? 409 : result.code === 'NOT_FOUND' ? 404 : 400;
+      return res.status(statusCode).json({ success: false, code: result.code, message: messages[result.code] || 'Unable to join this game room.' });
+    }
+    await writeAuditLog(
+      { role: 'customer', name: 'Player (joined from the app)', gameRoomId: result.gameRoom.gameRoomId },
+      'game_room_join_requested', 'customer', req.customerPhone, { gameRoom: result.gameRoom.name },
+    );
+    return res.status(201).json({ success: true, gameRoom: result.gameRoom, gameRooms: await listMemberships(req.customerPhone) });
+  } catch (error) {
+    console.error('join game room failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to join this game room.' });
+  }
+});
+
 function notificationRecipient(req) {
   return {
     role: req.user.role,
@@ -489,8 +588,8 @@ app.get('/api/notifications', requireAuth(), async (req, res) => {
     const recipient = notificationRecipient(req);
     const limit = req.query.limit == null ? 30 : Number(req.query.limit);
     const unreadOnly = String(req.query.unreadOnly || '').toLowerCase() === 'true';
-    const notifications = await listNotifications(recipient.role, recipient.id, { limit, unreadOnly });
-    const unreadCount = await getUnreadCount(recipient.role, recipient.id);
+    const notifications = await listNotifications(recipient.role, recipient.id, { limit, unreadOnly, gameRoomId: requestRoomId(req) });
+    const unreadCount = await getUnreadCount(recipient.role, recipient.id, requestRoomId(req));
     return res.status(200).json({ success: true, notifications, unreadCount });
   } catch (error) {
     console.error('list notifications failed:', error);
@@ -505,7 +604,7 @@ app.patch('/api/notifications/:id/read', requireAuth(), async (req, res) => {
       return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Notification ID must be a positive integer.' });
     }
     const recipient = notificationRecipient(req);
-    const updated = await markNotificationRead(notificationId, recipient.role, recipient.id);
+    const updated = await markNotificationRead(notificationId, recipient.role, recipient.id, requestRoomId(req));
     if (!updated) {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Notification not found.' });
     }
@@ -519,7 +618,7 @@ app.patch('/api/notifications/:id/read', requireAuth(), async (req, res) => {
 app.post('/api/notifications/read-all', requireAuth(), async (req, res) => {
   try {
     const recipient = notificationRecipient(req);
-    const updatedCount = await markAllNotificationsRead(recipient.role, recipient.id);
+    const updatedCount = await markAllNotificationsRead(recipient.role, recipient.id, requestRoomId(req));
     return res.status(200).json({ success: true, updatedCount });
   } catch (error) {
     console.error('mark all notifications read failed:', error);
@@ -1054,7 +1153,7 @@ registerAccountProfilePictureRoutes('/api/basic/profile-picture', requireBasicUs
 
 app.get('/api/customer/profile', requireCustomerAuth, async (req, res) => {
   try {
-    const profile = await getApplication(req.customerPhone);
+    const profile = await getApplication(req.customerPhone, requestRoomId(req));
     if (!profile) {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Customer profile not found.' });
     }
@@ -1074,11 +1173,12 @@ app.put('/api/customer/profile', requireCustomerAuth, async (req, res) => {
   }
 
   try {
-    const existing = await getApplication(req.customerPhone);
+    const existing = await getApplication(req.customerPhone, requestRoomId(req));
     if (!existing) {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Customer profile not found.' });
     }
 
+    // One person, one name and email: the change applies in every game room they belong to.
     await db.query(
       'UPDATE applications SET name = ?, email = ? WHERE phone = ?',
       [name, email, req.customerPhone],
@@ -1095,7 +1195,7 @@ app.put('/api/customer/profile', requireCustomerAuth, async (req, res) => {
 
 app.get('/api/customer/missions', requireCustomerAuth, requireFeature('daily_missions'), async (req, res) => {
   try {
-    const activity = await refreshCustomerMissionAwards(req.customerPhone);
+    const activity = await refreshCustomerMissionAwards(req.customerPhone, requestRoomId(req));
     const [rows] = await db.query(
       `SELECT id, title, description, mission_type, target, reward_points, status, icon, tone
        FROM daily_missions WHERE game_room_id = ? AND status = 'Active' AND deleted_at IS NULL ORDER BY created_at ASC, id ASC`,
@@ -1105,10 +1205,10 @@ app.get('/api/customer/missions', requireCustomerAuth, requireFeature('daily_mis
       db.query(
         `SELECT mission_id
          FROM customer_points_ledger
-         WHERE phone = ? AND activity_date = ?`,
-        [req.customerPhone, activity.today],
+         WHERE phone = ? AND game_room_id = ? AND activity_date = ?`,
+        [req.customerPhone, requestRoomId(req), activity.today],
       ),
-      getPointsSummary(req.customerPhone),
+      getPointsSummary(req.customerPhone, requestRoomId(req)),
     ]);
     const completedMissionIds = new Set(completionRows.map((row) => Number(row.mission_id)));
     return res.status(200).json({
@@ -1143,7 +1243,10 @@ app.get('/api/customer/transactions', requireCustomerAuth, async (req, res) => {
   const pageSize = 25;
 
   try {
-    const [applications] = await db.query('SELECT status FROM applications WHERE phone = ? LIMIT 1', [req.customerPhone]);
+    const [applications] = await db.query(
+      'SELECT status FROM applications WHERE phone = ? AND game_room_id = ? LIMIT 1',
+      [req.customerPhone, requestRoomId(req)],
+    );
     if (!applications[0]) {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Application not found.' });
     }
@@ -1154,8 +1257,8 @@ app.get('/api/customer/transactions', requireCustomerAuth, async (req, res) => {
     let page = 1;
     if (applications[0].status === 'approved') {
       const [[{ total: transactionTotal }]] = await db.query(
-        'SELECT COUNT(*) AS total FROM transactions WHERE phone = ?',
-        [req.customerPhone],
+        'SELECT COUNT(*) AS total FROM transactions WHERE phone = ? AND game_room_id = ?',
+        [req.customerPhone, requestRoomId(req)],
       );
       total = Number(transactionTotal) || 0;
       pageCount = Math.max(1, Math.ceil(total / pageSize));
@@ -1163,9 +1266,9 @@ app.get('/api/customer/transactions', requireCustomerAuth, async (req, res) => {
       [transactions] = await db.query(
         `SELECT transaction_datetime, transaction_type, transaction_amount, transaction_amount_sats,
                 transaction_status, transaction_system, gr_name, transaction_id
-         FROM transactions WHERE phone = ? ORDER BY transaction_datetime DESC, transaction_id DESC
+         FROM transactions WHERE phone = ? AND game_room_id = ? ORDER BY transaction_datetime DESC, transaction_id DESC
          LIMIT ? OFFSET ?`,
-        [req.customerPhone, pageSize, (page - 1) * pageSize],
+        [req.customerPhone, requestRoomId(req), pageSize, (page - 1) * pageSize],
       );
     }
 
@@ -1183,38 +1286,43 @@ app.get('/api/customer/transactions', requireCustomerAuth, async (req, res) => {
 
 app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
   try {
-    const application = await getApplication(req.customerPhone);
+    const application = await getApplication(req.customerPhone, requestRoomId(req));
 
     if (!application) {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Application not found.' });
     }
 
-    await refreshCustomerMissionAwards(req.customerPhone);
+    await refreshCustomerMissionAwards(req.customerPhone, requestRoomId(req));
     const [usageRows] = await db.query(
       `SELECT lifetime_transaction_volume, transaction_count, last_activity_at,
               ${shownTierSql('')} AS reward_tier,
               reward_tier AS original_reward_tier,
               tier_override
-       FROM customer_usage WHERE phone = ?`,
-      [req.customerPhone]
+       FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
+      [req.customerPhone, requestRoomId(req)]
     );
     const [transactionRows] = await db.query(
       `SELECT transaction_datetime, transaction_type, transaction_amount, transaction_amount_sats,
               transaction_status, transaction_system, gr_name, transaction_id
-       FROM transactions WHERE phone = ? ORDER BY transaction_datetime DESC LIMIT 10`,
-      [req.customerPhone]
+       FROM transactions WHERE phone = ? AND game_room_id = ? ORDER BY transaction_datetime DESC LIMIT 10`,
+      [req.customerPhone, requestRoomId(req)]
     );
     const [tierThresholds] = await db.query(
       'SELECT tier_name AS name, minimum_volume AS minimum FROM tier_thresholds WHERE game_room_id = ? ORDER BY minimum_volume ASC',
       [requestRoomId(req)],
     );
-    const points = await getPointsSummary(req.customerPhone);
-    const tierWelcome = await customerWelcomeStatus(req.customerPhone);
+    const points = await getPointsSummary(req.customerPhone, requestRoomId(req));
+    const tierWelcome = await customerWelcomeStatus(req.customerPhone, requestRoomId(req));
+
+    // Every game room this player belongs to, for the room name and the room switcher.
+    const gameRooms = await listMemberships(req.customerPhone);
 
     return res.status(200).json({
       success: true,
       status: application.status,
       application,
+      gameRoomId: requestRoomId(req),
+      gameRooms,
       // Diamond Welcome Month: when active, usage.reward_tier is Diamond and earnedTier is the real one.
       tierWelcome,
       // Spendable points: earned, minus points held by pending game credit requests and used by completed ones.
@@ -1324,7 +1432,7 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
     }
     if (filters.transactionType) {
       if (!transactionTypes.includes(filters.transactionType)) return res.status(400).json({ success: false, message: 'Select a valid transaction type.' });
-      where.push('EXISTS (SELECT 1 FROM transactions t WHERE t.phone = a.phone AND t.transaction_type = ?)');
+      where.push('EXISTS (SELECT 1 FROM transactions t WHERE t.phone = a.phone AND t.game_room_id = a.game_room_id AND t.transaction_type = ?)');
       params.push(filters.transactionType);
     }
     if (!addRange('minVolume', 'maxVolume', "COALESCE(u.lifetime_transaction_volume, 0)")
@@ -1350,7 +1458,7 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
             COALESCE(u.receive_total, 0) AS receiveTotal,
             COALESCE(u.sell_total, 0) AS sellTotal
        FROM applications a
-       LEFT JOIN customer_usage u ON u.phone = a.phone
+       LEFT JOIN customer_usage u ON u.phone = a.phone AND u.game_room_id = a.game_room_id
        WHERE ${where.join(' AND ')}
        ORDER BY a.name ASC`,
       params
@@ -1410,7 +1518,7 @@ app.get('/api/supervisor/transactions', requireSupervisorAuth, async (req, res) 
               t.transaction_amount_sats AS amountSats, t.transaction_status AS status,
               t.transaction_system AS transactionSystem, t.gr_name AS grName,
               t.transaction_datetime AS transactionDate
-       FROM transactions t LEFT JOIN applications a ON a.phone = t.phone
+       FROM transactions t LEFT JOIN applications a ON a.phone = t.phone AND a.game_room_id = t.game_room_id
        WHERE t.game_room_id = ?
        ORDER BY t.transaction_datetime DESC, t.transaction_id DESC
        LIMIT ? OFFSET ?`,
@@ -1442,14 +1550,15 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
   const pageSize = 25;
 
   try {
-    const [customers] = await db.query('SELECT phone FROM applications WHERE phone = ? LIMIT 1', [phone]);
+    const roomId = requestRoomId(req);
+    const [customers] = await db.query('SELECT phone FROM applications WHERE phone = ? AND game_room_id = ? LIMIT 1', [phone, roomId]);
     if (!customers[0]) {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Customer profile not found.' });
     }
 
     const [[{ total }]] = await db.query(
-      'SELECT COUNT(*) AS total FROM customer_points_ledger WHERE phone = ?',
-      [phone],
+      'SELECT COUNT(*) AS total FROM customer_points_ledger WHERE phone = ? AND game_room_id = ?',
+      [phone, roomId],
     );
     const pageCount = Math.max(1, Math.ceil(Number(total) / pageSize));
     const page = Math.min(Math.max(requestedPage, 1), pageCount);
@@ -1461,10 +1570,10 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
               ledger.mission_title IS NULL AS usesCurrentMissionTitle
        FROM customer_points_ledger ledger
        JOIN daily_missions mission ON mission.id = ledger.mission_id
-       WHERE ledger.phone = ?
+       WHERE ledger.phone = ? AND ledger.game_room_id = ?
        ORDER BY ledger.activity_date DESC, ledger.id DESC
        LIMIT ? OFFSET ?`,
-      [phone, pageSize, (page - 1) * pageSize],
+      [phone, roomId, pageSize, (page - 1) * pageSize],
     );
     return res.status(200).json({
       success: true,
@@ -1497,8 +1606,8 @@ app.get('/api/internal/customers/:phone/profile', requireAuth(), requirePlayerIn
     const [applicationRows] = await db.query(
       `SELECT name, phone, email, player_mobile_id AS playerMobileId,
               player_id AS playerId, status
-       FROM applications WHERE phone = ? LIMIT 1`,
-      [phone]
+       FROM applications WHERE phone = ? AND game_room_id = ? LIMIT 1`,
+      [phone, requestRoomId(req)]
     );
     const application = applicationRows[0];
 
@@ -1515,16 +1624,16 @@ app.get('/api/internal/customers/:phone/profile', requireAuth(), requirePlayerIn
               COALESCE(send_total, 0) AS sendTotal,
               COALESCE(receive_total, 0) AS receiveTotal,
               COALESCE(sell_total, 0) AS sellTotal
-       FROM customer_usage WHERE phone = ?`,
-      [phone]
+       FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
+      [phone, requestRoomId(req)]
     );
     const usage = usageRows[0] || {
       rewardTier: 'Bronze', lifetimeVolume: 0, transactionCount: 0, lastActivityAt: null,
       buyTotal: 0, sendTotal: 0, receiveTotal: 0, sellTotal: 0,
     };
     const [[{ total }]] = await db.query(
-      'SELECT COUNT(*) AS total FROM transactions WHERE phone = ?',
-      [phone]
+      'SELECT COUNT(*) AS total FROM transactions WHERE phone = ? AND game_room_id = ?',
+      [phone, requestRoomId(req)]
     );
     const pageCount = Math.max(1, Math.ceil(Number(total) / pageSize));
     const page = Math.min(Math.max(requestedPage, 1), pageCount);
@@ -1533,10 +1642,10 @@ app.get('/api/internal/customers/:phone/profile', requireAuth(), requirePlayerIn
       `SELECT transaction_id AS transactionId, transaction_datetime AS transactionDate,
               transaction_type AS type, transaction_amount AS amount, transaction_amount_sats AS amountSats,
               transaction_status AS status, transaction_system AS transactionSystem, gr_name AS grName
-       FROM transactions WHERE phone = ?
+       FROM transactions WHERE phone = ? AND game_room_id = ?
        ORDER BY transaction_datetime DESC, transaction_id DESC
        LIMIT ? OFFSET ?`,
-      [phone, pageSize, offset]
+      [phone, requestRoomId(req), pageSize, offset]
     );
 
     const eventKey = /^[a-zA-Z0-9-]{1,64}$/.test(String(req.query.viewId || '')) ? req.query.viewId : null;
@@ -1570,7 +1679,8 @@ app.all('/api/internal/customers/:phone/status', (req, res, next) => (
 
   const phone = normalizePhone(req.params.phone);
   try {
-    const [rows] = await db.query('SELECT status FROM applications WHERE phone = ? LIMIT 1', [phone]);
+    const roomId = requestRoomId(req);
+    const [rows] = await db.query('SELECT status FROM applications WHERE phone = ? AND game_room_id = ? LIMIT 1', [phone, roomId]);
     if (!rows[0]) {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Customer profile not found.' });
     }
@@ -1579,8 +1689,8 @@ app.all('/api/internal/customers/:phone/status', (req, res, next) => (
     }
 
     await db.query(
-      'UPDATE applications SET status = ?, reviewed_at = NOW(), review_decision = ?, review_reviewer = ? WHERE phone = ?',
-      [status, status, req.user.name || req.user.username || 'PayFe Operations', phone]
+      'UPDATE applications SET status = ?, reviewed_at = NOW(), review_decision = ?, review_reviewer = ? WHERE phone = ? AND game_room_id = ?',
+      [status, status, req.user.name || req.user.username || 'PayFe Operations', phone, roomId]
     );
     await writeAuditLog(req.user, 'customer_status_changed', 'customer', phone, {
       previousStatus: rows[0].status,
@@ -1633,18 +1743,19 @@ app.put('/api/tier-thresholds', requireAuth(), async (req, res) => {
     // Only this room's players move: other rooms keep their own thresholds.
     const [usageRows] = await conn.query(
       `SELECT u.phone, u.lifetime_transaction_volume, u.reward_tier
-       FROM customer_usage u JOIN applications a ON a.phone = u.phone
-       WHERE a.game_room_id = ?`,
+       FROM customer_usage u
+       WHERE u.game_room_id = ?`,
       [roomId],
     );
     const welcomeMonth = await isWelcomeMonthActive(conn, roomId);
     for (const usage of usageRows) {
       const nextTier = tierForVolume(usage.lifetime_transaction_volume, thresholds);
-      await conn.query('UPDATE customer_usage SET reward_tier = ? WHERE phone = ?', [nextTier, usage.phone]);
+      await conn.query('UPDATE customer_usage SET reward_tier = ? WHERE phone = ? AND game_room_id = ?', [nextTier, usage.phone, roomId]);
       if (usage.reward_tier !== nextTier) {
         if (!welcomeMonth) await createTierChangeNotification({
           connection: conn,
           phone: usage.phone,
+          gameRoomId: roomId,
           previousTier: usage.reward_tier,
           newTier: nextTier,
         });
@@ -1677,8 +1788,8 @@ app.get('/api/review/customers/manual-tiers', requireSupervisorAuth, async (req,
               u.last_activity_at AS lastActivityAt,
               u.tier_override_by AS changedBy
        FROM customer_usage u
-       JOIN applications a ON a.phone = u.phone
-       WHERE a.game_room_id = ? AND u.tier_override IS NOT NULL
+       JOIN applications a ON a.phone = u.phone AND a.game_room_id = u.game_room_id
+       WHERE u.game_room_id = ? AND u.tier_override IS NOT NULL
        ORDER BY u.updated_at DESC, a.name ASC`,
       [requestRoomId(req)],
     );
@@ -1698,7 +1809,10 @@ app.post('/api/review/customers/:phone/tier', requireSupervisorAuth, requirePlay
   try {
     const conn = await db.getConnection();
     try {
-      const [usageRows] = await conn.query('SELECT lifetime_transaction_volume, reward_tier, tier_override FROM customer_usage WHERE phone = ?', [normalizePhone(req.params.phone)]);
+      const [usageRows] = await conn.query(
+        'SELECT lifetime_transaction_volume, reward_tier, tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ?',
+        [normalizePhone(req.params.phone), requestRoomId(req)],
+      );
       if (!usageRows[0]) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Customer usage not found.' });
       const thresholds = await getTierThresholds(conn, requestRoomId(req));
       const automaticTier = tierForVolume(usageRows[0].lifetime_transaction_volume, thresholds);
@@ -1706,12 +1820,13 @@ app.post('/api/review/customers/:phone/tier', requireSupervisorAuth, requirePlay
         return res.status(400).json({ success: false, code: 'NOT_A_DOWNGRADE', message: `Customer automatically qualifies for ${automaticTier} and can only be manually downgraded.` });
       }
       await conn.query(
-        'UPDATE customer_usage SET tier_override = ?, tier_override_by = ? WHERE phone = ?',
-        [tier, req.user.name || req.user.username || 'Supervisor', normalizePhone(req.params.phone)]
+        'UPDATE customer_usage SET tier_override = ?, tier_override_by = ? WHERE phone = ? AND game_room_id = ?',
+        [tier, req.user.name || req.user.username || 'Supervisor', normalizePhone(req.params.phone), requestRoomId(req)]
       );
       await createTierChangeNotification({
         connection: conn,
         phone: normalizePhone(req.params.phone),
+        gameRoomId: requestRoomId(req),
         previousTier: usageRows[0].tier_override || usageRows[0].reward_tier,
         newTier: tier,
       });
@@ -1737,8 +1852,8 @@ app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requ
   try {
     await conn.beginTransaction();
     const [usageRows] = await conn.query(
-      'SELECT lifetime_transaction_volume, reward_tier, tier_override FROM customer_usage WHERE phone = ? AND tier_override IS NOT NULL',
-      [phone]
+      'SELECT lifetime_transaction_volume, reward_tier, tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ? AND tier_override IS NOT NULL',
+      [phone, requestRoomId(req)]
     );
     if (!usageRows[0]) {
       await conn.rollback();
@@ -1748,12 +1863,13 @@ app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requ
     const thresholds = await getTierThresholds(conn, requestRoomId(req));
     const tier = tierForVolume(usageRows[0].lifetime_transaction_volume, thresholds);
     await conn.query(
-      'UPDATE customer_usage SET reward_tier = ?, tier_override = NULL, tier_override_by = NULL WHERE phone = ?',
-      [tier, phone]
+      'UPDATE customer_usage SET reward_tier = ?, tier_override = NULL, tier_override_by = NULL WHERE phone = ? AND game_room_id = ?',
+      [tier, phone, requestRoomId(req)]
     );
     await createTierChangeNotification({
       connection: conn,
       phone,
+      gameRoomId: requestRoomId(req),
       previousTier: usageRows[0].tier_override || usageRows[0].reward_tier,
       newTier: tier,
     });
@@ -1775,7 +1891,7 @@ app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requ
 
 app.get('/api/review/applications/:phone', requireSupervisorAuth, requirePlayerInRoom, async (req, res) => {
   try {
-    const application = await getApplication(req.params.phone);
+    const application = await getApplication(req.params.phone, requestRoomId(req));
 
     if (!application) {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Application not found.' });
@@ -1796,8 +1912,8 @@ app.patch('/api/review/applications/:phone', requireAuth(), requirePlayerInRoom,
   }
 
   try {
-    const previousApplication = await getApplication(req.params.phone);
-    const result = await updateApplication(req.params.phone, req.body || {});
+    const previousApplication = await getApplication(req.params.phone, requestRoomId(req));
+    const result = await updateApplication(req.params.phone, requestRoomId(req), req.body || {});
 
     if (!result.success) {
       const statusCode = result.code === 'NOT_FOUND' ? 404 : 409;
@@ -1834,7 +1950,7 @@ app.post('/api/review/applications/:phone/decision', requireSupervisorAuth, requ
   try {
     const decision = String(req.body?.decision || '').toLowerCase();
     const reviewer = req.body?.reviewer || 'PayFe Supervisor';
-    const result = await decideApplication(req.params.phone, decision, reviewer);
+    const result = await decideApplication(req.params.phone, requestRoomId(req), decision, reviewer);
 
     if (!result.success) {
       let statusCode = 400;
@@ -1886,11 +2002,6 @@ app.post('/api/uploads/transactions', requireSupervisorAuth, async (req, res) =>
     console.error('transaction upload failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to process transaction upload.' });
   }
-});
-
-app.get('/api/signup/registered-phones', async (req, res) => {
-  const phones = await getRegisteredPhones();
-  res.json({ phones });
 });
 
 app.get('/', (req, res) => {
