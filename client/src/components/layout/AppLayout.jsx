@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { Icon } from '../ui/Icon'
 import roles from '../../data/roles'
+import { isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import { useIsMasterSupervisor } from '../../bannerAccess'
@@ -94,6 +95,7 @@ export function AppLayout({ route, children }) {
     'Lounge Reports': 'alert',
     'ID Verifications': 'shield',
     'Birthday Freeplay': 'gift',
+    'Game Room Features': 'toggles',
     Settings: 'settings',
   }
   const supervisorPaths = {
@@ -107,6 +109,7 @@ export function AppLayout({ route, children }) {
     'ID Verifications': '/supervisor/id-verifications',
     'Birthday Freeplay': '/supervisor/birthday-freeplay',
     'Game Credit': '/supervisor/game-credit',
+    'Game Room Features': '/supervisor/features',
   }
   const basicPaths = {
     'Game Credit Configuration': '/basic-user/game-credit-configuration',
@@ -115,6 +118,10 @@ export function AppLayout({ route, children }) {
   }
   // Home Banners is only for the master supervisor account.
   const isMasterSupervisor = useIsMasterSupervisor(route === 'supervisor')
+  // Features the platform owner switched off for this game room are left out of the menus;
+  // Game Room Features itself is only for the platform owner.
+  const { features: roomFeatures, platformOwner } = useRoomFeatures(route)
+  const supportChatOn = isOn(roomFeatures, 'support_chat')
   // Supervisors and staff (basic users) share the same phone header, tiles and Home link.
   const isStaffPortal = route === 'supervisor' || route === 'basic'
   const [menuOpen, setMenuOpen] = useState(false)
@@ -172,7 +179,11 @@ export function AppLayout({ route, children }) {
 
   useEffect(() => {
     const token = localStorage.getItem(`p4p_${route}_token`)
-    if (!token) return undefined
+    if (!token || !supportChatOn) {
+      setUnreadChatCount(0)
+      setUnreadChatError('')
+      return undefined
+    }
 
     const controller = new AbortController()
     let requestId = 0
@@ -202,7 +213,7 @@ export function AppLayout({ route, children }) {
       window.clearInterval(interval)
       window.removeEventListener(SUPPORT_UNREAD_CHANGED, loadUnread)
     }
-  }, [route, location.pathname])
+  }, [route, location.pathname, supportChatOn])
 
   useEffect(() => {
     const token = getAuthToken()
@@ -475,14 +486,17 @@ export function AppLayout({ route, children }) {
             onClick={() => setMobileNavOpen((open) => !open)}
           >
             <Icon name={mobileNavOpen ? 'x' : 'menu'} />
-            {unreadChatCount > 0 && <span className="mobile-chat-unread-badge" aria-label={`${unreadChatCount} unread chat messages`}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>}
+            {supportChatOn && unreadChatCount > 0 && <span className="mobile-chat-unread-badge" aria-label={`${unreadChatCount} unread chat messages`}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>}
           </button>
         </div>
 
         <nav className={`sidebar-nav ${mobileNavOpen ? 'mobile-nav-open' : ''}`}>
           {(route === 'customer'
             ? customerSidebar
-            : currentRole.sidebar.filter((item) => item !== 'Home Banners' || (route === 'supervisor' && isMasterSupervisor)).map((item, index) => ({
+            : currentRole.sidebar
+              .filter((item) => item !== 'Home Banners' || (route === 'supervisor' && isMasterSupervisor))
+              .filter((item) => item !== 'Game Room Features' || (route === 'supervisor' && platformOwner))
+              .map((item, index) => ({
               label: index === 0 ? 'Home' : route === 'supervisor' && item === 'Transactions' ? 'Recent Transactions' : item,
               icon: index === 0 ? 'home' : supervisorSidebar[item] || 'info',
             to: route === 'supervisor' && supervisorPaths[item]
@@ -497,7 +511,7 @@ export function AppLayout({ route, children }) {
                 ? `${currentRole.path}/missions`
                 : currentRole.path,
             }))
-          ).map((item, index, items) => {
+          ).filter((item) => isPathOn(roomFeatures, item.to)).map((item, index, items) => {
             const isSettingsPage = location.pathname.endsWith('/settings')
             // Several items still share a page (e.g. not-yet-built ones point at Home), so only the
             // first item for an address counts as the current page; the others highlight on hover only.
@@ -697,7 +711,7 @@ export function AppLayout({ route, children }) {
 
         {route === 'customer' && (
           <nav className="customer-bottom-bar" aria-label="Quick links">
-            {customerBottomBar.map((item) => {
+            {customerBottomBar.filter((item) => isPathOn(roomFeatures, item.to)).map((item) => {
               const active = item.match(location.pathname)
               return (
                 <Link

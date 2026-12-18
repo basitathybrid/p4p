@@ -9,6 +9,8 @@ const path = require('path');
 process.env.AWS_S3_BUCKET = ''; // dotenv never overrides a variable that is already set
 process.env.CHAT_ATTACHMENT_STORAGE_DIR = fsSync.mkdtempSync(path.join(os.tmpdir(), 'p4p-chat-files-'));
 const db = require('./db');
+// Every game room has every feature switched on in these tests.
+require('./roomFeatures').readFeatureRows = async () => [];
 const { app } = require('./index');
 const { signCustomerToken, signSupervisorToken, signBasicUserToken, signAnonymousSupportToken } = require('./auth');
 const { validateFile, deleteExpiredMessages } = require('./supportChat');

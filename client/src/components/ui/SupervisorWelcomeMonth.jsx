@@ -3,6 +3,7 @@ import config from '../../config'
 import { Icon } from './Icon'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
+import { isOn, useRoomFeatures } from '../../roomFeatures'
 
 // Diamond Welcome Month: a supervisor switches it on and every player is shown as Diamond
 // until the end date. Real tiers keep being counted, and players move to them when it ends.
@@ -34,7 +35,13 @@ function DiamondIcon() {
   )
 }
 
+// Hidden while the platform owner has the Diamond Welcome Month switched off for this room.
 export function SupervisorWelcomeMonth() {
+  const { features } = useRoomFeatures('supervisor')
+  return isOn(features, 'welcome_month') ? <WelcomeMonthPanel /> : null
+}
+
+function WelcomeMonthPanel() {
   const [view, setView] = useState(null)
   const [error, setError] = useState('')
   const [status, setStatus] = useState({ type: '', message: '' })

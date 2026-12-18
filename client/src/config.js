@@ -98,6 +98,11 @@ const config = {
     Feed: {
       Base: `${ROOT_URL}feed`,
     },
+    Features: {
+      Mine: `${ROOT_URL}features`,
+      Rooms: `${ROOT_URL}features/rooms`,
+      Switch: (roomId, feature) => `${ROOT_URL}features/rooms/${encodeURIComponent(roomId)}/${encodeURIComponent(feature)}`,
+    },
     Banners: {
       List: `${ROOT_URL}banners`,
       Image: (id, version) => `${ROOT_URL}banners/${encodeURIComponent(id)}/image?v=${encodeURIComponent(version)}`,

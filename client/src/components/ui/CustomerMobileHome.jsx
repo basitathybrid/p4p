@@ -8,6 +8,7 @@ import { HomeBannerCarousel } from './HomeBannerCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
 import { trackEvent } from '../../analytics'
+import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 
 // Phone and tablet home screen for customers: a summary card, at most one prompt,
 // six main tiles, and "See all" for a tile for every customer feature.
@@ -107,10 +108,14 @@ function formatShortPoints(points) {
   return `${points} pts`
 }
 
-function useBirthdayStatus() {
+function useBirthdayStatus(enabled) {
   const [birthday, setBirthday] = useState(null)
 
   useEffect(() => {
+    if (!enabled) {
+      setBirthday(null)
+      return undefined
+    }
     const controller = new AbortController()
     const token = window.localStorage.getItem('p4p_customer_token')
     fetch(config.REST_API.Birthday.Me, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal })
@@ -118,7 +123,7 @@ function useBirthdayStatus() {
       .then((data) => { if (data) setBirthday(data) })
       .catch(() => {})
     return () => controller.abort()
-  }, [])
+  }, [enabled])
 
   return birthday
 }
@@ -169,7 +174,8 @@ function choosePrompt({ birthday, profileImage }) {
 
 export function CustomerMobileHome({ application, usage, profileImage, pointsBalance, missions, children }) {
   const { unreadChatCount } = useAppLayout()
-  const birthday = useBirthdayStatus()
+  const { features } = useRoomFeatures('customer')
+  const birthday = useBirthdayStatus(features.birthday_freeplay !== false)
   const [showAllTiles, setShowAllTiles] = useState(false)
   const [dismissedPrompt, setDismissedPrompt] = useState(() => window.sessionStorage.getItem(PROMPT_DISMISS_KEY) || '')
 
@@ -188,7 +194,8 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   const points = Number(pointsBalance || 0)
   const missionsLeft = missions.filter((mission) => !mission.completed).length
 
-  const prompt = choosePrompt({ birthday, profileImage })
+  const choice = choosePrompt({ birthday, profileImage })
+  const prompt = choice && isPathOn(features, choice.to) ? choice : null
   const showPrompt = prompt && dismissedPrompt !== prompt.id
 
   const dismissPrompt = () => {
@@ -210,7 +217,12 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     { label: 'Bonus & Promos', icon: 'star', to: '/customer/promos' },
     { label: 'Refer a Friend', icon: 'users', to: '/customer/refer' },
     { label: 'Settings', icon: 'settings', to: '/customer/settings' },
-  ]
+  ].filter((tile) => isPathOn(features, tile.to))
+  // The six main tiles; when the room has one of them switched off, the next tile fills in.
+  const mainTiles = [
+    ...MAIN_TILES.map((label) => tiles.find((tile) => tile.label === label)).filter(Boolean),
+    ...tiles.filter((tile) => !MAIN_TILES.includes(tile.label)),
+  ].slice(0, MAIN_TILES.length)
 
   return (
     <div className="customer-mobile-home">
@@ -275,7 +287,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
         </button>
       </div>
       <nav className={`cm-tiles${showAllTiles ? '' : ' is-main'}`} id="cm-tiles" aria-label="Customer features">
-        {(showAllTiles ? tiles : MAIN_TILES.map((label) => tiles.find((tile) => tile.label === label)).filter(Boolean)).map((tile) => (
+        {(showAllTiles ? tiles : mainTiles).map((tile) => (
           <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}`}>
             {tile.badge && <span className={`cm-tile-badge tone-${tile.badge.tone}`}>{tile.badge.text}</span>}
             <span className="cm-coin cm-tile-coin"><Icon name={tile.icon} /></span>

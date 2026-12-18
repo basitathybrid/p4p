@@ -1,0 +1,29 @@
+// Which page belongs to which game room feature, so menus, tiles and pages can be hidden
+// when the platform owner switches a feature off.
+
+// Each page and the feature it belongs to. A page that is not listed is always shown.
+const FEATURE_PATHS = [
+  ['daily_missions', ['/customer/missions', '/supervisor/missions', '/basic-user/missions']],
+  ['game_credit', ['/customer/game-credit', '/supervisor/game-credit', '/supervisor/game-credit-points', '/basic-user/game-credit-configuration']],
+  ['birthday_freeplay', ['/customer/birthday', '/supervisor/birthday-freeplay', '/supervisor/id-verifications', '/basic-user/birthday-freeplay', '/basic-user/id-verifications']],
+  ['game_lounge', ['/supervisor/lounge-reports']],
+  ['community_feed', ['/customer/feed', '/supervisor/community']],
+  ['support_chat', ['/customer/chat', '/supervisor/chat', '/basic-user/chat']],
+]
+
+export function featureForPath(to) {
+  const path = String(to || '').split(/[?#]/)[0].toLowerCase().replace(/\/+$/, '')
+  for (const [feature, prefixes] of FEATURE_PATHS) {
+    if (prefixes.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))) return feature
+  }
+  return null
+}
+
+// A feature counts as on until the server says it is off.
+export function isOn(features, key) {
+  return !key || features?.[key] !== false
+}
+
+export function isPathOn(features, to) {
+  return isOn(features, featureForPath(to))
+}

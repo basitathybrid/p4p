@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import './App.css'
 import config from './config'
 import { CustomerPage, CustomerTransactionsPage } from './components/pages/CustomerDashboard'
@@ -31,6 +31,8 @@ import Home from './pages/Home'
 import { endAnonymousSupportSession } from './anonymousSupportSession'
 import { HOME_PATH, isHomePath } from './routes'
 import { trackPageView } from './analytics'
+import { isPathOn, useRoomFeatures } from './roomFeatures'
+import { SupervisorFeaturesPage } from './components/pages/SupervisorFeatures'
 
 // Each dashboard (customer, supervisor, basic user) keeps its own token, so a person can
 // stay signed in to several of them in different tabs at once. Only that dashboard's own
@@ -76,7 +78,23 @@ function ProtectedRoute({ children, allowedRole }) {
   if (authStatus === 'invalid') return <Navigate to={loginPath} replace />
   if (authStatus !== 'valid') return <div role="status">Checking your session...</div>
 
-  return children
+  return <FeatureGate role={allowedRole}>{children}</FeatureGate>
+}
+
+// A page whose feature the platform owner switched off for this game room (an old link or
+// bookmark) shows a short notice instead; the server refuses its data either way.
+function FeatureGate({ role, children }) {
+  const { pathname } = useLocation()
+  const { features } = useRoomFeatures(role)
+  if (isPathOn(features, pathname)) return children
+  const home = role === 'supervisor' ? '/supervisor' : role === 'basic' ? '/basic-user' : '/customer'
+  return (
+    <div className="feature-off-page" role="status">
+      <h1>Not available</h1>
+      <p>This feature is not available here.</p>
+      <Link to={home}>Back to home</Link>
+    </div>
+  )
 }
 
 function App() {
@@ -139,6 +157,7 @@ function App() {
       <Route path="/supervisor/id-verifications" element={<ProtectedRoute allowedRole="supervisor"><SupervisorIdVerificationsPage /></ProtectedRoute>} />
       <Route path="/supervisor/game-credit" element={<ProtectedRoute allowedRole="supervisor"><SupervisorGameCreditPage /></ProtectedRoute>} />
       <Route path="/supervisor/birthday-freeplay" element={<ProtectedRoute allowedRole="supervisor"><SupervisorBirthdayFreeplayPage /></ProtectedRoute>} />
+      <Route path="/supervisor/features" element={<ProtectedRoute allowedRole="supervisor"><SupervisorFeaturesPage /></ProtectedRoute>} />
       <Route path="/supervisor/settings" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPage /></ProtectedRoute>} />
       <Route path="/signup" element={<CustomerSignupPage />} />
       <Route path="/login" element={<CustomerLoginPage />} />

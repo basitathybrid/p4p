@@ -6,6 +6,7 @@ const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { validateFile } = require('./supportChat');
 const { requestRoomId, isPlayerInRoom } = require('./gameRooms');
+const { featureOnSql } = require('./roomFeatures');
 
 // Birthdays are decided in US Eastern time for everyone.
 const TIME_ZONE = 'America/New_York';
@@ -125,8 +126,9 @@ async function createTodaysBirthdayRequests() {
   const [birthdays] = await db.query(
     `SELECT b.customer_phone, b.date_of_birth, a.name, a.game_room_id FROM customer_birthdays b
      JOIN applications a ON a.phone = b.customer_phone
-     WHERE (MONTH(b.date_of_birth) = ? AND DAY(b.date_of_birth) = ?)
-        OR (? AND MONTH(b.date_of_birth) = 2 AND DAY(b.date_of_birth) = 29)`,
+     WHERE ((MONTH(b.date_of_birth) = ? AND DAY(b.date_of_birth) = ?)
+        OR (? AND MONTH(b.date_of_birth) = 2 AND DAY(b.date_of_birth) = 29))
+       AND ${featureOnSql('a.game_room_id', 'birthday_freeplay')}`,
     [today.month, today.day, matchFeb29],
   );
 

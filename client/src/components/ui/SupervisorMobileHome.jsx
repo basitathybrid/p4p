@@ -3,6 +3,7 @@ import { Icon } from './Icon'
 import { useAppLayout } from '../layout/AppLayout'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { useIsMasterSupervisor } from '../../bannerAccess'
+import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 
 // Phone and tablet home screen for supervisors: a stat strip and a grid of feature tiles.
 export const SUPERVISOR_HOME_TILES = [
@@ -24,6 +25,7 @@ export const SUPERVISOR_HOME_TILES = [
   { label: 'Lounge Reports', icon: 'alert', to: '/supervisor/lounge-reports', tone: 'orange' },
   { label: 'ID Verifications', icon: 'shield', to: '/supervisor/id-verifications', tone: 'blue' },
   { label: 'Birthday Freeplay', icon: 'gift', to: '/supervisor/birthday-freeplay', tone: 'pink' },
+  { label: 'Game Room Features', icon: 'toggles', to: '/supervisor/features', tone: 'purple', ownerOnly: true },
   { label: 'Settings', icon: 'settings', to: '/supervisor/settings', tone: 'slate' },
 ]
 
@@ -37,6 +39,7 @@ const STAT_ITEMS = [
 export function SupervisorMobileHome({ stats }) {
   const { unreadChatCount } = useAppLayout()
   const isMaster = useIsMasterSupervisor()
+  const { features, platformOwner } = useRoomFeatures('supervisor')
 
   return (
     <div className="supervisor-mobile-home">
@@ -54,7 +57,9 @@ export function SupervisorMobileHome({ stats }) {
       <FeedHomeSection role="supervisor" />
 
       <nav className="supervisor-mobile-tiles" aria-label="Supervisor features">
-        {SUPERVISOR_HOME_TILES.filter((tile) => !tile.masterOnly || isMaster).map((tile) => (
+        {SUPERVISOR_HOME_TILES
+          .filter((tile) => (!tile.masterOnly || isMaster) && (!tile.ownerOnly || platformOwner) && isPathOn(features, tile.to))
+          .map((tile) => (
           <Link
             key={tile.label}
             to={tile.to}
@@ -98,6 +103,7 @@ const BASIC_STAT_ITEMS = [
 
 export function BasicMobileHome({ stats }) {
   const { unreadChatCount } = useAppLayout()
+  const { features } = useRoomFeatures('basic')
 
   return (
     <div className="supervisor-mobile-home">
@@ -113,7 +119,7 @@ export function BasicMobileHome({ stats }) {
       </section>
 
       <nav className="supervisor-mobile-tiles" aria-label="Staff features">
-        {BASIC_HOME_TILES.map((tile) => (
+        {BASIC_HOME_TILES.filter((tile) => isPathOn(features, tile.to)).map((tile) => (
           <Link
             key={tile.label}
             to={tile.to}

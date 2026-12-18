@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 
 process.env.JWT_SECRET = 'community-feed-test-secret';
 const db = require('./db');
+// Every game room has every feature switched on in these tests.
+require('./roomFeatures').readFeatureRows = async () => [];
 const { app } = require('./index');
 const { signCustomerToken, signBasicUserToken, signAnonymousSupportToken } = require('./auth');
 const { shortName, initials } = require('./communityFeed');

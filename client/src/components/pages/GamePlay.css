@@ -94,6 +94,11 @@
   grid-template-columns: minmax(0, 1fr) 340px;
 }
 
+/* The room has the Game Lounge chat switched off: the game takes the full width. */
+.game-play-page.no-lounge .game-play-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 .game-play-stage {
   position: relative;
   min-width: 0;

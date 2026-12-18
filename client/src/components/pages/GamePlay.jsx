@@ -4,6 +4,7 @@ import { getLoungeGame } from '../../data/popularGames'
 import { GameLounge } from '../ui/GameLounge'
 import './GamePlay.css'
 import { trackEvent } from '../../analytics'
+import { isOn, useRoomFeatures } from '../../roomFeatures'
 
 // Phones, upright or turned sideways (a phone on its side is wide but short).
 const MOBILE_QUERY = '(max-width: 860px), (max-height: 500px)'
@@ -44,7 +45,10 @@ export function CustomerGamePlayPage() {
   const [unread, setUnread] = useState(0)
   const stageRef = useRef(null)
   const canFullscreen = Boolean(document.fullscreenEnabled)
-  const loungeVisible = !isMobile || loungeOpen
+  // The chat beside the game can be switched off for this game room by the platform owner.
+  const { features } = useRoomFeatures('customer')
+  const loungeOn = isOn(features, 'game_lounge')
+  const loungeVisible = loungeOn && (!isMobile || loungeOpen)
 
   useEffect(() => {
     if (loungeVisible) setUnread(0)
@@ -74,7 +78,7 @@ export function CustomerGamePlayPage() {
   }
 
   return (
-    <div className={`game-play-page${isMobile && loungeOpen ? ' lounge-open' : ''}${landscape ? ' is-landscape' : ''}${sideways ? ' is-sideways' : ''}`}>
+    <div className={`game-play-page${isMobile && loungeOpen ? ' lounge-open' : ''}${landscape ? ' is-landscape' : ''}${sideways ? ' is-sideways' : ''}${loungeOn ? '' : ' no-lounge'}`}>
       <header className="game-play-bar">
         <Link to="/customer/games" className="game-play-back" aria-label="Back to games">
           ←<span> Back to games</span>
@@ -105,21 +109,23 @@ export function CustomerGamePlayPage() {
           />
         </div>
 
-        <div className="game-play-lounge">
-          <GameLounge
-            game={game}
-            visible={loungeVisible}
-            onNewMessages={handleNewMessages}
-            onClose={isMobile ? () => setLoungeOpen(false) : undefined}
-          />
-        </div>
+        {loungeOn && (
+          <div className="game-play-lounge">
+            <GameLounge
+              game={game}
+              visible={loungeVisible}
+              onNewMessages={handleNewMessages}
+              onClose={isMobile ? () => setLoungeOpen(false) : undefined}
+            />
+          </div>
+        )}
       </div>
 
-      {isMobile && loungeOpen && (
+      {loungeOn && isMobile && loungeOpen && (
         <button type="button" className="game-play-dim" aria-label="Close lounge" onClick={() => setLoungeOpen(false)} />
       )}
 
-      {isMobile && !loungeOpen && (
+      {loungeOn && isMobile && !loungeOpen && (
         <button type="button" className="game-play-fab" onClick={() => setLoungeOpen(true)} aria-label={unread ? `Open lounge, ${unread} new messages` : 'Open lounge'}>
           <span aria-hidden="true">💬</span>
           {unread > 0 && <b>{unread > 99 ? '99+' : unread}</b>}

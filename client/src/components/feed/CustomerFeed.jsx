@@ -4,6 +4,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import { feedRequest } from '../../feedApi'
 import { CommentComposer, FeedComment, FeedGallery, FeedPost, LoadMore, PostComposer } from './Feed'
+import { isOn, useRoomFeatures } from '../../roomFeatures'
 
 const ROLE = 'customer'
 
@@ -27,7 +28,13 @@ function useViewer(role = ROLE) {
 
 // Home page box: the newest post with its latest comments, plus links to the feed.
 // Members see it on their home; supervisors see it on theirs, linking to the Community Feed page.
+// Nothing at all while the platform owner has the Community Feed switched off for this room.
 export function FeedHomeSection({ role = ROLE }) {
+  const { features } = useRoomFeatures(role)
+  return isOn(features, 'community_feed') ? <FeedHomeSectionContent role={role} /> : null
+}
+
+function FeedHomeSectionContent({ role }) {
   const [state, setState] = useState({ loading: true, posts: [], newCount: 0, hasMore: false, error: '' })
   const [waiting, setWaiting] = useState(0)
   const viewer = useViewer(role)

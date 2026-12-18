@@ -787,6 +787,31 @@ const MIGRATIONS = [
       }
     },
   },
+  {
+    // The platform owner (Damian's master account) switches features on or off for each
+    // game room. No row means on, so every room keeps everything until it is switched off.
+    id: '031_room_features',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS game_room_features (
+        game_room_id INT UNSIGNED NOT NULL,
+        feature_key VARCHAR(40) NOT NULL,
+        enabled TINYINT(1) NOT NULL DEFAULT 1,
+        updated_by INT UNSIGNED NULL,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (game_room_id, feature_key),
+        CONSTRAINT fk_game_room_features_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      const [columns] = await conn.query(
+        `SELECT COUNT(*) AS count FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'supervisors' AND column_name = 'is_platform_owner'`,
+      );
+      if (!columns[0].count) {
+        await conn.query('ALTER TABLE supervisors ADD COLUMN is_platform_owner TINYINT(1) NOT NULL DEFAULT 0');
+        // Freeplay Kingz's master account (Damian's) becomes the platform owner.
+        await conn.query('UPDATE supervisors SET is_platform_owner = 1 WHERE is_master = 1 AND game_room_id = 1');
+      }
+    },
+  },
 ];
 
 async function migrateDatabase() {

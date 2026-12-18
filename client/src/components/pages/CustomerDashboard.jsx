@@ -18,6 +18,7 @@ import AnonymousSupportWidget from '../ui/AnonymousSupportWidget'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { compareMissions, missionIcon } from '../../missionDisplay'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
+import { isOn, useRoomFeatures } from '../../roomFeatures'
 
 function formatCurrency(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -351,7 +352,7 @@ const SECTION_TITLES = {
   refer: 'Refer a Friend',
 }
 
-function CustomerApprovedDashboard({ application, usage, transactions, section = null }) {
+function CustomerApprovedDashboard({ application, usage, transactions, pointsBalance = null, section = null }) {
   const isCompact = useIsCompactLayout()
   const accountName = application?.name || ''
   const profileImageKey = `p4p_customer_profile_image_${application?.phone || 'demo'}`
@@ -367,8 +368,12 @@ function CustomerApprovedDashboard({ application, usage, transactions, section =
   // Bumped by the refresh button on the phone mission card to load the missions again.
   const [missionsReload, setMissionsReload] = useState(0)
   const [missionsRefreshing, setMissionsRefreshing] = useState(false)
+  // Daily Missions can be switched off for this game room by the platform owner.
+  const { features } = useRoomFeatures('customer')
+  const missionsOn = isOn(features, 'daily_missions')
 
   useEffect(() => {
+    if (!missionsOn) return undefined
     const controller = new AbortController()
     const token = window.localStorage.getItem('p4p_customer_token')
 
@@ -390,7 +395,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, section =
       .finally(() => { if (!controller.signal.aborted) setMissionsRefreshing(false) })
 
     return () => controller.abort()
-  }, [missionsReload])
+  }, [missionsReload, missionsOn])
 
   const dashboardStats = roles.customer.metrics.map((metric) => {
     const isLastActivity = metric.label.includes('Last Activity')
@@ -529,16 +534,16 @@ function CustomerApprovedDashboard({ application, usage, transactions, section =
           application={application}
           usage={usage}
           profileImage={profileImage}
-          pointsBalance={missionState.pointsBalance}
+          pointsBalance={missionState.pointsBalance ?? pointsBalance}
           missions={missionState.missions}
         >
-          <MissionCarousel
+          {missionsOn && <MissionCarousel
             missions={sortedMissions}
             loading={missionState.loading}
             error={missionState.error}
             refreshing={missionsRefreshing}
             onRefresh={() => { setMissionsRefreshing(true); setMissionsReload((count) => count + 1) }}
-          />
+          />}
           <CustomerRecentTransactionsList transactions={transactions.slice(0, 3)} />
         </CustomerMobileHome>
       </div>
@@ -576,7 +581,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, section =
 
         <div className="feed-home-desktop"><FeedHomeSection /></div>
 
-        {missionsSection}
+        {missionsOn && missionsSection}
 
         {statsSection}
 
@@ -700,7 +705,7 @@ function CustomerStatusCard({ status, application }) {
 }
 
 function dashboardStateFromSession(data) {
-  return { loading: false, error: null, status: data.status, application: data.application, usage: { ...data.usage, tier_thresholds: data.tierThresholds || [], tier_welcome: data.tierWelcome || null }, transactions: data.transactions || [] }
+  return { loading: false, error: null, status: data.status, application: data.application, usage: { ...data.usage, tier_thresholds: data.tierThresholds || [], tier_welcome: data.tierWelcome || null }, transactions: data.transactions || [], pointsBalance: data.pointsBalance ?? null }
 }
 
 export function CustomerDashboard({ section = null }) {
@@ -757,7 +762,7 @@ export function CustomerDashboard({ section = null }) {
     return <CustomerStatusCard status={state.status} application={state.application} />
   }
 
-  return <CustomerApprovedDashboard application={state.application} usage={state.usage} transactions={state.transactions} section={section} />
+  return <CustomerApprovedDashboard application={state.application} usage={state.usage} transactions={state.transactions} pointsBalance={state.pointsBalance} section={section} />
 }
 
 export function CustomerPage({ section = null }) {

@@ -11377,3 +11377,21 @@ button {
 .bday-verify-card.is-read-only { grid-template-columns: minmax(0, 1fr); }
 /* Staff pages whose header is just a title: no banner grid, so the title stays on one line. */
 .basic-shell .page-header.staff-title-header { display: block; min-height: 0; }
+
+/* A page whose feature is switched off for this game room. */
+.feature-off-page {
+  display: grid;
+  gap: 10px;
+  justify-items: center;
+  max-width: 420px;
+  margin: 12vh auto;
+  padding: 28px 24px;
+  border: 1px solid rgba(216, 170, 255, 0.24);
+  border-radius: 20px;
+  background: linear-gradient(135deg, rgba(48, 26, 88, 0.92), rgba(28, 14, 52, 0.95));
+  color: #f3eeff;
+  text-align: center;
+}
+.feature-off-page h1 { margin: 0; font-size: 22px; color: #fff; }
+.feature-off-page p { margin: 0; color: #c9bfe3; }
+.feature-off-page a { color: #e49bff; font-weight: 700; }

@@ -6,6 +6,7 @@ import { SupportFieldIcon } from './SupportFieldIcon'
 import { clearAnonymousSupportSession, SESSION_DETAILS_KEY, SESSION_ID_KEY, SESSION_TOKEN_KEY } from '../../anonymousSupportSession'
 import { formatSupportTime, getSupportAttachmentError, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, supportMessageTime, withSupportMessageTimes } from '../../supportChat'
 import './AnonymousSupportWidget.css'
+import { isOn, useRoomFeatures } from '../../roomFeatures'
 
 const EMPTY_DETAILS = { facebookName: '', currentIssue: '', groupName: '' }
 
@@ -33,7 +34,14 @@ function readSession() {
   }
 }
 
+// Hidden while the platform owner has Support Chat switched off for this game room (the
+// public home page follows Freeplay Kingz).
 export default function AnonymousSupportWidget({ role = 'anonymous' }) {
+  const { features } = useRoomFeatures(role === 'customer' ? 'customer' : undefined)
+  return isOn(features, 'support_chat') ? <SupportWidget role={role} /> : null
+}
+
+function SupportWidget({ role }) {
   const isCustomer = role === 'customer'
   const [open, setOpen] = useState(false)
   const [session, setSession] = useState(() => isCustomer

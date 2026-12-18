@@ -48,6 +48,7 @@ const { router: birthdayRouter, startBirthdayJobs } = require('./birthdayFreepla
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
 const { router: homeBannersRouter } = require('./homeBanners');
 const { router: communityFeedRouter, startFeedCleanup } = require('./communityFeed');
+const { router: roomFeaturesRouter, requireFeature } = require('./roomFeatures');
 const { router: tierWelcomeRouter, shownTierSql, isWelcomeMonthActive, customerWelcomeStatus, startWelcomeMonthJobs } = require('./tierWelcome');
 const {
   createSignupSession,
@@ -69,13 +70,14 @@ const PORT = process.env.PORT || 5000;
 const profileImageBodyParser = express.raw({ type: '*/*', limit: MAX_PROFILE_IMAGE_BYTES });
 
 app.use(cors());
-app.use('/api/support', supportChatRouter);
-app.use('/api/lounge', gameLoungeRouter);
-app.use('/api/birthday', birthdayRouter);
-app.use('/api/game-credit', gameCreditRouter);
-app.use('/api/supervisor/tier-welcome', tierWelcomeRouter);
+app.use('/api/features', roomFeaturesRouter);
+app.use('/api/support', requireFeature('support_chat'), supportChatRouter);
+app.use('/api/lounge', requireFeature('game_lounge'), gameLoungeRouter);
+app.use('/api/birthday', requireFeature('birthday_freeplay'), birthdayRouter);
+app.use('/api/game-credit', requireFeature('game_credit'), gameCreditRouter);
+app.use('/api/supervisor/tier-welcome', requireFeature('welcome_month'), tierWelcomeRouter);
 app.use('/api/banners', homeBannersRouter);
-app.use('/api/feed', communityFeedRouter);
+app.use('/api/feed', requireFeature('community_feed'), communityFeedRouter);
 app.use(express.json());
 app.use(express.text({ type: ['text/csv', 'application/csv'] }));
 
@@ -630,7 +632,7 @@ app.put('/api/supervisor/profile', requireSupervisorAuth, async (req, res) => {
 });
 
 // Staff can see the missions too (read only); adding and changing them stays supervisor-only.
-app.get('/api/supervisor/missions', requireStaffViewAuth, async (req, res) => {
+app.get('/api/supervisor/missions', requireStaffViewAuth, requireFeature('daily_missions'), async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT id, title, description, mission_type, target, reward_points, status, icon, tone
@@ -644,7 +646,7 @@ app.get('/api/supervisor/missions', requireStaffViewAuth, async (req, res) => {
   }
 });
 
-app.post('/api/supervisor/missions', requireSupervisorAuth, async (req, res) => {
+app.post('/api/supervisor/missions', requireSupervisorAuth, requireFeature('daily_missions'), async (req, res) => {
   const validation = validateDailyMissionPayload(req.body);
   if (validation.error) {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: validation.error });
@@ -673,7 +675,7 @@ app.post('/api/supervisor/missions', requireSupervisorAuth, async (req, res) => 
   }
 });
 
-app.put('/api/supervisor/missions/:id', requireSupervisorAuth, async (req, res) => {
+app.put('/api/supervisor/missions/:id', requireSupervisorAuth, requireFeature('daily_missions'), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Select a valid mission.' });
@@ -729,7 +731,7 @@ app.put('/api/supervisor/missions/:id', requireSupervisorAuth, async (req, res) 
   }
 });
 
-app.patch('/api/supervisor/missions/:id/status', requireSupervisorAuth, async (req, res) => {
+app.patch('/api/supervisor/missions/:id/status', requireSupervisorAuth, requireFeature('daily_missions'), async (req, res) => {
   const id = Number(req.params.id);
   const status = String(req.body?.status || '');
   if (!Number.isSafeInteger(id) || id < 1 || !['Active', 'Inactive'].includes(status)) {
@@ -763,7 +765,7 @@ app.patch('/api/supervisor/missions/:id/status', requireSupervisorAuth, async (r
 // Deletes a daily mission. A mission no one has earned points from is removed for good;
 // one that has paid points is hidden instead (from supervisors, players and the daily
 // credit), so players' point history still shows where those points came from.
-app.delete('/api/supervisor/missions/:id', requireSupervisorAuth, async (req, res) => {
+app.delete('/api/supervisor/missions/:id', requireSupervisorAuth, requireFeature('daily_missions'), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Select a valid mission.' });
@@ -1091,7 +1093,7 @@ app.put('/api/customer/profile', requireCustomerAuth, async (req, res) => {
   }
 });
 
-app.get('/api/customer/missions', requireCustomerAuth, async (req, res) => {
+app.get('/api/customer/missions', requireCustomerAuth, requireFeature('daily_missions'), async (req, res) => {
   try {
     const activity = await refreshCustomerMissionAwards(req.customerPhone);
     const [rows] = await db.query(

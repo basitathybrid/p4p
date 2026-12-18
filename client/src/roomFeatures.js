@@ -1,0 +1,91 @@
+import { useEffect, useState } from 'react'
+import config from './config'
+
+// Features the platform owner switches on or off for each game room. The server blocks a
+// switched-off feature; this only decides which menus, tiles and pages to show.
+
+const TOKEN_KEYS = {
+  customer: 'p4p_customer_token',
+  supervisor: 'p4p_supervisor_token',
+  basic: 'p4p_basic_token',
+}
+const CACHE_KEY = 'p4p_room_features'
+const ALL_ON = Object.freeze({ features: {}, platformOwner: false })
+
+export { featureForPath, isOn, isPathOn } from './roomFeaturePaths.js'
+
+function tokenFor(role) {
+  if (typeof window === 'undefined') return null
+  return role ? window.localStorage.getItem(TOKEN_KEYS[role]) : null
+}
+
+function cacheId(token) {
+  return token ? token.slice(-24) : 'visitor'
+}
+
+function readCache(token) {
+  try {
+    const value = JSON.parse(window.sessionStorage.getItem(CACHE_KEY) || 'null')
+    return value && value.id === cacheId(token) ? value.data : null
+  } catch {
+    return null
+  }
+}
+
+// One request per sign-in, shared by every component that asks.
+const pending = new Map()
+
+function load(token) {
+  const id = cacheId(token)
+  if (!pending.has(id)) {
+    const request = fetch(config.REST_API.Features.Mine, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined)
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!data) return null
+        const value = { features: data.features || {}, platformOwner: Boolean(data.platformOwner) }
+        window.sessionStorage.setItem(CACHE_KEY, JSON.stringify({ id, data: value }))
+        return value
+      })
+      .catch(() => null)
+    request.finally(() => setTimeout(() => {
+      if (pending.get(id) === request) pending.delete(id)
+    }, 30000))
+    pending.set(id, request)
+  }
+  return pending.get(id)
+}
+
+const CHANGED_EVENT = 'p4p:room-features-changed'
+
+// After the platform owner changes a switch, so this browser's menus catch up at once.
+export function forgetRoomFeatures() {
+  pending.clear()
+  try {
+    window.sessionStorage.removeItem(CACHE_KEY)
+  } catch {
+    // Private mode: nothing was saved.
+  }
+  window.dispatchEvent(new Event(CHANGED_EVENT))
+}
+
+// `role` is the dashboard being shown (customer, supervisor or basic); leave it out on the
+// public home page.
+export function useRoomFeatures(role) {
+  const token = tokenFor(role)
+  const [state, setState] = useState(() => readCache(token) || ALL_ON)
+
+  useEffect(() => {
+    let active = true
+    const refresh = () => load(token).then((value) => {
+      if (active && value) setState(value)
+    })
+    refresh()
+    window.addEventListener(CHANGED_EVENT, refresh)
+    return () => {
+      active = false
+      window.removeEventListener(CHANGED_EVENT, refresh)
+    }
+  }, [token])
+
+  return state
+}
