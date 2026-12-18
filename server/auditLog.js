@@ -1,6 +1,9 @@
 const crypto = require('crypto');
 const db = require('./db');
+const { roomIdFromPayload } = require('./gameRooms');
 
+// The entry belongs to the actor's game room (actor.gameRoomId, from their sign-in, or set by
+// a timed job that works for one room).
 async function writeAuditLog(actor, action, targetType, targetId = null, details = {}, executor = db, eventKey = null) {
   const actorId = Number.isSafeInteger(Number(actor?.id)) ? Number(actor.id) : null;
   const actorName = String(actor?.name || actor?.username || `Internal user ${actorId || ''}`).trim().slice(0, 255);
@@ -22,9 +25,9 @@ async function writeAuditLog(actor, action, targetType, targetId = null, details
 
     await connection.query(
       `INSERT INTO audit_logs
-        (actor_id, actor_name, actor_role, action, target_type, target_id, details, event_key)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [actorId, actorName, actorRole, action, targetType, targetId == null ? null : String(targetId).slice(0, 255), JSON.stringify(details || {}), eventKey]
+        (actor_id, actor_name, actor_role, action, target_type, target_id, details, event_key, game_room_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [actorId, actorName, actorRole, action, targetType, targetId == null ? null : String(targetId).slice(0, 255), JSON.stringify(details || {}), eventKey, roomIdFromPayload(actor)]
     );
   } finally {
     if (lockName) await connection.query('SELECT RELEASE_LOCK(?)', [lockName]);

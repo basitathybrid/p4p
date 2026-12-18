@@ -4,6 +4,7 @@ const db = require('./db');
 const { shownTierSql } = require('./tierWelcome');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
+const { requestRoomId, isPlayerInRoom } = require('./gameRooms');
 
 // Games that have a player lounge. Golden Dragon only for now.
 const LOUNGE_GAMES = new Set(['golden-dragon']);
@@ -94,22 +95,22 @@ router.get('/games/:game/messages', requireCustomerAuth, requireLoungeGame, asyn
     const [rows] = after
       ? await db.query(
         `SELECT id, customer_phone, sender_name, sender_tier, body, created_at FROM lounge_messages
-         WHERE game = ? AND id > ? AND deleted_at IS NULL ORDER BY id ASC LIMIT 200`,
-        [game, after],
+         WHERE game_room_id = ? AND game = ? AND id > ? AND deleted_at IS NULL ORDER BY id ASC LIMIT 200`,
+        [requestRoomId(req), game, after],
       )
       : await db.query(
         `SELECT * FROM (
            SELECT id, customer_phone, sender_name, sender_tier, body, created_at FROM lounge_messages
-           WHERE game = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT ?
+           WHERE game_room_id = ? AND game = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT ?
          ) latest ORDER BY id ASC`,
-        [game, INITIAL_MESSAGE_COUNT],
+        [requestRoomId(req), game, INITIAL_MESSAGE_COUNT],
       );
 
     let removedIds = [];
     if (since) {
       const [removedRows] = await db.query(
-        'SELECT id FROM lounge_messages WHERE game = ? AND id >= ? AND deleted_at IS NOT NULL ORDER BY id DESC LIMIT 200',
-        [game, since],
+        'SELECT id FROM lounge_messages WHERE game_room_id = ? AND game = ? AND id >= ? AND deleted_at IS NOT NULL ORDER BY id DESC LIMIT 200',
+        [requestRoomId(req), game, since],
       );
       removedIds = removedRows.map((row) => Number(row.id));
     }
@@ -119,7 +120,7 @@ router.get('/games/:game/messages', requireCustomerAuth, requireLoungeGame, asyn
       success: true,
       messages: rows.map((row) => mapMessage(row, phone)),
       removedIds,
-      online: markOnline(game, phone),
+      online: markOnline(`${requestRoomId(req)}:${game}`, phone),
       postBlockedReason: postBlockReason(player),
     });
   } catch (error) {
@@ -150,14 +151,14 @@ router.post('/games/:game/messages', requireCustomerAuth, requireLoungeGame, exp
     lastPostAt.set(phone, now);
 
     const [result] = await db.query(
-      'INSERT INTO lounge_messages (game, customer_phone, sender_name, sender_tier, body) VALUES (?, ?, ?, ?, ?)',
-      [game, phone, player.name, player.tier, body],
+      'INSERT INTO lounge_messages (game, customer_phone, sender_name, sender_tier, body, game_room_id) VALUES (?, ?, ?, ?, ?, ?)',
+      [game, phone, player.name, player.tier, body, requestRoomId(req)],
     );
     const [rows] = await db.query(
       'SELECT id, customer_phone, sender_name, sender_tier, body, created_at FROM lounge_messages WHERE id = ?',
       [result.insertId],
     );
-    markOnline(game, phone);
+    markOnline(`${requestRoomId(req)}:${game}`, phone);
     return res.status(201).json({ success: true, message: mapMessage(rows[0], phone) });
   } catch (error) {
     console.error('send lounge message failed:', error);
@@ -172,7 +173,10 @@ router.post('/messages/:id/report', requireCustomerAuth, express.json({ limit: '
     const reason = String(req.body?.reason || '').replace(/\s+/g, ' ').trim().slice(0, MAX_REASON_LENGTH) || null;
     if (!messageId) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Invalid message.' });
 
-    const [rows] = await db.query('SELECT customer_phone FROM lounge_messages WHERE id = ? AND deleted_at IS NULL', [messageId]);
+    const [rows] = await db.query(
+      'SELECT customer_phone FROM lounge_messages WHERE id = ? AND game_room_id = ? AND deleted_at IS NULL',
+      [messageId, requestRoomId(req)],
+    );
     if (!rows[0]) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'That message is no longer available.' });
     if (rows[0].customer_phone === phone) {
       return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'You cannot report your own message.' });
@@ -204,15 +208,19 @@ router.get('/reports', requireSupervisorAuth, async (req, res) => {
        JOIN lounge_messages m ON m.id = r.message_id
        LEFT JOIN applications ra ON ra.phone = r.reporter_phone
        LEFT JOIN lounge_bans b ON b.customer_phone = m.customer_phone
-       WHERE r.status = 'open'
+       WHERE m.game_room_id = ? AND r.status = 'open'
        GROUP BY m.id
        ORDER BY last_reported_at DESC
        LIMIT 200`,
+      [requestRoomId(req)],
     );
     const [bans] = await db.query(
       `SELECT b.customer_phone, a.name, b.banned_by, b.created_at
-       FROM lounge_bans b LEFT JOIN applications a ON a.phone = b.customer_phone
+       FROM lounge_bans b
+       JOIN applications a ON a.phone = b.customer_phone
+       WHERE a.game_room_id = ?
        ORDER BY b.created_at DESC`,
+      [requestRoomId(req)],
     );
     return res.json({
       success: true,
@@ -255,7 +263,10 @@ router.post('/reports/:messageId/resolve', requireSupervisorAuth, express.json({
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const [messages] = await conn.query('SELECT id, customer_phone, sender_name FROM lounge_messages WHERE id = ? FOR UPDATE', [messageId]);
+    const [messages] = await conn.query(
+      'SELECT id, customer_phone, sender_name FROM lounge_messages WHERE id = ? AND game_room_id = ? FOR UPDATE',
+      [messageId, requestRoomId(req)],
+    );
     const message = messages[0];
     if (!message) {
       await conn.rollback();
@@ -299,7 +310,10 @@ router.post('/reports/:messageId/resolve', requireSupervisorAuth, express.json({
 router.delete('/bans/:phone', requireSupervisorAuth, async (req, res) => {
   try {
     const phone = String(req.params.phone || '');
-    const [result] = await db.query('DELETE FROM lounge_bans WHERE customer_phone = ?', [phone]);
+    const inRoom = await isPlayerInRoom(phone, requestRoomId(req));
+    const [result] = inRoom
+      ? await db.query('DELETE FROM lounge_bans WHERE customer_phone = ?', [phone])
+      : [{ affectedRows: 0 }];
     if (!result.affectedRows) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'This player is not blocked.' });
     await writeAuditLog(req.user, 'lounge_block_lifted', 'customer', phone, {});
     return res.json({ success: true });

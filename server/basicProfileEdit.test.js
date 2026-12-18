@@ -29,6 +29,7 @@ test('basic user can edit an approved customer profile and the change is audited
   };
 
   db.query = async (sql, params = []) => {
+    if (sql.includes('SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ?')) return [[{ found: 1 }]];
     if (sql.includes('SELECT * FROM applications WHERE phone = ?')) return [[application]];
     if (sql.includes('INSERT INTO audit_logs')) {
       auditInserts.push(params);

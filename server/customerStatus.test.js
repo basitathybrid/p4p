@@ -14,6 +14,7 @@ test('internal users can manually change customer status and the change is audit
   let currentStatus = 'approved';
 
   db.query = async (sql, params = []) => {
+    if (sql.includes('SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ?')) return [[{ found: 1 }]];
     if (sql.includes('SELECT status FROM applications')) return [[{ status: currentStatus }]];
     if (sql.includes('UPDATE applications SET status')) {
       statusUpdates.push(params);

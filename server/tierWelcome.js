@@ -4,28 +4,34 @@ const { requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { notifySupervisors } = require('./notificationService');
 const { easternDateString, addDays } = require('./easternTime');
+const { requestRoomId, playerRoomSql, getPlayerRoomId } = require('./gameRooms');
 
 // Diamond Welcome Month: while a supervisor has it switched on, every player is shown as
 // Diamond until the end date. Uploads keep counting real volume underneath, so when it ends
 // each player simply shows the tier they earned. A tier set by hand still wins throughout.
-// The single settings row (id 1) stores moments in UTC; the end date is an Eastern date and
+// Each game room has its own settings row (keyed by game_room_id) and switches the month on
+// for its own players only. Rows store moments in UTC; the end date is an Eastern date and
 // the month runs to the end of that day in Eastern time.
 
-const ROW_ID = 1;
 const REMINDER_DAYS = 3;
 const MAX_LENGTH_DAYS = 92;
 const TIERS = ['Bronze', 'Silver', 'Gold', 'Diamond'];
 
 // True while the month is on and its end has not passed. Used inside SQL everywhere a
 // player's tier is shown, so every screen agrees and the month ends on time by itself.
-const WELCOME_ACTIVE_SQL = `EXISTS (SELECT 1 FROM tier_welcome_month twm
-  WHERE twm.id = ${ROW_ID} AND twm.enabled = 1 AND twm.ends_at > UTC_TIMESTAMP())`;
+// `roomSql` is SQL for the game room to check (a column or a placeholder).
+function welcomeActiveSql(roomSql) {
+  return `EXISTS (SELECT 1 FROM tier_welcome_month twm
+  WHERE twm.game_room_id = ${roomSql} AND twm.enabled = 1 AND twm.ends_at > UTC_TIMESTAMP())`;
+}
 
-// The tier a player is shown: a hand-set tier, else Diamond during the welcome month,
-// else the tier their volume earned. `alias` is the customer_usage table alias ('' for none).
+// The tier a player is shown: a hand-set tier, else Diamond during their own game room's
+// welcome month, else the tier their volume earned. `alias` is the customer_usage table
+// alias ('' when the table is not aliased).
 function shownTierSql(alias = 'u') {
   const column = (name) => (alias ? `${alias}.${name}` : name);
-  return `COALESCE(${column('tier_override')}, CASE WHEN ${WELCOME_ACTIVE_SQL} THEN 'Diamond' END, ${column('reward_tier')}, 'Bronze')`;
+  const roomSql = playerRoomSql(alias ? `${alias}.phone` : 'customer_usage.phone');
+  return `COALESCE(${column('tier_override')}, CASE WHEN ${welcomeActiveSql(roomSql)} THEN 'Diamond' END, ${column('reward_tier')}, 'Bronze')`;
 }
 
 // The tier a player has earned (or been given by hand), ignoring the welcome month.
@@ -78,14 +84,14 @@ function dateLabel(dateString) {
   });
 }
 
-async function readSettings(conn = db) {
+async function readSettings(conn, gameRoomId) {
   const [[row]] = await conn.query(
     `SELECT enabled, DATE_FORMAT(ends_on, '%Y-%m-%d') AS endsOn,
             DATE_FORMAT(started_at, '%Y-%m-%d %H:%i:%s') AS startedAt,
             DATE_FORMAT(ends_at, '%Y-%m-%d %H:%i:%s') AS endsAt,
-            started_by AS startedBy, ${WELCOME_ACTIVE_SQL} AS active
-     FROM tier_welcome_month WHERE id = ?`,
-    [ROW_ID],
+            started_by AS startedBy, (enabled = 1 AND ends_at > UTC_TIMESTAMP()) AS active
+     FROM tier_welcome_month WHERE game_room_id = ?`,
+    [gameRoomId],
   );
   if (!row) return { enabled: false, active: false, endsOn: null, endsAt: null, startedAt: null, startedBy: null, daysLeft: 0 };
   const endsAt = fromUtcSql(row.endsAt);
@@ -102,14 +108,16 @@ async function readSettings(conn = db) {
   };
 }
 
-async function isWelcomeMonthActive(conn = db) {
-  const [[row]] = await conn.query(`SELECT ${WELCOME_ACTIVE_SQL} AS active`);
+async function isWelcomeMonthActive(conn, gameRoomId) {
+  const [[row]] = await conn.query(`SELECT ${welcomeActiveSql('?')} AS active`, [gameRoomId]);
   return Boolean(Number(row?.active));
 }
 
 // What a customer's screens need: whether it is on, when it ends and their earned tier.
 async function customerWelcomeStatus(phone, conn = db) {
-  const settings = await readSettings(conn);
+  const gameRoomId = await getPlayerRoomId(phone, conn);
+  if (!gameRoomId) return { active: false };
+  const settings = await readSettings(conn, gameRoomId);
   if (!settings.active) return { active: false };
   const [[usage]] = await conn.query(`SELECT ${earnedTierSql('')} AS earnedTier FROM customer_usage WHERE phone = ?`, [phone]);
   return {
@@ -123,17 +131,18 @@ async function customerWelcomeStatus(phone, conn = db) {
   };
 }
 
-// Sends one notification to every approved player. `messageSql` may use u (customer_usage).
-async function notifyAllPlayers(conn, { title, messageSql, params = [], keyPrefix, type = 'info' }) {
+// Sends one notification to every approved player of one game room. `messageSql` may use
+// u (customer_usage).
+async function notifyAllPlayers(conn, { gameRoomId, title, messageSql, params = [], keyPrefix, type = 'info' }) {
   await conn.query(
     `INSERT INTO notifications
        (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata)
      SELECT 'customer', a.phone, ?, ${messageSql}, ?, LEFT(CONCAT(?, a.phone), 128), '/customer/tiers', ?
      FROM applications a
      LEFT JOIN customer_usage u ON u.phone = a.phone
-     WHERE a.status = 'approved'
+     WHERE a.status = 'approved' AND a.game_room_id = ?
      ON DUPLICATE KEY UPDATE id = id`,
-    [title, ...params, type, keyPrefix, JSON.stringify({ kind: 'tier_welcome', actionLabel: 'View my tier' })],
+    [title, ...params, type, keyPrefix, JSON.stringify({ kind: 'tier_welcome', actionLabel: 'View my tier' }), gameRoomId],
   );
 }
 
@@ -143,27 +152,43 @@ function endMessageSql() {
       ELSE CONCAT('You are now ', ${earnedTierSql()}, ', the tier you earned. Keep playing to move up.') END`;
 }
 
-async function sendEndNotifications(conn, stamp) {
+async function sendEndNotifications(conn, gameRoomId, stamp) {
   await notifyAllPlayers(conn, {
+    gameRoomId,
     title: 'Diamond Welcome Month has ended',
     messageSql: endMessageSql(),
     keyPrefix: `tier-welcome:end:${stamp}:`,
   });
 }
 
-// Runs every few minutes: the 3-days-left reminder, and the end of the month.
+// Runs every few minutes for each game room with the month on: the 3-days-left reminder,
+// and the end of the month.
 async function runWelcomeMonthJobs() {
+  let rooms = [];
+  try {
+    [rooms] = await db.query('SELECT game_room_id FROM tier_welcome_month WHERE enabled = 1');
+  } catch (error) {
+    console.error('Diamond Welcome Month job failed:', error);
+    return;
+  }
+  for (const room of rooms) {
+    await runWelcomeMonthJobsForRoom(Number(room.game_room_id));
+  }
+}
+
+async function runWelcomeMonthJobsForRoom(gameRoomId) {
   const conn = await db.getConnection();
   try {
     const [reminder] = await conn.query(
       `UPDATE tier_welcome_month SET reminder_sent_at = UTC_TIMESTAMP()
-       WHERE id = ? AND enabled = 1 AND reminder_sent_at IS NULL
+       WHERE game_room_id = ? AND enabled = 1 AND reminder_sent_at IS NULL
          AND ends_at > UTC_TIMESTAMP() AND ends_at <= UTC_TIMESTAMP() + INTERVAL ${REMINDER_DAYS} DAY`,
-      [ROW_ID],
+      [gameRoomId],
     );
     if (reminder.affectedRows) {
-      const settings = await readSettings(conn);
+      const settings = await readSettings(conn, gameRoomId);
       await notifyAllPlayers(conn, {
+        gameRoomId,
         title: `${REMINDER_DAYS} days left of Diamond`,
         messageSql: `CASE WHEN ${earnedTierSql()} = 'Diamond'
             THEN CONCAT('Your Diamond Welcome Month ends on ', ?, '. You earned Diamond, so you stay Diamond.')
@@ -175,25 +200,26 @@ async function runWelcomeMonthJobs() {
 
     const [[ending]] = await conn.query(
       `SELECT DATE_FORMAT(ends_at, '%Y%m%d%H%i%s') AS stamp FROM tier_welcome_month
-       WHERE id = ? AND enabled = 1 AND ends_at <= UTC_TIMESTAMP()`,
-      [ROW_ID],
+       WHERE game_room_id = ? AND enabled = 1 AND ends_at <= UTC_TIMESTAMP()`,
+      [gameRoomId],
     );
     if (ending) {
       const [ended] = await conn.query(
-        'UPDATE tier_welcome_month SET enabled = 0, ended_at = UTC_TIMESTAMP() WHERE id = ? AND enabled = 1 AND ends_at <= UTC_TIMESTAMP()',
-        [ROW_ID],
+        'UPDATE tier_welcome_month SET enabled = 0, ended_at = UTC_TIMESTAMP() WHERE game_room_id = ? AND enabled = 1 AND ends_at <= UTC_TIMESTAMP()',
+        [gameRoomId],
       );
       if (ended.affectedRows) {
-        await sendEndNotifications(conn, ending.stamp);
+        await sendEndNotifications(conn, gameRoomId, ending.stamp);
         await notifySupervisors({
           connection: conn,
+          gameRoomId,
           title: 'Diamond Welcome Month ended',
           message: 'Diamond Welcome Month has ended. Players now show the tier they earned.',
           eventKey: `tier-welcome:ended:${ending.stamp}`,
           actionUrl: '/supervisor/tiers',
           metadata: { kind: 'tier_welcome', actionLabel: 'Open Tier configuration' },
         });
-        await writeAuditLog({ name: 'System', role: 'system' }, 'tier_welcome_month_ended', 'tier_configuration', null, { reason: 'end_date_reached' }, conn);
+        await writeAuditLog({ name: 'System', role: 'system', gameRoomId }, 'tier_welcome_month_ended', 'tier_configuration', null, { reason: 'end_date_reached' }, conn);
       }
     }
   } catch (error) {
@@ -223,19 +249,21 @@ function actorName(user) {
   return String(user?.name || user?.username || 'Supervisor').trim().slice(0, 120);
 }
 
-async function supervisorView() {
-  const settings = await readSettings();
+async function supervisorView(gameRoomId) {
+  const settings = await readSettings(db, gameRoomId);
   const [[players]] = await db.query(
     `SELECT COUNT(*) AS total,
             SUM(CASE WHEN u.tier_override IS NULL THEN 1 ELSE 0 END) AS withoutOverride,
             SUM(CASE WHEN a.submitted_at >= NOW() - INTERVAL 1 DAY THEN 1 ELSE 0 END) AS joinedLastDay
      FROM applications a LEFT JOIN customer_usage u ON u.phone = a.phone
-     WHERE a.status = 'approved'`,
+     WHERE a.status = 'approved' AND a.game_room_id = ?`,
+    [gameRoomId],
   );
   const [earned] = await db.query(
     `SELECT ${earnedTierSql()} AS tier, COUNT(*) AS count
      FROM applications a LEFT JOIN customer_usage u ON u.phone = a.phone
-     WHERE a.status = 'approved' GROUP BY tier`,
+     WHERE a.status = 'approved' AND a.game_room_id = ? GROUP BY tier`,
+    [gameRoomId],
   );
   const earnedCounts = Object.fromEntries(TIERS.map((tier) => [tier, 0]));
   earned.forEach((row) => { if (row.tier in earnedCounts) earnedCounts[row.tier] = Number(row.count); });
@@ -257,7 +285,7 @@ const router = express.Router();
 
 router.get('/', requireSupervisorAuth, async (req, res) => {
   try {
-    return res.json({ success: true, ...(await supervisorView()) });
+    return res.json({ success: true, ...(await supervisorView(requestRoomId(req))) });
   } catch (error) {
     console.error('load Diamond Welcome Month failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load Diamond Welcome Month.' });
@@ -272,7 +300,8 @@ router.post('/start', requireSupervisorAuth, express.json({ limit: '1kb' }), asy
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const [[current]] = await conn.query(`SELECT ${WELCOME_ACTIVE_SQL} AS active`);
+    const gameRoomId = requestRoomId(req);
+    const [[current]] = await conn.query(`SELECT ${welcomeActiveSql('?')} AS active`, [gameRoomId]);
     if (Number(current.active)) {
       await conn.rollback();
       return res.status(409).json({ success: false, code: 'ALREADY_ON', message: 'Diamond Welcome Month is already on.' });
@@ -283,11 +312,12 @@ router.post('/start', requireSupervisorAuth, express.json({ limit: '1kb' }), asy
       `UPDATE tier_welcome_month
        SET enabled = 1, started_at = UTC_TIMESTAMP(), started_by = ?, ends_on = ?, ends_at = ?,
            reminder_sent_at = NULL, ended_at = NULL
-       WHERE id = ?`,
-      [startedBy, endsOn, utcSql(endsAt), ROW_ID],
+       WHERE game_room_id = ?`,
+      [startedBy, endsOn, utcSql(endsAt), gameRoomId],
     );
     const stamp = Date.now();
     await notifyAllPlayers(conn, {
+      gameRoomId,
       title: 'Welcome to Diamond!',
       messageSql: "CONCAT('Everyone is Diamond for our Diamond Welcome Month, until ', ?, '. Keep playing to earn your own tier.')",
       params: [dateLabel(endsOn)],
@@ -296,6 +326,7 @@ router.post('/start', requireSupervisorAuth, express.json({ limit: '1kb' }), asy
     });
     await notifySupervisors({
       connection: conn,
+      gameRoomId,
       title: 'Diamond Welcome Month started',
       message: `Diamond Welcome Month switched on by ${startedBy}, until ${dateLabel(endsOn)}.`,
       eventKey: `tier-welcome:started:${stamp}`,
@@ -304,7 +335,7 @@ router.post('/start', requireSupervisorAuth, express.json({ limit: '1kb' }), asy
     });
     await writeAuditLog(req.user, 'tier_welcome_month_started', 'tier_configuration', null, { endsOn }, conn);
     await conn.commit();
-    return res.json({ success: true, ...(await supervisorView()) });
+    return res.json({ success: true, ...(await supervisorView(requestRoomId(req))) });
   } catch (error) {
     await conn.rollback();
     console.error('start Diamond Welcome Month failed:', error);
@@ -322,24 +353,26 @@ router.put('/', requireSupervisorAuth, express.json({ limit: '1kb' }), async (re
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const settings = await readSettings(conn);
+    const gameRoomId = requestRoomId(req);
+    const settings = await readSettings(conn, gameRoomId);
     if (!settings.active) {
       await conn.rollback();
       return res.status(409).json({ success: false, code: 'NOT_ON', message: 'Diamond Welcome Month is not on.' });
     }
     if (settings.endsOn === endsOn) {
       await conn.rollback();
-      return res.json({ success: true, ...(await supervisorView()) });
+      return res.json({ success: true, ...(await supervisorView(requestRoomId(req))) });
     }
     const endsAt = easternMidnightUtc(addDays(endsOn, 1));
     // A later end date earns players a fresh 3-days-left reminder.
     const resetReminder = endsAt.getTime() - Date.now() > REMINDER_DAYS * 86400000;
     await conn.query(
-      `UPDATE tier_welcome_month SET ends_on = ?, ends_at = ?${resetReminder ? ', reminder_sent_at = NULL' : ''} WHERE id = ?`,
-      [endsOn, utcSql(endsAt), ROW_ID],
+      `UPDATE tier_welcome_month SET ends_on = ?, ends_at = ?${resetReminder ? ', reminder_sent_at = NULL' : ''} WHERE game_room_id = ?`,
+      [endsOn, utcSql(endsAt), gameRoomId],
     );
     await notifySupervisors({
       connection: conn,
+      gameRoomId,
       title: 'Diamond Welcome Month end date changed',
       message: `Diamond Welcome Month now ends on ${dateLabel(endsOn)} (was ${settings.endsOnLabel}), changed by ${actorName(req.user)}.`,
       eventKey: `tier-welcome:changed:${Date.now()}`,
@@ -348,7 +381,7 @@ router.put('/', requireSupervisorAuth, express.json({ limit: '1kb' }), async (re
     });
     await writeAuditLog(req.user, 'tier_welcome_month_end_changed', 'tier_configuration', null, { from: settings.endsOn, to: endsOn }, conn);
     await conn.commit();
-    return res.json({ success: true, ...(await supervisorView()) });
+    return res.json({ success: true, ...(await supervisorView(requestRoomId(req))) });
   } catch (error) {
     await conn.rollback();
     console.error('change Diamond Welcome Month end failed:', error);
@@ -362,16 +395,18 @@ router.post('/stop', requireSupervisorAuth, async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const settings = await readSettings(conn);
+    const gameRoomId = requestRoomId(req);
+    const settings = await readSettings(conn, gameRoomId);
     if (!settings.active) {
       await conn.rollback();
       return res.status(409).json({ success: false, code: 'NOT_ON', message: 'Diamond Welcome Month is not on.' });
     }
-    await conn.query('UPDATE tier_welcome_month SET enabled = 0, ended_at = UTC_TIMESTAMP() WHERE id = ?', [ROW_ID]);
+    await conn.query('UPDATE tier_welcome_month SET enabled = 0, ended_at = UTC_TIMESTAMP() WHERE game_room_id = ?', [gameRoomId]);
     const stamp = Date.now();
-    await sendEndNotifications(conn, stamp);
+    await sendEndNotifications(conn, gameRoomId, stamp);
     await notifySupervisors({
       connection: conn,
+      gameRoomId,
       title: 'Diamond Welcome Month switched off',
       message: `Diamond Welcome Month was switched off early by ${actorName(req.user)}. Players now show the tier they earned.`,
       eventKey: `tier-welcome:stopped:${stamp}`,
@@ -380,7 +415,7 @@ router.post('/stop', requireSupervisorAuth, async (req, res) => {
     });
     await writeAuditLog(req.user, 'tier_welcome_month_stopped', 'tier_configuration', null, { plannedEnd: settings.endsOn }, conn);
     await conn.commit();
-    return res.json({ success: true, ...(await supervisorView()) });
+    return res.json({ success: true, ...(await supervisorView(requestRoomId(req))) });
   } catch (error) {
     await conn.rollback();
     console.error('stop Diamond Welcome Month failed:', error);
@@ -392,7 +427,7 @@ router.post('/stop', requireSupervisorAuth, async (req, res) => {
 
 module.exports = {
   router,
-  WELCOME_ACTIVE_SQL,
+  welcomeActiveSql,
   shownTierSql,
   earnedTierSql,
   isWelcomeMonthActive,

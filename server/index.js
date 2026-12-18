@@ -11,6 +11,7 @@ const { signCustomerToken, signSupervisorToken, signBasicUserToken, requireCusto
 const { importTransactions } = require('./transactionService');
 const { writeAuditLog } = require('./auditLog');
 const { easternIso } = require('./easternTime');
+const { requestRoomId, isPlayerInRoom } = require('./gameRooms');
 
 // P3M times are stored as Eastern wall-clock time: send them with the Eastern offset.
 function withEasternTimes(rows, ...fields) {
@@ -81,6 +82,19 @@ app.use(express.text({ type: ['text/csv', 'application/csv'] }));
 function isSupervisorUser(req) {
   const role = String(req.header('x-user-role') || '').trim().toLowerCase();
   return role === 'supervisor' || role === 'payfe supervisor user' || req.user?.role === 'supervisor';
+}
+
+// Staff routes that name a player in the URL: the player must belong to the staff member's
+// game room. Another room's player gets the same answer as a phone that does not exist.
+async function requirePlayerInRoom(req, res, next) {
+  if (!['supervisor', 'basic'].includes(req.user?.role)) return next();
+  try {
+    if (await isPlayerInRoom(normalizePhone(req.params.phone), requestRoomId(req))) return next();
+    return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Customer profile not found.' });
+  } catch (error) {
+    console.error('game room check failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load customer profile.' });
+  }
 }
 
 function requireSupervisor(req, res, next) {
@@ -177,7 +191,7 @@ async function loginSupervisor(identifier, password) {
   }
 
   const [rows] = await db.query(
-    `SELECT id, full_name AS name, username, email, password_hash, role
+    `SELECT id, full_name AS name, username, email, password_hash, role, game_room_id
      FROM supervisors
      WHERE is_active = 1 AND (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?))
      LIMIT 1`,
@@ -202,6 +216,7 @@ async function loginSupervisor(identifier, password) {
       email: rows[0].email,
       username: rows[0].username,
       role: rows[0].role || 'supervisor',
+      gameRoomId: rows[0].game_room_id,
     },
   };
 }
@@ -214,7 +229,7 @@ async function loginBasicUser(identifier, password) {
   }
 
   const [rows] = await db.query(
-    `SELECT id, full_name AS name, username, email, password_hash, role
+    `SELECT id, full_name AS name, username, email, password_hash, role, game_room_id
      FROM basic_users
      WHERE is_active = 1 AND (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?))
      LIMIT 1`,
@@ -239,6 +254,7 @@ async function loginBasicUser(identifier, password) {
       email: rows[0].email,
       username: rows[0].username,
       role: rows[0].role || 'basic',
+      gameRoomId: rows[0].game_room_id,
     },
   };
 }
@@ -371,7 +387,7 @@ app.post('/api/auth/login', async (req, res) => {
     if (customerResult.success) {
       await recordCustomerLogin(customerResult.phone);
       const application = await getApplication(customerResult.phone);
-      const token = signCustomerToken(customerResult.phone);
+      const token = signCustomerToken(customerResult.phone, application?.gameRoomId);
 
       return res.status(200).json({
         success: true,
@@ -606,7 +622,7 @@ app.put('/api/supervisor/profile', requireSupervisorAuth, async (req, res) => {
     await db.query("UPDATE feed_posts SET author_name = ? WHERE author_role = 'supervisor' AND author_id = ?", [feedName, String(req.user.id)]);
     await db.query("UPDATE feed_comments SET author_name = ? WHERE author_role = 'supervisor' AND author_id = ?", [feedName, String(req.user.id)]);
     const profile = await getSupervisorProfile(req.user.id);
-    return res.status(200).json({ success: true, profile, token: signSupervisorToken(profile) });
+    return res.status(200).json({ success: true, profile, token: signSupervisorToken({ ...profile, gameRoomId: requestRoomId(req) }) });
   } catch (error) {
     console.error('update supervisor profile failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to update supervisor profile.' });
@@ -618,7 +634,8 @@ app.get('/api/supervisor/missions', requireStaffViewAuth, async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT id, title, description, mission_type, target, reward_points, status, icon, tone
-       FROM daily_missions WHERE deleted_at IS NULL ORDER BY created_at ASC, id ASC`,
+       FROM daily_missions WHERE game_room_id = ? AND deleted_at IS NULL ORDER BY created_at ASC, id ASC`,
+      [requestRoomId(req)],
     );
     return res.status(200).json({ success: true, missions: rows.map(formatDailyMission) });
   } catch (error) {
@@ -638,9 +655,9 @@ app.post('/api/supervisor/missions', requireSupervisorAuth, async (req, res) => 
     const mission = await changeMission(req.user, async (conn) => {
       const [result] = await conn.query(
         `INSERT INTO daily_missions
-           (title, description, mission_type, target, reward_points, status, created_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        [title, description, missionType, target, rewardPoints, status, req.user.id],
+           (title, description, mission_type, target, reward_points, status, created_by, game_room_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        [title, description, missionType, target, rewardPoints, status, req.user.id, requestRoomId(req)],
       );
       const [rows] = await conn.query(
         `SELECT id, title, description, mission_type, target, reward_points, status, icon, tone
@@ -671,8 +688,8 @@ app.put('/api/supervisor/missions/:id', requireSupervisorAuth, async (req, res) 
     const { title, description, missionType, target, rewardPoints, status } = validation.value;
     const mission = await changeMission(req.user, async (conn) => {
       const [existing] = await conn.query(
-        'SELECT id, title, description, mission_type, target, reward_points, status, icon, tone FROM daily_missions WHERE id = ? AND deleted_at IS NULL FOR UPDATE',
-        [id],
+        'SELECT id, title, description, mission_type, target, reward_points, status, icon, tone FROM daily_missions WHERE id = ? AND game_room_id = ? AND deleted_at IS NULL FOR UPDATE',
+        [id, requestRoomId(req)],
       );
       if (!existing[0]) return null;
       const previous = existing[0];
@@ -722,7 +739,7 @@ app.patch('/api/supervisor/missions/:id/status', requireSupervisorAuth, async (r
   try {
     const mission = await changeMission(req.user, async (conn) => {
       const [existing] = await conn.query(
-        'SELECT id, status FROM daily_missions WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [id],
+        'SELECT id, status FROM daily_missions WHERE id = ? AND game_room_id = ? AND deleted_at IS NULL FOR UPDATE', [id, requestRoomId(req)],
       );
       if (!existing[0]) return null;
       await conn.query('UPDATE daily_missions SET status = ? WHERE id = ?', [status, id]);
@@ -757,8 +774,8 @@ app.delete('/api/supervisor/missions/:id', requireSupervisorAuth, async (req, re
     await conn.beginTransaction();
     const [existing] = await conn.query(
       `SELECT id, title, description, mission_type, target, reward_points, status, icon, tone
-       FROM daily_missions WHERE id = ? AND deleted_at IS NULL FOR UPDATE`,
-      [id],
+       FROM daily_missions WHERE id = ? AND game_room_id = ? AND deleted_at IS NULL FOR UPDATE`,
+      [id, requestRoomId(req)],
     );
     if (!existing[0]) {
       await conn.rollback();
@@ -842,7 +859,7 @@ app.put('/api/basic/profile', requireBasicUserAuth, async (req, res) => {
       'SELECT id, full_name AS name, username, email, role FROM basic_users WHERE id = ? AND is_active = 1 LIMIT 1',
       [req.user.id],
     );
-    return res.status(200).json({ success: true, profile: rows[0], token: signBasicUserToken(rows[0]) });
+    return res.status(200).json({ success: true, profile: rows[0], token: signBasicUserToken({ ...rows[0], gameRoomId: requestRoomId(req) }) });
   } catch (error) {
     console.error('update basic user profile failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to update basic user profile.' });
@@ -1079,7 +1096,8 @@ app.get('/api/customer/missions', requireCustomerAuth, async (req, res) => {
     const activity = await refreshCustomerMissionAwards(req.customerPhone);
     const [rows] = await db.query(
       `SELECT id, title, description, mission_type, target, reward_points, status, icon, tone
-       FROM daily_missions WHERE status = 'Active' AND deleted_at IS NULL ORDER BY created_at ASC, id ASC`,
+       FROM daily_missions WHERE game_room_id = ? AND status = 'Active' AND deleted_at IS NULL ORDER BY created_at ASC, id ASC`,
+      [requestRoomId(req)],
     );
     const [[completionRows], points] = await Promise.all([
       db.query(
@@ -1185,7 +1203,8 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
       [req.customerPhone]
     );
     const [tierThresholds] = await db.query(
-      'SELECT tier_name AS name, minimum_volume AS minimum FROM tier_thresholds ORDER BY minimum_volume ASC'
+      'SELECT tier_name AS name, minimum_volume AS minimum FROM tier_thresholds WHERE game_room_id = ? ORDER BY minimum_volume ASC',
+      [requestRoomId(req)],
     );
     const points = await getPointsSummary(req.customerPhone);
     const tierWelcome = await customerWelcomeStatus(req.customerPhone);
@@ -1222,7 +1241,7 @@ app.get('/api/review/applications', requireSupervisorAuth, async (req, res) => {
     if (exportFormat && (exportFormat !== 'xlsx' || status !== 'approved')) {
       return res.status(400).json({ success: false, code: 'INVALID_EXPORT_AUDIT', message: 'Only approved-customer Excel exports are supported.' });
     }
-    const applications = await listApplications(status);
+    const applications = await listApplications(status, requestRoomId(req));
     if (exportFormat) {
       await writeAuditLog(req.user, 'customer_data_exported', 'customer_dataset', null, {
         format: exportFormat,
@@ -1244,8 +1263,9 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
 
   try {
     const filters = req.query;
-    const where = [];
-    const params = [];
+    // Only this staff member's game room.
+    const where = ['a.game_room_id = ?'];
+    const params = [requestRoomId(req)];
     const tiers = ['Bronze', 'Silver', 'Gold', 'Diamond'];
     const statuses = ['pending_review', 'approved', 'rejected'];
     const transactionTypes = ['buy', 'send', 'receive', 'sell'];
@@ -1329,7 +1349,7 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
             COALESCE(u.sell_total, 0) AS sellTotal
        FROM applications a
        LEFT JOIN customer_usage u ON u.phone = a.phone
-       ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+       WHERE ${where.join(' AND ')}
        ORDER BY a.name ASC`,
       params
     );
@@ -1352,7 +1372,8 @@ app.get('/api/supervisor/audit-logs', requireSupervisorAuth, async (req, res) =>
   const pageSize = 50;
 
   try {
-    const [[{ total }]] = await db.query('SELECT COUNT(*) AS total FROM audit_logs');
+    const roomId = requestRoomId(req);
+    const [[{ total }]] = await db.query('SELECT COUNT(*) AS total FROM audit_logs WHERE game_room_id = ?', [roomId]);
     const pageCount = Math.max(1, Math.ceil(Number(total) / pageSize));
     const page = Math.min(Math.max(requestedPage, 1), pageCount);
     const offset = (page - 1) * pageSize;
@@ -1361,9 +1382,10 @@ app.get('/api/supervisor/audit-logs', requireSupervisorAuth, async (req, res) =>
               action, target_type AS targetType, target_id AS targetId,
               details, created_at AS createdAt
        FROM audit_logs
+       WHERE game_room_id = ?
        ORDER BY created_at DESC, id DESC
        LIMIT ? OFFSET ?`,
-      [pageSize, offset]
+      [roomId, pageSize, offset]
     );
     return res.status(200).json({ success: true, logs, pagination: { page, pageSize, pageCount, total: Number(total) } });
   } catch (error) {
@@ -1376,7 +1398,8 @@ app.get('/api/supervisor/transactions', requireSupervisorAuth, async (req, res) 
   const requestedPage = Number.parseInt(req.query.page, 10) || 1;
   const pageSize = 50;
   try {
-    const [[{ total }]] = await db.query('SELECT COUNT(*) AS total FROM transactions');
+    const roomId = requestRoomId(req);
+    const [[{ total }]] = await db.query('SELECT COUNT(*) AS total FROM transactions WHERE game_room_id = ?', [roomId]);
     const pageCount = Math.max(1, Math.ceil(Number(total) / pageSize));
     const page = Math.min(Math.max(requestedPage, 1), pageCount);
     const [transactions] = await db.query(
@@ -1386,9 +1409,10 @@ app.get('/api/supervisor/transactions', requireSupervisorAuth, async (req, res) 
               t.transaction_system AS transactionSystem, t.gr_name AS grName,
               t.transaction_datetime AS transactionDate
        FROM transactions t LEFT JOIN applications a ON a.phone = t.phone
+       WHERE t.game_room_id = ?
        ORDER BY t.transaction_datetime DESC, t.transaction_id DESC
        LIMIT ? OFFSET ?`,
-      [pageSize, (page - 1) * pageSize],
+      [roomId, pageSize, (page - 1) * pageSize],
     );
     return res.status(200).json({ success: true, transactions: withEasternTimes(transactions, 'transactionDate'), pagination: { page, pageSize, pageCount, total: Number(total) } });
   } catch (error) {
@@ -1399,7 +1423,10 @@ app.get('/api/supervisor/transactions', requireSupervisorAuth, async (req, res) 
 
 app.get('/api/supervisor/tier-configuration', requireSupervisorAuth, async (req, res) => {
   try {
-    const [tiers] = await db.query('SELECT tier_name AS name, minimum_volume AS minimum FROM tier_thresholds ORDER BY minimum_volume ASC, tier_name ASC');
+    const [tiers] = await db.query(
+      'SELECT tier_name AS name, minimum_volume AS minimum FROM tier_thresholds WHERE game_room_id = ? ORDER BY minimum_volume ASC, tier_name ASC',
+      [requestRoomId(req)],
+    );
     return res.status(200).json({ success: true, tiers });
   } catch (error) {
     console.error('load supervisor tier configuration failed:', error);
@@ -1407,7 +1434,7 @@ app.get('/api/supervisor/tier-configuration', requireSupervisorAuth, async (req,
   }
 });
 
-app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAuth, async (req, res) => {
+app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAuth, requirePlayerInRoom, async (req, res) => {
   const phone = normalizePhone(req.params.phone);
   const requestedPage = Number.parseInt(req.query.page, 10) || 1;
   const pageSize = 25;
@@ -1455,7 +1482,7 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
   }
 });
 
-app.get('/api/internal/customers/:phone/profile', requireAuth(), async (req, res) => {
+app.get('/api/internal/customers/:phone/profile', requireAuth(), requirePlayerInRoom, async (req, res) => {
   if (!['basic', 'supervisor'].includes(req.user.role)) {
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied.' });
   }
@@ -1529,7 +1556,7 @@ app.get('/api/internal/customers/:phone/profile', requireAuth(), async (req, res
 // POST is accepted too because some reverse proxies block PATCH.
 app.all('/api/internal/customers/:phone/status', (req, res, next) => (
   ['PATCH', 'POST'].includes(req.method) ? next() : res.status(405).json({ success: false, code: 'METHOD_NOT_ALLOWED', message: 'Method not allowed.' })
-), requireAuth(), async (req, res) => {
+), requireAuth(), requirePlayerInRoom, async (req, res) => {
   if (!['basic', 'supervisor'].includes(req.user.role)) {
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied.' });
   }
@@ -1573,7 +1600,7 @@ app.get('/api/tier-thresholds', requireAuth(), async (req, res) => {
   try {
     const conn = await db.getConnection();
     try {
-      return res.status(200).json({ success: true, thresholds: await getTierThresholds(conn) });
+      return res.status(200).json({ success: true, thresholds: await getTierThresholds(conn, requestRoomId(req)) });
     } finally {
       conn.release();
     }
@@ -1597,11 +1624,18 @@ app.put('/api/tier-thresholds', requireAuth(), async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
+    const roomId = requestRoomId(req);
     for (const tier of thresholds) {
-      await conn.query('UPDATE tier_thresholds SET minimum_volume = ? WHERE tier_name = ?', [tier.minimum, tier.name]);
+      await conn.query('UPDATE tier_thresholds SET minimum_volume = ? WHERE game_room_id = ? AND tier_name = ?', [tier.minimum, roomId, tier.name]);
     }
-    const [usageRows] = await conn.query('SELECT phone, lifetime_transaction_volume, reward_tier FROM customer_usage');
-    const welcomeMonth = await isWelcomeMonthActive(conn);
+    // Only this room's players move: other rooms keep their own thresholds.
+    const [usageRows] = await conn.query(
+      `SELECT u.phone, u.lifetime_transaction_volume, u.reward_tier
+       FROM customer_usage u JOIN applications a ON a.phone = u.phone
+       WHERE a.game_room_id = ?`,
+      [roomId],
+    );
+    const welcomeMonth = await isWelcomeMonthActive(conn, roomId);
     for (const usage of usageRows) {
       const nextTier = tierForVolume(usage.lifetime_transaction_volume, thresholds);
       await conn.query('UPDATE customer_usage SET reward_tier = ? WHERE phone = ?', [nextTier, usage.phone]);
@@ -1642,8 +1676,9 @@ app.get('/api/review/customers/manual-tiers', requireSupervisorAuth, async (req,
               u.tier_override_by AS changedBy
        FROM customer_usage u
        JOIN applications a ON a.phone = u.phone
-       WHERE u.tier_override IS NOT NULL
-       ORDER BY u.updated_at DESC, a.name ASC`
+       WHERE a.game_room_id = ? AND u.tier_override IS NOT NULL
+       ORDER BY u.updated_at DESC, a.name ASC`,
+      [requestRoomId(req)],
     );
     return res.status(200).json({ success: true, customers: withEasternTimes(customers, 'lastActivityAt') });
   } catch (error) {
@@ -1652,7 +1687,7 @@ app.get('/api/review/customers/manual-tiers', requireSupervisorAuth, async (req,
   }
 });
 
-app.post('/api/review/customers/:phone/tier', requireSupervisorAuth, async (req, res) => {
+app.post('/api/review/customers/:phone/tier', requireSupervisorAuth, requirePlayerInRoom, async (req, res) => {
   const tier = String(req.body?.tier || '');
   if (!Object.prototype.hasOwnProperty.call(TIER_RANK, tier)) {
     return res.status(400).json({ success: false, code: 'INVALID_TIER', message: 'Select a valid customer tier.' });
@@ -1663,7 +1698,7 @@ app.post('/api/review/customers/:phone/tier', requireSupervisorAuth, async (req,
     try {
       const [usageRows] = await conn.query('SELECT lifetime_transaction_volume, reward_tier, tier_override FROM customer_usage WHERE phone = ?', [normalizePhone(req.params.phone)]);
       if (!usageRows[0]) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Customer usage not found.' });
-      const thresholds = await getTierThresholds(conn);
+      const thresholds = await getTierThresholds(conn, requestRoomId(req));
       const automaticTier = tierForVolume(usageRows[0].lifetime_transaction_volume, thresholds);
       if (TIER_RANK[tier] >= TIER_RANK[automaticTier]) {
         return res.status(400).json({ success: false, code: 'NOT_A_DOWNGRADE', message: `Customer automatically qualifies for ${automaticTier} and can only be manually downgraded.` });
@@ -1694,7 +1729,7 @@ app.post('/api/review/customers/:phone/tier', requireSupervisorAuth, async (req,
   }
 });
 
-app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, async (req, res) => {
+app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requirePlayerInRoom, async (req, res) => {
   const phone = normalizePhone(req.params.phone);
   const conn = await db.getConnection();
   try {
@@ -1708,7 +1743,7 @@ app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, asyn
       return res.status(404).json({ success: false, code: 'NO_TIER_OVERRIDE', message: 'No manual tier override exists for this customer.' });
     }
 
-    const thresholds = await getTierThresholds(conn);
+    const thresholds = await getTierThresholds(conn, requestRoomId(req));
     const tier = tierForVolume(usageRows[0].lifetime_transaction_volume, thresholds);
     await conn.query(
       'UPDATE customer_usage SET reward_tier = ?, tier_override = NULL, tier_override_by = NULL WHERE phone = ?',
@@ -1736,7 +1771,7 @@ app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, asyn
   }
 });
 
-app.get('/api/review/applications/:phone', requireSupervisorAuth, async (req, res) => {
+app.get('/api/review/applications/:phone', requireSupervisorAuth, requirePlayerInRoom, async (req, res) => {
   try {
     const application = await getApplication(req.params.phone);
 
@@ -1753,7 +1788,7 @@ app.get('/api/review/applications/:phone', requireSupervisorAuth, async (req, re
   }
 });
 
-app.patch('/api/review/applications/:phone', requireAuth(), async (req, res) => {
+app.patch('/api/review/applications/:phone', requireAuth(), requirePlayerInRoom, async (req, res) => {
   if (!['basic', 'supervisor'].includes(req.user.role)) {
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied.' });
   }
@@ -1793,7 +1828,7 @@ app.patch('/api/review/applications/:phone', requireAuth(), async (req, res) => 
   }
 });
 
-app.post('/api/review/applications/:phone/decision', requireSupervisorAuth, async (req, res) => {
+app.post('/api/review/applications/:phone/decision', requireSupervisorAuth, requirePlayerInRoom, async (req, res) => {
   try {
     const decision = String(req.body?.decision || '').toLowerCase();
     const reviewer = req.body?.reviewer || 'PayFe Supervisor';
@@ -1838,7 +1873,7 @@ app.post('/api/review/applications/:phone/decision', requireSupervisorAuth, asyn
 app.post('/api/uploads/transactions', requireSupervisorAuth, async (req, res) => {
   try {
     const csv = typeof req.body === 'string' ? req.body : req.body?.csv;
-    const result = await importTransactions(csv, req.user);
+    const result = await importTransactions(csv, req.user, requestRoomId(req));
 
     if (!result.success) {
       return res.status(400).json(result);

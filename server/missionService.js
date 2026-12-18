@@ -1,4 +1,5 @@
 const db = require('./db');
+const { playerRoomSql } = require('./gameRooms');
 const { createNotification } = require('./notificationService');
 const { addDays, missionDayString, missionDayBounds, missionDayOfWallTime } = require('./easternTime');
 
@@ -80,9 +81,11 @@ const isTransactionMission = (mission) => mission.mission_type !== 'Login Streak
 // only: 'transactions' (the 5 AM upload), 'login' (logging in or opening the app) or null (both).
 // Transaction missions are credited only by the upload, which brings in the P3M data.
 async function awardCompletedMissions(conn, phone, activity, { notify = false, only = null } = {}) {
+  // Only the missions of the player's own game room.
   const [missions] = await conn.query(
     `SELECT id, title, mission_type, target, reward_points
-     FROM daily_missions WHERE status = 'Active' AND deleted_at IS NULL`,
+     FROM daily_missions WHERE game_room_id = ${playerRoomSql('?')} AND status = 'Active' AND deleted_at IS NULL`,
+    [phone],
   );
   const missionsToCheck = missions.filter(
     (mission) => !only || (only === 'transactions') === isTransactionMission(mission),

@@ -29,7 +29,12 @@ test('supervisor can update tier thresholds and the change is audited', async ()
         updates.push(params);
         return [{}];
       }
-      if (sql.includes('SELECT phone, lifetime_transaction_volume, reward_tier FROM customer_usage')) return [[]];
+      if (sql.includes('SELECT u.phone, u.lifetime_transaction_volume, u.reward_tier')) {
+        // Only the supervisor's own game room's players are re-tiered.
+        assert.match(sql, /WHERE a\.game_room_id = \?/);
+        assert.deepEqual(params, [1]);
+        return [[]];
+      }
       if (sql.includes('INSERT INTO audit_logs')) {
         auditInserts.push(params);
         return [{ affectedRows: 1 }];

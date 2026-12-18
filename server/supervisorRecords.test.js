@@ -47,7 +47,10 @@ test('supervisor records endpoints enforce access and return paginated transacti
       type: 'buy', amount: '25.00', amountSats: '2500000', status: 'completed',
       transactionSystem: 'P3M', grName: 'Golden Dragon', transactionDate: '2026-11-23T12:00:00-05:00',
     });
-    assert.deepEqual(queries[1].params, [50, 100]);
+    // Only the supervisor's own game room (Freeplay Kingz, room 1).
+    assert.deepEqual(queries[0].params, [1]);
+    assert.deepEqual(queries[1].params, [1, 50, 100]);
+    assert.match(queries[1].sql, /WHERE t\.game_room_id = \?/);
     assert.match(queries[1].sql, /ORDER BY t\.transaction_datetime DESC, t\.transaction_id DESC/);
     const tierResponse = await fetch(`${base}/tier-configuration`, { headers: auth(token) });
     assert.equal(tierResponse.status, 200);
@@ -57,7 +60,9 @@ test('supervisor records endpoints enforce access and return paginated transacti
       { name: 'Gold', minimum: '9999.99' },
       { name: 'Diamond', minimum: '22000.00' },
     ]);
-    assert.doesNotMatch(queries[2].sql, /\b(?:WHERE|LIMIT)\b/i);
+    assert.match(queries[2].sql, /WHERE game_room_id = \?/);
+    assert.deepEqual(queries[2].params, [1]);
+    assert.doesNotMatch(queries[2].sql, /\bLIMIT\b/i);
   } finally {
     db.query = originalQuery;
     await new Promise((resolve) => server.close(resolve));

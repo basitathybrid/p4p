@@ -24,9 +24,12 @@ test('verified sign-ups and supervisor notifications commit together, and failur
       if (sql.includes('@p_result_code AS result_code')) return [[{ result_code: resultCode, attempts: 0 }]];
       if (sql.includes('UPDATE notifications')) { calls.push('supersede'); return [{}]; }
       if (sql.includes('SELECT * FROM applications')) return [[{ phone: '19195550147', status: 'pending_review' }]];
+      if (sql.includes('AS game_room_id')) return [[{ game_room_id: 1 }]];
       if (sql.includes('INSERT INTO notifications')) {
         calls.push('notify');
-        assert.match(sql, /FROM supervisors WHERE is_active = 1/);
+        // Only the supervisors of this game room (Freeplay Kingz, room 1).
+        assert.match(sql, /FROM supervisors WHERE is_active = 1 AND game_room_id = \?/);
+        assert.equal(params[5], 1);
         assert.match(sql, /SELECT 'supervisor', CAST\(id AS CHAR\)/);
         assert.equal(params[0], 'New player sign-up');
         assert.equal(params[1], 'New player sign-up is pending approval.');
@@ -145,7 +148,9 @@ test('mission changes notify active supervisors transactionally and reject other
       if (sql.includes('FROM daily_missions')) return [[mission]];
       if (sql.includes('INSERT INTO notifications')) {
         calls.push('notify');
-        assert.match(sql, /FROM supervisors WHERE is_active = 1/);
+        // Only the supervisors of this game room (Freeplay Kingz, room 1).
+        assert.match(sql, /FROM supervisors WHERE is_active = 1 AND game_room_id = \?/);
+        assert.equal(params[5], 1);
         assert.match(sql, /SELECT 'supervisor', CAST\(id AS CHAR\)/);
         assert.equal(params[0], 'Daily Mission settings updated');
         assert.match(params[1], /Daily Mission: Daily play.*Maria/);

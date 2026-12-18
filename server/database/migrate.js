@@ -704,6 +704,89 @@ const MIGRATIONS = [
       `);
     },
   },
+  {
+    // Game rooms: each client (game room) has its own staff, players and settings.
+    // Freeplay Kingz (game room ID 6326749) is room 1, and everything that existed before
+    // this change belongs to it: every new column starts at 1, so no existing row changes
+    // owner and nothing looks different until a second room is added.
+    id: '030_game_rooms',
+    async up(conn) {
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS game_rooms (
+          id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          room_code VARCHAR(32) NOT NULL,
+          name VARCHAR(120) NOT NULL,
+          is_active TINYINT(1) NOT NULL DEFAULT 1,
+          created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          UNIQUE KEY uq_game_rooms_code (room_code)
+        )
+      `);
+      await conn.query(
+        "INSERT IGNORE INTO game_rooms (id, room_code, name) VALUES (1, '6326749', 'Freeplay Kingz')",
+      );
+
+      const hasColumn = async (table, column) => {
+        const [rows] = await conn.query(
+          `SELECT COUNT(*) AS count FROM information_schema.columns
+           WHERE table_schema = DATABASE() AND table_name = ? AND column_name = ?`,
+          [table, column],
+        );
+        return Number(rows[0].count) > 0;
+      };
+      const hasIndex = async (table, index) => {
+        const [rows] = await conn.query(
+          `SELECT COUNT(*) AS count FROM information_schema.statistics
+           WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?`,
+          [table, index],
+        );
+        return Number(rows[0].count) > 0;
+      };
+      const addRoomColumn = async (table) => {
+        if (!(await hasColumn(table, 'game_room_id'))) {
+          await conn.query(`ALTER TABLE ${table}
+            ADD COLUMN game_room_id INT UNSIGNED NOT NULL DEFAULT 1,
+            ADD INDEX idx_${table}_game_room (game_room_id),
+            ADD CONSTRAINT fk_${table}_game_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)`);
+        }
+      };
+
+      // Rows that belong to one room. Player data that is keyed only by phone (usage, points,
+      // logins, birthdays, bans) follows the player's room through applications.
+      for (const table of [
+        'applications', 'transactions', 'audit_logs', 'supervisors', 'basic_users',
+        'daily_missions', 'home_banners', 'game_credit_options', 'game_credit_requests',
+        'birthday_verifications', 'birthday_freeplay_grants', 'support_messages',
+        'lounge_messages', 'feed_posts', 'feed_comments',
+      ]) {
+        await addRoomColumn(table);
+      }
+
+      // Settings each room sets for itself.
+      await addRoomColumn('tier_thresholds');
+      await conn.query('ALTER TABLE tier_thresholds DROP PRIMARY KEY, ADD PRIMARY KEY (game_room_id, tier_name)');
+      await addRoomColumn('site_settings');
+      const [siteKey] = await conn.query(
+        `SELECT COUNT(*) AS count FROM information_schema.key_column_usage
+         WHERE table_schema = DATABASE() AND table_name = 'site_settings' AND constraint_name = 'PRIMARY'`,
+      );
+      if (Number(siteKey[0].count) === 1) {
+        await conn.query('ALTER TABLE site_settings DROP PRIMARY KEY, ADD PRIMARY KEY (game_room_id, setting_key)');
+      }
+      for (const table of ['game_credit_settings', 'tier_welcome_month']) {
+        await addRoomColumn(table);
+        // One row per room: the old fixed id 1 becomes an ordinary counter.
+        await conn.query(`ALTER TABLE ${table} MODIFY id INT UNSIGNED NOT NULL AUTO_INCREMENT`);
+        if (!(await hasIndex(table, `uq_${table}_room`))) {
+          await conn.query(`ALTER TABLE ${table} ADD UNIQUE KEY uq_${table}_room (game_room_id)`);
+        }
+      }
+      if (await hasIndex('game_credit_options', 'uniq_game_credit_amount')) {
+        await conn.query(`ALTER TABLE game_credit_options
+          DROP INDEX uniq_game_credit_amount,
+          ADD UNIQUE KEY uniq_game_credit_room_amount (game_room_id, amount_dollars)`);
+      }
+    },
+  },
 ];
 
 async function migrateDatabase() {

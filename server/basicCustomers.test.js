@@ -45,7 +45,10 @@ test('basic customer endpoint applies dashboard filters with bound values', asyn
     assert.match(capturedQuery.sql, /EXISTS \(SELECT 1 FROM transactions t WHERE t\.phone = a\.phone AND t\.transaction_type = \?\)/);
     assert.match(capturedQuery.sql, /DATE\(u\.last_activity_at\) >= \?/);
     assert.match(capturedQuery.sql, /DATE\(a\.submitted_at\) <= \?/);
+    // The first value is the staff member's game room (Freeplay Kingz, room 1).
+    assert.match(capturedQuery.sql, /WHERE a\.game_room_id = \?/);
     assert.deepEqual(capturedQuery.params, [
+      1,
       '%Ava 555-0147%', '%5550147%', 'Gold', 'approved', 'send',
       100, 250, 2, 10, '2026-09-01', '2026-09-28', '2026-01-01', '2026-06-30',
     ]);
@@ -59,7 +62,7 @@ test('basic customer endpoint applies dashboard filters with bound values', asyn
       headers: { Authorization: `Bearer ${signSupervisorToken({ id: 7 })}` },
     });
     assert.equal(supervisorResponse.status, 200);
-    assert.deepEqual(capturedQuery.params, ['Gold']);
+    assert.deepEqual(capturedQuery.params, [1, 'Gold']);
     assert.match(capturedQuery.sql, /a\.profile_id AS profileId/);
     assert.match(capturedQuery.sql, /a\.facebook, a\.instagram, a\.telegram/);
     assert.match(capturedQuery.sql, /a\.reviewed_at AS reviewedAt/);

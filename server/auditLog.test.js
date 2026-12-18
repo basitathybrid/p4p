@@ -70,9 +70,11 @@ test('audit records are supervisor-only, ordered and paginated with all record d
       action: 'customer_profile_updated', targetType: 'customer', targetId: '19195550147',
       details: { changes: { name: { old: 'Old', new: 'New' } } }, createdAt: '2026-11-23T12:00:00Z',
     });
-    assert.deepEqual(queries[1].params, [50, 100]);
+    // Only the supervisor's own game room (Freeplay Kingz, room 1).
+    assert.deepEqual(queries[0].params, [1]);
+    assert.deepEqual(queries[1].params, [1, 50, 100]);
     assert.match(queries[1].sql, /ORDER BY created_at DESC, id DESC/);
-    assert.doesNotMatch(queries[1].sql, /WHERE/i);
+    assert.match(queries[1].sql, /WHERE game_room_id = \?/);
   } finally {
     db.query = originalQuery;
     await new Promise((resolve) => server.close(resolve));
@@ -83,13 +85,13 @@ test('supervisor audit API lists events and records exports with actor identity'
   const originalQuery = db.query;
   const insertedEvents = [];
   db.query = async (sql, params = []) => {
-    if (sql.includes('FROM applications WHERE status = ?')) {
+    if (sql.includes('FROM applications WHERE game_room_id = ? AND status = ?')) {
       return [[{
         profile_id: 'profile-1',
         phone: '19195550147',
         name: 'Customer One',
         email: 'customer@example.com',
-        status: params[0],
+        status: params[1],
       }]];
     }
     if (sql.includes('COUNT(*) AS total FROM audit_logs')) return [[{ total: 1 }]];

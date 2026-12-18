@@ -44,7 +44,9 @@ test('unread counts and read receipts are scoped to each recipient and shared by
     if (sql.includes('UPDATE support_messages SET read_at')) {
       assert.match(sql, /id <= \?/);
       assert.match(sql, /INTERVAL 30 DAY/);
-      const [key, throughId, ...roles] = params;
+      // The conversation key, then its game room (Freeplay Kingz, room 1).
+      const [key, gameRoomId, throughId, ...roles] = params;
+      assert.equal(gameRoomId, 1);
       const selected = rows.filter((row) => !row.read && !row.expired && row.id <= throughId
         && (row.phone === key || row.sessionId === key) && roles.includes(row.role));
       selected.forEach((row) => { row.read = true; });

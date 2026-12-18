@@ -4,6 +4,7 @@ const { shownTierSql } = require('./tierWelcome');
 const { requireAuth, requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
+const { requestRoomId } = require('./gameRooms');
 
 // The games a player can ask for credit in: the Popular Games.
 const GAMES = ['Golden Dragon', 'Magic City', 'Ultrathunder', 'Dragon Fury', 'Play4Poker'];
@@ -57,12 +58,15 @@ async function getPointsSummary(phone, executor = db) {
   return { earned, held, used, available: Math.max(0, earned - held - used) };
 }
 
-async function loadConfig(executor = db) {
+// One game room's rate and credit amounts.
+async function loadConfig(executor, gameRoomId) {
   const [[settings]] = await executor.query(
-    'SELECT points_per_dollar, updated_at, updated_by FROM game_credit_settings WHERE id = 1',
+    'SELECT points_per_dollar, updated_at, updated_by FROM game_credit_settings WHERE game_room_id = ?',
+    [gameRoomId],
   );
   const [options] = await executor.query(
-    'SELECT amount_dollars, is_active FROM game_credit_options ORDER BY amount_dollars ASC',
+    'SELECT amount_dollars, is_active FROM game_credit_options WHERE game_room_id = ? ORDER BY amount_dollars ASC',
+    [gameRoomId],
   );
   const pointsPerDollar = Number(settings?.points_per_dollar) || 1000;
   return {
@@ -107,7 +111,7 @@ function formatRequest(row, { withPlayer = false } = {}) {
 router.get('/me', requireCustomerAuth, async (req, res) => {
   try {
     const [config, points, [rows]] = await Promise.all([
-      loadConfig(),
+      loadConfig(db, requestRoomId(req)),
       getPointsSummary(req.customerPhone),
       db.query('SELECT * FROM game_credit_requests WHERE customer_phone = ? ORDER BY id DESC LIMIT 100', [req.customerPhone]),
     ]);
@@ -155,7 +159,7 @@ router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }),
       return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Your account must be approved first.' });
     }
 
-    const config = await loadConfig(conn);
+    const config = await loadConfig(conn, requestRoomId(req));
     const option = config.options.find((item) => item.active && item.amount === amount);
     if (!option) {
       await conn.rollback();
@@ -183,14 +187,15 @@ router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }),
 
     const [result] = await conn.query(
       `INSERT INTO game_credit_requests
-         (customer_phone, amount_dollars, points, points_per_dollar, game_name, game_username, note)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [phone, amount, option.points, config.pointsPerDollar, game, gameUsername, note || null],
+         (customer_phone, amount_dollars, points, points_per_dollar, game_name, game_username, note, game_room_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [phone, amount, option.points, config.pointsPerDollar, game, gameUsername, note || null, requestRoomId(req)],
     );
     const id = result.insertId;
     await writeAuditLog(req.user, 'game_credit_requested', 'customer', phone, { request: requestCode(id), amount, points: option.points, game }, conn);
     await notifySupervisors({
       connection: conn,
+      gameRoomId: requestRoomId(req),
       title: 'New game credit request',
       message: `${account.name || 'A player'} asked for $${amount} game credit in ${game}.`,
       eventKey: `game-credit:new:${id}`,
@@ -233,7 +238,10 @@ router.post('/me/requests/:id/cancel', requireCustomerAuth, async (req, res) => 
 
 router.get('/summary', requireSupervisorAuth, async (req, res) => {
   try {
-    const [[row]] = await db.query("SELECT COUNT(*) AS pending FROM game_credit_requests WHERE status = 'pending'");
+    const [[row]] = await db.query(
+      "SELECT COUNT(*) AS pending FROM game_credit_requests WHERE game_room_id = ? AND status = 'pending'",
+      [requestRoomId(req)],
+    );
     return res.json({ success: true, pending: Number(row.pending) });
   } catch (error) {
     console.error('load game credit summary failed:', error);
@@ -255,11 +263,15 @@ router.get('/requests', requireSupervisorAuth, async (req, res) => {
        FROM game_credit_requests r
        JOIN applications a ON a.phone = r.customer_phone
        LEFT JOIN customer_usage u ON u.phone = r.customer_phone
-       WHERE ${where}
+       WHERE r.game_room_id = ? AND ${where}
        ORDER BY ${filter === 'pending' ? 'r.id ASC' : 'r.id DESC'}
        LIMIT 300`,
+      [requestRoomId(req)],
     );
-    const [countRows] = await db.query('SELECT status, COUNT(*) AS total FROM game_credit_requests GROUP BY status');
+    const [countRows] = await db.query(
+      'SELECT status, COUNT(*) AS total FROM game_credit_requests WHERE game_room_id = ? GROUP BY status',
+      [requestRoomId(req)],
+    );
     const counts = Object.fromEntries(REQUEST_STATUSES.map((status) => [status, 0]));
     countRows.forEach((row) => { counts[row.status] = Number(row.total); });
     return res.json({
@@ -284,7 +296,11 @@ async function finishRequest(req, res, { status, reason = null }) {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const [[row]] = await conn.query('SELECT * FROM game_credit_requests WHERE id = ? FOR UPDATE', [id]);
+    // Another room's request answers as not found.
+    const [[row]] = await conn.query(
+      'SELECT * FROM game_credit_requests WHERE id = ? AND game_room_id = ? FOR UPDATE',
+      [id, requestRoomId(req)],
+    );
     if (!row) {
       await conn.rollback();
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Request not found.' });
@@ -357,7 +373,7 @@ router.get('/config', requireAuth(), async (req, res) => {
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied.' });
   }
   try {
-    return res.json({ success: true, config: await loadConfig(), canEdit: req.user.role === 'supervisor' });
+    return res.json({ success: true, config: await loadConfig(db, requestRoomId(req)), canEdit: req.user.role === 'supervisor' });
   } catch (error) {
     console.error('load game credit config failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load game credit settings.' });
@@ -391,17 +407,20 @@ router.put('/config', requireSupervisorAuth, express.json({ limit: '8kb' }), asy
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const before = await loadConfig(conn);
+    const gameRoomId = requestRoomId(req);
+    const before = await loadConfig(conn, gameRoomId);
     await conn.query(
-      'UPDATE game_credit_settings SET points_per_dollar = ?, updated_at = NOW(), updated_by = ? WHERE id = 1',
-      [pointsPerDollar, actorName(req)],
+      `INSERT INTO game_credit_settings (game_room_id, points_per_dollar, updated_at, updated_by)
+       VALUES (?, ?, NOW(), ?)
+       ON DUPLICATE KEY UPDATE points_per_dollar = VALUES(points_per_dollar), updated_at = NOW(), updated_by = VALUES(updated_by)`,
+      [gameRoomId, pointsPerDollar, actorName(req)],
     );
-    await conn.query('DELETE FROM game_credit_options');
+    await conn.query('DELETE FROM game_credit_options WHERE game_room_id = ?', [gameRoomId]);
     await conn.query(
-      'INSERT INTO game_credit_options (amount_dollars, is_active) VALUES ?',
-      [cleaned.map((option) => [option.amount, option.active ? 1 : 0])],
+      'INSERT INTO game_credit_options (amount_dollars, is_active, game_room_id) VALUES ?',
+      [cleaned.map((option) => [option.amount, option.active ? 1 : 0, gameRoomId])],
     );
-    const after = await loadConfig(conn);
+    const after = await loadConfig(conn, gameRoomId);
     await writeAuditLog(req.user, 'game_credit_config_updated', 'settings', 'game_credit', {
       before: { pointsPerDollar: before.pointsPerDollar, options: before.options.map(({ amount, active }) => ({ amount, active })) },
       after: { pointsPerDollar: after.pointsPerDollar, options: after.options.map(({ amount, active }) => ({ amount, active })) },

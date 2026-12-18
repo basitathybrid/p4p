@@ -7,8 +7,12 @@ const DEFAULT_THRESHOLDS = [
 
 const TIER_RANK = Object.fromEntries(DEFAULT_THRESHOLDS.map((tier, index) => [tier.name, index]));
 
-async function getTierThresholds(conn) {
-  const [rows] = await conn.query('SELECT tier_name AS name, minimum_volume AS minimum FROM tier_thresholds ORDER BY minimum_volume ASC');
+// The thresholds one game room has set for its players.
+async function getTierThresholds(conn, gameRoomId) {
+  const [rows] = await conn.query(
+    'SELECT tier_name AS name, minimum_volume AS minimum FROM tier_thresholds WHERE game_room_id = ? ORDER BY minimum_volume ASC',
+    [gameRoomId],
+  );
   return rows.length === DEFAULT_THRESHOLDS.length ? rows : DEFAULT_THRESHOLDS;
 }
 

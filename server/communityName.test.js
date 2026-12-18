@@ -13,7 +13,8 @@ function fakeDatabase({ masterIds = [1], name = '' } = {}) {
   async function query(sql, params = []) {
     if (sql.includes('FROM supervisors')) return [[{ is_master: masterIds.includes(Number(params[0])) ? 1 : 0 }]];
     if (sql.includes('FROM site_settings')) return [[...(state.name ? [{ setting_value: state.name }] : [])]];
-    if (sql.includes('INSERT INTO site_settings')) { state.name = params[1]; return [{ affectedRows: 1 }]; }
+    // params: game room, setting key, value, updated by.
+    if (sql.includes('INSERT INTO site_settings')) { state.name = params[2]; return [{ affectedRows: 1 }]; }
     if (sql.includes('FROM home_banners')) return [[]];
     if (sql.includes('INSERT INTO audit_logs')) { state.audits.push(params); return [{ affectedRows: 1 }]; }
     throw new Error(`Unexpected query: ${sql}`);

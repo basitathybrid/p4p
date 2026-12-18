@@ -117,7 +117,13 @@ function mapRow(headers, values, rowNumber) {
   };
 }
 
-async function importTransactions(csv, actor = null) {
+// Imports one game room's transactions: only that room's approved players are matched, so a
+// row for another room's player is reported as unmatched and never stored.
+async function importTransactions(csv, actor, gameRoomId) {
+  if (!Number.isSafeInteger(Number(gameRoomId)) || Number(gameRoomId) < 1) {
+    throw new Error('importTransactions needs the game room the file belongs to.');
+  }
+
   if (typeof csv !== 'string' || !csv.trim()) {
     return { success: false, code: 'EMPTY_FILE', message: 'A CSV file is required.' };
   }
@@ -149,8 +155,11 @@ async function importTransactions(csv, actor = null) {
 
   try {
     await conn.beginTransaction();
-    const thresholds = await getTierThresholds(conn);
-    const [approvedRows] = await conn.query("SELECT phone FROM applications WHERE status = 'approved'");
+    const thresholds = await getTierThresholds(conn, gameRoomId);
+    const [approvedRows] = await conn.query(
+      "SELECT phone FROM applications WHERE status = 'approved' AND game_room_id = ?",
+      [gameRoomId],
+    );
     const approvedPhones = new Set(approvedRows.map((row) => row.phone));
 
     for (const row of parsedRows) {
@@ -174,8 +183,8 @@ async function importTransactions(csv, actor = null) {
       await conn.query(
         `INSERT INTO transactions
           (transaction_id, phone, transaction_type, transaction_datetime, transaction_amount, transaction_amount_sats,
-           transaction_status, transaction_system, gr_name)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           transaction_status, transaction_system, gr_name, game_room_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [
           row.transactionId,
           normalizedPhone,
@@ -186,6 +195,7 @@ async function importTransactions(csv, actor = null) {
           row.status,
           row.transactionSystem,
           row.grName,
+          gameRoomId,
         ]
       );
       report.imported.push({ row: row.rowNumber, transactionId: row.transactionId, phone: normalizedPhone, transactionDate: row.transactionDate });
@@ -224,7 +234,7 @@ async function importTransactions(csv, actor = null) {
         );
         // During the Diamond Welcome Month everyone is shown as Diamond, so a change to the
         // earned tier is not news yet: the end-of-month notification tells each player.
-        if (!(await isWelcomeMonthActive(conn))) {
+        if (!(await isWelcomeMonthActive(conn, gameRoomId))) {
           await createTierChangeNotification({
             connection: conn,
             phone,

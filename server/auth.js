@@ -1,4 +1,5 @@
 const jwt = require('jsonwebtoken');
+const { roomIdFromPayload } = require('./gameRooms');
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const TOKEN_TTL = '7d';
@@ -7,8 +8,8 @@ function signToken(payload, role) {
   return jwt.sign({ ...payload, role }, JWT_SECRET, { expiresIn: TOKEN_TTL });
 }
 
-function signCustomerToken(phone) {
-  return signToken({ phone }, 'customer');
+function signCustomerToken(phone, gameRoomId) {
+  return signToken({ phone, gameRoomId: roomIdFromPayload({ gameRoomId }) }, 'customer');
 }
 
 function signAnonymousSupportToken(sessionId) {
@@ -21,6 +22,7 @@ function signSupervisorToken(user) {
     name: user.name,
     email: user.email,
     username: user.username,
+    gameRoomId: roomIdFromPayload(user),
   }, 'supervisor');
 }
 
@@ -30,6 +32,7 @@ function signBasicUserToken(user) {
     name: user.name,
     email: user.email,
     username: user.username,
+    gameRoomId: roomIdFromPayload(user),
   }, 'basic');
 }
 
@@ -50,6 +53,7 @@ function requireAuth(requiredRole) {
       }
 
       req.user = payload;
+      req.gameRoomId = roomIdFromPayload(payload);
       req.customerPhone = payload.phone;
       req.supervisorUser = payload.role === 'supervisor' ? payload : null;
       return next();

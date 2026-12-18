@@ -22,7 +22,7 @@ test('upload recalculates reward tier from the updated lifetime volume', async (
           { name: 'Diamond', minimum: 15000 },
         ]];
       }
-      if (sql.includes("FROM applications WHERE status = 'approved'")) return [[{ phone: '19195550147' }]];
+      if (sql.includes("FROM applications WHERE status = 'approved' AND game_room_id = ?")) return [[{ phone: '19195550147' }]];
       if (sql.includes('SELECT transaction_id FROM transactions')) return [[]];
       if (sql.includes('INSERT INTO transactions')) {
         insertedTransactions.push({ sql, params });
@@ -50,7 +50,7 @@ test('upload recalculates reward tier from the updated lifetime volume', async (
       '9195550147,send-completed,send,2026-09-27,5600,560000,Completed,P3M,Golden Dragon',
     ].join('\n');
 
-    const result = await importTransactions(csv);
+    const result = await importTransactions(csv, null, 1);
 
     assert.equal(result.success, true);
     assert.equal(tierUpdates.length, 1);
@@ -65,6 +65,7 @@ test('upload recalculates reward tier from the updated lifetime volume', async (
       'Completed',
       'P3M',
       'Golden Dragon',
+      1, // stored under the uploader's game room
     ]);
     assert.match(insertedTransactions[0].sql, /transaction_amount_sats/);
     assert.match(insertedTransactions[0].sql, /transaction_system, gr_name/);
@@ -91,7 +92,7 @@ test('lifetime volume includes only completed send transactions with a GR name',
           { name: 'Diamond', minimum: 15000 },
         ]];
       }
-      if (sql.includes("FROM applications WHERE status = 'approved'")) return [[{ phone: '19195550147' }]];
+      if (sql.includes("FROM applications WHERE status = 'approved' AND game_room_id = ?")) return [[{ phone: '19195550147' }]];
       if (sql.includes('SELECT transaction_id FROM transactions')) return [[]];
       if (sql.includes('INSERT INTO transactions')) return [{}];
       if (sql.includes('INSERT INTO customer_usage')) {
@@ -123,7 +124,7 @@ test('lifetime volume includes only completed send transactions with a GR name',
       '9195550147,buy-completed,buy,2026-09-27,30,3000,Completed,P3M,Golden Dragon',
     ].join('\n');
 
-    const result = await importTransactions(csv, { id: 9, name: 'Supervisor', role: 'supervisor' });
+    const result = await importTransactions(csv, { id: 9, name: 'Supervisor', role: 'supervisor' }, 1);
 
     assert.equal(result.success, true);
     assert.equal(aggregateQueries.length, 1);
@@ -139,7 +140,7 @@ test('lifetime volume includes only completed send transactions with a GR name',
 });
 
 test('transaction upload reports the requested header names when required columns are missing', async () => {
-  const result = await importTransactions('Phone Number,Transaction ID (Unique ID)\n9195550147,tx-1');
+  const result = await importTransactions('Phone Number,Transaction ID (Unique ID)\n9195550147,tx-1', null, 1);
 
   assert.equal(result.success, false);
   assert.equal(result.code, 'INVALID_HEADERS');

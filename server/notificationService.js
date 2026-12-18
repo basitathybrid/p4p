@@ -1,6 +1,7 @@
 const db = require('./db');
 const crypto = require('crypto');
 const { easternDateString } = require('./easternTime');
+const { roomIdFromPayload, playerRoomSql } = require('./gameRooms');
 
 const SUPPORTED_ROLES = new Set(['customer', 'supervisor', 'basic']);
 
@@ -43,13 +44,18 @@ function mapNotification(row) {
   };
 }
 
-async function notifySupervisors({ connection = db, title, message, eventKey, actionUrl, metadata }) {
+// Tells the active supervisors of one game room. gameRoomId is required so news about one
+// room's players never reaches another room's supervisors.
+async function notifySupervisors({ connection = db, gameRoomId, title, message, eventKey, actionUrl, metadata }) {
+  if (!Number.isSafeInteger(Number(gameRoomId)) || Number(gameRoomId) < 1) {
+    throw new Error('notifySupervisors needs the game room to notify.');
+  }
   await connection.query(
     `INSERT INTO notifications
        (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata)
      SELECT 'supervisor', CAST(id AS CHAR), ?, ?, 'info', ?, ?, ?
-     FROM supervisors WHERE is_active = 1`,
-    [title, message, eventKey, actionUrl, JSON.stringify(metadata)],
+     FROM supervisors WHERE is_active = 1 AND game_room_id = ?`,
+    [title, message, eventKey, actionUrl, JSON.stringify(metadata), Number(gameRoomId)],
   );
 }
 
@@ -61,8 +67,13 @@ async function notifySignupPending(connection, phone) {
        AND JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.phone')) = ?`,
     [phone],
   );
+  const [[player]] = await connection.query(
+    `SELECT ${playerRoomSql('?')} AS game_room_id`,
+    [phone],
+  );
   await notifySupervisors({
     connection,
+    gameRoomId: player?.game_room_id,
     title: 'New player sign-up',
     message: 'New player sign-up is pending approval.',
     eventKey: `signup:${phone}:${crypto.randomUUID()}`,
@@ -75,6 +86,7 @@ async function notifyMissionChange(connection, actor, mission, change) {
   const actorName = String(actor.name || actor.username || 'Supervisor').trim();
   await notifySupervisors({
     connection,
+    gameRoomId: roomIdFromPayload(actor),
     title: 'Daily Mission settings updated',
     message: `Daily Mission: ${mission.title} (${change}) by ${actorName}.`,
     eventKey: `mission-settings:${crypto.randomUUID()}`,

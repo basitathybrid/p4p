@@ -29,6 +29,7 @@ function mapApplicationRow(row) {
 
   return {
     profileId: row.profile_id,
+    gameRoomId: row.game_room_id == null ? null : Number(row.game_room_id),
     phone: row.phone,
     name: row.name,
     email: row.email,
@@ -52,10 +53,11 @@ async function getApplication(phone) {
   return mapApplicationRow(rows[0]);
 }
 
-async function listApplications(status) {
+// Only the applications of one game room: staff never see another room's players.
+async function listApplications(status, gameRoomId) {
   const [rows] = status
-    ? await db.query('SELECT * FROM applications WHERE status = ? ORDER BY submitted_at DESC', [status])
-    : await db.query('SELECT * FROM applications ORDER BY submitted_at DESC');
+    ? await db.query('SELECT * FROM applications WHERE game_room_id = ? AND status = ? ORDER BY submitted_at DESC', [gameRoomId, status])
+    : await db.query('SELECT * FROM applications WHERE game_room_id = ? ORDER BY submitted_at DESC', [gameRoomId]);
 
   return rows.map(mapApplicationRow);
 }

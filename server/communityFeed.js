@@ -4,6 +4,7 @@ const { requireAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { validateFile } = require('./supportChat');
+const { requestRoomId } = require('./gameRooms');
 const { storeFeedImage, readFeedImage, removeFeedImage } = require('./services/feedImageStorage');
 
 // Community feed: Damian and the supervisors post news and pictures for every approved member;
@@ -55,19 +56,27 @@ function positiveId(value) {
 
 // Who is asking, checked against the database on every request: only active supervisors and
 // approved members can use the feed.
+// Each game room has its own feed: viewer.roomId limits everything below to that room.
 async function loadViewer(req, res, next) {
+  const roomId = requestRoomId(req);
   try {
     if (req.user.role === 'supervisor') {
-      const [[row]] = await db.query('SELECT id, full_name, username FROM supervisors WHERE id = ? AND is_active = 1', [req.user.id]);
+      const [[row]] = await db.query(
+        'SELECT id, full_name, username FROM supervisors WHERE id = ? AND game_room_id = ? AND is_active = 1',
+        [req.user.id, roomId],
+      );
       if (!row) return fail(res, 403, 'FORBIDDEN', 'Your account cannot use the community feed.');
       const name = String(row.full_name || row.username || 'Supervisor').trim().slice(0, 120);
-      req.viewer = { role: 'supervisor', id: String(row.id), key: `s:${row.id}`, name, isStaff: true };
+      req.viewer = { role: 'supervisor', id: String(row.id), key: `s:${row.id}`, name, isStaff: true, roomId };
       return next();
     }
     if (req.user.role === 'customer') {
-      const [[row]] = await db.query('SELECT name, status FROM applications WHERE phone = ? LIMIT 1', [req.user.phone]);
+      const [[row]] = await db.query(
+        'SELECT name, status FROM applications WHERE phone = ? AND game_room_id = ? LIMIT 1',
+        [req.user.phone, roomId],
+      );
       if (!row || row.status !== 'approved') return fail(res, 403, 'FORBIDDEN', 'The community feed is for approved members.');
-      req.viewer = { role: 'customer', id: String(req.user.phone), key: `c:${req.user.phone}`, name: shortName(row.name), isStaff: false };
+      req.viewer = { role: 'customer', id: String(req.user.phone), key: `c:${req.user.phone}`, name: shortName(row.name), isStaff: false, roomId };
       return next();
     }
     return fail(res, 403, 'FORBIDDEN', 'Your account cannot use the community feed.');
@@ -150,11 +159,20 @@ async function hydratePosts(rows, viewer, { latestComments = false } = {}) {
   });
 }
 
+// The game room of a reported post or comment, for reports (alias r).
+const REPORT_ROOM_JOIN = `LEFT JOIN feed_posts rp ON r.target_type = 'post' AND rp.id = r.target_id
+  LEFT JOIN feed_comments rc ON r.target_type = 'comment' AND rc.id = r.target_id`;
+const REPORT_ROOM_SQL = 'COALESCE(rp.game_room_id, rc.game_room_id)';
+
 const POST_COLUMNS = `p.id, p.author_role, p.author_id, p.author_name, p.body, p.status, p.decline_reason,
   TIMESTAMPDIFF(SECOND, COALESCE(p.published_at, p.created_at), NOW()) AS seconds_ago`;
 
-async function findPost(id, conn = db) {
-  const [[row]] = await conn.query(`SELECT ${POST_COLUMNS}, p.deleted_at FROM feed_posts p WHERE p.id = ?`, [id]);
+// A post of the viewer's game room; another room's post is not found.
+async function findPost(id, roomId, conn = db) {
+  const [[row]] = await conn.query(
+    `SELECT ${POST_COLUMNS}, p.deleted_at FROM feed_posts p WHERE p.id = ? AND p.game_room_id = ?`,
+    [id, roomId],
+  );
   return row && !row.deleted_at ? row : null;
 }
 
@@ -191,9 +209,9 @@ router.get('/posts', async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT ${POST_COLUMNS} FROM feed_posts p
-       WHERE p.status = 'approved' AND p.deleted_at IS NULL
+       WHERE p.game_room_id = ? AND p.status = 'approved' AND p.deleted_at IS NULL
        ORDER BY p.published_at DESC, p.id DESC LIMIT ? OFFSET ?`,
-      [PAGE_SIZE + 1, offset],
+      [req.viewer.roomId, PAGE_SIZE + 1, offset],
     );
     const posts = await hydratePosts(rows.slice(0, PAGE_SIZE), req.viewer, { latestComments: true });
     let newCount = 0;
@@ -201,10 +219,10 @@ router.get('/posts', async (req, res) => {
       const [[seen]] = await db.query(
         `SELECT COUNT(*) AS total FROM feed_posts p
          LEFT JOIN feed_seen s ON s.viewer_key = ?
-         WHERE p.status = 'approved' AND p.deleted_at IS NULL
+         WHERE p.game_room_id = ? AND p.status = 'approved' AND p.deleted_at IS NULL
            AND (s.last_seen_at IS NULL OR p.published_at > s.last_seen_at)
            AND NOT (p.author_role = ? AND p.author_id = ?)`,
-        [req.viewer.key, req.viewer.role, req.viewer.id],
+        [req.viewer.key, req.viewer.roomId, req.viewer.role, req.viewer.id],
       );
       newCount = Number(seen.total) || 0;
     }
@@ -234,10 +252,10 @@ router.get('/my-posts', async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT ${POST_COLUMNS} FROM feed_posts p
-       WHERE p.author_role = ? AND p.author_id = ? AND p.deleted_at IS NULL
+       WHERE p.game_room_id = ? AND p.author_role = ? AND p.author_id = ? AND p.deleted_at IS NULL
          AND (p.status = 'pending' OR (p.status = 'declined' AND p.reviewed_at >= DATE_SUB(NOW(), INTERVAL 7 DAY)))
        ORDER BY p.id DESC LIMIT 20`,
-      [req.viewer.role, req.viewer.id],
+      [req.viewer.roomId, req.viewer.role, req.viewer.id],
     );
     return res.json({
       success: true,
@@ -255,7 +273,7 @@ router.get('/posts/:id', async (req, res) => {
   const id = positiveId(req.params.id);
   if (!id) return fail(res, 400, 'VALIDATION_ERROR', 'Invalid post.');
   try {
-    const row = await findPost(id);
+    const row = await findPost(id, req.viewer.roomId);
     if (!row || !canSeePost(row, req.viewer)) return fail(res, 404, 'NOT_FOUND', 'This post is no longer available.');
     const [post] = await hydratePosts([row], req.viewer);
     return res.json({ success: true, post });
@@ -270,7 +288,7 @@ router.get('/posts/:id/comments', async (req, res) => {
   const offset = Math.max(0, Number.parseInt(req.query.offset, 10) || 0);
   if (!id) return fail(res, 400, 'VALIDATION_ERROR', 'Invalid post.');
   try {
-    const row = await findPost(id);
+    const row = await findPost(id, req.viewer.roomId);
     if (!row || !canSeePost(row, req.viewer)) return fail(res, 404, 'NOT_FOUND', 'This post is no longer available.');
     const [rows] = await db.query(
       `SELECT ${COMMENT_COLUMNS} FROM feed_comments c WHERE c.post_id = ? AND c.deleted_at IS NULL
@@ -299,7 +317,7 @@ router.get('/images/:id', async (req, res) => {
     if (image.post_id === null) {
       if (image.uploader_key !== req.viewer.key) return res.status(404).end();
     } else {
-      const post = await findPost(image.post_id);
+      const post = await findPost(image.post_id, req.viewer.roomId);
       if (!post || !canSeePost(post, req.viewer)) return res.status(404).end();
     }
     const data = await readFeedImage(image.image_key);
@@ -395,9 +413,9 @@ router.post('/posts', express.json({ limit: '32kb' }), async (req, res) => {
     }
     const status = viewer.isStaff ? 'approved' : 'pending';
     const [result] = await conn.query(
-      `INSERT INTO feed_posts (author_role, author_id, author_name, body, status, published_at)
-       VALUES (?, ?, ?, ?, ?, ${viewer.isStaff ? 'NOW()' : 'NULL'})`,
-      [viewer.role, viewer.id, viewer.name, body, status],
+      `INSERT INTO feed_posts (author_role, author_id, author_name, body, status, published_at, game_room_id)
+       VALUES (?, ?, ?, ?, ?, ${viewer.isStaff ? 'NOW()' : 'NULL'}, ?)`,
+      [viewer.role, viewer.id, viewer.name, body, status, viewer.roomId],
     );
     const postId = Number(result.insertId);
     for (const [index, imageId] of imageIds.entries()) {
@@ -410,19 +428,21 @@ router.post('/posts', express.json({ limit: '32kb' }), async (req, res) => {
         `INSERT IGNORE INTO notifications
            (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata)
          SELECT 'customer', phone, ?, ?, 'info', ?, ?, ?
-         FROM applications WHERE status = 'approved'`,
+         FROM applications WHERE status = 'approved' AND game_room_id = ?`,
         [
           `New post from ${viewer.name}`,
           snippet(body, 140) || `${viewer.name} shared ${imageIds.length === 1 ? 'a picture' : `${imageIds.length} pictures`}.`,
           `feed-post:${postId}`,
           `/customer/feed/${postId}`,
           JSON.stringify({ kind: 'feed_post', postId, actionLabel: 'See the post' }),
+          viewer.roomId,
         ],
       );
       await writeAuditLog(req.user, 'feed_post_created', 'feed_post', postId, { pictures: imageIds.length, text: snippet(body) }, conn);
     } else {
       await notifySupervisors({
         connection: conn,
+        gameRoomId: viewer.roomId,
         title: 'Community post waiting for approval',
         message: `${viewer.name} shared a post${imageIds.length ? ` with ${imageIds.length} picture${imageIds.length === 1 ? '' : 's'}` : ''} for approval.`,
         eventKey: `feed-pending:${postId}`,
@@ -431,7 +451,7 @@ router.post('/posts', express.json({ limit: '32kb' }), async (req, res) => {
       });
     }
     await conn.commit();
-    const [post] = await hydratePosts([await findPost(postId)], viewer);
+    const [post] = await hydratePosts([await findPost(postId, viewer.roomId)], viewer);
     return res.status(201).json({ success: true, post });
   } catch (error) {
     await conn.rollback();
@@ -449,11 +469,11 @@ router.patch('/posts/:id', requireStaff, express.json({ limit: '32kb' }), async 
   if (!id) return fail(res, 400, 'VALIDATION_ERROR', 'Invalid post.');
   if (!body || body.length > MAX_BODY) return fail(res, 400, 'VALIDATION_ERROR', `Posts must have 1 to ${MAX_BODY} characters.`);
   try {
-    const row = await findPost(id);
+    const row = await findPost(id, req.viewer.roomId);
     if (!row || row.author_role !== 'supervisor') return fail(res, 404, 'NOT_FOUND', 'This post is no longer available.');
-    await db.query('UPDATE feed_posts SET body = ? WHERE id = ?', [body, id]);
+    await db.query('UPDATE feed_posts SET body = ? WHERE id = ? AND game_room_id = ?', [body, id, req.viewer.roomId]);
     await writeAuditLog(req.user, 'feed_post_edited', 'feed_post', id, { before: snippet(row.body), after: snippet(body) });
-    const [post] = await hydratePosts([await findPost(id)], req.viewer, { latestComments: true });
+    const [post] = await hydratePosts([await findPost(id, req.viewer.roomId)], req.viewer, { latestComments: true });
     return res.json({ success: true, post });
   } catch (error) {
     console.error('edit feed post failed:', error);
@@ -467,7 +487,7 @@ router.delete('/posts/:id', async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const row = await findPost(id, conn);
+    const row = await findPost(id, req.viewer.roomId, conn);
     if (!row || !(req.viewer.isStaff || isMine(row, req.viewer))) {
       await conn.rollback();
       return fail(res, 404, 'NOT_FOUND', 'This post is no longer available.');
@@ -502,7 +522,7 @@ async function setLike(req, res, liked) {
   const id = positiveId(req.params.id);
   if (!id) return fail(res, 400, 'VALIDATION_ERROR', 'Invalid post.');
   try {
-    const row = await findPost(id);
+    const row = await findPost(id, req.viewer.roomId);
     if (!row || row.status !== 'approved') return fail(res, 404, 'NOT_FOUND', 'This post is no longer available.');
     if (liked) await db.query('INSERT IGNORE INTO feed_likes (post_id, liker_key) VALUES (?, ?)', [id, req.viewer.key]);
     else await db.query('DELETE FROM feed_likes WHERE post_id = ? AND liker_key = ?', [id, req.viewer.key]);
@@ -522,7 +542,7 @@ router.post('/posts/:id/comments', express.json({ limit: '8kb' }), async (req, r
   if (!id) return fail(res, 400, 'VALIDATION_ERROR', 'Invalid post.');
   if (!body || body.length > MAX_COMMENT) return fail(res, 400, 'VALIDATION_ERROR', `Comments must have 1 to ${MAX_COMMENT} characters.`);
   try {
-    const row = await findPost(id);
+    const row = await findPost(id, req.viewer.roomId);
     if (!row || row.status !== 'approved') return fail(res, 404, 'NOT_FOUND', 'This post is no longer available.');
     if (!req.viewer.isStaff) {
       const [[recent]] = await db.query(
@@ -534,8 +554,8 @@ router.post('/posts/:id/comments', express.json({ limit: '8kb' }), async (req, r
       }
     }
     const [result] = await db.query(
-      'INSERT INTO feed_comments (post_id, author_role, author_id, author_name, body) VALUES (?, ?, ?, ?, ?)',
-      [id, req.viewer.role, req.viewer.id, req.viewer.name, body],
+      'INSERT INTO feed_comments (post_id, author_role, author_id, author_name, body, game_room_id) VALUES (?, ?, ?, ?, ?, ?)',
+      [id, req.viewer.role, req.viewer.id, req.viewer.name, body, req.viewer.roomId],
     );
     const [[comment]] = await db.query(`SELECT ${COMMENT_COLUMNS} FROM feed_comments c WHERE c.id = ?`, [result.insertId]);
     return res.status(201).json({ success: true, comment: mapComment(comment, req.viewer) });
@@ -554,7 +574,10 @@ router.delete('/comments/:id', async (req, res) => {
   const id = positiveId(req.params.id);
   if (!id) return fail(res, 400, 'VALIDATION_ERROR', 'Invalid comment.');
   try {
-    const [[row]] = await db.query('SELECT id, post_id, author_role, author_id, author_name, body FROM feed_comments WHERE id = ? AND deleted_at IS NULL', [id]);
+    const [[row]] = await db.query(
+      'SELECT id, post_id, author_role, author_id, author_name, body FROM feed_comments WHERE id = ? AND game_room_id = ? AND deleted_at IS NULL',
+      [id, req.viewer.roomId],
+    );
     if (!row || !(req.viewer.isStaff || isMine(row, req.viewer))) return fail(res, 404, 'NOT_FOUND', 'This comment is no longer available.');
     await deleteComment(id);
     if (req.viewer.isStaff && !isMine(row, req.viewer)) {
@@ -577,10 +600,13 @@ router.post('/reports', express.json({ limit: '1kb' }), async (req, res) => {
   try {
     let target;
     if (targetType === 'post') {
-      target = await findPost(targetId);
+      target = await findPost(targetId, req.viewer.roomId);
       if (target && target.status !== 'approved') target = null;
     } else {
-      [[target]] = await db.query('SELECT id, author_role, author_id, author_name, body FROM feed_comments WHERE id = ? AND deleted_at IS NULL', [targetId]);
+      [[target]] = await db.query(
+        'SELECT id, author_role, author_id, author_name, body FROM feed_comments WHERE id = ? AND game_room_id = ? AND deleted_at IS NULL',
+        [targetId, req.viewer.roomId],
+      );
     }
     if (!target) return fail(res, 404, 'NOT_FOUND', 'This is no longer available.');
     if (isMine(target, req.viewer)) return fail(res, 400, 'VALIDATION_ERROR', 'You cannot report your own post or comment.');
@@ -595,6 +621,7 @@ router.post('/reports', express.json({ limit: '1kb' }), async (req, res) => {
       );
       if (Number(open.total) === 1) {
         await notifySupervisors({
+          gameRoomId: req.viewer.roomId,
           title: `Community ${targetType} reported`,
           message: `A member reported a ${targetType} by ${target.author_name}.`,
           eventKey: `feed-report:${targetType}:${targetId}:${Date.now()}`,
@@ -614,8 +641,15 @@ router.post('/reports', express.json({ limit: '1kb' }), async (req, res) => {
 
 router.get('/manage/summary', requireStaff, async (req, res) => {
   try {
-    const [[pending]] = await db.query("SELECT COUNT(*) AS total FROM feed_posts WHERE status = 'pending' AND deleted_at IS NULL");
-    const [[reports]] = await db.query('SELECT COUNT(DISTINCT target_type, target_id) AS total FROM feed_reports WHERE resolved_at IS NULL');
+    const [[pending]] = await db.query(
+      "SELECT COUNT(*) AS total FROM feed_posts WHERE game_room_id = ? AND status = 'pending' AND deleted_at IS NULL",
+      [req.viewer.roomId],
+    );
+    const [[reports]] = await db.query(
+      `SELECT COUNT(DISTINCT r.target_type, r.target_id) AS total FROM feed_reports r ${REPORT_ROOM_JOIN}
+       WHERE r.resolved_at IS NULL AND ${REPORT_ROOM_SQL} = ?`,
+      [req.viewer.roomId],
+    );
     return res.json({ success: true, pendingPosts: Number(pending.total) || 0, openReports: Number(reports.total) || 0 });
   } catch (error) {
     console.error('load feed summary failed:', error);
@@ -626,7 +660,8 @@ router.get('/manage/summary', requireStaff, async (req, res) => {
 router.get('/manage/pending', requireStaff, async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT ${POST_COLUMNS} FROM feed_posts p WHERE p.status = 'pending' AND p.deleted_at IS NULL ORDER BY p.id ASC LIMIT 50`,
+      `SELECT ${POST_COLUMNS} FROM feed_posts p WHERE p.game_room_id = ? AND p.status = 'pending' AND p.deleted_at IS NULL ORDER BY p.id ASC LIMIT 50`,
+      [req.viewer.roomId],
     );
     return res.json({ success: true, posts: await hydratePosts(rows, req.viewer), autoDeclineDays: PENDING_DAYS });
   } catch (error) {
@@ -646,8 +681,8 @@ async function reviewPost(req, res, approve) {
   try {
     await conn.beginTransaction();
     const [[row]] = await conn.query(
-      "SELECT id, author_role, author_id, author_name, body FROM feed_posts WHERE id = ? AND status = 'pending' AND deleted_at IS NULL FOR UPDATE",
-      [id],
+      "SELECT id, author_role, author_id, author_name, body FROM feed_posts WHERE id = ? AND game_room_id = ? AND status = 'pending' AND deleted_at IS NULL FOR UPDATE",
+      [id, req.viewer.roomId],
     );
     if (!row) {
       await conn.rollback();
@@ -700,23 +735,25 @@ router.post('/manage/posts/:id/decline', requireStaff, express.json({ limit: '2k
 router.get('/manage/reports', requireStaff, async (req, res) => {
   try {
     const [groups] = await db.query(
-      `SELECT target_type, target_id, COUNT(*) AS reports, TIMESTAMPDIFF(SECOND, MIN(created_at), NOW()) AS seconds_ago
-       FROM feed_reports WHERE resolved_at IS NULL
-       GROUP BY target_type, target_id ORDER BY MIN(created_at) ASC LIMIT 50`,
+      `SELECT r.target_type, r.target_id, COUNT(*) AS reports, TIMESTAMPDIFF(SECOND, MIN(r.created_at), NOW()) AS seconds_ago
+       FROM feed_reports r ${REPORT_ROOM_JOIN}
+       WHERE r.resolved_at IS NULL AND ${REPORT_ROOM_SQL} = ?
+       GROUP BY r.target_type, r.target_id ORDER BY MIN(r.created_at) ASC LIMIT 50`,
+      [req.viewer.roomId],
     );
     const items = [];
     for (const group of groups) {
       const targetId = Number(group.target_id);
       if (group.target_type === 'post') {
-        const row = await findPost(targetId);
+        const row = await findPost(targetId, req.viewer.roomId);
         if (!row) continue;
         const [post] = await hydratePosts([row], req.viewer);
         items.push({ targetType: 'post', targetId, reports: Number(group.reports), secondsAgo: Number(group.seconds_ago), post });
       } else {
         const [[row]] = await db.query(
           `SELECT ${COMMENT_COLUMNS}, p.body AS post_body FROM feed_comments c JOIN feed_posts p ON p.id = c.post_id
-           WHERE c.id = ? AND c.deleted_at IS NULL AND p.deleted_at IS NULL`,
-          [targetId],
+           WHERE c.id = ? AND c.game_room_id = ? AND c.deleted_at IS NULL AND p.deleted_at IS NULL`,
+          [targetId, req.viewer.roomId],
         );
         if (!row) continue;
         items.push({
@@ -743,8 +780,17 @@ router.post('/manage/reports/resolve', requireStaff, express.json({ limit: '1kb'
     await conn.beginTransaction();
     let keys = [];
     let details = {};
+    // Only reports about this room's posts and comments, even ones already deleted.
+    const [[owner]] = await conn.query(
+      `SELECT game_room_id FROM ${targetType === 'post' ? 'feed_posts' : 'feed_comments'} WHERE id = ?`,
+      [targetId],
+    );
+    if (!owner || Number(owner.game_room_id) !== req.viewer.roomId) {
+      await conn.rollback();
+      return fail(res, 404, 'NOT_FOUND', 'This is no longer available.');
+    }
     if (targetType === 'post') {
-      const row = await findPost(targetId, conn);
+      const row = await findPost(targetId, req.viewer.roomId, conn);
       if (row) details = { author: row.author_name, text: snippet(row.body) };
       if (row && action === 'remove') keys = await deletePost(targetId, conn);
     } else {
@@ -774,8 +820,9 @@ router.get('/manage/comments', requireStaff, async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT ${COMMENT_COLUMNS}, p.body AS post_body FROM feed_comments c JOIN feed_posts p ON p.id = c.post_id
-       WHERE c.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status = 'approved'
+       WHERE c.game_room_id = ? AND c.deleted_at IS NULL AND p.deleted_at IS NULL AND p.status = 'approved'
        ORDER BY c.id DESC LIMIT 30`,
+      [req.viewer.roomId],
     );
     return res.json({ success: true, comments: rows.map((row) => ({ ...mapComment(row, req.viewer), postSnippet: snippet(row.post_body, 40) })) });
   } catch (error) {

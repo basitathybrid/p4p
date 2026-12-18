@@ -3,9 +3,15 @@ const { EventEmitter } = require('events');
 const { randomUUID } = require('crypto');
 const db = require('./db');
 const { requireAuth, signAnonymousSupportToken } = require('./auth');
+const { DEFAULT_GAME_ROOM_ID, requestRoomId } = require('./gameRooms');
 const { storeChatAttachment, readChatAttachment, removeChatAttachment } = require('./services/chatAttachmentStorage');
 
 const router = express.Router();
+// Every chat belongs to one game room, and a room's staff only see their own room's chats.
+// Anonymous visitors don't sign in to a room yet, so their chats go to Freeplay Kingz.
+const ANONYMOUS_GAME_ROOM_ID = DEFAULT_GAME_ROOM_ID;
+
+// 'message' events carry (conversationKey, gameRoomId) so staff streams only wake for their room.
 const events = new EventEmitter();
 events.setMaxListeners(0);
 // MySQL refuses rows over max_allowed_packet (64 MB by default), so stay well under it.
@@ -40,7 +46,7 @@ function endAnonymousSession(sessionId) {
   clearTimeout(session.timer);
   anonymousSessions.delete(sessionId);
   endedSessions.add(sessionId);
-  events.emit('message', `anonymous:${sessionId}`);
+  events.emit('message', `anonymous:${sessionId}`, ANONYMOUS_GAME_ROOM_ID);
 }
 
 function scheduleSessionEnd(sessionId, session) {
@@ -63,8 +69,10 @@ function anonymousSessionId(conversationId) {
 }
 
 function getConversationFilter(req) {
-  if (req.chatSessionId) return { sql: 'anonymous_session_id = ?', params: [req.chatSessionId] };
-  return { sql: 'customer_phone = ?', params: [req.chatPhone] };
+  if (req.chatSessionId) {
+    return { sql: 'anonymous_session_id = ? AND game_room_id = ?', params: [req.chatSessionId, req.chatRoomId] };
+  }
+  return { sql: 'customer_phone = ? AND game_room_id = ?', params: [req.chatPhone, req.chatRoomId] };
 }
 
 async function getPrechatDetails(sessionId) {
@@ -109,8 +117,11 @@ function validateFile(type, data) {
   return null;
 }
 
-async function getApprovedCustomer(phone) {
-  const [rows] = await db.query("SELECT phone, name FROM applications WHERE phone = ? AND status = 'approved'", [phone]);
+async function getApprovedCustomer(phone, gameRoomId) {
+  const [rows] = await db.query(
+    "SELECT phone, name FROM applications WHERE phone = ? AND game_room_id = ? AND status = 'approved'",
+    [phone, gameRoomId],
+  );
   return rows[0] || null;
 }
 
@@ -125,10 +136,13 @@ async function authorizeConversation(req, res, next) {
   else {
     return res.status(403).json({ success: false, message: 'Access denied.' });
   }
+  // The conversation's room: the player's or the staff member's own room. Another room's
+  // chat is then simply not found.
+  req.chatRoomId = req.user.role === 'anonymous' ? ANONYMOUS_GAME_ROOM_ID : requestRoomId(req);
 
   try {
     if (req.chatPhone) {
-      req.chatCustomer = await getApprovedCustomer(req.chatPhone);
+      req.chatCustomer = await getApprovedCustomer(req.chatPhone, req.chatRoomId);
       if (!req.chatCustomer) {
         return res.status(404).json({ success: false, message: 'Conversation not found.' });
       }
@@ -165,14 +179,14 @@ router.post('/anonymous/session', express.json({ limit: '64kb' }), async (req, r
     const token = signAnonymousSupportToken(sessionId);
     await db.execute(
       `INSERT INTO support_messages
-       (customer_phone, anonymous_session_id, sender_role, sender_name, body, prechat_details)
-       VALUES (NULL, ?, 'anonymous', 'Anonymous visitor', ?, ?)`,
-      [sessionId, details.currentIssue, JSON.stringify(details)],
+       (customer_phone, anonymous_session_id, sender_role, sender_name, body, prechat_details, game_room_id)
+       VALUES (NULL, ?, 'anonymous', 'Anonymous visitor', ?, ?, ?)`,
+      [sessionId, details.currentIssue, JSON.stringify(details), ANONYMOUS_GAME_ROOM_ID],
     );
     const session = { connections: 0, timer: null };
     anonymousSessions.set(sessionId, session);
     scheduleSessionEnd(sessionId, session);
-    events.emit('message', `anonymous:${sessionId}`);
+    events.emit('message', `anonymous:${sessionId}`, ANONYMOUS_GAME_ROOM_ID);
     return res.status(201).json({ success: true, sessionId, token });
   } catch (error) {
     console.error('start anonymous support session failed:', error);
@@ -190,7 +204,11 @@ router.use(async (req, res, next) => {
   if (!isStaff(req.user)) return res.status(403).json({ success: false, message: 'Access denied.' });
   const table = req.user.role === 'supervisor' ? 'supervisors' : 'basic_users';
   try {
-    const [rows] = await db.query(`SELECT id FROM ${table} WHERE id = ? AND is_active = 1`, [req.user.id]);
+    // The account must still be active and still belong to the room its sign-in names.
+    const [rows] = await db.query(
+      `SELECT id FROM ${table} WHERE id = ? AND is_active = 1 AND game_room_id = ?`,
+      [req.user.id, requestRoomId(req)],
+    );
     if (!rows[0]) return res.status(403).json({ success: false, message: 'Access denied for this account.' });
     return next();
   } catch (error) {
@@ -251,7 +269,7 @@ router.get('/events', async (req, res) => {
   if (session) {
     clearTimeout(session.timer);
     session.connections += 1;
-    if (session.connections === 1) events.emit('message', `anonymous:${req.user.sessionId}`);
+    if (session.connections === 1) events.emit('message', `anonymous:${req.user.sessionId}`, ANONYMOUS_GAME_ROOM_ID);
   }
   res.set({ 'Content-Type': 'text/event-stream', 'Connection': 'keep-alive', 'X-Accel-Buffering': 'no' });
   res.flushHeaders();
@@ -259,8 +277,11 @@ router.get('/events', async (req, res) => {
   const userConversationKey = req.user.role === 'anonymous'
     ? `anonymous:${req.user.sessionId}`
     : `customer:${req.user.phone}`;
-  const onMessage = (conversationKey) => {
-    if (isStaff(req.user) || conversationKey === userConversationKey) res.write('event: change\ndata: {}\n\n');
+  const staffRoomId = isStaff(req.user) ? requestRoomId(req) : null;
+  const onMessage = (conversationKey, gameRoomId) => {
+    if ((isStaff(req.user) && gameRoomId === staffRoomId) || conversationKey === userConversationKey) {
+      res.write('event: change\ndata: {}\n\n');
+    }
   };
   events.on('message', onMessage);
   const heartbeat = setInterval(() => {
@@ -273,7 +294,7 @@ router.get('/events', async (req, res) => {
     if (session && anonymousSessions.get(req.user.sessionId) === session) {
       session.connections -= 1;
       if (session.connections === 0) {
-        events.emit('message', `anonymous:${req.user.sessionId}`);
+        events.emit('message', `anonymous:${req.user.sessionId}`, ANONYMOUS_GAME_ROOM_ID);
         scheduleSessionEnd(req.user.sessionId, session);
       }
     }
@@ -287,9 +308,10 @@ router.get('/unread', async (req, res) => {
     if (isStaff(req.user)) {
       sql = `SELECT COUNT(*) AS unreadCount FROM support_messages m
              LEFT JOIN applications a ON a.phone = m.customer_phone
-             WHERE m.read_at IS NULL AND m.sender_role IN ('customer', 'anonymous')
+             WHERE m.game_room_id = ? AND m.read_at IS NULL AND m.sender_role IN ('customer', 'anonymous')
                AND m.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
                AND (m.customer_phone IS NULL OR a.status = 'approved')`;
+      params = [requestRoomId(req)];
     } else {
       const column = req.user.role === 'customer' ? 'customer_phone' : 'anonymous_session_id';
       params = [req.user.role === 'customer' ? req.user.phone : req.user.sessionId];
@@ -335,9 +357,9 @@ router.get('/conversations', async (req, res) => {
                     MAX(CASE WHEN sender_role IN ('supervisor', 'basic') THEN id END) AS last_staff_id,
                     SUM(read_at IS NULL AND sender_role IN ('customer', 'anonymous')) AS unread_count
              FROM support_messages
-             WHERE ${retentionFilter} GROUP BY customer_phone, anonymous_session_id) latest ON latest.last_id = m.id
-       WHERE m.id < ? AND (m.customer_phone IS NULL OR a.status = 'approved')
-       ORDER BY m.id DESC LIMIT 51`, [before],
+             WHERE game_room_id = ? AND ${retentionFilter} GROUP BY customer_phone, anonymous_session_id) latest ON latest.last_id = m.id
+       WHERE m.game_room_id = ? AND m.id < ? AND (m.customer_phone IS NULL OR a.status = 'approved')
+       ORDER BY m.id DESC LIMIT 51`, [requestRoomId(req), requestRoomId(req), before],
     );
     // Ages come from the database clock, so they stay right whatever time zone the
     // database or this server runs in. waitingSeconds: how long the customer's oldest
@@ -371,7 +393,7 @@ router.post('/conversations/:phone/read', authorizeConversation, express.json({ 
       [...filter.params, throughId, ...senderRoles],
     );
     if (result.affectedRows) {
-      events.emit('message', req.chatSessionId ? `anonymous:${req.chatSessionId}` : `customer:${req.chatPhone}`);
+      events.emit('message', req.chatSessionId ? `anonymous:${req.chatSessionId}` : `customer:${req.chatPhone}`, req.chatRoomId);
     }
     return res.json({ success: true, markedRead: result.affectedRows });
   } catch (error) {
@@ -428,16 +450,16 @@ async function insertMessage(req, res, body, name, type, data) {
     const attachmentKey = data ? await storeChatAttachment(type, data) : null;
     try {
       await db.execute(
-        `INSERT INTO support_messages (customer_phone, anonymous_session_id, sender_role, sender_name, body, attachment_name, attachment_type, attachment_key)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-        [req.chatPhone || null, req.chatSessionId || null, req.user.role, senderName, body, name, type, attachmentKey],
+        `INSERT INTO support_messages (customer_phone, anonymous_session_id, sender_role, sender_name, body, attachment_name, attachment_type, attachment_key, game_room_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [req.chatPhone || null, req.chatSessionId || null, req.user.role, senderName, body, name, type, attachmentKey, req.chatRoomId],
       );
     } catch (error) {
       if (attachmentKey) await removeChatAttachment(attachmentKey).catch(() => {});
       throw error;
     }
     const conversationKey = req.chatSessionId ? `anonymous:${req.chatSessionId}` : `customer:${req.chatPhone}`;
-    events.emit('message', conversationKey);
+    events.emit('message', conversationKey, req.chatRoomId);
     return res.status(201).json({ success: true });
   } catch (error) {
     console.error('send support message failed:', error);

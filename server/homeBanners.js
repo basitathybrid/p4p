@@ -3,9 +3,11 @@ const db = require('./db');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { validateFile } = require('./supportChat');
+const { requestRoomId } = require('./gameRooms');
 
 // Sliding banners at the top of the customer home screen. Players see the switched-on
 // banners in order; only the master supervisor account can add, order, hide or delete them.
+// Each game room has its own banners and community name, set by that room's master account.
 
 const MAX_BANNERS = 6;
 const MAX_COMMUNITY_NAME = 40;
@@ -15,15 +17,18 @@ const BANNER_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
 const router = express.Router();
 
-async function isMasterSupervisor(id) {
-  const [[row]] = await db.query('SELECT is_master FROM supervisors WHERE id = ? AND is_active = 1', [id]);
+async function isMasterSupervisor(id, gameRoomId) {
+  const [[row]] = await db.query(
+    'SELECT is_master FROM supervisors WHERE id = ? AND game_room_id = ? AND is_active = 1',
+    [id, gameRoomId],
+  );
   return Boolean(Number(row?.is_master));
 }
 
 // Checked against the database on every request, so taking master away works at once.
 async function requireMaster(req, res, next) {
   try {
-    if (await isMasterSupervisor(req.user.id)) return next();
+    if (await isMasterSupervisor(req.user.id, requestRoomId(req))) return next();
     return res.status(403).json({ success: false, code: 'MASTER_ONLY', message: 'Only the master account can change banners.' });
   } catch (error) {
     console.error('check master account failed:', error);
@@ -35,9 +40,10 @@ function version(row) {
   return new Date(row.updated_at).getTime() || 0;
 }
 
-async function allBanners() {
+async function allBanners(gameRoomId) {
   const [rows] = await db.query(
-    'SELECT id, image_type, is_active, sort_order, created_by, created_at, updated_at, LENGTH(image_data) AS bytes FROM home_banners ORDER BY sort_order, id',
+    'SELECT id, image_type, is_active, sort_order, created_by, created_at, updated_at, LENGTH(image_data) AS bytes FROM home_banners WHERE game_room_id = ? ORDER BY sort_order, id',
+    [gameRoomId],
   );
   return rows.map((row) => ({
     id: row.id,
@@ -50,8 +56,11 @@ async function allBanners() {
 }
 
 // The community name shown in bold under the banners. Empty means nothing is shown.
-async function getCommunityName(conn = db) {
-  const [[row]] = await conn.query('SELECT setting_value FROM site_settings WHERE setting_key = ?', [COMMUNITY_NAME_KEY]);
+async function getCommunityName(conn, gameRoomId) {
+  const [[row]] = await conn.query(
+    'SELECT setting_value FROM site_settings WHERE game_room_id = ? AND setting_key = ?',
+    [gameRoomId, COMMUNITY_NAME_KEY],
+  );
   return row?.setting_value || '';
 }
 
@@ -69,10 +78,13 @@ function bannerLabel(banners, id) {
 
 router.get('/', requireCustomerAuth, async (req, res) => {
   try {
-    const [rows] = await db.query('SELECT id, updated_at FROM home_banners WHERE is_active = 1 ORDER BY sort_order, id LIMIT ?', [MAX_BANNERS]);
+    const [rows] = await db.query(
+      'SELECT id, updated_at FROM home_banners WHERE game_room_id = ? AND is_active = 1 ORDER BY sort_order, id LIMIT ?',
+      [requestRoomId(req), MAX_BANNERS],
+    );
     return res.json({
       success: true,
-      communityName: await getCommunityName(),
+      communityName: await getCommunityName(db, requestRoomId(req)),
       banners: rows.map((row) => ({ id: row.id, version: version(row) })),
     });
   } catch (error) {
@@ -101,7 +113,7 @@ router.get('/:id/image', async (req, res) => {
 
 router.get('/access', requireSupervisorAuth, async (req, res) => {
   try {
-    return res.json({ success: true, isMaster: await isMasterSupervisor(req.user.id) });
+    return res.json({ success: true, isMaster: await isMasterSupervisor(req.user.id, requestRoomId(req)) });
   } catch (error) {
     console.error('check banner access failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to check your account.' });
@@ -114,8 +126,8 @@ router.get('/manage', requireSupervisorAuth, requireMaster, async (req, res) => 
       success: true,
       maxBanners: MAX_BANNERS,
       maxCommunityName: MAX_COMMUNITY_NAME,
-      communityName: await getCommunityName(),
-      banners: await allBanners(),
+      communityName: await getCommunityName(db, requestRoomId(req)),
+      banners: await allBanners(requestRoomId(req)),
     });
   } catch (error) {
     console.error('load banners for master failed:', error);
@@ -136,19 +148,21 @@ router.post('/manage', requireSupervisorAuth, requireMaster,
     const conn = await db.getConnection();
     try {
       await conn.beginTransaction();
-      const [[count]] = await conn.query('SELECT COUNT(*) AS total, COALESCE(MAX(sort_order), 0) AS last FROM home_banners FOR UPDATE');
+      const [[count]] = await conn.query('SELECT COUNT(*) AS total, COALESCE(MAX(sort_order), 0) AS last FROM home_banners WHERE game_room_id = ? FOR UPDATE',
+        [requestRoomId(req)],
+      );
       if (Number(count.total) >= MAX_BANNERS) {
         await conn.rollback();
         return res.status(409).json({ success: false, code: 'TOO_MANY', message: `You can have up to ${MAX_BANNERS} banners. Delete one first.` });
       }
       const createdBy = String(req.user.name || req.user.username || 'Supervisor').slice(0, 120);
       const [result] = await conn.query(
-        'INSERT INTO home_banners (image_type, image_data, sort_order, created_by) VALUES (?, ?, ?, ?)',
-        [type, req.body, Number(count.last) + 1, createdBy],
+        'INSERT INTO home_banners (image_type, image_data, sort_order, created_by, game_room_id) VALUES (?, ?, ?, ?, ?)',
+        [type, req.body, Number(count.last) + 1, createdBy, requestRoomId(req)],
       );
       await writeAuditLog(req.user, 'home_banner_added', 'home_banner', result.insertId, { bytes: req.body.length }, conn);
       await conn.commit();
-      return res.json({ success: true, maxBanners: MAX_BANNERS, banners: await allBanners() });
+      return res.json({ success: true, maxBanners: MAX_BANNERS, banners: await allBanners(requestRoomId(req)) });
     } catch (error) {
       await conn.rollback();
       console.error('add banner failed:', error);
@@ -163,18 +177,18 @@ router.put('/manage/order', requireSupervisorAuth, requireMaster, express.json({
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const [rows] = await conn.query('SELECT id FROM home_banners FOR UPDATE');
+    const [rows] = await conn.query('SELECT id FROM home_banners WHERE game_room_id = ? FOR UPDATE', [requestRoomId(req)]);
     const existing = rows.map((row) => String(row.id));
     if (!ids || ids.length !== existing.length || new Set(ids).size !== ids.length || !ids.every((id) => existing.includes(id))) {
       await conn.rollback();
       return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'The banner list changed. Refresh and try again.' });
     }
     for (const [index, id] of ids.entries()) {
-      await conn.query('UPDATE home_banners SET sort_order = ? WHERE id = ?', [index + 1, id]);
+      await conn.query('UPDATE home_banners SET sort_order = ? WHERE id = ? AND game_room_id = ?', [index + 1, id, requestRoomId(req)]);
     }
     await writeAuditLog(req.user, 'home_banners_reordered', 'home_banner', null, { order: ids }, conn);
     await conn.commit();
-    return res.json({ success: true, maxBanners: MAX_BANNERS, banners: await allBanners() });
+    return res.json({ success: true, maxBanners: MAX_BANNERS, banners: await allBanners(requestRoomId(req)) });
   } catch (error) {
     await conn.rollback();
     console.error('reorder banners failed:', error);
@@ -195,12 +209,12 @@ router.put('/manage/community-name', requireSupervisorAuth, requireMaster, expre
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const before = await getCommunityName(conn);
+    const before = await getCommunityName(conn, requestRoomId(req));
     const updatedBy = String(req.user.name || req.user.username || 'Supervisor').slice(0, 120);
     await conn.query(
-      `INSERT INTO site_settings (setting_key, setting_value, updated_by) VALUES (?, ?, ?)
+      `INSERT INTO site_settings (game_room_id, setting_key, setting_value, updated_by) VALUES (?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value), updated_by = VALUES(updated_by)`,
-      [COMMUNITY_NAME_KEY, name, updatedBy],
+      [requestRoomId(req), COMMUNITY_NAME_KEY, name, updatedBy],
     );
     if (before !== name) {
       await writeAuditLog(req.user, 'community_name_changed', 'site_setting', null, { from: before, to: name }, conn);
@@ -227,15 +241,15 @@ router.put('/manage/:id/image', requireSupervisorAuth, requireMaster,
     const problem = validateFile(type, req.body);
     if (problem) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: problem });
     try {
-      const before = await allBanners();
+      const before = await allBanners(requestRoomId(req));
       // Bump updated_at by a second at least, so the new picture gets a new address and no old copy is shown.
       const [result] = await db.query(
-        'UPDATE home_banners SET image_type = ?, image_data = ?, updated_at = GREATEST(CURRENT_TIMESTAMP, updated_at + INTERVAL 1 SECOND) WHERE id = ?',
-        [type, req.body, req.params.id],
+        'UPDATE home_banners SET image_type = ?, image_data = ?, updated_at = GREATEST(CURRENT_TIMESTAMP, updated_at + INTERVAL 1 SECOND) WHERE id = ? AND game_room_id = ?',
+        [type, req.body, req.params.id, requestRoomId(req)],
       );
       if (!result.affectedRows) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'That banner no longer exists.' });
       await writeAuditLog(req.user, 'home_banner_replaced', 'home_banner', req.params.id, { banner: bannerLabel(before, req.params.id), bytes: req.body.length });
-      return res.json({ success: true, maxBanners: MAX_BANNERS, banners: await allBanners() });
+      return res.json({ success: true, maxBanners: MAX_BANNERS, banners: await allBanners(requestRoomId(req)) });
     } catch (error) {
       console.error('replace banner failed:', error);
       return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to upload the new image.' });
@@ -247,11 +261,11 @@ router.put('/manage/:id', requireSupervisorAuth, requireMaster, express.json({ l
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose whether to show the banner.' });
   }
   try {
-    const before = await allBanners();
-    const [result] = await db.query('UPDATE home_banners SET is_active = ? WHERE id = ?', [req.body.isActive ? 1 : 0, req.params.id]);
+    const before = await allBanners(requestRoomId(req));
+    const [result] = await db.query('UPDATE home_banners SET is_active = ? WHERE id = ? AND game_room_id = ?', [req.body.isActive ? 1 : 0, req.params.id, requestRoomId(req)]);
     if (!result.affectedRows) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'That banner no longer exists.' });
     await writeAuditLog(req.user, req.body.isActive ? 'home_banner_shown' : 'home_banner_hidden', 'home_banner', req.params.id, { banner: bannerLabel(before, req.params.id) });
-    return res.json({ success: true, maxBanners: MAX_BANNERS, banners: await allBanners() });
+    return res.json({ success: true, maxBanners: MAX_BANNERS, banners: await allBanners(requestRoomId(req)) });
   } catch (error) {
     console.error('update banner failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to update the banner.' });
@@ -260,11 +274,11 @@ router.put('/manage/:id', requireSupervisorAuth, requireMaster, express.json({ l
 
 router.delete('/manage/:id', requireSupervisorAuth, requireMaster, async (req, res) => {
   try {
-    const before = await allBanners();
-    const [result] = await db.query('DELETE FROM home_banners WHERE id = ?', [req.params.id]);
+    const before = await allBanners(requestRoomId(req));
+    const [result] = await db.query('DELETE FROM home_banners WHERE id = ? AND game_room_id = ?', [req.params.id, requestRoomId(req)]);
     if (!result.affectedRows) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'That banner no longer exists.' });
     await writeAuditLog(req.user, 'home_banner_deleted', 'home_banner', req.params.id, { banner: bannerLabel(before, req.params.id) });
-    return res.json({ success: true, maxBanners: MAX_BANNERS, banners: await allBanners() });
+    return res.json({ success: true, maxBanners: MAX_BANNERS, banners: await allBanners(requestRoomId(req)) });
   } catch (error) {
     console.error('delete banner failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to delete the banner.' });
