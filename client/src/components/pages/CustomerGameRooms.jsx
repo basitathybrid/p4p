@@ -143,34 +143,50 @@ export function JoinGameRoomPage() {
             <Icon name="check" />
             <h2>Request sent to {joined.name}</h2>
             <p>The staff of {joined.name} will check your details. You will get a notification when you are approved, and the room will appear in your game room list at the top of the screen.</p>
-            <Link to="/customer" className="primary-btn">Back to home</Link>
+            <Link to="/customer" className="game-rooms-submit"><span>Back to home</span><Icon name="arrowRight" /></Link>
           </div>
         ) : (
           <form className="game-rooms-form" onSubmit={submit} noValidate>
-            <p className="game-rooms-intro">Use the same login for every game room. Enter the game room ID that the new room gave you, and your player mobile ID there.</p>
+            <div className="game-rooms-form-head">
+              <span className="game-rooms-form-icon" aria-hidden="true"><Icon name="gamepad" /></span>
+              <div>
+                <p className="game-rooms-eyebrow">One login, more rooms</p>
+                <p className="game-rooms-intro">Enter the game room ID the new room gave you, and your player mobile ID there. You keep the same login.</p>
+              </div>
+            </div>
             {status.message && <p className="game-rooms-error" role="alert">{status.message}</p>}
-            <label>
-              Game Room ID
-              <input name="roomCode" inputMode="numeric" autoComplete="off" value={form.roomCode} onChange={change} placeholder="e.g. 6326749" className={fieldErrors.roomCode || roomError ? 'input-error' : ''} />
-              {room && <span className="game-rooms-found"><Icon name="check" /> {room.name}</span>}
+            <label className="game-rooms-field">
+              <span className="game-rooms-label">Game Room ID</span>
+              <span className={`game-rooms-input${fieldErrors.roomCode || roomError ? ' has-error' : ''}${room ? ' is-found' : ''}`}>
+                <Icon name="controller" />
+                <input name="roomCode" inputMode="numeric" autoComplete="off" value={form.roomCode} onChange={change} placeholder="e.g. 6326749" />
+              </span>
+              {room && <span className="game-rooms-found"><Icon name="check" /> You are joining {room.name}</span>}
               {(fieldErrors.roomCode || roomError) && <span className="field-error-msg">{fieldErrors.roomCode || roomError}</span>}
             </label>
-            <label>
-              Player Mobile ID in this room
-              <input name="playerMobileId" autoComplete="off" value={form.playerMobileId} onChange={change} placeholder="e.g. M-665-778-889" className={fieldErrors.playerMobileId ? 'input-error' : ''} />
+            <label className="game-rooms-field">
+              <span className="game-rooms-label">Player Mobile ID in this room</span>
+              <span className={`game-rooms-input${fieldErrors.playerMobileId ? ' has-error' : ''}`}>
+                <Icon name="phone" />
+                <input name="playerMobileId" autoComplete="off" value={form.playerMobileId} onChange={change} placeholder="e.g. M-665-778-889" />
+              </span>
               {fieldErrors.playerMobileId && <span className="field-error-msg">{fieldErrors.playerMobileId}</span>}
             </label>
-            <button type="submit" className="primary-btn" disabled={saving}>{saving ? 'Sending…' : 'Ask to join'}</button>
+            <button type="submit" className="game-rooms-submit" disabled={saving}>
+              <span>{saving ? 'Sending…' : 'Ask to join'}</span>{!saving && <Icon name="arrowRight" />}
+            </button>
+            <p className="game-rooms-hint">The room&apos;s staff check your details first. You&apos;ll get a notification when you&apos;re in.</p>
           </form>
         )}
         {rooms.length > 0 && (
           <div className="game-rooms-mine">
-            <h2>Your game rooms</h2>
+            <h2>Your game rooms <span>{rooms.length}</span></h2>
             <ul>
               {rooms.map((mine) => (
                 <li key={mine.gameRoomId}>
-                  <span>{mine.name}</span>
-                  <span className="game-rooms-card-note">{ROOM_STATUS_LABELS[mine.status] || 'Member'}</span>
+                  <span className="game-rooms-mine-icon" aria-hidden="true">{String(mine.name || '?').trim().charAt(0).toUpperCase()}</span>
+                  <span className="game-rooms-mine-name">{mine.name}</span>
+                  <span className={`game-rooms-status is-${mine.status || 'approved'}`}>{ROOM_STATUS_LABELS[mine.status] || 'Member'}</span>
                 </li>
               ))}
             </ul>
