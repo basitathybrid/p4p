@@ -23,6 +23,7 @@ function fakeDatabase() {
     ],
   };
   const audit = [];
+  const notices = [];
   const tableOf = (sql) => (sql.includes('basic_users') ? 'basic_users' : 'supervisors');
   const withRow = (row, table) => ({ ...row, is_master: table === 'supervisors' ? row.is_master : 0, created_at: new Date('2026-12-01') });
 
@@ -63,6 +64,17 @@ function fakeDatabase() {
       if (row && sql.includes('is_active')) row.is_active = params[0];
       return [{ affectedRows: row ? 1 : 0 }];
     }
+    if (sql.startsWith('SELECT profile_image_key FROM')) {
+      const t = tableOf(sql);
+      return [tables[t].filter((r) => r.id === params[0] && r.game_room_id === params[1]).map((r) => ({ profile_image_key: r.profile_image_key || null }))];
+    }
+    if (sql.startsWith('DELETE FROM supervisors') || sql.startsWith('DELETE FROM basic_users')) {
+      const t = tableOf(sql);
+      const before = tables[t].length;
+      tables[t] = tables[t].filter((r) => !(r.id === params[0] && r.game_room_id === params[1]));
+      return [{ affectedRows: before - tables[t].length }];
+    }
+    if (sql.startsWith('DELETE FROM notifications')) { notices.push(params); return [{ affectedRows: 0 }]; }
     if (sql.includes('GET_LOCK') || sql.includes('RELEASE_LOCK')) return [[{ locked: 1 }]];
     throw new Error(`unexpected query: ${sql}`);
   }
@@ -77,7 +89,7 @@ function fakeDatabase() {
   const original = { query: db.query, getConnection: db.getConnection };
   db.query = answer;
   db.getConnection = async () => connection;
-  return { tables, audit, restore: () => Object.assign(db, original) };
+  return { tables, audit, notices, restore: () => Object.assign(db, original) };
 }
 
 async function withServer(fn) {
@@ -215,6 +227,35 @@ test('resetting a password gives a new temporary password and stores only its ha
       const row = fake.tables.basic_users.find((u) => u.id === 2);
       assert.ok(row.password_hash && row.password_hash !== r.json.temporaryPassword);
       assert.ok(require('bcryptjs').compareSync(r.json.temporaryPassword, row.password_hash));
+    });
+  } finally {
+    fake.restore();
+  }
+});
+
+test("a master deletes their own room's staff, but not other rooms' staff, masters or themselves", async () => {
+  const fake = fakeDatabase();
+  try {
+    await withServer(async (base) => {
+      assert.equal((await call(`${base}/supervisor/2`, sup(3, 2), 'DELETE')).status, 404, "another room's supervisor");
+      assert.equal((await call(`${base}/basic/1`, sup(3, 2), 'DELETE')).status, 404, "another room's basic user");
+      assert.equal((await call(`${base}/supervisor/3`, sup(3, 2), 'DELETE')).status, 403, 'their own master account');
+      assert.equal((await call(`${base}/supervisor/4`, sup(4, 2), 'DELETE')).status, 403, 'a helper cannot delete anyone');
+      assert.equal(fake.tables.supervisors.length, 4);
+      assert.equal(fake.tables.basic_users.length, 2);
+
+      const helperToken = sup(4, 2);
+      let r = await call(`${base}/supervisor/4`, sup(3, 2), 'DELETE');
+      assert.equal(r.status, 200);
+      r = await call(`${base}/basic/2`, sup(3, 2), 'DELETE');
+      assert.equal(r.status, 200);
+      assert.deepEqual(fake.tables.supervisors.map((u) => u.id), [1, 2, 3]);
+      assert.deepEqual(fake.tables.basic_users.map((u) => u.id), [1]);
+      assert.deepEqual(fake.notices[0], ['supervisor', '4', 2], 'their notices go too');
+      assert.equal(fake.audit.length, 2, 'each deletion is in the audit log');
+      r = await call(base, helperToken);
+      assert.equal(r.status, 401, 'a deleted account is signed out at once');
+      assert.equal((await call(`${base}/supervisor/4`, sup(3, 2), 'DELETE')).status, 404, 'already gone');
     });
   } finally {
     fake.restore();

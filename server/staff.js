@@ -6,6 +6,7 @@ const { requireSupervisorAuth } = require('./auth');
 const { requestRoomId } = require('./gameRooms');
 const { isMasterSupervisor } = require('./homeBanners');
 const { writeAuditLog } = require('./auditLog');
+const { removeProfileImage } = require('./services/profileImageStorage');
 
 // Each game room's master supervisor manages the room's own staff: supervisors and basic users.
 // Everything here is limited to the master's own game room, which comes from their sign-in, so
@@ -165,7 +166,7 @@ async function loadTarget(req, res) {
     return null;
   }
   if (role === 'supervisor' && Number(row.is_master)) {
-    res.status(403).json({ success: false, code: 'MASTER_ACCOUNT', message: 'Master accounts change their own password in Account Settings and cannot be switched off here.' });
+    res.status(403).json({ success: false, code: 'MASTER_ACCOUNT', message: 'Master accounts change their own password in Account Settings and cannot be switched off or deleted here.' });
     return null;
   }
   return { role, id, row };
@@ -214,6 +215,53 @@ router.put('/:role/:id/active', requireSupervisorAuth, requireRoomMaster, expres
   } catch (error) {
     console.error('switch staff account failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to change the account.' });
+  }
+});
+
+// Deleting removes the account for good, with its notices and profile picture. What the person
+// did stays on record: audit-log entries and feed posts keep their name. The caller's own
+// account and master accounts cannot be deleted (loadTarget refuses them).
+router.delete('/:role/:id', requireSupervisorAuth, requireRoomMaster, async (req, res) => {
+  try {
+    const target = await loadTarget(req, res);
+    if (!target) return undefined;
+    const gameRoomId = requestRoomId(req);
+    const [[image]] = await db.query(
+      `SELECT profile_image_key FROM ${TABLES[target.role]} WHERE id = ? AND game_room_id = ?`,
+      [target.id, gameRoomId],
+    );
+    const conn = await db.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [result] = await conn.query(
+        `DELETE FROM ${TABLES[target.role]} WHERE id = ? AND game_room_id = ?`,
+        [target.id, gameRoomId],
+      );
+      if (!result.affectedRows) {
+        await conn.rollback();
+        return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Staff account not found.' });
+      }
+      await conn.query(
+        'DELETE FROM notifications WHERE recipient_role = ? AND recipient_id = ? AND game_room_id = ?',
+        [target.role, String(target.id), gameRoomId],
+      );
+      await writeAuditLog(req.user, 'staff_account_deleted', target.role === 'supervisor' ? 'supervisor' : 'basic_user', target.id, {
+        role: ROLE_LABEL[target.role], name: target.row.full_name, username: target.row.username,
+      }, conn);
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback().catch(() => {});
+      throw error;
+    } finally {
+      conn.release();
+    }
+    if (image?.profile_image_key) {
+      await removeProfileImage(image.profile_image_key).catch((error) => console.error('remove deleted staff picture failed:', error));
+    }
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('delete staff failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to delete the staff account.' });
   }
 });
 

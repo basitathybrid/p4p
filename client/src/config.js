@@ -114,6 +114,7 @@ const config = {
       List: `${ROOT_URL}staff`,
       ResetPassword: (role, id) => `${ROOT_URL}staff/${encodeURIComponent(role)}/${encodeURIComponent(id)}/reset-password`,
       Active: (role, id) => `${ROOT_URL}staff/${encodeURIComponent(role)}/${encodeURIComponent(id)}/active`,
+      Item: (role, id) => `${ROOT_URL}staff/${encodeURIComponent(role)}/${encodeURIComponent(id)}`,
     },
     Banners: {
       List: `${ROOT_URL}banners`,

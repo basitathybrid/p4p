@@ -98,7 +98,7 @@ function AddStaffForm({ onAdded }) {
   )
 }
 
-function StaffRow({ person, busy, onReset, onSwitch }) {
+function StaffRow({ person, busy, onReset, onSwitch, onDelete }) {
   const locked = person.isMaster
   return (
     <li className={`staff-row${person.isActive ? '' : ' is-off'}`}>
@@ -121,6 +121,7 @@ function StaffRow({ person, busy, onReset, onSwitch }) {
             <button type="button" className={person.isActive ? 'danger-btn' : 'secondary-btn'} disabled={busy} onClick={() => onSwitch(person, !person.isActive)}>
               {person.isActive ? 'Switch off' : 'Switch on'}
             </button>
+            <button type="button" className="danger-btn" disabled={busy} onClick={() => onDelete(person)}>Delete</button>
           </>
         )}
       </div>
@@ -182,6 +183,26 @@ function SupervisorStaff() {
     }
   }
 
+  async function onDelete(person) {
+    const question = `Delete ${person.name} (${person.username}) for good?\n\n`
+      + 'They are signed out at once and their login is removed. This cannot be undone; '
+      + 'to add them again you would create a new account. Their past actions stay in the audit log.\n\n'
+      + 'To stop someone only for a while, use Switch off instead.'
+    if (!window.confirm(question)) return
+    setBusy(key(person))
+    setStatus({ type: '', message: '' })
+    try {
+      await send(config.REST_API.Staff.Item(person.role, person.id), 'DELETE')
+      setState((current) => ({ ...current, staff: current.staff.filter((item) => key(item) !== key(person)) }))
+      setStatus({ type: 'success', message: `${person.name} is deleted.` })
+      notifyAuditLogUpdated()
+    } catch (error) {
+      setStatus({ type: 'error', message: error.message })
+    } finally {
+      setBusy('')
+    }
+  }
+
   if (state.loading) return <p role="status">Loading staff...</p>
   if (state.error) return <p className="status-banner error" role="alert">{state.error}</p>
 
@@ -194,7 +215,7 @@ function SupervisorStaff() {
     <div className="staff-page">
       <p className="staff-intro">
         Add the people who help run your game room. Everyone you add works in this room only.
-        Switching someone off signs them out at once; nothing is deleted, and you can switch them back on.
+        Switching someone off signs them out at once and you can switch them back on later; deleting removes their login for good.
       </p>
       {status.message && (
         <p className={`status-banner ${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.message}</p>
@@ -219,7 +240,7 @@ function SupervisorStaff() {
             ) : (
               <ul className="staff-list">
                 {people.map((person) => (
-                  <StaffRow key={key(person)} person={person} busy={Boolean(busy)} onReset={onReset} onSwitch={onSwitch} />
+                  <StaffRow key={key(person)} person={person} busy={Boolean(busy)} onReset={onReset} onSwitch={onSwitch} onDelete={onDelete} />
                 ))}
               </ul>
             )}
