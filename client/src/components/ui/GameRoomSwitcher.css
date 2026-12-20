@@ -126,3 +126,25 @@
   color: #ff9a9a;
   font-size: 0.85rem;
 }
+
+/* Phones: the logo sits at the left of the top bar and the buttons line up from the right.
+   Keep the room button clear of the logo; a long name shortens with "…". */
+@media (max-width: 640px) {
+  .game-room-switcher-button {
+    max-width: max(64px, calc(100vw - 272px));
+    min-height: 36px;
+    padding: 4px 8px;
+    font-size: 0.86rem;
+  }
+
+  /* The list spans the screen under the top bar instead of hanging off the left edge. */
+  .game-room-switcher-menu {
+    position: fixed;
+    top: 64px;
+    right: 12px;
+    left: 12px;
+    width: auto;
+    max-height: calc(100vh - 140px);
+    overflow-y: auto;
+  }
+}

@@ -1,5 +1,7 @@
 const jwt = require('jsonwebtoken');
-const { roomIdFromPayload } = require('./gameRooms');
+const gameRooms = require('./gameRooms');
+
+const { roomIdFromPayload } = gameRooms;
 
 const JWT_SECRET = process.env.JWT_SECRET;
 const TOKEN_TTL = '7d';
@@ -56,10 +58,20 @@ function requireAuth(requiredRole) {
       req.gameRoomId = roomIdFromPayload(payload);
       req.customerPhone = payload.phone;
       req.supervisorUser = payload.role === 'supervisor' ? payload : null;
-      return next();
     } catch (error) {
       return res.status(401).json({ success: false, code: 'INVALID_TOKEN', message: 'Session expired, please log in again.' });
     }
+    if (req.user.role !== 'customer') return next();
+
+    // A player's sign-in names one game room. Check on every request that they still belong to
+    // it, so a sign-in kept from before (or for a room they never joined) opens nothing there.
+    return gameRooms.isPlayerInRoom(req.customerPhone, req.gameRoomId).then((member) => {
+      if (member) return next();
+      return res.status(401).json({ success: false, code: 'NOT_A_MEMBER', message: 'Please log in again.' });
+    }, (error) => {
+      console.error('membership check failed:', error);
+      return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to check your account.' });
+    });
   };
 }
 

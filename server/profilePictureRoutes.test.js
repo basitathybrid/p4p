@@ -33,6 +33,8 @@ db.query = async (sql, params) => {
 
 const { app } = require('./index');
 const { signCustomerToken, signBasicUserToken, signSupervisorToken } = require('./auth');
+// These tests are not about room membership: every player sign-in counts as a member.
+require('./gameRooms').isPlayerInRoom = async () => true;
 
 test('pictures persist per authenticated customer and staff account', async () => {
   const server = app.listen(0, '127.0.0.1');

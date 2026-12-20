@@ -32,6 +32,9 @@ function fakeDatabase({ memberships = [], account = { last_game_room_id: null, c
     if (sql.includes('FROM applications a JOIN game_rooms r')) {
       return [state.memberships.map((row) => ({ ...row, name: ROOMS[row.game_room_id].name, room_code: ROOMS[row.game_room_id].room_code }))];
     }
+    if (sql.includes('SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ?')) {
+      return [state.memberships.some((row) => row.game_room_id === params[1]) ? [{ found: 1 }] : []];
+    }
     if (sql.includes('SELECT last_game_room_id, choose_room_on_login FROM customers')) return [[state.account]];
     if (sql.includes('SELECT password_hash FROM customers')) return [[{ password_hash: await bcrypt.hash('right-password', 4) }]];
     if (sql.includes('FROM signup_sessions WHERE phone = ? AND locked_until IS NOT NULL AND locked_until > NOW()')) return [[]];
@@ -200,6 +203,30 @@ test('players switch only to their own rooms, and a switch remembers the room fo
       const list = await (await fetch(`${base}/api/customer/game-rooms`, { headers: json(body.token) })).json();
       assert.equal(list.gameRoomId, 2);
       assert.equal(list.gameRooms.length, 3);
+    });
+  } finally {
+    fake.restore();
+  }
+});
+
+test('a player sign-in opens nothing in a room the player does not belong to', async () => {
+  const fake = fakeDatabase({ memberships: [{ game_room_id: 2, status: 'approved' }] });
+  try {
+    await withServer(async (base) => {
+      const notMine = signCustomerToken(PHONE, 1);
+      for (const url of ['/api/customer/session', '/api/customer/missions', '/api/lounge/games/golden-dragon/messages', '/api/game-credit/me', '/api/notifications', '/api/banners']) {
+        const response = await fetch(`${base}${url}`, { headers: json(notMine) });
+        assert.equal(response.status, 401, url);
+        assert.equal((await response.json()).code, 'NOT_A_MEMBER', url);
+      }
+      const posted = await fetch(`${base}/api/lounge/games/golden-dragon/messages`, {
+        method: 'POST', headers: json(notMine), body: JSON.stringify({ body: 'hello' }),
+      });
+      assert.equal(posted.status, 401);
+      assert.ok(!fake.queries.some((query) => query.sql.includes('INSERT INTO lounge_messages')));
+      // Their own room still works.
+      const mine = await fetch(`${base}/api/customer/game-rooms`, { headers: json(signCustomerToken(PHONE, 2)) });
+      assert.equal(mine.status, 200);
     });
   } finally {
     fake.restore();

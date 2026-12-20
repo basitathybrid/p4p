@@ -7,6 +7,8 @@ const { app } = require('./index');
 const { signCustomerToken, signSupervisorToken } = require('./auth');
 const { awardCompletedMissions } = require('./missionService');
 const { createTierChangeNotification } = require('./notificationService');
+// These tests are not about room membership: every player sign-in counts as a member.
+require('./gameRooms').isPlayerInRoom = async () => true;
 
 test('mission progress emits customer-scoped reminders and completion alerts at the required thresholds', async () => {
   const missions = [1, 2, 3].map((id) => ({
