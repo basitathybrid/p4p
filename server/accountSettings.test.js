@@ -8,7 +8,7 @@ const db = require('./db');
 const { app } = require('./index');
 const { signCustomerToken, signSupervisorToken } = require('./auth');
 // These tests are not about room membership: every player sign-in counts as a member.
-require('./gameRooms').isPlayerInRoom = async () => true;
+require('./gameRooms').isActiveMember = async () => true;
 
 test('customers and supervisors can update their own account names and emails', async () => {
   const originalQuery = db.query;

@@ -61,6 +61,16 @@ async function isPlayerInRoom(phone, roomId, conn = db) {
   return Boolean(rows[0]);
 }
 
+// True when the player is a current member of the room: approved, or waiting for approval.
+// A player the room turned down is no longer a member, so an old sign-in opens nothing there.
+async function isActiveMember(phone, roomId, conn = db) {
+  const [rows] = await conn.query(
+    "SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ? AND status <> 'rejected' LIMIT 1",
+    [phone, roomId],
+  );
+  return Boolean(rows[0]);
+}
+
 module.exports = {
   DEFAULT_GAME_ROOM_ID,
   FREEPLAY_KINGZ_ROOM_CODE,
@@ -70,4 +80,5 @@ module.exports = {
   listMemberships,
   findRoomByCode,
   isPlayerInRoom,
+  isActiveMember,
 };

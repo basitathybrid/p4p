@@ -174,7 +174,7 @@ async function importTransactions(csv, actor, gameRoomId) {
         continue;
       }
 
-      const [existing] = await conn.query('SELECT transaction_id FROM transactions WHERE transaction_id = ? LIMIT 1', [row.transactionId]);
+      const [existing] = await conn.query('SELECT transaction_id FROM transactions WHERE game_room_id = ? AND transaction_id = ? LIMIT 1', [gameRoomId, row.transactionId]);
       if (existing[0]) {
         report.duplicates.push({ row: row.rowNumber, transactionId: row.transactionId });
         continue;

@@ -33,7 +33,12 @@ function fakeDatabase({ memberships = [], account = { last_game_room_id: null, c
       return [state.memberships.map((row) => ({ ...row, name: ROOMS[row.game_room_id].name, room_code: ROOMS[row.game_room_id].room_code }))];
     }
     if (sql.includes('SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ?')) {
-      return [state.memberships.some((row) => row.game_room_id === params[1]) ? [{ found: 1 }] : []];
+      const activeOnly = sql.includes("status <> 'rejected'");
+      return [state.memberships.some((row) => row.game_room_id === params[1] && (!activeOnly || row.status !== 'rejected')) ? [{ found: 1 }] : []];
+    }
+    if (sql.includes('LEFT JOIN lounge_bans b ON')) {
+      const row = state.memberships.find((item) => item.game_room_id === params[1]);
+      return [row ? [{ name: 'Ava', status: row.status, tier: 'Bronze', banned: 0 }] : []];
     }
     if (sql.includes('SELECT last_game_room_id, choose_room_on_login FROM customers')) return [[state.account]];
     if (sql.includes('SELECT password_hash FROM customers')) return [[{ password_hash: await bcrypt.hash('right-password', 4) }]];
@@ -227,6 +232,28 @@ test('a player sign-in opens nothing in a room the player does not belong to', a
       // Their own room still works.
       const mine = await fetch(`${base}/api/customer/game-rooms`, { headers: json(signCustomerToken(PHONE, 2)) });
       assert.equal(mine.status, 200);
+    });
+  } finally {
+    fake.restore();
+  }
+});
+
+test('a room that turned the player down, or has not approved them yet, keeps its members-only areas closed', async () => {
+  const fake = fakeDatabase({ memberships: [{ game_room_id: 1, status: 'approved' }, { game_room_id: 2, status: 'rejected' }, { game_room_id: 3, status: 'pending_review' }] });
+  try {
+    await withServer(async (base) => {
+      const turnedDown = await fetch(`${base}/api/customer/session`, { headers: json(signCustomerToken(PHONE, 2)) });
+      assert.equal(turnedDown.status, 401);
+      assert.equal((await turnedDown.json()).code, 'NOT_A_MEMBER');
+
+      const waiting = signCustomerToken(PHONE, 3);
+      const lounge = await fetch(`${base}/api/lounge/games/golden-dragon/messages`, { headers: json(waiting) });
+      assert.equal(lounge.status, 403);
+      assert.equal((await lounge.json()).code, 'NOT_APPROVED');
+      assert.ok(!fake.queries.some((query) => query.sql.includes('FROM lounge_messages') && query.params[0] === 3));
+
+      const member = await fetch(`${base}/api/lounge/games/golden-dragon/messages`, { headers: json(signCustomerToken(PHONE, 1)) });
+      assert.equal(member.status, 200);
     });
   } finally {
     fake.restore();

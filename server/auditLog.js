@@ -11,7 +11,7 @@ async function writeAuditLog(actor, action, targetType, targetId = null, details
   const connection = eventKey && executor === db ? await db.getConnection() : executor;
   const ownsConnection = connection !== executor;
   const lockName = eventKey
-    ? `p4p_audit_${crypto.createHash('sha256').update(eventKey).digest('hex').slice(0, 48)}`
+    ? `p4p_audit_${crypto.createHash('sha256').update(`${roomIdFromPayload(actor)}:${eventKey}`).digest('hex').slice(0, 48)}`
     : null;
 
   try {
@@ -19,7 +19,7 @@ async function writeAuditLog(actor, action, targetType, targetId = null, details
       const [[lock]] = await connection.query('SELECT GET_LOCK(?, 5) AS acquired', [lockName]);
       if (Number(lock.acquired) !== 1) throw new Error('Could not acquire audit event lock.');
 
-      const [existing] = await connection.query('SELECT id FROM audit_logs WHERE event_key = ? LIMIT 1', [eventKey]);
+      const [existing] = await connection.query('SELECT id FROM audit_logs WHERE game_room_id = ? AND event_key = ? LIMIT 1', [roomIdFromPayload(actor), eventKey]);
       if (existing[0]) return;
     }
 

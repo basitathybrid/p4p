@@ -93,6 +93,13 @@ router.get('/games/:game/messages', requireCustomerAuth, requireLoungeGame, asyn
     const after = positiveId(req.query.after);
     const since = positiveId(req.query.since);
 
+    // The lounge is the room's members talking: someone who has only asked to join (or was
+    // turned down) does not get to read it.
+    const player = await getPlayer(phone, requestRoomId(req));
+    if (player?.status !== 'approved') {
+      return res.status(403).json({ success: false, code: 'NOT_APPROVED', message: postBlockReason(player) });
+    }
+
     const [rows] = after
       ? await db.query(
         `SELECT id, customer_phone, sender_name, sender_tier, body, created_at FROM lounge_messages
@@ -116,7 +123,6 @@ router.get('/games/:game/messages', requireCustomerAuth, requireLoungeGame, asyn
       removedIds = removedRows.map((row) => Number(row.id));
     }
 
-    const player = await getPlayer(phone, requestRoomId(req));
     return res.json({
       success: true,
       messages: rows.map((row) => mapMessage(row, phone)),
@@ -173,6 +179,10 @@ router.post('/messages/:id/report', requireCustomerAuth, express.json({ limit: '
     const phone = req.customerPhone;
     const reason = String(req.body?.reason || '').replace(/\s+/g, ' ').trim().slice(0, MAX_REASON_LENGTH) || null;
     if (!messageId) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Invalid message.' });
+    const reporter = await getPlayer(phone, requestRoomId(req));
+    if (reporter?.status !== 'approved') {
+      return res.status(403).json({ success: false, code: 'NOT_APPROVED', message: postBlockReason(reporter) });
+    }
 
     const [rows] = await db.query(
       'SELECT customer_phone FROM lounge_messages WHERE id = ? AND game_room_id = ? AND deleted_at IS NULL',

@@ -46,6 +46,7 @@ function recordQueries() {
     if (sql.includes('SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ?')) {
       return [playerRooms[params[0]] === params[1] ? [{ found: 1 }] : []];
     }
+    if (sql.includes('LEFT JOIN lounge_bans b ON')) return [[{ name: 'Player', status: 'approved', tier: 'Bronze', banned: 0 }]];
     if (sql.includes('COUNT(')) return [[{ total: 0, pending: 0, count: 0, unreadCount: 0 }]];
     if (/^\s*(UPDATE|INSERT|DELETE)/i.test(sql)) return [{ affectedRows: 0, insertId: 0 }];
     if (sql.includes('is_active = 1')) return [[{ id: params[0], is_master: 1, full_name: 'Staff', username: 'staff' }]];

@@ -7,7 +7,7 @@ const db = require('./db');
 const { app } = require('./index');
 const { signSupervisorToken, signCustomerToken } = require('./auth');
 // These tests are not about room membership: every player sign-in counts as a member.
-require('./gameRooms').isPlayerInRoom = async () => true;
+require('./gameRooms').isActiveMember = async () => true;
 
 // A tiny fake database: who is master, and the saved community name.
 function fakeDatabase({ masterIds = [1], name = '' } = {}) {

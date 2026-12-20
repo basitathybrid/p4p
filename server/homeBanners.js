@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const express = require('express');
 const db = require('./db');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
@@ -36,8 +37,22 @@ async function requireMaster(req, res, next) {
   }
 }
 
+// The version is the time the banner last changed plus a signature. A hidden banner's picture
+// is served only to an address carrying that signature, which only its own room's master gets,
+// so nobody can walk banner numbers to see another room's hidden (unreleased) banners.
+function signVersion(id, changedAt) {
+  return crypto.createHmac('sha256', String(process.env.JWT_SECRET)).update(`banner:${id}:${changedAt}`).digest('hex').slice(0, 20);
+}
+
 function version(row) {
-  return new Date(row.updated_at).getTime() || 0;
+  const changedAt = new Date(row.updated_at).getTime() || 0;
+  return `${changedAt}.${signVersion(row.id, changedAt)}`;
+}
+
+function versionMatches(row, value) {
+  const expected = version(row);
+  const given = String(value || '');
+  return given.length === expected.length && crypto.timingSafeEqual(Buffer.from(given), Buffer.from(expected));
 }
 
 async function allBanners(gameRoomId) {
@@ -97,8 +112,9 @@ router.get('/', requireCustomerAuth, async (req, res) => {
 // The version in the address changes whenever a banner changes, so browsers can cache them.
 router.get('/:id/image', async (req, res) => {
   try {
-    const [[row]] = await db.query('SELECT image_type, image_data FROM home_banners WHERE id = ?', [req.params.id]);
+    const [[row]] = await db.query('SELECT id, image_type, image_data, is_active, updated_at FROM home_banners WHERE id = ?', [req.params.id]);
     if (!row) return res.status(404).end();
+    if (!Number(row.is_active) && !versionMatches(row, req.query.v)) return res.status(404).end();
     res.set('Content-Type', row.image_type);
     res.set('Cache-Control', 'public, max-age=31536000, immutable');
     res.set('X-Content-Type-Options', 'nosniff');

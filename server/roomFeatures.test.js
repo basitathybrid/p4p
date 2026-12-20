@@ -10,7 +10,7 @@ const { app } = require('./index');
 const { signSupervisorToken, signBasicUserToken, signCustomerToken } = require('./auth');
 const { FEATURES } = require('./roomFeatures');
 // These tests are not about room membership: every player sign-in counts as a member.
-require('./gameRooms').isPlayerInRoom = async () => true;
+require('./gameRooms').isActiveMember = async () => true;
 
 // Room 1 (Freeplay Kingz) has everything on; room 2 has every feature switched off.
 // Supervisor 9 is the platform owner (Damian's master account); supervisor 5 is not.

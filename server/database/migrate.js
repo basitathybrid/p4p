@@ -915,6 +915,29 @@ const MIGRATIONS = [
       await conn.query("UPDATE feed_seen SET viewer_key = CONCAT(viewer_key, '@1') WHERE viewer_key NOT LIKE '%@%'");
     },
   },
+  {
+    // Two keys were shared by every room: a transaction ID and an activity-log event key.
+    // One room's upload could then block (or reveal) another room's transaction, and one
+    // room's log entry could stop another room's. Each is now unique within its room.
+    id: '033_room_scoped_keys',
+    async up(conn) {
+      const indexColumns = async (table, index) => {
+        const [rows] = await conn.query(
+          `SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) AS columns FROM information_schema.statistics
+           WHERE table_schema = DATABASE() AND table_name = ? AND index_name = ?`,
+          [table, index],
+        );
+        return rows[0].columns || '';
+      };
+      if ((await indexColumns('transactions', 'PRIMARY')) === 'transaction_id') {
+        await conn.query('ALTER TABLE transactions DROP PRIMARY KEY, ADD PRIMARY KEY (game_room_id, transaction_id)');
+      }
+      if ((await indexColumns('audit_logs', 'uq_audit_logs_event_key')) === 'event_key') {
+        await conn.query(`ALTER TABLE audit_logs DROP INDEX uq_audit_logs_event_key,
+          ADD UNIQUE KEY uq_audit_logs_event_key (game_room_id, event_key)`);
+      }
+    },
+  },
 ];
 
 async function migrateDatabase() {

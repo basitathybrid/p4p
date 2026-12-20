@@ -10,7 +10,7 @@ const { signSupervisorToken, signCustomerToken, signBasicUserToken } = require('
 const { verifySignupOtp } = require('./signupService');
 const { listNotifications } = require('./notificationService');
 // These tests are not about room membership: every player sign-in counts as a member.
-require('./gameRooms').isPlayerInRoom = async () => true;
+require('./gameRooms').isActiveMember = async () => true;
 
 test('verified sign-ups and supervisor notifications commit together, and failures roll back', async () => {
   const originalConnection = db.getConnection;

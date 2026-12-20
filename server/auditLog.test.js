@@ -16,7 +16,7 @@ test('profile view audit writes use a stable unique event key for request retrie
     async query(sql, params) {
       statements.push({ sql, params });
       if (sql.includes('GET_LOCK')) return [[{ acquired: 1 }]];
-      if (sql.includes('SELECT id FROM audit_logs')) return [insertedEventKeys.has(params[0]) ? [{ id: 1 }] : []];
+      if (sql.includes('SELECT id FROM audit_logs')) return [insertedEventKeys.has(params[1]) ? [{ id: 1 }] : []];
       if (sql.includes('INSERT INTO audit_logs')) insertedEventKeys.add(params[7]);
       return [[{ released: 1 }]];
     },

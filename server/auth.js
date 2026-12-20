@@ -64,8 +64,9 @@ function requireAuth(requiredRole) {
     if (req.user.role !== 'customer') return next();
 
     // A player's sign-in names one game room. Check on every request that they still belong to
-    // it, so a sign-in kept from before (or for a room they never joined) opens nothing there.
-    return gameRooms.isPlayerInRoom(req.customerPhone, req.gameRoomId).then((member) => {
+    // it, so a sign-in kept from before (for a room that turned them down, or one they never joined)
+    // opens nothing there.
+    return gameRooms.isActiveMember(req.customerPhone, req.gameRoomId).then((member) => {
       if (member) return next();
       return res.status(401).json({ success: false, code: 'NOT_A_MEMBER', message: 'Please log in again.' });
     }, (error) => {
