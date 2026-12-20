@@ -355,6 +355,7 @@ router.get('/conversations', async (req, res) => {
               m.customer_phone IS NULL AS isAnonymous,
               m.id AS lastMessageId, m.created_at AS lastMessageAt, latest.unread_count AS unreadCount,
               m.sender_role AS lastSenderRole,
+              (SELECT staff.sender_name FROM support_messages staff WHERE staff.id = latest.last_staff_id) AS lastAnsweredBy,
               TIMESTAMPDIFF(SECOND, m.created_at, NOW()) AS lastMessageSecondsAgo,
               (SELECT TIMESTAMPDIFF(SECOND, MIN(w.created_at), NOW())
                FROM support_messages w
@@ -417,7 +418,7 @@ router.get('/conversations/:phone/messages', authorizeConversation, async (req, 
   try {
     const filter = getConversationFilter(req);
     const [rows] = await db.query(
-      `SELECT id, sender_role AS senderRole, sender_name AS senderName, body,
+      `SELECT id, sender_role AS senderRole, sender_name AS senderName, sender_staff_id AS senderStaffId, body,
               attachment_name AS attachmentName, attachment_type AS attachmentType, created_at AS createdAt,
               TIMESTAMPDIFF(SECOND, created_at, NOW()) AS secondsAgo
        FROM support_messages WHERE ${filter.sql} AND ${retentionFilter} AND id < ?
@@ -431,8 +432,15 @@ router.get('/conversations/:phone/messages', authorizeConversation, async (req, 
       success: true,
       // secondsAgo comes from the database clock, so browsers can show the real moment
       // whatever time zone the database or this server runs in.
-      messages: rows.slice(0, 50).reverse().map((message) => ({
+      messages: rows.slice(0, 50).reverse().map(({ senderStaffId, ...message }) => ({
         ...message,
+        // Staff see which replies are their own (who answered is the sender's name). Older
+        // replies saved no account, so they match by name. Players never get staff account IDs.
+        ...(isStaff(req.user) && ['supervisor', 'basic'].includes(message.senderRole) ? {
+          answeredByYou: message.senderRole === req.user.role && (senderStaffId === null || senderStaffId === undefined
+            ? message.senderName === String(req.user.name || req.user.username || 'Staff')
+            : Number(senderStaffId) === Number(req.user.id)),
+        } : {}),
         ...(message.senderRole === 'customer' && req.chatCustomer?.name?.trim() ? { senderName: req.chatCustomer.name.trim() } : {}),
         secondsAgo: message.secondsAgo === null || message.secondsAgo === undefined ? null : Math.max(0, Number(message.secondsAgo)),
       })),
@@ -459,9 +467,10 @@ async function insertMessage(req, res, body, name, type, data) {
     const attachmentKey = data ? await storeChatAttachment(type, data) : null;
     try {
       await db.execute(
-        `INSERT INTO support_messages (customer_phone, anonymous_session_id, sender_role, sender_name, body, attachment_name, attachment_type, attachment_key, game_room_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        [req.chatPhone || null, req.chatSessionId || null, req.user.role, senderName, body, name, type, attachmentKey, req.chatRoomId],
+        `INSERT INTO support_messages (customer_phone, anonymous_session_id, sender_role, sender_name, sender_staff_id, body, attachment_name, attachment_type, attachment_key, game_room_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [req.chatPhone || null, req.chatSessionId || null, req.user.role, senderName, isStaff(req.user) ? Number(req.user.id) || null : null,
+          body, name, type, attachmentKey, req.chatRoomId],
       );
     } catch (error) {
       if (attachmentKey) await removeChatAttachment(attachmentKey).catch(() => {});

@@ -938,6 +938,20 @@ const MIGRATIONS = [
       }
     },
   },
+  {
+    // Which staff account sent each support reply, so staff can see who answered a chat and
+    // which replies are their own. Older replies keep only the name they were sent with.
+    id: '034_support_answered_by',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT COUNT(*) AS count FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'support_messages' AND column_name = 'sender_staff_id'`,
+      );
+      if (!columns[0].count) {
+        await conn.query('ALTER TABLE support_messages ADD COLUMN sender_staff_id BIGINT UNSIGNED NULL AFTER sender_name');
+      }
+    },
+  },
 ];
 
 async function migrateDatabase() {

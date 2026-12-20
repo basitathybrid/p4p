@@ -242,16 +242,16 @@ test('anonymous support sessions can message staff and are available in the shar
   };
   db.execute = async (sql, params) => {
     assert.match(sql, /anonymous_session_id/);
-    if (sql.includes('attachment_key') && params[5]) {
-      assert.match(params[7], /^\d{4}-\d{2}\/[0-9a-f-]{36}$/, 'the file is saved outside the database and only its key is stored');
+    if (sql.includes('attachment_key') && params[6]) {
+      assert.match(params[8], /^\d{4}-\d{2}\/[0-9a-f-]{36}$/, 'the file is saved outside the database and only its key is stored');
       const id = 100 + savedAttachments.length;
       savedAttachments.push({
         id,
         sessionId: params[1],
         senderRole: params[2],
-        name: params[5],
-        type: params[6],
-        key: params[7],
+        name: params[6],
+        type: params[7],
+        key: params[8],
       });
       return [{ insertId: id }];
     }
@@ -259,7 +259,8 @@ test('anonymous support sessions can message staff and are available in the shar
       savedDetails = JSON.parse(params[2]);
       savedMessages.push([null, params[0], 'anonymous', 'Anonymous visitor', params[1]]);
     } else {
-      savedMessages.push(params);
+      // Kept as phone, session, role, name, body...: the staff account ID (params[4]) is left out.
+      savedMessages.push([...params.slice(0, 4), ...params.slice(5)]);
     }
     return [{ insertId: savedMessages.length }];
   };
@@ -565,4 +566,56 @@ test('retention keeps messages 90 days, then deletes rows and their files in bat
     db.query = async () => { throw new Error('database unavailable'); };
     await assert.rejects(deleteExpiredMessages(), /database unavailable/);
   } finally { db.query = query; }
+});
+
+test('staff see who answered each reply and which replies are theirs; players get no staff IDs', async () => {
+  const query = db.query;
+  const execute = db.execute;
+  const inserts = [];
+  db.query = async (sql, params = []) => {
+    if (sql.includes('is_active = 1')) return [[{ id: params[0] }]];
+    if (sql.includes('FROM applications WHERE')) return [[{ phone: params[0], name: 'Player One' }]];
+    if (sql.includes('SELECT id FROM support_messages')) return [[{ id: 1 }]];
+    if (sql.includes('FROM support_messages WHERE customer_phone')) return [[
+      { id: 4, senderRole: 'basic', senderName: 'Tahir', senderStaffId: 7, body: 'Basic reply', createdAt: new Date(), secondsAgo: 1 },
+      { id: 3, senderRole: 'supervisor', senderName: 'Old Name Match', senderStaffId: null, body: 'Old reply', createdAt: new Date(), secondsAgo: 2 },
+      { id: 2, senderRole: 'supervisor', senderName: 'Maria', senderStaffId: 1, body: 'Maria reply', createdAt: new Date(), secondsAgo: 3 },
+      { id: 1, senderRole: 'customer', senderName: 'Customer', senderStaffId: null, body: 'Help', createdAt: new Date(), secondsAgo: 4 },
+    ]];
+    throw new Error(`Unexpected SQL: ${sql}`);
+  };
+  db.execute = async (sql, params) => { inserts.push({ sql, params }); return [{ insertId: 5 }]; };
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const base = `http://127.0.0.1:${server.address().port}/api/support`;
+  const get = async (token) => (await (await fetch(`${base}/conversations/player-one/messages`, { headers: { Authorization: `Bearer ${token}` } })).json()).messages;
+  try {
+    const maria = await get(signSupervisorToken({ id: 1, name: 'Maria' }));
+    assert.deepEqual(maria.map((m) => [m.senderName, m.answeredByYou]), [
+      ['Player One', undefined], ['Maria', true], ['Old Name Match', false], ['Tahir', false],
+    ]);
+    const other = await get(signSupervisorToken({ id: 2, name: 'Old Name Match' }));
+    assert.deepEqual(other.map((m) => m.answeredByYou), [undefined, false, true, false], 'an older reply with no account matches by name');
+    const tahir = await get(signBasicUserToken({ id: 7, name: 'Tahir' }));
+    assert.deepEqual(tahir.map((m) => m.answeredByYou), [undefined, false, false, true], 'a basic user with the same ID as a supervisor is a different person');
+    const player = await get(signCustomerToken('player-one'));
+    assert.ok(player.every((m) => !('answeredByYou' in m) && !('senderStaffId' in m)), 'players never get staff account details');
+
+    await fetch(`${base}/conversations/player-one/messages`, {
+      method: 'POST', headers: { Authorization: `Bearer ${signBasicUserToken({ id: 7, name: 'Tahir' })}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'On it' }),
+    });
+    await fetch(`${base}/conversations/me/messages`, {
+      method: 'POST', headers: { Authorization: `Bearer ${signCustomerToken('player-one')}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message: 'Thanks' }),
+    });
+    assert.deepEqual(inserts.map((call) => [call.params[2], call.params[3], call.params[4]]), [
+      ['basic', 'Tahir', 7],
+      ['customer', 'Customer', null],
+    ], 'a staff reply saves who sent it; a player message saves no staff account');
+  } finally {
+    db.query = query;
+    db.execute = execute;
+    await new Promise((resolve) => server.close(resolve));
+  }
 });

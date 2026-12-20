@@ -33,6 +33,10 @@ function WaitingSummary({ conversations }) {
   )
 }
 
+function isStaffReply(message) {
+  return message.senderRole === 'supervisor' || message.senderRole === 'basic'
+}
+
 function InboxTimes({ item }) {
   const lastAt = item.lastMessageAtMs === null ? null : new Date(item.lastMessageAtMs)
   const waitingFor = item.waitingSinceMs === null ? null : (Date.now() - item.waitingSinceMs) / 1000
@@ -40,7 +44,7 @@ function InboxTimes({ item }) {
   let status = null
   if (waitingFor !== null && visitorLeft) status = <span className="support-inbox-wait missed">Not answered · visitor left</span>
   else if (waitingFor !== null) status = <span className={`support-inbox-wait ${getSupportWaitLevel(waitingFor)}`}>{formatSupportWaiting(waitingFor)}</span>
-  else if (item.lastSenderRole === 'supervisor' || item.lastSenderRole === 'basic') status = <span className="support-inbox-wait replied">Replied</span>
+  else if (item.lastSenderRole === 'supervisor' || item.lastSenderRole === 'basic') status = <span className="support-inbox-wait replied">{item.lastAnsweredBy ? `Replied by ${item.lastAnsweredBy}` : 'Replied'}</span>
   return (
     <span className="support-inbox-times">
       {lastAt && <time dateTime={lastAt.toISOString()}>Last message {formatSupportTime(lastAt)}</time>}
@@ -51,6 +55,8 @@ function InboxTimes({ item }) {
 
 export function SupportChatPage({ role }) {
   const isCustomer = role === 'customer'
+  // Staff see every staff reply on the team's side, each marked with who answered it.
+  const isOwnSide = (message) => (isCustomer ? message.senderRole === 'customer' : isStaffReply(message))
   const navigate = useNavigate()
   // Phones: "Minimize" goes back to where the customer opened the chat from (usually the dashboard).
   const minimize = () => leaveSupportChat(navigate)
@@ -393,11 +399,16 @@ export function SupportChatPage({ role }) {
               {!loading && !messages.length && !error && <p>No messages yet. Send a message to start the conversation.</p>}
               {messageMore && messages.length > 0 && <button type="button" onClick={loadOlder}>Load older messages</button>}
               <div className="support-messages" aria-label="Messages" ref={messagesBox} onScroll={onMessagesScroll}>
-                {messages.map((message) => <article key={message.id} className={`support-message ${message.senderRole === role ? 'own' : ''}`}>
+                {messages.map((message) => <article key={message.id} className={`support-message ${isOwnSide(message) ? 'own' : ''}`}>
                   <strong>{getSupportSenderName(message, prechatDetails)} ({message.senderRole === 'anonymous' ? 'anonymous visitor' : message.senderRole})</strong>
                   <time dateTime={new Date(supportMessageTime(message)).toISOString()}>{formatSupportTime(new Date(supportMessageTime(message)))}</time>
                   {message.body && <p>{message.body}</p>}
                   {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} onDownload={download} onResize={scrollToNewest} />}
+                  {!isCustomer && isStaffReply(message) && (
+                    <small className={`support-answered-by${message.answeredByYou ? ' is-you' : ''}`}>
+                      {message.answeredByYou ? `Answered by you (${message.senderName})` : `Answered by ${message.senderName}`}
+                    </small>
+                  )}
                 </article>)}
               </div>
               {!isCustomer && phone.startsWith('anon:') && conversationActive === false && <p role="status">This visitor is no longer connected. Replies are disabled.</p>}

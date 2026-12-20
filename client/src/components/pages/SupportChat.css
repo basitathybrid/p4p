@@ -295,6 +295,9 @@
 }
 
 .support-message strong { color: #fff; font-size: .85rem; }
+/* Staff only: who on the team answered this reply. */
+.support-answered-by { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .14); color: #e6d6ff; font-size: .78rem; font-weight: 700; }
+.support-answered-by.is-you { color: #a8f5c4; }
 .support-message time { color: #cdb7e6; }
 
 .support-message button {
