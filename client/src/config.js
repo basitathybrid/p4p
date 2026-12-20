@@ -110,6 +110,11 @@ const config = {
       Rooms: `${ROOT_URL}features/rooms`,
       Switch: (roomId, feature) => `${ROOT_URL}features/rooms/${encodeURIComponent(roomId)}/${encodeURIComponent(feature)}`,
     },
+    Staff: {
+      List: `${ROOT_URL}staff`,
+      ResetPassword: (role, id) => `${ROOT_URL}staff/${encodeURIComponent(role)}/${encodeURIComponent(id)}/reset-password`,
+      Active: (role, id) => `${ROOT_URL}staff/${encodeURIComponent(role)}/${encodeURIComponent(id)}/active`,
+    },
     Banners: {
       List: `${ROOT_URL}banners`,
       Image: (id, version) => `${ROOT_URL}banners/${encodeURIComponent(id)}/image?v=${encodeURIComponent(version)}`,

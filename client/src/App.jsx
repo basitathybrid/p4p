@@ -35,6 +35,7 @@ import { HOME_PATH, isHomePath } from './routes'
 import { trackPageView } from './analytics'
 import { isPathOn, useRoomFeatures } from './roomFeatures'
 import { SupervisorFeaturesPage } from './components/pages/SupervisorFeatures'
+import { SupervisorStaffPage } from './components/pages/SupervisorStaff'
 
 // A client's room link, /r/<game room ID>: remembered, then on to sign-up for that room.
 function RoomLink() {
@@ -69,6 +70,8 @@ function ProtectedRoute({ children, allowedRole }) {
     })
       .then(async (response) => {
         const data = await response.json().catch(() => null)
+        // The room's master switched this staff account off: say so on the login page.
+        if (response.status === 401 && data?.code === 'ACCOUNT_OFF') window.sessionStorage.setItem('p4p_login_notice', data.message)
         if (!response.ok || data?.role !== allowedRole) throw new Error('Invalid dashboard session.')
         setAuthStatus('valid')
       })
@@ -168,6 +171,7 @@ function App() {
       <Route path="/supervisor/id-verifications" element={<ProtectedRoute allowedRole="supervisor"><SupervisorIdVerificationsPage /></ProtectedRoute>} />
       <Route path="/supervisor/game-credit" element={<ProtectedRoute allowedRole="supervisor"><SupervisorGameCreditPage /></ProtectedRoute>} />
       <Route path="/supervisor/birthday-freeplay" element={<ProtectedRoute allowedRole="supervisor"><SupervisorBirthdayFreeplayPage /></ProtectedRoute>} />
+      <Route path="/supervisor/staff" element={<ProtectedRoute allowedRole="supervisor"><SupervisorStaffPage /></ProtectedRoute>} />
       <Route path="/supervisor/features" element={<ProtectedRoute allowedRole="supervisor"><SupervisorFeaturesPage /></ProtectedRoute>} />
       <Route path="/supervisor/settings" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPage /></ProtectedRoute>} />
       <Route path="/signup" element={<CustomerSignupPage />} />

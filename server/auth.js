@@ -61,6 +61,17 @@ function requireAuth(requiredRole) {
     } catch (error) {
       return res.status(401).json({ success: false, code: 'INVALID_TOKEN', message: 'Session expired, please log in again.' });
     }
+    if (req.user.role === 'supervisor' || req.user.role === 'basic') {
+      // A staff account the room's master switched off stops working at once, not when its
+      // sign-in runs out.
+      return gameRooms.isActiveStaff(req.user.role, req.user.id, req.gameRoomId).then((active) => {
+        if (active) return next();
+        return res.status(401).json({ success: false, code: 'ACCOUNT_OFF', message: 'This account is switched off. Please contact your master supervisor.' });
+      }, (error) => {
+        console.error('staff account check failed:', error);
+        return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to check your account.' });
+      });
+    }
     if (req.user.role !== 'customer') return next();
 
     // A player's sign-in names one game room. Check on every request that they still belong to

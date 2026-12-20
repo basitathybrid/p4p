@@ -1,0 +1,240 @@
+import { useCallback, useEffect, useState } from 'react'
+import config from '../../config'
+import { AppLayout } from '../layout/AppLayout'
+import { notifyAuditLogUpdated } from '../../auditEvents'
+import './SupervisorStaff.css'
+
+// The room's master supervisor adds and manages the room's own staff. The server decides the
+// room from the master's sign-in, so a new account always belongs to this room.
+
+function token() {
+  return window.localStorage.getItem('p4p_supervisor_token')
+}
+
+async function send(url, method, body) {
+  const response = await fetch(url, {
+    method,
+    headers: { Authorization: `Bearer ${token()}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(data?.message || 'Something went wrong. Please try again.')
+  return data
+}
+
+const ROLE_NAMES = { supervisor: 'Supervisor', basic: 'Basic user' }
+const LOGIN_PAGES = { supervisor: '/supervisorlogin', basic: '/basicuserlogin' }
+const EMPTY = { role: 'basic', name: '', username: '', email: '' }
+
+// Shown once after adding someone or resetting a password, to pass on privately.
+function PasswordNotice({ notice, onDone }) {
+  const link = `${window.location.origin}${LOGIN_PAGES[notice.role]}`
+  return (
+    <section className="staff-notice" aria-live="polite">
+      <h2>{notice.title}</h2>
+      <p>Give these to {notice.name} privately. The password is shown only now; they can change it in Account Settings.</p>
+      <dl>
+        <dt>Sign-in page</dt><dd><code>{link}</code></dd>
+        <dt>Username</dt><dd><code>{notice.username}</code></dd>
+        <dt>Temporary password</dt><dd><code>{notice.password}</code></dd>
+      </dl>
+      <button type="button" className="secondary-btn" onClick={onDone}>Done</button>
+    </section>
+  )
+}
+
+function AddStaffForm({ onAdded }) {
+  const [open, setOpen] = useState(false)
+  const [form, setForm] = useState(EMPTY)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+
+  const change = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }))
+
+  const submit = async (event) => {
+    event.preventDefault()
+    setSaving(true)
+    setError('')
+    try {
+      const data = await send(config.REST_API.Staff.List, 'POST', form)
+      onAdded(data.staff, data.temporaryPassword)
+      setForm(EMPTY)
+      setOpen(false)
+      notifyAuditLogUpdated()
+    } catch (addError) {
+      setError(addError.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  if (!open) return <button type="button" className="primary-btn staff-add-open" onClick={() => setOpen(true)}>Add a staff member</button>
+
+  return (
+    <form className="staff-add" onSubmit={submit} noValidate>
+      <h2>Add a staff member</h2>
+      {error && <p className="status-banner error" role="alert">{error}</p>}
+      <fieldset className="staff-role-choice">
+        <legend>Type of account</legend>
+        <label>
+          <input type="radio" name="role" value="basic" checked={form.role === 'basic'} onChange={change} />
+          <span><b>Basic user</b><small>Staff dashboard: ID checks, birthday freeplay, game credit settings</small></span>
+        </label>
+        <label>
+          <input type="radio" name="role" value="supervisor" checked={form.role === 'supervisor'} onChange={change} />
+          <span><b>Supervisor</b><small>Full supervisor dashboard for this room, without master settings</small></span>
+        </label>
+      </fieldset>
+      <div className="staff-add-fields">
+        <label>Full name<input name="name" value={form.name} onChange={change} maxLength={255} autoComplete="off" required /></label>
+        <label>Username<input name="username" value={form.username} onChange={change} maxLength={100} autoComplete="off" required /></label>
+        <label>Email<input type="email" name="email" value={form.email} onChange={change} maxLength={255} autoComplete="off" required /></label>
+      </div>
+      <div className="staff-add-actions">
+        <button type="submit" className="primary-btn" disabled={saving}>{saving ? 'Adding...' : 'Add staff member'}</button>
+        <button type="button" className="secondary-btn" disabled={saving} onClick={() => { setOpen(false); setError('') }}>Cancel</button>
+      </div>
+    </form>
+  )
+}
+
+function StaffRow({ person, busy, onReset, onSwitch }) {
+  const locked = person.isMaster
+  return (
+    <li className={`staff-row${person.isActive ? '' : ' is-off'}`}>
+      <div className="staff-person">
+        <b>
+          {person.name}
+          {person.isMaster && <span className="master-badge">Master</span>}
+          {person.isYou && <span className="staff-you">You</span>}
+        </b>
+        <small>{person.username} · {person.email}</small>
+      </div>
+      <span className={`staff-role staff-role-${person.role}`}>{ROLE_NAMES[person.role]}</span>
+      <span className={`staff-state${person.isActive ? '' : ' is-off'}`}>{person.isActive ? 'On' : 'Switched off'}</span>
+      <div className="staff-actions">
+        {locked ? (
+          <small className="staff-locked">{person.isYou ? 'Change your password in Account Settings' : 'Master account'}</small>
+        ) : (
+          <>
+            <button type="button" className="secondary-btn" disabled={busy} onClick={() => onReset(person)}>Reset password</button>
+            <button type="button" className={person.isActive ? 'danger-btn' : 'secondary-btn'} disabled={busy} onClick={() => onSwitch(person, !person.isActive)}>
+              {person.isActive ? 'Switch off' : 'Switch on'}
+            </button>
+          </>
+        )}
+      </div>
+    </li>
+  )
+}
+
+function SupervisorStaff() {
+  const [state, setState] = useState({ loading: true, error: '', staff: [] })
+  const [busy, setBusy] = useState('')
+  const [status, setStatus] = useState({ type: '', message: '' })
+  const [notice, setNotice] = useState(null)
+
+  const load = useCallback(async () => {
+    try {
+      const data = await send(config.REST_API.Staff.List, 'GET')
+      setState({ loading: false, error: '', staff: data.staff || [] })
+    } catch (error) {
+      setState({ loading: false, error: error.message, staff: [] })
+    }
+  }, [])
+
+  useEffect(() => { load() }, [load])
+
+  const key = (person) => `${person.role}:${person.id}`
+  const replace = (person) => setState((current) => ({
+    ...current,
+    staff: current.staff.map((item) => (key(item) === key(person) ? person : item)),
+  }))
+
+  async function onReset(person) {
+    if (!window.confirm(`Reset the password for ${person.name}? Their old password stops working.`)) return
+    setBusy(key(person))
+    setStatus({ type: '', message: '' })
+    try {
+      const data = await send(config.REST_API.Staff.ResetPassword(person.role, person.id), 'POST')
+      setNotice({ title: `New password for ${person.name}`, name: person.name, role: person.role, username: person.username, password: data.temporaryPassword })
+      notifyAuditLogUpdated()
+    } catch (error) {
+      setStatus({ type: 'error', message: error.message })
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function onSwitch(person, active) {
+    if (!active && !window.confirm(`Switch off ${person.name}? They are signed out at once and cannot sign in until you switch them back on.`)) return
+    setBusy(key(person))
+    setStatus({ type: '', message: '' })
+    try {
+      const data = await send(config.REST_API.Staff.Active(person.role, person.id), 'PUT', { active })
+      replace(data.staff)
+      setStatus({ type: 'success', message: `${person.name} is ${active ? 'switched back on' : 'switched off'}.` })
+      notifyAuditLogUpdated()
+    } catch (error) {
+      setStatus({ type: 'error', message: error.message })
+    } finally {
+      setBusy('')
+    }
+  }
+
+  if (state.loading) return <p role="status">Loading staff...</p>
+  if (state.error) return <p className="status-banner error" role="alert">{state.error}</p>
+
+  const groups = [
+    ['supervisor', 'Supervisors'],
+    ['basic', 'Basic users'],
+  ]
+
+  return (
+    <div className="staff-page">
+      <p className="staff-intro">
+        Add the people who help run your game room. Everyone you add works in this room only.
+        Switching someone off signs them out at once; nothing is deleted, and you can switch them back on.
+      </p>
+      {status.message && (
+        <p className={`status-banner ${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.message}</p>
+      )}
+      {notice ? (
+        <PasswordNotice notice={notice} onDone={() => setNotice(null)} />
+      ) : (
+        <AddStaffForm
+          onAdded={(person, password) => {
+            setState((current) => ({ ...current, staff: [...current.staff, person] }))
+            setNotice({ title: `${person.name} is added`, name: person.name, role: person.role, username: person.username, password })
+          }}
+        />
+      )}
+      {groups.map(([role, title]) => {
+        const people = state.staff.filter((person) => person.role === role)
+        return (
+          <section key={role} className="staff-group" aria-labelledby={`staff-${role}`}>
+            <h2 id={`staff-${role}`}>{title} <span>{people.length}</span></h2>
+            {people.length === 0 ? (
+              <p className="staff-empty">No {title.toLowerCase()} yet.</p>
+            ) : (
+              <ul className="staff-list">
+                {people.map((person) => (
+                  <StaffRow key={key(person)} person={person} busy={Boolean(busy)} onReset={onReset} onSwitch={onSwitch} />
+                ))}
+              </ul>
+            )}
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+export function SupervisorStaffPage() {
+  return (
+    <AppLayout route="supervisor">
+      <div className="page-header compact"><h1>Staff</h1></div>
+      <SupervisorStaff />
+    </AppLayout>
+  )
+}

@@ -6,6 +6,7 @@ const bcrypt = require('bcryptjs');
 process.env.JWT_SECRET = 'room-memberships-test-secret';
 
 const db = require('./db');
+require('./gameRooms').isActiveStaff = async () => true; // staff accounts here are all switched on
 // Every game room has every feature switched on in these tests.
 require('./roomFeatures').readFeatureRows = async () => [];
 const { app } = require('./index');

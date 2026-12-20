@@ -72,6 +72,7 @@ const profileImageBodyParser = express.raw({ type: '*/*', limit: MAX_PROFILE_IMA
 
 app.use(cors());
 app.use('/api/features', roomFeaturesRouter);
+app.use('/api/staff', require('./staff').router);
 app.use('/api/support', requireFeature('support_chat'), supportChatRouter);
 app.use('/api/lounge', requireFeature('game_lounge'), gameLoungeRouter);
 app.use('/api/birthday', requireFeature('birthday_freeplay'), birthdayRouter);

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { Icon } from '../ui/Icon'
@@ -8,7 +8,12 @@ export function SupervisorLoginPage() {
   const navigate = useNavigate()
   const [form, setForm] = useState({ identifier: '', password: '' })
   const [fieldErrors, setFieldErrors] = useState({})
-  const [status, setStatus] = useState({ type: 'idle', message: '' })
+  // Shown once after a switched-off account was signed out.
+  const [status, setStatus] = useState(() => {
+    const notice = window.sessionStorage.getItem('p4p_login_notice')
+    return notice ? { type: 'error', message: notice } : { type: 'idle', message: '' }
+  })
+  useEffect(() => { window.sessionStorage.removeItem('p4p_login_notice') }, [])
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 

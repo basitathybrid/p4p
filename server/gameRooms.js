@@ -71,6 +71,19 @@ async function isActiveMember(phone, roomId, conn = db) {
   return Boolean(rows[0]);
 }
 
+// A staff sign-in (supervisor or basic user) opens its room only while the account is still on
+// and still belongs to that room.
+const STAFF_TABLES = { supervisor: 'supervisors', basic: 'basic_users' };
+async function isActiveStaff(role, id, roomId, conn = db) {
+  const table = STAFF_TABLES[role];
+  if (!table) return false;
+  const [rows] = await conn.query(
+    `SELECT 1 AS found FROM ${table} WHERE id = ? AND game_room_id = ? AND is_active = 1 LIMIT 1`,
+    [id, roomId],
+  );
+  return Boolean(rows[0]);
+}
+
 module.exports = {
   DEFAULT_GAME_ROOM_ID,
   FREEPLAY_KINGZ_ROOM_CODE,
@@ -78,6 +91,7 @@ module.exports = {
   requestRoomId,
   toRoomId,
   listMemberships,
+  isActiveStaff,
   findRoomByCode,
   isPlayerInRoom,
   isActiveMember,

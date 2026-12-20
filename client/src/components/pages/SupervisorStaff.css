@@ -1,0 +1,220 @@
+/* Staff: the room master's list of the room's supervisors and basic users. */
+
+.staff-page {
+  display: grid;
+  gap: 16px;
+  max-width: 960px;
+}
+
+.staff-intro {
+  margin: 0;
+  color: #c9bfe3;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.staff-add-open { justify-self: start; }
+
+.staff-add,
+.staff-notice,
+.staff-group {
+  display: grid;
+  gap: 14px;
+  padding: 18px 20px;
+  border: 1px solid rgba(216, 170, 255, 0.24);
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(48, 26, 88, 0.92), rgba(28, 14, 52, 0.95));
+  color: #f3eeff;
+}
+
+.staff-notice { border-color: rgba(155, 231, 176, 0.45); }
+
+.staff-add h2,
+.staff-notice h2,
+.staff-group h2 {
+  margin: 0;
+  color: #fff;
+  font-size: 1.1rem;
+}
+
+.staff-group h2 span {
+  margin-left: 6px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(196, 92, 255, 0.18);
+  color: #e9d8ff;
+  font-size: 13px;
+}
+
+.staff-notice p { margin: 0; color: #e9e1fb; line-height: 1.5; }
+
+.staff-notice dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 8px 14px;
+  margin: 0;
+}
+
+.staff-notice dt { color: rgba(255, 255, 255, 0.7); }
+
+.staff-notice dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+  color: #fff;
+  font-weight: 700;
+}
+
+.staff-notice code { color: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+.staff-notice .secondary-btn { justify-self: start; }
+
+.staff-role-choice {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.staff-role-choice legend { margin-bottom: 8px; color: #fff; font-weight: 700; }
+
+.staff-role-choice label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border: 1px solid rgba(216, 170, 255, 0.22);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+}
+
+.staff-role-choice label:has(input:checked) {
+  border-color: #c45cff;
+  background: rgba(196, 92, 255, 0.14);
+}
+
+.staff-role-choice input { margin-top: 3px; accent-color: #c45cff; }
+.staff-role-choice span { display: grid; gap: 3px; }
+.staff-role-choice b { color: #fff; }
+.staff-role-choice small { color: #c9bfe3; font-size: 13px; line-height: 1.4; }
+
+.staff-add-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.staff-add-fields label {
+  display: grid;
+  gap: 6px;
+  color: #fff;
+  font-weight: 700;
+}
+
+.staff-add-fields input {
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid rgba(194, 133, 255, 0.35);
+  border-radius: 10px;
+  background: rgba(10, 4, 22, 0.6);
+  color: #fff;
+  font: inherit;
+}
+
+.staff-add-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.staff-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.staff-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(216, 170, 255, 0.16);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.staff-row.is-off { background: rgba(0, 0, 0, 0.2); }
+.staff-row.is-off .staff-person b { color: #b9aed2; }
+
+.staff-person { display: grid; gap: 3px; min-width: 0; }
+
+.staff-person b {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  color: #fff;
+  font-size: 15px;
+}
+
+.staff-person small {
+  overflow-wrap: anywhere;
+  color: #c9bfe3;
+  font-size: 13px;
+}
+
+.staff-you {
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.staff-role,
+.staff-state {
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.staff-role { background: rgba(196, 92, 255, 0.18); color: #e9d8ff; }
+.staff-role-basic { background: rgba(90, 160, 255, 0.18); color: #d6e7ff; }
+.staff-state { background: rgba(62, 224, 122, 0.16); color: #a8f5c4; }
+.staff-state.is-off { background: rgba(255, 110, 110, 0.16); color: #ffc2c2; }
+
+.staff-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.staff-actions button { min-height: 40px; }
+.staff-locked { color: #b9aed2; font-size: 12.5px; text-align: right; }
+.staff-empty { margin: 0; color: #c9bfe3; }
+
+.staff-actions .danger-btn {
+  padding: 8px 14px;
+  border: 1px solid rgba(255, 120, 120, 0.5);
+  border-radius: 10px;
+  background: rgba(255, 90, 90, 0.14);
+  color: #ffd0d0;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.staff-actions .danger-btn:disabled { opacity: .6; cursor: default; }
+
+@media (max-width: 720px) {
+  .staff-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .staff-person { grid-column: 1 / -1; }
+  .staff-role { justify-self: start; }
+  .staff-actions { grid-column: 1 / -1; justify-content: flex-start; }
+  .staff-locked { text-align: left; }
+}
+
+@media (max-width: 520px) {
+  .staff-add, .staff-notice, .staff-group { padding: 16px; }
+  .staff-notice dl { grid-template-columns: 1fr; }
+  .staff-notice dd { margin-bottom: 6px; }
+  .staff-actions button { flex: 1 1 auto; }
+}

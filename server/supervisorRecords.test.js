@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 
 process.env.JWT_SECRET = 'supervisor-records-test-secret';
 const db = require('./db');
+require('./gameRooms').isActiveStaff = async () => true; // staff accounts here are all switched on
 const { app } = require('./index');
 const { signSupervisorToken, signBasicUserToken, signCustomerToken } = require('./auth');
 

@@ -96,6 +96,7 @@ export function AppLayout({ route, children }) {
     'Lounge Reports': 'alert',
     'ID Verifications': 'shield',
     'Birthday Freeplay': 'gift',
+    Staff: 'users',
     'Game Room Features': 'toggles',
     Settings: 'settings',
   }
@@ -110,6 +111,7 @@ export function AppLayout({ route, children }) {
     'ID Verifications': '/supervisor/id-verifications',
     'Birthday Freeplay': '/supervisor/birthday-freeplay',
     'Game Credit': '/supervisor/game-credit',
+    Staff: '/supervisor/staff',
     'Game Room Features': '/supervisor/features',
   }
   const basicPaths = {
@@ -117,7 +119,7 @@ export function AppLayout({ route, children }) {
     'Birthday Freeplay': '/basic-user/birthday-freeplay',
     'ID Verifications': '/basic-user/id-verifications',
   }
-  // Home Banners is only for the master supervisor account.
+  // Home Banners and Staff are only for the room's master supervisor account.
   const isMasterSupervisor = useIsMasterSupervisor(route === 'supervisor')
   // Features the platform owner switched off for this game room are left out of the menus;
   // Game Room Features itself is only for the platform owner.
@@ -227,6 +229,12 @@ export function AppLayout({ route, children }) {
     })
       .then(async (response) => {
         const data = await response.json().catch(() => null)
+        // The room's master switched this staff account off: sign out at once.
+        if (response.status === 401 && data?.code === 'ACCOUNT_OFF') {
+          window.sessionStorage.setItem('p4p_login_notice', data.message)
+          handleLogout()
+          return
+        }
         if (!response.ok) throw new Error(data?.message || 'Unable to load notifications.')
         setNotifications(Array.isArray(data.notifications) ? data.notifications : [])
         setUnreadNotificationCount(Number(data.unreadCount) || 0)
@@ -495,7 +503,7 @@ export function AppLayout({ route, children }) {
           {(route === 'customer'
             ? customerSidebar
             : currentRole.sidebar
-              .filter((item) => item !== 'Home Banners' || (route === 'supervisor' && isMasterSupervisor))
+              .filter((item) => (item !== 'Home Banners' && item !== 'Staff') || (route === 'supervisor' && isMasterSupervisor))
               .filter((item) => item !== 'Game Room Features' || (route === 'supervisor' && platformOwner))
               .map((item, index) => ({
               label: index === 0 ? 'Home' : route === 'supervisor' && item === 'Transactions' ? 'Recent Transactions' : item,
