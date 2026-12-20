@@ -36,6 +36,9 @@ function fakeDatabase({ memberships = [], account = { last_game_room_id: null, c
       const activeOnly = sql.includes("status <> 'rejected'");
       return [state.memberships.some((row) => row.game_room_id === params[1] && (!activeOnly || row.status !== 'rejected')) ? [{ found: 1 }] : []];
     }
+    if (sql.includes('FROM lounge_messages WHERE id = ?')) {
+      return [[{ id: params[0], customer_phone: PHONE, sender_name: 'Ava', sender_tier: 'Bronze', body: 'hello', created_at: new Date() }]];
+    }
     if (sql.includes('LEFT JOIN lounge_bans b ON')) {
       const row = state.memberships.find((item) => item.game_room_id === params[1]);
       return [row ? [{ name: 'Ava', status: row.status, tier: 'Bronze', banned: 0 }] : []];
@@ -254,6 +257,22 @@ test('a room that turned the player down, or has not approved them yet, keeps it
 
       const member = await fetch(`${base}/api/lounge/games/golden-dragon/messages`, { headers: json(signCustomerToken(PHONE, 1)) });
       assert.equal(member.status, 200);
+    });
+  } finally {
+    fake.restore();
+  }
+});
+
+test("chatting in one room's lounge never makes the player wait in another room's", async () => {
+  const fake = fakeDatabase({ memberships: [{ game_room_id: 1, status: 'approved' }, { game_room_id: 2, status: 'approved' }] });
+  try {
+    await withServer(async (base) => {
+      const send = (room) => fetch(`${base}/api/lounge/games/golden-dragon/messages`, {
+        method: 'POST', headers: json(signCustomerToken(PHONE, room)), body: JSON.stringify({ body: `hello room ${room}` }),
+      });
+      assert.equal((await send(1)).status, 201);
+      assert.equal((await send(2)).status, 201, 'a message in room 1 does not hold up room 2');
+      assert.equal((await send(2)).status, 429, 'the pause still applies within a room');
     });
   } finally {
     fake.restore();

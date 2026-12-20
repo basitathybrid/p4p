@@ -151,11 +151,13 @@ router.post('/games/:game/messages', requireCustomerAuth, requireLoungeGame, exp
     const blocked = postBlockReason(player);
     if (blocked) return res.status(403).json({ success: false, code: 'FORBIDDEN', message: blocked });
 
+    // The "slow down" pause is per room: chatting in one room's lounge never holds up another's.
     const now = Date.now();
-    if (now - (lastPostAt.get(phone) || 0) < POST_COOLDOWN_MS) {
+    const cooldownKey = `${requestRoomId(req)}:${phone}`;
+    if (now - (lastPostAt.get(cooldownKey) || 0) < POST_COOLDOWN_MS) {
       return res.status(429).json({ success: false, code: 'TOO_FAST', message: 'Slow down a little before sending another message.' });
     }
-    lastPostAt.set(phone, now);
+    lastPostAt.set(cooldownKey, now);
 
     const [result] = await db.query(
       'INSERT INTO lounge_messages (game, customer_phone, sender_name, sender_tier, body, game_room_id) VALUES (?, ?, ?, ?, ?, ?)',
