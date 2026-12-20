@@ -3,6 +3,7 @@ import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { forgetRoomFeatures } from '../../roomFeatures'
+import { CopyLink, roomLinkFor } from '../ui/RoomLinkBox'
 import './SupervisorFeatures.css'
 
 // The platform owner (Damian's master account) switches features on or off for each game
@@ -23,6 +24,10 @@ function RoomCard({ room, catalog, saving, onSwitch }) {
         </div>
         <span className="room-features-count">{onCount} of {catalog.length} on</span>
       </header>
+      <div className="room-features-link">
+        <span>Player sign-up link</span>
+        <CopyLink link={roomLinkFor(room.roomCode)} />
+      </div>
       <ul className="room-features-list">
         {catalog.map((feature) => {
           const on = Boolean(room.features[feature.key])
@@ -93,7 +98,7 @@ function NewRoomForm({ onCreated }) {
   }
 
   if (created) {
-    const link = `${window.location.origin}/r/${created.room.roomCode}`
+    const link = roomLinkFor(created.room.roomCode)
     return (
       <section className="room-new is-done" aria-live="polite">
         <h2>{created.room.name} is ready</h2>

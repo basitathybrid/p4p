@@ -75,6 +75,9 @@ function fakeDatabase() {
       return [{ affectedRows: before - tables[t].length }];
     }
     if (sql.startsWith('DELETE FROM notifications')) { notices.push(params); return [{ affectedRows: 0 }]; }
+    if (sql.startsWith('SELECT name, room_code FROM game_rooms WHERE id = ?')) {
+      return [[{ name: `Room ${params[0]}`, room_code: `700000${params[0]}` }]];
+    }
     if (sql.includes('GET_LOCK') || sql.includes('RELEASE_LOCK')) return [[{ locked: 1 }]];
     throw new Error(`unexpected query: ${sql}`);
   }
@@ -256,6 +259,22 @@ test("a master deletes their own room's staff, but not other rooms' staff, maste
       r = await call(base, helperToken);
       assert.equal(r.status, 401, 'a deleted account is signed out at once');
       assert.equal((await call(`${base}/supervisor/4`, sup(3, 2), 'DELETE')).status, 404, 'already gone');
+    });
+  } finally {
+    fake.restore();
+  }
+});
+
+test("a master gets their own room's player link; other staff get nothing", async () => {
+  const fake = fakeDatabase();
+  try {
+    await withServer(async (base) => {
+      let r = await call(`${base}/room-link`, sup(3, 2));
+      assert.equal(r.status, 200);
+      assert.deepEqual(r.json.room, { name: 'Room 2', roomCode: '7000002' });
+      r = await call(`${base}/room-link`, sup(1, 1));
+      assert.equal(r.json.room.roomCode, '7000001');
+      assert.equal((await call(`${base}/room-link`, sup(4, 2))).status, 403);
     });
   } finally {
     fake.restore();

@@ -79,6 +79,18 @@ async function findRoomStaff(role, id, gameRoomId, conn = db) {
   return row || null;
 }
 
+// The master's own room and its player sign-up link code, for the "share your link" box.
+router.get('/room-link', requireSupervisorAuth, requireRoomMaster, async (req, res) => {
+  try {
+    const [[room]] = await db.query('SELECT name, room_code FROM game_rooms WHERE id = ?', [requestRoomId(req)]);
+    if (!room) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Game room not found.' });
+    return res.json({ success: true, room: { name: room.name, roomCode: room.room_code } });
+  } catch (error) {
+    console.error('load room link failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load your room link.' });
+  }
+});
+
 router.get('/', requireSupervisorAuth, requireRoomMaster, async (req, res) => {
   try {
     const gameRoomId = requestRoomId(req);

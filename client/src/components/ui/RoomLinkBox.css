@@ -1,0 +1,36 @@
+.room-link-box {
+  display: grid;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 16px 18px;
+  border: 1px solid rgba(155, 231, 176, 0.35);
+  border-radius: 16px;
+  background: linear-gradient(135deg, rgba(48, 26, 88, 0.92), rgba(28, 14, 52, 0.95));
+  color: #f3eeff;
+}
+
+.room-link-box h2 { margin: 0 0 4px; color: #fff; font-size: 1.05rem; }
+.room-link-box p { margin: 0; color: #d6cbeb; font-size: 14px; line-height: 1.5; }
+
+.room-link-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.room-link-copy code {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 9px 12px;
+  border: 1px solid rgba(194, 133, 255, 0.35);
+  border-radius: 10px;
+  background: rgba(10, 4, 22, 0.6);
+  color: #fff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.room-link-copy button { min-height: 40px; white-space: nowrap; }

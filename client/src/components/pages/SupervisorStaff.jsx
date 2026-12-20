@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { notifyAuditLogUpdated } from '../../auditEvents'
+import { RoomLinkBox } from '../ui/RoomLinkBox'
 import './SupervisorStaff.css'
 
 // The room's master supervisor adds and manages the room's own staff. The server decides the
@@ -217,6 +218,7 @@ function SupervisorStaff() {
         Add the people who help run your game room. Everyone you add works in this room only.
         Switching someone off signs them out at once and you can switch them back on later; deleting removes their login for good.
       </p>
+      <RoomLinkBox />
       {status.message && (
         <p className={`status-banner ${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.message}</p>
       )}

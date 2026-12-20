@@ -208,3 +208,7 @@
     margin-bottom: 6px;
   }
 }
+
+/* Each room's player sign-up link, to copy and pass on. */
+.room-features-link { display: grid; gap: 6px; }
+.room-features-link > span { color: #c9bfe3; font-size: 13px; font-weight: 700; }
