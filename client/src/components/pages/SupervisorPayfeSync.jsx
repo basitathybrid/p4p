@@ -154,6 +154,12 @@ function RewardsRoom({ room, earliestStartDate, configured, onChanged }) {
         </div>
       )}
       {!rewards.enabled && !earliestStartDate && <p className="payfe-note">Available after the first successful PayFe check.</p>}
+      {room.playersWithoutLogin > 0 && (
+        <p className="payfe-note">
+          {room.playersWithoutLogin} approved {room.playersWithoutLogin === 1 ? 'player has' : 'players have'} PayFe deposits but no app login.
+          Their deposits count for tiers, but they get no mission points until they sign up in the app.
+        </p>
+      )}
       {rewards.enabled && !confirming && (
         <div className="payfe-filters">
           <button type="button" className="secondary-btn" onClick={() => setConfirming('off')}>Go back to the CSV upload</button>

@@ -25,7 +25,7 @@ if (!enabled || !safeName) {
   const { applyPayfeRewards } = require('./payfeRewards');
   const { getPointsSummary } = require('./gameCredit');
   const { app } = require('./index');
-  const { signCustomerToken } = require('./auth');
+  const { signCustomerToken, signSupervisorToken } = require('./auth');
 
   const ENV = { PAYFE_API_KEY: 'fake-key', PAYFE_REPORT_SIGNING_SECRET: 'ZmFrZS1zZWNyZXQ=' };
   const ROOM = '6326749';
@@ -35,6 +35,7 @@ if (!enabled || !safeName) {
   const C = '12025550103'; // approved, room 2 only
   const U = '12025550104'; // never registered
   const P = '12025550105'; // application still pending review, room 1
+  const D = '12025550106'; // approved, room 1, but no app login
   const actor = { id: 1, username: 'it-owner', role: 'supervisor', gameRoomId: 1 };
   let clock = new Date('2026-12-22T12:00:00Z');
   const tick = () => { clock = new Date(clock.getTime() + 5 * 60000); return clock; };
@@ -87,6 +88,7 @@ if (!enabled || !safeName) {
       await db.query(`DELETE FROM ${table}`);
     }
     await db.query("INSERT IGNORE INTO game_rooms (id, room_code, name) VALUES (2, ?, 'FAKE Second Room')", [ROOM2]);
+    await db.query("DELETE FROM supervisors WHERE username = 'fake-owner'");
     const application = (phone, room, status) => db.query(
       `INSERT INTO applications (phone, profile_id, name, email, status, submitted_at, game_room_id)
        VALUES (?, ?, ?, ?, ?, NOW(), ?)`,
@@ -96,6 +98,7 @@ if (!enabled || !safeName) {
     await application(B, 1, 'approved');
     await application(C, 2, 'approved');
     await application(P, 1, 'pending_review');
+    await application(D, 1, 'approved');
     for (const phone of [A, B, C]) await db.query("INSERT INTO customers (phone, password_hash) VALUES (?, 'not-a-real-hash')", [phone]);
     await db.query(`INSERT INTO daily_missions (title, description, mission_type, target, reward_points, status, game_room_id) VALUES
       ('FAKE one deposit', 'test', 'Transaction Count', 1, 100, 'Active', 1),
@@ -139,6 +142,7 @@ if (!enabled || !safeName) {
       payfeRow({ phoneNumber: `+${U}`, transactionId: 'FAKE-T8', referenceId: 'R-T8', transactionDateTime: '2026-12-21 17:15:00', amountUsd: 40 }),
       payfeRow({ phoneNumber: `+${P}`, transactionId: 'FAKE-T9', referenceId: 'R-T9', transactionDateTime: '2026-12-21 17:20:00', amountUsd: 15 }),
       payfeRow({ transactionId: 'FAKE-TN', referenceId: 'R-TN', transactionDateTime: '2026-12-21 17:25:00', amountUsd: 9, transactionSystem: 'OTHER', grName: null }),
+      payfeRow({ phoneNumber: `+${D}`, transactionId: 'FAKE-TD', referenceId: 'R-TD', transactionDateTime: '2026-12-21 17:30:00', amountUsd: 20 }),
     ];
     const result = await sync(rows);
     assert.equal(result.ok, true);
@@ -155,7 +159,7 @@ if (!enabled || !safeName) {
     assert.equal(b.tier, 'Silver');
 
     const stored = await rewardRows();
-    assert.deepEqual(stored.map((r) => r.transaction_id), ['FAKE-T0', 'FAKE-T1', 'FAKE-T2', 'FAKE-T3', 'FAKE-T4', 'FAKE-T5', 'FAKE-T6']);
+    assert.deepEqual(stored.map((r) => r.transaction_id), ['FAKE-T0', 'FAKE-T1', 'FAKE-T2', 'FAKE-T3', 'FAKE-T4', 'FAKE-T5', 'FAKE-T6', 'FAKE-TD']);
     const t1 = stored.find((r) => r.transaction_id === 'FAKE-T1');
     assert.deepEqual([t1.transaction_amount, t1.source], ['99.93', 'payfe'], 'the earlier CSV row was replaced, not added to');
     assert.ok(!stored.some((r) => [C, U, P].includes(r.phone)), 'other rooms, unregistered and unapproved players get nothing');
@@ -166,7 +170,30 @@ if (!enabled || !safeName) {
     // T2 to 21 Dec. A: "one deposit" on both days = 200. B: one completed deposit = 100.
     assert.equal(await points(A), 200);
     assert.equal(await points(B), 100);
+    // D has no app login: the deposit counts for the tier, no points, and the check says so.
+    assert.equal(Number((await usage(D)).volume), 20);
+    assert.equal(await points(D), 0);
+    assert.equal(result.rewards[0].noLoginPlayers, 1);
     await reconcile();
+  });
+
+  test('2b. the PayFe Sync page counts approved players with deposits but no app login', async () => {
+    const [created] = await db.query(
+      "INSERT INTO supervisors (full_name, username, email, password_hash, is_platform_owner, is_active, game_room_id) VALUES ('FAKE Owner', 'fake-owner', 'owner@example.test', 'not-a-real-hash', 1, 1, 1)",
+    );
+    const token = signSupervisorToken({ id: created.insertId, username: 'fake-owner', game_room_id: 1 });
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    try {
+      const response = await fetch(`http://127.0.0.1:${server.address().port}/api/payfe-sync/status`, { headers: { Authorization: `Bearer ${token}` } });
+      assert.equal(response.status, 200);
+      const body = await response.json();
+      const rooms = new Map(body.rooms.map((room) => [room.id, room.playersWithoutLogin]));
+      assert.equal(rooms.get(1), 1, 'D only: A and B have logins, U is not registered, P is not approved');
+      assert.equal(rooms.get(2), 0);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
   });
 
   test('3. checking the same transactions again changes nothing', async () => {

@@ -25,7 +25,7 @@ test('mission awards are only inserted when the corresponding target is reached'
           { id: 3, title: 'More transactions', mission_type: 'Transaction Count', target: 10, reward_points: 500 },
         ]];
       }
-      if (sql.includes('INSERT IGNORE INTO customer_points_ledger')) {
+      if (sql.includes('INSERT INTO customer_points_ledger')) {
         awards.push(params);
         return [{ affectedRows: 1 }];
       }
@@ -67,7 +67,7 @@ test('streak cycles award once on the final login day and restart independently'
         })];
       }
       if (sql.includes('FROM daily_missions')) return [missions];
-      if (sql.includes('INSERT IGNORE INTO customer_points_ledger')) {
+      if (sql.includes('INSERT INTO customer_points_ledger')) {
         const [, missionId, points, date] = params;
         if (!awards.some((award) => award.missionId === missionId && award.date === date)) {
           awards.push({ missionId, points, date });
@@ -111,7 +111,7 @@ test('a missed day breaks mission progress and yesterday alone cannot trigger an
   const conn = {
     async query(sql, params) {
       if (sql.includes('FROM daily_missions')) return [[mission]];
-      if (sql.includes('INSERT IGNORE INTO customer_points_ledger')) {
+      if (sql.includes('INSERT INTO customer_points_ledger')) {
         awards.push(params);
         return [{ affectedRows: 1 }];
       }
@@ -168,7 +168,7 @@ test('the 5 AM upload credits transaction missions for the mission days in the f
       if (sql.includes('FROM customer_login_days')) return [[{ activity_date: '2026-12-01' }]];
       if (sql.includes('GROUP BY mission_id')) return [[]];
       if (sql.includes('FROM daily_missions')) return [missions];
-      if (sql.includes('INSERT IGNORE INTO customer_points_ledger')) {
+      if (sql.includes('INSERT INTO customer_points_ledger')) {
         const [, missionId, , day] = params;
         if (ledger.some((row) => row.missionId === missionId && row.day === day)) return [{ affectedRows: 0 }];
         ledger.push({ missionId, day });

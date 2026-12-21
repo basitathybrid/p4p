@@ -1,6 +1,6 @@
 const db = require('./db');
 const { writeAuditLog } = require('./auditLog');
-const { creditTransactionMissions, revokeTransactionMissions } = require('./missionService');
+const { creditTransactionMissions, hasAppLogin, revokeTransactionMissions } = require('./missionService');
 const { DEFAULT_THRESHOLDS, getTierThresholds, tierForVolume: calculateTier } = require('./tierService');
 const { createTierChangeNotification } = require('./notificationService');
 const { isWelcomeMonthActive } = require('./tierWelcome');
@@ -170,8 +170,12 @@ async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, trans
   const revokedMissions = lostTransactions.length
     ? await revokeTransactionMissions(conn, phone, gameRoomId, lostTransactions)
     : [];
+  // A player without an app login cannot hold points: say so instead of failing the upload.
+  if (transactionDates.length && !(await hasAppLogin(conn, phone))) {
+    return { revokedMissions, missionsSkippedNoLogin: true };
+  }
   await creditTransactionMissions(conn, phone, gameRoomId, transactionDates);
-  return { revokedMissions };
+  return { revokedMissions, missionsSkippedNoLogin: false };
 }
 
 // Imports one game room's transactions: only that room's approved players are matched, so a
@@ -271,11 +275,13 @@ async function importTransactions(csv, actor, gameRoomId) {
     }
 
     const importedPhones = [...new Set(report.imported.map((row) => row.phone))];
+    let noLoginPlayers = 0;
     for (const phone of importedPhones) {
-      await refreshPlayerRewards(conn, phone, gameRoomId, {
+      const refreshed = await refreshPlayerRewards(conn, phone, gameRoomId, {
         thresholds,
         transactionDates: report.imported.filter((row) => row.phone === phone).map((row) => row.transactionDate),
       });
+      if (refreshed?.missionsSkippedNoLogin) noLoginPlayers += 1;
     }
 
     if (actor) {
@@ -285,11 +291,12 @@ async function importTransactions(csv, actor, gameRoomId) {
         unmatched: report.unmatched.length,
         invalid: report.invalid.length,
         fromPayfe: report.fromPayfe.length,
+        noLoginPlayers,
       }, conn);
     }
 
     await conn.commit();
-    return { success: true, ...report, totals: { imported: report.imported.length, duplicates: report.duplicates.length, unmatched: report.unmatched.length, invalid: report.invalid.length, fromPayfe: report.fromPayfe.length } };
+    return { success: true, ...report, totals: { imported: report.imported.length, duplicates: report.duplicates.length, unmatched: report.unmatched.length, invalid: report.invalid.length, fromPayfe: report.fromPayfe.length, noLoginPlayers } };
   } catch (error) {
     await conn.rollback();
     throw error;

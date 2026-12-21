@@ -384,6 +384,18 @@ router.get('/status', async (req, res) => {
     const earliestStartDate = await earliestRewardsStartDate(db);
     const settings = new Map();
     for (const room of rooms) settings.set(room.id, await getRewardsSetting(db, room.id));
+    // Approved players with PayFe deposits but no app login: their deposits count for tiers but
+    // cannot earn mission points until they sign up in the app.
+    const [noLogin] = await db.query(
+      `SELECT membership.game_room_id, COUNT(DISTINCT membership.phone) AS players
+       FROM applications membership
+       LEFT JOIN customers login ON login.phone = membership.phone
+       WHERE membership.status = 'approved' AND login.phone IS NULL
+         AND EXISTS (SELECT 1 FROM payfe_transactions payfe
+                     WHERE payfe.phone = membership.phone AND payfe.game_room_id = membership.game_room_id)
+       GROUP BY membership.game_room_id`,
+    );
+    const noLoginByRoom = new Map(noLogin.map((row) => [Number(row.game_room_id), Number(row.players)]));
     return res.json({
       success: true,
       earliestStartDate,
@@ -397,6 +409,7 @@ router.get('/status', async (req, res) => {
       rooms: rooms.map((room) => ({
         id: room.id, name: room.name, roomCode: room.room_code, stored: Number(room.kept_count || 0), pending: Number(room.pending || 0),
         rewards: settings.get(room.id),
+        playersWithoutLogin: noLoginByRoom.get(Number(room.id)) || 0,
       })),
     });
   } catch (error) {

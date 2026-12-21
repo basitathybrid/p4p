@@ -1,6 +1,10 @@
 process.env.NODE_ENV = 'test';
 process.env.DB_NAME = 'p4p_test';
 
+// Freeplay Kingz, the room the migrations create; sign-up needs the room the player joins.
+const ROOM_CODE = '6326749';
+const ROOM_ID = 1;
+
 const test = require('node:test');
 const assert = require('node:assert/strict');
 
@@ -38,8 +42,9 @@ test('normalizePhone treats numbers with and without the US country code as the 
 
 test('createSignupSession requires a player mobile ID', async () => {
   const result = await createSignupSession({
+    roomCode: ROOM_CODE,
     name: 'Ava Johnson',
-    phone: '+1 (415) 555-0133',
+    phone: '+14155550133',
     email: 'ava@example.com',
     password: 'SuperSecret1',
     playerMobileId: '   ',
@@ -51,8 +56,9 @@ test('createSignupSession requires a player mobile ID', async () => {
 
 test('createSignupSession accepts an optional numeric player ID', async () => {
   const result = await createSignupSession({
+    roomCode: ROOM_CODE,
     name: 'No Player ID',
-    phone: '+1 (415) 555-0144',
+    phone: '+14155550144',
     email: 'numeric@example.com',
     password: 'SuperSecret1',
     playerMobileId: 'M-0144',
@@ -64,8 +70,9 @@ test('createSignupSession accepts an optional numeric player ID', async () => {
 
 test('createSignupSession rejects a non-numeric player ID', async () => {
   const result = await createSignupSession({
+    roomCode: ROOM_CODE,
     name: 'Invalid Player ID',
-    phone: '+1 (415) 555-0145',
+    phone: '+14155550145',
     email: 'invalid@example.com',
     password: 'SuperSecret1',
     playerMobileId: 'M-0145',
@@ -78,8 +85,9 @@ test('createSignupSession rejects a non-numeric player ID', async () => {
 
 test('createSignupSession stores a six digit OTP and rejects duplicate phone numbers', async () => {
   const first = await createSignupSession({
+    roomCode: ROOM_CODE,
     name: 'Ava Johnson',
-    phone: '+1 (415) 555-0133',
+    phone: '+14155550133',
     email: 'ava@example.com',
     password: 'SuperSecret1',
     playerMobileId: 'M-120-777-872',
@@ -89,8 +97,9 @@ test('createSignupSession stores a six digit OTP and rejects duplicate phone num
   assert.match(String(first.otpCode), /^[0-9]{6}$/);
 
   const second = await createSignupSession({
+    roomCode: ROOM_CODE,
     name: 'Another User',
-    phone: '+1 (415) 555-0133',
+    phone: '+14155550133',
     email: 'other@example.com',
     password: 'AnotherSecret1',
     playerMobileId: 'M-999',
@@ -102,30 +111,32 @@ test('createSignupSession stores a six digit OTP and rejects duplicate phone num
 
 test('verifySignupOtp increments attempts and locks after three invalid attempts', async () => {
   await createSignupSession({
+    roomCode: ROOM_CODE,
     name: 'Mia Thompson',
-    phone: '+1 (310) 555-0199',
+    phone: '+13105550199',
     email: 'mia@example.com',
     password: 'SuperSecret1',
     playerMobileId: 'M-310',
   });
 
-  const wrong1 = await verifySignupOtp('+1 (310) 555-0199', '000000');
+  const wrong1 = await verifySignupOtp('+13105550199', '000000');
   assert.equal(wrong1.success, false);
   assert.equal(wrong1.attempts, 1);
 
-  const wrong2 = await verifySignupOtp('+1 (310) 555-0199', '111111');
+  const wrong2 = await verifySignupOtp('+13105550199', '111111');
   assert.equal(wrong2.success, false);
   assert.equal(wrong2.attempts, 2);
 
-  const wrong3 = await verifySignupOtp('+1 (310) 555-0199', '222222');
+  const wrong3 = await verifySignupOtp('+13105550199', '222222');
   assert.equal(wrong3.success, false);
   assert.equal(wrong3.locked, true);
   assert.equal(wrong3.attempts, 3);
 });
 
 test('expired OTP lockout allows a full signup restart with a new OTP', async () => {
-  const phone = '+1 (310) 555-0124';
+  const phone = '+13105550124';
   const created = await createSignupSession({
+    roomCode: ROOM_CODE,
     name: 'Locked Customer',
     phone,
     email: 'locked@example.com',
@@ -141,6 +152,7 @@ test('expired OTP lockout allows a full signup restart with a new OTP', async ()
   await db.query('UPDATE signup_sessions SET locked_until = DATE_SUB(NOW(), INTERVAL 1 SECOND) WHERE phone = ?', [normalizePhone(phone)]);
 
   const restarted = await createSignupSession({
+    roomCode: ROOM_CODE,
     name: 'Locked Customer Updated',
     phone,
     email: 'locked.updated@example.com',
@@ -153,8 +165,9 @@ test('expired OTP lockout allows a full signup restart with a new OTP', async ()
 });
 
 test('login with a locked signup phone returns the active lockout', async () => {
-  const phone = '+1 (310) 555-0125';
+  const phone = '+13105550125';
   await createSignupSession({
+    roomCode: ROOM_CODE,
     name: 'Login Locked Customer',
     phone,
     email: 'login.locked@example.com',
@@ -174,8 +187,9 @@ test('login with a locked signup phone returns the active lockout', async () => 
 });
 
 test('signup request with a locked phone returns the waiting state', async () => {
-  const phone = '+1 (310) 555-0126';
+  const phone = '+13105550126';
   await createSignupSession({
+    roomCode: ROOM_CODE,
     name: 'Signup Locked Customer',
     phone,
     email: 'signup.locked@example.com',
@@ -188,6 +202,7 @@ test('signup request with a locked phone returns the waiting state', async () =>
   await verifySignupOtp(phone, '222222');
 
   const result = await createSignupSession({
+    roomCode: ROOM_CODE,
     name: 'Signup Locked Customer Retry',
     phone,
     email: 'signup.locked.retry@example.com',
@@ -202,8 +217,9 @@ test('signup request with a locked phone returns the waiting state', async () =>
 
 test('verified signup enters pending review and can be edited only before decision', async () => {
   const created = await createSignupSession({
+    roomCode: ROOM_CODE,
     name: 'Taylor Reed',
-    phone: '+1 (212) 555-0188',
+    phone: '+12125550188',
     email: 'taylor@example.com',
     password: 'SuperSecret1',
     playerMobileId: 'M-1',
@@ -213,16 +229,16 @@ test('verified signup enters pending review and can be edited only before decisi
     telegram: '@taylor_tg',
   });
 
-  const verified = await verifySignupOtp('+1 (212) 555-0188', created.otpCode);
+  const verified = await verifySignupOtp('+12125550188', created.otpCode);
   assert.equal(verified.success, true);
   assert.equal(verified.status, 'pending_review');
 
-  const pending = await listApplications('pending_review');
+  const pending = await listApplications('pending_review', ROOM_ID);
   assert.equal(pending.length, 1);
   assert.equal(pending[0].phone, '12125550188');
   assert.equal(String(pending[0].playerId), '1001');
 
-  const updated = await updateApplication('+1 (212) 555-0188', {
+  const updated = await updateApplication('+12125550188', ROOM_ID, {
     name: 'Taylor Reed Jr.',
     instagram: '@updatedtaylor',
   });
@@ -231,37 +247,43 @@ test('verified signup enters pending review and can be edited only before decisi
   assert.equal(updated.application.name, 'Taylor Reed Jr.');
   assert.equal(updated.application.instagram, '@updatedtaylor');
 
-  const decided = await decideApplication('+1 (212) 555-0188', 'approved', 'Maria Rodriguez');
+  const decided = await decideApplication('+12125550188', ROOM_ID, 'approved', 'Maria Rodriguez');
   assert.equal(decided.success, true);
   assert.equal(decided.application.status, 'approved');
   assert.equal(decided.application.review.reviewer, 'Maria Rodriguez');
 
-  const afterDecisionEdit = await updateApplication('+1 (212) 555-0188', {
-    name: 'Should Fail',
+  // An approved player can still update their profile; a rejected one cannot (below).
+  const afterApprovalEdit = await updateApplication('+12125550188', ROOM_ID, {
+    name: 'Taylor Updated',
   });
-  assert.equal(afterDecisionEdit.success, false);
-  assert.equal(afterDecisionEdit.code, 'REVIEW_CLOSED');
+  assert.equal(afterApprovalEdit.success, true);
+  assert.equal(afterApprovalEdit.application.name, 'Taylor Updated');
 });
 
 test('rejected profile can resubmit with same phone and reuses the existing profile', async () => {
   const first = await createSignupSession({
+    roomCode: ROOM_CODE,
     name: 'Drew Parker',
-    phone: '+1 (646) 555-0102',
+    phone: '+16465550102',
     email: 'drew@example.com',
     password: 'SuperSecret1',
     playerMobileId: 'M-646',
   });
 
-  const firstVerified = await verifySignupOtp('+1 (646) 555-0102', first.otpCode);
-  const rejected = await decideApplication('+1 (646) 555-0102', 'rejected', 'Supervisor A');
+  const firstVerified = await verifySignupOtp('+16465550102', first.otpCode);
+  const rejected = await decideApplication('+16465550102', ROOM_ID, 'rejected', 'Supervisor A');
 
   assert.equal(firstVerified.success, true);
   assert.equal(rejected.success, true);
   assert.equal(rejected.application.status, 'rejected');
+  const afterRejectionEdit = await updateApplication('+16465550102', ROOM_ID, { name: 'Should Fail' });
+  assert.equal(afterRejectionEdit.success, false);
+  assert.equal(afterRejectionEdit.code, 'REVIEW_CLOSED');
 
   const resubmitted = await createSignupSession({
+    roomCode: ROOM_CODE,
     name: 'Drew Parker Updated',
-    phone: '+1 (646) 555-0102',
+    phone: '+16465550102',
     email: 'drew.updated@example.com',
     password: 'UpdatedSecret1',
     playerMobileId: 'M-646-UPDATED',
@@ -270,14 +292,14 @@ test('rejected profile can resubmit with same phone and reuses the existing prof
 
   assert.equal(resubmitted.success, true);
 
-  const secondVerified = await verifySignupOtp('+1 (646) 555-0102', resubmitted.otpCode);
+  const secondVerified = await verifySignupOtp('+16465550102', resubmitted.otpCode);
   assert.equal(secondVerified.success, true);
   assert.equal(secondVerified.application.status, 'pending_review');
   assert.equal(secondVerified.application.name, 'Drew Parker Updated');
   assert.equal(secondVerified.application.email, 'drew.updated@example.com');
   assert.equal(secondVerified.application.telegram, '@drew_new');
 
-  const application = await getApplication('+1 (646) 555-0102');
+  const application = await getApplication('+16465550102', ROOM_ID);
   assert.equal(application.status, 'pending_review');
   assert.equal(application.review, null);
   assert.equal(application.profileId, rejected.application.profileId);

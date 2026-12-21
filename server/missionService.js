@@ -100,10 +100,13 @@ async function awardCompletedMissions(conn, phone, gameRoomId, activity, { notif
     if (progress < Number(mission.target)) continue;
     if (mission.mission_type === 'Login Streak' && !activity.loginDates.includes(activity.today)) continue;
 
+    // Only "already credited for this mission and day" is skipped; any other refusal (such as a
+    // player without an app login) is an error, not a silent no-op.
     const [result] = await conn.query(
-      `INSERT IGNORE INTO customer_points_ledger
+      `INSERT INTO customer_points_ledger
          (phone, mission_id, points, activity_date, mission_title, game_room_id)
-       VALUES (?, ?, ?, ?, ?, ?)`,
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE id = id`,
       [phone, mission.id, mission.reward_points, activity.today, mission.title, gameRoomId],
     );
     if (result?.affectedRows) credited.push(mission);
@@ -190,6 +193,13 @@ async function creditTransactionMissions(conn, phone, gameRoomId, transactionWal
     credited.push(...missions.map((mission) => ({ day, missionId: mission.id })));
   }
   return credited;
+}
+
+// Mission points belong to the player's app login (customers). A player added without signing
+// up in the app has none, so their transactions count for tiers but earn no mission points.
+async function hasAppLogin(conn, phone) {
+  const [rows] = await conn.query('SELECT 1 AS found FROM customers WHERE phone = ? LIMIT 1', [phone]);
+  return rows.length > 0;
 }
 
 // Takes back transaction-mission points when completed deposits stop counting (refunded,
@@ -283,6 +293,7 @@ module.exports = {
   getCustomerMissionActivity,
   awardCompletedMissions,
   creditTransactionMissions,
+  hasAppLogin,
   revokeTransactionMissions,
   recordCustomerLogin,
   refreshCustomerMissionAwards,

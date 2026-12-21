@@ -478,8 +478,9 @@ async function decideApplication(phone, gameRoomId, decision, reviewer) {
 }
 
 async function resetSignupState() {
-  if (process.env.NODE_ENV !== 'test' || process.env.DB_NAME === 'p4p') {
-    throw new Error('resetSignupState is only available for the isolated test database');
+  // Empties player tables, so it only ever runs in test mode on a database named *_test.
+  if (process.env.NODE_ENV !== 'test' || !/_test$/.test(String(process.env.DB_NAME || ''))) {
+    throw new Error('resetSignupState is only available for the isolated test database (DB_NAME ending in _test)');
   }
 
   await db.query('DELETE FROM signup_sessions');

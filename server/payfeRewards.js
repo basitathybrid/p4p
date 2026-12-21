@@ -164,8 +164,10 @@ async function applyPayfeRewards(conn, gameRoomId) {
     touch(row);
   }
   const missionsRemoved = [];
+  let noLoginPlayers = 0;
   for (const [phone, { dates, lost }] of touched) {
     const refreshed = await transactionService.refreshPlayerRewards(conn, phone, gameRoomId, { transactionDates: dates, lostTransactions: lost });
+    if (refreshed?.missionsSkippedNoLogin) noLoginPlayers += 1;
     for (const removed of refreshed?.revokedMissions || []) {
       missionsRemoved.push({ ...removed, phone, transactionIds: lost.map((item) => item.transactionId) });
     }
@@ -173,6 +175,7 @@ async function applyPayfeRewards(conn, gameRoomId) {
   return {
     ...result, inserted: plan.inserts.length, updated: plan.updates.length, players: touched.size,
     ...(missionsRemoved.length ? { missionsRemoved } : {}),
+    ...(noLoginPlayers ? { noLoginPlayers } : {}),
   };
 }
 
