@@ -1,6 +1,6 @@
 const db = require('./db');
 const { writeAuditLog } = require('./auditLog');
-const { creditTransactionMissions } = require('./missionService');
+const { creditTransactionMissions, revokeTransactionMissions } = require('./missionService');
 const { DEFAULT_THRESHOLDS, getTierThresholds, tierForVolume: calculateTier } = require('./tierService');
 const { createTierChangeNotification } = require('./notificationService');
 const { isWelcomeMonthActive } = require('./tierWelcome');
@@ -120,7 +120,7 @@ function mapRow(headers, values, rowNumber) {
 // Works out a player's totals and tier from their stored transactions, tells them when the tier
 // changes, and credits transaction missions for the days given. Used by the CSV upload and by
 // PayFe rewards, so both count the same way.
-async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, transactionDates = [] } = {}) {
+async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, transactionDates = [], lostTransactions = [] } = {}) {
   const tiers = thresholds || await getTierThresholds(conn, gameRoomId);
   await conn.query(
     `INSERT INTO customer_usage (phone, game_room_id, lifetime_transaction_volume, transaction_count, last_activity_at, buy_total, send_total, receive_total, sell_total, reward_tier)
@@ -165,8 +165,13 @@ async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, trans
     }
   }
 
-  // Daily missions: credit the 5 AM to 5 AM mission days these transactions fall on.
+  // Daily missions: first take back awards that deposits which no longer count had earned,
+  // then credit the 5 AM to 5 AM mission days these transactions fall on.
+  const revokedMissions = lostTransactions.length
+    ? await revokeTransactionMissions(conn, phone, gameRoomId, lostTransactions)
+    : [];
   await creditTransactionMissions(conn, phone, gameRoomId, transactionDates);
+  return { revokedMissions };
 }
 
 // Imports one game room's transactions: only that room's approved players are matched, so a

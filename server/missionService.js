@@ -192,6 +192,59 @@ async function creditTransactionMissions(conn, phone, gameRoomId, transactionWal
   return credited;
 }
 
+// Takes back transaction-mission points when completed deposits stop counting (refunded,
+// reversed or failed after all). lost: [{ occurredAt, status }] wall times of those deposits.
+// For each mission day they fall on, an award is removed only when this change is what broke
+// it: the day's count is now below the mission's target but was at or above it with these
+// deposits. Points earned under an older, higher target are left alone. The player is told.
+// Returns [{ day, missionId, title, points }].
+async function revokeTransactionMissions(conn, phone, gameRoomId, lost = []) {
+  const lostByDay = new Map();
+  for (const item of lost) {
+    const day = missionDayOfWallTime(item.occurredAt);
+    if (!day) continue;
+    if (!lostByDay.has(day)) lostByDay.set(day, []);
+    lostByDay.get(day).push(item);
+  }
+  const revoked = [];
+  for (const [day, items] of [...lostByDay].sort(([a], [b]) => a.localeCompare(b))) {
+    const [awards] = await conn.query(
+      `SELECT ledger.id, ledger.mission_id, ledger.points, COALESCE(mission.title, ledger.mission_title) AS title,
+              mission.target, mission.mission_type
+       FROM customer_points_ledger ledger
+       JOIN daily_missions mission ON mission.id = ledger.mission_id
+       WHERE ledger.phone = ? AND ledger.game_room_id = ? AND ledger.activity_date = ?
+         AND mission.mission_type <> 'Login Streak'
+       FOR UPDATE`,
+      [phone, gameRoomId, day],
+    );
+    if (!awards.length) continue;
+    const { transactionCount } = await getCustomerMissionActivity(conn, phone, gameRoomId, day);
+    for (const award of awards) {
+      const target = Number(award.target);
+      if (transactionCount >= target || transactionCount + items.length < target) continue;
+      await conn.query('DELETE FROM customer_points_ledger WHERE id = ?', [award.id]);
+      revoked.push({ day, missionId: award.mission_id, title: award.title, points: Number(award.points) });
+      const dayLabel = new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', {
+        timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric',
+      });
+      const refunded = items.some((item) => /refund|revers/i.test(String(item.status)));
+      await createNotification({
+        connection: conn,
+        gameRoomId,
+        recipientRole: 'customer',
+        recipientId: phone,
+        title: 'Mission reward removed',
+        message: `A deposit from ${dayLabel} was ${refunded ? 'refunded' : 'not completed'}, so "${award.title}" is no longer complete for that day. Its ${Number(award.points).toLocaleString('en-US')} points have been removed.`,
+        type: 'warning',
+        eventKey: `mission-revoked:${phone}:${award.mission_id}:${day}`,
+        actionUrl: '/customer/missions',
+      });
+    }
+  }
+  return revoked;
+}
+
 // Records that the customer used the app during the current 5 AM to 5 AM day (once per day),
 // then credits any login streak missions they have reached.
 // Called when they sign in with their password and whenever they open the app while signed in.
@@ -230,6 +283,7 @@ module.exports = {
   getCustomerMissionActivity,
   awardCompletedMissions,
   creditTransactionMissions,
+  revokeTransactionMissions,
   recordCustomerLogin,
   refreshCustomerMissionAwards,
 };

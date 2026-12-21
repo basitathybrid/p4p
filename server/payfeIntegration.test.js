@@ -9,6 +9,7 @@
 // fictional 555 number and every transaction ID starts with FAKE.
 
 const test = require('node:test');
+const { mock } = require('node:test');
 const assert = require('node:assert/strict');
 
 const enabled = process.env.PAYFE_IT === '1';
@@ -79,6 +80,8 @@ if (!enabled || !safeName) {
   }
 
   test.before(async () => {
+    // Mission points only go to recent mission days, so the tests run on a fixed date.
+    mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-22T12:00:00Z') });
     for (const table of ['customer_points_ledger', 'game_credit_requests', 'notifications', 'transactions', 'customer_usage',
       'payfe_transactions', 'payfe_sync_runs', 'game_room_payfe_rewards', 'daily_missions', 'applications', 'customers']) {
       await db.query(`DELETE FROM ${table}`);
@@ -100,7 +103,7 @@ if (!enabled || !safeName) {
     await db.query('UPDATE game_credit_settings SET points_per_dollar = 100 WHERE game_room_id = 1');
   });
 
-  test.after(async () => { await db.end(); });
+  test.after(async () => { mock.timers.reset(); await db.end(); });
 
   test('1. before switching on: a CSV row is counted at its before-fee amount', async () => {
     const csv = [
@@ -207,8 +210,14 @@ if (!enabled || !safeName) {
     assert.equal(Number(b.volume), 0);
     assert.equal(b.tier, 'Bronze', 'tier drops back after the refund');
     assert.equal((await one("SELECT transaction_status AS s FROM transactions WHERE transaction_id = 'FAKE-T5'")).s, 'Refunded');
-    // Known gap: mission points earned with a refunded payment are not taken back.
-    assert.equal(await points(B), 100);
+    // B's only deposit that day was refunded, so its "one deposit" points are taken back.
+    assert.equal(await points(B), 0);
+    const notice = await one("SELECT title, message FROM notifications WHERE recipient_id = ? AND title = 'Mission reward removed'", [B]);
+    assert.ok(notice, 'B is told');
+    assert.match(notice.message, /refunded.*FAKE one deposit.*100 points/);
+    const runDetails = JSON.parse((await one('SELECT details_json AS d FROM payfe_sync_runs ORDER BY id DESC LIMIT 1')).d);
+    assert.deepEqual(runDetails.rewards[0].missionsRemoved.map((m) => [m.phone, m.points, m.transactionIds]), [[B, 100, ['FAKE-T5']]], 'the check records what was taken back and why');
+    assert.equal(await points(A), 500, 'A is untouched');
 
     rows[1] = { ...rows[1], transactionStatus: 'Expired' };
     assert.equal((await sync(rows)).ok, true);
@@ -276,6 +285,7 @@ if (!enabled || !safeName) {
     assert.equal((await sync(rows)).ok, true);
     assert.equal(Number((await usage(A)).volume), 205.02);
     assert.equal(Number((await usage(B)).volume), 30);
+    assert.equal(await points(B), 100, 'a new deposit the same day earns the mission again');
     await reconcile();
   });
 
@@ -351,6 +361,24 @@ if (!enabled || !safeName) {
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }
+  });
+
+  test('11b. a refund that still leaves the target met, or a target raised since, takes nothing back', async () => {
+    const before = { points: await points(A), notes: (await one("SELECT COUNT(*) AS n FROM notifications WHERE title = 'Mission reward removed'")).n };
+    // A has 7 deposits on 21 Dec: one refund leaves 6, still at least 3.
+    const refundT3 = payfeRow({ transactionId: 'FAKE-T3', referenceId: 'R-T3-BACK', transactionDateTime: '2026-12-22 01:00:00', amountUsd: 25 });
+    assert.equal((await sync([refundT3])).ok, true);
+    assert.equal(await points(A), before.points);
+    // The target goes up to 10 after the points were earned: a refund now (6 -> 5) was never
+    // what made the day count, so those points stay too.
+    await db.query("UPDATE daily_missions SET target = 10 WHERE title = 'FAKE three deposits'");
+    const refundT2 = payfeRow({ transactionId: 'FAKE-T2', referenceId: 'R-T2-BACK', transactionDateTime: '2026-12-22 01:10:00', amountUsd: 50 });
+    assert.equal((await sync([refundT2])).ok, true);
+    await db.query("UPDATE daily_missions SET target = 3 WHERE title = 'FAKE three deposits'");
+    assert.equal(await points(A), before.points);
+    assert.equal((await one("SELECT COUNT(*) AS n FROM notifications WHERE title = 'Mission reward removed'")).n, before.notes);
+    assert.equal(Number((await usage(A)).volume), 175.93, "250.02 - 25.00 - 49.09");
+    await reconcile();
   });
 
   test('12. after three days with no successful check, the missed days are fetched in pieces with no gap', async () => {

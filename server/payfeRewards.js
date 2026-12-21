@@ -132,10 +132,16 @@ async function applyPayfeRewards(conn, gameRoomId) {
     new Set(refunds.map((row) => String(row.transaction_id))),
   );
 
+  // Per player: the dates of deposits that count now, and the deposits that counted before
+  // this step but no longer do (refunded or failed after completing), so missions can follow.
   const touched = new Map();
   const touch = (row) => {
-    if (!touched.has(row.phone)) touched.set(row.phone, []);
-    if (isCompleted(row.status)) touched.get(row.phone).push(row.occurredAt);
+    if (!touched.has(row.phone)) touched.set(row.phone, { dates: [], lost: [] });
+    const player = touched.get(row.phone);
+    if (isCompleted(row.status)) player.dates.push(row.occurredAt);
+    else if (row.type === 'send' && isCompleted(row.previousStatus)) {
+      player.lost.push({ transactionId: row.transactionId, occurredAt: row.occurredAt, status: row.status });
+    }
   };
   for (const row of plan.inserts) {
     await conn.query(
@@ -157,10 +163,17 @@ async function applyPayfeRewards(conn, gameRoomId) {
     );
     touch(row);
   }
-  for (const [phone, dates] of touched) {
-    await transactionService.refreshPlayerRewards(conn, phone, gameRoomId, { transactionDates: dates });
+  const missionsRemoved = [];
+  for (const [phone, { dates, lost }] of touched) {
+    const refreshed = await transactionService.refreshPlayerRewards(conn, phone, gameRoomId, { transactionDates: dates, lostTransactions: lost });
+    for (const removed of refreshed?.revokedMissions || []) {
+      missionsRemoved.push({ ...removed, phone, transactionIds: lost.map((item) => item.transactionId) });
+    }
   }
-  return { ...result, inserted: plan.inserts.length, updated: plan.updates.length, players: touched.size };
+  return {
+    ...result, inserted: plan.inserts.length, updated: plan.updates.length, players: touched.size,
+    ...(missionsRemoved.length ? { missionsRemoved } : {}),
+  };
 }
 
 module.exports = {
