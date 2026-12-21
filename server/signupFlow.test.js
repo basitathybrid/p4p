@@ -233,6 +233,13 @@ test('verified signup enters pending review and can be edited only before decisi
   assert.equal(verified.success, true);
   assert.equal(verified.status, 'pending_review');
 
+  // The sign-up moment is kept in UTC; rewards only count deposits from then on.
+  const [[signedUp]] = await db.query(
+    'SELECT ABS(TIMESTAMPDIFF(SECOND, signed_up_at_utc, UTC_TIMESTAMP())) AS seconds FROM applications WHERE phone = ? AND game_room_id = ?',
+    ['12125550188', ROOM_ID],
+  );
+  assert.ok(Number(signedUp.seconds) < 60, `signed_up_at_utc is now in UTC (${signedUp.seconds}s off)`);
+
   const pending = await listApplications('pending_review', ROOM_ID);
   assert.equal(pending.length, 1);
   assert.equal(pending[0].phone, '12125550188');

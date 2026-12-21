@@ -239,13 +239,14 @@ async function revokeTransactionMissions(conn, phone, gameRoomId, lost = []) {
         timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric',
       });
       const refunded = items.some((item) => /refund|revers/i.test(String(item.status)));
+      const beforeSignup = items.every((item) => item.reason === 'before_signup');
       await createNotification({
         connection: conn,
         gameRoomId,
         recipientRole: 'customer',
         recipientId: phone,
         title: 'Mission reward removed',
-        message: `A deposit from ${dayLabel} was ${refunded ? 'refunded' : 'not completed'}, so "${award.title}" is no longer complete for that day. Its ${Number(award.points).toLocaleString('en-US')} points have been removed.`,
+        message: `A deposit from ${dayLabel} ${beforeSignup ? 'was made before you joined this game room' : `was ${refunded ? 'refunded' : 'not completed'}`}, so "${award.title}" is no longer complete for that day. Its ${Number(award.points).toLocaleString('en-US')} points have been removed.`,
         type: 'warning',
         eventKey: `mission-revoked:${phone}:${award.mission_id}:${day}`,
         actionUrl: '/customer/missions',

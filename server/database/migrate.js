@@ -1062,6 +1062,28 @@ const MIGRATIONS = [
       }
     },
   },
+  {
+    // Rewards only count deposits made after the player signed up for the game room. The sign-up
+    // moment is kept in UTC (submitted_at is the database's local time, and PayFe times are UTC).
+    // Existing players get it from submitted_at at today's offset. The next PayFe check does a
+    // full pass, so deposits made before sign-up stop counting.
+    id: '038_rewards_from_signup',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT column_name AS name FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'applications' AND column_name = 'signed_up_at_utc'`,
+      );
+      if (!columns.length) {
+        await conn.query('ALTER TABLE applications ADD COLUMN signed_up_at_utc DATETIME NULL');
+      }
+      await conn.query(
+        `UPDATE applications
+         SET signed_up_at_utc = submitted_at - INTERVAL TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW()) SECOND
+         WHERE signed_up_at_utc IS NULL`,
+      );
+      await conn.query('UPDATE game_room_payfe_rewards SET full_pass_at = NULL');
+    },
+  },
 ];
 
 async function migrateDatabase() {

@@ -371,6 +371,9 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
         message: `Imported ${data.totals.imported} transaction(s).`,
         details: [
           `${data.totals.duplicates} duplicate(s) skipped, ${data.totals.unmatched} unmatched, ${data.totals.invalid} invalid.`,
+          ...(data.totals.beforeSignup
+            ? [`${data.totals.beforeSignup} left out because they were made before the player signed up.`]
+            : []),
           ...(data.totals.noLoginPlayers
             ? [`${data.totals.noLoginPlayers} ${data.totals.noLoginPlayers === 1 ? 'player has' : 'players have'} no app login yet, so they got no mission points for these transactions.`]
             : []),

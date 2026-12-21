@@ -141,6 +141,21 @@ async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, trans
     [phone, gameRoomId]
   );
 
+  // With no transactions left (all removed), the totals above have nothing to rebuild from:
+  // set them back to zero so an old total does not linger.
+  const [[{ left }]] = await conn.query(
+    'SELECT COUNT(*) AS `left` FROM transactions WHERE phone = ? AND game_room_id = ?',
+    [phone, gameRoomId],
+  );
+  if (!Number(left)) {
+    await conn.query(
+      `UPDATE customer_usage SET lifetime_transaction_volume = 0, transaction_count = 0, buy_total = 0,
+         send_total = 0, receive_total = 0, sell_total = 0
+       WHERE phone = ? AND game_room_id = ?`,
+      [phone, gameRoomId],
+    );
+  }
+
   const [usageRows] = await conn.query(
     'SELECT lifetime_transaction_volume, reward_tier FROM customer_usage WHERE phone = ? AND game_room_id = ?',
     [phone, gameRoomId]
@@ -211,17 +226,23 @@ async function importTransactions(csv, actor, gameRoomId) {
   }
 
   const parsedRows = rows.slice(1).map((values, index) => mapRow(headers, values, index + 2));
-  const report = { imported: [], duplicates: [], unmatched: [], invalid: [], fromPayfe: [] };
+  const report = { imported: [], duplicates: [], unmatched: [], invalid: [], fromPayfe: [], beforeSignup: [] };
   const conn = await db.getConnection();
 
   try {
     await conn.beginTransaction();
     const thresholds = await getTierThresholds(conn, gameRoomId);
+    // Approved players, with when they signed up (UTC): rewards only count what they did after.
     const [approvedRows] = await conn.query(
-      "SELECT phone FROM applications WHERE status = 'approved' AND game_room_id = ?",
+      `SELECT phone, DATE_FORMAT(COALESCE(signed_up_at_utc, submitted_at), '%Y-%m-%d %H:%i:%s') AS signed_up_utc
+       FROM applications WHERE status = 'approved' AND game_room_id = ?`,
       [gameRoomId],
     );
     const approvedPhones = new Set(approvedRows.map((row) => row.phone));
+    // The same moment as US Eastern clock time, like the CSV's own times.
+    const signedUpEastern = new Map(approvedRows
+      .filter((row) => row.signed_up_utc)
+      .map((row) => [row.phone, toEasternWallTime(`${String(row.signed_up_utc).replace(' ', 'T')}Z`)]));
     // When PayFe rewards are on for this room, PayFe provides transactions from the start date
     // (Eastern), so CSV rows from then on are left out and nothing counts twice.
     const [[payfeSetting]] = await conn.query(
@@ -239,6 +260,12 @@ async function importTransactions(csv, actor, gameRoomId) {
       const normalizedPhone = normalizePhone(row.phone);
       if (!approvedPhones.has(normalizedPhone)) {
         report.unmatched.push({ row: row.rowNumber, transactionId: row.transactionId, phone: row.phone });
+        continue;
+      }
+
+      const signedUp = signedUpEastern.get(normalizedPhone);
+      if (signedUp && row.transactionDate < signedUp) {
+        report.beforeSignup.push({ row: row.rowNumber, transactionId: row.transactionId });
         continue;
       }
 
@@ -291,12 +318,13 @@ async function importTransactions(csv, actor, gameRoomId) {
         unmatched: report.unmatched.length,
         invalid: report.invalid.length,
         fromPayfe: report.fromPayfe.length,
+        beforeSignup: report.beforeSignup.length,
         noLoginPlayers,
       }, conn);
     }
 
     await conn.commit();
-    return { success: true, ...report, totals: { imported: report.imported.length, duplicates: report.duplicates.length, unmatched: report.unmatched.length, invalid: report.invalid.length, fromPayfe: report.fromPayfe.length, noLoginPlayers } };
+    return { success: true, ...report, totals: { imported: report.imported.length, duplicates: report.duplicates.length, unmatched: report.unmatched.length, invalid: report.invalid.length, fromPayfe: report.fromPayfe.length, beforeSignup: report.beforeSignup.length, noLoginPlayers } };
   } catch (error) {
     await conn.rollback();
     throw error;

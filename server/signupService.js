@@ -323,13 +323,14 @@ async function verifySignupOtp(phone, otpCode, twilioVerified = false) {
     await conn.query(
       `INSERT INTO applications (
          phone, game_room_id, profile_id, name, email, player_mobile_id, player_id,
-         facebook, instagram, telegram, status, submitted_at, reviewed_at, review_decision, review_reviewer
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', NOW(), NULL, NULL, NULL)
+         facebook, instagram, telegram, status, submitted_at, signed_up_at_utc, reviewed_at, review_decision, review_reviewer
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', NOW(), UTC_TIMESTAMP(), NULL, NULL, NULL)
        ON DUPLICATE KEY UPDATE
          profile_id = VALUES(profile_id), name = VALUES(name), email = VALUES(email),
          player_mobile_id = VALUES(player_mobile_id), player_id = VALUES(player_id), facebook = VALUES(facebook),
          instagram = VALUES(instagram), telegram = VALUES(telegram),
-         status = 'pending_review', submitted_at = NOW(), reviewed_at = NULL, review_decision = NULL, review_reviewer = NULL`,
+         status = 'pending_review', submitted_at = NOW(), signed_up_at_utc = UTC_TIMESTAMP(),
+         reviewed_at = NULL, review_decision = NULL, review_reviewer = NULL`,
       [
         normalizedPhone, gameRoomId, session.profile_id, session.name, session.email, session.player_mobile_id,
         session.player_id, session.facebook, session.instagram, session.telegram,
@@ -390,11 +391,12 @@ async function joinGameRoom(phone, { roomCode, playerId, playerMobileId }, fromR
     await conn.query(
       `INSERT INTO applications (
          phone, game_room_id, profile_id, name, email, player_mobile_id, player_id,
-         facebook, instagram, telegram, status, submitted_at, reviewed_at, review_decision, review_reviewer
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', NOW(), NULL, NULL, NULL)
+         facebook, instagram, telegram, status, submitted_at, signed_up_at_utc, reviewed_at, review_decision, review_reviewer
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', NOW(), UTC_TIMESTAMP(), NULL, NULL, NULL)
        ON DUPLICATE KEY UPDATE
          player_mobile_id = VALUES(player_mobile_id), player_id = VALUES(player_id),
-         status = 'pending_review', submitted_at = NOW(), reviewed_at = NULL, review_decision = NULL, review_reviewer = NULL`,
+         status = 'pending_review', submitted_at = NOW(), signed_up_at_utc = UTC_TIMESTAMP(),
+         reviewed_at = NULL, review_decision = NULL, review_reviewer = NULL`,
       [
         normalizedPhone, room.id, current.profile_id, current.name, current.email, mobileId, numericPlayerId || null,
         current.facebook, current.instagram, current.telegram,

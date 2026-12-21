@@ -76,6 +76,7 @@ function fakeConn({ setting, payfeRows = [], refunds = [], stored = [], fullDue 
     writes,
     async query(sql, params) {
       if (sql.includes('AS full_due')) return [[{ full_due: fullDue }]];
+      if (sql.includes('FROM transactions tx')) return [[]];
       if (sql.includes('FROM game_room_payfe_rewards')) return [[setting]];
       if (sql.includes('SELECT reference_id FROM payfe_transactions WHERE game_room_id = ? FOR UPDATE')) return [[]];
       if (sql.includes('rewards_pending = 1 FOR UPDATE')) return [flagged.map((id) => ({ transaction_id: id }))];

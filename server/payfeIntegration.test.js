@@ -89,10 +89,11 @@ if (!enabled || !safeName) {
     }
     await db.query("INSERT IGNORE INTO game_rooms (id, room_code, name) VALUES (2, ?, 'FAKE Second Room')", [ROOM2]);
     await db.query("DELETE FROM supervisors WHERE username = 'fake-owner'");
-    const application = (phone, room, status) => db.query(
-      `INSERT INTO applications (phone, profile_id, name, email, status, submitted_at, game_room_id)
-       VALUES (?, ?, ?, ?, ?, NOW(), ?)`,
-      [phone, `FAKE-${phone}`, `FAKE Player ${phone.slice(-2)}`, `fake${phone}@example.test`, status, room],
+    // Everyone signs up on 1 Dec, before every test deposit, unless a test says otherwise.
+    const application = (phone, room, status, signedUpUtc = '2026-12-01 00:00:00') => db.query(
+      `INSERT INTO applications (phone, profile_id, name, email, status, submitted_at, signed_up_at_utc, game_room_id)
+       VALUES (?, ?, ?, ?, ?, NOW(), ?, ?)`,
+      [phone, `FAKE-${phone}`, `FAKE Player ${phone.slice(-2)}`, `fake${phone}@example.test`, status, signedUpUtc, room],
     );
     await application(A, 1, 'approved');
     await application(B, 1, 'approved');
@@ -442,6 +443,62 @@ if (!enabled || !safeName) {
     assert.equal(result.mode, 'full');
     assert.equal(result.inserted, 0);
     assert.equal(result.updated, 0, 'every transaction was already up to date');
+  });
+
+  test('12c. deposits made before a player signed up never count, from PayFe or the CSV', async () => {
+    const E = '12025550107'; // signs up 20 Dec 16:00 UTC (11:00 Eastern): CSV days
+    const F = '12025550108'; // signs up 21 Dec 16:00 UTC (11:00 Eastern): PayFe days
+    for (const [phone, signedUp] of [[E, '2026-12-20 16:00:00'], [F, '2026-12-21 16:00:00']]) {
+      await db.query(
+        `INSERT INTO applications (phone, profile_id, name, email, status, submitted_at, signed_up_at_utc, game_room_id)
+         VALUES (?, ?, 'FAKE Late Joiner', ?, 'approved', NOW(), ?, 1)`,
+        [phone, `FAKE-${phone}`, `fake${phone}@example.test`, signedUp],
+      );
+      await db.query("INSERT INTO customers (phone, password_hash) VALUES (?, 'not-a-real-hash')", [phone]);
+    }
+
+    // CSV (20 Dec is before the PayFe start date): one second before sign-up is left out.
+    const csv = [
+      'Phone Number,Transaction ID (Unique ID),Transaction Type,Transaction Date/Time,Transaction Amount (USD),Transaction Amount (SATS),Transaction Status,Transaction System,GR Name',
+      `+${E},FAKE-E1,Send,2026-12-20 10:59:59 EST,70.00,1000,Completed,BCS,${ROOM}`,
+      `+${E},FAKE-E2,Send,2026-12-20 11:00:00 EST,30.00,1000,Completed,BCS,${ROOM}`,
+    ].join('\n');
+    const upload = await transactionService.importTransactions(csv, actor, 1);
+    assert.equal(upload.totals.imported, 1);
+    assert.equal(upload.totals.beforeSignup, 1);
+    assert.deepEqual(upload.beforeSignup.map((r) => r.transactionId), ['FAKE-E1']);
+    assert.equal(Number((await usage(E)).volume), 30);
+
+    // PayFe: the same boundary, in UTC.
+    const result = await sync([
+      payfeRow({ phoneNumber: `+${F}`, transactionId: 'FAKE-F1', referenceId: 'R-F1', transactionDateTime: '2026-12-21 15:59:59', amountUsd: 60 }),
+      payfeRow({ phoneNumber: `+${F}`, transactionId: 'FAKE-F2', referenceId: 'R-F2', transactionDateTime: '2026-12-21 16:00:00', amountUsd: 40 }),
+    ]);
+    assert.equal(result.ok, true);
+    assert.equal(Number((await one("SELECT COUNT(*) AS n FROM transactions WHERE transaction_id = 'FAKE-F1'")).n), 0);
+    assert.equal(Number((await usage(F)).volume), 40);
+    assert.equal(await points(F), 100, 'the counted deposit earns its mission');
+    // The earlier deposit is still kept for the PayFe Sync page, just not counted.
+    assert.equal(Number((await one("SELECT COUNT(*) AS n FROM payfe_transactions WHERE transaction_id = 'FAKE-F1'")).n), 1);
+
+    // If F's sign-up moves later (a rejected player who applied again), the next full pass takes
+    // out what is now before it, and the mission it earned.
+    await db.query("UPDATE applications SET signed_up_at_utc = '2026-12-21 17:00:00' WHERE phone = ? AND game_room_id = 1", [F]);
+    const conn = await db.getConnection();
+    let full;
+    try {
+      await conn.beginTransaction();
+      full = await applyPayfeRewards(conn, 1, { full: true });
+      await conn.commit();
+    } finally {
+      conn.release();
+    }
+    assert.equal(full.removedBeforeSignup, 1);
+    assert.equal(Number((await usage(F)).volume), 0);
+    assert.equal(await points(F), 0);
+    const notice = await one("SELECT message FROM notifications WHERE recipient_id = ? AND title = 'Mission reward removed'", [F]);
+    assert.match(notice.message, /before you joined this game room/);
+    await reconcile();
   });
 
   test('12. after three days with no successful check, the missed days are fetched in pieces with no gap', async () => {

@@ -17,6 +17,9 @@ const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const REFUNDED = 'Refunded';
 
 const cents = (value) => (value === null || value === undefined || value === '' ? null : Math.round(Number(value) * 100));
+// When the player signed up for the game room, in UTC (older rows fall back to submitted_at).
+const SIGNED_UP_SQL = 'COALESCE(membership.signed_up_at_utc, membership.submitted_at)';
+
 const isCompleted = (status) => String(status || '').trim().toLowerCase() === 'completed';
 
 function startOfDay(startDate) {
@@ -144,11 +147,45 @@ async function applyPayfeRewards(conn, gameRoomId, { full = false } = {}) {
      FROM payfe_transactions payfe
      JOIN applications membership ON membership.phone = payfe.phone AND membership.game_room_id = payfe.game_room_id
        AND membership.status = 'approved'
-     WHERE payfe.game_room_id = ? AND payfe.kind = 'payment' AND payfe.occurred_at_eastern >= ?${onlyChanged('payfe.transaction_id')}
+     WHERE payfe.game_room_id = ? AND payfe.kind = 'payment' AND payfe.occurred_at_eastern >= ?
+       AND payfe.occurred_at_utc >= ${SIGNED_UP_SQL}${onlyChanged('payfe.transaction_id')}
      ORDER BY payfe.occurred_at_utc`,
     [gameRoomId, from, ...changedParams],
   );
-  if (!payfeRows.length) {
+  // Per player: the dates of deposits that count now, and the deposits that counted before
+  // this step but no longer do (refunded, failed after completing, or made before sign-up),
+  // so missions can follow.
+  const touched = new Map();
+  const player = (phone) => {
+    if (!touched.has(phone)) touched.set(phone, { dates: [], lost: [] });
+    return touched.get(phone);
+  };
+
+  // Full pass: PayFe transactions already given to a player but made before they signed up
+  // (for example after a rejected player applied again) are taken out.
+  let removedBeforeSignup = 0;
+  if (fullPass) {
+    const [early] = await conn.query(
+      `SELECT tx.transaction_id, tx.phone, tx.transaction_type, tx.transaction_status,
+              DATE_FORMAT(tx.transaction_datetime, '%Y-%m-%d %H:%i:%s') AS occurred_at
+       FROM transactions tx
+       JOIN payfe_transactions payfe ON payfe.reference_id = tx.payfe_reference_id
+       JOIN applications membership ON membership.phone = tx.phone AND membership.game_room_id = tx.game_room_id
+       WHERE tx.game_room_id = ? AND tx.source = 'payfe' AND payfe.occurred_at_utc < ${SIGNED_UP_SQL}`,
+      [gameRoomId],
+    );
+    for (const row of early) {
+      await conn.query('DELETE FROM transactions WHERE game_room_id = ? AND transaction_id = ?', [gameRoomId, row.transaction_id]);
+      const entry = player(row.phone);
+      if (String(row.transaction_type).toLowerCase() === 'send' && isCompleted(row.transaction_status)) {
+        entry.lost.push({ transactionId: String(row.transaction_id), occurredAt: row.occurred_at, status: row.transaction_status, reason: 'before_signup' });
+      }
+    }
+    removedBeforeSignup = early.length;
+  }
+  if (removedBeforeSignup) result.removedBeforeSignup = removedBeforeSignup;
+
+  if (!payfeRows.length && !touched.size) {
     await finish();
     return result;
   }
@@ -161,26 +198,24 @@ async function applyPayfeRewards(conn, gameRoomId, { full = false } = {}) {
     [gameRoomId, ...changedParams],
   );
   const ids = [...new Set(payfeRows.map((row) => String(row.transaction_id)))];
-  const [storedRows] = await conn.query(
-    `SELECT transaction_id, phone, transaction_type, transaction_amount, transaction_status, source
-     FROM transactions WHERE game_room_id = ? AND transaction_id IN (?)`,
-    [gameRoomId, ids],
-  );
+  const [storedRows] = ids.length
+    ? await conn.query(
+      `SELECT transaction_id, phone, transaction_type, transaction_amount, transaction_status, source
+       FROM transactions WHERE game_room_id = ? AND transaction_id IN (?)`,
+      [gameRoomId, ids],
+    )
+    : [[]];
   const plan = planRewardWrites(
     payfeRows,
     new Map(storedRows.map((row) => [String(row.transaction_id), row])),
     new Set(refunds.map((row) => String(row.transaction_id))),
   );
 
-  // Per player: the dates of deposits that count now, and the deposits that counted before
-  // this step but no longer do (refunded or failed after completing), so missions can follow.
-  const touched = new Map();
   const touch = (row) => {
-    if (!touched.has(row.phone)) touched.set(row.phone, { dates: [], lost: [] });
-    const player = touched.get(row.phone);
-    if (isCompleted(row.status)) player.dates.push(row.occurredAt);
+    const entry = player(row.phone);
+    if (isCompleted(row.status)) entry.dates.push(row.occurredAt);
     else if (row.type === 'send' && isCompleted(row.previousStatus)) {
-      player.lost.push({ transactionId: row.transactionId, occurredAt: row.occurredAt, status: row.status });
+      entry.lost.push({ transactionId: row.transactionId, occurredAt: row.occurredAt, status: row.status });
     }
   };
   for (const row of plan.inserts) {
