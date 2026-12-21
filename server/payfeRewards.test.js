@@ -70,12 +70,17 @@ test('the start date can be no earlier than the first whole day PayFe covers', (
   assert.equal(firstFullDay(null), null);
 });
 
-function fakeConn({ setting, payfeRows = [], refunds = [], stored = [] }) {
+function fakeConn({ setting, payfeRows = [], refunds = [], stored = [], fullDue = 1, flagged = [] }) {
   const writes = [];
   return {
     writes,
     async query(sql, params) {
+      if (sql.includes('AS full_due')) return [[{ full_due: fullDue }]];
       if (sql.includes('FROM game_room_payfe_rewards')) return [[setting]];
+      if (sql.includes('SELECT reference_id FROM payfe_transactions WHERE game_room_id = ? FOR UPDATE')) return [[]];
+      if (sql.includes('rewards_pending = 1 FOR UPDATE')) return [flagged.map((id) => ({ transaction_id: id }))];
+      if (sql.includes('SET rewards_pending = 0')) { writes.push({ cleared: params }); return [{}]; }
+      if (sql.includes('SET full_pass_at = UTC_TIMESTAMP()')) { writes.push({ fullPassDone: params }); return [{}]; }
       if (sql.includes('FROM payfe_transactions payfe')) {
         writes.push({ select: 'payfe', params });
         return [payfeRows];
@@ -151,4 +156,32 @@ test('buy, send, receive and sell rows become transactions; unknown types and un
     payfe({ transaction_id: 'C', amount_usd: null, net_amount_usd: null }),
   ], new Map());
   assert.deepEqual(inserts.map((w) => [w.transactionId, w.amountUsd]), [['B', 45.1]]);
+});
+
+test('between daily full passes, only flagged transactions are read, and their flags are cleared', async () => {
+  const setting = { enabled: 1, start_date: '2026-12-21' };
+  const idle = fakeConn({ setting, fullDue: 0, flagged: [] });
+  const nothing = await applyPayfeRewards(idle, 1);
+  assert.equal(nothing.mode, 'changes');
+  assert.equal(idle.writes.length, 0, 'nothing flagged: no rows read, nothing written');
+
+  const original = transactionService.refreshPlayerRewards;
+  transactionService.refreshPlayerRewards = async () => ({});
+  try {
+    const busy = fakeConn({ setting, fullDue: 0, flagged: ['1000000000001'], payfeRows: [payfe({})] });
+    const result = await applyPayfeRewards(busy, 1);
+    assert.equal(result.mode, 'changes');
+    const select = busy.writes.find((w) => w.select === 'payfe');
+    assert.deepEqual(select.params.at(-1), ['1000000000001'], 'only the flagged IDs are read');
+    assert.deepEqual(busy.writes.find((w) => w.cleared).cleared, [1, ['1000000000001']]);
+    assert.ok(!busy.writes.some((w) => w.fullPassDone));
+
+    const daily = fakeConn({ setting, fullDue: 1, payfeRows: [payfe({})] });
+    const full = await applyPayfeRewards(daily, 1);
+    assert.equal(full.mode, 'full');
+    assert.equal(daily.writes.find((w) => w.select === 'payfe').params.length, 2, 'no ID filter on a full pass');
+    assert.ok(daily.writes.some((w) => w.fullPassDone));
+  } finally {
+    transactionService.refreshPlayerRewards = original;
+  }
 });

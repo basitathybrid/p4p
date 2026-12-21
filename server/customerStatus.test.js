@@ -12,6 +12,7 @@ test('internal users can manually change customer status and the change is audit
   const originalQuery = db.query;
   const auditInserts = [];
   const statusUpdates = [];
+  const payfeFlags = [];
   let currentStatus = 'approved';
 
   db.query = async (sql, params = []) => {
@@ -21,6 +22,10 @@ test('internal users can manually change customer status and the change is audit
       statusUpdates.push(params);
       currentStatus = params[0];
       return [{ affectedRows: 1 }];
+    }
+    if (sql.includes('UPDATE payfe_transactions SET rewards_pending = 1')) {
+      payfeFlags.push(params);
+      return [{ affectedRows: 0 }];
     }
     if (sql.includes('INSERT INTO audit_logs')) {
       auditInserts.push(params);
@@ -66,6 +71,7 @@ test('internal users can manually change customer status and the change is audit
       body: JSON.stringify({ status: 'approved' }),
     });
     assert.equal(supervisorRestore.status, 200);
+    assert.deepEqual(payfeFlags, [['19195550147', 1]], 'approving flags the player\'s PayFe deposits for rewards, once');
 
     const customerAttempt = await fetch(base, {
       method: 'PATCH',

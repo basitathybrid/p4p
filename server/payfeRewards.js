@@ -94,11 +94,48 @@ function planRewardWrites(payfeRows, existing, refundedTransactionIds = new Set(
 
 // Brings one room's transactions up to date with PayFe and refreshes the players affected.
 // Runs inside the caller's database transaction.
-async function applyPayfeRewards(conn, gameRoomId) {
+// Usually only the PayFe transactions flagged as changed since the last pass are worked on
+// (with every row sharing their transaction ID, so a refund brings its payment). A full pass
+// over everything since the start date runs when the room has just switched on or the start
+// date changed, once a day as a safety net, or when asked ({ full: true }). Flags are cleared
+// in the same database transaction, so a failed pass leaves them for the next check.
+async function applyPayfeRewards(conn, gameRoomId, { full = false } = {}) {
   const setting = await getRewardsSetting(conn, gameRoomId);
   const result = { enabled: setting.enabled, inserted: 0, updated: 0, players: 0 };
   if (!setting.enabled || !setting.startDate) return result;
   const from = startOfDay(setting.startDate);
+
+  const [[due]] = await conn.query(
+    `SELECT full_pass_at IS NULL OR full_pass_at < UTC_TIMESTAMP() - INTERVAL 1 DAY AS full_due
+     FROM game_room_payfe_rewards WHERE game_room_id = ?`,
+    [gameRoomId],
+  );
+  const fullPass = full || Boolean(Number(due?.full_due ?? 1));
+  result.mode = fullPass ? 'full' : 'changes';
+
+  // Locking the flagged rows makes an approval that flags them meanwhile wait for this pass,
+  // so its flag is set again afterwards instead of being cleared unseen.
+  let changedIds = null;
+  if (fullPass) {
+    await conn.query('SELECT reference_id FROM payfe_transactions WHERE game_room_id = ? FOR UPDATE', [gameRoomId]);
+  } else {
+    const [flagged] = await conn.query(
+      'SELECT DISTINCT transaction_id FROM payfe_transactions WHERE game_room_id = ? AND rewards_pending = 1 FOR UPDATE',
+      [gameRoomId],
+    );
+    changedIds = flagged.map((row) => String(row.transaction_id));
+    if (!changedIds.length) return result;
+  }
+  const onlyChanged = (column) => (changedIds ? ` AND ${column} IN (?)` : '');
+  const changedParams = changedIds ? [changedIds] : [];
+  const finish = async () => {
+    if (fullPass) {
+      await conn.query('UPDATE payfe_transactions SET rewards_pending = 0 WHERE game_room_id = ? AND rewards_pending = 1', [gameRoomId]);
+      await conn.query('UPDATE game_room_payfe_rewards SET full_pass_at = UTC_TIMESTAMP() WHERE game_room_id = ?', [gameRoomId]);
+    } else {
+      await conn.query('UPDATE payfe_transactions SET rewards_pending = 0 WHERE game_room_id = ? AND transaction_id IN (?)', [gameRoomId, changedIds]);
+    }
+  };
 
   const [payfeRows] = await conn.query(
     `SELECT payfe.reference_id, payfe.transaction_id, payfe.phone, payfe.transaction_type, payfe.transaction_status,
@@ -107,18 +144,21 @@ async function applyPayfeRewards(conn, gameRoomId) {
      FROM payfe_transactions payfe
      JOIN applications membership ON membership.phone = payfe.phone AND membership.game_room_id = payfe.game_room_id
        AND membership.status = 'approved'
-     WHERE payfe.game_room_id = ? AND payfe.kind = 'payment' AND payfe.occurred_at_eastern >= ?
+     WHERE payfe.game_room_id = ? AND payfe.kind = 'payment' AND payfe.occurred_at_eastern >= ?${onlyChanged('payfe.transaction_id')}
      ORDER BY payfe.occurred_at_utc`,
-    [gameRoomId, from],
+    [gameRoomId, from, ...changedParams],
   );
-  if (!payfeRows.length) return result;
+  if (!payfeRows.length) {
+    await finish();
+    return result;
+  }
 
   const [refunds] = await conn.query(
     `SELECT DISTINCT original.transaction_id
      FROM payfe_transactions refund
      JOIN payfe_transactions original ON original.reference_id = refund.refund_of_reference_id
-     WHERE refund.game_room_id = ? AND refund.kind = 'refund' AND LOWER(refund.transaction_status) = 'completed'`,
-    [gameRoomId],
+     WHERE refund.game_room_id = ? AND refund.kind = 'refund' AND LOWER(refund.transaction_status) = 'completed'${onlyChanged('original.transaction_id')}`,
+    [gameRoomId, ...changedParams],
   );
   const ids = [...new Set(payfeRows.map((row) => String(row.transaction_id)))];
   const [storedRows] = await conn.query(
@@ -172,6 +212,7 @@ async function applyPayfeRewards(conn, gameRoomId) {
       missionsRemoved.push({ ...removed, phone, transactionIds: lost.map((item) => item.transactionId) });
     }
   }
+  await finish();
   return {
     ...result, inserted: plan.inserts.length, updated: plan.updates.length, players: touched.size,
     ...(missionsRemoved.length ? { missionsRemoved } : {}),
@@ -179,9 +220,19 @@ async function applyPayfeRewards(conn, gameRoomId) {
   };
 }
 
+// A player just approved: flag their PayFe transactions so the next check gives them rewards
+// (their deposits did not change, so they would not be picked up otherwise).
+async function flagPlayerForPayfeRewards(executor, phone, gameRoomId) {
+  await executor.query(
+    'UPDATE payfe_transactions SET rewards_pending = 1 WHERE phone = ? AND game_room_id = ?',
+    [phone, gameRoomId],
+  );
+}
+
 module.exports = {
   REFUNDED,
   applyPayfeRewards,
+  flagPlayerForPayfeRewards,
   firstFullDay,
   getRewardsSetting,
   planRewardWrites,

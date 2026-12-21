@@ -408,6 +408,42 @@ if (!enabled || !safeName) {
     await reconcile();
   });
 
+  test('12a. normal checks only touch what changed; approving a player picks up their earlier deposits', async () => {
+    const { decideApplication } = require('./signupService');
+    // Nothing new from PayFe: nothing is flagged, so the rewards step reads nothing.
+    const quiet = await sync([]);
+    assert.equal(quiet.rewards[0].mode, 'changes');
+    assert.equal(quiet.rewards[0].players, 0);
+    assert.equal(Number((await one('SELECT COUNT(*) AS n FROM payfe_transactions WHERE game_room_id = 1 AND rewards_pending = 1')).n), 0);
+
+    // P's 15.00 deposit was saved in test 2 while P was still waiting for approval.
+    assert.equal(Number((await one("SELECT COUNT(*) AS n FROM transactions WHERE transaction_id = 'FAKE-T9'")).n), 0);
+    await db.query("UPDATE applications SET player_id = 905, player_mobile_id = 'FAKE-M-05' WHERE phone = ? AND game_room_id = 1", [P]);
+    const approved = await decideApplication(`+${P}`, 1, 'approved', 'FAKE reviewer');
+    assert.equal(approved.success, true);
+    const after = await sync([]);
+    assert.equal(after.rewards[0].mode, 'changes');
+    assert.equal(after.rewards[0].inserted, 1);
+    assert.equal((await one("SELECT transaction_amount AS a FROM transactions WHERE transaction_id = 'FAKE-T9'")).a, '15.00');
+    assert.equal(Number((await usage(P)).volume), 15);
+    await reconcile();
+  });
+
+  test('12b. a full pass after all of the above finds nothing the faster checks missed', async () => {
+    const conn = await db.getConnection();
+    let result;
+    try {
+      await conn.beginTransaction();
+      result = await applyPayfeRewards(conn, 1, { full: true });
+      await conn.commit();
+    } finally {
+      conn.release();
+    }
+    assert.equal(result.mode, 'full');
+    assert.equal(result.inserted, 0);
+    assert.equal(result.updated, 0, 'every transaction was already up to date');
+  });
+
   test('12. after three days with no successful check, the missed days are fetched in pieces with no gap', async () => {
     await db.query('DELETE FROM payfe_sync_runs');
     await db.query(`INSERT INTO payfe_sync_runs (run_kind, window_start_utc, window_end_utc, started_at, finished_at, ok)

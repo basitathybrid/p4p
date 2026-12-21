@@ -66,6 +66,7 @@ const {
   createCustomerPasswordReset,
   updateCustomerPassword,
 } = require('./signupService');
+const { flagPlayerForPayfeRewards } = require('./payfeRewards');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -1695,6 +1696,8 @@ app.all('/api/internal/customers/:phone/status', (req, res, next) => (
       'UPDATE applications SET status = ?, reviewed_at = NOW(), review_decision = ?, review_reviewer = ? WHERE phone = ? AND game_room_id = ?',
       [status, status, req.user.name || req.user.username || 'PayFe Operations', phone, roomId]
     );
+    // Deposits PayFe already saved for this player now count for rewards.
+    if (status === 'approved') await flagPlayerForPayfeRewards(db, phone, roomId);
     await writeAuditLog(req.user, 'customer_status_changed', 'customer', phone, {
       previousStatus: rows[0].status,
       newStatus: status,

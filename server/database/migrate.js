@@ -1039,6 +1039,29 @@ const MIGRATIONS = [
       }
     },
   },
+  {
+    // Faster PayFe rewards: each saved PayFe transaction carries a "needs rewards" flag, set when
+    // it is added or changes (and when its player is approved), so a check only works on those
+    // instead of every row since the start date. Rows already there start flagged. A full pass
+    // still runs when a room switches on, and once a day as a safety net (full_pass_at, UTC).
+    id: '037_payfe_rewards_changes',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT column_name AS name FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name IN ('payfe_transactions', 'game_room_payfe_rewards')
+           AND column_name IN ('rewards_pending', 'full_pass_at')`,
+      );
+      const have = new Set(columns.map((column) => column.name || column.NAME || column.COLUMN_NAME));
+      if (!have.has('rewards_pending')) {
+        await conn.query(`ALTER TABLE payfe_transactions
+          ADD COLUMN rewards_pending TINYINT(1) NOT NULL DEFAULT 1,
+          ADD INDEX idx_payfe_rewards_pending (game_room_id, rewards_pending)`);
+      }
+      if (!have.has('full_pass_at')) {
+        await conn.query('ALTER TABLE game_room_payfe_rewards ADD COLUMN full_pass_at DATETIME NULL');
+      }
+    },
+  },
 ];
 
 async function migrateDatabase() {

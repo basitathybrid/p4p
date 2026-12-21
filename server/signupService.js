@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const db = require('./db');
 const { notifySignupPending } = require('./notificationService');
 const { findRoomByCode, listMemberships } = require('./gameRooms');
+const { flagPlayerForPayfeRewards } = require('./payfeRewards');
 
 const MAX_ATTEMPTS = 3;
 const MIN_PASSWORD_LENGTH = 8;
@@ -472,6 +473,10 @@ async function decideApplication(phone, gameRoomId, decision, reviewer) {
      WHERE phone = ? AND game_room_id = ? AND status = 'pending_review'`,
     [decision, decision, reviewer || 'Supervisor', normalizedPhone, gameRoomId],
   );
+  if (result.affectedRows && decision === 'approved') {
+    // Deposits PayFe already saved for this player now count for rewards.
+    await flagPlayerForPayfeRewards(db, normalizedPhone, gameRoomId);
+  }
   const updated = await getApplication(normalizedPhone, gameRoomId);
   if (!result.affectedRows) return { success: false, code: 'REVIEW_CLOSED', application: updated };
   return { success: true, application: updated };
@@ -479,7 +484,7 @@ async function decideApplication(phone, gameRoomId, decision, reviewer) {
 
 async function resetSignupState() {
   // Empties player tables, so it only ever runs in test mode on a database named *_test.
-  if (process.env.NODE_ENV !== 'test' || !/_test$/.test(String(process.env.DB_NAME || ''))) {
+  if (process.env.NODE_ENV !== 'test' || !String(process.env.DB_NAME || '').endsWith('_test')) {
     throw new Error('resetSignupState is only available for the isolated test database (DB_NAME ending in _test)');
   }
 

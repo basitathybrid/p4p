@@ -186,7 +186,7 @@ async function saveRoom(conn, gameRoomId, transactions) {
     await conn.query(
       `UPDATE payfe_transactions SET
          transaction_status = ?, kind = ?, refund_of_reference_id = ?, amount_usd = ?, amount_sats = ?,
-         fee_usd = ?, net_amount_usd = ?, fees_json = ?, last_changed_at = UTC_TIMESTAMP(),
+         fee_usd = ?, net_amount_usd = ?, fees_json = ?, last_changed_at = UTC_TIMESTAMP(), rewards_pending = 1,
          status_changed_at = IF(?, UTC_TIMESTAMP(), status_changed_at),
          previous_status = IF(?, ?, previous_status)
        WHERE reference_id = ?`,
@@ -485,7 +485,7 @@ router.put('/rooms/:roomId/rewards', express.json({ limit: '1kb' }), async (req,
       await conn.query(
         `INSERT INTO game_room_payfe_rewards (game_room_id, enabled, start_date, updated_by) VALUES (?, ?, ?, ?)
          ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), start_date = COALESCE(VALUES(start_date), start_date),
-           updated_by = VALUES(updated_by)`,
+           updated_by = VALUES(updated_by), full_pass_at = NULL`,
         [gameRoomId, enabled ? 1 : 0, enabled ? startDate : null, updatedBy],
       );
       await writeAuditLog(req.user, enabled ? 'payfe_rewards_on' : 'payfe_rewards_off', 'game_room', gameRoomId, {
