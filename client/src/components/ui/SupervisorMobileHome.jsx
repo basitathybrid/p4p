@@ -27,6 +27,7 @@ export const SUPERVISOR_HOME_TILES = [
   { label: 'Birthday Freeplay', icon: 'gift', to: '/supervisor/birthday-freeplay', tone: 'pink' },
   { label: 'Staff', icon: 'users', to: '/supervisor/staff', tone: 'blue', masterOnly: true },
   { label: 'Game Room Features', icon: 'toggles', to: '/supervisor/features', tone: 'purple', ownerOnly: true },
+  { label: 'PayFe Sync', icon: 'refresh', to: '/supervisor/payfe-sync', tone: 'green', ownerOnly: true },
   { label: 'Settings', icon: 'settings', to: '/supervisor/settings', tone: 'slate' },
 ]
 

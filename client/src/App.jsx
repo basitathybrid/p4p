@@ -35,6 +35,7 @@ import { HOME_PATH, isHomePath } from './routes'
 import { trackPageView } from './analytics'
 import { isPathOn, useRoomFeatures } from './roomFeatures'
 import { SupervisorFeaturesPage } from './components/pages/SupervisorFeatures'
+import { SupervisorPayfeSyncPage } from './components/pages/SupervisorPayfeSync'
 import { SupervisorStaffPage } from './components/pages/SupervisorStaff'
 
 // A client's room link, /r/<game room ID>: remembered, then on to sign-up for that room.
@@ -173,6 +174,7 @@ function App() {
       <Route path="/supervisor/birthday-freeplay" element={<ProtectedRoute allowedRole="supervisor"><SupervisorBirthdayFreeplayPage /></ProtectedRoute>} />
       <Route path="/supervisor/staff" element={<ProtectedRoute allowedRole="supervisor"><SupervisorStaffPage /></ProtectedRoute>} />
       <Route path="/supervisor/features" element={<ProtectedRoute allowedRole="supervisor"><SupervisorFeaturesPage /></ProtectedRoute>} />
+      <Route path="/supervisor/payfe-sync" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPayfeSyncPage /></ProtectedRoute>} />
       <Route path="/supervisor/settings" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPage /></ProtectedRoute>} />
       <Route path="/signup" element={<CustomerSignupPage />} />
       <Route path="/r/:roomCode" element={<RoomLink />} />

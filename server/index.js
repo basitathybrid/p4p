@@ -49,6 +49,7 @@ const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
 const { router: homeBannersRouter } = require('./homeBanners');
 const { router: communityFeedRouter, startFeedCleanup } = require('./communityFeed');
 const { router: roomFeaturesRouter, requireFeature } = require('./roomFeatures');
+const { router: payfeSyncRouter, startPayfeSync } = require('./payfeSync');
 const { router: tierWelcomeRouter, shownTierSql, isWelcomeMonthActive, customerWelcomeStatus, startWelcomeMonthJobs } = require('./tierWelcome');
 const {
   createSignupSession,
@@ -73,6 +74,7 @@ const profileImageBodyParser = express.raw({ type: '*/*', limit: MAX_PROFILE_IMA
 app.use(cors());
 app.use('/api/features', roomFeaturesRouter);
 app.use('/api/staff', require('./staff').router);
+app.use('/api/payfe-sync', payfeSyncRouter);
 app.use('/api/support', requireFeature('support_chat'), supportChatRouter);
 app.use('/api/lounge', requireFeature('game_lounge'), gameLoungeRouter);
 app.use('/api/birthday', requireFeature('birthday_freeplay'), birthdayRouter);
@@ -2023,6 +2025,7 @@ async function startServer() {
   startFeedCleanup();
   startBirthdayJobs();
   startWelcomeMonthJobs();
+  startPayfeSync();
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });

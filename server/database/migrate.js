@@ -952,6 +952,62 @@ const MIGRATIONS = [
       }
     },
   },
+  {
+    // PayFe's Transaction Report API, in check-only mode: every few minutes the server reads
+    // PayFe's transactions and keeps each game room's here, beside (not instead of) the CSV
+    // uploads in transactions. Nothing here changes tiers, points or missions yet; it lets the
+    // platform owner compare PayFe with the CSV before rewards are switched over.
+    id: '035_payfe_sync',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS payfe_transactions (
+        reference_id VARCHAR(100) NOT NULL PRIMARY KEY,
+        transaction_id VARCHAR(100) NOT NULL,
+        game_room_id INT UNSIGNED NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        transaction_type VARCHAR(40) NOT NULL,
+        kind ENUM('payment', 'refund') NOT NULL DEFAULT 'payment',
+        refund_of_reference_id VARCHAR(100) NULL,
+        transaction_status VARCHAR(40) NOT NULL,
+        transaction_system VARCHAR(40) NULL,
+        gr_name VARCHAR(64) NULL,
+        occurred_at_utc DATETIME NOT NULL,
+        occurred_at_eastern DATETIME NOT NULL,
+        amount_usd DECIMAL(18, 2) NULL,
+        amount_sats DECIMAL(20, 0) NULL,
+        fee_usd DECIMAL(18, 2) NULL,
+        net_amount_usd DECIMAL(18, 2) NULL,
+        fees_json TEXT NULL,
+        first_seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        last_changed_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        status_changed_at DATETIME NULL,
+        previous_status VARCHAR(40) NULL,
+        INDEX idx_payfe_room_time (game_room_id, occurred_at_eastern),
+        INDEX idx_payfe_transaction (transaction_id),
+        INDEX idx_payfe_room_phone (game_room_id, phone),
+        CONSTRAINT fk_payfe_transactions_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS payfe_sync_runs (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        run_kind ENUM('regular', 'recheck', 'manual') NOT NULL,
+        window_start_utc DATETIME NOT NULL,
+        window_end_utc DATETIME NOT NULL,
+        started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        finished_at DATETIME NULL,
+        ok TINYINT(1) NULL,
+        error_code VARCHAR(40) NULL,
+        error_message VARCHAR(500) NULL,
+        rows_received INT UNSIGNED NULL,
+        room_transactions INT UNSIGNED NULL,
+        inserted INT UNSIGNED NULL,
+        updated INT UNSIGNED NULL,
+        unchanged INT UNSIGNED NULL,
+        details_json TEXT NULL,
+        started_by VARCHAR(120) NULL,
+        INDEX idx_payfe_runs_started (started_at),
+        INDEX idx_payfe_runs_kind_ok (run_kind, ok, window_end_utc)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

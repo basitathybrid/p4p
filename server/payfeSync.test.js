@@ -1,0 +1,341 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+process.env.JWT_SECRET = 'payfe-sync-test-secret';
+
+const db = require('./db');
+require('./gameRooms').isActiveStaff = async () => true;
+const { app } = require('./index');
+const { signSupervisorToken } = require('./auth');
+const { chooseWindow, compareSends, linkStoredRefunds, runPayfeSync } = require('./payfeSync');
+
+// Fake credentials: the real ones never appear in tests.
+const ENV = { PAYFE_API_KEY: 'test-api-key-123', PAYFE_REPORT_SIGNING_SECRET: 'dGVzdC1zaWduaW5nLXNlY3JldA==' };
+const NOW = new Date('2026-12-21T17:00:00Z');
+const ROOM = '6326749';
+
+// A PayFe row; phone numbers are fictional (555 numbers).
+const row = (fields) => ({
+  phoneNumber: '+12025550111',
+  transactionId: '1000000000001',
+  referenceId: 'REF-1',
+  transactionType: 'Send',
+  isFee: false,
+  transactionDateTime: '2026-12-21 15:00:00',
+  amountUsd: 20,
+  amountSats: 21000,
+  transactionStatus: 'Completed',
+  transactionSystem: 'BCS',
+  grName: ROOM,
+  ...fields,
+});
+
+const payfeReply = (rows) => async () => ({
+  ok: true,
+  status: 200,
+  text: async () => JSON.stringify({ isSucceed: true, status: 'Success', statusCode: 200, apiData: { count: rows.length, transactions: rows } }),
+});
+
+// An in-memory stand-in for the two PayFe tables, answering the queries payfeSync makes.
+function fakeDatabase({ runs = [] } = {}) {
+  const state = { stored: new Map(), runs: [...runs], queries: [], lockHeld: false };
+  const answer = async (sql, params = []) => {
+    state.queries.push({ sql, params });
+    if (sql.includes('GET_LOCK')) {
+      if (state.lockHeld) return [[{ acquired: 0 }]];
+      state.lockHeld = true;
+      return [[{ acquired: 1 }]];
+    }
+    if (sql.includes('RELEASE_LOCK')) { state.lockHeld = false; return [[{ released: 1 }]]; }
+    if (sql.includes("run_kind = 'recheck' AND ok = 1")) {
+      const ends = state.runs.filter((run) => run.kind === 'recheck' && run.ok).map((run) => run.end);
+      return [[{ endedAt: ends.length ? ends.sort().at(-1) : null }]];
+    }
+    if (sql.includes('MAX(window_end_utc) AS endedAt FROM payfe_sync_runs WHERE ok = 1')) {
+      const ends = state.runs.filter((run) => run.ok).map((run) => run.end);
+      return [[{ endedAt: ends.length ? ends.sort().at(-1) : null }]];
+    }
+    if (sql.includes('INSERT INTO payfe_sync_runs')) {
+      state.runs.push({ id: state.runs.length + 1, kind: params[0], start: params[1], end: params[2], ok: null, startedBy: params[3] });
+      return [{ insertId: state.runs.length }];
+    }
+    if (sql.includes('UPDATE payfe_sync_runs SET finished_at = UTC_TIMESTAMP(), ok = 1')) {
+      const run = state.runs[params.at(-1) - 1];
+      Object.assign(run, { ok: true, received: params[0], roomTransactions: params[1], inserted: params[2], updated: params[3], unchanged: params[4] });
+      return [{ affectedRows: 1 }];
+    }
+    if (sql.includes('UPDATE payfe_sync_runs SET finished_at = UTC_TIMESTAMP(), ok = 0')) {
+      const run = state.runs[params.at(-1) - 1];
+      Object.assign(run, { ok: false, errorCode: sql.includes("'SERVER_ERROR'") ? 'SERVER_ERROR' : params[0], errorMessage: sql.includes("'SERVER_ERROR'") ? params[0] : params[1] });
+      return [{ affectedRows: 1 }];
+    }
+    if (sql.includes('FROM game_rooms WHERE is_active = 1 ORDER BY id')) {
+      return [[{ id: 1, room_code: ROOM, name: 'Freeplay Kingz' }, { id: 2, room_code: '7000001', name: 'Second Room' }]];
+    }
+    if (sql.includes('FROM payfe_transactions WHERE reference_id IN (?) OR transaction_id IN (?)')) {
+      const [references, transactionIds] = params;
+      return [[...state.stored.values()].filter((stored) => references.includes(stored.reference_id) || transactionIds.includes(stored.transaction_id))];
+    }
+    if (sql.includes('INSERT INTO payfe_transactions')) {
+      const [reference_id, transaction_id, game_room_id, phone, transaction_type, kind, refund_of_reference_id,
+        transaction_status, , , , , amount_usd, , fee_usd, net_amount_usd] = params;
+      state.stored.set(reference_id, {
+        reference_id, transaction_id, game_room_id, phone, transaction_type, kind, refund_of_reference_id,
+        transaction_status, amount_usd: amount_usd === null ? null : amount_usd.toFixed(2),
+        fee_usd: fee_usd === null ? null : fee_usd.toFixed(2), net_amount_usd: net_amount_usd === null ? null : net_amount_usd.toFixed(2),
+      });
+      return [{ affectedRows: 1 }];
+    }
+    if (sql.includes('UPDATE payfe_transactions SET')) {
+      const stored = state.stored.get(params.at(-1));
+      Object.assign(stored, {
+        transaction_status: params[0], kind: params[1], refund_of_reference_id: params[2],
+        amount_usd: params[3] === null ? null : params[3].toFixed(2),
+        fee_usd: params[5] === null ? null : params[5].toFixed(2),
+        net_amount_usd: params[6] === null ? null : params[6].toFixed(2),
+        previous_status: params[8] ? params[10] : stored.previous_status,
+      });
+      return [{ affectedRows: 1 }];
+    }
+    if (sql.includes('SELECT is_platform_owner FROM supervisors')) return [[{ is_platform_owner: params[0] === 9 ? 1 : 0 }]];
+    if (sql.includes('FROM payfe_sync_runs ORDER BY id DESC')) return [[]];
+    if (sql.includes('FROM payfe_sync_runs WHERE ok = 1 ORDER BY id DESC')) return [[]];
+    if (sql.includes('FROM game_rooms room LEFT JOIN payfe_transactions')) return [[{ id: 1, name: 'Freeplay Kingz', room_code: ROOM, kept_count: 3, pending: 1 }]];
+    if (/^\s*(UPDATE|INSERT|DELETE)/i.test(sql)) return [{ affectedRows: 1, insertId: 1 }];
+    return [[]];
+  };
+  const connection = { query: answer, async beginTransaction() {}, async commit() {}, async rollback() {}, release() {} };
+  const original = { query: db.query, getConnection: db.getConnection };
+  db.query = answer;
+  db.getConnection = async () => connection;
+  return { state, restore: () => Object.assign(db, original) };
+}
+
+test('without the PayFe keys nothing runs and the database is not touched', async () => {
+  const fake = fakeDatabase();
+  try {
+    const result = await runPayfeSync({ env: {}, now: NOW });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'NOT_CONFIGURED');
+    assert.equal(fake.state.queries.length, 0);
+  } finally {
+    fake.restore();
+  }
+});
+
+test('the first check asks for the last 25 hours and keeps each room its own transactions', async () => {
+  const fake = fakeDatabase();
+  let sentBody = null;
+  const rows = [
+    row({ referenceId: 'REF-A' }),
+    row({ referenceId: 'REF-A-FEE', transactionType: 'Security Fee', isFee: true, amountUsd: 0.07, transactionSystem: 'PayFe', grName: null }),
+    row({ referenceId: 'REF-B', transactionId: '1000000000002', amountUsd: 50, transactionStatus: 'Pending' }),
+    row({ referenceId: 'REF-OTHER', transactionId: '1000000000003', grName: '7000001', amountUsd: 10 }),
+    row({ referenceId: 'REF-NOT-ROOM', transactionId: '1000000000004', transactionSystem: 'PayFe', grName: null }),
+  ];
+  const fetch = async (url, init) => { sentBody = JSON.parse(init.body); return payfeReply(rows)(); };
+  try {
+    const result = await runPayfeSync({ env: ENV, now: NOW, fetch });
+    assert.equal(result.ok, true);
+    assert.equal(result.kind, 'recheck');
+    assert.deepEqual(sentBody, { startDateTime: '2026-12-20 16:00:00', endDateTime: '2026-12-21 17:00:00' });
+    assert.equal(result.rowsReceived, 5);
+    assert.equal(result.inserted, 3);
+
+    const a = fake.state.stored.get('REF-A');
+    assert.equal(a.game_room_id, 1);
+    assert.equal(a.amount_usd, '20.00');
+    assert.equal(a.fee_usd, '0.07');
+    assert.equal(a.net_amount_usd, '19.93');
+    assert.equal(fake.state.stored.get('REF-OTHER').game_room_id, 2, "the second room's send is kept for that room");
+    assert.equal(fake.state.stored.has('REF-NOT-ROOM'), false);
+    assert.equal(fake.state.runs[0].ok, true);
+    assert.equal(fake.state.lockHeld, false, 'the lock is let go');
+  } finally {
+    fake.restore();
+  }
+});
+
+test('checking again changes nothing, and a Pending that completed is updated', async () => {
+  const fake = fakeDatabase();
+  try {
+    const first = [row({ referenceId: 'REF-B', transactionStatus: 'Pending' })];
+    await runPayfeSync({ env: ENV, now: NOW, fetch: payfeReply(first) });
+
+    const again = await runPayfeSync({ env: ENV, now: new Date(NOW.getTime() + 5 * 60000), fetch: payfeReply(first) });
+    assert.equal(again.ok, true);
+    assert.equal(again.inserted, 0);
+    assert.equal(again.updated, 0);
+    assert.equal(again.unchanged, 1);
+
+    const later = await runPayfeSync({
+      env: ENV, now: new Date(NOW.getTime() + 10 * 60000), fetch: payfeReply([row({ referenceId: 'REF-B', transactionStatus: 'Completed' })]),
+    });
+    assert.equal(later.updated, 1);
+    assert.equal(later.statusChanges, 1);
+    const stored = fake.state.stored.get('REF-B');
+    assert.equal(stored.transaction_status, 'Completed');
+    assert.equal(stored.previous_status, 'Pending');
+  } finally {
+    fake.restore();
+  }
+});
+
+test('a refund that arrives in a later check is linked to the payment stored earlier', async () => {
+  const fake = fakeDatabase();
+  try {
+    await runPayfeSync({ env: ENV, now: NOW, fetch: payfeReply([row({ referenceId: 'REF-PAY' })]) });
+    const result = await runPayfeSync({
+      env: ENV, now: new Date(NOW.getTime() + 5 * 60000),
+      fetch: payfeReply([row({ referenceId: 'REF-BACK', transactionDateTime: '2026-12-21 16:58:00' })]),
+    });
+    assert.equal(result.inserted, 1);
+    const refund = fake.state.stored.get('REF-BACK');
+    assert.equal(refund.kind, 'refund');
+    assert.equal(refund.refund_of_reference_id, 'REF-PAY');
+    assert.equal(fake.state.stored.get('REF-PAY').kind, 'payment');
+  } finally {
+    fake.restore();
+  }
+});
+
+test('when PayFe refuses, the check is recorded with a plain message and nothing is stored', async () => {
+  const fake = fakeDatabase();
+  const refused = async () => ({ ok: false, status: 403, text: async () => JSON.stringify({ isSucceed: false, status: 'Failed', statusCode: 403, message: 'Forbidden' }) });
+  try {
+    const result = await runPayfeSync({ env: ENV, now: NOW, fetch: refused });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'IP_NOT_ALLOWED');
+    assert.match(result.message, /allow-list/);
+    assert.equal(fake.state.runs[0].ok, false);
+    assert.equal(fake.state.runs[0].errorCode, 'IP_NOT_ALLOWED');
+    assert.equal(fake.state.stored.size, 0);
+    const everything = JSON.stringify(fake.state.queries);
+    assert.ok(!everything.includes(ENV.PAYFE_API_KEY) && !everything.includes(ENV.PAYFE_REPORT_SIGNING_SECRET), 'keys are never written to the database');
+  } finally {
+    fake.restore();
+  }
+});
+
+test('a second check while one is running is skipped', async () => {
+  const fake = fakeDatabase();
+  fake.state.lockHeld = true;
+  try {
+    const result = await runPayfeSync({ env: ENV, now: NOW, fetch: payfeReply([]) });
+    assert.equal(result.skipped, true);
+    assert.equal(fake.state.runs.length, 0);
+  } finally {
+    fake.restore();
+  }
+});
+
+test('regular checks start 10 minutes before the last one ended; an hourly recheck covers 25 hours', async () => {
+  const conn = (runs) => ({
+    query: async (sql) => {
+      const pick = (filter) => {
+        const ends = runs.filter(filter).map((run) => run.end);
+        return [[{ endedAt: ends.length ? ends.sort().at(-1) : null }]];
+      };
+      if (sql.includes("run_kind = 'recheck'")) return pick((run) => run.kind === 'recheck' && run.ok);
+      return pick((run) => run.ok);
+    },
+  });
+  const fresh = await chooseWindow(conn([]), NOW);
+  assert.equal(fresh.kind, 'recheck');
+  assert.equal(fresh.start.toISOString(), '2026-12-20T16:00:00.000Z');
+
+  const afterRecheck = await chooseWindow(conn([
+    { kind: 'recheck', ok: true, end: '2026-12-21 16:30:00' },
+    { kind: 'regular', ok: true, end: '2026-12-21 16:55:00' },
+  ]), NOW);
+  assert.equal(afterRecheck.kind, 'regular');
+  assert.equal(afterRecheck.start.toISOString(), '2026-12-21T16:45:00.000Z');
+  assert.equal(afterRecheck.end.toISOString(), NOW.toISOString());
+
+  const hourLater = await chooseWindow(conn([
+    { kind: 'recheck', ok: true, end: '2026-12-21 15:59:00' },
+    { kind: 'regular', ok: true, end: '2026-12-21 16:55:00' },
+  ]), NOW);
+  assert.equal(hourLater.kind, 'recheck');
+});
+
+test('linkStoredRefunds leaves the original payment alone', () => {
+  const stored = new Map([['T1', { referenceId: 'R1' }]]);
+  const [same, other] = linkStoredRefunds([
+    { referenceId: 'R1', transactionId: 'T1', type: 'send', kind: 'payment', feeUsd: 0.07, netAmountUsd: 19.93, fees: [{}] },
+    { referenceId: 'R2', transactionId: 'T1', type: 'send', kind: 'payment', feeUsd: 0, netAmountUsd: 20, fees: [] },
+  ], stored);
+  assert.equal(same.kind, 'payment');
+  assert.equal(other.kind, 'refund');
+  assert.equal(other.refundOfReferenceId, 'R1');
+  assert.equal(other.netAmountUsd, null);
+});
+
+test('comparing with the CSV matches either PayFe ID and lists what differs', () => {
+  const payfe = [
+    { reference_id: 'R1', transaction_id: 'T1', phone: '12025550111', transaction_type: 'send', kind: 'payment', transaction_status: 'Completed', amount_usd: '20.00', fee_usd: '0.07', net_amount_usd: '19.93', occurred_at: '2026-12-21 10:00:00' },
+    { reference_id: 'R2', transaction_id: 'T2', phone: '12025550112', transaction_type: 'send', kind: 'payment', transaction_status: 'Completed', amount_usd: '50.00', fee_usd: '0.07', net_amount_usd: '49.93', occurred_at: '2026-12-21 11:00:00' },
+    { reference_id: 'R3', transaction_id: 'T3', phone: '12025550199', transaction_type: 'send', kind: 'payment', transaction_status: 'Completed', amount_usd: '5.00', fee_usd: '0.07', net_amount_usd: '4.93', occurred_at: '2026-12-21 12:00:00' },
+    { reference_id: 'R4', transaction_id: 'T4', phone: '12025550111', transaction_type: 'send', kind: 'payment', transaction_status: 'Pending', amount_usd: '10.00', fee_usd: '0.00', net_amount_usd: '10.00', occurred_at: '2026-12-21 13:00:00' },
+    { reference_id: 'R5', transaction_id: 'T5', phone: '12025550111', transaction_type: 'receive', kind: 'payment', transaction_status: 'Completed', amount_usd: '300.00', fee_usd: null, net_amount_usd: null, occurred_at: '2026-12-21 14:00:00' },
+  ];
+  const csv = [
+    { transaction_id: 'T1', phone: '12025550111', transaction_amount: '20.00', transaction_status: 'Completed', occurred_at: '2026-12-21 10:00:00' },
+    { transaction_id: 'R2', phone: '12025550112', transaction_amount: '55.00', transaction_status: 'Completed', occurred_at: '2026-12-21 11:00:00' },
+    { transaction_id: 'X9', phone: '12025550113', transaction_amount: '7.00', transaction_status: 'Completed', occurred_at: '2026-12-21 15:00:00' },
+  ];
+  const members = new Set(['12025550111', '12025550112', '12025550113']);
+  const result = compareSends(payfe, csv, members);
+
+  assert.equal(result.payfe.sends, 4, 'receives (room paying out) are not sends');
+  assert.equal(result.payfe.completed, 3);
+  assert.equal(result.payfe.pending, 1);
+  assert.equal(result.payfe.grossUsd, 75);
+  assert.equal(result.payfe.feesUsd, 0.21);
+  assert.equal(result.payfe.netUsd, 74.79);
+  assert.equal(result.payfe.registeredPlayersNetUsd, 69.86);
+  assert.equal(result.payfe.unregisteredSends, 1);
+  assert.equal(result.csv.amountUsd, 82);
+  assert.equal(result.matching.matched, 2);
+  assert.deepEqual(result.matching.matchedBy, { transactionId: 1, referenceId: 1 });
+  assert.equal(result.matching.differences.length, 1);
+  assert.deepEqual(result.matching.differences[0].notes, ['amount']);
+  assert.deepEqual(result.matching.payfeOnly.map((item) => [item.referenceId, item.registered]), [['R3', false], ['R4', true]]);
+  assert.deepEqual(result.matching.csvOnly.map((item) => item.transactionId), ['X9']);
+});
+
+async function withServer(fn) {
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  try {
+    return await fn(`http://127.0.0.1:${server.address().port}`);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+  }
+}
+
+test('only the platform owner can open PayFe sync', async () => {
+  const fake = fakeDatabase();
+  const owner = signSupervisorToken({ id: 9, username: 'owner', is_master: 1, game_room_id: 1 });
+  const other = signSupervisorToken({ id: 5, username: 'master', is_master: 1, game_room_id: 1 });
+  try {
+    await withServer(async (base) => {
+      const none = await fetch(`${base}/api/payfe-sync/status`);
+      assert.equal(none.status, 401);
+      const denied = await fetch(`${base}/api/payfe-sync/status`, { headers: { Authorization: `Bearer ${other}` } });
+      assert.equal(denied.status, 403);
+      const deniedRun = await fetch(`${base}/api/payfe-sync/run`, { method: 'POST', headers: { Authorization: `Bearer ${other}` } });
+      assert.equal(deniedRun.status, 403);
+      const allowed = await fetch(`${base}/api/payfe-sync/status`, { headers: { Authorization: `Bearer ${owner}` } });
+      assert.equal(allowed.status, 200);
+      const body = await allowed.json();
+      assert.equal(body.success, true);
+      assert.equal(body.rooms[0].stored, 3);
+      assert.equal(typeof body.configured, 'boolean');
+      const badDates = await fetch(`${base}/api/payfe-sync/compare?roomId=1&from=2026-12-21&to=2026-12-01`, { headers: { Authorization: `Bearer ${owner}` } });
+      assert.equal(badDates.status, 400);
+    });
+  } finally {
+    fake.restore();
+  }
+});

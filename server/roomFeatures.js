@@ -317,5 +317,6 @@ module.exports = {
   roomFeatures,
   readFeatureRows,
   isFeatureOn,
+  isPlatformOwner,
   requireFeature,
 };

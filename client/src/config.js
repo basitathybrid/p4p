@@ -110,6 +110,12 @@ const config = {
       Rooms: `${ROOT_URL}features/rooms`,
       Switch: (roomId, feature) => `${ROOT_URL}features/rooms/${encodeURIComponent(roomId)}/${encodeURIComponent(feature)}`,
     },
+    PayfeSync: {
+      Status: `${ROOT_URL}payfe-sync/status`,
+      Run: `${ROOT_URL}payfe-sync/run`,
+      Compare: (roomId, from, to) => `${ROOT_URL}payfe-sync/compare?roomId=${encodeURIComponent(roomId)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+      Transactions: (roomId) => `${ROOT_URL}payfe-sync/transactions?roomId=${encodeURIComponent(roomId)}&limit=50`,
+    },
     Staff: {
       List: `${ROOT_URL}staff`,
       RoomLink: `${ROOT_URL}staff/room-link`,

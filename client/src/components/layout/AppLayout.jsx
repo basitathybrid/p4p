@@ -98,6 +98,7 @@ export function AppLayout({ route, children }) {
     'Birthday Freeplay': 'gift',
     Staff: 'users',
     'Game Room Features': 'toggles',
+    'PayFe Sync': 'refresh',
     Settings: 'settings',
   }
   const supervisorPaths = {
@@ -113,6 +114,7 @@ export function AppLayout({ route, children }) {
     'Game Credit': '/supervisor/game-credit',
     Staff: '/supervisor/staff',
     'Game Room Features': '/supervisor/features',
+    'PayFe Sync': '/supervisor/payfe-sync',
   }
   const basicPaths = {
     'Game Credit Configuration': '/basic-user/game-credit-configuration',
@@ -504,7 +506,7 @@ export function AppLayout({ route, children }) {
             ? customerSidebar
             : currentRole.sidebar
               .filter((item) => (item !== 'Home Banners' && item !== 'Staff') || (route === 'supervisor' && isMasterSupervisor))
-              .filter((item) => item !== 'Game Room Features' || (route === 'supervisor' && platformOwner))
+              .filter((item) => (item !== 'Game Room Features' && item !== 'PayFe Sync') || (route === 'supervisor' && platformOwner))
               .map((item, index) => ({
               label: index === 0 ? 'Home' : route === 'supervisor' && item === 'Transactions' ? 'Recent Transactions' : item,
               icon: index === 0 ? 'home' : supervisorSidebar[item] || 'info',
