@@ -39,7 +39,21 @@ const PLAIN_ERRORS = {
   NETWORK: 'Could not reach PayFe. It will try again on the next check.',
   BAD_RESPONSE: 'PayFe sent back something unexpected. It will try again on the next check.',
   SERVER_ERROR: 'Saving the transactions failed. It will try again on the next check.',
+  RATE_LIMITED: 'PayFe asked us to slow down. It will try again on the next check.',
+  INCOMPLETE: 'PayFe sent fewer transactions than it said it had. Nothing was kept from this check; it will try again.',
 };
+
+// What goes in the server log for an error: its code and a message with long numbers (phone
+// numbers, transaction IDs) and quoted values hidden. Database errors carry the full query and
+// its values, so the error object itself is never logged.
+function safeError(error) {
+  const code = error?.code || error?.name || 'Error';
+  const message = String(error?.sqlMessage || error?.message || '')
+    .replace(/'[^']*'/g, "'…'")
+    .replace(/\+?\d[\d\s-]{6,}\d/g, '[number]')
+    .slice(0, 200);
+  return `${code}${message ? `: ${message}` : ''}`;
+}
 
 const toNumber = (value) => (value === null || value === undefined ? null : Number(value));
 const sqlUtc = (instant) => formatPayfeUtc(instant);
@@ -66,6 +80,8 @@ function utcFromDb(value) {
 
 // Which window to ask PayFe for. The hourly recheck (and the very first check) covers the
 // last 25 hours; a regular check starts where the last good one ended, less the overlap.
+// After an outage longer than the recheck window, checks catch up from where the last good one
+// ended, at most 25 hours at a time, before rechecks start again, so no stretch is skipped.
 async function chooseWindow(conn, now) {
   const [[lastRecheck]] = await conn.query(
     "SELECT MAX(window_end_utc) AS endedAt FROM payfe_sync_runs WHERE run_kind = 'recheck' AND ok = 1",
@@ -74,6 +90,10 @@ async function chooseWindow(conn, now) {
   const recheckEnded = utcFromDb(lastRecheck?.endedAt);
   const anyEnded = utcFromDb(lastAny?.endedAt);
   const earliest = new Date(now.getTime() - RECHECK_WINDOW_MS);
+  if (anyEnded && anyEnded.getTime() - OVERLAP_MS < earliest.getTime()) {
+    const start = new Date(anyEnded.getTime() - OVERLAP_MS);
+    return { kind: 'regular', catchUp: true, start, end: new Date(start.getTime() + RECHECK_WINDOW_MS) };
+  }
   if (!recheckEnded || now.getTime() - recheckEnded.getTime() >= RECHECK_EVERY_MS || !anyEnded) {
     return { kind: 'recheck', start: earliest, end: now };
   }
@@ -91,16 +111,20 @@ function storedShape(row) {
     netAmountUsd: toNumber(row.net_amount_usd),
     kind: row.kind,
     refundOfReferenceId: row.refund_of_reference_id || null,
+    phone: row.phone,
   };
 }
 
 // A refund is a new row on the original payment's transactionId. When the payment came in an
 // earlier check, it is not in this report, so look it up in what is already stored.
+// A later "Send" on the ID is linked as before; any other type only when it is on the same
+// phone as the payment, so another party's row on a shared ID is never taken for a refund.
 function linkStoredRefunds(transactions, storedPaymentsByTransaction) {
   for (const transaction of transactions) {
-    if (transaction.kind !== 'payment' || transaction.type !== 'send') continue;
+    if (transaction.kind !== 'payment') continue;
     const original = storedPaymentsByTransaction.get(transaction.transactionId);
-    if (original && original.referenceId !== transaction.referenceId) {
+    if (!original || original.referenceId === transaction.referenceId) continue;
+    if (transaction.type === 'send' || original.phone === transaction.phone) {
       transaction.kind = 'refund';
       transaction.refundOfReferenceId = original.referenceId;
       transaction.feeUsd = null;
@@ -111,13 +135,24 @@ function linkStoredRefunds(transactions, storedPaymentsByTransaction) {
   return transactions;
 }
 
+// The room's payments kept from earlier checks whose IDs appear in this report.
+async function loadStoredSends(conn, gameRoomId, transactionIds) {
+  if (!transactionIds.length) return new Map();
+  const [rows] = await conn.query(
+    `SELECT transaction_id, reference_id, phone FROM payfe_transactions
+     WHERE game_room_id = ? AND kind = 'payment' AND transaction_type = 'send' AND transaction_id IN (?)`,
+    [gameRoomId, transactionIds],
+  );
+  return new Map(rows.map((row) => [row.transaction_id, { referenceId: row.reference_id, phone: row.phone }]));
+}
+
 async function saveRoom(conn, gameRoomId, transactions) {
   if (!transactions.length) return { inserted: 0, updated: 0, unchanged: 0, statusChanges: 0 };
   const references = transactions.map((transaction) => transaction.referenceId);
   const transactionIds = [...new Set(transactions.map((transaction) => transaction.transactionId))];
   const [storedRows] = await conn.query(
     `SELECT reference_id, transaction_id, transaction_status, amount_usd, fee_usd, net_amount_usd, kind,
-            refund_of_reference_id, transaction_type
+            refund_of_reference_id, transaction_type, phone
      FROM payfe_transactions WHERE reference_id IN (?) OR transaction_id IN (?)`,
     [references, transactionIds],
   );
@@ -182,7 +217,7 @@ async function applyRewardsSafely(conn, gameRoomId) {
     return result;
   } catch (error) {
     await conn.rollback().catch(() => {});
-    console.error(`PayFe rewards failed for game room ${gameRoomId}:`, error);
+    console.error(`PayFe rewards failed for game room ${gameRoomId}:`, safeError(error));
     return { enabled: true, error: 'Updating rewards from PayFe failed. The next check will try again.' };
   }
 }
@@ -228,8 +263,11 @@ async function runPayfeSync({ manual = false, startedBy = null, now = new Date()
       const perRoom = [];
       await conn.beginTransaction();
       try {
+        const reportIds = [...new Set(report.rows.filter((row) => row && row.isFee !== true && row.transactionId)
+          .map((row) => String(row.transactionId).trim()))];
         for (const room of rooms) {
-          const processed = processReport(report.rows, { roomCode: String(room.room_code) });
+          const storedSends = await loadStoredSends(conn, room.id, reportIds);
+          const processed = processReport(report.rows, { roomCode: String(room.room_code), storedSends });
           const saved = await saveRoom(conn, room.id, processed.transactions);
           perRoom.push({ gameRoomId: room.id, name: room.name, transactions: processed.transactions.length, ...saved, counts: processed.counts });
           totals.roomTransactions += processed.transactions.length;
@@ -259,7 +297,7 @@ async function runPayfeSync({ manual = false, startedBy = null, now = new Date()
       await conn.query('SELECT RELEASE_LOCK(?)', [LOCK_NAME]).catch(() => {});
     }
   } catch (error) {
-    console.error('PayFe sync failed:', error);
+    console.error('PayFe sync failed:', safeError(error));
     if (runId) {
       await db.query(
         "UPDATE payfe_sync_runs SET finished_at = UTC_TIMESTAMP(), ok = 0, error_code = 'SERVER_ERROR', error_message = ? WHERE id = ?",
@@ -284,7 +322,7 @@ function startPayfeSync({ env = process.env } = {}) {
     console.log('PayFe sync is not started: the PayFe keys are not in .env.');
     return { started: false, reason: 'not_configured' };
   }
-  const tick = () => { runPayfeSync().catch((error) => console.error('PayFe sync failed:', error)); };
+  const tick = () => { runPayfeSync().catch((error) => console.error('PayFe sync failed:', safeError(error))); };
   // The first check waits a minute so a restart is not slowed down.
   setTimeout(tick, MINUTE).unref();
   timer = setInterval(tick, TICK_MS);
@@ -302,7 +340,7 @@ async function requirePlatformOwner(req, res, next) {
     if (await isPlatformOwner(req.user.id)) return next();
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Only the platform owner can see PayFe sync.' });
   } catch (error) {
-    console.error('check platform owner failed:', error);
+    console.error('check platform owner failed:', safeError(error));
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to check your account.' });
   }
 }
@@ -362,7 +400,7 @@ router.get('/status', async (req, res) => {
       })),
     });
   } catch (error) {
-    console.error('PayFe sync status failed:', error);
+    console.error('PayFe sync status failed:', safeError(error));
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load PayFe sync.' });
   }
 });
@@ -372,7 +410,7 @@ router.post('/run', async (req, res) => {
   if (result.ok) {
     await writeAuditLog(req.user, 'payfe_sync_run', 'payfe_sync', result.runId, {
       received: result.rowsReceived, new: result.inserted, updated: result.updated,
-    }).catch((error) => console.error('PayFe sync audit log failed:', error));
+    }).catch((error) => console.error('PayFe sync audit log failed:', safeError(error)));
   }
   return res.status(result.ok || result.skipped ? 200 : 502).json({ success: result.ok, ...result });
 });
@@ -449,7 +487,7 @@ router.put('/rooms/:roomId/rewards', express.json({ limit: '1kb' }), async (req,
     const applied = enabled ? await applyRewardsSafely(conn, gameRoomId) : null;
     return res.json({ success: true, rewards: await getRewardsSetting(conn, gameRoomId), applied });
   } catch (error) {
-    console.error('change PayFe rewards failed:', error);
+    console.error('change PayFe rewards failed:', safeError(error));
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to change PayFe rewards.' });
   } finally {
     if (locked) await conn.query('SELECT RELEASE_LOCK(?)', [LOCK_NAME]).catch(() => {});
@@ -590,7 +628,7 @@ router.get('/compare', async (req, res) => {
       ...comparison,
     });
   } catch (error) {
-    console.error('PayFe compare failed:', error);
+    console.error('PayFe compare failed:', safeError(error));
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to compare PayFe with the CSV.' });
   }
 });
@@ -632,7 +670,7 @@ router.get('/transactions', async (req, res) => {
       })),
     });
   } catch (error) {
-    console.error('PayFe transactions failed:', error);
+    console.error('PayFe transactions failed:', safeError(error));
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load PayFe transactions.' });
   }
 });
@@ -640,6 +678,7 @@ router.get('/transactions', async (req, res) => {
 module.exports = {
   router,
   runPayfeSync,
+  safeError,
   startPayfeSync,
   chooseWindow,
   compareSends,

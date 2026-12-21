@@ -7,7 +7,8 @@ const db = require('./db');
 require('./gameRooms').isActiveStaff = async () => true;
 const { app } = require('./index');
 const { signSupervisorToken } = require('./auth');
-const { chooseWindow, compareSends, linkStoredRefunds, runPayfeSync } = require('./payfeSync');
+const jwt = require('jsonwebtoken');
+const { chooseWindow, compareSends, linkStoredRefunds, runPayfeSync, safeError } = require('./payfeSync');
 
 // Fake credentials: the real ones never appear in tests.
 const ENV = { PAYFE_API_KEY: 'test-api-key-123', PAYFE_REPORT_SIGNING_SECRET: 'dGVzdC1zaWduaW5nLXNlY3JldA==' };
@@ -75,6 +76,16 @@ function fakeDatabase({ runs = [] } = {}) {
     if (sql.includes('FROM payfe_transactions WHERE reference_id IN (?) OR transaction_id IN (?)')) {
       const [references, transactionIds] = params;
       return [[...state.stored.values()].filter((stored) => references.includes(stored.reference_id) || transactionIds.includes(stored.transaction_id))];
+    }
+    if (sql.includes("kind = 'payment' AND transaction_type = 'send' AND transaction_id IN (?)")) {
+      const [roomId, ids] = params;
+      return [[...state.stored.values()].filter((stored) => stored.game_room_id === roomId && stored.kind === 'payment'
+        && String(stored.transaction_type).toLowerCase() === 'send' && ids.includes(stored.transaction_id))];
+    }
+    if (state.failOn && sql.includes(state.failOn)) {
+      const error = new Error("Duplicate entry '12025550111-REF-1' for key 'PRIMARY'");
+      Object.assign(error, { code: 'ER_DUP_ENTRY', sql: `INSERT ... VALUES ('12025550111', 'REF-1')` });
+      throw error;
     }
     if (sql.includes('INSERT INTO payfe_transactions')) {
       const [reference_id, transaction_id, game_room_id, phone, transaction_type, kind, refund_of_reference_id,
@@ -385,6 +396,144 @@ test('switching PayFe rewards on checks the date and that PayFe is connected', a
       else process.env[key] = value;
     }
     db.query = originalQuery;
+    fake.restore();
+  }
+});
+
+// ---- Pre-launch checks (fake PayFe, fictional 555 phone numbers) ----
+
+test('after an outage longer than 25 hours, checks catch up piece by piece with no gap', async () => {
+  const runs = [{ kind: 'recheck', ok: true, end: '2026-12-18 09:00:00' }];
+  const conn = {
+    query: async (sql) => {
+      const pick = (filter) => {
+        const ends = runs.filter(filter).map((run) => run.end);
+        return [[{ endedAt: ends.length ? ends.sort().at(-1) : null }]];
+      };
+      if (sql.includes("run_kind = 'recheck'")) return pick((run) => run.kind === 'recheck' && run.ok);
+      return pick((run) => run.ok);
+    },
+  };
+  const windows = [];
+  for (let i = 0; i < 10; i += 1) {
+    const window = await chooseWindow(conn, NOW);
+    windows.push(window);
+    runs.push({ kind: window.kind, ok: true, end: window.end.toISOString().slice(0, 19).replace('T', ' ') });
+    if (!window.catchUp) break;
+  }
+  const catchUps = windows.filter((window) => window.catchUp);
+  assert.equal(catchUps.length, 3, '3.3 days missed -> three 25-hour pieces');
+  assert.equal(catchUps[0].start.toISOString(), '2026-12-18T08:50:00.000Z', 'starts 10 minutes before the last good check ended');
+  for (let i = 1; i < windows.length; i += 1) {
+    assert.ok(windows[i].start <= windows[i - 1].end, `piece ${i} overlaps the one before, so nothing is skipped`);
+  }
+  for (const window of catchUps) assert.equal(window.end - window.start, 25 * 3600000);
+  const last = windows.at(-1);
+  assert.equal(last.catchUp, undefined);
+  assert.equal(last.end.toISOString(), NOW.toISOString(), 'once caught up, checks run to now again');
+});
+
+test('a refund that comes back later as "Receive" or without the room tag is linked, but only on the same phone', async () => {
+  const fake = fakeDatabase();
+  try {
+    await runPayfeSync({ env: ENV, now: NOW, fetch: payfeReply([row({ referenceId: 'REF-PAY', transactionId: '1000000000077' })]) });
+    const later = new Date(NOW.getTime() + 30 * 3600000);
+    const result = await runPayfeSync({
+      env: ENV, now: later,
+      fetch: payfeReply([
+        // The refund to the player: another type, no room code.
+        row({ referenceId: 'REF-REFUND', transactionId: '1000000000077', transactionType: 'Receive', transactionSystem: 'PayFe', grName: null, transactionDateTime: '2026-12-22 20:00:00' }),
+        // Someone else's row on the same ID: never taken for a refund.
+        row({ referenceId: 'REF-OTHER', transactionId: '1000000000077', phoneNumber: '+12025550199', transactionType: 'Receive', transactionSystem: 'PayFe', grName: null, transactionDateTime: '2026-12-22 20:00:00' }),
+        // A fee row on the same ID is not a refund either.
+        row({ referenceId: 'REF-FEE', transactionId: '1000000000077', transactionType: 'Security Fee', isFee: true, transactionSystem: 'PayFe', grName: null, amountUsd: 0.07, transactionDateTime: '2026-12-22 20:00:00' }),
+      ]),
+    });
+    assert.equal(result.ok, true);
+    const refund = fake.state.stored.get('REF-REFUND');
+    assert.equal(refund.kind, 'refund');
+    assert.equal(refund.refund_of_reference_id, 'REF-PAY');
+    assert.equal(refund.game_room_id, 1);
+    assert.equal(fake.state.stored.has('REF-OTHER'), false);
+    assert.equal(fake.state.stored.has('REF-FEE'), false);
+    assert.equal(fake.state.stored.get('REF-PAY').kind, 'payment');
+  } finally {
+    fake.restore();
+  }
+});
+
+test('a reply PayFe cut short keeps nothing and is retried on the next check', async () => {
+  const fake = fakeDatabase({ runs: [{ id: 0, kind: 'recheck', ok: true, end: '2026-12-21 16:40:00' }] });
+  const cutShort = async () => ({
+    ok: true, status: 200,
+    text: async () => JSON.stringify({ isSucceed: true, status: 'Success', statusCode: 200, apiData: { count: 3, transactions: [row({})] } }),
+  });
+  try {
+    const result = await runPayfeSync({ env: ENV, now: NOW, fetch: cutShort });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'INCOMPLETE');
+    assert.equal(fake.state.stored.size, 0);
+    const failed = fake.state.runs[1];
+    assert.equal(failed.ok, false);
+    const retried = await runPayfeSync({ env: ENV, now: new Date(NOW.getTime() + 5 * 60000), fetch: payfeReply([row({})]) });
+    assert.equal(retried.ok, true);
+    assert.equal(fake.state.runs[2].start, failed.start, 'the retry asks for the same period again');
+    assert.equal(failed.start, '2026-12-21 16:30:00');
+    assert.equal(fake.state.stored.size, 1);
+  } finally {
+    fake.restore();
+  }
+});
+
+test('when saving fails, the log and the result hold no phone numbers, IDs or query text', async () => {
+  const fake = fakeDatabase();
+  fake.state.failOn = 'INSERT INTO payfe_transactions';
+  const logged = [];
+  const originalError = console.error;
+  console.error = (...args) => logged.push(args.map(String).join(' '));
+  try {
+    const result = await runPayfeSync({ env: ENV, now: NOW, fetch: payfeReply([row({})]) });
+    assert.equal(result.ok, false);
+    assert.equal(result.code, 'SERVER_ERROR');
+    const everything = logged.join('\n') + JSON.stringify(result) + JSON.stringify(fake.state.runs);
+    assert.ok(logged.length >= 1);
+    for (const secret of ['12025550111', '2025550111', 'REF-1', 'VALUES', ENV.PAYFE_API_KEY, ENV.PAYFE_REPORT_SIGNING_SECRET]) {
+      assert.ok(!everything.includes(secret), `"${secret}" must not appear`);
+    }
+    assert.match(logged[0], /ER_DUP_ENTRY/);
+  } finally {
+    console.error = originalError;
+    fake.restore();
+  }
+});
+
+test('safeError hides numbers and quoted values and never includes the query', () => {
+  const error = Object.assign(new Error("Cannot add row for phone '+1 202-555-0111' (ref 9000000000001)"), { code: 'ER_NO_REFERENCED_ROW_2', sql: 'SELECT * FROM x WHERE phone = 12025550111' });
+  const line = safeError(error);
+  assert.ok(line.startsWith('ER_NO_REFERENCED_ROW_2: '));
+  assert.ok(!/0111|9000000000001|SELECT/.test(line), line);
+  assert.equal(safeError(undefined), 'Error');
+});
+
+test('PayFe sync needs a valid, unexpired platform-owner sign-in', async () => {
+  const fake = fakeDatabase();
+  const secret = process.env.JWT_SECRET;
+  const expired = jwt.sign({ id: 9, username: 'owner', gameRoomId: 1, role: 'supervisor', exp: Math.floor(Date.now() / 1000) - 60 }, secret);
+  const forged = jwt.sign({ id: 9, username: 'owner', gameRoomId: 1, role: 'supervisor' }, 'not-the-server-secret');
+  const customer = jwt.sign({ phone: '12025550111', gameRoomId: 1, role: 'customer' }, secret, { expiresIn: '1h' });
+  try {
+    await withServer(async (base) => {
+      for (const [label, token] of [['expired', expired], ['forged', forged], ['garbage', 'abc.def.ghi'], ['player', customer]]) {
+        for (const [method, path] of [['GET', 'status'], ['POST', 'run'], ['GET', 'transactions?roomId=1'], ['PUT', 'rooms/1/rewards']]) {
+          const response = await fetch(`${base}/api/payfe-sync/${path}`, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: method === 'PUT' ? '{"enabled":false}' : undefined });
+          assert.ok([401, 403].includes(response.status), `${label} ${method} ${path} -> ${response.status}`);
+          const text = await response.text();
+          assert.ok(!text.includes('Error:') && !text.includes(' at '), 'no stack traces in error replies');
+        }
+      }
+    });
+    assert.equal(fake.state.runs.length, 0, 'nothing ran');
+  } finally {
     fake.restore();
   }
 });

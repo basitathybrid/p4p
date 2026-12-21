@@ -204,3 +204,36 @@ test('without the key and secret on the server nothing is sent', async () => {
   assert.equal(result.code, 'NOT_CONFIGURED');
   assert.equal(called, false);
 });
+
+// ---- Pre-launch checks ----
+
+test('PayFe asking us to slow down (429) is a retryable "slow down", not "unexpected"', async () => {
+  const result = await fetchReport(range, { config, fetch: fakeFetch(429, { status: 'failed', isSucceed: false, statusCode: 429, message: 'Too many requests' }) });
+  assert.equal(result.code, 'RATE_LIMITED');
+  assert.equal(result.retry, true);
+});
+
+test('a reply that says it has more rows than it sent is refused as cut short', async () => {
+  const reply = (count, rows) => fakeFetch(200, { status: 'success', isSucceed: true, statusCode: 200, apiData: { count, transactions: rows } });
+  const short = await fetchReport(range, { config, fetch: reply(5, [{}, {}, {}]) });
+  assert.equal(short.ok, false);
+  assert.equal(short.code, 'INCOMPLETE');
+  assert.equal(short.retry, true);
+  assert.equal(short.rows, undefined, 'no partial rows are handed on');
+  assert.deepEqual([short.expected, short.received], [5, 3]);
+
+  assert.equal((await fetchReport(range, { config, fetch: reply(undefined, [{}, {}]) })).count, 2);
+  assert.equal((await fetchReport(range, { config, fetch: reply('2', [{}, {}]) })).ok, true);
+  assert.equal((await fetchReport(range, { config, fetch: reply(1, [{}, {}]) })).count, 2);
+  assert.equal((await fetchReport(range, { config, fetch: reply('lots', [{}]) })).code, 'BAD_RESPONSE');
+});
+
+test('other broken replies: a list that is not a list, an empty body, a 502 HTML page', async () => {
+  const notList = await fetchReport(range, { config, fetch: fakeFetch(200, { status: 'success', isSucceed: true, apiData: { count: 1, transactions: { 0: {} } } }) });
+  assert.equal(notList.code, 'BAD_RESPONSE');
+  const empty = await fetchReport(range, { config, fetch: fakeFetch(200, '') });
+  assert.equal(empty.code, 'BAD_RESPONSE');
+  const gateway = await fetchReport(range, { config, fetch: fakeFetch(502, '<html>Bad gateway</html>') });
+  assert.equal(gateway.code, 'PAYFE_UNAVAILABLE');
+  assert.equal(gateway.retry, true);
+});

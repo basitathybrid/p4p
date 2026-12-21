@@ -1,0 +1,368 @@
+// End-to-end PayFe tests against a real, empty MySQL database: fake PayFe replies go through the
+// sync, into payfe_transactions, through the rewards step into transactions, tiers and mission
+// points, and are checked against amounts worked out by hand.
+//
+// It only runs when pointed at a throwaway database whose name ends in "_it" or "_test", because
+// it empties the tables it uses:
+//   PAYFE_IT=1 DB_HOST=127.0.0.1 DB_PORT=… DB_USER=… DB_PASSWORD=… DB_NAME=p4p_payfe_it node --test payfeIntegration.test.js
+// (run "node database/migrate.js" with the same settings first). Every phone number is a
+// fictional 555 number and every transaction ID starts with FAKE.
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const enabled = process.env.PAYFE_IT === '1';
+const safeName = /_(it|test)$/.test(String(process.env.DB_NAME || ''));
+
+if (!enabled || !safeName) {
+  test('PayFe end-to-end tests (set PAYFE_IT=1 and a DB_NAME ending in _it or _test)', { skip: true }, () => {});
+} else {
+  process.env.JWT_SECRET = process.env.JWT_SECRET || 'payfe-integration-secret';
+  const db = require('./db');
+  const transactionService = require('./transactionService');
+  const { runPayfeSync } = require('./payfeSync');
+  const { applyPayfeRewards } = require('./payfeRewards');
+  const { getPointsSummary } = require('./gameCredit');
+  const { app } = require('./index');
+  const { signCustomerToken } = require('./auth');
+
+  const ENV = { PAYFE_API_KEY: 'fake-key', PAYFE_REPORT_SIGNING_SECRET: 'ZmFrZS1zZWNyZXQ=' };
+  const ROOM = '6326749';
+  const ROOM2 = '7000001';
+  const A = '12025550101'; // approved, room 1
+  const B = '12025550102'; // approved, room 1
+  const C = '12025550103'; // approved, room 2 only
+  const U = '12025550104'; // never registered
+  const P = '12025550105'; // application still pending review, room 1
+  const actor = { id: 1, username: 'it-owner', role: 'supervisor', gameRoomId: 1 };
+  let clock = new Date('2026-12-22T12:00:00Z');
+  const tick = () => { clock = new Date(clock.getTime() + 5 * 60000); return clock; };
+
+  const payfeRow = (fields) => ({
+    phoneNumber: `+${A}`, transactionType: 'Send', isFee: false, amountSats: 1000,
+    transactionStatus: 'Completed', transactionSystem: 'BCS', grName: ROOM, ...fields,
+  });
+  const fee = (transactionId, phone, amountUsd, referenceId) => ({
+    phoneNumber: `+${phone}`, transactionId, referenceId, transactionType: 'Security Fee', isFee: true,
+    transactionDateTime: '2026-12-21 15:00:01', amountUsd, amountSats: 150, transactionStatus: 'Completed',
+    transactionSystem: 'PayFe', grName: null,
+  });
+  const reply = (rows) => async () => ({
+    ok: true, status: 200,
+    text: async () => JSON.stringify({ isSucceed: true, status: 'Success', statusCode: 200, apiData: { count: rows.length, transactions: rows } }),
+  });
+  const sync = (rows, options = {}) => runPayfeSync({ env: ENV, now: tick(), fetch: Array.isArray(rows) ? reply(rows) : rows, ...options });
+
+  const one = async (sql, params) => (await db.query(sql, params))[0][0];
+  const usage = (phone) => one('SELECT lifetime_transaction_volume AS volume, send_total, receive_total, reward_tier AS tier, transaction_count FROM customer_usage WHERE phone = ? AND game_room_id = 1', [phone]);
+  const points = async (phone) => Number((await one('SELECT COALESCE(SUM(points), 0) AS p FROM customer_points_ledger WHERE phone = ? AND game_room_id = 1', [phone])).p);
+  const rewardRows = async () => (await db.query("SELECT transaction_id, phone, transaction_amount, transaction_status, source FROM transactions WHERE game_room_id = 1 ORDER BY transaction_id"))[0];
+
+  // Independent check: every player's stored volume equals the sum of their completed room sends,
+  // no transaction is stored twice, and points earned equal the ledger.
+  async function reconcile() {
+    const [mismatches] = await db.query(`
+      SELECT u.phone, u.game_room_id, u.lifetime_transaction_volume AS kept_volume,
+             COALESCE((SELECT SUM(t.transaction_amount) FROM transactions t
+               WHERE t.phone = u.phone AND t.game_room_id = u.game_room_id AND LOWER(t.transaction_type) = 'send'
+                 AND LOWER(t.transaction_status) = 'completed' AND NULLIF(TRIM(t.gr_name), '') IS NOT NULL), 0) AS expected
+      FROM customer_usage u HAVING kept_volume <> expected`);
+    const [[dupes]] = await db.query('SELECT COUNT(*) - COUNT(DISTINCT game_room_id, transaction_id) AS n FROM transactions');
+    const [[payfeDupes]] = await db.query("SELECT COUNT(*) AS n FROM (SELECT transaction_id FROM payfe_transactions WHERE kind = 'payment' AND transaction_type = 'send' GROUP BY game_room_id, transaction_id HAVING COUNT(*) > 1) d");
+    for (const phone of [A, B]) {
+      const summary = await getPointsSummary(phone, 1);
+      assert.equal(summary.earned, await points(phone), `points summary matches the ledger for ${phone}`);
+    }
+    assert.deepEqual(mismatches, [], 'every stored volume matches its transactions');
+    assert.equal(Number(dupes.n), 0, 'no transaction stored twice');
+    assert.equal(Number(payfeDupes.n), 0, 'no PayFe payment stored twice');
+  }
+
+  test.before(async () => {
+    for (const table of ['customer_points_ledger', 'game_credit_requests', 'notifications', 'transactions', 'customer_usage',
+      'payfe_transactions', 'payfe_sync_runs', 'game_room_payfe_rewards', 'daily_missions', 'applications', 'customers']) {
+      await db.query(`DELETE FROM ${table}`);
+    }
+    await db.query("INSERT IGNORE INTO game_rooms (id, room_code, name) VALUES (2, ?, 'FAKE Second Room')", [ROOM2]);
+    const application = (phone, room, status) => db.query(
+      `INSERT INTO applications (phone, profile_id, name, email, status, submitted_at, game_room_id)
+       VALUES (?, ?, ?, ?, ?, NOW(), ?)`,
+      [phone, `FAKE-${phone}`, `FAKE Player ${phone.slice(-2)}`, `fake${phone}@example.test`, status, room],
+    );
+    await application(A, 1, 'approved');
+    await application(B, 1, 'approved');
+    await application(C, 2, 'approved');
+    await application(P, 1, 'pending_review');
+    for (const phone of [A, B, C]) await db.query("INSERT INTO customers (phone, password_hash) VALUES (?, 'not-a-real-hash')", [phone]);
+    await db.query(`INSERT INTO daily_missions (title, description, mission_type, target, reward_points, status, game_room_id) VALUES
+      ('FAKE one deposit', 'test', 'Transaction Count', 1, 100, 'Active', 1),
+      ('FAKE three deposits', 'test', 'Transaction Count', 3, 300, 'Active', 1)`);
+    await db.query('UPDATE game_credit_settings SET points_per_dollar = 100 WHERE game_room_id = 1');
+  });
+
+  test.after(async () => { await db.end(); });
+
+  test('1. before switching on: a CSV row is counted at its before-fee amount', async () => {
+    const csv = [
+      'Phone Number,Transaction ID (Unique ID),Transaction Type,Transaction Date/Time,Transaction Amount (USD),Transaction Amount (SATS),Transaction Status,Transaction System,GR Name',
+      `+${A},FAKE-T1,Send,2026-12-21 10:00:00 EST,100.00,1000,Completed,BCS,${ROOM}`,
+    ].join('\n');
+    const result = await transactionService.importTransactions(csv, actor, 1);
+    assert.equal(result.totals.imported, 1);
+    assert.equal(Number((await usage(A)).volume), 100);
+    // PayFe checks alone change nothing while the room still uses the CSV.
+    const check = await sync([payfeRow({ transactionId: 'FAKE-T1', referenceId: 'R-T1', transactionDateTime: '2026-12-21 15:00:00', amountUsd: 100 })]);
+    assert.equal(check.ok, true);
+    assert.deepEqual(check.rewards, []);
+    assert.equal(Number((await usage(A)).volume), 100);
+  });
+
+  test('2. end to end: fetch -> filter -> fees -> rewards, matching amounts worked out by hand', async () => {
+    await db.query("INSERT INTO game_room_payfe_rewards (game_room_id, enabled, start_date, updated_by) VALUES (1, 1, '2026-12-21', 'it-owner')");
+    const rows = [
+      payfeRow({ transactionId: 'FAKE-T1', referenceId: 'R-T1', transactionDateTime: '2026-12-21 15:00:00', amountUsd: 100 }),
+      fee('FAKE-T1', A, 0.07, 'R-T1-F'),
+      payfeRow({ transactionId: 'FAKE-T2', referenceId: 'R-T2', transactionDateTime: '2026-12-21 15:10:00', amountUsd: 50 }),
+      fee('FAKE-T2', A, 0.07, 'R-T2-F1'), fee('FAKE-T2', A, 0.84, 'R-T2-F2'),
+      payfeRow({ transactionId: 'FAKE-T3', referenceId: 'R-T3', transactionDateTime: '2026-12-21 15:20:00', amountUsd: 25, transactionStatus: 'Pending' }),
+      payfeRow({ transactionId: 'FAKE-T4', referenceId: 'R-T4', transactionDateTime: '2026-12-21 16:00:00', amountUsd: 500, transactionType: 'Receive' }),
+      // Exactly midnight Eastern on the start date: counts. One second earlier: does not.
+      payfeRow({ transactionId: 'FAKE-T0', referenceId: 'R-T0', transactionDateTime: '2026-12-21 05:00:00', amountUsd: 1 }),
+      payfeRow({ transactionId: 'FAKE-TX', referenceId: 'R-TX', transactionDateTime: '2026-12-21 04:59:59', amountUsd: 77 }),
+      payfeRow({ phoneNumber: `+${B}`, transactionId: 'FAKE-T5', referenceId: 'R-T5', transactionDateTime: '2026-12-21 17:00:00', amountUsd: 5000.07 }),
+      fee('FAKE-T5', B, 0.07, 'R-T5-F'),
+      payfeRow({ phoneNumber: `+${B}`, transactionId: 'FAKE-T6', referenceId: 'R-T6', transactionDateTime: '2026-12-21 17:05:00', amountUsd: 10, transactionStatus: 'Failed' }),
+      payfeRow({ phoneNumber: `+${C}`, transactionId: 'FAKE-T7', referenceId: 'R-T7', transactionDateTime: '2026-12-21 17:10:00', amountUsd: 30, grName: ROOM2 }),
+      payfeRow({ phoneNumber: `+${U}`, transactionId: 'FAKE-T8', referenceId: 'R-T8', transactionDateTime: '2026-12-21 17:15:00', amountUsd: 40 }),
+      payfeRow({ phoneNumber: `+${P}`, transactionId: 'FAKE-T9', referenceId: 'R-T9', transactionDateTime: '2026-12-21 17:20:00', amountUsd: 15 }),
+      payfeRow({ transactionId: 'FAKE-TN', referenceId: 'R-TN', transactionDateTime: '2026-12-21 17:25:00', amountUsd: 9, transactionSystem: 'OTHER', grName: null }),
+    ];
+    const result = await sync(rows);
+    assert.equal(result.ok, true);
+    assert.equal(result.rewards[0].gameRoomId, 1);
+
+    // By hand: A = 99.93 (100 - 0.07) + 49.09 (50 - 0.07 - 0.84) + 1.00 = 150.02; T3 is Pending,
+    // T4 is a payout, TX is before the start date. B = 5000.07 - 0.07 = 5000.00, exactly Silver.
+    const a = await usage(A);
+    assert.equal(Number(a.volume), 150.02);
+    assert.equal(Number(a.receive_total), 500);
+    assert.equal(a.tier, 'Bronze');
+    const b = await usage(B);
+    assert.equal(Number(b.volume), 5000);
+    assert.equal(b.tier, 'Silver');
+
+    const stored = await rewardRows();
+    assert.deepEqual(stored.map((r) => r.transaction_id), ['FAKE-T0', 'FAKE-T1', 'FAKE-T2', 'FAKE-T3', 'FAKE-T4', 'FAKE-T5', 'FAKE-T6']);
+    const t1 = stored.find((r) => r.transaction_id === 'FAKE-T1');
+    assert.deepEqual([t1.transaction_amount, t1.source], ['99.93', 'payfe'], 'the earlier CSV row was replaced, not added to');
+    assert.ok(!stored.some((r) => [C, U, P].includes(r.phone)), 'other rooms, unregistered and unapproved players get nothing');
+    assert.equal(Number((await one("SELECT COUNT(*) AS n FROM payfe_transactions WHERE transaction_id IN ('FAKE-T8','FAKE-T9')")).n), 2, 'they are still kept for the check page');
+    assert.equal(Number((await one("SELECT COUNT(*) AS n FROM payfe_transactions WHERE game_room_id = 2")).n), 1);
+
+    // Missions by mission day (5 AM to 5 AM Eastern): T0 at midnight belongs to 20 Dec, T1 and
+    // T2 to 21 Dec. A: "one deposit" on both days = 200. B: one completed deposit = 100.
+    assert.equal(await points(A), 200);
+    assert.equal(await points(B), 100);
+    await reconcile();
+  });
+
+  test('3. checking the same transactions again changes nothing', async () => {
+    const before = { rows: await rewardRows(), a: await usage(A), points: await points(A), notes: (await one('SELECT COUNT(*) AS n FROM notifications')).n };
+    const rows = [
+      payfeRow({ transactionId: 'FAKE-T1', referenceId: 'R-T1', transactionDateTime: '2026-12-21 15:00:00', amountUsd: 100 }),
+      fee('FAKE-T1', A, 0.07, 'R-T1-F'),
+      payfeRow({ transactionId: 'FAKE-T1', referenceId: 'R-T1', transactionDateTime: '2026-12-21 15:00:00', amountUsd: 100 }),
+    ];
+    for (let i = 0; i < 3; i += 1) assert.equal((await sync(rows)).ok, true);
+    assert.deepEqual(await rewardRows(), before.rows);
+    assert.deepEqual(await usage(A), before.a);
+    assert.equal(await points(A), before.points);
+    assert.equal((await one('SELECT COUNT(*) AS n FROM notifications')).n, before.notes, 'no repeated notifications');
+  });
+
+  test('4. a CSV upload after switching on leaves out rows from the start date', async () => {
+    const csv = [
+      'Phone Number,Transaction ID (Unique ID),Transaction Type,Transaction Date/Time,Transaction Amount (USD),Transaction Amount (SATS),Transaction Status,Transaction System,GR Name',
+      `+${A},FAKE-T2,Send,2026-12-21 10:10:00 EST,50.00,1000,Completed,BCS,${ROOM}`,
+      `+${A},FAKE-NEW,Send,2026-12-21 11:00:00 EST,999.00,1000,Completed,BCS,${ROOM}`,
+    ].join('\n');
+    const result = await transactionService.importTransactions(csv, actor, 1);
+    assert.equal(result.totals.imported, 0);
+    assert.equal(result.totals.fromPayfe, 2);
+    assert.equal(Number((await usage(A)).volume), 150.02);
+  });
+
+  test('5. Pending -> Completed counts, Pending -> Expired never does, a refund stops a payment counting', async () => {
+    const rows = [
+      payfeRow({ transactionId: 'FAKE-T3', referenceId: 'R-T3', transactionDateTime: '2026-12-21 15:20:00', amountUsd: 25, transactionStatus: 'Completed' }),
+      payfeRow({ transactionId: 'FAKE-T10', referenceId: 'R-T10', transactionDateTime: '2026-12-21 15:30:00', amountUsd: 12, transactionStatus: 'Pending' }),
+      // B's 5000.07 comes back as a refund on the same ID, labelled "Receive" with no room tag.
+      payfeRow({ phoneNumber: `+${B}`, transactionId: 'FAKE-T5', referenceId: 'R-T5-BACK', transactionDateTime: '2026-12-21 20:00:00', amountUsd: 5000.07, transactionType: 'Receive', transactionSystem: 'PayFe', grName: null }),
+    ];
+    assert.equal((await sync(rows)).ok, true);
+    // By hand: A = 150.02 + 25.00 = 175.02; A now has 3 deposits on 21 Dec -> +300 points.
+    assert.equal(Number((await usage(A)).volume), 175.02);
+    assert.equal(await points(A), 500);
+    const b = await usage(B);
+    assert.equal(Number(b.volume), 0);
+    assert.equal(b.tier, 'Bronze', 'tier drops back after the refund');
+    assert.equal((await one("SELECT transaction_status AS s FROM transactions WHERE transaction_id = 'FAKE-T5'")).s, 'Refunded');
+    // Known gap: mission points earned with a refunded payment are not taken back.
+    assert.equal(await points(B), 100);
+
+    rows[1] = { ...rows[1], transactionStatus: 'Expired' };
+    assert.equal((await sync(rows)).ok, true);
+    assert.equal((await one("SELECT transaction_status AS s FROM transactions WHERE transaction_id = 'FAKE-T10'")).s, 'Expired');
+    assert.equal(Number((await usage(A)).volume), 175.02);
+    await reconcile();
+  });
+
+  test('6. PayFe timing out, refusing or cutting a reply short changes nothing; the next check recovers', async () => {
+    const before = await rewardRows();
+    const timeout = async () => { const error = new Error('The operation was aborted due to timeout'); error.name = 'TimeoutError'; throw error; };
+    const slowDown = async () => ({ ok: false, status: 429, text: async () => '{"isSucceed":false,"status":"Failed","statusCode":429,"message":"Too many requests"}' });
+    const cutShort = async () => ({ ok: true, status: 200, text: async () => JSON.stringify({ isSucceed: true, status: 'Success', apiData: { count: 2, transactions: [payfeRow({ transactionId: 'FAKE-T11', referenceId: 'R-T11', transactionDateTime: '2026-12-21 21:00:00', amountUsd: 10 })] } }) });
+    const garbage = async () => ({ ok: true, status: 200, text: async () => '<html>maintenance</html>' });
+    for (const [fetch, code] of [[timeout, 'NETWORK'], [slowDown, 'RATE_LIMITED'], [cutShort, 'INCOMPLETE'], [garbage, 'BAD_RESPONSE']]) {
+      const result = await sync(fetch);
+      assert.equal(result.ok, false);
+      assert.equal(result.code, code);
+    }
+    assert.deepEqual(await rewardRows(), before);
+    assert.equal(Number((await one("SELECT COUNT(*) AS n FROM payfe_transactions WHERE transaction_id = 'FAKE-T11'")).n), 0);
+    const failedRuns = (await db.query('SELECT error_code FROM payfe_sync_runs WHERE ok = 0 ORDER BY id DESC LIMIT 4'))[0].map((r) => r.error_code);
+    assert.deepEqual(failedRuns, ['BAD_RESPONSE', 'INCOMPLETE', 'RATE_LIMITED', 'NETWORK']);
+
+    const lastGood = (await one('SELECT MAX(window_end_utc) AS e FROM payfe_sync_runs WHERE ok = 1')).e;
+    const recovered = await sync([payfeRow({ transactionId: 'FAKE-T11', referenceId: 'R-T11', transactionDateTime: '2026-12-21 21:00:00', amountUsd: 10 })]);
+    assert.equal(recovered.ok, true);
+    const run = await one('SELECT window_start_utc AS s FROM payfe_sync_runs WHERE id = ?', [recovered.runId]);
+    assert.ok(run.s <= lastGood, 'the recovering check starts before the last good one ended, so the failed time is covered');
+    assert.equal(Number((await usage(A)).volume), 185.02);
+    await reconcile();
+  });
+
+  test('7. a failure half-way through rewards undoes all of that step, and the next check finishes it', async () => {
+    const before = { rows: await rewardRows(), a: await usage(A), b: await usage(B), pa: await points(A) };
+    const original = transactionService.refreshPlayerRewards;
+    let calls = 0;
+    transactionService.refreshPlayerRewards = async (...args) => {
+      calls += 1;
+      if (calls === 2) throw new Error("Simulated crash for player '12025550102'");
+      return original(...args);
+    };
+    const quiet = console.error;
+    const logged = [];
+    console.error = (...args) => logged.push(args.join(' '));
+    const rows = [
+      payfeRow({ transactionId: 'FAKE-T12', referenceId: 'R-T12', transactionDateTime: '2026-12-21 22:00:00', amountUsd: 20 }),
+      payfeRow({ phoneNumber: `+${B}`, transactionId: 'FAKE-T13', referenceId: 'R-T13', transactionDateTime: '2026-12-21 22:05:00', amountUsd: 30 }),
+    ];
+    let result;
+    try {
+      result = await sync(rows);
+    } finally {
+      transactionService.refreshPlayerRewards = original;
+      console.error = quiet;
+    }
+    assert.equal(result.ok, true, 'the check itself is kept');
+    assert.match(result.rewards[0].error, /failed/);
+    assert.equal(Number((await one("SELECT COUNT(*) AS n FROM payfe_transactions WHERE transaction_id IN ('FAKE-T12','FAKE-T13')")).n), 2);
+    assert.deepEqual(await rewardRows(), before.rows, 'no half-written rewards: player A\'s update was undone too');
+    assert.deepEqual(await usage(A), before.a);
+    assert.deepEqual(await usage(B), before.b);
+    assert.ok(!logged.join('\n').includes('12025550102'), 'the log does not hold the phone number');
+
+    assert.equal((await sync(rows)).ok, true);
+    assert.equal(Number((await usage(A)).volume), 205.02);
+    assert.equal(Number((await usage(B)).volume), 30);
+    await reconcile();
+  });
+
+  test('8. two checks at once: one runs, the other is skipped', async () => {
+    const rows = [payfeRow({ transactionId: 'FAKE-T14', referenceId: 'R-T14', transactionDateTime: '2026-12-21 23:00:00', amountUsd: 5 })];
+    const slowReply = async () => { await new Promise((resolve) => setTimeout(resolve, 300)); return reply(rows)(); };
+    const results = await Promise.all([sync(slowReply), sync(slowReply), sync(slowReply)]);
+    assert.equal(results.filter((r) => r.ok).length, 1);
+    assert.equal(results.filter((r) => r.code === 'BUSY').length, 2);
+    assert.equal(Number((await usage(A)).volume), 210.02);
+    await reconcile();
+  });
+
+  test('9. two reward steps racing on separate connections never count a payment twice', async (t) => {
+    await db.query(`INSERT INTO payfe_transactions (reference_id, transaction_id, game_room_id, phone, transaction_type, kind,
+      transaction_status, transaction_system, gr_name, occurred_at_utc, occurred_at_eastern, amount_usd, fee_usd, net_amount_usd, first_seen_at, last_changed_at)
+      VALUES ('R-T15', 'FAKE-T15', 1, ?, 'send', 'payment', 'Completed', 'BCS', ?, '2026-12-21 23:30:00', '2026-12-21 18:30:00', 40, 0, 40, UTC_TIMESTAMP(), UTC_TIMESTAMP())`, [A, ROOM]);
+    const race = async () => {
+      const conn = await db.getConnection();
+      try {
+        await conn.beginTransaction();
+        await applyPayfeRewards(conn, 1);
+        await conn.commit();
+        return 'ok';
+      } catch (error) {
+        await conn.rollback();
+        return error.code || error.message;
+      } finally {
+        conn.release();
+      }
+    };
+    const outcomes = await Promise.all([race(), race(), race()]);
+    t.diagnostic(`outcomes: ${JSON.stringify(outcomes)}`);
+    assert.ok(outcomes.includes('ok'), JSON.stringify(outcomes));
+    assert.equal(Number((await usage(A)).volume), 250.02, `counted once (${JSON.stringify(outcomes)})`);
+    await reconcile();
+  });
+
+  test('10. points cannot be spent twice by two requests at the same moment', async () => {
+    // A has 500 points; at 100 points per dollar a $5 credit costs 500.
+    const token = signCustomerToken(A, 1);
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    try {
+      const ask = () => fetch(`${base}/api/game-credit/me/requests`, {
+        method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ amount: 5, game: 'Golden Dragon', gameUsername: 'FAKE-user' }),
+      }).then((r) => r.status);
+      const statuses = await Promise.all([ask(), ask(), ask()]);
+      assert.deepEqual(statuses.sort(), [201, 409, 409]);
+      const summary = await getPointsSummary(A, 1);
+      assert.deepEqual([summary.earned, summary.held, summary.available], [500, 500, 0]);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  test('11. a player only ever sees their own transactions in their own room', async () => {
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => server.once('listening', resolve));
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const get = (token, path = '/api/customer/transactions') => fetch(`${base}${path}`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    try {
+      const mine = await (await get(signCustomerToken(B, 1))).json();
+      assert.ok(mine.transactions.length > 0);
+      assert.ok(mine.transactions.every((t) => ['FAKE-T5', 'FAKE-T6', 'FAKE-T13'].includes(t.transaction_id)), JSON.stringify(mine.transactions.map((t) => t.transaction_id)));
+      const otherRoom = await get(signCustomerToken(C, 1));
+      assert.ok([401, 403, 404].includes(otherRoom.status), `a room-2 player asking for room 1 gets nothing (${otherRoom.status})`);
+      assert.equal((await get(null)).status, 401);
+      assert.ok([401, 403].includes((await get(signCustomerToken(B, 1), '/api/payfe-sync/status')).status), 'players cannot open PayFe sync');
+      assert.ok([401, 403].includes((await get(signCustomerToken(B, 1), '/api/supervisor/transactions')).status), 'players cannot list everyone');
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  test('12. after three days with no successful check, the missed days are fetched in pieces with no gap', async () => {
+    await db.query('DELETE FROM payfe_sync_runs');
+    await db.query(`INSERT INTO payfe_sync_runs (run_kind, window_start_utc, window_end_utc, started_at, finished_at, ok)
+      VALUES ('recheck', '2026-12-18 11:00:00', '2026-12-19 12:00:00', UTC_TIMESTAMP(), UTC_TIMESTAMP(), 1)`);
+    clock = new Date('2026-12-22T12:00:00Z');
+    const asked = [];
+    const recorder = async (url, init) => { asked.push(JSON.parse(init.body)); return reply([])(); };
+    for (let i = 0; i < 6; i += 1) assert.equal((await runPayfeSync({ env: ENV, now: clock, fetch: recorder })).ok, true);
+    assert.equal(asked[0].startDateTime, '2026-12-19 11:50:00');
+    for (let i = 1; i < asked.length; i += 1) assert.ok(asked[i].startDateTime <= asked[i - 1].endDateTime, `piece ${i} has no gap`);
+    assert.ok(asked.some((window) => window.endDateTime === '2026-12-22 12:00:00'), 'caught up to now');
+  });
+}

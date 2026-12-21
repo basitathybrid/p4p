@@ -72,6 +72,8 @@ const ERRORS = {
   PAYFE_UNAVAILABLE: { retry: true, message: 'PayFe had a problem on its side. We will try again.' },
   NETWORK: { retry: true, message: 'Could not reach PayFe. We will try again.' },
   BAD_RESPONSE: { retry: true, message: 'PayFe sent a reply we could not read. We will try again.' },
+  RATE_LIMITED: { retry: true, message: 'PayFe asked us to slow down. We will try again.' },
+  INCOMPLETE: { retry: true, message: 'PayFe said it had more transactions than it sent. We will try again.' },
 };
 
 function failure(code, details = {}) {
@@ -83,6 +85,7 @@ function classifyFailure(httpStatus, payfeMessage) {
   if (httpStatus === 403) return 'IP_NOT_ALLOWED';
   if (httpStatus === 401) return /timestamp|replay/.test(text) ? 'CLOCK_OFF' : 'AUTH_FAILED';
   if (httpStatus === 400) return 'BAD_REQUEST';
+  if (httpStatus === 429) return 'RATE_LIMITED';
   if (httpStatus >= 500) return 'PAYFE_UNAVAILABLE';
   return 'BAD_RESPONSE';
 }
@@ -125,7 +128,12 @@ async function fetchReport({ startDateTime, endDateTime }, options = {}) {
   if (succeeded) {
     const rows = reply.apiData && Array.isArray(reply.apiData.transactions) ? reply.apiData.transactions : null;
     if (!rows) return failure('BAD_RESPONSE', { httpStatus: response.status });
-    return { ok: true, rows, count: Number(reply.apiData.count ?? rows.length) };
+    // A reply that says it holds more rows than it sent was cut short (PayFe has no paging):
+    // keeping part of a period would look like a quiet day, so the whole check is tried again.
+    const count = reply.apiData.count === undefined || reply.apiData.count === null ? rows.length : Number(reply.apiData.count);
+    if (!Number.isFinite(count)) return failure('BAD_RESPONSE', { httpStatus: response.status });
+    if (count > rows.length) return failure('INCOMPLETE', { httpStatus: response.status, expected: count, received: rows.length });
+    return { ok: true, rows, count: rows.length };
   }
 
   const httpStatus = response.ok && reply && Number.isInteger(reply.statusCode) ? reply.statusCode : response.status;

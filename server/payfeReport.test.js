@@ -220,3 +220,79 @@ test('a fee that arrives in a later fetch updates the stored after-fee amount', 
 test('the room code is required', () => {
   assert.throws(() => processReport([], { roomCode: '' }), /game room code/);
 });
+
+// ---- Pre-launch checks ----
+
+test('bad rows are counted and skipped without stopping the good ones', () => {
+  const rows = [
+    null,
+    'not a row',
+    row({ referenceId: 'R-NOID', transactionId: '' }),
+    row({ referenceId: 'R-BADDATE', transactionDateTime: '2026-02-30 10:00:00' }),
+    row({ referenceId: 'R-ISO', transactionDateTime: '2026-12-21T15:00:00Z' }),
+    row({ referenceId: 'R-TEXT', amountUsd: 'abc' }),
+    row({ referenceId: 'R-NEG', amountUsd: -5 }),
+    row({ referenceId: 'R-NOPHONE', phoneNumber: '' }),
+    row({ referenceId: 'R-NOSTATUS', transactionStatus: '' }),
+    row({ referenceId: 'R-GOOD', transactionId: '00009001' }),
+  ];
+  const { transactions, counts, invalid } = processReport(rows, { roomCode: ROOM });
+  assert.deepEqual(transactions.map((t) => t.referenceId), ['R-GOOD']);
+  assert.equal(counts.invalid, 9);
+  assert.ok(!JSON.stringify(invalid).includes('2025550111'), 'reasons never include phone numbers');
+});
+
+test('fees worked out by hand: $123.45 send, $0.07 + $1.23 fees, a failed $5 fee -> $122.15 counts', () => {
+  const rows = [
+    row({ referenceId: 'S', transactionId: '7', amountUsd: 123.45 }),
+    row({ referenceId: 'F1', transactionId: '7', isFee: true, transactionType: 'Security Fee', amountUsd: 0.07, transactionSystem: 'PayFe', grName: null }),
+    row({ referenceId: 'F2', transactionId: '7', isFee: true, transactionType: 'Wallet Fee', amountUsd: 1.23, transactionSystem: 'PayFe', grName: null }),
+    row({ referenceId: 'F3', transactionId: '7', isFee: true, transactionType: 'Partner Fee', amountUsd: 5, transactionStatus: 'Failed', transactionSystem: 'PayFe', grName: null }),
+    // The fee account's side of the fee: not charged to the player again.
+    row({ referenceId: 'F1', transactionId: '7', isFee: true, transactionType: 'Receive', phoneNumber: '+12025550999', amountUsd: 0.07, transactionSystem: 'PayFe', grName: null }),
+  ];
+  const [send] = processReport(rows, { roomCode: ROOM }).transactions;
+  assert.equal(send.amountUsd, 123.45);
+  assert.equal(send.feeUsd, 1.3);
+  assert.equal(send.netAmountUsd, 122.15);
+});
+
+test('fees larger than the send leave $0, never a negative amount', () => {
+  const rows = [
+    row({ referenceId: 'S', transactionId: '8', amountUsd: 0.05 }),
+    row({ referenceId: 'F', transactionId: '8', isFee: true, transactionType: 'Security Fee', amountUsd: 0.07, transactionSystem: 'PayFe', grName: null }),
+  ];
+  assert.equal(processReport(rows, { roomCode: ROOM }).transactions[0].netAmountUsd, 0);
+});
+
+test('rows arrive in any order and repeated: the result is the same', () => {
+  const rows = [
+    row({ referenceId: 'A', transactionId: '1', transactionDateTime: '2026-12-21 15:00:00' }),
+    row({ referenceId: 'B', transactionId: '2', transactionDateTime: '2026-12-21 14:00:00', amountUsd: 7 }),
+    row({ referenceId: 'FA', transactionId: '1', isFee: true, transactionType: 'Security Fee', amountUsd: 0.07, transactionSystem: 'PayFe', grName: null }),
+  ];
+  const forward = processReport(rows, { roomCode: ROOM }).transactions;
+  const shuffled = processReport([rows[2], rows[1], rows[0], rows[1], rows[2]], { roomCode: ROOM }).transactions;
+  assert.deepEqual(shuffled, forward);
+  assert.deepEqual(forward.map((t) => t.referenceId), ['B', 'A'], 'oldest first');
+});
+
+test('a later row on a stored payment is kept only on the same phone and never when it is a fee', () => {
+  const storedSends = new Map([['55', { referenceId: 'PAY', phone: '12025550111' }]]);
+  const later = (fields) => row({ transactionId: '55', transactionType: 'Receive', transactionSystem: 'PayFe', grName: null, ...fields });
+  const { transactions } = processReport([
+    later({ referenceId: 'BACK' }),
+    later({ referenceId: 'OTHER', phoneNumber: '+12025550199' }),
+    later({ referenceId: 'FEE', isFee: true }),
+    later({ referenceId: 'PAY' }),
+  ], { roomCode: ROOM, storedSends });
+  assert.deepEqual(transactions.map((t) => t.referenceId), ['BACK']);
+  // Without the stored payment, the same rows are not the room's.
+  assert.equal(processReport([later({ referenceId: 'BACK' })], { roomCode: ROOM }).transactions.length, 0);
+});
+
+test('times on the Eastern midnight boundary are converted exactly (UTC-5 in December)', () => {
+  assert.equal(parsePayfeTime('2026-12-22 04:59:59').eastern, '2026-12-21 23:59:59');
+  assert.equal(parsePayfeTime('2026-12-22 05:00:00').eastern, '2026-12-22 00:00:00');
+  assert.equal(parsePayfeTime('2026-07-01 03:59:59').eastern, '2026-06-30 23:59:59', 'UTC-4 in summer');
+});

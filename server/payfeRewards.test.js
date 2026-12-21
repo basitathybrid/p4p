@@ -125,3 +125,30 @@ test('switched on, PayFe payments since the start date are written and each play
     transactionService.refreshPlayerRewards = original;
   }
 });
+
+// ---- Pre-launch checks ----
+
+test('every status PayFe can send is copied as is; only "Completed" later counts toward rewards', () => {
+  const statuses = ['Completed', 'Pending', 'Failed', 'Expired', 'Cancelled', 'Disputed', 'Chargeback', 'Reversed'];
+  const rows = statuses.map((status, i) => payfe({ reference_id: `R${i}`, transaction_id: `T${i}`, transaction_status: status }));
+  const { inserts } = planRewardWrites(rows, new Map());
+  assert.deepEqual(inserts.map((w) => w.status), statuses);
+});
+
+test('a refund turns the payment to "Refunded" whatever its status was, and a re-plan changes nothing', () => {
+  const rows = [payfe({ transaction_status: 'Completed' })];
+  const refunded = new Set(['1000000000001']);
+  const first = planRewardWrites(rows, new Map(), refunded);
+  assert.equal(first.inserts[0].status, 'Refunded');
+  const stored = new Map([['1000000000001', { phone: '12025550111', transaction_type: 'send', transaction_amount: '19.93', transaction_status: 'Refunded', source: 'payfe' }]]);
+  assert.deepEqual(planRewardWrites(rows, stored, refunded), { inserts: [], updates: [] });
+});
+
+test('buy, send, receive and sell rows become transactions; unknown types and unreadable amounts are left out', () => {
+  const { inserts } = planRewardWrites([
+    payfe({ transaction_id: 'A', transaction_type: 'Gift' }),
+    payfe({ transaction_id: 'B', transaction_type: 'receive', amount_usd: '45.10', net_amount_usd: null }),
+    payfe({ transaction_id: 'C', amount_usd: null, net_amount_usd: null }),
+  ], new Map());
+  assert.deepEqual(inserts.map((w) => [w.transactionId, w.amountUsd]), [['B', 45.1]]);
+});

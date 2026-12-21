@@ -88,7 +88,12 @@ const isCompleted = (status) => status.toLowerCase() === 'completed';
 //     refundOfReferenceId.
 //   counts: how many rows were kept, ignored and why (no personal data), for the sync page.
 //   invalid: rows we could not read, with the reason (no phone numbers).
-function processReport(rows, { roomCode }) {
+//
+// storedSends (optional): Map of transactionId -> { referenceId, phone } for the room's payments
+// kept from earlier checks. A later row on one of those IDs, on the same phone, is kept even if
+// PayFe does not tag it with the room (a refund can come back as "Receive" or without the room
+// code), so the refund is linked to the payment instead of being dropped.
+function processReport(rows, { roomCode, storedSends = null }) {
   if (!clean(roomCode)) throw new Error('processReport needs the game room code.');
   const counts = {
     received: Array.isArray(rows) ? rows.length : 0,
@@ -120,9 +125,14 @@ function processReport(rows, { roomCode }) {
 
   // The room's own rows, one per referenceId (a repeat inside one report keeps the last copy,
   // which is the newest status PayFe gave).
+  const laterRowOfStoredSend = (row) => {
+    const stored = storedSends && !row.isFee ? storedSends.get(row.transactionId) : null;
+    return Boolean(stored && stored.referenceId !== row.referenceId && stored.phone === row.phone);
+  };
+  const kept = (row) => isRoomRow(row, roomCode) || laterRowOfStoredSend(row);
   const byReference = new Map();
   for (const row of readable) {
-    if (!isRoomRow(row, roomCode)) continue;
+    if (!kept(row)) continue;
     if (!row.phone || row.amountCents === null) {
       counts.invalid += 1;
       invalid.push({ referenceId: row.referenceId, reason: row.phone ? 'Missing or invalid amountUsd.' : 'Missing phoneNumber.' });
@@ -146,7 +156,7 @@ function processReport(rows, { roomCode }) {
   const seenFeeReferences = new Set();
   for (const row of readable) {
     if (!row.isFee) {
-      if (!isRoomRow(row, roomCode)) counts.otherRowsIgnored += 1;
+      if (!kept(row)) counts.otherRowsIgnored += 1;
       continue;
     }
     const send = sendByTransaction.get(row.transactionId);
