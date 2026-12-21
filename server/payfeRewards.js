@@ -1,0 +1,173 @@
+// PayFe rewards: when the platform owner switches it on for a game room, PayFe's transactions
+// count for tiers, points and missions from a start date (US Eastern), instead of the CSV upload.
+//
+// How: after each PayFe check, the room's PayFe payments from registered players are written
+// into the transactions table, the same table the CSV upload fills, marked source 'payfe'.
+// A send counts its amount after fees (fees PayFe charged the player); the amount before fees
+// is kept beside it. A refunded payment is marked 'Refunded' so it stops counting. Everything
+// that reads transactions (tiers, missions, the player's history, staff pages) keeps working.
+// CSV rows dated on or after the start date are not imported for that room, so nothing counts
+// twice; totals from before the start date stay as they are.
+
+// Looked up at call time, so tests can stand in for the tier and mission update.
+const transactionService = require('./transactionService');
+
+const TRANSACTION_TYPES = new Set(['buy', 'send', 'receive', 'sell']);
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+const REFUNDED = 'Refunded';
+
+const cents = (value) => (value === null || value === undefined || value === '' ? null : Math.round(Number(value) * 100));
+const isCompleted = (status) => String(status || '').trim().toLowerCase() === 'completed';
+
+function startOfDay(startDate) {
+  return `${startDate} 00:00:00`;
+}
+
+async function getRewardsSetting(conn, gameRoomId) {
+  const [[row]] = await conn.query(
+    `SELECT enabled, DATE_FORMAT(start_date, '%Y-%m-%d') AS start_date, updated_by,
+            DATE_FORMAT(updated_at, '%Y-%m-%d %H:%i:%s') AS updated_at
+     FROM game_room_payfe_rewards WHERE game_room_id = ?`,
+    [gameRoomId],
+  );
+  return {
+    enabled: Boolean(Number(row?.enabled)),
+    startDate: row?.start_date || null,
+    updatedBy: row?.updated_by || null,
+    updatedAt: row?.updated_at || null,
+  };
+}
+
+// The first US Eastern day PayFe checks cover from its first minute: the start date can be no
+// earlier, or the days before PayFe's first check would count from neither source.
+function firstFullDay(firstWindowStartEastern) {
+  if (!firstWindowStartEastern) return null;
+  const [date, time] = String(firstWindowStartEastern).split(' ');
+  if (!DATE_PATTERN.test(date)) return null;
+  if (!time || time === '00:00:00') return date;
+  const next = new Date(`${date}T00:00:00Z`);
+  next.setUTCDate(next.getUTCDate() + 1);
+  return next.toISOString().slice(0, 10);
+}
+
+// Pure: what to write into transactions. `payfeRows` are the room's PayFe payments from
+// registered players since the start date; `existing` maps transaction_id to the stored row;
+// `refundedTransactionIds` are payments PayFe has refunded.
+function planRewardWrites(payfeRows, existing, refundedTransactionIds = new Set()) {
+  const inserts = [];
+  const updates = [];
+  for (const row of payfeRows) {
+    const type = String(row.transaction_type || '').toLowerCase();
+    if (!TRANSACTION_TYPES.has(type)) continue;
+    const beforeFees = cents(row.amount_usd);
+    const afterFees = type === 'send' ? cents(row.net_amount_usd ?? row.amount_usd) : beforeFees;
+    if (afterFees === null) continue;
+    const wanted = {
+      transactionId: String(row.transaction_id),
+      phone: String(row.phone),
+      type,
+      occurredAt: row.occurred_at,
+      amountUsd: afterFees / 100,
+      amountBeforeFeesUsd: beforeFees === null ? null : beforeFees / 100,
+      amountSats: row.amount_sats === null || row.amount_sats === undefined ? null : String(row.amount_sats),
+      status: refundedTransactionIds.has(String(row.transaction_id)) ? REFUNDED : String(row.transaction_status),
+      system: row.transaction_system || null,
+      grName: row.gr_name || null,
+      referenceId: String(row.reference_id),
+    };
+    const stored = existing.get(wanted.transactionId);
+    if (!stored) {
+      inserts.push(wanted);
+      continue;
+    }
+    // A row from another player or of another type under the same ID is left alone.
+    if (String(stored.phone) !== wanted.phone || String(stored.transaction_type).toLowerCase() !== type) continue;
+    const changed = cents(stored.transaction_amount) !== afterFees
+      || String(stored.transaction_status) !== wanted.status
+      || stored.source !== 'payfe';
+    if (changed) {
+      updates.push({ ...wanted, previousStatus: stored.transaction_status, previousSource: stored.source });
+    }
+  }
+  return { inserts, updates };
+}
+
+// Brings one room's transactions up to date with PayFe and refreshes the players affected.
+// Runs inside the caller's database transaction.
+async function applyPayfeRewards(conn, gameRoomId) {
+  const setting = await getRewardsSetting(conn, gameRoomId);
+  const result = { enabled: setting.enabled, inserted: 0, updated: 0, players: 0 };
+  if (!setting.enabled || !setting.startDate) return result;
+  const from = startOfDay(setting.startDate);
+
+  const [payfeRows] = await conn.query(
+    `SELECT payfe.reference_id, payfe.transaction_id, payfe.phone, payfe.transaction_type, payfe.transaction_status,
+            payfe.transaction_system, payfe.gr_name, payfe.amount_usd, payfe.amount_sats, payfe.net_amount_usd,
+            DATE_FORMAT(payfe.occurred_at_eastern, '%Y-%m-%d %H:%i:%s') AS occurred_at
+     FROM payfe_transactions payfe
+     JOIN applications membership ON membership.phone = payfe.phone AND membership.game_room_id = payfe.game_room_id
+       AND membership.status = 'approved'
+     WHERE payfe.game_room_id = ? AND payfe.kind = 'payment' AND payfe.occurred_at_eastern >= ?
+     ORDER BY payfe.occurred_at_utc`,
+    [gameRoomId, from],
+  );
+  if (!payfeRows.length) return result;
+
+  const [refunds] = await conn.query(
+    `SELECT DISTINCT original.transaction_id
+     FROM payfe_transactions refund
+     JOIN payfe_transactions original ON original.reference_id = refund.refund_of_reference_id
+     WHERE refund.game_room_id = ? AND refund.kind = 'refund' AND LOWER(refund.transaction_status) = 'completed'`,
+    [gameRoomId],
+  );
+  const ids = [...new Set(payfeRows.map((row) => String(row.transaction_id)))];
+  const [storedRows] = await conn.query(
+    `SELECT transaction_id, phone, transaction_type, transaction_amount, transaction_status, source
+     FROM transactions WHERE game_room_id = ? AND transaction_id IN (?)`,
+    [gameRoomId, ids],
+  );
+  const plan = planRewardWrites(
+    payfeRows,
+    new Map(storedRows.map((row) => [String(row.transaction_id), row])),
+    new Set(refunds.map((row) => String(row.transaction_id))),
+  );
+
+  const touched = new Map();
+  const touch = (row) => {
+    if (!touched.has(row.phone)) touched.set(row.phone, []);
+    if (isCompleted(row.status)) touched.get(row.phone).push(row.occurredAt);
+  };
+  for (const row of plan.inserts) {
+    await conn.query(
+      `INSERT INTO transactions
+        (transaction_id, phone, transaction_type, transaction_datetime, transaction_amount, transaction_amount_sats,
+         transaction_status, transaction_system, gr_name, game_room_id, source, amount_before_fees, payfe_reference_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'payfe', ?, ?)`,
+      [row.transactionId, row.phone, row.type, row.occurredAt, row.amountUsd, row.amountSats, row.status, row.system,
+        row.grName, gameRoomId, row.amountBeforeFeesUsd, row.referenceId],
+    );
+    touch(row);
+  }
+  for (const row of plan.updates) {
+    await conn.query(
+      `UPDATE transactions SET transaction_amount = ?, transaction_amount_sats = ?, transaction_status = ?,
+         source = 'payfe', amount_before_fees = ?, payfe_reference_id = ?
+       WHERE game_room_id = ? AND transaction_id = ?`,
+      [row.amountUsd, row.amountSats, row.status, row.amountBeforeFeesUsd, row.referenceId, gameRoomId, row.transactionId],
+    );
+    touch(row);
+  }
+  for (const [phone, dates] of touched) {
+    await transactionService.refreshPlayerRewards(conn, phone, gameRoomId, { transactionDates: dates });
+  }
+  return { ...result, inserted: plan.inserts.length, updated: plan.updates.length, players: touched.size };
+}
+
+module.exports = {
+  REFUNDED,
+  applyPayfeRewards,
+  firstFullDay,
+  getRewardsSetting,
+  planRewardWrites,
+  startOfDay,
+};

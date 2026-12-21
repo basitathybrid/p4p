@@ -117,6 +117,58 @@ function mapRow(headers, values, rowNumber) {
   };
 }
 
+// Works out a player's totals and tier from their stored transactions, tells them when the tier
+// changes, and credits transaction missions for the days given. Used by the CSV upload and by
+// PayFe rewards, so both count the same way.
+async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, transactionDates = [] } = {}) {
+  const tiers = thresholds || await getTierThresholds(conn, gameRoomId);
+  await conn.query(
+    `INSERT INTO customer_usage (phone, game_room_id, lifetime_transaction_volume, transaction_count, last_activity_at, buy_total, send_total, receive_total, sell_total, reward_tier)
+     SELECT phone, game_room_id,
+       COALESCE(SUM(CASE WHEN transaction_type = 'send' AND LOWER(TRIM(transaction_status)) = 'completed' AND NULLIF(TRIM(gr_name), '') IS NOT NULL THEN transaction_amount ELSE 0 END), 0), COUNT(*), MAX(transaction_datetime),
+       COALESCE(SUM(CASE WHEN transaction_type = 'buy' THEN transaction_amount ELSE 0 END), 0),
+       COALESCE(SUM(CASE WHEN transaction_type = 'send' THEN transaction_amount ELSE 0 END), 0),
+       COALESCE(SUM(CASE WHEN transaction_type = 'receive' THEN transaction_amount ELSE 0 END), 0),
+       COALESCE(SUM(CASE WHEN transaction_type = 'sell' THEN transaction_amount ELSE 0 END), 0),
+       'Bronze'
+     FROM transactions WHERE phone = ? AND game_room_id = ?
+     GROUP BY phone, game_room_id
+     ON DUPLICATE KEY UPDATE
+       lifetime_transaction_volume = VALUES(lifetime_transaction_volume),
+       transaction_count = VALUES(transaction_count), last_activity_at = VALUES(last_activity_at),
+       buy_total = VALUES(buy_total), send_total = VALUES(send_total),
+       receive_total = VALUES(receive_total), sell_total = VALUES(sell_total)`,
+    [phone, gameRoomId]
+  );
+
+  const [usageRows] = await conn.query(
+    'SELECT lifetime_transaction_volume, reward_tier FROM customer_usage WHERE phone = ? AND game_room_id = ?',
+    [phone, gameRoomId]
+  );
+  if (usageRows[0]) {
+    const previousTier = usageRows[0].reward_tier;
+    const nextTier = calculateTier(usageRows[0].lifetime_transaction_volume, tiers);
+    await conn.query(
+      'UPDATE customer_usage SET reward_tier = ? WHERE phone = ? AND game_room_id = ?',
+      [nextTier, phone, gameRoomId]
+    );
+    // During the Diamond Welcome Month everyone is shown as Diamond, so a change to the
+    // earned tier is not news yet: the end-of-month notification tells each player.
+    if (!(await isWelcomeMonthActive(conn, gameRoomId))) {
+      await createTierChangeNotification({
+        connection: conn,
+        phone,
+        gameRoomId,
+        previousTier,
+        newTier: nextTier,
+      });
+    }
+  }
+
+  // Daily missions: credit the 5 AM to 5 AM mission days these transactions fall on.
+  await creditTransactionMissions(conn, phone, gameRoomId, transactionDates);
+}
+
 // Imports one game room's transactions: only that room's approved players are matched, so a
 // row for another room's player is reported as unmatched and never stored.
 async function importTransactions(csv, actor, gameRoomId) {
@@ -150,7 +202,7 @@ async function importTransactions(csv, actor, gameRoomId) {
   }
 
   const parsedRows = rows.slice(1).map((values, index) => mapRow(headers, values, index + 2));
-  const report = { imported: [], duplicates: [], unmatched: [], invalid: [] };
+  const report = { imported: [], duplicates: [], unmatched: [], invalid: [], fromPayfe: [] };
   const conn = await db.getConnection();
 
   try {
@@ -161,6 +213,13 @@ async function importTransactions(csv, actor, gameRoomId) {
       [gameRoomId],
     );
     const approvedPhones = new Set(approvedRows.map((row) => row.phone));
+    // When PayFe rewards are on for this room, PayFe provides transactions from the start date
+    // (Eastern), so CSV rows from then on are left out and nothing counts twice.
+    const [[payfeSetting]] = await conn.query(
+      "SELECT DATE_FORMAT(start_date, '%Y-%m-%d 00:00:00') AS payfe_from FROM game_room_payfe_rewards WHERE game_room_id = ? AND enabled = 1",
+      [gameRoomId],
+    );
+    const payfeFrom = payfeSetting?.payfe_from || null;
 
     for (const row of parsedRows) {
       if (row.error) {
@@ -171,6 +230,11 @@ async function importTransactions(csv, actor, gameRoomId) {
       const normalizedPhone = normalizePhone(row.phone);
       if (!approvedPhones.has(normalizedPhone)) {
         report.unmatched.push({ row: row.rowNumber, transactionId: row.transactionId, phone: row.phone });
+        continue;
+      }
+
+      if (payfeFrom && row.transactionDate >= payfeFrom) {
+        report.fromPayfe.push({ row: row.rowNumber, transactionId: row.transactionId });
         continue;
       }
 
@@ -203,56 +267,10 @@ async function importTransactions(csv, actor, gameRoomId) {
 
     const importedPhones = [...new Set(report.imported.map((row) => row.phone))];
     for (const phone of importedPhones) {
-      await conn.query(
-        `INSERT INTO customer_usage (phone, game_room_id, lifetime_transaction_volume, transaction_count, last_activity_at, buy_total, send_total, receive_total, sell_total, reward_tier)
-         SELECT phone, game_room_id,
-           COALESCE(SUM(CASE WHEN transaction_type = 'send' AND LOWER(TRIM(transaction_status)) = 'completed' AND NULLIF(TRIM(gr_name), '') IS NOT NULL THEN transaction_amount ELSE 0 END), 0), COUNT(*), MAX(transaction_datetime),
-           COALESCE(SUM(CASE WHEN transaction_type = 'buy' THEN transaction_amount ELSE 0 END), 0),
-           COALESCE(SUM(CASE WHEN transaction_type = 'send' THEN transaction_amount ELSE 0 END), 0),
-           COALESCE(SUM(CASE WHEN transaction_type = 'receive' THEN transaction_amount ELSE 0 END), 0),
-           COALESCE(SUM(CASE WHEN transaction_type = 'sell' THEN transaction_amount ELSE 0 END), 0),
-           'Bronze'
-         FROM transactions WHERE phone = ? AND game_room_id = ?
-         GROUP BY phone, game_room_id
-         ON DUPLICATE KEY UPDATE
-           lifetime_transaction_volume = VALUES(lifetime_transaction_volume),
-           transaction_count = VALUES(transaction_count), last_activity_at = VALUES(last_activity_at),
-           buy_total = VALUES(buy_total), send_total = VALUES(send_total),
-           receive_total = VALUES(receive_total), sell_total = VALUES(sell_total)`,
-        [phone, gameRoomId]
-      );
-
-      const [usageRows] = await conn.query(
-        'SELECT lifetime_transaction_volume, reward_tier FROM customer_usage WHERE phone = ? AND game_room_id = ?',
-        [phone, gameRoomId]
-      );
-      if (usageRows[0]) {
-        const previousTier = usageRows[0].reward_tier;
-        const nextTier = calculateTier(usageRows[0].lifetime_transaction_volume, thresholds);
-        await conn.query(
-          'UPDATE customer_usage SET reward_tier = ? WHERE phone = ? AND game_room_id = ?',
-          [nextTier, phone, gameRoomId]
-        );
-        // During the Diamond Welcome Month everyone is shown as Diamond, so a change to the
-        // earned tier is not news yet: the end-of-month notification tells each player.
-        if (!(await isWelcomeMonthActive(conn, gameRoomId))) {
-          await createTierChangeNotification({
-            connection: conn,
-            phone,
-            gameRoomId,
-            previousTier,
-            newTier: nextTier,
-          });
-        }
-      }
-
-      // Daily missions: credit the 5 AM to 5 AM mission days this file covers.
-      await creditTransactionMissions(
-        conn,
-        phone,
-        gameRoomId,
-        report.imported.filter((row) => row.phone === phone).map((row) => row.transactionDate),
-      );
+      await refreshPlayerRewards(conn, phone, gameRoomId, {
+        thresholds,
+        transactionDates: report.imported.filter((row) => row.phone === phone).map((row) => row.transactionDate),
+      });
     }
 
     if (actor) {
@@ -261,11 +279,12 @@ async function importTransactions(csv, actor, gameRoomId) {
         duplicates: report.duplicates.length,
         unmatched: report.unmatched.length,
         invalid: report.invalid.length,
+        fromPayfe: report.fromPayfe.length,
       }, conn);
     }
 
     await conn.commit();
-    return { success: true, ...report, totals: { imported: report.imported.length, duplicates: report.duplicates.length, unmatched: report.unmatched.length, invalid: report.invalid.length } };
+    return { success: true, ...report, totals: { imported: report.imported.length, duplicates: report.duplicates.length, unmatched: report.unmatched.length, invalid: report.invalid.length, fromPayfe: report.fromPayfe.length } };
   } catch (error) {
     await conn.rollback();
     throw error;
@@ -279,4 +298,4 @@ function normalizePhone(phone) {
   return digits.length === 10 ? `1${digits}` : digits;
 }
 
-module.exports = { importTransactions, parseCsv, tierForVolume };
+module.exports = { importTransactions, parseCsv, refreshPlayerRewards, tierForVolume };

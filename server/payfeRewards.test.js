@@ -1,0 +1,127 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const transactionService = require('./transactionService');
+const { applyPayfeRewards, firstFullDay, planRewardWrites } = require('./payfeRewards');
+
+// A stored PayFe payment as payfe_transactions gives it back; phone numbers are fictional.
+const payfe = (fields) => ({
+  reference_id: 'R1',
+  transaction_id: '1000000000001',
+  phone: '12025550111',
+  transaction_type: 'send',
+  transaction_status: 'Completed',
+  transaction_system: 'BCS',
+  gr_name: '6326749',
+  amount_usd: '20.00',
+  amount_sats: '21000',
+  net_amount_usd: '19.93',
+  occurred_at: '2026-12-22 10:00:00',
+  ...fields,
+});
+
+test('a send counts its amount after fees and keeps the amount before fees beside it', () => {
+  const { inserts, updates } = planRewardWrites([payfe({})], new Map());
+  assert.equal(updates.length, 0);
+  assert.equal(inserts.length, 1);
+  assert.equal(inserts[0].amountUsd, 19.93);
+  assert.equal(inserts[0].amountBeforeFeesUsd, 20);
+  assert.equal(inserts[0].status, 'Completed');
+  assert.equal(inserts[0].transactionId, '1000000000001');
+});
+
+test('a payout keeps its full amount', () => {
+  const { inserts } = planRewardWrites([payfe({ transaction_type: 'receive', amount_usd: '300.00', net_amount_usd: null })], new Map());
+  assert.equal(inserts[0].amountUsd, 300);
+});
+
+test('a CSV row with the same ID is replaced by the after-fee amount, once', () => {
+  const csvRow = { transaction_id: '1000000000001', phone: '12025550111', transaction_type: 'send', transaction_amount: '20.00', transaction_status: 'Completed', source: 'csv' };
+  const first = planRewardWrites([payfe({})], new Map([['1000000000001', csvRow]]));
+  assert.equal(first.inserts.length, 0);
+  assert.equal(first.updates.length, 1);
+  assert.equal(first.updates[0].amountUsd, 19.93);
+
+  const done = { ...csvRow, transaction_amount: '19.93', source: 'payfe' };
+  const again = planRewardWrites([payfe({})], new Map([['1000000000001', done]]));
+  assert.equal(again.inserts.length + again.updates.length, 0, 'nothing to do the second time');
+});
+
+test('a Pending payment that completes, and a refunded one, are updated', () => {
+  const stored = { transaction_id: '1000000000001', phone: '12025550111', transaction_type: 'send', transaction_amount: '19.93', transaction_status: 'Pending', source: 'payfe' };
+  const completed = planRewardWrites([payfe({})], new Map([['1000000000001', stored]]));
+  assert.equal(completed.updates[0].status, 'Completed');
+  assert.equal(completed.updates[0].previousStatus, 'Pending');
+
+  const refunded = planRewardWrites([payfe({})], new Map([['1000000000001', { ...stored, transaction_status: 'Completed' }]]), new Set(['1000000000001']));
+  assert.equal(refunded.updates[0].status, 'Refunded', 'a refunded payment stops counting');
+});
+
+test("a stored row of another player or type under the same ID is left alone", () => {
+  const other = { transaction_id: '1000000000001', phone: '12025550999', transaction_type: 'send', transaction_amount: '20.00', transaction_status: 'Completed', source: 'csv' };
+  const result = planRewardWrites([payfe({})], new Map([['1000000000001', other]]));
+  assert.equal(result.inserts.length + result.updates.length, 0);
+});
+
+test('the start date can be no earlier than the first whole day PayFe covers', () => {
+  assert.equal(firstFullDay('2026-12-20 11:22:03'), '2026-12-21');
+  assert.equal(firstFullDay('2026-12-20 00:00:00'), '2026-12-20');
+  assert.equal(firstFullDay('2026-12-31 09:00:00'), '2027-01-01');
+  assert.equal(firstFullDay(null), null);
+});
+
+function fakeConn({ setting, payfeRows = [], refunds = [], stored = [] }) {
+  const writes = [];
+  return {
+    writes,
+    async query(sql, params) {
+      if (sql.includes('FROM game_room_payfe_rewards')) return [[setting]];
+      if (sql.includes('FROM payfe_transactions payfe')) {
+        writes.push({ select: 'payfe', params });
+        return [payfeRows];
+      }
+      if (sql.includes('FROM payfe_transactions refund')) return [refunds];
+      if (sql.includes('FROM transactions WHERE game_room_id = ? AND transaction_id IN (?)')) return [stored];
+      if (sql.includes('INSERT INTO transactions')) { writes.push({ insert: params }); return [{}]; }
+      if (sql.includes('UPDATE transactions SET')) { writes.push({ update: params }); return [{}]; }
+      throw new Error(`Unexpected query: ${sql}`);
+    },
+  };
+}
+
+test('switched off, nothing is read or written', async () => {
+  const conn = fakeConn({ setting: { enabled: 0, start_date: null } });
+  const result = await applyPayfeRewards(conn, 1);
+  assert.equal(result.enabled, false);
+  assert.equal(conn.writes.length, 0);
+});
+
+test('switched on, PayFe payments since the start date are written and each player is refreshed once', async () => {
+  const refreshed = [];
+  const original = transactionService.refreshPlayerRewards;
+  transactionService.refreshPlayerRewards = async (conn, phone, room, options) => { refreshed.push({ phone, room, dates: options.transactionDates }); };
+  try {
+    const conn = fakeConn({
+      setting: { enabled: 1, start_date: '2026-12-22' },
+      payfeRows: [
+        payfe({}),
+        payfe({ reference_id: 'R2', transaction_id: '1000000000002', amount_usd: '50.00', net_amount_usd: '49.93', occurred_at: '2026-12-22 11:00:00' }),
+        payfe({ reference_id: 'R3', transaction_id: '1000000000003', transaction_status: 'Pending', occurred_at: '2026-12-22 12:00:00' }),
+      ],
+    });
+    const result = await applyPayfeRewards(conn, 1);
+    assert.deepEqual(conn.writes[0], { select: 'payfe', params: [1, '2026-12-22 00:00:00'] }, 'only from the start of the start date');
+    assert.equal(result.inserted, 3);
+    assert.equal(result.players, 1);
+    const inserted = conn.writes.filter((write) => write.insert).map((write) => write.insert);
+    assert.deepEqual(inserted.map((params) => [params[0], params[4], params[6], params[10]]), [
+      ['1000000000001', 19.93, 'Completed', 20],
+      ['1000000000002', 49.93, 'Completed', 50],
+      ['1000000000003', 19.93, 'Pending', 20],
+    ]);
+    assert.deepEqual(refreshed, [{ phone: '12025550111', room: 1, dates: ['2026-12-22 10:00:00', '2026-12-22 11:00:00'] }],
+      'missions are credited only for completed payments');
+  } finally {
+    transactionService.refreshPlayerRewards = original;
+  }
+});

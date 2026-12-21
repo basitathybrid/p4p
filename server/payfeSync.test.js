@@ -339,3 +339,52 @@ test('only the platform owner can open PayFe sync', async () => {
     fake.restore();
   }
 });
+
+test('switching PayFe rewards on checks the date and that PayFe is connected', async () => {
+  const fake = fakeDatabase();
+  const originalQuery = db.query;
+  const owner = signSupervisorToken({ id: 9, username: 'owner', is_master: 1, game_room_id: 1 });
+  const other = signSupervisorToken({ id: 5, username: 'master', is_master: 1, game_room_id: 1 });
+  const put = (base, token, body) => fetch(`${base}/api/payfe-sync/rooms/1/rewards`, {
+    method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const saved = { PAYFE_API_KEY: process.env.PAYFE_API_KEY, PAYFE_REPORT_SIGNING_SECRET: process.env.PAYFE_REPORT_SIGNING_SECRET };
+  // The first good check started at 11:22 Eastern on 20 December, so 21 December is the first whole day.
+  const answer = db.query;
+  const withRooms = async (sql, params) => {
+    if (sql.includes('SELECT id, name FROM game_rooms WHERE id = ?')) return [[{ id: 1, name: 'Freeplay Kingz' }]];
+    if (sql.includes('MIN(window_start_utc) AS fromUtc')) return [[{ fromUtc: '2026-12-20 16:22:03' }]];
+    return answer(sql, params);
+  };
+  db.query = withRooms;
+  db.getConnection = async () => ({ query: withRooms, async beginTransaction() {}, async commit() {}, async rollback() {}, release() {} });
+  try {
+    await withServer(async (base) => {
+      assert.equal((await put(base, other, { enabled: true, startDate: '2026-12-22' })).status, 403);
+
+      delete process.env.PAYFE_API_KEY;
+      const notConnected = await put(base, owner, { enabled: true, startDate: '2026-12-22' });
+      assert.equal(notConnected.status, 409);
+
+      Object.assign(process.env, ENV);
+      const tooEarly = await put(base, owner, { enabled: true, startDate: '2026-12-20' });
+      assert.equal(tooEarly.status, 400);
+      const body = await tooEarly.json();
+      assert.equal(body.code, 'TOO_EARLY');
+      assert.equal(body.earliestStartDate, '2026-12-21');
+
+      assert.equal((await put(base, owner, { enabled: 'yes' })).status, 400);
+      const on = await put(base, owner, { enabled: true, startDate: '2026-12-21' });
+      assert.equal(on.status, 200);
+      assert.ok(fake.state.queries.some((query) => query.sql.includes('INSERT INTO game_room_payfe_rewards') && query.params[1] === 1 && query.params[2] === '2026-12-21'));
+      assert.ok(fake.state.queries.some((query) => query.sql.includes('INSERT INTO audit_logs') || query.sql.includes('audit_logs')));
+    });
+  } finally {
+    for (const [key, value] of Object.entries(saved)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    db.query = originalQuery;
+    fake.restore();
+  }
+});

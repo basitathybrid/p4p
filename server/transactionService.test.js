@@ -39,6 +39,7 @@ test('upload recalculates reward tier from the updated lifetime volume', async (
       if (sql.includes('FROM customer_points_ledger')) return [[]];
       if (sql.includes('FROM daily_missions')) return [[]];
       if (sql.includes("tier_welcome_month")) return [[{ active: 0 }]];
+      if (sql.includes('FROM game_room_payfe_rewards')) return [[]];
       throw new Error(`Unexpected query: ${sql}`);
     },
   };
@@ -111,6 +112,7 @@ test('lifetime volume includes only completed send transactions with a GR name',
       if (sql.includes('FROM customer_points_ledger')) return [[]];
       if (sql.includes('FROM daily_missions')) return [[]];
       if (sql.includes("tier_welcome_month")) return [[{ active: 0 }]];
+      if (sql.includes('FROM game_room_payfe_rewards')) return [[]];
       throw new Error(`Unexpected query: ${sql}`);
     },
   };
@@ -132,7 +134,7 @@ test('lifetime volume includes only completed send transactions with a GR name',
     assert.equal(auditEvents.length, 1);
     assert.equal(auditEvents[0].params[3], 'transaction_csv_uploaded');
     assert.deepEqual(JSON.parse(auditEvents[0].params[6]), {
-      imported: 3, duplicates: 0, unmatched: 0, invalid: 0,
+      imported: 3, duplicates: 0, unmatched: 0, invalid: 0, fromPayfe: 0,
     });
   } finally {
     db.getConnection = originalGetConnection;
@@ -155,4 +157,44 @@ test('transaction upload reports the requested header names when required column
     'Transaction System',
     'GR Name',
   ]);
+});
+test('with PayFe rewards on, CSV rows from the start date are left out and earlier ones import', async () => {
+  const inserted = [];
+  const originalGetConnection = db.getConnection;
+  const connection = {
+    async beginTransaction() {},
+    async commit() {},
+    async rollback() {},
+    release() {},
+    async query(sql, params) {
+      if (sql.includes('FROM tier_thresholds')) return [[{ name: 'Bronze', minimum: 0 }]];
+      if (sql.includes("FROM applications WHERE status = 'approved' AND game_room_id = ?")) return [[{ phone: '19195550147' }]];
+      if (sql.includes('FROM game_room_payfe_rewards')) return [[{ payfe_from: '2026-12-22 00:00:00' }]];
+      if (sql.includes('SELECT transaction_id FROM transactions')) return [[]];
+      if (sql.includes('INSERT INTO transactions')) { inserted.push(params[0]); return [{}]; }
+      if (sql.includes('INSERT INTO customer_usage')) return [{}];
+      if (sql.includes('SELECT lifetime_transaction_volume, reward_tier FROM customer_usage')) return [[{ lifetime_transaction_volume: 10, reward_tier: 'Bronze' }]];
+      if (sql.includes('UPDATE customer_usage SET reward_tier')) return [{}];
+      if (sql.includes("tier_welcome_month")) return [[]];
+      if (sql.includes('SELECT COUNT(*) AS transaction_count')) return [[{ transaction_count: 0 }]];
+      if (sql.includes('FROM customer_login_days') || sql.includes('FROM customer_points_ledger') || sql.includes('FROM daily_missions')) return [[]];
+      if (/^\s*(INSERT|UPDATE)/i.test(sql)) return [{}];
+      throw new Error(`Unexpected query: ${sql}`);
+    },
+  };
+  db.getConnection = async () => connection;
+  try {
+    const csv = [
+      'Phone Number,Transaction ID (Unique ID),Transaction Type,Transaction Date/Time,Transaction Amount (USD),Transaction Amount (SATS),Transaction Status,Transaction System,GR Name',
+      '+19195550147,1000000000001,Send,2026-12-21 23:59:59 EST,10,1000,Completed,BCS,6326749',
+      '+19195550147,1000000000002,Send,2026-12-22 00:00:00 EST,20,2000,Completed,BCS,6326749',
+    ].join('\n');
+    const result = await importTransactions(csv, null, 1);
+    assert.equal(result.success, true);
+    assert.deepEqual(inserted, ['1000000000001']);
+    assert.deepEqual(result.fromPayfe.map((row) => row.transactionId), ['1000000000002']);
+    assert.equal(result.totals.fromPayfe, 1);
+  } finally {
+    db.getConnection = originalGetConnection;
+  }
 });

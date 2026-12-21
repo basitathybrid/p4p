@@ -168,3 +168,41 @@
 }
 
 .payfe-card button:disabled { opacity: 0.55; cursor: not-allowed; }
+
+.payfe-rewards-room {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border: 1px solid rgba(216, 170, 255, 0.16);
+  border-radius: 14px;
+  background: rgba(16, 8, 32, 0.35);
+}
+
+.payfe-rewards-room.is-on { border-color: rgba(61, 220, 132, 0.4); }
+.payfe-rewards-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.payfe-rewards-head p { margin: 4px 0 0; color: #c9bfe3; font-size: 13.5px; line-height: 1.5; }
+.payfe-rewards-head small { color: #9a8fb8; }
+
+.payfe-pill {
+  flex: none;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(196, 92, 255, 0.18);
+  color: #e9d8ff;
+  font-size: 12.5px;
+  font-weight: 700;
+}
+
+.payfe-pill.is-on { background: rgba(61, 220, 132, 0.18); color: #b6f5cf; }
+
+.payfe-confirm {
+  display: grid;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid rgba(255, 201, 77, 0.35);
+  border-radius: 12px;
+  background: rgba(255, 201, 77, 0.08);
+}
+
+.payfe-confirm p { margin: 0; }
+.payfe-confirm ul { margin: 0; padding-left: 20px; color: #e7defa; font-size: 13.5px; line-height: 1.55; }

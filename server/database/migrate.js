@@ -1008,6 +1008,37 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // PayFe rewards: a game room can let PayFe's transactions count for tiers, points and
+    // missions from a start date, instead of the CSV upload. PayFe's after-fee deposits are
+    // written into transactions (source 'payfe'), so everything that reads transactions keeps
+    // working; CSV rows on or after the start date are no longer imported for that room.
+    id: '036_payfe_rewards',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS game_room_payfe_rewards (
+        game_room_id INT UNSIGNED NOT NULL PRIMARY KEY,
+        enabled TINYINT(1) NOT NULL DEFAULT 0,
+        start_date DATE NULL,
+        updated_by VARCHAR(120) NULL,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        CONSTRAINT fk_payfe_rewards_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      const [columns] = await conn.query(
+        `SELECT column_name AS name FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'transactions' AND column_name IN ('source', 'amount_before_fees', 'payfe_reference_id')`,
+      );
+      const have = new Set(columns.map((column) => column.name || column.NAME || column.COLUMN_NAME));
+      if (!have.has('source')) {
+        await conn.query("ALTER TABLE transactions ADD COLUMN source ENUM('csv', 'payfe') NOT NULL DEFAULT 'csv'");
+      }
+      if (!have.has('amount_before_fees')) {
+        await conn.query('ALTER TABLE transactions ADD COLUMN amount_before_fees DECIMAL(18, 2) NULL');
+      }
+      if (!have.has('payfe_reference_id')) {
+        await conn.query('ALTER TABLE transactions ADD COLUMN payfe_reference_id VARCHAR(100) NULL');
+      }
+    },
+  },
 ];
 
 async function migrateDatabase() {

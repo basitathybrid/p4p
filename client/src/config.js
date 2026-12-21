@@ -115,6 +115,7 @@ const config = {
       Run: `${ROOT_URL}payfe-sync/run`,
       Compare: (roomId, from, to) => `${ROOT_URL}payfe-sync/compare?roomId=${encodeURIComponent(roomId)}&from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
       Transactions: (roomId) => `${ROOT_URL}payfe-sync/transactions?roomId=${encodeURIComponent(roomId)}&limit=50`,
+      Rewards: (roomId) => `${ROOT_URL}payfe-sync/rooms/${encodeURIComponent(roomId)}/rewards`,
     },
     Staff: {
       List: `${ROOT_URL}staff`,

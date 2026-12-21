@@ -14,6 +14,8 @@ const { processReport, planChanges } = require('./payfeReport');
 const { requireSupervisorAuth } = require('./auth');
 const { isPlatformOwner } = require('./roomFeatures');
 const { writeAuditLog } = require('./auditLog');
+const { applyPayfeRewards, firstFullDay, getRewardsSetting } = require('./payfeRewards');
+const { toEasternWallTime } = require('./easternTime');
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -24,6 +26,7 @@ const RECHECK_WINDOW_MS = 25 * HOUR;
 // a moment late is not missed between two checks.
 const OVERLAP_MS = 10 * MINUTE;
 const LOCK_NAME = 'p4p:payfe-sync';
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 // What each failure means, in words the page can show as they are.
 const PLAIN_ERRORS = {
@@ -169,6 +172,21 @@ async function saveRoom(conn, gameRoomId, transactions) {
   };
 }
 
+// Applies PayFe rewards for one room in its own database transaction. A failure is logged and
+// reported, and does not undo the check: the next check tries again.
+async function applyRewardsSafely(conn, gameRoomId) {
+  try {
+    await conn.beginTransaction();
+    const result = await applyPayfeRewards(conn, gameRoomId);
+    await conn.commit();
+    return result;
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    console.error(`PayFe rewards failed for game room ${gameRoomId}:`, error);
+    return { enabled: true, error: 'Updating rewards from PayFe failed. The next check will try again.' };
+  }
+}
+
 // One check: ask PayFe, keep each active room's transactions, record how it went.
 // Never throws; returns { ok, skipped?, runId, ... }.
 async function runPayfeSync({ manual = false, startedBy = null, now = new Date(), env = process.env, fetch } = {}) {
@@ -223,11 +241,18 @@ async function runPayfeSync({ manual = false, startedBy = null, now = new Date()
         throw error;
       }
 
+      // Rooms that use PayFe for rewards: bring their transactions, tiers and missions up to date.
+      totals.rewards = [];
+      for (const room of rooms) {
+        const rewards = await applyRewardsSafely(conn, room.id);
+        if (rewards.enabled) totals.rewards.push({ gameRoomId: room.id, ...rewards });
+      }
+
       await conn.query(
         `UPDATE payfe_sync_runs SET finished_at = UTC_TIMESTAMP(), ok = 1, rows_received = ?, room_transactions = ?,
            inserted = ?, updated = ?, unchanged = ?, details_json = ? WHERE id = ?`,
         [report.count, totals.roomTransactions, totals.inserted, totals.updated, totals.unchanged,
-          JSON.stringify({ rooms: perRoom, statusChanges: totals.statusChanges }), runId],
+          JSON.stringify({ rooms: perRoom, statusChanges: totals.statusChanges, rewards: totals.rewards }), runId],
       );
       return { ok: true, runId, kind, rowsReceived: report.count, ...totals };
     } finally {
@@ -318,8 +343,12 @@ router.get('/status', async (req, res) => {
        FROM game_rooms room LEFT JOIN payfe_transactions payfe ON payfe.game_room_id = room.id
        WHERE room.is_active = 1 GROUP BY room.id ORDER BY room.id`,
     );
+    const earliestStartDate = await earliestRewardsStartDate(db);
+    const settings = new Map();
+    for (const room of rooms) settings.set(room.id, await getRewardsSetting(db, room.id));
     return res.json({
       success: true,
+      earliestStartDate,
       configured: isSyncConfigured(),
       switchedOff: isSyncSwitchedOff(),
       running: Boolean(timer),
@@ -329,6 +358,7 @@ router.get('/status', async (req, res) => {
       runs: runs.map(runForPage),
       rooms: rooms.map((room) => ({
         id: room.id, name: room.name, roomCode: room.room_code, stored: Number(room.kept_count || 0), pending: Number(room.pending || 0),
+        rewards: settings.get(room.id),
       })),
     });
   } catch (error) {
@@ -347,9 +377,88 @@ router.post('/run', async (req, res) => {
   return res.status(result.ok || result.skipped ? 200 : 502).json({ success: result.ok, ...result });
 });
 
+// ---------- PayFe for rewards, per game room ----------
+
+// The first Eastern day PayFe's successful checks cover from midnight.
+async function earliestRewardsStartDate(conn) {
+  const [[row]] = await conn.query('SELECT MIN(window_start_utc) AS fromUtc FROM payfe_sync_runs WHERE ok = 1');
+  const fromUtc = utcFromDb(row?.fromUtc);
+  return fromUtc ? firstFullDay(toEasternWallTime(fromUtc.toISOString())) : null;
+}
+
+router.put('/rooms/:roomId/rewards', express.json({ limit: '1kb' }), async (req, res) => {
+  const gameRoomId = Number(req.params.roomId);
+  const enabled = req.body?.enabled === true;
+  const startDate = String(req.body?.startDate || '');
+  if (!Number.isSafeInteger(gameRoomId) || gameRoomId < 1) {
+    return res.status(400).json({ success: false, code: 'INVALID_ROOM', message: 'Choose a game room.' });
+  }
+  if (typeof req.body?.enabled !== 'boolean') {
+    return res.status(400).json({ success: false, code: 'INVALID_CHOICE', message: 'Say whether PayFe should be used for rewards.' });
+  }
+  const conn = await db.getConnection();
+  let locked = false;
+  try {
+    const [[room]] = await conn.query('SELECT id, name FROM game_rooms WHERE id = ?', [gameRoomId]);
+    if (!room) return res.status(404).json({ success: false, code: 'ROOM_NOT_FOUND', message: 'That game room was not found.' });
+    if (enabled) {
+      if (!isSyncConfigured()) {
+        return res.status(409).json({ success: false, code: 'NOT_CONFIGURED', message: 'PayFe is not connected on this server yet.' });
+      }
+      if (!DATE_PATTERN.test(startDate) || Number.isNaN(new Date(`${startDate}T00:00:00Z`).getTime())) {
+        return res.status(400).json({ success: false, code: 'INVALID_DATE', message: 'Choose the date PayFe should count from.' });
+      }
+      const earliest = await earliestRewardsStartDate(conn);
+      if (!earliest) {
+        return res.status(409).json({ success: false, code: 'NO_PAYFE_DATA', message: 'Wait for the first PayFe check before switching rewards over.' });
+      }
+      if (startDate < earliest) {
+        return res.status(400).json({
+          success: false, code: 'TOO_EARLY',
+          message: `PayFe has full days from ${earliest}. Choose ${earliest} or later, so no day is missed.`,
+          earliestStartDate: earliest,
+        });
+      }
+    }
+
+    // The same lock as the PayFe checks, so a check is never half-way through when this changes.
+    const [[lock]] = await conn.query('SELECT GET_LOCK(?, 60) AS acquired', [LOCK_NAME]);
+    if (!Number(lock?.acquired)) {
+      return res.status(503).json({ success: false, code: 'BUSY', message: 'A PayFe check is running. Try again in a minute.' });
+    }
+    locked = true;
+    const before = await getRewardsSetting(conn, gameRoomId);
+    const updatedBy = req.user.username || req.user.name || `supervisor ${req.user.id}`;
+    await conn.beginTransaction();
+    try {
+      await conn.query(
+        `INSERT INTO game_room_payfe_rewards (game_room_id, enabled, start_date, updated_by) VALUES (?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), start_date = COALESCE(VALUES(start_date), start_date),
+           updated_by = VALUES(updated_by)`,
+        [gameRoomId, enabled ? 1 : 0, enabled ? startDate : null, updatedBy],
+      );
+      await writeAuditLog(req.user, enabled ? 'payfe_rewards_on' : 'payfe_rewards_off', 'game_room', gameRoomId, {
+        room: room.name, startDate: enabled ? startDate : before.startDate,
+      }, conn);
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    }
+    // Switched on: count what PayFe already has straight away.
+    const applied = enabled ? await applyRewardsSafely(conn, gameRoomId) : null;
+    return res.json({ success: true, rewards: await getRewardsSetting(conn, gameRoomId), applied });
+  } catch (error) {
+    console.error('change PayFe rewards failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to change PayFe rewards.' });
+  } finally {
+    if (locked) await conn.query('SELECT RELEASE_LOCK(?)', [LOCK_NAME]).catch(() => {});
+    conn.release();
+  }
+});
+
 // ---------- PayFe compared with the CSV uploads ----------
 
-const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const MAX_COMPARE_DAYS = 62;
 
 function dayRange(query) {
@@ -453,11 +562,11 @@ router.get('/compare', async (req, res) => {
        ORDER BY occurred_at_eastern`,
       [gameRoomId, range.startSql, range.endSql],
     );
-    // The CSV rows the rewards count today: game room sends.
+    // Game room sends from the CSV upload (not the ones PayFe rewards added).
     const [csvRows] = await db.query(
       `SELECT transaction_id, phone, transaction_amount, transaction_status,
               DATE_FORMAT(transaction_datetime, '%Y-%m-%d %H:%i:%s') AS occurred_at
-       FROM transactions WHERE game_room_id = ? AND transaction_type = 'send' AND NULLIF(TRIM(gr_name), '') IS NOT NULL
+       FROM transactions WHERE game_room_id = ? AND source = 'csv' AND transaction_type = 'send' AND NULLIF(TRIM(gr_name), '') IS NOT NULL
          AND transaction_datetime BETWEEN ? AND ? ORDER BY transaction_datetime`,
       [gameRoomId, range.startSql, range.endSql],
     );

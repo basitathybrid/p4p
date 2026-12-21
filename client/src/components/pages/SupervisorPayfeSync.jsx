@@ -68,7 +68,7 @@ function StatusCard({ status, running, onRun, runMessage }) {
     <section className={`payfe-card payfe-status is-${tone}`} aria-labelledby="payfe-status-title">
       <header className="payfe-card-head">
         <h2 id="payfe-status-title">Connection</h2>
-        <button type="button" className="primary-btn" onClick={onRun} disabled={running || !status.configured}>
+        <button type="button" className="primary-btn" onClick={onRun} disabled={running || !status.configured || status.switchedOff}>
           {running ? 'Checking...' : 'Check now'}
         </button>
       </header>
@@ -86,7 +86,123 @@ function StatusCard({ status, running, onRun, runMessage }) {
           </div>
         ))}
       </dl>
-      <p className="payfe-note">Check only: tiers, points and missions still come from the CSV upload.</p>
+      <p className="payfe-note">
+        {status.rooms.some((room) => room.rewards?.enabled)
+          ? 'Rewards come from PayFe for the rooms shown below; the rest use the CSV upload.'
+          : 'Check only: tiers, points and missions still come from the CSV upload.'}
+      </p>
+    </section>
+  )
+}
+
+function RewardsRoom({ room, earliestStartDate, configured, onChanged }) {
+  const rewards = room.rewards || { enabled: false, startDate: null }
+  const [startDate, setStartDate] = useState(rewards.startDate || earliestStartDate || easternDate(1))
+  const [confirming, setConfirming] = useState(null)
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState({ type: '', text: '' })
+
+  async function save(enabled) {
+    setSaving(true)
+    setMessage({ type: '', text: '' })
+    try {
+      const data = await getJson(config.REST_API.PayfeSync.Rewards(room.id), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ enabled, startDate }),
+      })
+      const applied = data.applied
+      setMessage({
+        type: applied?.error ? 'error' : 'success',
+        text: enabled
+          ? applied?.error || `PayFe now counts for rewards from ${startDate}. ${applied?.inserted || 0} transactions added, ${applied?.updated || 0} updated, ${applied?.players || 0} players refreshed.`
+          : 'Rewards are back on the CSV upload. Transactions already added from PayFe stay as they are.',
+      })
+      setConfirming(null)
+      notifyAuditLogUpdated()
+      onChanged()
+    } catch (error) {
+      setMessage({ type: 'error', text: error.message })
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className={`payfe-rewards-room ${rewards.enabled ? 'is-on' : ''}`}>
+      <div className="payfe-rewards-head">
+        <div>
+          <h3>{room.name}</h3>
+          <p>
+            {rewards.enabled
+              ? `Rewards come from PayFe since ${rewards.startDate} (after fees). CSV rows from that date are left out.`
+              : 'Rewards come from the CSV upload.'}
+            {rewards.updatedBy && <small> Last changed by {rewards.updatedBy}.</small>}
+          </p>
+        </div>
+        <span className={`payfe-pill ${rewards.enabled ? 'is-on' : ''}`}>{rewards.enabled ? 'PayFe' : 'CSV'}</span>
+      </div>
+      {message.text && <p className={`status-banner ${message.type}`} role={message.type === 'error' ? 'alert' : 'status'}>{message.text}</p>}
+      {!rewards.enabled && !confirming && (
+        <div className="payfe-filters">
+          <label>Count PayFe from (US Eastern)
+            <input type="date" value={startDate} min={earliestStartDate || undefined} onChange={(event) => setStartDate(event.target.value)} />
+          </label>
+          <button type="button" className="primary-btn" disabled={!configured || !earliestStartDate || !startDate} onClick={() => setConfirming('on')}>
+            Use PayFe for rewards
+          </button>
+        </div>
+      )}
+      {!rewards.enabled && !earliestStartDate && <p className="payfe-note">Available after the first successful PayFe check.</p>}
+      {rewards.enabled && !confirming && (
+        <div className="payfe-filters">
+          <button type="button" className="secondary-btn" onClick={() => setConfirming('off')}>Go back to the CSV upload</button>
+        </div>
+      )}
+      {confirming === 'on' && (
+        <div className="payfe-confirm" role="alertdialog" aria-label="Confirm PayFe rewards">
+          <p><b>From {startDate}, {room.name}&apos;s tiers, points and missions will come from PayFe.</b></p>
+          <ul>
+            <li>Deposits count after PayFe&apos;s fees, so totals are a few cents lower per deposit than the CSV.</li>
+            <li>Only players registered in the app count; others are picked up when they register.</li>
+            <li>CSV uploads stop counting from {startDate}. Everything before stays as it is.</li>
+            <li>Updates every 5 minutes, and straight away now.</li>
+          </ul>
+          <div className="payfe-filters">
+            <button type="button" className="primary-btn" disabled={saving} onClick={() => save(true)}>{saving ? 'Switching...' : 'Yes, use PayFe'}</button>
+            <button type="button" className="secondary-btn" disabled={saving} onClick={() => setConfirming(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
+      {confirming === 'off' && (
+        <div className="payfe-confirm" role="alertdialog" aria-label="Confirm going back to CSV">
+          <p><b>Go back to the CSV upload for {room.name}?</b></p>
+          <ul>
+            <li>PayFe stops adding transactions; what it added stays, so totals do not drop.</li>
+            <li>Upload a CSV for any days since {rewards.startDate} that PayFe has not covered.</li>
+          </ul>
+          <div className="payfe-filters">
+            <button type="button" className="primary-btn" disabled={saving} onClick={() => save(false)}>{saving ? 'Switching...' : 'Yes, use the CSV'}</button>
+            <button type="button" className="secondary-btn" disabled={saving} onClick={() => setConfirming(null)}>Cancel</button>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+
+function RewardsCard({ status, onChanged }) {
+  return (
+    <section className="payfe-card" aria-labelledby="payfe-rewards-title">
+      <header className="payfe-card-head"><h2 id="payfe-rewards-title">Rewards source</h2></header>
+      <p className="payfe-note">
+        Choose, for each game room, whether tiers, points and missions come from PayFe or from the CSV upload.
+        Compare the two below before switching.
+      </p>
+      {status.rooms.map((room) => (
+        <RewardsRoom key={room.id} room={room}
+          earliestStartDate={status.earliestStartDate} configured={status.configured} onChanged={onChanged} />
+      ))}
     </section>
   )
 }
@@ -358,6 +474,7 @@ function SupervisorPayfeSync() {
   return (
     <div className="payfe-page">
       <StatusCard status={status} running={running} onRun={runNow} runMessage={runMessage} />
+      {status.rooms.length > 0 && <RewardsCard status={status} onChanged={() => { load(); setRefreshKey((key) => key + 1) }} />}
       {status.rooms.length > 0 && <Comparison rooms={status.rooms} />}
       {status.rooms.length > 0 && <RecentTransactions rooms={status.rooms} refreshKey={refreshKey} />}
       <RecentChecks runs={status.runs} />

@@ -369,7 +369,12 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
       setUploadStatus({
         type: 'success',
         message: `Imported ${data.totals.imported} transaction(s).`,
-        details: [`${data.totals.duplicates} duplicate(s) skipped, ${data.totals.unmatched} unmatched, ${data.totals.invalid} invalid.`],
+        details: [
+          `${data.totals.duplicates} duplicate(s) skipped, ${data.totals.unmatched} unmatched, ${data.totals.invalid} invalid.`,
+          ...(data.totals.fromPayfe
+            ? [`${data.totals.fromPayfe} left out because PayFe now provides transactions from that date.`]
+            : []),
+        ],
       })
       notifyAuditLogUpdated()
     } catch (error) {
