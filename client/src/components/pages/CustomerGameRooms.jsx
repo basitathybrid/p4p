@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import { ROOM_STATUS_LABELS, cleanRoomCode, linkedRoomCode, lookUpGameRoom, switchGameRoom } from '../../gameRooms'
+import { askForGameRoom, roomsToChoose } from '../../roomChoice'
+import play4PerksLogo from '../../assets/play4perks-logo.png'
 import './CustomerGameRooms.css'
 
 const PLAYER_MOBILE_ID_PATTERN = /^[Mm]-\d{3}-\d{3}-\d{3}$/
@@ -30,11 +32,14 @@ function useMyRooms() {
   return [state, setState]
 }
 
-// Shown once, at the first sign-in after a player joins another room: which room to open.
+// Shown at every sign-in, before anything else: which game room to open. It has no menu, so
+// the player picks a room first; the room used last is at the top.
 export function ChooseGameRoomPage() {
-  const [{ loading, rooms, error }] = useMyRooms()
+  const [{ loading, rooms, currentId, error }] = useMyRooms()
   const [busyId, setBusyId] = useState(null)
   const [switchError, setSwitchError] = useState('')
+  const navigate = useNavigate()
+  const choices = roomsToChoose(rooms, currentId)
 
   const open = async (room) => {
     setBusyId(room.gameRoomId)
@@ -47,24 +52,48 @@ export function ChooseGameRoomPage() {
     }
   }
 
+  const signOut = () => {
+    for (const key of ['p4p_customer_token', 'p4p_customer_phone', 'p4p_user_role']) localStorage.removeItem(key)
+    askForGameRoom(false)
+    navigate('/login', { replace: true })
+  }
+
   return (
-    <AppLayout route="customer">
-      <section className="game-rooms-page">
-        <div className="page-header compact"><h1>Choose your game room</h1></div>
-        <p className="game-rooms-intro">You belong to more than one game room. Pick the one to open now. You can switch any time from the room name at the top of the screen.</p>
-        {loading && <p className="game-rooms-note">Loading your game rooms…</p>}
+    <main className="choose-room-shell">
+      <section className="choose-room">
+        <img className="choose-room-logo" src={play4PerksLogo} alt="Play4Perks" />
+        <h1>Choose your game room</h1>
+        <p className="choose-room-intro">Tap the room you want to open.</p>
+        {loading && <p className="choose-room-intro" role="status">Loading your game rooms…</p>}
         {(error || switchError) && <p className="game-rooms-error" role="alert">{error || switchError}</p>}
-        <div className="game-rooms-list">
-          {rooms.filter((room) => room.status !== 'rejected').map((room) => (
-            <button type="button" key={room.gameRoomId} className="game-rooms-card" onClick={() => open(room)} disabled={busyId !== null}>
-              <span className="game-rooms-card-name">{room.name}</span>
-              <span className="game-rooms-card-note">{busyId === room.gameRoomId ? 'Opening…' : ROOM_STATUS_LABELS[room.status] || 'Tap to open'}</span>
+        {error && <button type="button" className="choose-room-join" onClick={() => window.location.reload()}>Try again</button>}
+        {choices.map((room) => {
+          const isLast = room.gameRoomId === currentId
+          const note = busyId === room.gameRoomId
+            ? 'Opening…'
+            : ROOM_STATUS_LABELS[room.status] || (isLast && choices.length > 1 ? 'Last opened' : '')
+          return (
+            <button
+              type="button"
+              key={room.gameRoomId}
+              className={`choose-room-card${isLast ? ' is-last' : ''}`}
+              onClick={() => open(room)}
+              disabled={busyId !== null}
+            >
+              <span className="choose-room-icon" aria-hidden="true"><Icon name="gamepad" /></span>
+              <span className="choose-room-text">
+                <span className="choose-room-name">{room.name}</span>
+                <span className="choose-room-id">Game room ID: {room.roomCode}</span>
+                {note && <span className="choose-room-note">{note}</span>}
+              </span>
               <Icon name="chevron" />
             </button>
-          ))}
-        </div>
+          )
+        })}
+        {!loading && !error && <Link to="/customer/join-room" className="choose-room-join"><Icon name="plus" /> Join another game room</Link>}
+        <button type="button" className="choose-room-signout" onClick={signOut}>Sign out</button>
       </section>
-    </AppLayout>
+    </main>
   )
 }
 

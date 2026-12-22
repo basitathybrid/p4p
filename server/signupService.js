@@ -71,11 +71,11 @@ async function listApplications(status, gameRoomId) {
 }
 
 // The room a player opens when they sign in: the room they used last if they still belong
-// to it, else their first approved room, else their latest membership. needsRoomChoice is
-// set once after they join another room, so they can pick which room to open.
+// to it, else their first approved room, else their latest membership. needsRoomChoice
+// asks them which room to open at every sign-in, unless every room turned them down.
 async function pickLoginRoom(phone, conn = db) {
   const [[account]] = await conn.query(
-    'SELECT last_game_room_id, choose_room_on_login FROM customers WHERE phone = ?',
+    'SELECT last_game_room_id FROM customers WHERE phone = ?',
     [phone],
   );
   const memberships = await listMemberships(phone, conn);
@@ -89,7 +89,7 @@ async function pickLoginRoom(phone, conn = db) {
   return {
     gameRoomId: chosen.gameRoomId,
     memberships,
-    needsRoomChoice: Boolean(Number(account?.choose_room_on_login)) && usable.length > 1,
+    needsRoomChoice: usable.length > 0,
   };
 }
 

@@ -381,7 +381,7 @@ export function AppLayout({ route, children }) {
     const keys = {
       supervisor: ['p4p_supervisor_token', 'p4p_supervisor_name', 'p4p_supervisor_email'],
       basic: ['p4p_basic_token', 'p4p_basic_username', 'p4p_basic_email'],
-      customer: ['p4p_customer_token', 'p4p_customer_phone'],
+      customer: ['p4p_customer_token', 'p4p_customer_phone', 'p4p_choose_room'],
     }[route === 'supervisor' || route === 'basic' ? route : 'customer']
     keys.forEach((key) => localStorage.removeItem(key))
     localStorage.removeItem('p4p_user_role')

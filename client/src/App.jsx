@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-rou
 import './App.css'
 import config from './config'
 import { rememberRoomLink } from './gameRooms'
+import { mustChooseGameRoom } from './roomChoice'
 import { CustomerPage, CustomerTransactionsPage } from './components/pages/CustomerDashboard'
 import { BasicUserPage } from './components/pages/BasicUserDashboard'
 import {
@@ -48,6 +49,7 @@ function RoomLink() {
 // stay signed in to several of them in different tabs at once. Only that dashboard's own
 // token is checked here: signing in to another dashboard no longer signs this one out.
 function ProtectedRoute({ children, allowedRole }) {
+  const { pathname } = useLocation()
   const tokenKey = allowedRole === 'supervisor'
     ? 'p4p_supervisor_token'
     : allowedRole === 'basic'
@@ -89,6 +91,8 @@ function ProtectedRoute({ children, allowedRole }) {
 
   if (authStatus === 'invalid') return <Navigate to={loginPath} replace />
   if (authStatus !== 'valid') return <div role="status">Checking your session...</div>
+
+  if (allowedRole === 'customer' && mustChooseGameRoom(pathname)) return <Navigate to="/customer/choose-room" replace />
 
   return <FeatureGate role={allowedRole}>{children}</FeatureGate>
 }

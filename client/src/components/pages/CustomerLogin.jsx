@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { Icon } from '../ui/Icon'
 import { UsFlag } from '../ui/UsFlag'
+import { askForGameRoom } from '../../roomChoice'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import { trackEvent } from '../../analytics'
 
@@ -84,8 +85,10 @@ export function CustomerLoginPage() {
       localStorage.setItem('p4p_customer_token', data.token)
       localStorage.setItem('p4p_customer_phone', data.phone)
       trackEvent('login', { method: 'phone' })
-      // Opens the room used last; once after joining another room, asks which room to open.
-      navigate(data.role === 'customer' && data.needsRoomChoice ? '/customer/choose-room' : '/customer')
+      // Every sign-in asks which game room to open (unless no room has the player as a member).
+      const chooseRoom = data.role === 'customer' && Boolean(data.needsRoomChoice)
+      askForGameRoom(chooseRoom)
+      navigate(chooseRoom ? '/customer/choose-room' : '/customer')
     } catch (error) {
       setStatus({ type: 'error', message: 'Something went wrong while logging in.' })
     } finally {

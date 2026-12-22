@@ -87,6 +87,7 @@ export function GameRoomSwitcher() {
               disabled={busyId !== null}
             >
               <span className="game-room-switcher-item-name">{room.name}</span>
+              <span className="game-room-switcher-item-id">Game room ID: {room.roomCode}</span>
               <span className="game-room-switcher-item-note">
                 {busyId === room.gameRoomId ? 'Opening…' : room.gameRoomId === currentId ? 'Open now' : ROOM_STATUS_LABELS[room.status]}
               </span>

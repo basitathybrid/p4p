@@ -1,4 +1,5 @@
 import config from './config'
+import { askForGameRoom } from './roomChoice'
 
 // A player has one login and can belong to several game rooms. Each client shares a room
 // link (/r/<game room ID> or /signup?room=<game room ID>); the room it names is kept in
@@ -63,5 +64,6 @@ export async function switchGameRoom(gameRoomId) {
   const data = await response.json().catch(() => ({}))
   if (!response.ok || !data.token) throw new Error(data.message || 'Unable to open this game room.')
   window.localStorage.setItem('p4p_customer_token', data.token)
+  askForGameRoom(false)
   window.location.assign('/customer')
 }

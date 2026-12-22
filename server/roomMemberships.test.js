@@ -44,7 +44,7 @@ function fakeDatabase({ memberships = [], account = { last_game_room_id: null, c
       const row = state.memberships.find((item) => item.game_room_id === params[1]);
       return [row ? [{ name: 'Ava', status: row.status, tier: 'Bronze', banned: 0 }] : []];
     }
-    if (sql.includes('SELECT last_game_room_id, choose_room_on_login FROM customers')) return [[state.account]];
+    if (sql.includes('SELECT last_game_room_id FROM customers')) return [[state.account]];
     if (sql.includes('SELECT password_hash FROM customers')) return [[{ password_hash: await bcrypt.hash('right-password', 4) }]];
     if (sql.includes('FROM signup_sessions WHERE phone = ? AND locked_until IS NOT NULL AND locked_until > NOW()')) return [[]];
     if (sql.includes('SELECT phone FROM signup_sessions WHERE phone = ? FOR UPDATE')) return [state.sessions.slice(0, 1)];
@@ -139,7 +139,7 @@ test('sign-up needs a real game room ID, and someone who already plays elsewhere
   }
 });
 
-test('sign-in opens the room used last, else the first approved room, and asks once after joining another room', async () => {
+test('sign-in opens the room used last, else the first approved room, and every sign-in asks which room to open', async () => {
   let fake = fakeDatabase({
     memberships: [{ game_room_id: 1, status: 'approved' }, { game_room_id: 2, status: 'approved' }],
     account: { last_game_room_id: 2, choose_room_on_login: 0 },
@@ -147,7 +147,7 @@ test('sign-in opens the room used last, else the first approved room, and asks o
   try {
     const choice = await pickLoginRoom(PHONE);
     assert.equal(choice.gameRoomId, 2);
-    assert.equal(choice.needsRoomChoice, false);
+    assert.equal(choice.needsRoomChoice, true);
   } finally {
     fake.restore();
   }
@@ -160,8 +160,16 @@ test('sign-in opens the room used last, else the first approved room, and asks o
   try {
     const choice = await pickLoginRoom(PHONE);
     assert.equal(choice.gameRoomId, 1);
-    // Only one room left to choose from, so nothing to ask.
-    assert.equal(choice.needsRoomChoice, false);
+    // Players with a single room are asked too.
+    assert.equal(choice.needsRoomChoice, true);
+  } finally {
+    fake.restore();
+  }
+
+  // Every room turned them down: nothing to choose, so they go straight to their status page.
+  fake = fakeDatabase({ memberships: [{ game_room_id: 1, status: 'rejected' }], account: { last_game_room_id: 1, choose_room_on_login: 0 } });
+  try {
+    assert.equal((await pickLoginRoom(PHONE)).needsRoomChoice, false);
   } finally {
     fake.restore();
   }
