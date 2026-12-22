@@ -90,7 +90,7 @@ function buildApprovedCustomersWorkbook(rows) {
   })
 
   const workbook = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Approved Customers')
+  XLSX.utils.book_append_sheet(workbook, worksheet, 'Approved Members')
   return workbook
 }
 
@@ -111,6 +111,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [exporting, setExporting] = useState(false)
+  const [exportStatus, setExportStatus] = useState({ type: 'idle', message: '' })
   const [uploading, setUploading] = useState(false)
   const [uploadStats, setUploadStats] = useState(roles.supervisor.upload)
   const [uploadStatus, setUploadStatus] = useState({ type: 'idle', message: '', details: [] })
@@ -296,7 +297,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
 
   const handleExportApproved = async () => {
     setExporting(true)
-    setStatus({ type: 'idle', message: '' })
+    setExportStatus({ type: 'idle', message: '' })
 
     try {
       const response = await fetch(`${config.REST_API.Review.Applications}?status=approved&export=xlsx`, {
@@ -305,23 +306,23 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
       const data = await response.json()
 
       if (!response.ok) {
-        throw new Error(data.message || 'Unable to load approved applications.')
+        throw new Error(data.message || 'Unable to download the approved members.')
       }
 
       const approvedApplications = data.applications || []
 
       if (approvedApplications.length === 0) {
-        setStatus({ type: 'error', message: 'No approved applications to export.' })
+        setExportStatus({ type: 'error', message: 'There are no approved members to download.' })
         return
       }
 
       const timestamp = new Date().toISOString().slice(0, 10)
       const workbook = buildApprovedCustomersWorkbook(approvedApplications)
-      XLSX.writeFile(workbook, `approved-customers-${timestamp}.xlsx`)
-      setStatus({ type: 'success', message: `Exported ${approvedApplications.length} approved customer(s).` })
+      XLSX.writeFile(workbook, `approved-members-${timestamp}.xlsx`)
+      setExportStatus({ type: 'success', message: `Downloaded ${approvedApplications.length} approved member${approvedApplications.length === 1 ? '' : 's'}.` })
       notifyAuditLogUpdated()
     } catch (error) {
-      setStatus({ type: 'error', message: error.message || 'Unable to export approved applications.' })
+      setExportStatus({ type: 'error', message: error.message || 'Unable to download the approved members.' })
     } finally {
       setExporting(false)
     }
@@ -399,6 +400,28 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
 
   if (!showMain && !showSide) return null
 
+  const approvedCount = statusCounts.active
+  const approvedMembersList = (
+    <section className="supervisor-reports-panel approved-members-export card-light">
+      <div>
+        <h3>Approved Members List</h3>
+        <p className="supervisor-reports-copy">
+          {loading
+            ? 'Loading…'
+            : approvedCount === 0
+              ? 'No approved members yet.'
+              : `An Excel file of ${approvedCount === 1 ? 'your 1 approved member' : `all ${approvedCount} approved members`}, with their contact details, player IDs and approval date.`}
+        </p>
+      </div>
+      <button type="button" className="approved-members-button" onClick={handleExportApproved} disabled={exporting || loading || approvedCount === 0}>
+        {exporting ? 'Preparing file…' : 'Download Excel file'}
+      </button>
+      {exportStatus.message && (
+        <div className={`status-banner ${exportStatus.type}`} role="status">{exportStatus.message}</div>
+      )}
+    </section>
+  )
+
   return (
     <>
     <div className={`supervisor-layout${approvalsOnly ? ' supervisor-approvals-layout' : ''}${approvalsOnly && !selectedApplication ? ' supervisor-approvals-empty' : ''}${showMain && showSide ? '' : ' supervisor-layout-single'}`}>
@@ -410,9 +433,6 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
           <div className="section-title-row">
             <h3>Pending Applications</h3>
             <span className="secondary-badge">{applications.length}</span>
-            <button className="ghost-link" onClick={handleExportApproved} disabled={exporting}>
-              {exporting ? 'Exporting…' : 'Export Approved (Excel)'}
-            </button>
           </div>
           {status.message && (
             <div className={`status-banner ${status.type}`}>{status.message}</div>
@@ -504,24 +524,11 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
           </div>
         </div>
         )}
-
+        {approvedMembersList}
         </>
         )}
 
-        {show('reports') && (
-          <div className="supervisor-reports-panel card-light">
-            <div className="section-title-row">
-              <h3>Approved Customers Export</h3>
-              <button className="ghost-link" onClick={handleExportApproved} disabled={exporting}>
-                {exporting ? 'Exporting…' : 'Export Approved (Excel)'}
-              </button>
-            </div>
-            <p className="supervisor-reports-copy">Download every approved customer as an Excel spreadsheet.</p>
-            {status.message && (
-              <div className={`status-banner ${status.type}`}>{status.message}</div>
-            )}
-          </div>
-        )}
+        {show('reports') && approvedMembersList}
 
         {show('workflow') && (
         <div className="workflow-panel card-light">

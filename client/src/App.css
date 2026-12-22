@@ -4589,6 +4589,18 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   align-items: start;
 }
 
+.supervisor-approvals-layout .supervisor-main {
+  grid-template-rows: auto 1fr;
+}
+
+/* The list and the download sit on the left; the open application on the right. */
+@media (min-width: 761px) {
+  .supervisor-approvals-layout .supervisor-details {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
+
 .supervisor-approvals-empty .supervisor-main {
   grid-template-columns: minmax(0, 1fr);
 }
@@ -8953,6 +8965,52 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 .supervisor-reports-panel {
   padding: 18px 20px;
+}
+
+.approved-members-export {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px 20px;
+}
+
+.approved-members-export > div:first-child {
+  flex: 1 1 220px;
+}
+
+.approved-members-export h3 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.supervisor-shell .approved-members-export h3 {
+  color: #fff;
+}
+
+.approved-members-export .status-banner {
+  flex-basis: 100%;
+}
+
+.approved-members-button {
+  min-height: 44px;
+  padding: 0 18px;
+  border: 1px solid rgba(199, 103, 255, 0.6);
+  border-radius: 12px;
+  background: rgba(140, 80, 255, 0.22);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.approved-members-button:hover:not(:disabled) {
+  background: rgba(140, 80, 255, 0.4);
+}
+
+.approved-members-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 
 .supervisor-reports-copy {
