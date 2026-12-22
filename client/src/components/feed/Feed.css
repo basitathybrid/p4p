@@ -707,5 +707,6 @@ span.feed-image { cursor: default; }
   .feed-composer-pictures { grid-template-columns: repeat(5, 1fr); }
 }
 
-/* Desktop home: keep the feed at a readable width. */
-.feed-home-desktop { width: 100%; max-width: 720px; margin: 0 auto 16px; }
+/* Desktop home: the box is as wide as the sections around it; photos keep a sensible size. */
+.feed-home-desktop { width: 100%; margin: 0 0 16px; }
+.feed-home-desktop .feed-gallery { max-width: 720px; margin: 0 12px; border-radius: 12px; overflow: hidden; }
