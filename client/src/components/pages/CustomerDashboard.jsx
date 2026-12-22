@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import roles from '../../data/roles'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
@@ -19,6 +18,7 @@ import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { compareMissions, missionIcon } from '../../missionDisplay'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
+import { buildHomeStats } from '../../homeStats'
 
 function formatCurrency(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -352,7 +352,7 @@ const SECTION_TITLES = {
   refer: 'Refer a Friend',
 }
 
-function CustomerApprovedDashboard({ application, usage, transactions, pointsBalance = null, section = null }) {
+function CustomerApprovedDashboard({ application, usage, transactions, pointsBalance = null, summary = null, section = null }) {
   const isCompact = useIsCompactLayout()
   const accountName = application?.name || ''
   const profileImageKey = `p4p_customer_profile_image_${application?.phone || 'demo'}`
@@ -397,19 +397,8 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
     return () => controller.abort()
   }, [missionsReload, missionsOn])
 
-  const dashboardStats = roles.customer.metrics.map((metric) => {
-    const isLastActivity = metric.label.includes('Last Activity')
-    return {
-      ...metric,
-      label: isLastActivity ? 'Recent Activity' : metric.label,
-      value: metric.label === 'Lifetime Transaction Volume' && usage?.lifetime_transaction_volume != null
-        ? formatCurrency(usage.lifetime_transaction_volume)
-        : metric.value,
-      activityParts: isLastActivity ? formatActivityDateParts(usage?.last_activity_at) : null,
-      change: isLastActivity ? '' : metric.change,
-      icon: metric.label.includes('Wallet') ? 'wallet' : metric.label.includes('Rewards') ? 'trophy' : isLastActivity ? 'history' : 'table',
-    }
-  })
+  const pointsNow = missionState.pointsBalance ?? pointsBalance
+  const homeStats = buildHomeStats(summary, { points: pointsNow, features })
 
   const sortedMissions = [...missionState.missions].sort(compareMissions)
 
@@ -461,24 +450,26 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
   )
 
   const statsSection = (
-    <section className="dashboard-stat-grid">
-      {dashboardStats.map((metric) => (
-        <div className="dashboard-stat-card" key={metric.label}>
-          <div className="stat-head">
-            <span>{metric.label}</span>
-            <span className={`mini-icon${metric.icon === 'wallet' ? ' mini-icon-wallet' : ''}`}><Icon name={metric.icon} /></span>
-          </div>
-          {metric.activityParts ? (
-            <div className="stat-value stat-activity">
-              <span className="stat-activity-date">{metric.activityParts.date}</span>
-              {metric.activityParts.time && <span className="stat-activity-time">{metric.activityParts.time}</span>}
-            </div>
-          ) : (
-            <div className="stat-value">{metric.value}</div>
-          )}
-          {!metric.activityParts && <div className="stat-change">{metric.change}</div>}
-        </div>
-      ))}
+    <section className="dashboard-stat-grid" aria-label="Your account at a glance">
+      {homeStats.map((stat) => {
+        const content = (
+          <>
+            <span className="stat-head">
+              <span>{stat.label}</span>
+              <span className="mini-icon"><Icon name={stat.icon} /></span>
+            </span>
+            <span className="stat-value">{stat.value}</span>
+            <span className="stat-note">
+              {stat.note}
+              {stat.status && <b className={`stat-status is-${stat.status.tone}`}>{stat.status.text}</b>}
+            </span>
+            {stat.link && <span className="stat-go">{stat.link.text} →</span>}
+          </>
+        )
+        return stat.link
+          ? <Link to={stat.link.to} className="dashboard-stat-card" key={stat.key}>{content}</Link>
+          : <div className="dashboard-stat-card" key={stat.key}>{content}</div>
+      })}
     </section>
   )
 
@@ -534,7 +525,8 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           application={application}
           usage={usage}
           profileImage={profileImage}
-          pointsBalance={missionState.pointsBalance ?? pointsBalance}
+          pointsBalance={pointsNow}
+          rewardsEarned={summary?.rewards?.total}
           missions={missionState.missions}
         >
           {missionsOn && <MissionCarousel
@@ -705,7 +697,7 @@ function CustomerStatusCard({ status, application }) {
 }
 
 function dashboardStateFromSession(data) {
-  return { loading: false, error: null, status: data.status, application: data.application, usage: { ...data.usage, tier_thresholds: data.tierThresholds || [], tier_welcome: data.tierWelcome || null }, transactions: data.transactions || [], pointsBalance: data.pointsBalance ?? null }
+  return { loading: false, error: null, status: data.status, application: data.application, usage: { ...data.usage, tier_thresholds: data.tierThresholds || [], tier_welcome: data.tierWelcome || null }, transactions: data.transactions || [], pointsBalance: data.pointsBalance ?? null, summary: data.summary || null }
 }
 
 export function CustomerDashboard({ section = null }) {
@@ -762,7 +754,7 @@ export function CustomerDashboard({ section = null }) {
     return <CustomerStatusCard status={state.status} application={state.application} />
   }
 
-  return <CustomerApprovedDashboard application={state.application} usage={state.usage} transactions={state.transactions} pointsBalance={state.pointsBalance} section={section} />
+  return <CustomerApprovedDashboard application={state.application} usage={state.usage} transactions={state.transactions} pointsBalance={state.pointsBalance} summary={state.summary} section={section} />
 }
 
 export function CustomerPage({ section = null }) {

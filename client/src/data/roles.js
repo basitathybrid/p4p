@@ -9,12 +9,6 @@ export const roles = {
       email: 'ava.johnson@example.com',
       phone: '+1 (919) 555-0147',
     },
-    metrics: [
-      { label: 'Wallet Balance', value: '$0.00', change: '0% this week' },
-      { label: 'Total Rewards Earned', value: '$0.00', change: '0% this month' },
-      { label: 'Lifetime Transaction Volume', value: '$0.00', change: '0% since joining' },
-      { label: 'Last Activity', value: '0', change: '0% this week' },
-    ],
     activity: [
       ['May 28, 2026', 'Deposit', 'Ultra Panda', '$25.00', 'Completed', 'TRX-1105'],
       ['May 27, 2026', 'Reward', 'Diamond Dragon', '$18.50', 'Completed', 'TRX-1104'],

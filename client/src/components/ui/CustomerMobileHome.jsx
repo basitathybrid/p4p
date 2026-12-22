@@ -172,7 +172,7 @@ function choosePrompt({ birthday, profileImage }) {
   return null
 }
 
-export function CustomerMobileHome({ application, usage, profileImage, pointsBalance, missions, children }) {
+export function CustomerMobileHome({ application, usage, profileImage, pointsBalance, rewardsEarned, missions, children }) {
   const { unreadChatCount } = useAppLayout()
   const { features } = useRoomFeatures('customer')
   const birthday = useBirthdayStatus(features.birthday_freeplay !== false)
@@ -245,7 +245,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
           </span>
           <span className="cm-stat">
             <span className="cm-coin"><Icon name="trophy" /></span>
-            <span><small>Rewards</small><b>$0.00</b></span>
+            <span><small>Rewards</small><b>{rewardsEarned === undefined ? '—' : formatMoney(rewardsEarned)}</b></span>
           </span>
           <span className="cm-stat">
             <span className="cm-coin"><Icon name="table" /></span>

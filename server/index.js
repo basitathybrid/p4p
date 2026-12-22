@@ -46,6 +46,7 @@ const { router: supportChatRouter, startChatRetention } = require('./supportChat
 const { router: gameLoungeRouter } = require('./gameLounge');
 const { router: birthdayRouter, startBirthdayJobs } = require('./birthdayFreeplay');
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
+const { getHomeSummary } = require('./customerSummary');
 const { router: homeBannersRouter } = require('./homeBanners');
 const { router: communityFeedRouter, startFeedCleanup } = require('./communityFeed');
 const { router: roomFeaturesRouter, requireFeature } = require('./roomFeatures');
@@ -1315,7 +1316,8 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
       'SELECT tier_name AS name, minimum_volume AS minimum FROM tier_thresholds WHERE game_room_id = ? ORDER BY minimum_volume ASC',
       [requestRoomId(req)],
     );
-    const points = await getPointsSummary(req.customerPhone, requestRoomId(req));
+    // The four boxes on the home page, including the spendable points balance.
+    const summary = await getHomeSummary(req.customerPhone, requestRoomId(req), db);
     const tierWelcome = await customerWelcomeStatus(req.customerPhone, requestRoomId(req));
 
     // Every game room this player belongs to, for the room name and the room switcher.
@@ -1330,7 +1332,8 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
       // Diamond Welcome Month: when active, usage.reward_tier is Diamond and earnedTier is the real one.
       tierWelcome,
       // Spendable points: earned, minus points held by pending game credit requests and used by completed ones.
-      pointsBalance: points.available,
+      pointsBalance: summary.points,
+      summary,
       usage: usageRows[0] ? withEasternTimes(usageRows, 'last_activity_at')[0] : {
         lifetime_transaction_volume: 0,
         transaction_count: 0,

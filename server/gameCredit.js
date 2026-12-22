@@ -445,4 +445,4 @@ router.put('/config', requireSupervisorAuth, express.json({ limit: '8kb' }), asy
   }
 });
 
-module.exports = { router, getPointsSummary };
+module.exports = { router, getPointsSummary, loadConfig };
