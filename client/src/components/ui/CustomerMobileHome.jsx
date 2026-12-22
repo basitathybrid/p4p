@@ -281,7 +281,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
       <PopularGamesStrip />
 
       <div className="cm-tiles-head">
-        <h2>Everything you can do</h2>
+        <h2>Quick Action</h2>
         <button type="button" className="cm-tiles-toggle" aria-expanded={showAllTiles} aria-controls="cm-tiles" onClick={() => setShowAllTiles((value) => !value)}>
           {showAllTiles ? 'Show less' : 'See all'} <Icon name={showAllTiles ? 'chevron-up' : 'arrowRight'} />
         </button>
