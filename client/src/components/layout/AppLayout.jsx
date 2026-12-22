@@ -640,7 +640,7 @@ export function AppLayout({ route, children }) {
                 <span className="supervisor-mobile-identity-icon"><Icon name="user" /></span>
                 <span className="supervisor-mobile-identity-copy">
                   <span className="supervisor-mobile-identity-tags">
-                    <span className="supervisor-mobile-identity-tag">{route === 'supervisor' ? 'Executive Oversight' : 'PayFe Operations'}</span>
+                    <span className="supervisor-mobile-identity-tag">{route !== 'supervisor' ? 'PayFe Operations' : platformOwner ? 'Platform Owner' : 'CK Manager'}</span>
                     {isMasterSupervisor && <span className="master-badge">Master</span>}
                   </span>
                   <span className="supervisor-mobile-identity-name">{displayUser.name}</span>

@@ -678,7 +678,7 @@ export function SupervisorDashboard() {
               <span className="page-header-kicker">Executive oversight</span>
               {isMaster && <span className="master-badge">Master account</span>}
             </div>
-            <h1>{platformOwner ? 'Platform Owner' : 'PayFe Supervisor'}</h1>
+            <h1>{platformOwner ? 'Platform Owner' : 'CK Manager'}</h1>
             <p>Review applications, audits and player details.</p>
           </div>
         </div>
