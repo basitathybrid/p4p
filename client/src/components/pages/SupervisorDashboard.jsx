@@ -8,6 +8,8 @@ import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { Icon, StatCard, StatusBadge } from '../ui/Icon'
 import { SupervisorCustomerDirectory } from '../ui/SupervisorCustomerDirectory'
+import { UploadHistory } from '../ui/UploadHistory'
+import { uploadProblem } from '../../uploadFiles'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
 import { SupervisorMobileHome } from '../ui/SupervisorMobileHome'
 import { RoomLinkBox } from '../ui/RoomLinkBox'
@@ -113,6 +115,9 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
   const [exporting, setExporting] = useState(false)
   const [exportStatus, setExportStatus] = useState({ type: 'idle', message: '' })
   const [uploading, setUploading] = useState(false)
+  const [draggingFile, setDraggingFile] = useState(false)
+  const [showUploadHistory, setShowUploadHistory] = useState(false)
+  const [uploadVersion, setUploadVersion] = useState(0)
   const [uploadStats, setUploadStats] = useState(roles.supervisor.upload)
   const [uploadStatus, setUploadStatus] = useState({ type: 'idle', message: '', details: [] })
   const [statusCounts, setStatusCounts] = useState({ submitted: 0, pendingReview: 0, decided: 0, active: 0 })
@@ -328,10 +333,30 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
     }
   }
 
-  const handleTransactionUpload = async (event) => {
-    const file = event.target.files?.[0]
+  const handleTransactionUpload = (event) => {
+    const files = [...(event.target.files || [])]
     event.target.value = ''
-    if (!file) return
+    if (files.length) uploadTransactions(files)
+  }
+
+  const handleUploadDrag = (event) => {
+    // Without this the browser would open the dropped file instead of handing it to the page.
+    event.preventDefault()
+    setDraggingFile(event.type === 'dragover' && !uploading)
+  }
+
+  const handleUploadDrop = (event) => {
+    handleUploadDrag(event)
+    if (!uploading) uploadTransactions([...event.dataTransfer.files])
+  }
+
+  const uploadTransactions = async (files) => {
+    const problem = uploadProblem(files)
+    if (problem) {
+      setUploadStatus({ type: 'error', message: problem, details: [] })
+      return
+    }
+    const file = files[0]
 
     setUploading(true)
     setUploadStatus({ type: 'idle', message: '', details: [] })
@@ -344,7 +369,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
         : await file.text()
       const response = await fetch(config.REST_API.Uploads.Transactions, {
         method: 'POST',
-        headers: { ...SUPERVISOR_HEADERS(), 'Content-Type': 'text/csv' },
+        headers: { ...SUPERVISOR_HEADERS(), 'Content-Type': 'text/csv', 'X-File-Name': encodeURIComponent(file.name) },
         body: csv,
       })
       const data = await response.json()
@@ -384,6 +409,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
         ],
       })
       notifyAuditLogUpdated()
+      setUploadVersion((current) => current + 1)
     } catch (error) {
       setUploadStatus({ type: 'error', message: error.message || 'Unable to process transaction upload.', details: [] })
     } finally {
@@ -559,9 +585,9 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
             <h3>P3M Manual Upload</h3>
           </div>
           )}
-          <div className="upload-zone">
+          <div className={`upload-zone ${draggingFile ? 'is-dragging' : ''}`} onDragOver={handleUploadDrag} onDragLeave={handleUploadDrag} onDrop={handleUploadDrop}>
             <div className="upload-illustration"><Icon name="upload" /></div>
-            <div className="upload-prompt">Drag and drop a CSV or Excel file here</div>
+            <div className="upload-prompt"><span className="upload-prompt-drag">{draggingFile ? 'Drop the file to upload it' : 'Drag and drop a CSV or Excel file here'}</span><span className="upload-prompt-tap">Choose a CSV or Excel file</span></div>
             <label className="approve-btn" htmlFor="transaction-upload">{uploading ? 'Uploading...' : 'Choose File'}</label>
             <input id="transaction-upload" type="file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" onChange={handleTransactionUpload} hidden disabled={uploading} />
           </div>
@@ -585,7 +611,10 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
             <div><span>Duplicates Skipped</span><strong>{uploadStats.skipped}</strong></div>
             <div><span>Unmatched Phone Numbers</span><strong>{uploadStats.unmatched}</strong></div>
           </div>
-          <button className="ghost-link block-link">View upload history</button>
+          <button type="button" className="ghost-link block-link" aria-expanded={showUploadHistory} aria-controls="upload-history" onClick={() => setShowUploadHistory((current) => !current)}>
+            {showUploadHistory ? 'Hide upload history' : 'View upload history'}
+          </button>
+          {showUploadHistory && <UploadHistory version={uploadVersion} />}
         </div>
         )}
         {show('tiers') && <SupervisorTierManagement />}

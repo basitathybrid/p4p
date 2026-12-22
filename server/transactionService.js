@@ -200,7 +200,7 @@ async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, trans
 
 // Imports one game room's transactions: only that room's approved players are matched, so a
 // row for another room's player is reported as unmatched and never stored.
-async function importTransactions(csv, actor, gameRoomId) {
+async function importTransactions(csv, actor, gameRoomId, { fileName = '' } = {}) {
   if (!Number.isSafeInteger(Number(gameRoomId)) || Number(gameRoomId) < 1) {
     throw new Error('importTransactions needs the game room the file belongs to.');
   }
@@ -318,6 +318,7 @@ async function importTransactions(csv, actor, gameRoomId) {
 
     if (actor) {
       await writeAuditLog(actor, 'transaction_csv_uploaded', 'transaction_dataset', null, {
+        ...(fileName ? { fileName } : {}),
         imported: report.imported.length,
         duplicates: report.duplicates.length,
         unmatched: report.unmatched.length,

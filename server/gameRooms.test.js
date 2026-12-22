@@ -127,6 +127,7 @@ test("staff lists only read their own room's rows", async () => {
     ['/api/basic/customers', roomTwoStaff, 'FROM applications a'],
     ['/api/basic/summary', roomTwoStaff, 'FROM applications a'],
     ['/api/supervisor/audit-logs', roomTwoSupervisor, 'FROM audit_logs\n       WHERE game_room_id = ?'],
+    ['/api/supervisor/uploads', roomTwoSupervisor, 'FROM audit_logs\n       WHERE game_room_id = ?'],
     ['/api/supervisor/transactions', roomTwoSupervisor, 'FROM transactions t'],
     ['/api/supervisor/tier-configuration', roomTwoSupervisor, 'FROM tier_thresholds'],
     ['/api/tier-thresholds', roomTwoStaff, 'FROM tier_thresholds'],

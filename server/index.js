@@ -89,6 +89,8 @@ app.get('/api/referrals/code/:code', referrals.lookUpCode);
 app.use('/api/referrals', requireFeature('referrals'), referrals.router);
 app.use('/api/banners', homeBannersRouter);
 app.use('/api/feed', requireFeature('community_feed'), communityFeedRouter);
+// P3M files can be far bigger than the usual 100 KB limit. Only signed-in supervisors may send one.
+app.use('/api/uploads/transactions', requireSupervisorAuth, express.text({ type: ['text/csv', 'application/csv'], limit: '10mb' }));
 app.use(express.json());
 app.use(express.text({ type: ['text/csv', 'application/csv'] }));
 
@@ -2053,10 +2055,58 @@ app.post('/api/review/applications/:phone/decision', requireSupervisorAuth, requ
   }
 });
 
+// The name of the uploaded file, sent URL-encoded so any language works. Only kept for the history.
+function uploadFileName(header) {
+  try {
+    return decodeURIComponent(String(header || '')).replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 200);
+  } catch {
+    return '';
+  }
+}
+
+// Past P3M uploads of this game room, from the audit log. Older ones have no file name.
+app.get('/api/supervisor/uploads', requireSupervisorAuth, async (req, res) => {
+  const pageSize = 10;
+  try {
+    const roomId = requestRoomId(req);
+    const [[{ total }]] = await db.query(
+      "SELECT COUNT(*) AS total FROM audit_logs WHERE game_room_id = ? AND action = 'transaction_csv_uploaded'",
+      [roomId],
+    );
+    const pageCount = Math.max(1, Math.ceil(Number(total) / pageSize));
+    const page = Math.min(Math.max(Number.parseInt(req.query.page, 10) || 1, 1), pageCount);
+    const [rows] = await db.query(
+      `SELECT id, actor_name AS uploadedBy, details, created_at AS uploadedAt
+       FROM audit_logs
+       WHERE game_room_id = ? AND action = 'transaction_csv_uploaded'
+       ORDER BY created_at DESC, id DESC
+       LIMIT ? OFFSET ?`,
+      [roomId, pageSize, (page - 1) * pageSize],
+    );
+    const uploads = rows.map(({ details, ...row }) => {
+      const counts = (typeof details === 'string' ? JSON.parse(details) : details) || {};
+      return {
+        ...row,
+        fileName: counts.fileName || null,
+        imported: Number(counts.imported || 0),
+        duplicates: Number(counts.duplicates || 0),
+        unmatched: Number(counts.unmatched || 0),
+        invalid: Number(counts.invalid || 0),
+        // Made before the player signed up, or already coming from PayFe.
+        leftOut: Number(counts.beforeSignup || 0) + Number(counts.fromPayfe || 0),
+      };
+    });
+    return res.status(200).json({ success: true, uploads, pagination: { page, pageSize, pageCount, total: Number(total) } });
+  } catch (error) {
+    console.error('load upload history failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load upload history.' });
+  }
+});
+
 app.post('/api/uploads/transactions', requireSupervisorAuth, async (req, res) => {
   try {
     const csv = typeof req.body === 'string' ? req.body : req.body?.csv;
-    const result = await importTransactions(csv, req.user, requestRoomId(req));
+    const result = await importTransactions(csv, req.user, requestRoomId(req), { fileName: uploadFileName(req.header('x-file-name')) });
 
     if (!result.success) {
       return res.status(400).json(result);
@@ -2074,6 +2124,9 @@ app.get('/', (req, res) => {
 });
 
 app.use((error, req, res, next) => {
+  if (error.type === 'entity.too.large' && req.path === '/api/uploads/transactions') {
+    return res.status(413).json({ success: false, code: 'FILE_TOO_LARGE', message: 'That file is too big. The limit is 10 MB.' });
+  }
   if (error.type === 'entity.too.large') {
     return res.status(413).json({ success: false, code: 'IMAGE_TOO_LARGE', message: 'Profile images must be 5 MB or smaller.' });
   }

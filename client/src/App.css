@@ -4727,6 +4727,23 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .internal-history-table .status-badge { padding: 4px 6px; font-size: 0.66rem; }
 }
 
+/* P3M Manual Upload: drop zone and history. */
+.supervisor-shell .upload-zone.is-dragging { border-color: #f4c542; background: rgba(244, 197, 66, 0.12); }
+.upload-zone.is-dragging * { pointer-events: none; }
+.upload-prompt-tap { display: none; }
+@media (max-width: 1024px), (hover: none) {
+  .upload-prompt-drag { display: none; }
+  .upload-prompt-tap { display: inline; }
+}
+.upload-history { margin-top: 12px; }
+.upload-history ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.upload-history li { min-width: 0; padding: 10px 12px; border: 1px solid rgba(160, 70, 222, 0.3); border-radius: 10px; background: rgba(16, 3, 46, 0.58); }
+.upload-history strong { display: block; color: #f6ebff; font-size: 0.85rem; overflow-wrap: anywhere; }
+.upload-history small, .upload-history-empty { color: rgba(228, 214, 255, 0.72); font-size: 0.75rem; }
+.upload-history-counts { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 6px; color: rgba(228, 214, 255, 0.85); font-size: 0.75rem; }
+.upload-history-counts b { color: #f4c542; }
+.upload-history-counts .is-problem b { color: #ff9aa6; }
+
 .supervisor-directory-intro, .basic-section-intro { margin: 4px 0 0; color: rgba(228, 214, 255, 0.72); font-size: 0.82rem; }
 .basic-section-intro { margin: 0 0 12px; }
 .internal-usage-grid > div small { display: block; margin-top: 3px; color: #f4c542; font-size: 0.66rem; }

@@ -93,6 +93,7 @@ const config = {
     },
     Uploads: {
       Transactions: `${ROOT_URL}uploads/transactions`,
+      History: `${ROOT_URL}supervisor/uploads`,
     },
     Tiers: {
       Thresholds: `${ROOT_URL}tier-thresholds`,
