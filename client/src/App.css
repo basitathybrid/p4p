@@ -7805,6 +7805,11 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 }
 
 .customer-signup-card .success-state > .primary-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  text-decoration: none;
   width: 100%;
   min-height: 52px;
   border-radius: 13px;

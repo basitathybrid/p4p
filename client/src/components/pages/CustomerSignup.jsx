@@ -434,8 +434,8 @@ export function CustomerSignupPage() {
           <div className="success-state">
             <h2>Application Submitted</h2>
             <p>Your signup has passed SMS verification and is now in Pending Review{room ? ` with ${room.name}` : ''}.</p>
-            <button type="button" className="primary-btn" onClick={startOver}>Create Another Application</button>
-            <Link to="/login" className="secondary-btn">Go to Login</Link>
+            <Link to="/login" className="primary-btn">Go to Login</Link>
+            <button type="button" className="secondary-btn" onClick={startOver}>Create Another Application</button>
           </div>
         )}
         </section>

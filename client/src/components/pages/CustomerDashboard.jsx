@@ -623,7 +623,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
 const STATUS_COPY = {
   pending_review: {
     title: 'Application Pending Review',
-    body: 'Your signup has been submitted and is awaiting review by a PayFe Supervisor. You will be able to view your full profile once approved.',
+    body: "Your signup has been submitted and is awaiting review by your game room's staff. You will be able to view your full profile once approved.",
     icon: 'bell',
   },
   rejected: {
@@ -670,7 +670,7 @@ function CustomerStatusCard({ status, application }) {
               <span className="application-progress-line" />
               <div className={`application-progress-step${isRejected ? ' complete' : ' current'}`}>
                 <span className="application-progress-marker"><Icon name={isRejected ? 'check' : 'pending'} /></span>
-                <span>Supervisor review</span>
+                <span>Staff review</span>
               </div>
               <span className="application-progress-line" />
               <div className={`application-progress-step${isRejected ? ' current' : ''}`}>
@@ -686,7 +686,7 @@ function CustomerStatusCard({ status, application }) {
             <h3>{isRejected ? 'Update your details' : "We'll keep you posted"}</h3>
             <p>{isRejected
               ? 'You can submit a new application with corrected or updated information.'
-              : 'Your profile and dashboard will be available as soon as a supervisor completes the review.'}</p>
+              : "Your profile and dashboard will be available as soon as your game room's staff complete the review."}</p>
             {!isRejected && <div className="application-next-status"><Icon name="bell" /><span>Check back here for your application status</span></div>}
           </aside>
         </section>
