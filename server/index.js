@@ -47,6 +47,7 @@ const { router: gameLoungeRouter } = require('./gameLounge');
 const { router: birthdayRouter, startBirthdayJobs } = require('./birthdayFreeplay');
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
 const { getHomeSummary } = require('./customerSummary');
+const referrals = require('./referrals');
 const { router: homeBannersRouter } = require('./homeBanners');
 const { router: communityFeedRouter, startFeedCleanup } = require('./communityFeed');
 const { router: roomFeaturesRouter, requireFeature } = require('./roomFeatures');
@@ -82,6 +83,9 @@ app.use('/api/lounge', requireFeature('game_lounge'), gameLoungeRouter);
 app.use('/api/birthday', requireFeature('birthday_freeplay'), birthdayRouter);
 app.use('/api/game-credit', requireFeature('game_credit'), gameCreditRouter);
 app.use('/api/supervisor/tier-welcome', requireFeature('welcome_month'), tierWelcomeRouter);
+// The code lookup is public and checks the code's own room, so it sits before the room's switch.
+app.get('/api/referrals/code/:code', referrals.lookUpCode);
+app.use('/api/referrals', requireFeature('referrals'), referrals.router);
 app.use('/api/banners', homeBannersRouter);
 app.use('/api/feed', requireFeature('community_feed'), communityFeedRouter);
 app.use(express.json());
@@ -314,6 +318,7 @@ app.post('/api/signup/request', async (req, res) => {
       instagram: payload.instagram || '',
       telegram: payload.telegram || '',
       roomCode: payload.roomCode,
+      referralCode: payload.referralCode,
     });
 
     if (!created.success) {
@@ -322,6 +327,8 @@ app.post('/api/signup/request', async (req, res) => {
         ? 'Password must be at least 8 characters.'
         : created.code === 'INVALID_GAME_ROOM'
           ? 'We could not find that game room ID. Check the number with your game room.'
+        : created.code === 'INVALID_REFERRAL_CODE'
+          ? 'That referral code does not work for this game room. Check it, or leave it empty.'
         : created.code === 'PHONE_EXISTS'
           ? 'This phone number is already registered.'
         : created.code === 'ACCOUNT_EXISTS'
@@ -2032,6 +2039,7 @@ async function startServer() {
   startBirthdayJobs();
   startWelcomeMonthJobs();
   startPayfeSync();
+  referrals.startReferralJobs();
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });

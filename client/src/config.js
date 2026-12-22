@@ -41,6 +41,13 @@ const config = {
       Reject: (id) => `${ROOT_URL}game-credit/requests/${encodeURIComponent(id)}/reject`,
       Config: `${ROOT_URL}game-credit/config`,
     },
+    Referrals: {
+      Code: (code) => `${ROOT_URL}referrals/code/${encodeURIComponent(code)}`,
+      Me: `${ROOT_URL}referrals/me`,
+      Manage: `${ROOT_URL}referrals/manage`,
+      Settings: `${ROOT_URL}referrals/settings`,
+      Change: (id, action) => `${ROOT_URL}referrals/${encodeURIComponent(id)}/${action}`,
+    },
     Lounge: {
       Games: `${ROOT_URL}lounge/games`,
       Messages: `${ROOT_URL}lounge/messages`,

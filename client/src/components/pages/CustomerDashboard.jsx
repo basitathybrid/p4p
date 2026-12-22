@@ -349,7 +349,6 @@ const SECTION_TITLES = {
   profile: 'My Profile',
   tiers: 'Tiers & Rewards',
   promos: 'Bonus & Promos',
-  refer: 'Refer a Friend',
 }
 
 function CustomerApprovedDashboard({ application, usage, transactions, pointsBalance = null, summary = null, section = null }) {
@@ -488,14 +487,14 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
         </div>
       </div>
 
-      <div className="panel-card cta-banner referral-cta">
+      {isOn(features, 'referrals') && <div className="panel-card cta-banner referral-cta">
         <div className="cta-mark cta-mark-coin"><Icon name="gift" /></div>
         <div className="cta-copy">
           <h3>Refer a Friend</h3>
-          <p>Invite friends and earn amazing rewards.</p> 
+          <p>Invite friends and you both earn rewards.</p>
         </div>
-        <button type="button" className="cta-action">Invite Now →</button>
-      </div>
+        <Link to="/customer/refer" className="cta-action">Invite Now →</Link>
+      </div>}
     </section>
   )
 
@@ -512,7 +511,6 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
             </>
           )}
           {section === 'promos' && <CustomerOverview application={application} usage={usage} profileImage={profileImage} cards={['promo']} />}
-          {section === 'refer' && ctaSection}
         </div>
       </div>
     )

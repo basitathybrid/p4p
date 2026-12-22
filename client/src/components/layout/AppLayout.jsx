@@ -68,6 +68,7 @@ export function AppLayout({ route, children }) {
     { label: 'Daily Missions', icon: 'spark', to: '/customer/missions' },
     { label: 'Claim Game Credit', icon: 'controller', to: '/customer/game-credit' },
     { label: 'Birthday Freeplay', icon: 'gift', to: '/customer/birthday' },
+    { label: 'Refer a Friend', icon: 'users', to: '/customer/refer' },
     { label: 'Settings', icon: 'settings', to: '/customer/settings' },
     { label: 'Chat With Us', icon: 'headset', to: '/customer/chat' },
   ]
@@ -96,6 +97,7 @@ export function AppLayout({ route, children }) {
     'Lounge Reports': 'alert',
     'ID Verifications': 'shield',
     'Birthday Freeplay': 'gift',
+    'Refer a Friend': 'heart',
     Staff: 'users',
     'Game Room Features': 'toggles',
     'PayFe Sync': 'refresh',
@@ -111,6 +113,7 @@ export function AppLayout({ route, children }) {
     'Lounge Reports': '/supervisor/lounge-reports',
     'ID Verifications': '/supervisor/id-verifications',
     'Birthday Freeplay': '/supervisor/birthday-freeplay',
+    'Refer a Friend': '/supervisor/referrals',
     'Game Credit': '/supervisor/game-credit',
     Staff: '/supervisor/staff',
     'Game Room Features': '/supervisor/features',

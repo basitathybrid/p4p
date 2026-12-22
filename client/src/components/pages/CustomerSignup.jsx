@@ -5,6 +5,7 @@ import play4PerksLogo from '../../assets/play4perks-logo.png'
 import { Icon } from '../ui/Icon'
 import { UsFlag } from '../ui/UsFlag'
 import { trackEvent } from '../../analytics'
+import { cleanReferralCode, forgetReferralCode, isFullReferralCode, linkedReferralCode } from '../../referrals'
 import { cleanRoomCode, linkedRoomCode, lookUpGameRoom } from '../../gameRooms'
 
 const emptyForm = {
@@ -18,6 +19,7 @@ const emptyForm = {
   facebook: '',
   instagram: '',
   telegram: '',
+  referralCode: '',
 }
 
 const sanitizePhoneInput = (value) => {
@@ -86,7 +88,9 @@ export function CustomerSignupPage() {
   const location = useLocation()
   const navigate = useNavigate()
   // The game room comes from the client's room link when there is one.
-  const [form, setForm] = useState(() => ({ ...emptyForm, roomCode: linkedRoomCode(location.search) }))
+  const [form, setForm] = useState(() => ({ ...emptyForm, roomCode: linkedRoomCode(location.search), referralCode: linkedReferralCode(location.search, window.sessionStorage) }))
+  const [referral, setReferral] = useState(null)
+  const [referralError, setReferralError] = useState('')
   const [room, setRoom] = useState(null)
   const [roomError, setRoomError] = useState('')
   const [fieldErrors, setFieldErrors] = useState({})
@@ -128,6 +132,26 @@ export function CustomerSignupPage() {
     }
   }, [form.roomCode])
 
+  // Shows who invited them once a full referral code is there.
+  useEffect(() => {
+    setReferral(null)
+    setReferralError('')
+    if (!isFullReferralCode(form.referralCode)) return undefined
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      fetch(config.REST_API.Referrals.Code(form.referralCode), { signal: controller.signal })
+        .then(async (response) => {
+          if (response.ok) setReferral(await response.json())
+          else if (response.status === 404) setReferralError('This referral code is not working. Check it, or leave it empty.')
+        })
+        .catch(() => {})
+    }, 350)
+    return () => {
+      controller.abort()
+      clearTimeout(timer)
+    }
+  }, [form.referralCode])
+
   useEffect(() => {
     if (step !== 'locked' || lockoutRemaining <= 0) return undefined
 
@@ -140,7 +164,7 @@ export function CustomerSignupPage() {
 
   const handleChange = (event) => {
     const { name, value } = event.target
-    const nextValue = name === 'phone' ? sanitizePhoneInput(value) : name === 'roomCode' ? value.replace(/\D/g, '').slice(0, 32) : value
+    const nextValue = name === 'phone' ? sanitizePhoneInput(value) : name === 'roomCode' ? value.replace(/\D/g, '').slice(0, 32) : name === 'referralCode' ? cleanReferralCode(value) : value
     setForm((current) => ({ ...current, [name]: nextValue }))
     setFieldErrors((current) => {
       if (!current[name]) return current
@@ -184,6 +208,8 @@ export function CustomerSignupPage() {
           setStatus({ type: 'error', message: 'This phone number is already registered in P4P.' })
         } else if (data.code === 'INVALID_GAME_ROOM') {
           setFieldErrors({ roomCode: data.message })
+        } else if (data.code === 'INVALID_REFERRAL_CODE') {
+          setFieldErrors({ referralCode: data.message })
         } else if (data.code === 'ACCOUNT_EXISTS') {
           setStatus({ type: 'error', message: data.message, loginLink: true })
         } else {
@@ -236,6 +262,7 @@ export function CustomerSignupPage() {
 
       setStatus({ type: 'success', message: 'OTP verified. Your application is now pending review.' })
       setStep('success')
+      forgetReferralCode(window.sessionStorage)
       trackEvent('sign_up', { method: 'phone' })
     } catch (error) {
       setStatus({ type: 'error', message: 'Unable to verify the OTP right now.' })
@@ -347,7 +374,12 @@ export function CustomerSignupPage() {
                 Telegram ID
                 <span className="signup-input-wrap"><Icon name="telegram" /><input name="telegram" value={form.telegram} onChange={handleChange} placeholder="Optional" /></span>
               </label>
-              <div />
+              <label>
+                Referral Code
+                <span className="signup-input-wrap"><Icon name="gift" /><input name="referralCode" autoComplete="off" autoCapitalize="characters" value={form.referralCode} onChange={handleChange} placeholder="Optional, from a friend" className={fieldErrors.referralCode || referralError ? 'input-error' : ''} /></span>
+                {referral && !fieldErrors.referralCode && <span className="signup-room-found"><Icon name="check" /> {referral.inviterName} invited you{referral.friendReward ? `. You can get $${referral.friendReward} game credit after you deposit $${referral.minDeposit}` : ''}</span>}
+                {(fieldErrors.referralCode || referralError) && <span className="field-error-msg">{fieldErrors.referralCode || referralError}</span>}
+              </label>
             </div>
 
             <div className="signup-actions">

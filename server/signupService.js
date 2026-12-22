@@ -4,6 +4,7 @@ const db = require('./db');
 const { notifySignupPending } = require('./notificationService');
 const { findRoomByCode, listMemberships } = require('./gameRooms');
 const { flagPlayerForPayfeRewards } = require('./payfeRewards');
+const referrals = require('./referrals');
 
 const MAX_ATTEMPTS = 3;
 const MIN_PASSWORD_LENGTH = 8;
@@ -218,6 +219,14 @@ async function createSignupSession(payload) {
     return { success: false, code: 'INVALID_GAME_ROOM' };
   }
 
+  // Optional: the code of the friend who invited them, for the same game room.
+  let referralCode = null;
+  if (String(payload.referralCode || '').trim()) {
+    const referral = await referrals.findCode(payload.referralCode);
+    if (!referral || referral.gameRoomId !== room.id) return { success: false, code: 'INVALID_REFERRAL_CODE' };
+    referralCode = referral.code;
+  }
+
   const otpCode = generateOtpCode();
   const passwordHash = await bcrypt.hash(String(payload.password), 10);
   const conn = await db.getConnection();
@@ -246,11 +255,11 @@ async function createSignupSession(payload) {
       `INSERT INTO signup_sessions (
          phone, profile_id, name, email, player_mobile_id, player_id,
          facebook, instagram, telegram, password_hash, otp_code, otp_created_at,
-         attempts, locked_until, status, game_room_id
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 0, NULL, 'otp_pending', ?)`,
+         attempts, locked_until, status, referral_code, game_room_id
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 0, NULL, 'otp_pending', ?, ?)`,
       [
         phone, `profile-${phone}`, payload.name || '', payload.email || '', payload.playerMobileId || '', playerId || null,
-        payload.facebook || '', payload.instagram || '', payload.telegram || '', passwordHash, otpCode, room.id,
+        payload.facebook || '', payload.instagram || '', payload.telegram || '', passwordHash, otpCode, referralCode, room.id,
       ],
     );
     await conn.commit();
@@ -337,6 +346,9 @@ async function verifySignupOtp(phone, otpCode, twilioVerified = false) {
       ],
     );
     await conn.query('DELETE FROM signup_sessions WHERE phone = ?', [normalizedPhone]);
+    if (session.referral_code) {
+      await referrals.recordReferral(conn, { code: session.referral_code, friendPhone: normalizedPhone, gameRoomId });
+    }
 
     await notifySignupPending(conn, normalizedPhone, gameRoomId);
     const application = await getApplication(normalizedPhone, gameRoomId, conn);

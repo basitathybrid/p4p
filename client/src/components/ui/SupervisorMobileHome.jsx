@@ -25,6 +25,7 @@ export const SUPERVISOR_HOME_TILES = [
   { label: 'Lounge Reports', icon: 'alert', to: '/supervisor/lounge-reports', tone: 'orange' },
   { label: 'ID Verifications', icon: 'shield', to: '/supervisor/id-verifications', tone: 'blue' },
   { label: 'Birthday Freeplay', icon: 'gift', to: '/supervisor/birthday-freeplay', tone: 'pink' },
+  { label: 'Refer a Friend', icon: 'heart', to: '/supervisor/referrals', tone: 'purple' },
   { label: 'Staff', icon: 'users', to: '/supervisor/staff', tone: 'blue', masterOnly: true },
   { label: 'Game Room Features', icon: 'toggles', to: '/supervisor/features', tone: 'purple', ownerOnly: true },
   { label: 'PayFe Sync', icon: 'refresh', to: '/supervisor/payfe-sync', tone: 'green', ownerOnly: true },

@@ -15,6 +15,7 @@ const FEATURES = [
   { key: 'daily_missions', label: 'Daily Missions', description: 'Missions players complete for reward points.' },
   { key: 'game_credit', label: 'Game Credit', description: 'Players trade their points for game credit.' },
   { key: 'birthday_freeplay', label: 'Birthday Freeplay', description: 'Birthday freeplay and the ID check that comes with it.' },
+  { key: 'referrals', label: 'Refer a Friend', description: 'Players invite friends, and both get points when the friend deposits.' },
   { key: 'game_lounge', label: 'Game Lounge chat', description: 'The chat beside each game, and its reports.' },
   { key: 'community_feed', label: 'Community Feed', description: 'Posts, comments and likes between players and staff.' },
   { key: 'support_chat', label: 'Support Chat', description: 'Players and visitors chat with the staff.' },
@@ -123,15 +124,24 @@ router.get('/', async (req, res) => {
     const linkedRoom = !header.startsWith('Bearer ') && req.query.room ? await findRoomByCode(req.query.room) : null;
     const gameRoomId = linkedRoom?.id || callerRoomId(req);
     let platformOwner = false;
+    let isStaff = false;
     if (header.startsWith('Bearer ')) {
       try {
         const payload = jwt.verify(header.slice(7), process.env.JWT_SECRET);
+        isStaff = ['supervisor', 'basic'].includes(payload.role);
         if (payload.role === 'supervisor') platformOwner = await isPlatformOwner(payload.id);
       } catch {
         // An expired sign-in still gets the room's features; the page sends them to log in.
       }
     }
-    return res.json({ success: true, features: await roomFeatures(gameRoomId), platformOwner });
+    const features = await roomFeatures(gameRoomId);
+    // Players only see Refer a Friend while the room's supervisors have it running; staff
+    // always see their settings page.
+    if (!isStaff && features.referrals) {
+      const [[running]] = await db.query('SELECT enabled FROM referral_settings WHERE game_room_id = ?', [gameRoomId]);
+      features.referrals = Boolean(Number(running?.enabled));
+    }
+    return res.json({ success: true, features, platformOwner });
   } catch (error) {
     console.error('load features failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load features.' });

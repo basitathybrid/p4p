@@ -59,6 +59,8 @@ const FEATURE_PAGES = [
   ['game_credit', 'player', 'GET', '/api/game-credit/me'],
   ['birthday_freeplay', 'staff', 'GET', '/api/birthday/verifications'],
   ['birthday_freeplay', 'player', 'GET', '/api/birthday/me'],
+  ['referrals', 'staff', 'GET', '/api/referrals/manage'],
+  ['referrals', 'player', 'GET', '/api/referrals/me'],
   ['game_lounge', 'staff', 'GET', '/api/lounge/reports'],
   ['game_lounge', 'player', 'GET', '/api/lounge/games/golden-dragon/messages'],
   ['community_feed', 'staff', 'GET', '/api/feed/manage/pending'],

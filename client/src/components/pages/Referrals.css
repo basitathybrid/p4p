@@ -1,0 +1,95 @@
+/* Refer a Friend, player and supervisor pages. Buttons, pills and coins come from GameCredit.css. */
+.ref-page { display: grid; gap: 16px; padding-bottom: 72px; color: #fff; }
+
+.ref-card,
+.ref-hero {
+  min-width: 0;
+  margin: 0;
+  padding: 18px;
+  border: 1px solid #c45cff55;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #2a1145, #1a0b2d);
+}
+
+.ref-hero,
+.ref-invite { display: flex; align-items: center; gap: 14px; }
+.ref-hero { border-color: #f6b73c88; box-shadow: 0 0 16px #f6b73c22; }
+.ref-hero h2 { margin: 0; color: #fff; font-size: 1.35rem; line-height: 1.25; }
+.ref-hero p,
+.ref-invite p { margin: 4px 0 0; color: #cdb7e6; }
+
+.ref-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+
+.ref-label { margin: 0 0 6px; color: #cdb7e6; font-size: .8rem; }
+
+.ref-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 1.5px dashed #f6b73caa;
+  border-radius: 14px;
+  background: #170a28;
+  color: #ffd86b;
+  font: inherit;
+  font-size: 1.6rem;
+  font-weight: 900;
+  letter-spacing: .12em;
+  cursor: pointer;
+}
+.ref-code small { color: #cdb7e6; font-size: .75rem; font-weight: 600; letter-spacing: 0; }
+.ref-link { margin: 10px 0 14px; color: #cdb7e6; font-size: .8rem; overflow-wrap: anywhere; }
+
+.ref-share-buttons { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 8px; }
+.ref-share-buttons > * { padding: 0 10px; text-decoration: none; white-space: nowrap; }
+
+.ref-steps { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.ref-steps li { position: relative; padding-left: 42px; counter-increment: step; }
+.ref-steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: 3px;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #7b3cff;
+  font-weight: 800;
+}
+.ref-steps b,
+.ref-steps span { display: block; }
+.ref-steps span { color: #cdb7e6; font-size: .85rem; }
+
+.ref-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; margin-bottom: 12px; }
+.ref-head h2,
+.ref-title { margin: 0; color: #fff; font-size: 1.1rem; }
+.ref-totals { display: flex; flex-wrap: wrap; gap: 6px 18px; color: #cdb7e6; font-size: .85rem; }
+.ref-totals b { color: #fff; }
+
+.ref-list { margin: 0; padding: 0; list-style: none; }
+.ref-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #c45cff33; }
+.ref-list li small { display: block; color: #a993c4; font-size: .78rem; }
+.ref-pill { white-space: normal; text-align: center; }
+.ref-claim { display: inline-block; margin-top: 12px; color: #ffcf55; font-weight: 700; text-decoration: none; }
+
+.ref-settings { margin-top: 14px; }
+.ref-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-top: 16px; }
+.ref-fields label { display: grid; align-content: start; justify-items: start; gap: 6px; }
+.ref-fields label b { color: #fff; font-size: .88rem; }
+.ref-fields label small { color: #a993c4; font-size: .76rem; }
+.ref-save { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 14px; }
+.ref-flag.ref-flag { color: #ffcf78; }
+.ref-confirm { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+
+@media (max-width: 860px) {
+  .ref-columns { grid-template-columns: minmax(0, 1fr); }
+}
+
+.ref-hero .ref-ok { color: #9ff0bf; }
+.ref-hero .ref-need { color: #ffcf78; }
+.ref-second.ref-second { margin-top: 18px; }

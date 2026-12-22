@@ -14,6 +14,7 @@ import {
   SupervisorUploadsPage,
 } from './components/pages/SupervisorDashboard'
 import { SupervisorAuditPage, SupervisorTransactionsPage, SupervisorTierPage } from './components/pages/SupervisorRecords'
+import { CustomerReferPage, SupervisorReferralsPage } from './components/pages/Referrals'
 import { BasicMissionsPage, CustomerMissionsPage, SupervisorMissionsPage } from './components/pages/DailyMissions'
 import { CustomerGamesPage } from './components/pages/PopularGames'
 import { CustomerGamePlayPage } from './components/pages/GamePlay'
@@ -132,7 +133,7 @@ function App() {
       <Route path="/customer/profile" element={<ProtectedRoute allowedRole="customer"><CustomerPage section="profile" /></ProtectedRoute>} />
       <Route path="/customer/tiers" element={<ProtectedRoute allowedRole="customer"><CustomerPage section="tiers" /></ProtectedRoute>} />
       <Route path="/customer/promos" element={<ProtectedRoute allowedRole="customer"><CustomerPage section="promos" /></ProtectedRoute>} />
-      <Route path="/customer/refer" element={<ProtectedRoute allowedRole="customer"><CustomerPage section="refer" /></ProtectedRoute>} />
+      <Route path="/customer/refer" element={<ProtectedRoute allowedRole="customer"><CustomerReferPage /></ProtectedRoute>} />
       <Route path="/customer/transactions" element={<ProtectedRoute allowedRole="customer"><CustomerTransactionsPage /></ProtectedRoute>} />
       <Route path="/customer/feed" element={<ProtectedRoute allowedRole="customer"><CustomerFeedPage /></ProtectedRoute>} />
       <Route path="/customer/feed/new" element={<ProtectedRoute allowedRole="customer"><CustomerNewPostPage /></ProtectedRoute>} />
@@ -172,6 +173,7 @@ function App() {
       <Route path="/supervisor/id-verifications" element={<ProtectedRoute allowedRole="supervisor"><SupervisorIdVerificationsPage /></ProtectedRoute>} />
       <Route path="/supervisor/game-credit" element={<ProtectedRoute allowedRole="supervisor"><SupervisorGameCreditPage /></ProtectedRoute>} />
       <Route path="/supervisor/birthday-freeplay" element={<ProtectedRoute allowedRole="supervisor"><SupervisorBirthdayFreeplayPage /></ProtectedRoute>} />
+      <Route path="/supervisor/referrals" element={<ProtectedRoute allowedRole="supervisor"><SupervisorReferralsPage /></ProtectedRoute>} />
       <Route path="/supervisor/staff" element={<ProtectedRoute allowedRole="supervisor"><SupervisorStaffPage /></ProtectedRoute>} />
       <Route path="/supervisor/features" element={<ProtectedRoute allowedRole="supervisor"><SupervisorFeaturesPage /></ProtectedRoute>} />
       <Route path="/supervisor/payfe-sync" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPayfeSyncPage /></ProtectedRoute>} />

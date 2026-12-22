@@ -1084,6 +1084,67 @@ const MIGRATIONS = [
       await conn.query('UPDATE game_room_payfe_rewards SET full_pass_at = NULL');
     },
   },
+  {
+    // Refer a Friend: a code per player and game room, one row per friend who used it, and each
+    // room's settings. It starts on for Freeplay Kingz only; another room's supervisor switches
+    // it on for theirs, because it gives points away.
+    id: '039_referrals',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS referral_settings (
+        game_room_id INT UNSIGNED NOT NULL PRIMARY KEY,
+        enabled TINYINT(1) NOT NULL DEFAULT 0,
+        min_deposit INT UNSIGNED NOT NULL DEFAULT 20,
+        inviter_reward INT UNSIGNED NOT NULL DEFAULT 5,
+        friend_reward INT UNSIGNED NOT NULL DEFAULT 5,
+        monthly_limit INT UNSIGNED NOT NULL DEFAULT 3,
+        regular_deposits INT UNSIGNED NOT NULL DEFAULT 3,
+        updated_at DATETIME NULL,
+        updated_by VARCHAR(255) NULL,
+        CONSTRAINT fk_referral_settings_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query('INSERT IGNORE INTO referral_settings (game_room_id, enabled) SELECT id, 1 FROM game_rooms WHERE id = 1');
+      await conn.query(`CREATE TABLE IF NOT EXISTS referral_codes (
+        code VARCHAR(16) NOT NULL PRIMARY KEY,
+        phone VARCHAR(20) NOT NULL,
+        game_room_id INT UNSIGNED NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_referral_code_player (phone, game_room_id),
+        CONSTRAINT fk_referral_codes_customer FOREIGN KEY (phone) REFERENCES customers(phone) ON DELETE CASCADE,
+        CONSTRAINT fk_referral_codes_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS referrals (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        game_room_id INT UNSIGNED NOT NULL,
+        inviter_phone VARCHAR(20) NOT NULL,
+        friend_phone VARCHAR(20) NOT NULL,
+        code VARCHAR(16) NOT NULL,
+        status ENUM('waiting', 'rewarded', 'blocked') NOT NULL DEFAULT 'waiting',
+        block_reason VARCHAR(255) NULL,
+        decided_by VARCHAR(255) NULL,
+        joined_at_eastern DATETIME NOT NULL,
+        joined_at_utc DATETIME NOT NULL,
+        qualified_at_utc DATETIME NULL,
+        rewarded_at_utc DATETIME NULL,
+        rewarded_month CHAR(7) NULL,
+        min_deposit_used INT UNSIGNED NULL,
+        inviter_points INT UNSIGNED NOT NULL DEFAULT 0,
+        friend_points INT UNSIGNED NOT NULL DEFAULT 0,
+        inviter_dollars INT UNSIGNED NOT NULL DEFAULT 0,
+        friend_dollars INT UNSIGNED NOT NULL DEFAULT 0,
+        UNIQUE KEY uq_referral_friend (friend_phone, game_room_id),
+        INDEX idx_referral_inviter (inviter_phone, game_room_id, status),
+        INDEX idx_referral_status (status, rewarded_at_utc),
+        CONSTRAINT fk_referral_inviter FOREIGN KEY (inviter_phone) REFERENCES customers(phone) ON DELETE CASCADE,
+        CONSTRAINT fk_referral_friend FOREIGN KEY (friend_phone) REFERENCES customers(phone) ON DELETE CASCADE,
+        CONSTRAINT fk_referral_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      const [columns] = await conn.query(
+        `SELECT column_name AS name FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'signup_sessions' AND column_name = 'referral_code'`,
+      );
+      if (!columns.length) await conn.query('ALTER TABLE signup_sessions ADD COLUMN referral_code VARCHAR(16) NULL');
+    },
+  },
 ];
 
 async function migrateDatabase() {

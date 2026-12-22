@@ -30,6 +30,7 @@ const ROOM_TABLES = [
   // Per-membership player data (see migration 032_room_memberships).
   'customer_usage', 'customer_points_ledger', 'customer_login_days', 'customer_birthdays',
   'lounge_bans', 'notifications', 'signup_sessions',
+  'referral_settings', 'referral_codes', 'referrals',
 ];
 
 function serverSourceFiles() {

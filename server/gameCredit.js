@@ -43,16 +43,18 @@ function cleanText(value, maxLength) {
   return text.length > maxLength ? null : text;
 }
 
-// My Points in one game room = points earned there from missions, minus points held by
+// My Points in one game room = points earned there from missions and referrals, minus points held by
 // pending requests and used by completed ones there. Each room's points are separate.
 async function getPointsSummary(phone, gameRoomId, executor = db) {
   if (!gameRoomId) throw new Error('getPointsSummary needs the game room.');
   const [[row]] = await executor.query(
     `SELECT
-       (SELECT COALESCE(SUM(points), 0) FROM customer_points_ledger WHERE phone = ? AND game_room_id = ?) AS earned,
+       (SELECT COALESCE(SUM(points), 0) FROM customer_points_ledger WHERE phone = ? AND game_room_id = ?)
+         + (SELECT COALESCE(SUM(inviter_points), 0) FROM referrals WHERE inviter_phone = ? AND game_room_id = ? AND status = 'rewarded')
+         + (SELECT COALESCE(SUM(friend_points), 0) FROM referrals WHERE friend_phone = ? AND game_room_id = ? AND status = 'rewarded') AS earned,
        (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'pending') AS held,
        (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'completed') AS used`,
-    [phone, gameRoomId, phone, gameRoomId, phone, gameRoomId],
+    [phone, gameRoomId, phone, gameRoomId, phone, gameRoomId, phone, gameRoomId, phone, gameRoomId],
   );
   const earned = Number(row.earned) || 0;
   const held = Number(row.held) || 0;
