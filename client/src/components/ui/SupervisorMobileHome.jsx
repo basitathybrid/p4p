@@ -30,12 +30,8 @@ export const SUPERVISOR_HOME_TILES = [
   { label: 'Settings', icon: 'settings', to: '/supervisor/settings', tone: 'slate' },
 ]
 
-const STAT_ITEMS = [
-  { label: 'Pending', icon: 'user', tone: 'blue' },
-  { label: 'Approved', icon: 'check', tone: 'green' },
-  { label: 'Uploads', icon: 'upload', tone: 'purple' },
-  { label: 'Unmatched', icon: 'alert', tone: 'orange' },
-]
+// Icons for the two stats, in the order of roles.supervisor.stats.
+const STAT_ICONS = ['user', 'check']
 
 export function SupervisorMobileHome({ stats }) {
   const { unreadChatCount } = useAppLayout()
@@ -45,13 +41,13 @@ export function SupervisorMobileHome({ stats }) {
   return (
     <div className="supervisor-mobile-home">
       <h1 className="sr-only">Supervisor home</h1>
-      <section className="supervisor-mobile-stats" aria-label="Today at a glance">
-        {STAT_ITEMS.map((item, index) => (
-          <div key={item.label} className={`supervisor-mobile-stat tone-${item.tone}`} title={stats[index]?.title}>
-            <span className="supervisor-mobile-stat-icon"><Icon name={item.icon} /></span>
-            <span className="supervisor-mobile-stat-label">{item.label}</span>
-            <strong className="supervisor-mobile-stat-value">{stats[index]?.value ?? '0'}</strong>
-          </div>
+      <section className="supervisor-mobile-stats has-two" aria-label="Players at a glance">
+        {stats.map((item, index) => (
+          <Link key={item.title} to={item.to} className={`supervisor-mobile-stat tone-${item.tone}`}>
+            <span className="supervisor-mobile-stat-icon"><Icon name={STAT_ICONS[index]} /></span>
+            <span className="supervisor-mobile-stat-label">{item.title}</span>
+            <strong className="supervisor-mobile-stat-value">{item.value}</strong>
+          </Link>
         ))}
       </section>
 

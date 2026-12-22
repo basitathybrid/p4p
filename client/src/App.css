@@ -4727,6 +4727,16 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .internal-history-table .status-badge { padding: 4px 6px; font-size: 0.66rem; }
 }
 
+/* Supervisor home: two boxes that open their page. */
+.supervisor-stats.two-up { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.supervisor-mobile-stats.has-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.has-two .supervisor-mobile-stat { color: inherit; text-decoration: none; }
+.has-two .supervisor-mobile-stat-label { font-size: 12px; }
+.stat-card-link { display: block; min-width: 0; border-radius: 18px; color: inherit; text-decoration: none; }
+.stat-card-link .stat-card { height: 100%; }
+.stat-card-link:hover .stat-card, .has-two .supervisor-mobile-stat:hover { border-color: #f4c542; }
+.stat-card-link:focus-visible, .has-two .supervisor-mobile-stat:focus-visible { outline: 2px solid #f4c542; outline-offset: 2px; }
+
 /* P3M Manual Upload: drop zone and history. */
 .supervisor-shell .upload-zone.is-dragging { border-color: #f4c542; background: rgba(244, 197, 66, 0.12); }
 .upload-zone.is-dragging * { pointer-events: none; }

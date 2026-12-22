@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import * as XLSX from 'xlsx'
 import roles from '../../data/roles'
 import config from '../../config'
@@ -640,14 +640,7 @@ export function SupervisorDashboard() {
     {
       ...roles.supervisor.stats[1],
       value: String(statusCounts.active),
-      note: statusCounts.active ? 'Approved & active today' : 'No approved players yet',
-    },
-    roles.supervisor.stats[2],
-    roles.supervisor.stats[3],
-    {
-      ...roles.supervisor.stats[4],
-      value: String(statusCounts.active),
-      note: 'All time',
+      note: statusCounts.active ? 'In this game room' : 'No approved players yet',
     },
   ]
 
@@ -686,9 +679,11 @@ export function SupervisorDashboard() {
           <img src={welcomeBannerArt} alt="" />
         </div>
       </div>
-      <div className="summary-grid five-up supervisor-stats">
+      <div className="summary-grid two-up supervisor-stats">
         {stats.map((card) => (
-          <StatCard key={card.title} title={card.title} value={card.value} note={card.note} tone={card.tone} />
+          <Link key={card.title} to={card.to} className="stat-card-link">
+            <StatCard title={card.title} value={card.value} note={card.note} tone={card.tone} />
+          </Link>
         ))}
       </div>
       <RoomLinkBox />
