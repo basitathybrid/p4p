@@ -4589,6 +4589,10 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   align-items: start;
 }
 
+.supervisor-approvals-empty .supervisor-main {
+  grid-template-columns: minmax(0, 1fr);
+}
+
 @media (max-width: 760px) {
   .supervisor-approvals-layout .supervisor-main {
     grid-template-columns: minmax(0, 1fr);
@@ -4701,7 +4705,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 6px 10px;
   box-sizing: border-box;
   overflow: hidden;
   border: 1px solid rgba(255,255,255,0.12);

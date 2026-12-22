@@ -401,7 +401,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
 
   return (
     <>
-    <div className={`supervisor-layout${approvalsOnly ? ' supervisor-approvals-layout' : ''}${showMain && showSide ? '' : ' supervisor-layout-single'}`}>
+    <div className={`supervisor-layout${approvalsOnly ? ' supervisor-approvals-layout' : ''}${approvalsOnly && !selectedApplication ? ' supervisor-approvals-empty' : ''}${showMain && showSide ? '' : ' supervisor-layout-single'}`}>
       {showMain && (
       <div className="supervisor-main">
         {show('approvals') && (
@@ -446,45 +446,46 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
           {fullDashboard && <button className="ghost-link">View all pending applications</button>}
         </div>
 
+        {selectedApplication && (
         <div className="supervisor-details card-light">
           <div className="detail-meta">Application Details</div>
           <div className="detail-name-row">
             <div className="detail-avatar">{form.name ? form.name.split(' ').map((part) => part[0]).slice(0, 2).join('') : '--'}</div>
             <div>
-              <h3>{form.name || 'No application selected'}</h3>
-              <div>{form.phone || 'Select a pending application'}</div>
+              <h3>{form.name}</h3>
+              <div>{form.phone}</div>
             </div>
           </div>
           <div className="detail-grid">
             <label>
               <span>Name</span>
-              <input name="name" autoComplete="name" value={form.name} onChange={handleChange} disabled={!selectedApplication || saving} />
+              <input name="name" autoComplete="name" value={form.name} onChange={handleChange} disabled={saving} />
             </label>
             <div><span>Phone Number</span><strong>{form.phone || '-'}</strong></div>
             <label>
               <span>Email Address</span>
-              <input name="email" type="email" autoComplete="email" value={form.email} onChange={handleChange} disabled={!selectedApplication || saving} />
+              <input name="email" type="email" autoComplete="email" value={form.email} onChange={handleChange} disabled={saving} />
             </label>
             <label>
               <span>Player Mobile ID</span>
-              <input name="playerMobileId" autoComplete="off" value={form.playerMobileId} onChange={handleChange} disabled={!selectedApplication || saving} />
+              <input name="playerMobileId" autoComplete="off" value={form.playerMobileId} onChange={handleChange} disabled={saving} />
             </label>
             <label>
               <span>Player ID</span>
-              <input type="number" name="playerId" autoComplete="off" value={form.playerId} onChange={handleChange} min="1" step="1" className={playerIdError ? 'input-error' : ''} disabled={!selectedApplication || saving} />
+              <input type="number" name="playerId" autoComplete="off" value={form.playerId} onChange={handleChange} min="1" step="1" className={playerIdError ? 'input-error' : ''} disabled={saving} />
               {playerIdError && <span className="field-error-msg">{playerIdError}</span>}
             </label>
             <label>
               <span>Facebook Link</span>
-              <input name="facebook" autoComplete="off" value={form.facebook} onChange={handleChange} disabled={!selectedApplication || saving} />
+              <input name="facebook" autoComplete="off" value={form.facebook} onChange={handleChange} disabled={saving} />
             </label>
             <label>
               <span>Instagram Handle</span>
-              <input name="instagram" autoComplete="off" value={form.instagram} onChange={handleChange} disabled={!selectedApplication || saving} />
+              <input name="instagram" autoComplete="off" value={form.instagram} onChange={handleChange} disabled={saving} />
             </label>
             <label>
               <span>Telegram ID</span>
-              <input name="telegram" autoComplete="off" value={form.telegram} onChange={handleChange} disabled={!selectedApplication || saving} />
+              <input name="telegram" autoComplete="off" value={form.telegram} onChange={handleChange} disabled={saving} />
             </label>
             <div><span>Status</span><strong>{form.status}</strong></div>
           </div>
@@ -495,13 +496,14 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
             <button
               className="approve-btn"
               onClick={() => handleDecision('approved')}
-              disabled={!selectedApplication || saving || missingApprovalFields}
+              disabled={saving || missingApprovalFields}
             >
               Approve
             </button>
-            <button className="reject-btn" onClick={() => handleDecision('rejected')} disabled={!selectedApplication || saving}>Reject</button>
+            <button className="reject-btn" onClick={() => handleDecision('rejected')} disabled={saving}>Reject</button>
           </div>
         </div>
+        )}
 
         </>
         )}
