@@ -485,6 +485,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
             : 'Keep your profile up to date for a safer and smoother experience.'}</p>
           {profileImage && <span className="profile-photo-status"><Icon name="check" /> Profile photo saved</span>}
         </div>
+        <Link to="/customer/settings" className="cta-action">{profileImage ? 'Edit Profile' : 'Complete Now'} →</Link>
       </div>
 
       {isOn(features, 'referrals') && <div className="panel-card cta-banner referral-cta">
