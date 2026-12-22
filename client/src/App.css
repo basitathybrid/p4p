@@ -4727,6 +4727,10 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .internal-history-table .status-badge { padding: 4px 6px; font-size: 0.66rem; }
 }
 
+/* Supervisor home banner: the role and, for the master, the Master account badge. */
+.supervisor-banner-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; }
+.supervisor-banner-tags .master-badge { margin: 0; padding: 6px 12px; font-size: 0.72rem; }
+
 /* Supervisor home: two boxes that open their page. */
 .supervisor-stats.two-up { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .supervisor-mobile-stats.has-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -11430,6 +11434,20 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   padding: 0 5px;
   font-size: 7px;
   line-height: 1.6;
+}
+
+/* Phones: a master has two tags, so tighten them to keep the top bar on one line. */
+@media (max-width: 599px) {
+  .supervisor-shell .supervisor-mobile-identity:has(.master-badge) { padding-right: 7px; gap: 4px; }
+  .supervisor-mobile-identity-tags:has(.master-badge) { gap: 3px; }
+  .supervisor-mobile-identity-tags:has(.master-badge) .supervisor-mobile-identity-tag { padding: 1px 3px; letter-spacing: 0; }
+  .supervisor-mobile-identity-tags .master-badge { padding: 0 4px; letter-spacing: 0; }
+}
+
+/* Very narrow phones: the Master tag matters more than the role. */
+@media (max-width: 374px) {
+  .supervisor-mobile-identity-tags:has(.master-badge) .supervisor-mobile-identity-tag { display: none; }
+  .supervisor-shell .supervisor-mobile-identity-name { max-width: 110px; }
 }
 
 /* Banner preview before saving. */

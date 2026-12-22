@@ -10,6 +10,7 @@ import { Icon, StatCard, StatusBadge } from '../ui/Icon'
 import { SupervisorCustomerDirectory } from '../ui/SupervisorCustomerDirectory'
 import { UploadHistory } from '../ui/UploadHistory'
 import { uploadProblem } from '../../uploadFiles'
+import { useIsMasterSupervisor } from '../../bannerAccess'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
 import { SupervisorMobileHome } from '../ui/SupervisorMobileHome'
 import { RoomLinkBox } from '../ui/RoomLinkBox'
@@ -630,6 +631,7 @@ export function SupervisorDashboard() {
   const isCompact = useIsCompactLayout()
   const [statusCounts, setStatusCounts] = useState({ submitted: 0, pendingReview: 0, decided: 0, active: 0 })
   const { profileImage } = useProfilePicture('supervisor')
+  const isMaster = useIsMasterSupervisor()
 
   const stats = [
     {
@@ -670,7 +672,10 @@ export function SupervisorDashboard() {
             {profileImage ? <img src={profileImage} alt="Supervisor profile" /> : <Icon name="user" />}
           </div>
           <div className="page-header-copy">
-            <span className="page-header-kicker">Executive oversight</span>
+            <div className="supervisor-banner-tags">
+              <span className="page-header-kicker">Executive oversight</span>
+              {isMaster && <span className="master-badge">Master account</span>}
+            </div>
             <h1>PayFe Supervisor</h1>
             <p>Review applications, audits and player details.</p>
           </div>
