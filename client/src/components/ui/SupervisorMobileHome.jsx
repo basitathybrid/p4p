@@ -8,7 +8,7 @@ import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 // Phone and tablet home screen for supervisors: a stat strip and a grid of feature tiles.
 export const SUPERVISOR_HOME_TILES = [
   { label: 'Home', icon: 'home', to: '/supervisor', tone: 'home', current: true },
-  { label: 'Pending Approvals', icon: 'pending', to: '/supervisor/approvals', tone: 'blue' },
+  { label: 'Members Approval', icon: 'pending', to: '/supervisor/approvals', tone: 'blue' },
   { label: 'Customers', icon: 'users', to: '/supervisor/customers', tone: 'cyan' },
   { label: 'Transactions', icon: 'money', to: '/supervisor/transactions', tone: 'green' },
   { label: 'Uploads', icon: 'upload', to: '/supervisor/uploads', tone: 'purple' },

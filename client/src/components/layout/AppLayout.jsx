@@ -82,7 +82,7 @@ export function AppLayout({ route, children }) {
   ]
   const supervisorSidebar = {
     Dashboard: 'dashboard',
-    'Pending Approvals': 'pending',
+    'Members Approval': 'pending',
     'Game Credit': 'gamepad',
     'Game Credit Configuration': 'coins',
     Transactions: 'money',
@@ -104,7 +104,7 @@ export function AppLayout({ route, children }) {
     Settings: 'settings',
   }
   const supervisorPaths = {
-    'Pending Approvals': '/supervisor/approvals',
+    'Members Approval': '/supervisor/approvals',
     'Audit Logs': '/supervisor/audit-logs',
     Transactions: '/supervisor/transactions',
     'Tier Configuration': '/supervisor/tiers',

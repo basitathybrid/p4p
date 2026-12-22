@@ -678,7 +678,7 @@ export function SupervisorApprovalsPage() {
       <div className="page-header compact approvals-page-header">
         <div className="page-header-copy">
           <span className="page-header-kicker">Customer onboarding</span>
-          <h1>Pending Approvals</h1>
+          <h1>Members Approval</h1>
           <p>Review applications, update customer details, and record approval decisions.</p>
         </div>
       </div>
