@@ -9022,28 +9022,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   color: rgba(228, 214, 255, 0.72);
 }
 
-.supervisor-coming-soon {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  padding: 36px 20px;
-  text-align: center;
-}
-
-.supervisor-coming-soon svg {
-  width: 40px;
-  height: 40px;
-  color: #c98cff;
-}
-
-.supervisor-coming-soon h3,
-.supervisor-coming-soon p {
-  margin: 0;
-}
-
-.supervisor-shell .supervisor-coming-soon h3 { color: #f6ebff; }
-.supervisor-shell .supervisor-coming-soon p { color: rgba(228, 214, 255, 0.72); }
-
 .supervisor-mobile-home .sr-only {
   position: absolute;
   width: 1px;

@@ -86,7 +86,6 @@ export function AppLayout({ route, children }) {
     'Game Credit': 'gamepad',
     'Game Credit Configuration': 'coins',
     Transactions: 'money',
-    'Game Credit Points': 'coins',
     'Tier Configuration': 'tier-config',
     'Home Banners': 'image',
     'Community Feed': 'feed',

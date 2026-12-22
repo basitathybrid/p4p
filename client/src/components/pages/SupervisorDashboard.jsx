@@ -95,7 +95,7 @@ function buildApprovedCustomersWorkbook(rows) {
 }
 
 const DASHBOARD_SECTIONS = ['approvals', 'workflow', 'customers', 'audit', 'uploads', 'tiers']
-const MAIN_SECTIONS = ['approvals', 'reports', 'workflow', 'customers', 'audit']
+const MAIN_SECTIONS = ['approvals', 'workflow', 'customers', 'audit']
 const SIDE_SECTIONS = ['uploads', 'tiers']
 
 function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = false, sections = approvalsOnly ? ['approvals'] : DASHBOARD_SECTIONS }) {
@@ -528,8 +528,6 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
         </>
         )}
 
-        {show('reports') && approvedMembersList}
-
         {show('workflow') && (
         <div className="workflow-panel card-light">
           <div className="workflow-head">Application Status & Workflow</div>
@@ -716,21 +714,4 @@ export function SupervisorCustomersPage() {
 
 export function SupervisorUploadsPage() {
   return <SupervisorSectionPage title="Uploads" sections={['uploads']} />
-}
-
-export function SupervisorReportsPage() {
-  return <SupervisorSectionPage title="Reports" sections={['reports', 'workflow']} />
-}
-
-export function SupervisorComingSoonPage({ title }) {
-  return (
-    <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>{title}</h1></div>
-      <section className="supervisor-coming-soon card-light">
-        <Icon name="spark" />
-        <h3>Coming soon</h3>
-        <p>{title} is not available yet. Check back after the next update.</p>
-      </section>
-    </AppLayout>
-  )
 }

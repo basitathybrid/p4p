@@ -4,7 +4,7 @@
 // Each page and the feature it belongs to. A page that is not listed is always shown.
 const FEATURE_PATHS = [
   ['daily_missions', ['/customer/missions', '/supervisor/missions', '/basic-user/missions']],
-  ['game_credit', ['/customer/game-credit', '/supervisor/game-credit', '/supervisor/game-credit-points', '/basic-user/game-credit-configuration']],
+  ['game_credit', ['/customer/game-credit', '/supervisor/game-credit', '/basic-user/game-credit-configuration']],
   ['birthday_freeplay', ['/customer/birthday', '/supervisor/birthday-freeplay', '/supervisor/id-verifications', '/basic-user/birthday-freeplay', '/basic-user/id-verifications']],
   ['referrals', ['/customer/refer', '/supervisor/referrals']],
   ['game_lounge', ['/supervisor/lounge-reports']],
