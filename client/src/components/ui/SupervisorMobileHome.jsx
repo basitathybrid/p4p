@@ -11,7 +11,7 @@ export const SUPERVISOR_HOME_TILES = [
   { label: 'Members Approval', icon: 'pending', to: '/supervisor/approvals', tone: 'blue' },
   { label: 'Player Details', icon: 'users', to: '/supervisor/customers', tone: 'cyan' },
   { label: 'All Transactions', icon: 'money', to: '/supervisor/transactions', tone: 'green' },
-  { label: 'Uploads', icon: 'upload', to: '/supervisor/uploads', tone: 'purple' },
+  { label: 'P3M Manual Upload', icon: 'upload', to: '/supervisor/uploads', tone: 'purple' },
   { label: 'Tier Configuration', icon: 'tier-config', to: '/supervisor/tiers', tone: 'gold' },
   { label: 'Home Banners', icon: 'image', to: '/supervisor/banners', tone: 'purple', masterOnly: true },
   { label: 'Community Feed', icon: 'feed', to: '/supervisor/community', tone: 'gold' },

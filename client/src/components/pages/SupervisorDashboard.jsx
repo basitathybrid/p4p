@@ -553,9 +553,12 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
       <div className="supervisor-side">
         {show('uploads') && (
         <div className="upload-panel card-light">
+          {/* On its own page the page heading already says it. */}
+          {sections?.length !== 1 && (
           <div className="upload-header">
-            <h3>P3M Upload</h3>
+            <h3>P3M Manual Upload</h3>
           </div>
+          )}
           <div className="upload-zone">
             <div className="upload-illustration"><Icon name="upload" /></div>
             <div className="upload-prompt">Drag and drop a CSV or Excel file here</div>
@@ -713,5 +716,5 @@ export function SupervisorCustomersPage() {
 }
 
 export function SupervisorUploadsPage() {
-  return <SupervisorSectionPage title="Uploads" sections={['uploads']} />
+  return <SupervisorSectionPage title="P3M Manual Upload" sections={['uploads']} />
 }
