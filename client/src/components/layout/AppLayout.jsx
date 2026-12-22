@@ -105,6 +105,7 @@ export function AppLayout({ route, children }) {
   }
   const supervisorPaths = {
     'Members Approval': '/supervisor/approvals',
+    'Player Details': '/supervisor/customers',
     'Audit Logs': '/supervisor/audit-logs',
     Transactions: '/supervisor/transactions',
     'Tier Configuration': '/supervisor/tiers',
