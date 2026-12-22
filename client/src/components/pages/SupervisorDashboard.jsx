@@ -11,6 +11,7 @@ import { SupervisorCustomerDirectory } from '../ui/SupervisorCustomerDirectory'
 import { UploadHistory } from '../ui/UploadHistory'
 import { uploadProblem } from '../../uploadFiles'
 import { useIsMasterSupervisor } from '../../bannerAccess'
+import { useRoomFeatures } from '../../roomFeatures'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
 import { SupervisorMobileHome } from '../ui/SupervisorMobileHome'
 import { RoomLinkBox } from '../ui/RoomLinkBox'
@@ -632,6 +633,7 @@ export function SupervisorDashboard() {
   const [statusCounts, setStatusCounts] = useState({ submitted: 0, pendingReview: 0, decided: 0, active: 0 })
   const { profileImage } = useProfilePicture('supervisor')
   const isMaster = useIsMasterSupervisor()
+  const { platformOwner } = useRoomFeatures('supervisor')
 
   const stats = [
     {
@@ -676,7 +678,7 @@ export function SupervisorDashboard() {
               <span className="page-header-kicker">Executive oversight</span>
               {isMaster && <span className="master-badge">Master account</span>}
             </div>
-            <h1>PayFe Supervisor</h1>
+            <h1>{platformOwner ? 'Platform Owner' : 'PayFe Supervisor'}</h1>
             <p>Review applications, audits and player details.</p>
           </div>
         </div>
