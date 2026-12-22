@@ -347,12 +347,12 @@ export function BasicUserDashboard() {
   )
 }
 
-// Phones and tablets get the supervisor-style tile home; each section opens on its own
-// screen from a tile. Desktop keeps everything on one dashboard.
+// Phones and tablets get the supervisor-style tile home; the desktop home shows everything
+// on one dashboard. Customers and Rewards & Tiers also open on their own screen on every device.
 export function BasicUserPage({ section }) {
   const isCompact = useIsCompactLayout()
   let content = <BasicUserDashboard />
-  if (isCompact && section === 'customers') {
+  if (section === 'customers') {
     content = (
       <>
         <h1 className="basic-section-title">Customers</h1>
@@ -362,7 +362,7 @@ export function BasicUserPage({ section }) {
         <BasicUserTable />
       </>
     )
-  } else if (isCompact && section === 'tiers') {
+  } else if (section === 'tiers') {
     content = (
       <>
         <h1 className="basic-section-title">Rewards &amp; Tiers</h1>

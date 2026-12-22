@@ -82,6 +82,8 @@ export function AppLayout({ route, children }) {
   ]
   const supervisorSidebar = {
     Dashboard: 'dashboard',
+    Customers: 'users',
+    'Rewards & Tiers': 'tier-config',
     'Members Approval': 'pending',
     'Game Credit': 'gamepad',
     'Game Credit Configuration': 'coins',
@@ -90,7 +92,6 @@ export function AppLayout({ route, children }) {
     'Home Banners': 'image',
     'Community Feed': 'feed',
     'Daily Missions': 'spark',
-    Reports: 'reports',
     'Audit Logs': 'audit',
     'Support Chat': 'headset',
     'Lounge Reports': 'alert',
@@ -119,6 +120,8 @@ export function AppLayout({ route, children }) {
     'PayFe Sync': '/supervisor/payfe-sync',
   }
   const basicPaths = {
+    Customers: '/basic-user/customers',
+    'Rewards & Tiers': '/basic-user/tiers',
     'Game Credit Configuration': '/basic-user/game-credit-configuration',
     'Birthday Freeplay': '/basic-user/birthday-freeplay',
     'ID Verifications': '/basic-user/id-verifications',
