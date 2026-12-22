@@ -1319,6 +1319,11 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
        FROM transactions WHERE phone = ? AND game_room_id = ? ORDER BY transaction_datetime DESC LIMIT 10`,
       [req.customerPhone, requestRoomId(req)]
     );
+    // Every transaction in the player's history; usage.transaction_count is completed ones only.
+    const [[{ transactionTotal }]] = await db.query(
+      'SELECT COUNT(*) AS transactionTotal FROM transactions WHERE phone = ? AND game_room_id = ?',
+      [req.customerPhone, requestRoomId(req)]
+    );
     const [tierThresholds] = await db.query(
       'SELECT tier_name AS name, minimum_volume AS minimum FROM tier_thresholds WHERE game_room_id = ? ORDER BY minimum_volume ASC',
       [requestRoomId(req)],
@@ -1351,6 +1356,7 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
       },
       tierThresholds,
       transactions: withEasternTimes(transactionRows, 'transaction_datetime'),
+      transactionTotal: Number(transactionTotal),
     });
   } catch (error) {
     console.error('load customer session failed:', error);

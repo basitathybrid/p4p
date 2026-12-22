@@ -8,6 +8,8 @@ import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { BasicMobileHome } from '../ui/SupervisorMobileHome'
 import { Icon, StatusBadge, TierBadge } from '../ui/Icon'
 import { CustomerUsageProfile } from '../ui/CustomerUsageProfile'
+import { PlayerFilters } from '../ui/PlayerFilters'
+import { EMPTY_PLAYER_FILTERS } from '../../playerFilters'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 
 function formatPhone(phone) {
@@ -89,7 +91,7 @@ function BasicTierThresholds() {
           <div key={tier.name} className="threshold-item basic-threshold-item">
             <div className="threshold-copy">
               <div className="threshold-name">{tier.name}</div>
-              <div className="threshold-meta">Lifetime volume minimum</div>
+              <div className="threshold-meta">Minimum game room deposits</div>
             </div>
             <div className="threshold-amount basic-threshold-amount is-read-only">{formatCurrency(tier.minimum)}</div>
           </div>
@@ -104,11 +106,7 @@ function BasicUserTable() {
   const [selectedPhone, setSelectedPhone] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
-  const [filters, setFilters] = useState({
-    search: '', tier: '', status: '', transactionType: '',
-    minVolume: '', maxVolume: '', minCount: '', maxCount: '',
-    lastActivityFrom: '', lastActivityTo: '', signupFrom: '', signupTo: '',
-  })
+  const [filters, setFilters] = useState(EMPTY_PLAYER_FILTERS)
   const [editForm, setEditForm] = useState({ name: '', email: '', playerMobileId: '', playerId: '' })
   const [savingProfile, setSavingProfile] = useState(false)
   const [profileStatus, setProfileStatus] = useState({ type: 'idle', message: '' })
@@ -137,7 +135,7 @@ function BasicUserTable() {
     })
       .then(async (response) => {
         const data = await response.json()
-        if (!response.ok) throw new Error(data.message || 'Unable to load customers.')
+        if (!response.ok) throw new Error(data.message || 'Unable to load players.')
         const loadedCustomers = data.customers || []
         setCustomers(loadedCustomers)
         setSelectedPhone((current) => loadedCustomers.some((customer) => customer.phone === current)
@@ -146,7 +144,7 @@ function BasicUserTable() {
         setError('')
       })
       .catch((loadError) => {
-        if (loadError.name !== 'AbortError') setError(loadError.message || 'Unable to load customers.')
+        if (loadError.name !== 'AbortError') setError(loadError.message || 'Unable to load players.')
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
@@ -159,11 +157,7 @@ function BasicUserTable() {
   }, [filters])
 
   const updateFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value }))
-  const clearFilters = () => setFilters({
-    search: '', tier: '', status: '', transactionType: '',
-    minVolume: '', maxVolume: '', minCount: '', maxCount: '',
-    lastActivityFrom: '', lastActivityTo: '', signupFrom: '', signupTo: '',
-  })
+  const clearFilters = () => setFilters({ ...EMPTY_PLAYER_FILTERS })
   const updateEditForm = (key, value) => setEditForm((current) => ({ ...current, [key]: value }))
 
   const saveProfileChanges = async () => {
@@ -203,15 +197,15 @@ function BasicUserTable() {
         body: JSON.stringify({ status: nextStatus }),
       })
       const data = await response.json().catch(() => null)
-      if (!response.ok || !data) throw new Error(data?.message || 'Unable to update customer status. Make sure the API server is running the latest code.')
+      if (!response.ok || !data) throw new Error(data?.message || "Unable to update the player's status. Make sure the API server is running the latest code.")
       setCustomers((current) => current.map((customer) => (
         customer.phone === selectedCustomer.phone ? { ...customer, status: nextStatus } : customer
       )))
-      setProfileStatus({ type: 'success', message: nextStatus === 'approved' ? 'Customer status set to approved.' : 'Customer status set to rejected.' })
+      setProfileStatus({ type: 'success', message: nextStatus === 'approved' ? 'Player approved.' : 'Player rejected.' })
       notifyAuditLogUpdated()
       notifyCustomerStatusUpdated()
     } catch (statusError) {
-      setProfileStatus({ type: 'error', message: statusError.message || 'Unable to update customer status.' })
+      setProfileStatus({ type: 'error', message: statusError.message || "Unable to update the player's status." })
     } finally {
       setChangingStatus(false)
     }
@@ -220,26 +214,10 @@ function BasicUserTable() {
   return (
     <div className="basic-user-layout">
       <div className="table-panel">
-        <div className="filters-bar">
-          <div className="filter-row">
-            <div className="field wide"><label htmlFor="customer-search">Search by Name or Phone</label><input id="customer-search" value={filters.search} onChange={(event) => updateFilter('search', event.target.value)} placeholder="Name or phone" /></div>
-            <div className="field small"><label htmlFor="customer-tier">Tier</label><select id="customer-tier" value={filters.tier} onChange={(event) => updateFilter('tier', event.target.value)}><option value="">All tiers</option>{['Bronze', 'Silver', 'Gold', 'Diamond'].map((tier) => <option key={tier} value={tier}>{tier}</option>)}</select></div>
-            <div className="field small"><label htmlFor="customer-status">Approval Status</label><select id="customer-status" value={filters.status} onChange={(event) => updateFilter('status', event.target.value)}><option value="">All statuses</option><option value="pending_review">Pending review</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div>
-          </div>
-          <div className="filter-row secondary">
-            <div className="field inline"><label>Lifetime Volume Range</label><div className="mini-inputs"><input aria-label="Minimum lifetime volume" type="number" min="0" value={filters.minVolume} onChange={(event) => updateFilter('minVolume', event.target.value)} placeholder="Min" /><span>to</span><input aria-label="Maximum lifetime volume" type="number" min="0" value={filters.maxVolume} onChange={(event) => updateFilter('maxVolume', event.target.value)} placeholder="Max" /></div></div>
-            <div className="field inline"><label>Transaction Count Range</label><div className="mini-inputs"><input aria-label="Minimum transaction count" type="number" min="0" step="1" value={filters.minCount} onChange={(event) => updateFilter('minCount', event.target.value)} placeholder="Min" /><span>to</span><input aria-label="Maximum transaction count" type="number" min="0" step="1" value={filters.maxCount} onChange={(event) => updateFilter('maxCount', event.target.value)} placeholder="Max" /></div></div>
-            <div className="field inline"><label htmlFor="transaction-type">Transaction Type Used</label><select id="transaction-type" value={filters.transactionType} onChange={(event) => updateFilter('transactionType', event.target.value)}><option value="">Any type</option><option value="buy">Buy</option><option value="send">Send</option><option value="receive">Receive</option><option value="sell">Sell</option></select></div>
-            <button type="button" className="clear-button" onClick={clearFilters}>Clear Filters</button>
-          </div>
-          <div className="filter-row date-ranges">
-            <div className="field date-range-field"><label>Last Activity Date</label><div className="mini-inputs"><input aria-label="Last activity from" type="date" value={filters.lastActivityFrom} onChange={(event) => updateFilter('lastActivityFrom', event.target.value)} /><span>to</span><input aria-label="Last activity to" type="date" value={filters.lastActivityTo} onChange={(event) => updateFilter('lastActivityTo', event.target.value)} /></div></div>
-            <div className="field date-range-field"><label>Signup Date</label><div className="mini-inputs"><input aria-label="Signup date from" type="date" value={filters.signupFrom} onChange={(event) => updateFilter('signupFrom', event.target.value)} /><span>to</span><input aria-label="Signup date to" type="date" value={filters.signupTo} onChange={(event) => updateFilter('signupTo', event.target.value)} /></div></div>
-          </div>
-        </div>
+        <PlayerFilters idPrefix="staff-player" filters={filters} onChange={updateFilter} onClear={clearFilters} />
 
         <div className="data-table-header">
-          {loading ? 'Loading customers...' : `Showing ${customers.length} customer${customers.length === 1 ? '' : 's'}`}
+          {loading ? 'Loading players...' : `Showing ${customers.length} player${customers.length === 1 ? '' : 's'}`}
         </div>
         {error && <div className="status-banner error">{error}</div>}
         <div className="table-scroll">
@@ -250,7 +228,7 @@ function BasicUserTable() {
                 <th>Phone Number</th>
                 <th>Current Tier</th>
                 <th>Approval Status</th>
-                <th>Lifetime Volume</th>
+                <th>Game Room Deposits</th>
                 <th>Transactions</th>
                 <th>Last Activity</th>
                 <th>Signup Date</th>
@@ -259,7 +237,7 @@ function BasicUserTable() {
             </thead>
             <tbody>
               {!loading && !error && customers.length === 0 && (
-                <tr><td colSpan="9">No customers match these filters.</td></tr>
+                <tr><td colSpan="9">No players match these filters.</td></tr>
               )}
               {customers.map((customer) => (
                 <tr
@@ -298,7 +276,7 @@ function BasicUserTable() {
 
       <aside className="profile-panel">
         <div className="profile-panel-card card-light">
-          <div className="panel-title-row"><h3>{selectedCustomer?.name || 'Select a customer'}</h3><button className="close-btn">×</button></div>
+          <div className="panel-title-row"><h3>{selectedCustomer?.name || 'Select a player'}</h3><button className="close-btn">×</button></div>
           <div className="customer-phone">{formatPhone(selectedCustomer?.phone)}</div>
           {canChangeStatus && (
             <button type="button" className="clear-button basic-status-toggle" onClick={changeCustomerStatus} disabled={changingStatus}>
@@ -352,7 +330,7 @@ export function BasicUserDashboard() {
           <div className="basic-banner-text">
             <span className="basic-banner-kicker">PayFe operations workspace</span>
             <h1>PayFe Basic User</h1>
-            <p>View approved customer profiles, rewards tiers, and transaction activity.</p>
+            <p>View player details, rewards tiers, and transaction activity.</p>
           </div>
         </div>
         <div className="basic-banner-art" aria-hidden="true">
@@ -370,23 +348,24 @@ export function BasicUserDashboard() {
         ))}
       </div>
       <div className="view-only-alert">
-        <Icon name="info" /> Select an approved customer to edit profile details.
+        <Icon name="info" /> Select an approved player to edit their details.
       </div>
       <BasicUserTable />      <BasicTierThresholds />    </>
   )
 }
 
 // Phones and tablets get the supervisor-style tile home; the desktop home shows everything
-// on one dashboard. Customers and Rewards & Tiers also open on their own screen on every device.
+// on one dashboard. Player Details and Rewards & Tiers also open on their own screen on every device.
 export function BasicUserPage({ section }) {
   const isCompact = useIsCompactLayout()
   let content = <BasicUserDashboard />
   if (section === 'customers') {
     content = (
       <>
-        <h1 className="basic-section-title">Customers</h1>
+        <h1 className="basic-section-title">Player Details</h1>
+        <p className="basic-section-intro">Find a player to see their deposits, tier and history.</p>
         <div className="view-only-alert">
-          <Icon name="info" /> Select an approved customer to edit profile details.
+          <Icon name="info" /> Select an approved player to edit their details.
         </div>
         <BasicUserTable />
       </>

@@ -3,14 +3,10 @@ import config from '../../config'
 import { notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
 import { CustomerUsageProfile } from './CustomerUsageProfile'
 import { SupervisorMissionRewards } from './SupervisorMissionRewards'
+import { PlayerFilters } from './PlayerFilters'
+import { EMPTY_PLAYER_FILTERS } from '../../playerFilters'
 import { Icon, StatusBadge, TierBadge } from './Icon'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
-
-const EMPTY_FILTERS = {
-  search: '', tier: '', status: '', transactionType: '',
-  minVolume: '', maxVolume: '', minCount: '', maxCount: '',
-  lastActivityFrom: '', lastActivityTo: '', signupFrom: '', signupTo: '',
-}
 
 function formatPhone(phone) {
   const digits = String(phone || '').replace(/\D/g, '')
@@ -48,13 +44,13 @@ const EXPORT_COLUMNS = [
   ['reviewReviewer', 'Reviewed By'],
   ['rewardTier', 'Tier'],
   ['originalTier', 'Automatic Tier'],
-  ['lifetimeVolume', 'Lifetime Volume'],
-  ['transactionCount', 'Transaction Count'],
+  ['lifetimeVolume', 'Game Room Deposits'],
+  ['transactionCount', 'Completed Transactions'],
   ['lastActivityAt', 'Last Activity Date'],
-  ['buyTotal', 'Buy Total'],
-  ['sendTotal', 'Send Total'],
-  ['receiveTotal', 'Receive Total'],
-  ['sellTotal', 'Sell Total'],
+  ['buyTotal', 'Buy Total (completed)'],
+  ['sendTotal', 'Send Total (completed)'],
+  ['receiveTotal', 'Receive Total (completed)'],
+  ['sellTotal', 'Sell Total (completed)'],
 ]
 
 function csvCell(value) {
@@ -72,15 +68,16 @@ function downloadCustomersCsv(customers) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `payfe-customers-${new Date().toISOString().slice(0, 10)}.csv`
+  link.download = `player-details-${new Date().toISOString().slice(0, 10)}.csv`
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function SupervisorCustomerDirectory() {
+// `titled` is off on the Player Details page, which already has the name as its heading.
+export function SupervisorCustomerDirectory({ titled = true }) {
   const [customers, setCustomers] = useState([])
   const [selectedPhone, setSelectedPhone] = useState('')
-  const [filters, setFilters] = useState(EMPTY_FILTERS)
+  const [filters, setFilters] = useState(EMPTY_PLAYER_FILTERS)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [exporting, setExporting] = useState('')
@@ -112,7 +109,7 @@ export function SupervisorCustomerDirectory() {
     })
       .then(async (response) => {
         const data = await response.json()
-        if (!response.ok) throw new Error(data.message || 'Unable to load customers.')
+        if (!response.ok) throw new Error(data.message || 'Unable to load players.')
         const loadedCustomers = data.customers || []
         setCustomers(loadedCustomers)
         setSelectedPhone((current) => loadedCustomers.some((customer) => customer.phone === current)
@@ -121,7 +118,7 @@ export function SupervisorCustomerDirectory() {
         setError('')
       })
       .catch((loadError) => {
-        if (loadError.name !== 'AbortError') setError(loadError.message || 'Unable to load customers.')
+        if (loadError.name !== 'AbortError') setError(loadError.message || 'Unable to load players.')
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
@@ -143,7 +140,7 @@ export function SupervisorCustomerDirectory() {
   }, [selectedCustomer])
 
   const updateFilter = (key, value) => setFilters((current) => ({ ...current, [key]: value }))
-  const clearFilters = () => setFilters({ ...EMPTY_FILTERS })
+  const clearFilters = () => setFilters({ ...EMPTY_PLAYER_FILTERS })
   const updateEditForm = (key, value) => setEditForm((current) => ({ ...current, [key]: value }))
 
   const saveProfileChanges = async () => {
@@ -184,15 +181,15 @@ export function SupervisorCustomerDirectory() {
         body: JSON.stringify({ status: nextStatus }),
       })
       const data = await response.json().catch(() => null)
-      if (!response.ok || !data) throw new Error(data?.message || 'Unable to update customer status. Make sure the API server is running the latest code.')
+      if (!response.ok || !data) throw new Error(data?.message || "Unable to update the player's status. Make sure the API server is running the latest code.")
       setCustomers((current) => current.map((customer) => (
         customer.phone === selectedCustomer.phone ? { ...customer, status: nextStatus } : customer
       )))
-      setProfileStatus({ type: 'success', message: nextStatus === 'approved' ? 'Customer status set to approved.' : 'Customer status set to rejected.' })
+      setProfileStatus({ type: 'success', message: nextStatus === 'approved' ? 'Player approved.' : 'Player rejected.' })
       notifyAuditLogUpdated()
       notifyCustomerStatusUpdated()
     } catch (statusError) {
-      setProfileStatus({ type: 'error', message: statusError.message || 'Unable to update customer status.' })
+      setProfileStatus({ type: 'error', message: statusError.message || "Unable to update the player's status." })
     } finally {
       setChangingStatus(false)
     }
@@ -210,58 +207,42 @@ export function SupervisorCustomerDirectory() {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       })
       const data = await response.json()
-      if (!response.ok) throw new Error(data.message || 'Unable to export customer records.')
+      if (!response.ok) throw new Error(data.message || 'Unable to download the player list.')
       const rows = data.customers || []
       downloadCustomersCsv(rows)
     } catch (exportFailure) {
-      setExportError(exportFailure.message || 'Unable to export customer records.')
+      setExportError(exportFailure.message || 'Unable to download the player list.')
     } finally {
       setExporting('')
     }
   }
 
   return (
-    <section className="supervisor-customer-directory" aria-labelledby="supervisor-customer-directory-title">
+    <section className="supervisor-customer-directory" aria-label="Player Details">
       <div className="supervisor-directory-panel card-light">
           <div className="supervisor-directory-heading">
             <div>
-              <span className="detail-meta">Customer records</span>
-              <h3 id="supervisor-customer-directory-title">Customer Directory</h3>
+              {titled && <h3>Player Details</h3>}
+              <p className="supervisor-directory-intro">Find a player to see their deposits, tier and history.</p>
             </div>
             <div className="supervisor-directory-actions">
               <span className="secondary-badge">{loading ? 'Loading' : customers.length}</span>
               <button type="button" className="ghost-link" onClick={exportCustomers} disabled={loading || Boolean(exporting)}>
-                {exporting ? 'Exporting...' : 'Export CSV'}
+                {exporting ? 'Downloading...' : 'Download player list'}
               </button>
             </div>
           </div>
           {exportError && <div className="status-banner error" role="alert">{exportError}</div>}
-          <div className="filters-bar">
-            <div className="filter-row">
-              <div className="field wide"><label htmlFor="supervisor-customer-search">Search by Name or Phone</label><input id="supervisor-customer-search" value={filters.search} onChange={(event) => updateFilter('search', event.target.value)} placeholder="Name or phone" /></div>
-              <div className="field small"><label htmlFor="supervisor-customer-tier">Tier</label><select id="supervisor-customer-tier" value={filters.tier} onChange={(event) => updateFilter('tier', event.target.value)}><option value="">All tiers</option>{['Bronze', 'Silver', 'Gold', 'Diamond'].map((tier) => <option key={tier} value={tier}>{tier}</option>)}</select></div>
-              <div className="field small"><label htmlFor="supervisor-customer-status">Approval Status</label><select id="supervisor-customer-status" value={filters.status} onChange={(event) => updateFilter('status', event.target.value)}><option value="">All statuses</option><option value="pending_review">Pending review</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div>
-            </div>
-            <div className="filter-row secondary">
-              <div className="field inline"><label>Lifetime Volume Range</label><div className="mini-inputs"><input aria-label="Minimum lifetime volume" type="number" min="0" value={filters.minVolume} onChange={(event) => updateFilter('minVolume', event.target.value)} placeholder="Min" /><span>to</span><input aria-label="Maximum lifetime volume" type="number" min="0" value={filters.maxVolume} onChange={(event) => updateFilter('maxVolume', event.target.value)} placeholder="Max" /></div></div>
-              <div className="field inline"><label>Transaction Count Range</label><div className="mini-inputs"><input aria-label="Minimum transaction count" type="number" min="0" step="1" value={filters.minCount} onChange={(event) => updateFilter('minCount', event.target.value)} placeholder="Min" /><span>to</span><input aria-label="Maximum transaction count" type="number" min="0" step="1" value={filters.maxCount} onChange={(event) => updateFilter('maxCount', event.target.value)} placeholder="Max" /></div></div>
-              <div className="field inline"><label htmlFor="supervisor-transaction-type">Transaction Type Used</label><select id="supervisor-transaction-type" value={filters.transactionType} onChange={(event) => updateFilter('transactionType', event.target.value)}><option value="">Any type</option><option value="buy">Buy</option><option value="send">Send</option><option value="receive">Receive</option><option value="sell">Sell</option></select></div>
-              <button type="button" className="clear-button" onClick={clearFilters}>Clear Filters</button>
-            </div>
-            <div className="filter-row date-ranges">
-              <div className="field date-range-field"><label>Last Activity Date</label><div className="mini-inputs"><input aria-label="Last activity from" type="date" value={filters.lastActivityFrom} onChange={(event) => updateFilter('lastActivityFrom', event.target.value)} /><span>to</span><input aria-label="Last activity to" type="date" value={filters.lastActivityTo} onChange={(event) => updateFilter('lastActivityTo', event.target.value)} /></div></div>
-              <div className="field date-range-field"><label>Signup Date</label><div className="mini-inputs"><input aria-label="Signup date from" type="date" value={filters.signupFrom} onChange={(event) => updateFilter('signupFrom', event.target.value)} /><span>to</span><input aria-label="Signup date to" type="date" value={filters.signupTo} onChange={(event) => updateFilter('signupTo', event.target.value)} /></div></div>
-            </div>
-          </div>
+          <PlayerFilters idPrefix="supervisor-player" filters={filters} onChange={updateFilter} onClear={clearFilters} />
           <div className="data-table-header">
-            {loading ? 'Loading customers...' : `Showing ${customers.length} customer${customers.length === 1 ? '' : 's'}`}
+            {loading ? 'Loading players...' : `Showing ${customers.length} player${customers.length === 1 ? '' : 's'}`}
           </div>
           {error && <div className="status-banner error">{error}</div>}
           <div className="table-scroll supervisor-directory-scroll">
             <table className="data-table supervisor-directory-table">
-              <thead><tr><th>Name</th><th>Phone Number</th><th>Current Tier</th><th>Approval Status</th><th>Lifetime Volume</th><th>Transactions</th><th>Last Activity</th><th>Signup Date</th></tr></thead>
+              <thead><tr><th>Name</th><th>Phone Number</th><th>Current Tier</th><th>Approval Status</th><th>Game Room Deposits</th><th>Transactions</th><th>Last Activity</th><th>Signup Date</th></tr></thead>
               <tbody>
-                {!loading && !error && customers.length === 0 && <tr><td colSpan="8">No customers match these filters.</td></tr>}
+                {!loading && !error && customers.length === 0 && <tr><td colSpan="8">No players match these filters.</td></tr>}
                 {customers.map((customer) => (
                   <Fragment key={customer.phone}>
                     <tr
@@ -302,7 +283,7 @@ export function SupervisorCustomerDirectory() {
           >
             <header className="supervisor-customer-detail-header">
               <div>
-                <span className="detail-meta">Customer Record</span>
+                <span className="detail-meta">Player record</span>
                 <h3 id="supervisor-customer-detail-title">{selectedCustomer.name}</h3>
                 <div className="supervisor-customer-detail-meta">
                   <span>{formatPhone(selectedCustomer.phone)}</span>
@@ -312,7 +293,7 @@ export function SupervisorCustomerDirectory() {
                   </button>
                 </div>
               </div>
-              <button type="button" className="supervisor-customer-detail-close" aria-label="Close customer details" onClick={() => setSelectedPhone('')}>
+              <button type="button" className="supervisor-customer-detail-close" aria-label="Close player details" onClick={() => setSelectedPhone('')}>
                 <Icon name="x" />
               </button>
             </header>

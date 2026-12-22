@@ -608,7 +608,7 @@ export function SupervisorDashboard() {
     {
       ...roles.supervisor.stats[1],
       value: String(statusCounts.active),
-      note: statusCounts.active ? 'Approved & active today' : 'No approved customers yet',
+      note: statusCounts.active ? 'Approved & active today' : 'No approved players yet',
     },
     roles.supervisor.stats[2],
     roles.supervisor.stats[3],
@@ -647,7 +647,7 @@ export function SupervisorDashboard() {
           <div className="page-header-copy">
             <span className="page-header-kicker">Executive oversight</span>
             <h1>PayFe Supervisor</h1>
-            <p>Review applications, audits and customer data.</p>
+            <p>Review applications, audits and player details.</p>
           </div>
         </div>
         <div className="supervisor-banner-art" aria-hidden="true">
@@ -706,8 +706,8 @@ function SupervisorSectionPage({ title, sections }) {
 export function SupervisorCustomersPage() {
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>Customers</h1></div>
-      <SupervisorCustomerDirectory />
+      <div className="page-header compact"><h1>Player Details</h1></div>
+      <SupervisorCustomerDirectory titled={false} />
     </AppLayout>
   )
 }

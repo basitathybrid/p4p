@@ -579,7 +579,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
         <section className="lower-grid">
           <CustomerTransactionsTable
             transactions={transactions}
-            total={usage?.transaction_count ?? transactions.length}
+            total={usage?.transactionTotal ?? transactions.length}
             showViewAll
           />
 
@@ -696,7 +696,7 @@ function CustomerStatusCard({ status, application }) {
 }
 
 function dashboardStateFromSession(data) {
-  return { loading: false, error: null, status: data.status, application: data.application, usage: { ...data.usage, tier_thresholds: data.tierThresholds || [], tier_welcome: data.tierWelcome || null }, transactions: data.transactions || [], pointsBalance: data.pointsBalance ?? null, summary: data.summary || null }
+  return { loading: false, error: null, status: data.status, application: data.application, usage: { ...data.usage, tier_thresholds: data.tierThresholds || [], tier_welcome: data.tierWelcome || null, transactionTotal: data.transactionTotal }, transactions: data.transactions || [], pointsBalance: data.pointsBalance ?? null, summary: data.summary || null }
 }
 
 export function CustomerDashboard({ section = null }) {

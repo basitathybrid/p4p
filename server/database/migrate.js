@@ -1145,6 +1145,27 @@ const MIGRATIONS = [
       if (!columns.length) await conn.query('ALTER TABLE signup_sessions ADD COLUMN referral_code VARCHAR(16) NULL');
     },
   },
+  {
+    // The transaction count and the buy/send/receive/sell totals now count completed
+    // transactions only. Bring the saved ones in line. Game room deposits (which set the tier),
+    // tiers and last activity are not touched.
+    id: '040_completed_totals',
+    async up(conn) {
+      await conn.query(`UPDATE customer_usage u
+        LEFT JOIN (
+          SELECT phone, game_room_id, COUNT(*) AS completed,
+            SUM(CASE WHEN transaction_type = 'buy' THEN transaction_amount ELSE 0 END) AS buys,
+            SUM(CASE WHEN transaction_type = 'send' THEN transaction_amount ELSE 0 END) AS sends,
+            SUM(CASE WHEN transaction_type = 'receive' THEN transaction_amount ELSE 0 END) AS receives,
+            SUM(CASE WHEN transaction_type = 'sell' THEN transaction_amount ELSE 0 END) AS sells
+          FROM transactions WHERE LOWER(TRIM(transaction_status)) = 'completed'
+          GROUP BY phone, game_room_id
+        ) t ON t.phone = u.phone AND t.game_room_id = u.game_room_id
+        SET u.transaction_count = COALESCE(t.completed, 0),
+            u.buy_total = COALESCE(t.buys, 0), u.send_total = COALESCE(t.sends, 0),
+            u.receive_total = COALESCE(t.receives, 0), u.sell_total = COALESCE(t.sells, 0)`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { notifyAuditLogUpdated, CUSTOMER_STATUS_UPDATED_EVENT } from '../../auditEvents'
 import { StatusBadge } from './Icon'
+import { transactionTone } from '../../playerFilters'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 
 function formatCurrency(value) {
@@ -63,12 +64,12 @@ export function CustomerUsageProfile({ phone, role }) {
     })
       .then(async (response) => {
         const data = await response.json()
-        if (!response.ok) throw new Error(data.message || 'Unable to load customer profile usage.')
+        if (!response.ok) throw new Error(data.message || "Unable to load this player's activity.")
         setProfile(data)
         if (role === 'supervisor' || role === 'basic') notifyAuditLogUpdated()
       })
       .catch((loadError) => {
-        if (loadError.name !== 'AbortError') setError(loadError.message || 'Unable to load customer profile usage.')
+        if (loadError.name !== 'AbortError') setError(loadError.message || "Unable to load this player's activity.")
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
@@ -88,7 +89,7 @@ export function CustomerUsageProfile({ phone, role }) {
   }
 
   return (
-    <section className="internal-profile-usage" aria-label="Customer usage and transaction history">
+    <section className="internal-profile-usage" aria-label="Player activity and transaction history">
       <div className="internal-profile-heading">
         <h4>Usage Summary</h4>
         {profile?.application?.status && (
@@ -102,9 +103,12 @@ export function CustomerUsageProfile({ phone, role }) {
       {error && <div className="status-banner error">{error}</div>}
       <div className="summary-grid internal-usage-grid">
         <div><span>Current Tier</span><strong>{usage.rewardTier || 'Bronze'}</strong></div>
-        <div><span>Lifetime Volume</span><strong>{formatCurrency(usage.lifetimeVolume)}</strong></div>
-        <div><span>Transaction Count</span><strong>{Number(usage.transactionCount || 0).toLocaleString()}</strong></div>
+        <div><span>Game Room Deposits</span><strong>{formatCurrency(usage.lifetimeVolume)}</strong><small>Sets the player's tier</small></div>
+        <div><span>Completed Transactions</span><strong>{Number(usage.transactionCount || 0).toLocaleString()}</strong></div>
         <div><span>Last Activity</span><strong>{formatDate(usage.lastActivityAt)}</strong></div>
+      </div>
+      <h5 className="internal-totals-title">Completed transactions by type</h5>
+      <div className="summary-grid internal-usage-grid">
         <div><span>Buy Total</span><strong>{formatCurrency(usage.buyTotal)}</strong></div>
         <div><span>Send Total</span><strong>{formatCurrency(usage.sendTotal)}</strong></div>
         <div><span>Receive Total</span><strong>{formatCurrency(usage.receiveTotal)}</strong></div>
@@ -112,25 +116,26 @@ export function CustomerUsageProfile({ phone, role }) {
       </div>
 
       <div className="internal-history-heading">
-        <h4>Imported Transaction History</h4>
+        <h4>Transaction History</h4>
         <span>{loading ? 'Loading...' : `${Number(pagination.total || 0).toLocaleString()} records`}</span>
       </div>
+      <p className="internal-history-note">Only completed deposits to the game room count towards tier and rewards.</p>
       <div className="table-scroll internal-history-scroll">
         <table className="data-table internal-history-table">
           <thead>
-            <tr><th>Date / Time</th><th>Type</th><th>Amount (USD)</th><th>Amount (SATS)</th><th>Status</th><th>Transaction System</th><th>GR Name</th><th>Transaction ID</th></tr>
+            <tr><th>Date / Time</th><th>Type</th><th>Amount (USD)</th><th>Status</th><th>Amount (SATS)</th><th>Transaction System</th><th>GR Name</th><th>Transaction ID</th></tr>
           </thead>
           <tbody>
             {!loading && !error && (profile?.transactions || []).length === 0 && (
-              <tr><td colSpan="8">No imported transactions.</td></tr>
+              <tr><td colSpan="8">No transactions yet.</td></tr>
             )}
             {(profile?.transactions || []).map((transaction) => (
               <tr key={transaction.transactionId}>
                 <td>{formatDate(transaction.transactionDate)}</td>
                 <td>{statusLabel(transaction.type)}</td>
                 <td>{formatCurrency(transaction.amount)}</td>
+                <td><StatusBadge text={statusLabel(transaction.status)} tone={transactionTone(transaction.status)} /></td>
                 <td>{transaction.amountSats == null ? '—' : String(transaction.amountSats).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}</td>
-                <td>{statusLabel(transaction.status)}</td>
                 <td>{transaction.transactionSystem || '—'}</td>
                 <td>{transaction.grName || '—'}</td>
                 <td>{transaction.transactionId}</td>

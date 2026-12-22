@@ -10,7 +10,7 @@ export function staffStats(summary) {
   const approved = summary?.approved
   return [
     {
-      title: 'Total Approved Customers',
+      title: 'Approved Players',
       value: summary ? String(approved) : '—',
       percent: summary ? `${percent(approved, summary.signups)} of sign-ups` : '',
       tone: 'blue',

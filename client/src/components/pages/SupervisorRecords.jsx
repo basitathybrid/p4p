@@ -291,11 +291,11 @@ export function SupervisorTierManagement() {
               <div className={`threshold-icon ${tierMap[name] || 'tier-default'}`}><Icon name="star" /></div>
               <div className="threshold-copy">
                 <div className="threshold-name">{name}</div>
-                <div className="threshold-meta">Minimum lifetime transaction volume</div>
+                <div className="threshold-meta">Minimum game room deposits</div>
               </div>
               <input
                 className="threshold-amount"
-                aria-label={`${name} tier minimum lifetime transaction volume`}
+                aria-label={`${name} tier minimum game room deposits`}
                 type="text"
                 inputMode="decimal"
                 autoComplete="off"
@@ -378,7 +378,7 @@ export function SupervisorTierManagement() {
           {manualTierError && <div className="status-banner error" role="alert">{manualTierError}</div>}
           <div className="table-scroll">
             <table className="data-table manual-tier-table">
-              <thead><tr><th>Customer</th><th>Manual Tier</th><th>Original Tier (Usage)</th><th>Lifetime Volume</th><th>Last Activity</th><th>Changed By</th><th>Action</th></tr></thead>
+              <thead><tr><th>Customer</th><th>Manual Tier</th><th>Original Tier (Usage)</th><th>Game Room Deposits</th><th>Last Activity</th><th>Changed By</th><th>Action</th></tr></thead>
               <tbody>
                 {!loadingManualTiers && !manualTierError && manualTierCustomers.length === 0 && <tr><td colSpan="7">No manually changed tiers.</td></tr>}
                 {manualTierCustomers.map((customer) => (

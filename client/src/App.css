@@ -4670,13 +4670,75 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .supervisor-shell .supervisor-customer-detail-dialog .internal-usage-grid > div strong { color: #f6ebff; }
 .supervisor-shell .supervisor-customer-detail-dialog .internal-history-table th, .supervisor-shell .supervisor-customer-detail-dialog .internal-history-table td { color: #eee4ff; }
 
-@media (max-width: 960px) {
-  .supervisor-directory-panel .filter-row, .supervisor-directory-panel .filter-row.secondary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Player Details filters (supervisors and staff). Desktop shows them all in three rows. */
+.player-filters { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 8px; }
+.player-filters-top, .player-filters-more { display: contents; }
+.player-filters-toggle { display: none; }
+.player-filters .field { grid-column: span 3; min-width: 0; }
+.player-filters .field.is-search { grid-column: span 6; }
+.player-filters .field.is-range { grid-column: span 4; }
+.player-filters .field.is-type { grid-column: span 4; }
+.player-filters .field.is-type ~ .field.is-range { grid-column: span 5; }
+.player-filters .clear-button { grid-column: span 2; padding: 0 6px; }
+.player-filters .field-label { color: rgba(228, 214, 255, 0.72); font-size: 0.66rem; }
+.player-filters .field input, .player-filters .field select { width: 100%; min-width: 0; }
+.player-filters .mini-inputs { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 5px; }
+.player-filters .mini-inputs span { display: inline; color: rgba(228, 214, 255, 0.72); }
+
+.player-filters input[type="date"] { color-scheme: dark; }
+
+/* Phones and tablets: the search box and a Filters button; the rest folds away. */
+@media (max-width: 1024px) {
+  .player-filters { display: flex; flex-direction: column; gap: 10px; }
+  .player-filters-top { display: flex; align-items: flex-end; gap: 8px; }
+  .player-filters-top .is-search { flex: 1; }
+  .player-filters-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 44px;
+    padding: 0 14px;
+    border: 1px solid rgba(199, 81, 255, 0.64);
+    border-radius: 8px;
+    background: rgba(124, 34, 213, 0.28);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.85rem;
+  }
+  .player-filters-toggle svg { width: 16px; height: 16px; }
+  .player-filters-count { min-width: 20px; padding: 1px 6px; border-radius: 999px; background: #f4c542; color: #2a1500; font-size: 0.72rem; text-align: center; }
+  .player-filters-more { display: none; }
+  .player-filters-more.is-open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .player-filters-more .field, .player-filters-more .field.is-range, .player-filters-more .field.is-type,
+  .player-filters .field.is-type ~ .field.is-range, .player-filters .clear-button { grid-column: auto; }
+  .player-filters .field label, .player-filters .field-label { font-size: 0.75rem; }
+  .player-filters.filters-bar .field input, .player-filters.filters-bar .field select { height: 44px; font-size: 16px; }
+  .player-filters.filters-bar .clear-button { height: 44px; font-size: 0.85rem; justify-self: stretch; }
 }
 
-@media (max-width: 767px) {
-  .supervisor-directory-panel .filter-row, .supervisor-directory-panel .filter-row.secondary, .supervisor-directory-panel .filter-row.date-ranges { grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 599px) {
+  .player-filters-more .field.is-range, .player-filters-more .field.is-type,
+  .player-filters .field.is-type ~ .field.is-range, .player-filters .clear-button { grid-column: 1 / -1; }
+  .player-filters .is-range input[type="date"] { padding: 0 6px; font-size: 14px; }
+  .supervisor-directory-heading { flex-direction: column; align-items: stretch; }
+  .supervisor-directory-actions { justify-content: space-between; }
+  .internal-history-table th, .internal-history-table td { padding: 8px 3px; }
+  .internal-history-table .status-badge { padding: 4px 6px; font-size: 0.66rem; }
 }
+
+.supervisor-directory-intro, .basic-section-intro { margin: 4px 0 0; color: rgba(228, 214, 255, 0.72); font-size: 0.82rem; }
+.basic-section-intro { margin: 0 0 12px; }
+.internal-usage-grid > div small { display: block; margin-top: 3px; color: #f4c542; font-size: 0.66rem; }
+.internal-totals-title { margin: 14px 0 0; color: #f6ebff; font-size: 0.8rem; }
+.internal-history-note { margin: 0 0 8px; color: rgba(228, 214, 255, 0.72); font-size: 0.75rem; }
+.internal-history-table .status-badge { white-space: nowrap; }
+.internal-history-table td:first-child { min-width: 92px; }
+.basic-shell .internal-profile-heading h4, .basic-shell .internal-history-heading h4 { color: #f6ebff; }
+.supervisor-customer-detail-dialog .supervisor-status-toggle { white-space: nowrap; }
+.internal-history-table .status-badge.green { background: rgba(28, 219, 117, 0.14); color: #78f7ae; }
+.internal-history-table .status-badge.orange { background: rgba(255, 176, 32, 0.16); color: #ffcb6b; }
+.internal-history-table .status-badge.red { background: rgba(255, 84, 104, 0.16); color: #ff9aa6; }
+.internal-history-table .status-badge.grey { background: rgba(200, 190, 220, 0.16); color: #d3c8e6; }
 
 .supervisor-queue,
 .supervisor-details,

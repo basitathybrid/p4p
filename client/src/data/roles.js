@@ -20,7 +20,7 @@ export const roles = {
   basic: {
     name: 'Basic User',
     path: '/basic-user',
-    sidebar: ['Dashboard', 'Customers', 'Rewards & Tiers', 'Game Credit Configuration', 'Daily Missions', 'Birthday Freeplay', 'ID Verifications', 'Support Chat', 'Settings'],
+    sidebar: ['Dashboard', 'Player Details', 'Rewards & Tiers', 'Game Credit Configuration', 'Daily Missions', 'Birthday Freeplay', 'ID Verifications', 'Support Chat', 'Settings'],
     user: { name: 'Staff', role: 'PayFe Basic User' },
     customers: [
       ['Ava Johnson', '+1 (919) 555-0147', 'Gold', '$12,450.00', '28', 'May 26, 2026'],
@@ -62,10 +62,10 @@ export const roles = {
     user: { name: 'Maria Rodriguez', role: 'Supervisor' },
     stats: [
       { title: 'Pending Applications', value: '0', note: 'Queue is clear', tone: 'blue' },
-      { title: 'Approved Customers', value: '0', note: '0% vs last 30 days', tone: 'green' },
+      { title: 'Approved Players', value: '0', note: '0% vs last 30 days', tone: 'green' },
       { title: 'Uploads Processed', value: '0', note: 'No uploads yet', tone: 'purple' },
       { title: 'Unmatched Records', value: '0', note: 'From last upload', tone: 'orange' },
-      { title: 'Total Customers', value: '0', note: 'All time', tone: 'indigo' },
+      { title: 'Total Players', value: '0', note: 'All time', tone: 'indigo' },
     ],
     queue: [
       ['Mia Thompson', '+1 (407) 555-2999', 'Submitted on May 26, 2026 10:15 AM'],

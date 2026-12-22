@@ -135,6 +135,11 @@ test('lifetime volume includes only completed send transactions with a GR name',
     assert.equal(result.success, true);
     assert.equal(aggregateQueries.length, 1);
     assert.match(aggregateQueries[0], /transaction_type = 'send' AND LOWER\(TRIM\(transaction_status\)\) = 'completed' AND NULLIF\(TRIM\(gr_name\), ''\) IS NOT NULL/);
+    // The count and the four totals leave out pending, failed and refunded transactions too.
+    assert.match(aggregateQueries[0], /COUNT\(CASE WHEN LOWER\(TRIM\(transaction_status\)\) = 'completed' THEN 1 END\)/);
+    for (const type of ['buy', 'send', 'receive', 'sell']) {
+      assert.ok(aggregateQueries[0].includes(`transaction_type = '${type}' AND LOWER(TRIM(transaction_status)) = 'completed' THEN transaction_amount`), type);
+    }
     assert.equal(auditEvents.length, 1);
     assert.equal(auditEvents[0].params[3], 'transaction_csv_uploaded');
     assert.deepEqual(JSON.parse(auditEvents[0].params[6]), {

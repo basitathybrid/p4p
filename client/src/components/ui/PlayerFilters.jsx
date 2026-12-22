@@ -1,0 +1,47 @@
+import { useState } from 'react'
+import { activeFilterCount } from '../../playerFilters'
+import { Icon } from './Icon'
+
+function RangeField({ label, name, type = 'number', from, to, filters, onChange }) {
+  const numberProps = type === 'number' ? { min: '0', inputMode: 'decimal' } : {}
+  return (
+    <div className="field is-range" role="group" aria-label={label}>
+      <span className="field-label">{label}</span>
+      <div className="mini-inputs">
+        <input aria-label={`${name} from`} type={type} {...numberProps} value={filters[from]} onChange={(event) => onChange(from, event.target.value)} placeholder="From" />
+        <span aria-hidden="true">–</span>
+        <input aria-label={`${name} to`} type={type} {...numberProps} value={filters[to]} onChange={(event) => onChange(to, event.target.value)} placeholder="To" />
+      </div>
+    </div>
+  )
+}
+
+// Search and filters for Player Details. On phones and tablets only the search box shows;
+// the rest opens with the Filters button.
+export function PlayerFilters({ idPrefix, filters, onChange, onClear }) {
+  const [open, setOpen] = useState(false)
+  const active = activeFilterCount(filters)
+  const id = (name) => `${idPrefix}-${name}`
+
+  return (
+    <div className="filters-bar player-filters">
+      <div className="player-filters-top">
+        <div className="field is-search"><label htmlFor={id('search')}>Search by Name or Phone</label><input id={id('search')} value={filters.search} onChange={(event) => onChange('search', event.target.value)} placeholder="Name or phone" /></div>
+        <button type="button" className="player-filters-toggle" aria-expanded={open} aria-controls={id('more')} onClick={() => setOpen((current) => !current)}>
+          Filters{active > 0 && <span className="player-filters-count" aria-label={`${active} in use`}>{active}</span>}
+          <Icon name={open ? 'chevron-up' : 'chevron-down'} />
+        </button>
+      </div>
+      <div id={id('more')} className={`player-filters-more ${open ? 'is-open' : ''}`}>
+        <div className="field"><label htmlFor={id('tier')}>Tier</label><select id={id('tier')} value={filters.tier} onChange={(event) => onChange('tier', event.target.value)}><option value="">All tiers</option>{['Bronze', 'Silver', 'Gold', 'Diamond'].map((tier) => <option key={tier} value={tier}>{tier}</option>)}</select></div>
+        <div className="field"><label htmlFor={id('status')}>Approval Status</label><select id={id('status')} value={filters.status} onChange={(event) => onChange('status', event.target.value)}><option value="">All statuses</option><option value="pending_review">Pending review</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></div>
+        <RangeField label="Game room deposits ($)" name="Game room deposits" from="minVolume" to="maxVolume" filters={filters} onChange={onChange} />
+        <RangeField label="Number of transactions" name="Number of transactions" from="minCount" to="maxCount" filters={filters} onChange={onChange} />
+        <div className="field is-type"><label htmlFor={id('type')}>Transaction Type Used</label><select id={id('type')} value={filters.transactionType} onChange={(event) => onChange('transactionType', event.target.value)}><option value="">Any type</option><option value="buy">Buy</option><option value="send">Send</option><option value="receive">Receive</option><option value="sell">Sell</option></select></div>
+        <RangeField label="Last activity date" name="Last activity" type="date" from="lastActivityFrom" to="lastActivityTo" filters={filters} onChange={onChange} />
+        <RangeField label="Sign-up date" name="Sign-up date" type="date" from="signupFrom" to="signupTo" filters={filters} onChange={onChange} />
+        <button type="button" className="clear-button" onClick={onClear}>Clear Filters</button>
+      </div>
+    </div>
+  )
+}

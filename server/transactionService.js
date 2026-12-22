@@ -117,6 +117,10 @@ function mapRow(headers, values, rowNumber) {
   };
 }
 
+// Only completed transactions are counted: pending, failed and refunded ones stay in the
+// player's history but not in the totals.
+const COMPLETED_SQL = "LOWER(TRIM(transaction_status)) = 'completed'";
+
 // Works out a player's totals and tier from their stored transactions, tells them when the tier
 // changes, and credits transaction missions for the days given. Used by the CSV upload and by
 // PayFe rewards, so both count the same way.
@@ -125,11 +129,12 @@ async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, trans
   await conn.query(
     `INSERT INTO customer_usage (phone, game_room_id, lifetime_transaction_volume, transaction_count, last_activity_at, buy_total, send_total, receive_total, sell_total, reward_tier)
      SELECT phone, game_room_id,
-       COALESCE(SUM(CASE WHEN transaction_type = 'send' AND LOWER(TRIM(transaction_status)) = 'completed' AND NULLIF(TRIM(gr_name), '') IS NOT NULL THEN transaction_amount ELSE 0 END), 0), COUNT(*), MAX(transaction_datetime),
-       COALESCE(SUM(CASE WHEN transaction_type = 'buy' THEN transaction_amount ELSE 0 END), 0),
-       COALESCE(SUM(CASE WHEN transaction_type = 'send' THEN transaction_amount ELSE 0 END), 0),
-       COALESCE(SUM(CASE WHEN transaction_type = 'receive' THEN transaction_amount ELSE 0 END), 0),
-       COALESCE(SUM(CASE WHEN transaction_type = 'sell' THEN transaction_amount ELSE 0 END), 0),
+       COALESCE(SUM(CASE WHEN transaction_type = 'send' AND ${COMPLETED_SQL} AND NULLIF(TRIM(gr_name), '') IS NOT NULL THEN transaction_amount ELSE 0 END), 0),
+       COUNT(CASE WHEN ${COMPLETED_SQL} THEN 1 END), MAX(transaction_datetime),
+       COALESCE(SUM(CASE WHEN transaction_type = 'buy' AND ${COMPLETED_SQL} THEN transaction_amount ELSE 0 END), 0),
+       COALESCE(SUM(CASE WHEN transaction_type = 'send' AND ${COMPLETED_SQL} THEN transaction_amount ELSE 0 END), 0),
+       COALESCE(SUM(CASE WHEN transaction_type = 'receive' AND ${COMPLETED_SQL} THEN transaction_amount ELSE 0 END), 0),
+       COALESCE(SUM(CASE WHEN transaction_type = 'sell' AND ${COMPLETED_SQL} THEN transaction_amount ELSE 0 END), 0),
        'Bronze'
      FROM transactions WHERE phone = ? AND game_room_id = ?
      GROUP BY phone, game_room_id

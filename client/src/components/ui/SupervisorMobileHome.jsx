@@ -9,7 +9,7 @@ import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 export const SUPERVISOR_HOME_TILES = [
   { label: 'Home', icon: 'home', to: '/supervisor', tone: 'home', current: true },
   { label: 'Members Approval', icon: 'pending', to: '/supervisor/approvals', tone: 'blue' },
-  { label: 'Customers', icon: 'users', to: '/supervisor/customers', tone: 'cyan' },
+  { label: 'Player Details', icon: 'users', to: '/supervisor/customers', tone: 'cyan' },
   { label: 'Transactions', icon: 'money', to: '/supervisor/transactions', tone: 'green' },
   { label: 'Uploads', icon: 'upload', to: '/supervisor/uploads', tone: 'purple' },
   { label: 'Tier Configuration', icon: 'tier-config', to: '/supervisor/tiers', tone: 'gold' },
@@ -85,7 +85,7 @@ export function SupervisorMobileHome({ stats }) {
 // supervisors, with only the screens staff can open.
 export const BASIC_HOME_TILES = [
   { label: 'Home', icon: 'home', to: '/basic-user', tone: 'home', current: true },
-  { label: 'Customers', icon: 'users', to: '/basic-user/customers', tone: 'cyan' },
+  { label: 'Player Details', icon: 'users', to: '/basic-user/customers', tone: 'cyan' },
   { label: 'Rewards & Tiers', icon: 'tier-config', to: '/basic-user/tiers', tone: 'gold' },
   { label: 'Game Credit Configuration', icon: 'coins', to: '/basic-user/game-credit-configuration', tone: 'gold' },
   { label: 'Daily Missions', icon: 'spark', to: '/basic-user/missions', tone: 'gold' },
@@ -110,7 +110,7 @@ export function BasicMobileHome({ stats }) {
   return (
     <div className="supervisor-mobile-home">
       <h1 className="sr-only">Staff home</h1>
-      <section className="supervisor-mobile-stats has-five" aria-label="Customers at a glance">
+      <section className="supervisor-mobile-stats has-five" aria-label="Players at a glance">
         {BASIC_STAT_ITEMS.map((item, index) => (
           <div key={item.label} className={`supervisor-mobile-stat tone-${item.tone}`} title={stats[index]?.title}>
             <span className="supervisor-mobile-stat-icon"><Icon name={item.icon} /></span>
