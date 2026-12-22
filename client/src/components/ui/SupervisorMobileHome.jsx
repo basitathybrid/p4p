@@ -100,6 +100,7 @@ const BASIC_STAT_ITEMS = [
   { label: 'Bronze', icon: 'trophy', tone: 'orange' },
   { label: 'Silver', icon: 'shield', tone: 'purple' },
   { label: 'Gold', icon: 'star', tone: 'green' },
+  { label: 'Diamond', icon: 'diamond', tone: 'blue' },
 ]
 
 export function BasicMobileHome({ stats }) {
@@ -109,7 +110,7 @@ export function BasicMobileHome({ stats }) {
   return (
     <div className="supervisor-mobile-home">
       <h1 className="sr-only">Staff home</h1>
-      <section className="supervisor-mobile-stats" aria-label="Customers at a glance">
+      <section className="supervisor-mobile-stats has-five" aria-label="Customers at a glance">
         {BASIC_STAT_ITEMS.map((item, index) => (
           <div key={item.label} className={`supervisor-mobile-stat tone-${item.tone}`} title={stats[index]?.title}>
             <span className="supervisor-mobile-stat-icon"><Icon name={item.icon} /></span>

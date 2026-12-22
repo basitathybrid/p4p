@@ -316,6 +316,24 @@ export function AppLayout({ route, children }) {
         delete nextDisplayUser.email
       }
       setDisplayUser(nextDisplayUser)
+
+      const token = localStorage.getItem('p4p_basic_token')
+      if (token) {
+        fetch(config.REST_API.Basic.Profile, { headers: { Authorization: 'Bearer ' + token } })
+          .then((response) => (response.ok ? response.json() : null))
+          .then((data) => {
+            const profile = data?.profile
+            if (!profile) return
+            if (profile.name) localStorage.setItem('p4p_basic_username', profile.name)
+            if (profile.email) localStorage.setItem('p4p_basic_email', profile.email)
+            setDisplayUser((current) => ({
+              ...current,
+              name: profile.name || current.name,
+              email: profile.email || current.email,
+            }))
+          })
+          .catch(() => {})
+      }
       return
     }
 

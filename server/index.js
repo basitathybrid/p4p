@@ -1380,6 +1380,34 @@ app.get('/api/review/applications', requireSupervisorAuth, async (req, res) => {
   }
 });
 
+// The numbers at the top of the staff home: approved players in this game room, by tier.
+app.get('/api/basic/summary', requireBasicUserAuth, async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT a.status, ${shownTierSql('u')} AS tier, COUNT(*) AS total
+         FROM applications a
+         LEFT JOIN customer_usage u ON u.phone = a.phone AND u.game_room_id = a.game_room_id
+        WHERE a.game_room_id = ?
+        GROUP BY a.status, tier`,
+      [requestRoomId(req)],
+    );
+    const tiers = { Bronze: 0, Silver: 0, Gold: 0, Diamond: 0 };
+    let approved = 0;
+    let signups = 0;
+    for (const row of rows) {
+      const total = Number(row.total);
+      signups += total;
+      if (row.status !== 'approved') continue;
+      approved += total;
+      if (row.tier in tiers) tiers[row.tier] += total;
+    }
+    return res.status(200).json({ success: true, signups, approved, tiers });
+  } catch (error) {
+    console.error('load staff summary failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load the numbers.' });
+  }
+});
+
 app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), async (req, res) => {
   if (!['basic', 'supervisor'].includes(req.user.role)) {
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied.' });

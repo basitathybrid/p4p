@@ -9184,6 +9184,15 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
     box-shadow: 0 14px 30px rgba(6, 0, 18, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 
+  .supervisor-mobile-stats.has-five {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .has-five .supervisor-mobile-stat-label {
+    letter-spacing: -0.02em;
+  }
+
   .supervisor-mobile-stat {
     --tone: #8d5cff;
     display: flex;
@@ -9318,6 +9327,13 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .supervisor-mobile-tile.tone-gold { --tone: #f4c542; }
   .supervisor-mobile-tile.tone-pink { --tone: #ff5fa8; }
   .supervisor-mobile-tile.tone-slate { --tone: #c3b6e0; }
+}
+
+/* Phones: five boxes in a row need slimmer sides so every label fits. */
+@media (max-width: 599px) {
+  .supervisor-mobile-stats.has-five .supervisor-mobile-stat {
+    padding: 10px 4px 10px 5px;
+  }
 }
 
 /* Tablets: more room, so four tiles a row and larger figures. */

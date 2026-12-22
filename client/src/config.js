@@ -66,6 +66,7 @@ const config = {
       Profile: `${ROOT_URL}basic/profile`,
       ProfilePicture: `${ROOT_URL}basic/profile-picture`,
       Customers: `${ROOT_URL}basic/customers`,
+      Summary: `${ROOT_URL}basic/summary`,
     },
     Supervisor: {
       Profile: `${ROOT_URL}supervisor/profile`,

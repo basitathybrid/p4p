@@ -21,14 +21,7 @@ export const roles = {
     name: 'Basic User',
     path: '/basic-user',
     sidebar: ['Dashboard', 'Customers', 'Rewards & Tiers', 'Game Credit Configuration', 'Daily Missions', 'Birthday Freeplay', 'ID Verifications', 'Support Chat', 'Settings'],
-    user: { name: 'Jordan Lee', role: 'PayFe Basic User' },
-    stats: [
-      { title: 'Total Approved Customers', value: '0', percent: '0% Approved', tone: 'blue' },
-      { title: 'Bronze', value: '0', percent: '0.0% of total', tone: 'bronze' },
-      { title: 'Silver', value: '0', percent: '0.0% of total', tone: 'silver' },
-      { title: 'Gold', value: '0', percent: '0.0% of total', tone: 'gold' },
-      { title: 'Diamond', value: '0', percent: '0.0% of total', tone: 'diamond' },
-    ],
+    user: { name: 'Staff', role: 'PayFe Basic User' },
     customers: [
       ['Ava Johnson', '+1 (919) 555-0147', 'Gold', '$12,450.00', '28', 'May 26, 2026'],
       ['Liam Thompson', '+1 (704) 555-0189', 'Silver', '$7,820.50', '19', 'May 25, 2026'],

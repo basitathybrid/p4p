@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
-import roles from '../../data/roles'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
-import { notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
+import { CUSTOMER_STATUS_UPDATED_EVENT, notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
+import { staffStats } from '../../staffSummary'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { BasicMobileHome } from '../ui/SupervisorMobileHome'
@@ -35,6 +35,34 @@ const DEFAULT_THRESHOLDS = [
   { name: 'Gold', minimum: 10000 },
   { name: 'Diamond', minimum: 15000 },
 ]
+
+// The numbers at the top of the staff home; reloaded when a player is approved or rejected here.
+function useStaffStats() {
+  const [summary, setSummary] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    const load = () => {
+      const token = localStorage.getItem('p4p_basic_token')
+      fetch(config.REST_API.Basic.Summary, { headers: token ? { Authorization: `Bearer ${token}` } : {} })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => { if (active && data?.success) setSummary(data) })
+        .catch(() => {})
+    }
+    load()
+    window.addEventListener(CUSTOMER_STATUS_UPDATED_EVENT, load)
+    return () => {
+      active = false
+      window.removeEventListener(CUSTOMER_STATUS_UPDATED_EVENT, load)
+    }
+  }, [])
+
+  return staffStats(summary)
+}
+
+function StaffMobileHome() {
+  return <BasicMobileHome stats={useStaffStats()} />
+}
 
 // Staff see the tier thresholds read only; only supervisors change them (Tier Configuration).
 function BasicTierThresholds() {
@@ -304,6 +332,7 @@ function BasicUserTable() {
 }
 
 export function BasicUserDashboard() {
+  const stats = useStaffStats()
   const { profileImage } = useProfilePicture('basic')
   const [profileImageFailed, setProfileImageFailed] = useState(false)
 
@@ -331,7 +360,7 @@ export function BasicUserDashboard() {
         </div>
       </div>
       <div className="summary-grid five-up">
-        {roles.basic.stats.map((card, index) => (
+        {stats.map((card, index) => (
           <div className={`stat-compact ${card.tone}`} key={card.title}>
             <div className="mini-icon"><Icon name={index === 0 ? 'user' : index === 1 ? 'trophy' : index === 2 ? 'shield' : index === 3 ? 'star' : 'diamond'} /></div>
             <div className="mini-top">{card.title}</div>
@@ -370,7 +399,7 @@ export function BasicUserPage({ section }) {
       </>
     )
   } else if (isCompact) {
-    content = <BasicMobileHome stats={roles.basic.stats} />
+    content = <StaffMobileHome />
   }
   return <AppLayout route="basic">{content}</AppLayout>
 }
