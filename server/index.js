@@ -10,7 +10,8 @@ const { sendTemporaryPasswordEmail } = require('./services/emailService');
 const { signCustomerToken, signSupervisorToken, signBasicUserToken, requireCustomerAuth, requireSupervisorAuth, requireBasicUserAuth, requireStaffViewAuth, requireAuth } = require('./auth');
 const { importTransactions } = require('./transactionService');
 const { writeAuditLog } = require('./auditLog');
-const { easternIso } = require('./easternTime');
+const { easternDateString, easternIso } = require('./easternTime');
+const { COMPLETED_DEPOSIT_SQL, transactionWhere } = require('./transactionFilters');
 const { requestRoomId, isPlayerInRoom, listMemberships, findRoomByCode, toRoomId } = require('./gameRooms');
 
 // P3M times are stored as Eastern wall-clock time: send them with the Eastern offset.
@@ -1555,9 +1556,16 @@ app.get('/api/supervisor/audit-logs', requireSupervisorAuth, async (req, res) =>
 app.get('/api/supervisor/transactions', requireSupervisorAuth, async (req, res) => {
   const requestedPage = Number.parseInt(req.query.page, 10) || 1;
   const pageSize = 50;
+  const filter = transactionWhere(req.query, requestRoomId(req));
+  if (filter.error) return res.status(400).json({ success: false, code: 'INVALID_FILTER', message: filter.error });
   try {
     const roomId = requestRoomId(req);
-    const [[{ total }]] = await db.query('SELECT COUNT(*) AS total FROM transactions WHERE game_room_id = ?', [roomId]);
+    const [[{ total }]] = await db.query(
+      `SELECT COUNT(*) AS total
+       FROM transactions t LEFT JOIN applications a ON a.phone = t.phone AND a.game_room_id = t.game_room_id
+       WHERE ${filter.sql}`,
+      filter.params,
+    );
     const pageCount = Math.max(1, Math.ceil(Number(total) / pageSize));
     const page = Math.min(Math.max(requestedPage, 1), pageCount);
     const [transactions] = await db.query(
@@ -1567,12 +1575,19 @@ app.get('/api/supervisor/transactions', requireSupervisorAuth, async (req, res) 
               t.transaction_system AS transactionSystem, t.gr_name AS grName,
               t.transaction_datetime AS transactionDate
        FROM transactions t LEFT JOIN applications a ON a.phone = t.phone AND a.game_room_id = t.game_room_id
-       WHERE t.game_room_id = ?
+       WHERE ${filter.sql}
        ORDER BY t.transaction_datetime DESC, t.transaction_id DESC
        LIMIT ? OFFSET ?`,
-      [roomId, pageSize, (page - 1) * pageSize],
+      [...filter.params, pageSize, (page - 1) * pageSize],
     );
-    return res.status(200).json({ success: true, transactions: withEasternTimes(transactions, 'transactionDate'), pagination: { page, pageSize, pageCount, total: Number(total) } });
+    // Today's completed deposits (US Eastern day), whatever filters are on.
+    const [[today]] = await db.query(
+      `SELECT COUNT(*) AS deposits, COALESCE(SUM(t.transaction_amount), 0) AS amount FROM transactions t
+       WHERE t.game_room_id = ? AND t.transaction_datetime >= ? AND t.transaction_datetime < ? + INTERVAL 1 DAY
+         AND ${COMPLETED_DEPOSIT_SQL}`,
+      [roomId, `${easternDateString()} 00:00:00`, `${easternDateString()} 00:00:00`],
+    );
+    return res.status(200).json({ success: true, transactions: withEasternTimes(transactions, 'transactionDate'), pagination: { page, pageSize, pageCount, total: Number(total) }, today: { deposits: Number(today?.deposits || 0), amount: Number(today?.amount || 0) } });
   } catch (error) {
     console.error('load supervisor transactions failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load transactions.' });

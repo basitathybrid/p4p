@@ -59,7 +59,7 @@ Daily mission points are credited automatically. Daily reward approvals, birthda
 
 ## Supervisor records pages
 
-The supervisor side menu links to dedicated Audit Log, Recent Transactions and Tier Configuration pages. `GET /api/supervisor/audit-logs` and `GET /api/supervisor/transactions` return paginated records (50 per page); transaction records include the player name and phone alongside transaction details. `GET /api/supervisor/tier-configuration` returns the saved tier names and minimum lifetime volumes without substituting defaults. Tier benefits are not currently stored as configuration. Supervisors can use the link on the tier page to edit thresholds and manual customer overrides on the dashboard.
+The supervisor side menu links to dedicated Audit Log, All Transactions and Tier Configuration pages. `GET /api/supervisor/audit-logs` and `GET /api/supervisor/transactions` return paginated records (50 per page); transaction records include the player name and phone alongside transaction details. `GET /api/supervisor/tier-configuration` returns the saved tier names and minimum lifetime volumes without substituting defaults. Tier benefits are not currently stored as configuration. Supervisors can use the link on the tier page to edit thresholds and manual customer overrides on the dashboard.
 
 ## Confirmed notification and records decisions
 
@@ -67,4 +67,4 @@ The supervisor side menu links to dedicated Audit Log, Recent Transactions and T
 - Daily mission rewards are credited automatically; daily reward approval notifications remain deferred. Birthday freeplay requests and approval notifications also remain deferred.
 - All active supervisors receive sign-up approval notifications. Future approval workflows should use the same recipient policy unless requirements change.
 - Every actual Daily Mission configuration change triggers an alert, regardless of which authorized supervisor made it; saving without changes does not.
-- Audit Log shows date/time, user, role, action, target and details. Recent Transactions shows player/account, transaction ID, type, amount, status and date/time. Both are sorted newest first and paginated, with no filters or export on these pages.
+- Audit Log shows date/time, user, role, action, target and details. All Transactions shows player/account, transaction ID, type, amount, status and date/time. Both are sorted newest first and paginated, with no filters or export on these pages.

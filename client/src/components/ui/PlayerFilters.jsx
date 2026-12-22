@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { activeFilterCount } from '../../playerFilters'
 import { Icon } from './Icon'
 
-function RangeField({ label, name, type = 'number', from, to, filters, onChange }) {
+export function RangeField({ label, name, type = 'number', from, to, filters, onChange }) {
   const numberProps = type === 'number' ? { min: '0', inputMode: 'decimal' } : {}
   return (
     <div className="field is-range" role="group" aria-label={label}>
@@ -13,6 +13,15 @@ function RangeField({ label, name, type = 'number', from, to, filters, onChange 
         <input aria-label={`${name} to`} type={type} {...numberProps} value={filters[to]} onChange={(event) => onChange(to, event.target.value)} placeholder="To" />
       </div>
     </div>
+  )
+}
+
+export function FiltersToggle({ open, active, controls, onToggle }) {
+  return (
+    <button type="button" className="player-filters-toggle" aria-expanded={open} aria-controls={controls} onClick={onToggle}>
+      Filters{active > 0 && <span className="player-filters-count" aria-label={`${active} in use`}>{active}</span>}
+      <Icon name={open ? 'chevron-up' : 'chevron-down'} />
+    </button>
   )
 }
 
@@ -27,10 +36,7 @@ export function PlayerFilters({ idPrefix, filters, onChange, onClear }) {
     <div className="filters-bar player-filters">
       <div className="player-filters-top">
         <div className="field is-search"><label htmlFor={id('search')}>Search by Name or Phone</label><input id={id('search')} value={filters.search} onChange={(event) => onChange('search', event.target.value)} placeholder="Name or phone" /></div>
-        <button type="button" className="player-filters-toggle" aria-expanded={open} aria-controls={id('more')} onClick={() => setOpen((current) => !current)}>
-          Filters{active > 0 && <span className="player-filters-count" aria-label={`${active} in use`}>{active}</span>}
-          <Icon name={open ? 'chevron-up' : 'chevron-down'} />
-        </button>
+        <FiltersToggle open={open} active={active} controls={id('more')} onToggle={() => setOpen((current) => !current)} />
       </div>
       <div id={id('more')} className={`player-filters-more ${open ? 'is-open' : ''}`}>
         <div className="field"><label htmlFor={id('tier')}>Tier</label><select id={id('tier')} value={filters.tier} onChange={(event) => onChange('tier', event.target.value)}><option value="">All tiers</option>{['Bronze', 'Silver', 'Gold', 'Diamond'].map((tier) => <option key={tier} value={tier}>{tier}</option>)}</select></div>

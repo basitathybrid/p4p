@@ -87,7 +87,7 @@ export function AppLayout({ route, children }) {
     'Members Approval': 'pending',
     'Game Credit': 'gamepad',
     'Game Credit Configuration': 'coins',
-    Transactions: 'money',
+    'All Transactions': 'money',
     'Tier Configuration': 'tier-config',
     'Home Banners': 'image',
     'Community Feed': 'feed',
@@ -107,7 +107,7 @@ export function AppLayout({ route, children }) {
     'Members Approval': '/supervisor/approvals',
     'Player Details': '/supervisor/customers',
     'Audit Logs': '/supervisor/audit-logs',
-    Transactions: '/supervisor/transactions',
+    'All Transactions': '/supervisor/transactions',
     'Tier Configuration': '/supervisor/tiers',
     'Home Banners': '/supervisor/banners',
     'Community Feed': '/supervisor/community',
@@ -532,7 +532,7 @@ export function AppLayout({ route, children }) {
               .filter((item) => (item !== 'Home Banners' && item !== 'Staff') || (route === 'supervisor' && isMasterSupervisor))
               .filter((item) => (item !== 'Game Room Features' && item !== 'PayFe Sync') || (route === 'supervisor' && platformOwner))
               .map((item, index) => ({
-              label: index === 0 ? 'Home' : route === 'supervisor' && item === 'Transactions' ? 'Recent Transactions' : item,
+              label: index === 0 ? 'Home' : item,
               icon: index === 0 ? 'home' : supervisorSidebar[item] || 'info',
             to: route === 'supervisor' && supervisorPaths[item]
               ? supervisorPaths[item]

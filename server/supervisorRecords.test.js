@@ -12,7 +12,8 @@ test('supervisor records endpoints enforce access and return paginated transacti
   const queries = [];
   db.query = async (sql, params = []) => {
     queries.push({ sql, params });
-    if (sql.includes('COUNT(*) AS total FROM transactions')) return [[{ total: 101 }]];
+    if (sql.includes('COUNT(*) AS total')) return [[{ total: 101 }]];
+    if (sql.includes('AS deposits')) return [[{ deposits: 2, amount: '45.50' }]];
     if (sql.includes('FROM transactions t')) return [[{
       transactionId: 'TX-1', phone: '19195550147', playerName: 'Player One',
       type: 'buy', amount: '25.00', amountSats: '2500000', status: 'completed',
@@ -53,6 +54,11 @@ test('supervisor records endpoints enforce access and return paginated transacti
     assert.deepEqual(queries[1].params, [1, 50, 100]);
     assert.match(queries[1].sql, /WHERE t\.game_room_id = \?/);
     assert.match(queries[1].sql, /ORDER BY t\.transaction_datetime DESC, t\.transaction_id DESC/);
+    // Today's completed deposits, for the same game room only.
+    assert.deepEqual(body.today, { deposits: 2, amount: 45.5 });
+    assert.equal(queries[2].params[0], 1);
+    assert.match(queries[2].sql, /WHERE t\.game_room_id = \?/);
+    assert.equal((await fetch(`${base}/transactions?status=nonsense`, { headers: auth(token) })).status, 400);
     const tierResponse = await fetch(`${base}/tier-configuration`, { headers: auth(token) });
     assert.equal(tierResponse.status, 200);
     assert.deepEqual((await tierResponse.json()).tiers, [
@@ -61,9 +67,9 @@ test('supervisor records endpoints enforce access and return paginated transacti
       { name: 'Gold', minimum: '9999.99' },
       { name: 'Diamond', minimum: '22000.00' },
     ]);
-    assert.match(queries[2].sql, /WHERE game_room_id = \?/);
-    assert.deepEqual(queries[2].params, [1]);
-    assert.doesNotMatch(queries[2].sql, /\bLIMIT\b/i);
+    assert.match(queries[3].sql, /WHERE game_room_id = \?/);
+    assert.deepEqual(queries[3].params, [1]);
+    assert.doesNotMatch(queries[3].sql, /\bLIMIT\b/i);
   } finally {
     db.query = originalQuery;
     await new Promise((resolve) => server.close(resolve));

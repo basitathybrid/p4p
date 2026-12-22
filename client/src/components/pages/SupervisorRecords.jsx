@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
-import { Icon, TierBadge } from '../ui/Icon'
+import { Icon, StatusBadge, TierBadge } from '../ui/Icon'
+import { TransactionFilters } from '../ui/TransactionFilters'
+import { EMPTY_TRANSACTION_FILTERS, transactionTone } from '../../playerFilters'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
 import { SupervisorWelcomeMonth } from '../ui/SupervisorWelcomeMonth'
 import { tierMap } from '../../data/roles'
@@ -32,6 +34,11 @@ function formatCurrency(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
+function capitalize(value) {
+  const text = String(value || '')
+  return text ? text[0].toUpperCase() + text.slice(1) : '—'
+}
+
 function formatActivityDate(value) {
   if (!value) return '—'
   const date = new Date(value)
@@ -50,15 +57,31 @@ export function SupervisorAuditPage() {
 export function SupervisorTransactionsPage() {
   const [transactions, setTransactions] = useState([])
   const [pagination, setPagination] = useState({ page: 1, pageCount: 1, total: 0 })
+  const [today, setToday] = useState(null)
+  const [filters, setFilters] = useState(EMPTY_TRANSACTION_FILTERS)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const filtered = Object.values(filters).some((value) => value.trim() !== '')
+
+  // A new search or filter starts again from the first page.
+  const updateFilter = (key, value) => {
+    setFilters((current) => ({ ...current, [key]: value }))
+    setPage(1)
+  }
+  const clearFilters = () => {
+    setFilters({ ...EMPTY_TRANSACTION_FILTERS })
+    setPage(1)
+  }
 
   useEffect(() => {
     const controller = new AbortController()
     setLoading(true)
     setError('')
-    fetch(`${config.REST_API.Supervisor.Transactions}?page=${page}`, {
+    const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value.trim() !== ''))
+    query.set('page', page)
+    // A short pause, so typing in the search box does not ask the server for every letter.
+    const timer = setTimeout(() => fetch(`${config.REST_API.Supervisor.Transactions}?${query}`, {
       headers: supervisorHeaders(), signal: controller.signal,
     })
       .then(async (response) => {
@@ -66,39 +89,49 @@ export function SupervisorTransactionsPage() {
         if (!response.ok) throw new Error(data.message || 'Unable to load transactions.')
         setTransactions(data.transactions)
         setPagination(data.pagination)
+        setToday(data.today || null)
       })
       .catch((loadError) => {
         if (!controller.signal.aborted) setError(loadError.message || 'Unable to load transactions.')
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false)
-      })
-    return () => controller.abort()
-  }, [page])
+      }), 250)
+    return () => {
+      clearTimeout(timer)
+      controller.abort()
+    }
+  }, [page, filters])
 
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>Recent Transactions</h1></div>
-      <section className="supervisor-audit-panel card-light" aria-label="Recent transactions">
-        <div className="supervisor-audit-heading"><h3>Transaction records</h3><span className="secondary-badge">{loading ? 'Loading' : `${pagination.total} transactions`}</span></div>
+      <div className="page-header compact"><h1>All Transactions</h1></div>
+      <section className="supervisor-directory-panel transactions-panel card-light" aria-label="All transactions">
+        <p className="supervisor-directory-intro">Every transaction from your P4P players, newest first.</p>
+        <div className="transactions-today">
+          <span>Completed game room deposits today</span>
+          <strong>{today ? formatCurrency(today.amount) : '—'}</strong>
+          <small>{today ? `${today.deposits.toLocaleString('en-US')} deposit${today.deposits === 1 ? '' : 's'} from P4P players, US Eastern time` : ''}</small>
+        </div>
+        <TransactionFilters filters={filters} onChange={updateFilter} onClear={clearFilters} />
+        <div className="data-table-header">{loading ? 'Loading transactions...' : error ? '' : `${pagination.total.toLocaleString('en-US')} transaction${pagination.total === 1 ? '' : 's'}${filtered ? ' found' : ''}`}</div>
         {error && <div className="status-banner error" role="alert">{error}</div>}
-        <div className="table-scroll supervisor-audit-scroll">
-          <table className="data-table">
-            <thead><tr><th>Player / Account</th><th>Transaction ID</th><th>Type</th><th>Amount (USD)</th><th>Amount (SATS)</th><th>Status</th><th>Transaction System</th><th>GR Name</th><th>Date / Time</th></tr></thead>
+        <div className="table-scroll supervisor-directory-scroll">
+          <table className="data-table transactions-table">
+            <thead><tr><th>Player</th><th>Amount (USD)</th><th>Status</th><th>Type</th><th>Date / Time</th><th>Amount (SATS)</th><th>Transaction System</th><th>GR Name</th><th>Transaction ID</th></tr></thead>
             <tbody>
-              {loading && <tr><td colSpan="9">Loading transactions...</td></tr>}
-              {!loading && !error && transactions.length === 0 && <tr><td colSpan="9">No transactions have been recorded.</td></tr>}
-              {!loading && !error && transactions.map((transaction) => (
+              {!loading && !error && transactions.length === 0 && <tr><td colSpan="9">{filtered ? 'No transactions match your search or filters.' : 'No transactions have been recorded.'}</td></tr>}
+              {!error && transactions.map((transaction) => (
                 <tr key={transaction.transactionId}>
-                  <td>{transaction.playerName || 'Unknown player'}<br /><small>{transaction.phone}</small></td>
-                  <td>{transaction.transactionId}</td>
-                  <td>{transaction.type}</td>
-                  <td>{Number(transaction.amount).toLocaleString('en-US', { style: 'currency', currency: 'USD' })}</td>
+                  <td>{transaction.playerName || 'Unknown player'}<br /><small>{formatPhone(transaction.phone)}</small></td>
+                  <td>{formatCurrency(transaction.amount)}</td>
+                  <td><StatusBadge text={capitalize(transaction.status)} tone={transactionTone(transaction.status)} /></td>
+                  <td>{capitalize(transaction.type)}</td>
+                  <td>{formatActivityDate(transaction.transactionDate)}</td>
                   <td>{transaction.amountSats == null ? '—' : String(transaction.amountSats).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}</td>
-                  <td>{transaction.status}</td>
                   <td>{transaction.transactionSystem || '—'}</td>
                   <td>{transaction.grName || '—'}</td>
-                  <td>{transaction.transactionDate ? formatActivityDate(transaction.transactionDate) : '—'}</td>
+                  <td>{transaction.transactionId}</td>
                 </tr>
               ))}
             </tbody>
