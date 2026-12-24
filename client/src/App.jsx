@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { Link, Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { Link, Navigate, Route, Routes, useLocation, useNavigationType, useParams } from 'react-router-dom'
 import './App.css'
 import config from './config'
 import { rememberRoomLink } from './gameRooms'
@@ -115,7 +115,23 @@ function FeatureGate({ role, children }) {
 }
 
 function App() {
-  const { pathname } = useLocation()
+  const { pathname, hash } = useLocation()
+  const navigationType = useNavigationType()
+
+  // Every page opens at its top. Going back keeps the browser's own place on the page, and a
+  // link to a part of a page (#...) goes to that part.
+  useLayoutEffect(() => {
+    if (navigationType !== 'POP') {
+      if (!hash) window.scrollTo(0, 0)
+      return undefined
+    }
+    // Back on a page that is still loading: cards appearing above would push the place down.
+    const page = document.documentElement
+    page.style.overflowAnchor = 'none'
+    const loaded = window.setTimeout(() => { page.style.overflowAnchor = '' }, 2000)
+    return () => { window.clearTimeout(loaded); page.style.overflowAnchor = '' }
+    // Only when the page itself changes, not when its filters or tabs do.
+  }, [pathname])
 
   useEffect(() => {
     if (!isHomePath(pathname)) endAnonymousSupportSession()

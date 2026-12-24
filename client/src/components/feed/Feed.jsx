@@ -11,6 +11,7 @@ import {
   timeAgo,
   uploadFeedImage,
 } from '../../feedApi'
+import { FeedPicture } from './FeedPicture'
 import './Feed.css'
 import { trackEvent } from '../../analytics'
 
@@ -333,11 +334,11 @@ export function FeedPost({ role, post, isNew = false, inlineComments = false, co
           </div>
           <div className="feed-post-actions">
             <button type="button" className={current.likedByMe ? 'is-liked' : ''} aria-pressed={current.likedByMe} onClick={toggleLike}>
-              <Icon name={current.likedByMe ? 'heart-filled' : 'heart'} /> {current.likedByMe ? 'Liked' : 'Like'}
+              <FeedPicture name={current.likedByMe ? 'liked' : 'like'} /> {current.likedByMe ? 'Liked' : 'Like'}
             </button>
             {commentsLink
-              ? <Link to={commentsLink}><Icon name="message" /> Comment</Link>
-              : <button type="button" onClick={() => setShowComposer(true)}><Icon name="message" /> Comment</button>}
+              ? <Link to={commentsLink}><FeedPicture name="comment" /> Comment</Link>
+              : <button type="button" onClick={() => setShowComposer(true)}><FeedPicture name="comment" /> Comment</button>}
           </div>
         </>
       )}
@@ -461,7 +462,7 @@ export function PostComposer({ role, author, submitLabel, note, onPosted }) {
         ))}
         {pictures.length < MAX_POST_PICTURES && (
           <button type="button" className="feed-composer-add" onClick={() => fileRef.current?.click()}>
-            <Icon name="image" />
+            <FeedPicture name="photo" />
             <span>{pictures.length ? 'Add more' : 'Add pictures'}</span>
           </button>
         )}

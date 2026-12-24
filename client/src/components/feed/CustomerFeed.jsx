@@ -4,6 +4,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import communityFeedPicture from '../../assets/community-feed.svg'
 import { feedRequest } from '../../feedApi'
+import { FeedEmpty, FeedPageHead, FeedPicture } from './FeedPicture'
 import { CommentComposer, FeedComment, FeedGallery, FeedPost, LoadMore, PostComposer } from './Feed'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
 
@@ -14,9 +15,13 @@ function ShareBar({ author, to = '/customer/feed/new' }) {
     <Link to={to} className="feed-share">
       <span className="feed-avatar feed-avatar-sm" aria-hidden="true">{author?.initials || <Icon name="user" />}</span>
       <span>Share something with the community…</span>
-      <span className="feed-share-icon" aria-hidden="true"><Icon name="image" /></span>
+      <FeedPicture name="photo" />
     </Link>
   )
+}
+
+function BackToFeed() {
+  return <Link to="/customer/feed" className="feed-back" aria-label="Back to the feed"><Icon name="chevron-left" /></Link>
 }
 
 function useViewer(role = ROLE) {
@@ -124,10 +129,7 @@ function CustomerFeed() {
 
   return (
     <div className="feed-page">
-      <div className="feed-page-head">
-        <Link to="/customer" className="feed-back" aria-label="Back to home"><Icon name="chevron-left" /></Link>
-        <h1>Community feed</h1>
-      </div>
+      <FeedPageHead title="Community Feed" />
       <ShareBar author={viewer} />
       {waiting > 0 && (
         <Link to="/customer/feed/new" className="feed-waiting">
@@ -138,7 +140,7 @@ function CustomerFeed() {
       )}
       {state.loading && <div className="feed-empty">Loading posts…</div>}
       {state.error && <p className="feed-error" role="alert">{state.error}</p>}
-      {!state.loading && !state.error && !posts.length && <div className="feed-empty">No posts yet. Be the first to share something!</div>}
+      {!state.loading && !state.error && !posts.length && <FeedEmpty>No posts yet. Be the first to share something!</FeedEmpty>}
       {posts.map((post, index) => (
         <FeedPost
           key={post.id}
@@ -184,10 +186,7 @@ function CustomerFeedPost() {
 
   return (
     <div className="feed-page">
-      <div className="feed-page-head">
-        <Link to="/customer/feed" className="feed-back" aria-label="Back to the feed"><Icon name="chevron-left" /></Link>
-        <h1>Comments</h1>
-      </div>
+      <FeedPageHead title="Comments" back={<BackToFeed />} />
       {error && <div className="feed-empty">{error}</div>}
       {post && (
         <FeedPost
@@ -279,10 +278,7 @@ function CustomerNewPost() {
 
   return (
     <div className="feed-page">
-      <div className="feed-page-head">
-        <Link to="/customer/feed" className="feed-back" aria-label="Back to the feed"><Icon name="chevron-left" /></Link>
-        <h1>New post</h1>
-      </div>
+      <FeedPageHead title="New post" back={<BackToFeed />} />
       {sent && <p className="feed-status" role="status">Sent! A supervisor will check your post. You'll get a notification when it's live.</p>}
       {full
         ? <div className="feed-empty">You have {mine.maxPending} posts waiting for approval. You can share more once a supervisor has checked them.</div>

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AppLayout } from '../layout/AppLayout'
-import { Icon } from '../ui/Icon'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { feedRequest, timeAgo } from '../../feedApi'
+import { FeedEmpty, FeedPicture } from './FeedPicture'
 import { FeedComment, FeedGallery, FeedPost, LoadMore, PostComposer } from './Feed'
 
 // Damian and the supervisors: write posts, keep an eye on comments, and approve or decline
@@ -78,7 +78,7 @@ function FeedTab({ summary, openApprovals }) {
       <h2 className="feed-section-title">Posts</h2>
       {paging.loading && <div className="feed-empty">Loading posts…</div>}
       {paging.error && <p className="feed-error" role="alert">{paging.error}</p>}
-      {!paging.loading && !posts.length && <div className="feed-empty">No posts yet.</div>}
+      {!paging.loading && !posts.length && <FeedEmpty>No posts yet.</FeedEmpty>}
       {posts.map((post) => (
         <FeedPost
           key={post.id}
@@ -276,7 +276,7 @@ function SupervisorCommunity() {
     <div className="feed-page">
       <div className="feed-tabs" role="tablist" aria-label="Community feed">
         <button type="button" role="tab" aria-selected={tab === 'feed'} onClick={() => go('feed')}>
-          <Icon name="feed" /> Feed
+          Feed
         </button>
         <button type="button" role="tab" aria-selected={tab === 'approvals'} onClick={() => go('approvals')}>
           Approvals{waiting ? ` · ${waiting}` : ''}
@@ -292,7 +292,7 @@ function SupervisorCommunity() {
 export function SupervisorCommunityPage() {
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>Community Feed</h1></div>
+      <div className="page-header compact"><h1 className="feed-staff-title"><FeedPicture name="community" className="is-title" /> Community Feed</h1></div>
       <SupervisorCommunity />
     </AppLayout>
   )

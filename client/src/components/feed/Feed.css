@@ -13,12 +13,12 @@
 }
 
 .feed-page {
+  --feed-line: rgba(245, 197, 66, 0.8);
+  --feed-card: linear-gradient(165deg, rgba(38, 18, 68, 0.96), rgba(16, 8, 32, 0.97));
   width: 100%;
-  max-width: 680px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 14px;
   color: #fff;
 }
 
@@ -31,9 +31,15 @@
 .feed-page-head h1 {
   flex: 1;
   margin: 0;
+  color: #fff;
   font-size: 22px;
   font-weight: 800;
 }
+
+/* The feed's icons */
+.feed-picture { width: 32px; height: 32px; }
+.feed-picture.is-title { width: 40px; height: 40px; border-width: 2px; }
+.feed-staff-title { display: flex; align-items: center; gap: 10px; }
 
 .feed-back {
   width: 44px;
@@ -147,9 +153,9 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  border: 1px solid rgba(245, 197, 66, 0.35);
-  border-radius: 16px;
-  background: #2a1450;
+  border: 1.5px solid var(--feed-line, rgba(245, 197, 66, 0.35));
+  border-radius: 20px;
+  background: var(--feed-card, #2a1450);
 }
 
 .feed-post-head {
@@ -204,6 +210,8 @@
   cursor: pointer;
 }
 
+/* Smaller than the row, so a post stays compact. */
+.feed-post-actions .feed-picture { width: 28px; height: 28px; }
 .feed-post-actions svg { width: 18px; height: 18px; }
 .feed-post-actions .is-liked { color: #ff6b7f; }
 .feed-post-actions .is-danger { color: #ff8a98; }
@@ -425,9 +433,9 @@ span.feed-image { cursor: default; }
   flex-direction: column;
   gap: 14px;
   padding: 14px;
-  border: 1px solid rgba(245, 197, 66, 0.35);
-  border-radius: 16px;
-  background: #1f0f3a;
+  border: 1.5px solid var(--feed-line);
+  border-radius: 20px;
+  background: var(--feed-card);
 }
 
 .feed-sticky-composer {
@@ -446,9 +454,9 @@ span.feed-image { cursor: default; }
   flex-direction: column;
   gap: 12px;
   padding: 14px;
-  border: 1.5px solid #f5c542;
-  border-radius: 16px;
-  background: #2a1450;
+  border: 1.5px solid var(--feed-line);
+  border-radius: 20px;
+  background: var(--feed-card);
 }
 
 .feed-composer-who { display: flex; align-items: center; gap: 10px; }
@@ -516,7 +524,7 @@ span.feed-image { cursor: default; }
   cursor: pointer;
 }
 
-.feed-composer-add svg { width: 22px; height: 22px; }
+.feed-composer-add .feed-picture { width: 36px; height: 36px; }
 .feed-composer-count { margin: -4px 0 0; }
 
 .feed-composer-note {
@@ -577,18 +585,6 @@ span.feed-image { cursor: default; }
 
 .feed-share > span:nth-child(2) { flex: 1; }
 
-.feed-share-icon {
-  width: 36px;
-  height: 36px;
-  display: grid;
-  place-items: center;
-  border-radius: 10px;
-  background: #3a2466;
-  color: #ffcf55;
-}
-
-.feed-share-icon svg { width: 18px; height: 18px; }
-
 .feed-older {
   padding: 10px;
   border: 1px dashed rgba(245, 197, 66, 0.35);
@@ -607,6 +603,12 @@ span.feed-image { cursor: default; }
   font-size: 14px;
   text-align: center;
 }
+
+.feed-empty.with-icon { display: grid; justify-items: center; gap: 10px; padding: 26px 18px; border: 1.5px solid var(--feed-line); border-radius: 20px; background: var(--feed-card); }
+.feed-empty p { margin: 0; }
+
+/* On the feed's own pages the box to start a post is a card like the others. */
+.feed-page > .feed-share { padding: 12px 14px; border: 1.5px solid var(--feed-line); border-radius: 20px; background: var(--feed-card); color: #d9c6f0; }
 
 .feed-load-more { display: flex; justify-content: center; padding: 8px; }
 
@@ -717,8 +719,10 @@ span.feed-image { cursor: default; }
 .feed-status { margin: 0; padding: 10px 12px; border-radius: 12px; background: #173a27; color: #8af0b4; font-size: 13px; }
 .feed-note-center { color: #9d91c4; font-size: 12px; line-height: 1.5; text-align: center; }
 
-@media (min-width: 900px) {
-  .feed-composer-pictures { grid-template-columns: repeat(5, 1fr); }
+/* Photos keep a sensible size on wide screens, now the pages are as wide as every other page. */
+@media (min-width: 761px) {
+  .feed-composer-pictures { grid-template-columns: repeat(auto-fill, 130px); }
+  .feed-page .feed-gallery { width: calc(100% - 24px); max-width: 640px; margin: 0 12px; border-radius: 12px; overflow: hidden; }
 }
 
 /* Desktop home: the box is as wide as the sections around it; photos keep a sensible size. */
