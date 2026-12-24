@@ -21,6 +21,13 @@ import popularGamesPicture from '../../assets/popular-games.svg'
 import claimCreditPicture from '../../assets/claim-credit.png'
 import chatPicture from '../../assets/chat-with-us.svg'
 import myProfilePicture from '../../assets/my-profile.svg'
+import communityFeedPicture from '../../assets/community-feed.svg'
+import transactionsPicture from '../../assets/transactions.png'
+import dailyMissionsPicture from '../../assets/daily-missions.png'
+import cashbackPicture from '../../assets/cashback.png'
+import birthdayPicture from '../../assets/birthday.png'
+import referFriendPicture from '../../assets/refer-friend.svg'
+import settingsPicture from '../../assets/settings-gear.svg'
 
 // Phones and tablets held upright get the supervisor tile home instead of the sidebar.
 // Matches the `@media (max-width: 1024px)` supervisor rules in App.css.
@@ -68,17 +75,18 @@ export function AppLayout({ route, children }) {
   const cachedSession = route === 'customer' ? recallCustomerData('session') : null
   const location = useLocation()
   const navigate = useNavigate()
+  // The same pictures as the Quick Actions tiles.
   const customerSidebar = [
-    { label: 'Home', icon: 'home', to: '/customer' },
-    { label: 'Community Feed', icon: 'feed', to: '/customer/feed' },
-    { label: 'Transactions', icon: 'history', to: '/customer/transactions' },
-    { label: 'Daily Missions', icon: 'spark', to: '/customer/missions' },
-    { label: 'Claim Game Credit', icon: 'controller', to: '/customer/game-credit' },
-    { label: 'Cashback', icon: 'money', to: '/customer/cashback' },
-    { label: 'Birthday Freeplay', icon: 'gift', to: '/customer/birthday' },
-    { label: 'Refer a Friend', icon: 'users', to: '/customer/refer' },
-    { label: 'Settings', icon: 'settings', to: '/customer/settings' },
-    { label: 'Chat With Us', icon: 'headset', to: '/customer/chat' },
+    { label: 'Home', picture: homePicture, to: '/customer' },
+    { label: 'Community Feed', picture: communityFeedPicture, to: '/customer/feed' },
+    { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
+    { label: 'Daily Missions', picture: dailyMissionsPicture, to: '/customer/missions' },
+    { label: 'Claim Game Credit', picture: claimCreditPicture, to: '/customer/game-credit' },
+    { label: 'Cashback', picture: cashbackPicture, to: '/customer/cashback' },
+    { label: 'Birthday Freeplay', picture: birthdayPicture, to: '/customer/birthday' },
+    { label: 'Refer a Friend', picture: referFriendPicture, to: '/customer/refer' },
+    { label: 'Settings', picture: settingsPicture, to: '/customer/settings' },
+    { label: 'Chat With Us', picture: chatPicture, to: '/customer/chat' },
   ]
   // Phones and tablets: always-visible quick links at the bottom of customer pages.
   // Same pictures as the Quick Actions tiles on the home page.
@@ -603,7 +611,9 @@ export function AppLayout({ route, children }) {
                 className={() => `nav-item ${item.label.length > 22 ? 'nav-item-long-label' : ''} ${isActive ? 'active' : ''}`}
                 onClick={() => setMobileNavOpen(false)}
               >
-                <span className="nav-icon"><Icon name={item.icon} /></span>
+                <span className={`nav-icon${item.picture ? ' has-picture' : ''}`}>
+                  {item.picture ? <img src={item.picture} alt="" /> : <Icon name={item.icon} />}
+                </span>
                 <span className="nav-label">{item.label}</span>
                 {(item.label === 'Support Chat' || item.label === 'Chat With Us') && unreadChatCount > 0 && (
                   <span className="chat-unread-badge" aria-label={`${unreadChatCount} unread chat messages`}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>

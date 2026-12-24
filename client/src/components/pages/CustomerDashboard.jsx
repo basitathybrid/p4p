@@ -28,6 +28,7 @@ import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { compareMissions } from '../../missionDisplay'
 import { MissionIcon } from '../ui/MissionIcon'
 import dailyMissionsPicture from '../../assets/daily-missions.png'
+import referFriendPicture from '../../assets/refer-friend.svg'
 import completeProfilePicture from '../../assets/complete-profile.svg'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
@@ -536,7 +537,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
       </div>
 
       {isOn(features, 'referrals') && <div className="panel-card cta-banner referral-cta">
-        <div className="cta-mark cta-mark-coin"><Icon name="gift" /></div>
+        <div className="cta-mark has-picture"><img src={referFriendPicture} alt="" /></div>
         <div className="cta-copy">
           <h3>Refer a Friend</h3>
           <p>Invite friends and you both earn rewards.</p>

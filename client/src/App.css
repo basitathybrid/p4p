@@ -11810,3 +11810,19 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .heading-picture { width: 26px; height: 26px; }
   .has-heading-picture.has-heading-picture { gap: 6px; font-size: 15px; }
 }
+
+/* The player menus: pictures need a little more room than the old engraved coins. The buttons keep their size. */
+.sidebar-nav .nav-item .nav-icon.has-picture.has-picture {
+  flex: none;
+  width: 32px;
+  min-width: 32px;
+  height: 32px;
+  margin: -4px 0;
+  padding: 0;
+}
+
+.sidebar-nav .nav-item .nav-icon.has-picture.has-picture img { width: 80%; height: 80%; }
+
+@media (max-width: 1024px) {
+  .customer-shell .sidebar-nav.mobile-nav-open .nav-item .nav-icon.has-picture { width: 34px; min-width: 34px; height: 34px; }
+}
