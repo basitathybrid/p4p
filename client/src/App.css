@@ -10434,6 +10434,11 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   gap: 8px;
 }
 
+/* Quick Actions slide in one row, like the games: three at once on phones, four on tablets. */
+.cm-tiles-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.cm-tiles-track { grid-auto-columns: calc((100% - 16px) / 3); gap: 8px; }
+.cm-tiles-track .cm-tile { scroll-snap-align: start; }
+
 .cm-tile {
   position: relative;
   display: flex;
@@ -10514,7 +10519,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .cm-stat b { font-size: 17px; }
   .cm-coin.cm-tile-coin { width: 52px; height: 52px; }
   .cm-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-  .cm-tiles.is-main { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cm-tiles-track { grid-auto-columns: calc((100% - 36px) / 4); gap: 12px; }
   .cm-tile { min-height: 112px; }
   .cm-tile-label { font-size: 13px; }
   .customer-shell .customer-bottom-bar { padding-right: 18%; padding-left: 18%; }

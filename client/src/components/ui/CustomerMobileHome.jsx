@@ -4,6 +4,7 @@ import config from '../../config'
 import { Icon } from './Icon'
 import { useAppLayout } from '../layout/AppLayout'
 import { PopularGamesCarousel } from './PopularGamesCarousel'
+import { SlidingRow } from './SlidingRow'
 import { HomeBannerCarousel } from './HomeBannerCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
@@ -12,7 +13,7 @@ import { EarnHomeCard } from './EarnHomeCard'
 import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 
 // Phone and tablet home screen for customers: a summary card, at most one prompt,
-// six main tiles, and "See all" for a tile for every customer feature.
+// six main tiles in a row that slides, and "See all" for a tile for every customer feature.
 
 const PROMPT_DISMISS_KEY = 'p4p_customer_prompt_dismissed'
 
@@ -140,6 +141,14 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     ...tiles.filter((tile) => !MAIN_TILES.includes(tile.label)),
   ].slice(0, MAIN_TILES.length)
 
+  const renderTile = (tile) => (
+    <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}`}>
+      {tile.badge && <span className={`cm-tile-badge tone-${tile.badge.tone}`}>{tile.badge.text}</span>}
+      <span className="cm-coin cm-tile-coin"><Icon name={tile.icon} /></span>
+      <span className="cm-tile-label">{tile.label}</span>
+    </Link>
+  )
+
   return (
     <div className="customer-mobile-home">
       <HomeBannerCarousel />
@@ -205,15 +214,13 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
           {showAllTiles ? 'Show less' : 'See all'} <Icon name={showAllTiles ? 'chevron-up' : 'arrowRight'} />
         </button>
       </div>
-      <nav className={`cm-tiles${showAllTiles ? '' : ' is-main'}`} id="cm-tiles" aria-label="Customer features">
-        {(showAllTiles ? tiles : mainTiles).map((tile) => (
-          <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}`}>
-            {tile.badge && <span className={`cm-tile-badge tone-${tile.badge.tone}`}>{tile.badge.text}</span>}
-            <span className="cm-coin cm-tile-coin"><Icon name={tile.icon} /></span>
-            <span className="cm-tile-label">{tile.label}</span>
-          </Link>
-        ))}
-      </nav>
+      {showAllTiles ? (
+        <nav className="cm-tiles" id="cm-tiles" aria-label="Customer features">{tiles.map(renderTile)}</nav>
+      ) : (
+        <div className="cm-tiles-row">
+          <SlidingRow as="nav" id="cm-tiles" className="cm-tiles-track" label="quick actions" aria-label="Customer features">{mainTiles.map(renderTile)}</SlidingRow>
+        </div>
+      )}
 
       <div className="cm-below">{children}</div>
 
