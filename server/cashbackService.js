@@ -8,6 +8,8 @@
 // Payments are separate rows that cover the oldest cashback first, so what is still owed is
 // always "earned less paid", and a refund after payment comes off the next cashback.
 //
+// During Diamond Welcome Month every deposit earns the Diamond rate, the tier everyone is shown.
+//
 // Cashback never touches points, missions or tiers.
 const { addDays, easternDateString } = require('./easternTime');
 const { getTierThresholds } = require('./tierService');
@@ -54,9 +56,6 @@ async function buildRules(conn, gameRoomId, settings, tierCap = null) {
   };
 }
 
-// Deposits before the start or during Welcome Month earn nothing.
-const countsAt = (at, { from, welcome }) => at >= from && !(welcome && at >= welcome.from && at < welcome.to);
-
 // Pure: the cashback of each deposit. `deposits` are all of one player's counted deposits,
 // { id, amount, at, rules }, oldest first; without rules they earn nothing, but like every
 // deposit they still count toward the period that sets the rate. `welcome` is the room's last
@@ -72,11 +71,13 @@ function workOut(deposits, welcome = null, lengths = []) {
     const before = total.deposits;
     total.deposits += cents(amount);
     const result = { id, cashback: 0, limited: false, parts: [] };
-    if (!rules || !countsAt(at, { from: rules.from, welcome: welcomeOf(deposit) })) return result;
+    if (!rules || at < rules.from) return result;
     const { steps } = rules;
     const cap = rules.cap ? steps.findIndex((step) => step.tier === rules.cap) : steps.length - 1;
     const amounts = steps.map(() => 0);
-    steps.forEach((step, tier) => {
+    const welcomeNow = welcomeOf(deposit);
+    if (welcomeNow && at >= welcomeNow.from && at < welcomeNow.to) amounts[cap] = cents(amount);
+    else steps.forEach((step, tier) => {
       const end = tier + 1 < steps.length ? cents(steps[tier + 1].minimum) : Infinity;
       amounts[Math.min(tier, cap)] += Math.max(0, Math.min(total.deposits, end) - Math.max(before, cents(step.minimum)));
     });
@@ -170,14 +171,6 @@ async function readEarned(conn, gameRoomId, phone = null) {
   return players;
 }
 
-// The first day that earns cashback: the start date, or the day after a Welcome Month that is
-// still running then.
-function firstEarningDay(settings, welcome) {
-  if (!settings.startDate) return null;
-  const after = welcome?.active ? addDays(welcome.endsOn, 1) : null;
-  return after && after > settings.startDate ? after : settings.startDate;
-}
-
 // Pure: the settings from a form, or what is wrong with them. Once cashback is running its
 // start date stays as it is.
 function readSettings(body, current, today = easternDateString()) {
@@ -207,6 +200,6 @@ function readSettings(body, current, today = easternDateString()) {
 }
 
 module.exports = {
-  TIERS, cents, dollars, getSettings, getWelcomeWindow, buildRules, countsAt, workOut, settle,
-  refreshPlayerCashback, readEarned, firstEarningDay, readSettings,
+  TIERS, cents, dollars, getSettings, getWelcomeWindow, buildRules, workOut, settle,
+  refreshPlayerCashback, readEarned, readSettings,
 };

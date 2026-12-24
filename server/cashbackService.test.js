@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { workOut, settle, readSettings, firstEarningDay } = require('./cashbackService');
+const { workOut, settle, readSettings } = require('./cashbackService');
 
 const RULES = {
   steps: [{ tier: 'Bronze', minimum: 0, rate: 1 }, { tier: 'Silver', minimum: 2000, rate: 2 }, { tier: 'Gold', minimum: 9000, rate: 3 }, { tier: 'Diamond', minimum: 15000, rate: 5 }],
@@ -49,7 +49,7 @@ test('deposits before the start earn nothing but still set the tier', () => {
   assert.deepEqual(cashback(on('2026-12-20', 15000), on('2027-01-10', 100)), [0, 5]);
 });
 
-test('Welcome Month earns nothing, and the tier it earned sets the rate while it is kept', () => {
+test('Welcome Month earns the Diamond rate, and the tier it earned sets the rate while it is kept', () => {
   const welcome = { from: '2027-01-01 00:00:00', to: '2027-02-01 00:00:00', keptUntil: '2027-03-01' };
   const rules = { ...RULES, welcome };
   const deposits = [
@@ -60,11 +60,18 @@ test('Welcome Month earns nothing, and the tier it earned sets the rate while it
     on('2027-03-02', 1000, rules), // over: from Bronze again
   ];
   const amounts = (list, now) => workOut(list, now).map((row) => row.cashback);
-  assert.deepEqual(amounts(deposits, welcome), [0, 0, 30, 200, 10]);
+  assert.deepEqual(amounts(deposits, welcome), [0, 450, 30, 200, 10]);
   // The same after a newer Welcome Month took its place: the locked rules know the old one.
-  assert.deepEqual(amounts(deposits, { from: '2027-06-01 00:00:00', to: '2027-07-01 00:00:00', keptUntil: '2027-07-30' }), [0, 0, 30, 200, 10]);
+  assert.deepEqual(amounts(deposits, { from: '2027-06-01 00:00:00', to: '2027-07-01 00:00:00', keptUntil: '2027-07-30' }), [0, 450, 30, 200, 10]);
   // Ended early, after deposits were already counted with the planned end.
-  assert.deepEqual(amounts([on('2027-01-05', 9000, rules), on('2027-02-10', 100, rules)], { ...welcome, to: '2027-01-08 10:00:00', keptUntil: '2027-02-06' }), [0, 1]);
+  assert.deepEqual(amounts([on('2027-01-05', 9000, rules), on('2027-02-10', 100, rules)], { ...welcome, to: '2027-01-08 10:00:00', keptUntil: '2027-02-06' }), [450, 1]);
+  // The moment it ends the own tier decides; before the start date nothing is earned.
+  const edge = [{ ...on('2027-01-31', 100, rules), at: '2027-01-31 23:59:59' }, { ...on('2027-02-01', 100, rules), at: '2027-02-01 00:00:00' }];
+  assert.deepEqual(amounts(edge, welcome), [5, 1]);
+  assert.deepEqual(amounts([on('2027-01-05', 100, { ...rules, from: '2027-01-10 00:00:00' })], welcome), [0]);
+  // Held down by hand, and the limit counts here too.
+  assert.deepEqual(amounts([on('2027-01-05', 100, { ...rules, cap: 'Silver' })], welcome), [2]);
+  assert.deepEqual(amounts([on('2027-01-05', 9000, { ...rules, limit: 100 }), on('2027-02-05', 100, { ...rules, limit: 100 })], welcome), [100, 0]);
 });
 
 test('a tier set by hand holds the rate down, like the tier on the screen', () => {
@@ -96,13 +103,6 @@ test('settings are checked, and the start date is kept once running', () => {
   assert.match(readSettings({ ...body, monthlyLimit: 0 }, off, today).error, /The limit/);
   assert.equal(readSettings({ ...body, startDate: '2027-03-01' }, { enabled: true, startDate: '2027-01-01' }, today).settings.startDate, '2027-01-01');
   assert.equal(readSettings({ ...body, enabled: false }, { enabled: true, startDate: '2027-01-01' }, today).settings.startDate, null);
-});
-
-test('cashback waits for Welcome Month to end', () => {
-  const settings = { startDate: '2027-01-10' };
-  assert.equal(firstEarningDay(settings, { active: true, endsOn: '2027-01-31' }), '2027-02-01');
-  assert.equal(firstEarningDay(settings, { active: false, endsOn: '2027-01-31' }), '2027-01-10');
-  assert.equal(firstEarningDay(settings, null), '2027-01-10');
 });
 
 test('cashback follows a period of another length', () => {

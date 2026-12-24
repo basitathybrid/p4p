@@ -24,10 +24,14 @@ export function formatDeposits(value) {
   return `$${amount.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 })}`
 }
 
+// The heading over the player's cashback: what they earned since their current days started.
+export const cashbackSince = (current) => (current.since ? `Cashback since ${shortDate(current.since)}` : 'Cashback')
+
 // The sentence under the player's cashback.
 export function cashbackNote(current) {
   if (!current.counting) return `Cashback starts on ${dayName(current.startsOn)}. You will get part of every deposit back.`
-  if (current.limited) return `You reached the limit of ${formatDeposits(current.limit)} for these ${current.days} days. You earn again after ${dayName(current.endsOn)}.`
+  if (current.limited) return `You reached the limit of ${formatDeposits(current.limit)} for now. You earn again after ${dayName(current.endsOn)}.`
+  if (current.welcomeUntil) return `Welcome Month: every deposit earns ${current.rateNow}% until ${dayName(current.welcomeUntil)}.`
   return `You're ${current.tier}, so you earn ${current.rateNow}% on your next deposit.`
 }
 
@@ -55,14 +59,6 @@ export function toDraft(settings, suggestedStart) {
     monthlyLimit: settings.monthlyLimit === null ? '' : String(settings.monthlyLimit),
     startDate: settings.startDate || suggestedStart,
   }
-}
-
-// The day after a running Welcome Month, else today.
-export function suggestStart({ welcome, today }) {
-  if (!welcome) return today
-  const day = atNoon(welcome.endsOn)
-  day.setUTCDate(day.getUTCDate() + 1)
-  return day.toISOString().slice(0, 10)
 }
 
 export const isRunning = (settings, today) => settings.enabled && Boolean(settings.startDate) && settings.startDate <= today

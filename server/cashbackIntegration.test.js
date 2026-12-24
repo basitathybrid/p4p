@@ -170,18 +170,18 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   assert.deepEqual(list.players.map((row) => [row.name, row.due]), [['Ben Test', 5]], 'switched off: what was earned can still be loaded');
   await db.query('UPDATE cashback_settings SET enabled = 1, start_date = ? WHERE game_room_id = 1', [day(-60)]);
 
-  // ----- Welcome Month earns nothing -----
+  // ----- Welcome Month earns the Diamond rate -----
   await db.query('DELETE FROM cashback_deposits');
   await db.query('UPDATE cashback_payments SET undone_at_utc = UTC_TIMESTAMP()');
   await db.query('DELETE FROM transactions WHERE phone IN (?, ?)', [ANN, BEN]);
   await db.query("UPDATE tier_welcome_month SET enabled = 1, started_at = UTC_TIMESTAMP() - INTERVAL 40 DAY, ends_on = CURDATE() + INTERVAL 20 DAY, ends_at = UTC_TIMESTAMP() + INTERVAL 20 DAY, ended_at = NULL WHERE game_room_id = 1");
   await deposit(ANN, 9500, day0);
   const during = (await call('GET', '/me', player)).body;
-  assert.deepEqual([during.current.amount, during.current.counting, during.due], [0, false, 0]);
-  assert.ok(during.current.startsOn > day0);
+  assert.deepEqual([during.current.amount, during.current.counting, during.due, during.current.tier, during.current.rateNow], [475, true, 475, 'Diamond', 5]);
+  assert.ok(during.current.welcomeUntil > day0);
   await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL WHERE game_room_id = 1');
   await refresh(ANN);
-  assert.equal((await call('GET', '/me', player)).body.due, 0, 'and still nothing afterwards');
+  assert.equal((await call('GET', '/me', player)).body.due, 475, 'and it stays theirs afterwards');
 
   // ----- Tiers: one period of 30 days, then back to zero -----
   const { easternMidnightUtc, runWelcomeMonthJobs, customerWelcomeStatus } = require('./tierWelcome');
@@ -257,7 +257,7 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   // The tier it earned is the cashback rate too.
   const small = await deposit(ANN, 100, day0);
   const cashbackNow = (await call('GET', '/me', player)).body;
-  assert.deepEqual([cashbackNow.current.tier, cashbackNow.current.rateNow, cashbackNow.due, cashbackNow.current.endsOn], ['Gold', 3, 3, day(19)]);
+  assert.deepEqual([cashbackNow.current.tier, cashbackNow.current.rateNow, cashbackNow.due, cashbackNow.current.endsOn], ['Gold', 3, 503, day(19)], '$500 from Welcome Month and $3 now');
   await refund(small, ANN);
 
   // New deposits add to it. A refund of a Welcome Month deposit lowers it.

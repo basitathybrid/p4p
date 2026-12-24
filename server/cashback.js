@@ -71,15 +71,18 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
       );
       // The tier on the player's own screens: a tier set by hand can only hold it down.
       const earned = usage?.reward_tier || 'Bronze';
-      const tier = usage?.tier_override && TIER_RANK[usage.tier_override] < TIER_RANK[earned] ? usage.tier_override : earned;
-      const counting = service.countsAt(nowWall(), rules);
+      const shown = welcome?.active ? 'Diamond' : earned;
+      const tier = usage?.tier_override && TIER_RANK[usage.tier_override] < TIER_RANK[shown] ? usage.tier_override : shown;
+      const counting = nowWall() >= rules.from;
       // What they earned in the period they are in.
       const amount = usage?.period_from ? sum(player.deposits.filter((row) => row.at >= usage.period_from), 'cashback') : 0;
       current = {
         amount, tier, counting, endsOn: usage?.period_ends || null, days: lengthAt(await getPeriodLengths(db, gameRoomId), usage?.period_from || nowWall()), steps: rules.steps, limit: rules.limit,
         rateNow: rules.steps.find((step) => step.tier === tier).rate,
         limited: rules.limit !== null && amount >= rules.limit,
-        startsOn: counting ? null : service.firstEarningDay(settings, welcome),
+        startsOn: counting ? null : settings.startDate,
+        // The first day of the player's current period, and Welcome Month while it is on.
+        since: usage?.period_from?.slice(0, 10) || null, welcomeUntil: welcome?.active ? welcome.endsOn : null,
       };
     }
     const [[game]] = await db.query('SELECT game_name, game_username FROM cashback_games WHERE phone = ? AND game_room_id = ?', [phone, gameRoomId]);
@@ -173,7 +176,7 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
       success: true, settings, today: easternDateString(), periodDays: await getPeriodDays(db, gameRoomId),
       minimums: Object.fromEntries(rules.steps.map((step) => [step.tier, step.minimum])),
       welcome: welcome?.active ? { endsOn: welcome.endsOn } : null,
-      earnsFrom: settings.enabled ? service.firstEarningDay(settings, welcome) : null,
+      earnsFrom: settings.enabled ? settings.startDate : null,
       players, due: sum(players, 'due'),
       loaded: loaded.map((row) => ({
         id: Number(row.id), phone: row.phone, name: row.name, amount: Number(row.amount), paidAt: row.paid_at, paidBy: row.paid_by || '',

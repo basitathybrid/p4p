@@ -40,6 +40,8 @@ export function tierGuide(usage, { cashback = null, loungeOn = false } = {}) {
     guide.push({ icon: 'crown', title: 'What your tier does', text: `Your tier shows how active you are in your game room.${loungeOn ? ' Everyone sees it next to your name in the Game Lounge.' : ''}` })
   } else if (!cashback.counting) {
     guide.push({ icon: 'money', title: 'What your tier does', text: `It sets how much cashback you get on every deposit. The higher your tier, the more you get back. Cashback starts on ${shortDate(cashback.startsOn)}.${names}` })
+  } else if (cashback.welcomeUntil) {
+    guide.push({ icon: 'money', title: 'What your tier does', text: `It sets how much cashback you get on every deposit. During Welcome Month that is ${cashback.rateNow}%: ${formatCashback(cashback.rateNow)} for every $100. After it, the tier your deposits earned decides.${names}` })
   } else {
     guide.push({ icon: 'money', title: 'What your tier does', text: `It sets how much cashback you get on every deposit. You're ${cashback.tier}, so you get ${cashback.rateNow}% back: ${formatCashback(cashback.rateNow)} for every $100.${names}` })
   }

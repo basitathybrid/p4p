@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cashbackNote, depositStatus, draftProblem, fromDraft, rateText, shortDate, suggestStart, toDraft, waitingText } from './cashback.js'
+import { cashbackNote, cashbackSince, depositStatus, draftProblem, fromDraft, rateText, shortDate, toDraft, waitingText } from './cashback.js'
 import { tierGuide, tierProgress } from './tierProgress.js'
 import { afterWelcomeText } from './tierWelcome.js'
 
@@ -20,8 +20,10 @@ test('tier progress uses the current 30 days and never asks a new player to reac
 test('what the player reads', () => {
   const current = { tier: 'Silver', counting: true, limited: false, rateNow: 2, limit: null, startsOn: null, amount: 0 }
   assert.equal(cashbackNote(current), "You're Silver, so you earn 2% on your next deposit.")
+  assert.equal(cashbackNote({ ...current, tier: 'Diamond', rateNow: 5, welcomeUntil: '2027-01-31' }), 'Welcome Month: every deposit earns 5% until January 31.')
+  assert.deepEqual([cashbackSince({ since: '2027-01-05' }), cashbackSince({ since: null })], ['Cashback since Jan 5', 'Cashback'])
   assert.match(cashbackNote({ ...current, counting: false, startsOn: '2027-02-15' }), /starts on February 15/)
-  assert.match(cashbackNote({ ...current, limited: true, limit: 500, days: 30, endsOn: '2027-02-18' }), /limit of \$500 for these 30 days\. You earn again after February 18/)
+  assert.match(cashbackNote({ ...current, limited: true, limit: 500, endsOn: '2027-02-18' }), /limit of \$500 for now\. You earn again after February 18/)
   assert.equal(waitingText(0), '')
   assert.equal(waitingText(30.1), '$30.10 is on its way to your game account.')
   const parts = [{ rate: 1, amount: 2000 }, { rate: 2, amount: 500 }]
@@ -44,8 +46,6 @@ test('the settings form', () => {
   assert.match(draftProblem({ ...draft, monthlyLimit: '0' }, { today }), /limit/)
   assert.match(draftProblem({ ...draft, startDate: '2027-02-09' }, { today }), /start day/)
   assert.equal(draftProblem({ ...draft, startDate: '2027-01-01' }, { today, running: true }), '')
-  assert.equal(suggestStart({ welcome: { endsOn: '2027-01-31' }, today }), '2027-02-01')
-  assert.equal(suggestStart({ welcome: null, today }), today)
 })
 
 test('after Welcome Month the tier it earned is kept for a while', () => {
@@ -64,8 +64,9 @@ test('the Tiers page explains only what is true for this player', () => {
   // No cashback in this room: it is not mentioned.
   assert.doesNotMatch(text(usage), /cashback|Lounge/)
   assert.match(text({ original_reward_tier: 'Bronze' }), /start with your next deposit/)
-  const during = text({ ...usage, tier_welcome: { active: true, endsOn: '2027-01-31', tierUntil: '2027-03-01' } }, { cashback: { ...cashback, counting: false, startsOn: '2027-02-01' } })
-  assert.match(during, /Cashback starts on Feb 1/)
+  const during = text({ ...usage, tier_welcome: { active: true, endsOn: '2027-01-31', tierUntil: '2027-03-01' } }, { cashback: { ...cashback, tier: 'Diamond', rateNow: 5, welcomeUntil: '2027-01-31' } })
+  assert.match(during, /During Welcome Month that is 5%: \$5\.00 for every \$100/)
+  assert.match(text(usage, { cashback: { ...cashback, counting: false, startsOn: '2027-02-01' } }), /Cashback starts on Feb 1/)
   assert.match(during, /Everyone is Diamond until Jan 31.*keep it until Mar 1/)
   const byHand = tierGuide({ ...usage, tier_override: 'Bronze' }, { cashback: { ...cashback, tier: 'Bronze', rateNow: 1 } })
   assert.deepEqual(byHand.map((item) => item.title), ['What your tier does', 'Your tier right now'])

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
-import { TIERS, cashbackNote, dayName, depositStatus, draftProblem, formatCashback, formatDeposits, fromDraft, isRunning, rateText, shortDate, suggestStart, toDraft, waitingText } from '../../cashback'
+import { TIERS, cashbackNote, cashbackSince, dayName, depositStatus, draftProblem, formatCashback, formatDeposits, fromDraft, isRunning, rateText, shortDate, toDraft, waitingText } from '../../cashback'
 import { CASHBACK_CHANGED_EVENT } from '../../cashbackWaiting'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { useRoomFeatures } from '../../roomFeatures'
@@ -55,7 +55,7 @@ export function CashbackHomeCard() {
   if (!data.enabled && !waiting) return null
   return (
     <Link to="/customer/cashback" className="cb-home">
-      <span className="cb-home-head"><b>{data.enabled ? `Cashback, current ${data.current.days} days` : 'Cashback'}</b><span>See details →</span></span>
+      <span className="cb-home-head"><b>{data.enabled ? cashbackSince(data.current) : 'Cashback'}</b><span>See details →</span></span>
       {data.enabled && <strong>{formatCashback(data.current.amount)}</strong>}
       {data.enabled && <span className="cb-home-note">{cashbackNote(data.current)}</span>}
       {waiting && <span className="cb-home-note cb-waiting">{waiting}</span>}
@@ -117,7 +117,7 @@ function PlayerCashback() {
       <section className="ref-hero cb-hero">
         {current ? (
           <div>
-            <h2>{formatCashback(current.amount)} in these {current.days} days</h2>
+            <h2>{formatCashback(current.amount)}{current.since ? ` since ${dayName(current.since)}` : ' cashback so far'}</h2>
             <p>{cashbackNote(current)}</p>
             {waiting && <p className="cb-waiting">{waiting}</p>}
           </div>
@@ -154,7 +154,7 @@ function PlayerCashback() {
                   <li key={step.tier} className={step.tier === current.tier && current.counting ? 'is-mine' : ''}><TierBadge label={step.tier} /><b>{step.rate}%</b><small>{index === 0 ? 'From your first $1' : `From ${formatDeposits(step.minimum)}`}</small></li>
                 ))}
               </ul>
-              <p className="gc-muted gc-small">{current.counting && current.endsOn ? `Your ${current.days} days end on ${dayName(current.endsOn)}. Then deposits start again from $0.` : `Your ${current.days} days start with a deposit. After them you start again from $0.`} When a deposit takes you into a higher tier, the part above that line earns the higher rate.</p>
+              <p className="gc-muted gc-small">{current.welcomeUntil ? `Welcome Month: every deposit earns ${current.rateNow}% until ${dayName(current.welcomeUntil)}. After that your rate follows the tier your deposits earned.` : current.endsOn ? `Your ${current.days} days end on ${dayName(current.endsOn)}. Then deposits start again from $0.` : `Your ${current.days} days start with a deposit. After them you start again from $0.`}{' '}When a deposit takes you into a higher tier, the part above that line earns the higher rate.</p>
             </section>
           )}
           <GameChoice data={data} onSaved={(game) => setData((now) => { const next = { ...now, game }; rememberCustomerData('cashback', next); return next })} />
@@ -257,7 +257,7 @@ function Loaded({ data, busy, onUndo }) {
 
 function CashbackSettings({ data, onSaved }) {
   const { settings, today } = data
-  const saved = toDraft(settings, suggestStart(data))
+  const saved = toDraft(settings, data.today)
   const [draft, setDraft] = useState(saved)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -277,7 +277,7 @@ function CashbackSettings({ data, onSaved }) {
       notifyAuditLogUpdated()
       setStatus(draft.enabled ? 'Saved. New deposits use these settings.' : 'Saved. Cashback is off. What players already earned can still be loaded.')
       const next = await onSaved()
-      if (next) setDraft(toDraft(next.settings, suggestStart(next)))
+      if (next) setDraft(toDraft(next.settings, next.today))
     } catch (problem_) {
       setError(problem_.message)
     } finally {
@@ -302,14 +302,14 @@ function CashbackSettings({ data, onSaved }) {
           </li>
         ))}
       </ul>
-      <p className="gc-muted gc-small">Every deposit earns the rate of the player&apos;s tier, which counts their deposits in their own {data.periodDays} days. After that they start again from $0. When a deposit takes them into a higher tier, the part above that line earns the higher rate. The tier amounts are set in Tier Configuration. A change here only counts for new deposits.</p>
+      <p className="gc-muted gc-small">Every deposit earns the rate of the player&apos;s tier, which counts their deposits in their own {data.periodDays} days. After that they start again from $0. When a deposit takes them into a higher tier, the part above that line earns the higher rate. During Diamond Welcome Month every deposit earns the Diamond rate. The tier amounts are set in Tier Configuration. A change here only counts for new deposits.</p>
       <div className="cb-setting">
         <label htmlFor="cb-limit"><b>Limit per player</b><small>The most one player can earn in their {data.periodDays} days. Leave empty for no limit.</small></label>
         <span className="gc-money"><span>$</span><input id="cb-limit" inputMode="numeric" placeholder="No limit" value={draft.monthlyLimit} onChange={(event) => change({ monthlyLimit: event.target.value.replace(/\D/g, '').slice(0, 7) })} /></span>
       </div>
       {draft.enabled && (
         <div className="cb-setting">
-          <label htmlFor="cb-start"><b>{running ? 'Running since' : 'Cashback starts'}</b><small>{running ? 'Deposits from this day on count.' : data.welcome ? `Diamond Welcome Month runs until ${dayName(data.welcome.endsOn)}. Deposits during it earn no cashback.` : 'Deposits from this day on count.'}</small></label>
+          <label htmlFor="cb-start"><b>{running ? 'Running since' : 'Cashback starts'}</b><small>{running ? 'Deposits from this day on count.' : data.welcome ? `Diamond Welcome Month runs until ${dayName(data.welcome.endsOn)}. Every deposit during it earns the Diamond rate.` : 'Deposits from this day on count.'}</small></label>
           {running ? <b>{dayName(settings.startDate)}</b> : <input id="cb-start" type="date" min={today} value={draft.startDate} onChange={(event) => change({ startDate: event.target.value })} />}
         </div>
       )}

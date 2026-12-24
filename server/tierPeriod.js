@@ -57,7 +57,7 @@ const setPeriodDays = (conn, gameRoomId, days, setBy) => conn.query(
 
 // The last Diamond Welcome Month of a room, as Eastern clock times, or null:
 // { active, endsOn, from, to, keptUntil }. Deposits from `from` until just before `to` were made
-// during it, earn no cashback, and count for the tier through keptUntil.
+// during it, and count for the tier through keptUntil.
 async function getWelcomeWindow(conn, gameRoomId) {
   const [[row]] = await conn.query(
     `SELECT DATE_FORMAT(started_at, '%Y-%m-%dT%H:%i:%sZ') AS started, DATE_FORMAT(COALESCE(ended_at, ends_at), '%Y-%m-%dT%H:%i:%sZ') AS ended,

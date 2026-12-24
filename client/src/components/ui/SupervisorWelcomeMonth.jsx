@@ -184,7 +184,7 @@ function WelcomeMonthPanel() {
       ) : confirming === 'start' ? (
         <div className="welcome-month-confirm is-start" role="alertdialog" aria-labelledby="welcome-month-start-title">
           <p id="welcome-month-start-title">
-            <b>Start the Diamond Welcome Month?</b> All {players.total.toLocaleString('en-US')} players, and anyone who signs up, will be shown as Diamond until the end date. Players are notified now and 3 days before it ends.
+            <b>Start the Diamond Welcome Month?</b> All {players.total.toLocaleString('en-US')} players, and anyone who signs up, will be shown as Diamond until the end date. If cashback is on, every deposit earns the Diamond rate until then. Players are notified now and 3 days before it ends.
           </p>
           <div className="welcome-month-field">
             <label htmlFor="welcome-month-start-end">Ends on (one month from today)</label>
