@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing for Popular Games: a game controller under three stars. -->
+  <g stroke="#2a1303" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <polygon fill="#f9b41c" points="20.0,13.0 23.9,21.6 33.3,22.7 26.4,29.1 28.2,38.3 20.0,33.7 11.8,38.3 13.6,29.1 6.7,22.7 16.1,21.6"/>
+    <polygon fill="#f9b41c" points="80.0,13.0 83.9,21.6 93.3,22.7 86.4,29.1 88.2,38.3 80.0,33.7 71.8,38.3 73.6,29.1 66.7,22.7 76.1,21.6"/>
+    <polygon fill="#ffd84a" points="50.0,2.0 55.1,13.0 67.1,14.4 58.2,22.7 60.6,34.6 50.0,28.6 39.4,34.6 41.8,22.7 32.9,14.4 44.9,13.0"/>
+    <path fill="#f3a51a" d="M28 46 H72 Q86 46 91 62 L96 82 Q98 95 87 95 Q80 95 75 87 L71 81 H29 L25 87 Q20 95 13 95 Q2 95 4 82 L9 62 Q14 46 28 46 Z"/>
+    <path fill="none" stroke-width="5.500" d="M30 56 V72 M22 64 H38"/>
+    <circle cx="65" cy="68" r="5" fill="#fff0a8" stroke-width="3.500"/>
+    <circle cx="76" cy="59" r="5" fill="#fff0a8" stroke-width="3.500"/>
+  </g>
+</svg>

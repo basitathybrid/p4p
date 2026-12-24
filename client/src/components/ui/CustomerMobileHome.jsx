@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
+import popularGamesPicture from '../../assets/popular-games.svg'
 import referFriendPicture from '../../assets/refer-friend.svg'
 import myProfilePicture from '../../assets/my-profile.svg'
 import claimCreditPicture from '../../assets/claim-credit.png'
@@ -169,7 +170,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     { label: 'Refer a Friend', picture: referFriendPicture, pictureFit: ' is-wide', to: '/customer/refer' },
     { label: 'Settings', icon: 'settings', to: '/customer/settings' },
     { label: 'Chat With Us', icon: 'headset', to: '/customer/chat', badge: unreadChatCount > 0 ? { text: unreadChatCount > 99 ? '99+' : String(unreadChatCount), tone: 'red' } : null },
-    { label: 'Popular Games', icon: 'gamepad', to: '/customer/games' },
+    { label: 'Popular Games', picture: popularGamesPicture, pictureFit: ' is-wide', to: '/customer/games' },
   ].filter((tile) => isPathOn(features, tile.to))
   // Popular Games has its own row just above, so it is only under "See all".
   const scrollTiles = tiles.filter((tile) => tile.label !== 'Popular Games')
