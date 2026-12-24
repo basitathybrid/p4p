@@ -10293,10 +10293,11 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   padding: 0 2px;
   border: 0;
   background: transparent;
-  color: #f5c542;
+  color: #d8a8ff;
   font: inherit;
   font-size: 13px;
-  font-weight: 800;
+  font-weight: 700;
+  letter-spacing: inherit;
   cursor: pointer;
 }
 
@@ -11217,7 +11218,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 .cm-member.is-welcome svg { color: #ffcf55; }
 
-.cm-welcome .cm-tier-row b { color: #ffcf55; }
+/* Same look as "View All" in Popular Games. */
+.cm-welcome .cm-tier-row b { color: #d8a8ff; font-size: 13px; font-weight: 700; }
 .cm-welcome .cm-tier-track span { background: linear-gradient(90deg, #a64dff, #ffcf55); }
 .cm-welcome-earned { color: #d9c6f0; }
 .cm-welcome-earned b { color: #fff; }
@@ -11248,7 +11250,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   font-size: 12px;
 }
 
-.tier-welcome-row b { color: #ffcf55; }
+.tier-welcome-row b { color: #d8a8ff; font-size: 13px; font-weight: 700; }
 
 .tier-welcome-track {
   height: 7px;

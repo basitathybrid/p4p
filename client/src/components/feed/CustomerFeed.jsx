@@ -62,7 +62,7 @@ function FeedHomeSectionContent({ role }) {
       <div className="feed-home-head">
         <h2 id="feed-home-title">Community feed</h2>
         {state.newCount > 0 && <span className="feed-new">{state.newCount} new</span>}
-        <Link to={feedLink}>See all posts →</Link>
+        <Link to={feedLink}>See all posts <Icon name="arrowRight" /></Link>
       </div>
       {isStaff && waiting > 0 && (
         <Link to="/supervisor/community?tab=approvals" className="feed-waiting">
