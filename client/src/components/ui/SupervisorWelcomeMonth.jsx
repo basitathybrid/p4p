@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react'
-import { endsWithMonth } from '../../tierWelcome'
 import config from '../../config'
 import { Icon } from './Icon'
 import { notifyAuditLogUpdated } from '../../auditEvents'
@@ -7,7 +6,7 @@ import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
 
 // Diamond Welcome Month: a supervisor switches it on and every player is shown as Diamond
-// until the end date. Real tiers keep being counted, and players move to them when it ends.
+// until the end date. Deposits made while it is on decide each player's tier when it ends.
 
 const TIERS = ['Diamond', 'Gold', 'Silver', 'Bronze']
 const REFRESH_MS = 30 * 1000
@@ -103,7 +102,7 @@ function WelcomeMonthPanel() {
     return <section className="welcome-month card-light"><p role="status">Loading Diamond Welcome Month...</p></section>
   }
 
-  const { settings, players, earnedCounts, today } = view
+  const { settings, players, earnedCounts, today, tierUntilLabel } = view
   const minDate = addDays(today, 1)
   const maxDate = addDays(today, 92)
   const dateChanged = active && endsOn && endsOn !== settings.endsOn
@@ -151,9 +150,7 @@ function WelcomeMonthPanel() {
 
           <div className="welcome-month-after">
             <h4>What happens on {settings.endsOnLabel}</h4>
-            {endsWithMonth(settings.endsOn) ? (
-              <p>A new month starts the next day, so every player begins at Bronze and climbs from there.</p>
-            ) : <><p>Based on this month&apos;s deposits so far. These numbers change as players deposit.</p>
+            <p>Deposits made during Welcome Month decide each player&apos;s tier. They keep at least that tier until {tierUntilLabel}, then tiers go by month again. So far:</p>
             <ul>
               {TIERS.map((tier) => (
                 <li key={tier} className={`welcome-month-tier tier-${tier.toLowerCase()}`}>
@@ -163,7 +160,7 @@ function WelcomeMonthPanel() {
                   <small>{tier === 'Diamond' ? 'stay Diamond' : `move to ${tier}`}</small>
                 </li>
               ))}
-            </ul></>}
+            </ul>
           </div>
 
           {confirming === 'stop' ? (

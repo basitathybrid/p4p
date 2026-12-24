@@ -5,7 +5,7 @@ import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import promoGiftBox from '../../assets/more-than-just-play.png'
 import { POPULAR_GAMES } from '../../data/popularGames'
-import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText, endsWithMonth } from '../../tierWelcome'
+import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText, keptTierText } from '../../tierWelcome'
 import { tierProgress } from '../../tierProgress'
 import { CashbackHomeCard } from './Cashback'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
@@ -110,6 +110,8 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
   const welcome = welcomeFor(usage)
   const earnedTier = welcome ? welcome.earnedTier : tier
   const progress = tierProgress(usage)
+  // During Welcome Month the text above the bar already says what happens next.
+  const restartNote = welcome ? '' : ` ${progress.kept ? keptTierText(progress.kept) : `Tiers start again on ${progress.restartsOn}.`}`
   const profileName = application?.name || ''
   const avatarText = profileName.split(' ').map((part) => part[0]).slice(0, 2).join('')
 
@@ -222,7 +224,7 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
             <span className="tier-welcome-pill">Diamond Welcome Month · until {welcome.endsOnLabel}</span>
             <div className="tier-welcome-row"><span>Ends {shortDate(welcome.endsOn)}</span><b>{daysLeftLabel(welcome)}</b></div>
             <div className="tier-welcome-track"><span style={{ width: `${Math.max(3, elapsedPercent(welcome))}%` }} /></div>
-            <p className="tier-welcome-earned">{!endsWithMonth(welcome.endsOn) && <>Your earned tier: <b>{earnedTier}</b>. </>}{afterWelcomeText(welcome)}</p>
+            <p className="tier-welcome-earned">Your earned tier: <b>{earnedTier}</b>. {afterWelcomeText(welcome)}</p>
           </div>
         ) : (
           <p>Your {progress.monthName} tier</p>
@@ -233,12 +235,12 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
             {progress.next ? (
               <>
                 <div className="tier-points">{formatCurrency(progress.volume)} / {formatCurrency(progress.next.minimum)}</div>
-                <small>{formatCurrency(progress.toGo)} more this month to reach {progress.next.name}. Tiers start again on {progress.restartsOn}.</small>
+                <small>{formatCurrency(progress.toGo)} more {welcome ? '' : 'this month '}to reach {progress.next.name}.{restartNote}</small>
               </>
             ) : (
               <>
-                <div className="tier-points">{formatCurrency(progress.volume)} this month</div>
-                <small>Top tier reached. Tiers start again on {progress.restartsOn}.</small>
+                <div className="tier-points">{formatCurrency(progress.volume)} {welcome ? 'so far' : 'this month'}</div>
+                <small>Top tier reached.{restartNote}</small>
               </>
             )}
           </>

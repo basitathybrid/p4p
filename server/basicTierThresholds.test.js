@@ -32,7 +32,7 @@ test('supervisor can update tier thresholds and the change is audited', async ()
         updates.push(params);
         return [{}];
       }
-      if (sql.includes('SELECT u.phone, u.month_volume, u.reward_tier')) {
+      if (sql.includes('AS tier_volume, u.reward_tier')) {
         // Only the supervisor's own game room's players are re-tiered.
         assert.match(sql, /WHERE u\.game_room_id = \?/);
         assert.deepEqual(params, [1]);

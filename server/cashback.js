@@ -9,7 +9,7 @@ const { requestRoomId } = require('./gameRooms');
 const { isFeatureOn } = require('./roomFeatures');
 const { GAMES } = require('./gameCredit');
 const { easternDateString, toEasternWallTime } = require('./easternTime');
-const { monthKey, addMonths, monthName } = require('./tierMonth');
+const { monthKey, addMonths, monthName, welcomeCounts } = require('./tierMonth');
 const service = require('./cashbackService');
 
 const JOB_MINUTES = 1;
@@ -109,11 +109,17 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
       const result = service.workOut(deposits, rules);
       const tier = service.tierOf(result.deposits, rules);
       const counting = service.countsAt(nowWall(), rules);
+      const welcome = await service.getWelcomeWindow(db, gameRoomId);
+      const keeping = welcomeCounts(welcome, month) && !welcome.active;
+      const [[usage]] = keeping ? await db.query('SELECT welcome_volume FROM customer_usage WHERE phone = ? AND game_room_id = ?', [phone, gameRoomId]) : [[]];
+      const welcomeTier = service.tierOf(usage?.welcome_volume || 0, rules);
       current = {
         month, ...result, tier, counting,
+        // The tier the player still has from Welcome Month, when this month's deposits alone are below it.
+        keptTier: service.TIERS.indexOf(welcomeTier) > service.TIERS.indexOf(tier) ? welcomeTier : null,
         rateNow: rules.steps.find((step) => step.tier === tier).rate,
         limit: rules.limit,
-        startsOn: counting ? null : service.firstEarningDay(settings, await service.getWelcomeWindow(db, gameRoomId)),
+        startsOn: counting ? null : service.firstEarningDay(settings, welcome),
       };
     }
     const [[game]] = await db.query('SELECT game_name, game_username FROM cashback_games WHERE phone = ? AND game_room_id = ?', [phone, gameRoomId]);

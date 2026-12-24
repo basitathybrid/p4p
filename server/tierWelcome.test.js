@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { shownTierSql, earnedTierSql, easternMidnightUtc, oneMonthAfter, validateEndDate } = require('./tierWelcome');
 const { easternDateString, addDays } = require('./easternTime');
+const { keptThroughMonth } = require('./tierMonth');
 
 test('a hand-set tier wins, then the welcome month, then the earned tier', () => {
   const sql = shownTierSql('u');
@@ -27,4 +28,12 @@ test('end date must be a real date after today and at most 92 days away', () => 
   assert.match(validateEndDate('2027-02-30'), /valid end date/);
   assert.equal(validateEndDate(addDays(today, 30)), null);
   assert.match(validateEndDate(addDays(today, 93)), /at most 92 days/);
+});
+
+test('a Welcome Month tier is kept at least two weeks, to the end of a month', () => {
+  assert.equal(keptThroughMonth('2027-02-01 00:00:00'), '2027-02', 'last day January 31');
+  assert.equal(keptThroughMonth('2027-02-02 00:00:00'), '2027-02', 'last day February 1');
+  assert.equal(keptThroughMonth('2027-01-31 00:00:00'), '2027-02', 'last day January 30');
+  assert.equal(keptThroughMonth('2027-01-10 00:00:00'), '2027-01');
+  assert.equal(keptThroughMonth('2027-12-20 00:00:00'), '2028-01');
 });

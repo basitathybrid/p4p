@@ -174,5 +174,55 @@ test('monthly tiers and cashback, from deposits to payment and refund', { skip: 
   const during = (await call('GET', '/me', player)).body.current;
   assert.deepEqual([during.amount, during.counting, during.deposits], [0, false, 9500]);
   assert.ok(during.startsOn > today);
+
+  // ----- Deposits during Welcome Month decide the tier after it -----
+  // It ran all of last month and ended with it, so its tier is kept this month.
+  const { easternMidnightUtc, runWelcomeMonthJobs, customerWelcomeStatus } = require('./tierWelcome');
+  const { recountRoomTiers } = require('./tierMonth');
+  const { addDays } = require('./easternTime');
+  const utc = (date) => easternMidnightUtc(date).toISOString().slice(0, 19).replace('T', ' ');
+  const lastDay = addDays(`${now}-01`, -1);
+  await db.query('DELETE FROM transactions WHERE phone IN (?, ?)', [ANN, BEN]);
+  await db.query('UPDATE tier_welcome_month SET enabled = 1, started_at = ?, ends_on = ?, ends_at = ?, ended_at = NULL WHERE game_room_id = 1', [utc(`${last}-01`), lastDay, utc(`${now}-01`)]);
+  await deposit(ANN, 6000, last, '03');
+  await deposit(ANN, 4000, last, '20');
+  await deposit(BEN, 9000, addMonths(last, -1), '28'); // before it began
+  await db.query("DELETE FROM notifications WHERE event_key LIKE 'tier-%'");
+  await db.query('UPDATE customer_usage SET month_key = ? WHERE phone = ?', [last, ANN]);
+  await runWelcomeMonthJobs();
+  const kept = await usage(ANN);
+  assert.deepEqual([kept.shown, Number(kept.month_volume), kept.month_key], ['Gold', 0, now], 'last month decided the tier');
+  assert.equal((await usage(BEN)).shown, 'Bronze', 'earlier deposits do not count');
+  const told = await db.query("SELECT message FROM notifications WHERE recipient_id = ? AND event_key LIKE 'tier-%'", [ANN]);
+  assert.equal(told[0].length, 1);
+  assert.match(told[0][0].message, /^You are now Gold, the tier your deposits earned\. You keep it until /);
+  const keptUntil = addDays(`${next}-01`, -1);
+  assert.deepEqual(await customerWelcomeStatus(ANN, 1), { active: false, tierUntil: keptUntil });
+  const cashbackNow = (await call('GET', '/me', player)).body.current;
+  assert.deepEqual([cashbackNow.amount, cashbackNow.tier, cashbackNow.keptTier], [0, 'Bronze', 'Gold'], 'cashback starts from the first step');
+
+  // New deposits do not add to it, but can overtake it. A refund of a Welcome Month deposit lowers it.
+  await deposit(ANN, 8000, now);
+  assert.equal((await usage(ANN)).shown, 'Gold');
+  const big = await deposit(ANN, 7000, now);
+  assert.equal((await usage(ANN)).shown, 'Diamond');
+  await refund(big, ANN);
+  const extra = await deposit(ANN, 6000, last, '25');
+  assert.equal((await usage(ANN)).shown, 'Diamond');
+  await refund(extra, ANN);
+  assert.equal((await usage(ANN)).shown, 'Gold');
+
+  // The month after that, the monthly reset is back.
+  await db.query("DELETE FROM notifications WHERE event_key LIKE 'tier-month:%'");
+  await startTierMonth({ now: inMonth(next) });
+  assert.equal((await usage(ANN)).shown, 'Bronze');
+  assert.equal(Number((await one('SELECT COUNT(*) AS n FROM notifications WHERE event_key = ?', [`tier-month:${next}:${ANN}`])).n), 1);
+  await startTierMonth();
+  assert.equal((await usage(ANN)).shown, 'Gold');
+
+  // A new Welcome Month starts counting from zero.
+  await db.query("UPDATE tier_welcome_month SET enabled = 1, started_at = UTC_TIMESTAMP(), ends_on = CURDATE() + INTERVAL 30 DAY, ends_at = UTC_TIMESTAMP() + INTERVAL 30 DAY, ended_at = NULL WHERE game_room_id = 1");
+  await recountRoomTiers(db, 1);
+  assert.equal((await usage(ANN)).shown, 'Silver', 'only the $8,000 of this month');
   await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL WHERE game_room_id = 1');
 });

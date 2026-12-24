@@ -120,6 +120,7 @@ function PlayerCashback() {
           <div>
             <h2>{formatCashback(current.amount)} so far in {month}</h2>
             <p>{cashbackNote(current)}</p>
+            {current.keptTier && <p>Your {current.keptTier} tier comes from Welcome Month. Cashback is worked out only from this month&apos;s deposits, starting at Bronze.</p>}
             {waiting && <p className="cb-waiting">{waiting}</p>}
           </div>
         ) : <div><h2>Cashback is not running right now</h2>{waiting && <p className="cb-waiting">{waiting}</p>}</div>}
@@ -204,7 +205,7 @@ function PayoutRow({ row, month, busy, onPay, onUndo }) {
       <td data-label="Player"><b>{row.name}</b><small>{row.phone}</small></td>
       <td data-label="Load into">{row.game ? <>{row.game}<small>{row.gameUsername}</small></> : <span className="ref-flag">Not chosen yet</span>}</td>
       <td data-label={`${monthName(month.month)} deposits`}>{formatDeposits(row.deposits)}</td>
-      <td data-label={month.closed ? 'Final tier' : 'Tier'}><TierBadge label={row.tier} /></td>
+      <td data-label="Tier by deposits"><TierBadge label={row.tier} /></td>
       <td data-label="Cashback"><b className="cb-amount">{formatCashback(row.amount)}</b>{month.closed && row.due > 0 && row.paid > 0 && <small>{formatCashback(row.paid)} already paid</small>}</td>
       {month.closed && (
         <td className="gc-view-cell cb-actions">
@@ -259,7 +260,7 @@ function Payouts({ data, busy, onMonth, onPay, onUndo }) {
       </dl>
       {players.length === 0 ? <p className="gc-muted">{selected.closed ? 'No one earned cashback this month.' : data.earnsFrom > data.today ? `Cashback starts on ${dayName(data.earnsFrom)}.` : 'No one has earned cashback yet this month.'}</p> : (
         <table className="data-table gc-table cb-payouts">
-          <thead><tr><th>Player</th><th>Load into</th><th>{monthName(selected.month)} deposits</th><th>{selected.closed ? 'Final tier' : 'Tier'}</th><th>Cashback</th>{selected.closed && <th />}</tr></thead>
+          <thead><tr><th>Player</th><th>Load into</th><th>{monthName(selected.month)} deposits</th><th>Tier by deposits</th><th>Cashback</th>{selected.closed && <th />}</tr></thead>
           <tbody>
             {players.map((row) => <PayoutRow key={`${selected.month}:${row.phone}`} row={row} month={selected} busy={busy} onPay={onPay} onUndo={onUndo} />)}
           </tbody>

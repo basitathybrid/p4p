@@ -1,7 +1,7 @@
 const db = require('./db');
 const { writeAuditLog } = require('./auditLog');
 const { creditTransactionMissions, hasAppLogin, revokeTransactionMissions } = require('./missionService');
-const { monthKey, monthStartWall, COUNTED_DEPOSIT_SQL } = require('./tierMonth');
+const { monthKey, monthStartWall, getWelcomeWindow, welcomeCounts, COUNTED_DEPOSIT_SQL } = require('./tierMonth');
 const { refreshPlayerCashback } = require('./cashbackService');
 const { DEFAULT_THRESHOLDS, getTierThresholds, tierForVolume: calculateTier } = require('./tierService');
 const { createTierChangeNotification } = require('./notificationService');
@@ -123,17 +123,22 @@ function mapRow(headers, values, rowNumber) {
 // player's history but not in the totals.
 const COMPLETED_SQL = "LOWER(TRIM(transaction_status)) = 'completed'";
 
-// Works out a player's totals, tier (from this month's deposits) and cashback from their stored transactions, tells them when the tier
+// Works out a player's totals, tier (from this month's deposits, or Welcome Month's) and cashback from their stored transactions, tells them when the tier
 // changes, and credits transaction missions for the days given. Used by the CSV upload and by
 // PayFe rewards, so both count the same way.
 async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, transactionDates = [], lostTransactions = [] } = {}) {
   const tiers = thresholds || await getTierThresholds(conn, gameRoomId);
   const month = monthKey();
+  const welcome = await getWelcomeWindow(conn, gameRoomId);
+  // Outside Welcome Month and the time its tier is kept, an empty window counts nothing.
+  const welcomeWindow = welcomeCounts(welcome, month) ? welcome.window : [monthStartWall(month), monthStartWall(month)];
+  const [[before]] = await conn.query('SELECT month_key FROM customer_usage WHERE phone = ? AND game_room_id = ?', [phone, gameRoomId]);
   await conn.query(
-    `INSERT INTO customer_usage (phone, game_room_id, lifetime_transaction_volume, month_volume, transaction_count, last_activity_at, buy_total, send_total, receive_total, sell_total, reward_tier, month_key)
+    `INSERT INTO customer_usage (phone, game_room_id, lifetime_transaction_volume, month_volume, welcome_volume, transaction_count, last_activity_at, buy_total, send_total, receive_total, sell_total, reward_tier, month_key)
      SELECT phone, game_room_id,
        COALESCE(SUM(CASE WHEN transaction_type = 'send' AND ${COMPLETED_SQL} AND NULLIF(TRIM(gr_name), '') IS NOT NULL THEN transaction_amount ELSE 0 END), 0),
        COALESCE(SUM(CASE WHEN transaction_datetime >= ? AND ${COUNTED_DEPOSIT_SQL} THEN transaction_amount ELSE 0 END), 0),
+       COALESCE(SUM(CASE WHEN transaction_datetime >= ? AND transaction_datetime < ? AND ${COUNTED_DEPOSIT_SQL} THEN transaction_amount ELSE 0 END), 0),
        COUNT(CASE WHEN ${COMPLETED_SQL} THEN 1 END), MAX(transaction_datetime),
        COALESCE(SUM(CASE WHEN transaction_type = 'buy' AND ${COMPLETED_SQL} THEN transaction_amount ELSE 0 END), 0),
        COALESCE(SUM(CASE WHEN transaction_type = 'send' AND ${COMPLETED_SQL} THEN transaction_amount ELSE 0 END), 0),
@@ -144,12 +149,12 @@ async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, trans
      GROUP BY phone, game_room_id
      ON DUPLICATE KEY UPDATE
        lifetime_transaction_volume = VALUES(lifetime_transaction_volume),
-       month_volume = VALUES(month_volume),
+       month_volume = VALUES(month_volume), welcome_volume = VALUES(welcome_volume),
        reward_tier = IF(month_key IN ('', VALUES(month_key)), reward_tier, 'Bronze'), month_key = VALUES(month_key),
        transaction_count = VALUES(transaction_count), last_activity_at = VALUES(last_activity_at),
        buy_total = VALUES(buy_total), send_total = VALUES(send_total),
        receive_total = VALUES(receive_total), sell_total = VALUES(sell_total)`,
-    [monthStartWall(month), month, phone, gameRoomId]
+    [monthStartWall(month), ...welcomeWindow, month, phone, gameRoomId]
   );
 
   // With no transactions left (all removed), the totals above have nothing to rebuild from:
@@ -160,7 +165,7 @@ async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, trans
   );
   if (!Number(left)) {
     await conn.query(
-      `UPDATE customer_usage SET lifetime_transaction_volume = 0, month_volume = 0, transaction_count = 0, buy_total = 0,
+      `UPDATE customer_usage SET lifetime_transaction_volume = 0, month_volume = 0, welcome_volume = 0, transaction_count = 0, buy_total = 0,
          send_total = 0, receive_total = 0, sell_total = 0
        WHERE phone = ? AND game_room_id = ?`,
       [phone, gameRoomId],
@@ -168,12 +173,14 @@ async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, trans
   }
 
   const [usageRows] = await conn.query(
-    'SELECT month_volume, reward_tier FROM customer_usage WHERE phone = ? AND game_room_id = ?',
+    'SELECT GREATEST(month_volume, welcome_volume) AS tier_volume, welcome_volume, reward_tier FROM customer_usage WHERE phone = ? AND game_room_id = ?',
     [phone, gameRoomId]
   );
   if (usageRows[0]) {
-    const previousTier = usageRows[0].reward_tier;
-    const nextTier = calculateTier(usageRows[0].month_volume, tiers);
+    // The first deposit of a new month: the player already starts it with their Welcome Month tier.
+    const newMonth = Boolean(before?.month_key) && before.month_key !== month;
+    const previousTier = newMonth ? calculateTier(usageRows[0].welcome_volume, tiers) : usageRows[0].reward_tier;
+    const nextTier = calculateTier(usageRows[0].tier_volume, tiers);
     await conn.query(
       'UPDATE customer_usage SET reward_tier = ? WHERE phone = ? AND game_room_id = ?',
       [nextTier, phone, gameRoomId]

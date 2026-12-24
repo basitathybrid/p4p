@@ -6,7 +6,7 @@ import { useAppLayout } from '../layout/AppLayout'
 import { POPULAR_GAMES } from '../../data/popularGames'
 import { HomeBannerCarousel } from './HomeBannerCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
-import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, endsWithMonth } from '../../tierWelcome'
+import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, keptTierText } from '../../tierWelcome'
 import { tierProgress } from '../../tierProgress'
 import { CashbackHomeCard } from '../pages/Cashback'
 import { trackEvent } from '../../analytics'
@@ -261,10 +261,8 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
             </span>
             <span className="cm-tier-track"><span style={{ width: `${Math.max(3, elapsedPercent(welcome))}%` }} /></span>
             <span className="cm-welcome-earned">
-              {endsWithMonth(welcome.endsOn) ? 'A new month then starts, and everyone begins at Bronze' : <>
-                Your earned tier: <b>{welcome.earnedTier}</b>
-                {progress.next ? ` · ${formatMoney(progress.toGo)} to ${progress.next.name}` : ' · top tier'}
-              </>}
+              Your earned tier: <b>{welcome.earnedTier}</b>
+              {progress.next ? ` · ${formatMoney(progress.toGo)} to ${progress.next.name}` : ' · top tier'}
             </span>
           </span>
         )}
@@ -275,7 +273,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
               <b>{progress.next ? `${formatMoney(progress.toGo)} to go` : 'Top tier reached'}</b>
             </span>
             <span className="cm-tier-track"><span style={{ width: `${progress.percent}%` }} /></span>
-            <span>Tiers start again on {progress.restartsOn}</span>
+            <span>{progress.kept ? keptTierText(progress.kept) : `Tiers start again on ${progress.restartsOn}`}</span>
           </span>
         )}
       </Link>

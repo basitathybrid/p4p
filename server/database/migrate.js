@@ -1253,6 +1253,19 @@ const MIGRATIONS = [
       if (!indexes.length) await conn.query('CREATE INDEX idx_transactions_room_date ON transactions (game_room_id, transaction_datetime)');
     },
   },
+  {
+    // Deposits made during Diamond Welcome Month, which decide the tier when it ends. Clearing
+    // month_key makes the server count every player again when it starts.
+    id: '043_welcome_volume',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT 1 FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'customer_usage' AND column_name = 'welcome_volume'`,
+      );
+      if (!columns.length) await conn.query('ALTER TABLE customer_usage ADD COLUMN welcome_volume DECIMAL(18, 2) NOT NULL DEFAULT 0 AFTER month_volume');
+      await conn.query("UPDATE customer_usage SET month_key = ''");
+    },
+  },
 ];
 
 async function migrateDatabase() {

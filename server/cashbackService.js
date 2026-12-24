@@ -9,9 +9,9 @@
 // always "earned less paid", and a refund after payment comes off another month.
 //
 // Cashback never touches points, missions or tiers.
-const { addDays, toEasternWallTime, easternDateString } = require('./easternTime');
+const { addDays, easternDateString } = require('./easternTime');
 const { getTierThresholds, tierForVolume } = require('./tierService');
-const { monthKey, addMonths, monthStartWall, COUNTED_DEPOSIT_SQL } = require('./tierMonth');
+const { monthKey, addMonths, monthStartWall, getWelcomeWindow, COUNTED_DEPOSIT_SQL } = require('./tierMonth');
 
 const TIERS = ['Bronze', 'Silver', 'Gold', 'Diamond'];
 const DEFAULT_RATES = { Bronze: 1, Silver: 2, Gold: 3, Diamond: 5 };
@@ -36,22 +36,6 @@ async function getSettings(conn, gameRoomId) {
   };
 }
 
-// The last Diamond Welcome Month of a room, as Eastern clock times. Deposits made during it
-// earn no cashback. { active, endsOn, window: [from, to] } or null.
-async function getWelcomeWindow(conn, gameRoomId) {
-  const [[row]] = await conn.query(
-    `SELECT DATE_FORMAT(started_at, '%Y-%m-%dT%H:%i:%sZ') AS started, DATE_FORMAT(COALESCE(ended_at, ends_at), '%Y-%m-%dT%H:%i:%sZ') AS ended,
-            DATE_FORMAT(ends_on, '%Y-%m-%d') AS ends_on, (enabled = 1 AND ends_at > UTC_TIMESTAMP()) AS active
-     FROM tier_welcome_month WHERE game_room_id = ? AND started_at IS NOT NULL`,
-    [gameRoomId],
-  );
-  if (!row?.started || !row.ended) return null;
-  // The timed check notes the end a few minutes late; the month really ends at midnight.
-  const midnight = `${addDays(row.ends_on, 1)} 00:00:00`;
-  const ended = toEasternWallTime(row.ended);
-  return { active: Boolean(Number(row.active)), endsOn: row.ends_on, window: [toEasternWallTime(row.started), ended < midnight ? ended : midnight] };
-}
-
 // Everything needed to work out a month, in one plain object that can be locked in.
 async function buildRules(conn, gameRoomId, settings) {
   const [thresholds, welcome] = [await getTierThresholds(conn, gameRoomId), await getWelcomeWindow(conn, gameRoomId)];
@@ -72,7 +56,7 @@ const countsAt = (at, rules) => at >= rules.from && !(rules.skip && at >= rules.
 
 // Pure: one player's month. `deposits` are { amount, at }, oldest first, all from that month.
 // Deposits that earn nothing (before the start, or during Welcome Month) still fill the tiers,
-// so the rate always matches the tier the player is shown.
+// so the rate matches the tier those deposits reach. (A tier kept from Welcome Month can be higher.)
 function workOut(deposits, rules) {
   const parts = rules.steps.map((step, index) => ({
     ...step, start: cents(step.minimum), end: index + 1 < rules.steps.length ? cents(rules.steps[index + 1].minimum) : Infinity, amount: 0,

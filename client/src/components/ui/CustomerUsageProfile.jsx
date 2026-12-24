@@ -104,7 +104,7 @@ export function CustomerUsageProfile({ phone, role }) {
       <div className="summary-grid internal-usage-grid">
         <div><span>Current Tier</span><strong>{usage.rewardTier || 'Bronze'}</strong></div>
         <div><span>Game Room Deposits</span><strong>{formatCurrency(usage.lifetimeVolume)}</strong><small>All time</small></div>
-        <div><span>Deposits This Month</span><strong>{formatCurrency(usage.monthVolume)}</strong><small>Sets the player's tier</small></div>
+        <div><span>Deposits This Month</span><strong>{formatCurrency(usage.monthVolume)}</strong><small>{Number(usage.welcomeVolume) > Number(usage.monthVolume) ? `Tier set by ${formatCurrency(usage.welcomeVolume)} in Welcome Month` : "Sets the player's tier"}</small></div>
         <div><span>Completed Transactions</span><strong>{Number(usage.transactionCount || 0).toLocaleString()}</strong></div>
         <div><span>Last Activity</span><strong>{formatDate(usage.lastActivityAt)}</strong></div>
       </div>
