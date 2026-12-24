@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
+import quickActionsPicture from '../../assets/quick-actions.svg'
 import completeProfilePicture from '../../assets/complete-profile.svg'
 import settingsPicture from '../../assets/settings-gear.svg'
 import chatPicture from '../../assets/chat-with-us.svg'
@@ -252,7 +253,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
 
       <section className="cm-quick" aria-labelledby="cm-quick-title">
         <div className="cm-tiles-head">
-          <h2 id="cm-quick-title">Quick Actions</h2>
+          <h2 id="cm-quick-title" className="has-heading-picture"><span className="stat-picture heading-picture"><img src={quickActionsPicture} alt="" /></span> Quick Actions</h2>
           <button type="button" className="cm-tiles-toggle" aria-expanded={showAllTiles} aria-controls="cm-tiles" onClick={() => setShowAllTiles((value) => !value)}>
             {showAllTiles ? 'Show less' : 'See all'} <Icon name={showAllTiles ? 'chevron-up' : 'arrowRight'} />
           </button>

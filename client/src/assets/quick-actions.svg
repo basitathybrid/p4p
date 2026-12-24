@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing for Quick Actions: four tiles, one with a lightning bolt. -->
+  <g stroke="#2a1303" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><rect x="5" y="5" width="41" height="41" rx="9" fill="#f3a51a"/><rect x="54" y="5" width="41" height="41" rx="9" fill="#ffe27a"/><rect x="5" y="54" width="41" height="41" rx="9" fill="#ffe27a"/><rect x="54" y="54" width="41" height="41" rx="9" fill="#e08e08"/><path fill="#fff0a8" stroke-width="3" d="M28 11 L15 28 H24 L21 41 L36 23 H27 Z"/></g>
+</svg>

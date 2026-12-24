@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
+import communityFeedPicture from '../../assets/community-feed.svg'
 import { feedRequest } from '../../feedApi'
 import { CommentComposer, FeedComment, FeedGallery, FeedPost, LoadMore, PostComposer } from './Feed'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
@@ -60,8 +61,8 @@ function FeedHomeSectionContent({ role }) {
   return (
     <section className="feed-home" aria-labelledby="feed-home-title">
       <div className="feed-home-head">
-        <h2 id="feed-home-title">Community feed</h2>
-        {state.newCount > 0 && <span className="feed-new">{state.newCount} new</span>}
+        <h2 id="feed-home-title" className="has-heading-picture"><span className="stat-picture heading-picture"><img src={communityFeedPicture} alt="" /></span> Community feed</h2>
+        {state.newCount > 0 && <span className="feed-new">{state.newCount}<span className="feed-new-word"> new</span></span>}
         <Link to={feedLink}>See all posts <Icon name="arrowRight" /></Link>
       </div>
       {isStaff && waiting > 0 && (

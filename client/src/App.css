@@ -10104,12 +10104,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   font-size: 17px;
 }
 
-.cm-games-head h2 svg {
-  width: 22px;
-  height: 22px;
-  color: #e9d5ff;
-}
-
 .cm-games-all {
   display: inline-flex;
   align-items: center;
@@ -10335,7 +10329,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   text-decoration: none;
 }
 
-.cm-missions-picture { width: 32px; height: 32px; }
 
 .cm-missions-refresh {
   display: grid;
@@ -11802,4 +11795,18 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   height: 72%;
   border-radius: 0;
   object-fit: contain;
+}
+
+/* The picture in front of a home card's heading: Community feed, Popular Games, Quick Actions, Daily Mission. */
+.heading-picture { width: 32px; height: 32px; }
+
+.has-heading-picture.has-heading-picture {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+@media (max-width: 359px) {
+  .heading-picture { width: 26px; height: 26px; }
+  .has-heading-picture.has-heading-picture { gap: 6px; font-size: 15px; }
 }

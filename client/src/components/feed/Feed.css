@@ -551,6 +551,18 @@ span.feed-image { cursor: default; }
 .feed-home-head a { display: inline-flex; align-items: center; gap: 4px; min-height: 32px; color: #d8a8ff; font-size: 13px; font-weight: 700; text-decoration: none; }
 .feed-home-head a svg { width: 15px; height: 15px; }
 
+/* Phones: no room beside the heading, so the number of new posts sits on the picture's corner. */
+@media (max-width: 599px) {
+  .feed-home-head { position: relative; }
+  .feed-home-head .feed-new { position: absolute; top: -5px; left: 20px; min-width: 18px; padding: 2px 4px; font-size: 10px; line-height: 1.2; text-align: center; }
+  .feed-home-head .feed-new-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* Very small phones: "Community feed" stays on one line. */
+@media (max-width: 359px) {
+  .feed-home-head a svg { display: none; }
+}
+
 .feed-share {
   display: flex;
   align-items: center;

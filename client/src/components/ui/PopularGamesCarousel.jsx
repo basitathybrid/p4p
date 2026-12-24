@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import popularGamesPicture from '../../assets/popular-games.svg'
 import { Icon } from './Icon'
 import { POPULAR_GAMES } from '../../data/popularGames'
 import { trackEvent } from '../../analytics'
@@ -49,7 +50,7 @@ export function PopularGamesCarousel({ wide = false }) {
   return (
     <section className={`cm-games${wide ? ' is-wide' : ''}`} aria-labelledby="cm-games-title">
       <div className="cm-games-head">
-        <h2 id="cm-games-title"><Icon name="gamepad" /> Popular Games</h2>
+        <h2 id="cm-games-title" className="has-heading-picture"><span className="stat-picture heading-picture"><img src={popularGamesPicture} alt="" /></span> Popular Games</h2>
         <Link to="/customer/games" className="cm-games-all">View All <Icon name="arrowRight" /></Link>
       </div>
       <div className="cm-games-body">

@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing for Community Feed: members with a heart above them. -->
+  <g stroke="#2a1303" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path fill="#ffe27a" d="M3 88 Q3 64 24 64 Q45 64 45 88 Z"/><circle cx="24" cy="52" r="12" fill="#ffdfcf"/><path fill="#ffe27a" d="M55 88 Q55 64 76 64 Q97 64 97 88 Z"/><circle cx="76" cy="52" r="12" fill="#ffdfcf"/><path fill="#f3a51a" d="M23 95 Q23 68 50 68 Q77 68 77 95 Z"/><circle cx="50" cy="54" r="15" fill="#ffdfcf"/><path fill="#ffd84a" stroke-width="3.500" d="M50 29.15 L36.5 15.65 Q32.45 6.199999999999999 41.9 4.85 Q47.3 4.85 50 10.25 Q52.7 4.85 58.1 4.85 Q67.55 6.199999999999999 63.5 15.65 Z"/></g>
+</svg>
