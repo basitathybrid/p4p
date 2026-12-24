@@ -120,7 +120,7 @@ function PlayerCashback() {
           <div>
             <h2>{formatCashback(current.amount)} so far in {month}</h2>
             <p>{cashbackNote(current)}</p>
-            {current.keptTier && <p>Your {current.keptTier} tier comes from Welcome Month. Cashback is worked out only from this month&apos;s deposits, starting at Bronze.</p>}
+            {current.ownTier && <p>Your {current.ownTier} tier counts your last 30 days. Cashback is worked out only from {month}&apos;s deposits, starting at Bronze.</p>}
             {waiting && <p className="cb-waiting">{waiting}</p>}
           </div>
         ) : <div><h2>Cashback is not running right now</h2>{waiting && <p className="cb-waiting">{waiting}</p>}</div>}
@@ -160,7 +160,7 @@ function PlayerCashback() {
                   <li key={part.tier}><TierBadge label={part.tier} /><b>{part.rate}%</b><small>{index === 0 ? 'From your first $1' : `After ${formatDeposits(part.minimum)}`}</small></li>
                 ))}
               </ul>
-              <p className="gc-muted gc-small">Tiers and cashback start again on the 1st of every month (US Eastern). Your points stay.</p>
+              <p className="gc-muted gc-small">Cashback starts again on the 1st of every month (US Eastern).</p>
             </section>
           )}
           <section className="ref-card">

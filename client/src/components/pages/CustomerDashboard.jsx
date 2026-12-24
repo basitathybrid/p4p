@@ -5,7 +5,7 @@ import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import promoGiftBox from '../../assets/more-than-just-play.png'
 import { POPULAR_GAMES } from '../../data/popularGames'
-import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText, keptTierText } from '../../tierWelcome'
+import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText } from '../../tierWelcome'
 import { tierProgress } from '../../tierProgress'
 import { CashbackHomeCard } from './Cashback'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
@@ -59,7 +59,7 @@ function formatWholeCurrency(value) {
 
 const TIER_LADDER_ICONS = { bronze: 'star', silver: 'star', gold: 'crown', diamond: 'spark' }
 
-// Every tier, with how much more the customer has to deposit this month to reach it.
+// Every tier, with how much more the customer has to deposit to reach it.
 function TierLadder({ tier, thresholds, volume, tierOverride }) {
   if (!thresholds.length) return null
   const byName = thresholds.findIndex((threshold) => threshold.name === tier)
@@ -92,7 +92,7 @@ function TierLadder({ tier, thresholds, volume, tierOverride }) {
           return (
             <li key={threshold.name} className={`tier-ladder-step is-${state}`}>
               <span className={`tier-ladder-badge tier-${key}`}><Icon name={TIER_LADDER_ICONS[key] || 'star'} /></span>
-              <span className="tier-ladder-name"><b>{threshold.name}</b><small>{index === 0 ? 'From your first deposit' : `From ${formatWholeCurrency(threshold.minimum)} a month`}</small></span>
+              <span className="tier-ladder-name"><b>{threshold.name}</b><small>{index === 0 ? 'From your first deposit' : `From ${formatWholeCurrency(threshold.minimum)} in 30 days`}</small></span>
               {pill}
             </li>
           )
@@ -111,7 +111,7 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
   const earnedTier = welcome ? welcome.earnedTier : tier
   const progress = tierProgress(usage)
   // During Welcome Month the text above the bar already says what happens next.
-  const restartNote = welcome ? '' : ` ${progress.kept ? keptTierText(progress.kept) : `Tiers start again on ${progress.restartsOn}.`}`
+  const lastsNote = welcome ? '' : ` ${progress.lastsText}`
   const profileName = application?.name || ''
   const avatarText = profileName.split(' ').map((part) => part[0]).slice(0, 2).join('')
 
@@ -227,7 +227,7 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
             <p className="tier-welcome-earned">Your earned tier: <b>{earnedTier}</b>. {afterWelcomeText(welcome)}</p>
           </div>
         ) : (
-          <p>Your {progress.monthName} tier</p>
+          <p>{progress.kept ? 'From your Welcome Month deposits' : 'From your deposits in the last 30 days'}</p>
         )}
         {!usage?.tier_override && (
           <>
@@ -235,12 +235,12 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
             {progress.next ? (
               <>
                 <div className="tier-points">{formatCurrency(progress.volume)} / {formatCurrency(progress.next.minimum)}</div>
-                <small>{formatCurrency(progress.toGo)} more {welcome ? '' : 'this month '}to reach {progress.next.name}.{restartNote}</small>
+                <small>{formatCurrency(progress.toGo)} more to reach {progress.next.name}.{lastsNote}</small>
               </>
             ) : (
               <>
-                <div className="tier-points">{formatCurrency(progress.volume)} {welcome ? 'so far' : 'this month'}</div>
-                <small>Top tier reached.{restartNote}</small>
+                <div className="tier-points">{formatCurrency(progress.volume)} {welcome ? 'so far' : 'in the last 30 days'}</div>
+                <small>Top tier reached.{lastsNote}</small>
               </>
             )}
           </>

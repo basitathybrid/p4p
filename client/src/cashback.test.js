@@ -2,19 +2,20 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { cashbackNote, draftProblem, easternMonth, fromDraft, monthName, monthStatus, nextMonthStart, suggestStart, toDraft, waitingText } from './cashback.js'
 import { tierProgress } from './tierProgress.js'
-import { afterWelcomeText, keptTierText } from './tierWelcome.js'
+import { afterWelcomeText } from './tierWelcome.js'
 
 const thresholds = [['Bronze', '300.00'], ['Silver', '2000.00'], ['Gold', '9000.00'], ['Diamond', '15000.00']].map(([name, minimum]) => ({ name, minimum }))
 const now = new Date('2027-02-10T12:00:00Z')
 
-test('tier progress uses this month and never asks a new player to reach Bronze', () => {
-  const start = tierProgress({ month_volume: '0.00', lifetime_transaction_volume: '20000.00', tier_thresholds: thresholds }, now)
-  assert.deepEqual([start.next.name, start.toGo, start.percent, start.monthName, start.restartsOn], ['Silver', 2000, 0, 'February', 'March 1'])
-  const silver = tierProgress({ month_volume: '5500', tier_thresholds: thresholds }, now)
-  assert.deepEqual([silver.next.name, silver.toGo, silver.percent], ['Gold', 3500, 50])
-  const top = tierProgress({ month_volume: 15000, tier_thresholds: thresholds }, now)
+test('tier progress uses the last 30 days and never asks a new player to reach Bronze', () => {
+  const start = tierProgress({ recent_volume: '0.00', lifetime_transaction_volume: '20000.00', original_reward_tier: 'Bronze', tier_thresholds: thresholds })
+  assert.deepEqual([start.next.name, start.toGo, start.percent, start.lastsText], ['Silver', 2000, 0, 'Each deposit counts for 30 days.'])
+  const silver = tierProgress({ recent_volume: '5500', original_reward_tier: 'Silver', tier_lasts_until: '2027-02-18', tier_thresholds: thresholds })
+  assert.deepEqual([silver.next.name, silver.toGo, silver.percent, silver.kept], ['Gold', 3500, 50, false])
+  assert.equal(silver.lastsText, 'Silver is yours until Feb 18. New deposits can keep it longer.')
+  const top = tierProgress({ recent_volume: 15000, original_reward_tier: 'Diamond', tier_thresholds: thresholds })
   assert.deepEqual([top.next, top.percent], [null, 100])
-  assert.equal(tierProgress(null, now).next, null)
+  assert.equal(tierProgress(null).next, null)
 })
 
 test('months follow US Eastern', () => {
@@ -52,17 +53,13 @@ test('the settings form', () => {
   assert.equal(suggestStart({ welcome: null, nextMonth: '2027-03-01' }), '2027-03-01')
 })
 
-test('after Welcome Month the tier it earned is kept until its last day', () => {
-  assert.equal(afterWelcomeText({ endsOn: '2027-01-31', tierUntil: '2027-02-28' }), "After Jan 31 you move to the tier you've earned, and keep it until Feb 28.")
-  const usage = { month_volume: '0.00', welcome_volume: '10000.00', tier_thresholds: thresholds, tier_welcome: { active: false, tierUntil: '2027-02-28' } }
-  const kept = tierProgress(usage, now)
-  assert.deepEqual([kept.kept, kept.volume, kept.next.name, kept.toGo], [{ tier: 'Gold', until: '2027-02-28' }, 0, 'Diamond', 15000])
-  assert.equal(keptTierText(kept.kept), 'Gold is yours until Feb 28, from your Welcome Month deposits.')
-  // This month's own deposits caught up: nothing to explain any more.
-  assert.equal(tierProgress({ ...usage, month_volume: 9000 }, now).kept, null)
+test('after Welcome Month the tier it earned is kept for a while', () => {
+  assert.equal(afterWelcomeText({ endsOn: '2027-01-31', tierUntil: '2027-03-01' }), "After Jan 31 you move to the tier you've earned, and keep it until Mar 1.")
+  const usage = { recent_volume: '0.00', welcome_volume: '10000.00', original_reward_tier: 'Gold', tier_lasts_until: '2027-03-01', tier_thresholds: thresholds, tier_welcome: { active: false } }
+  const kept = tierProgress(usage)
+  assert.deepEqual([kept.kept, kept.volume, kept.next.name, kept.toGo, kept.percent], [true, 0, 'Diamond', 15000, 0])
+  assert.match(kept.lastsText, /^Gold is yours until Mar 1/)
   // While it is on, everything since it began counts together.
-  const during = tierProgress({ ...usage, month_volume: 50, tier_welcome: { active: true, tierUntil: '2027-02-28' } }, now)
-  assert.deepEqual([during.volume, during.next.name, during.toGo, during.kept], [10000, 'Diamond', 5000, null])
-  const top = tierProgress({ ...usage, welcome_volume: 20000 }, now)
-  assert.deepEqual([top.next, top.kept.tier], [null, 'Diamond'])
+  const during = tierProgress({ ...usage, recent_volume: 50, tier_welcome: { active: true } })
+  assert.deepEqual([during.volume, during.next.name, during.toGo, during.kept], [10000, 'Diamond', 5000, false])
 })

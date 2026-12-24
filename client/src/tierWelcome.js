@@ -19,10 +19,6 @@ export function afterWelcomeText(welcome) {
   return `After ${shortDate(welcome.endsOn)} you move to the tier you've earned${welcome.tierUntil ? `, and keep it until ${shortDate(welcome.tierUntil)}` : ''}.`
 }
 
-export function keptTierText(kept) {
-  return `${kept.tier} is yours until ${shortDate(kept.until)}, from your Welcome Month deposits.`
-}
-
 // How far through the month we are, 0 to 100.
 export function elapsedPercent(welcome, now = Date.now()) {
   const start = Date.parse(welcome?.startedAt || '')

@@ -11,7 +11,7 @@
 // Cashback never touches points, missions or tiers.
 const { addDays, easternDateString } = require('./easternTime');
 const { getTierThresholds, tierForVolume } = require('./tierService');
-const { monthKey, addMonths, monthStartWall, getWelcomeWindow, COUNTED_DEPOSIT_SQL } = require('./tierMonth');
+const { monthKey, addMonths, monthStartWall, getWelcomeWindow, COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
 
 const TIERS = ['Bronze', 'Silver', 'Gold', 'Diamond'];
 const DEFAULT_RATES = { Bronze: 1, Silver: 2, Gold: 3, Diamond: 5 };
@@ -56,7 +56,7 @@ const countsAt = (at, rules) => at >= rules.from && !(rules.skip && at >= rules.
 
 // Pure: one player's month. `deposits` are { amount, at }, oldest first, all from that month.
 // Deposits that earn nothing (before the start, or during Welcome Month) still fill the tiers,
-// so the rate matches the tier those deposits reach. (A tier kept from Welcome Month can be higher.)
+// so the rate matches the tier those deposits reach. (The tier a player is shown counts the last 30 days instead.)
 function workOut(deposits, rules) {
   const parts = rules.steps.map((step, index) => ({
     ...step, start: cents(step.minimum), end: index + 1 < rules.steps.length ? cents(rules.steps[index + 1].minimum) : Infinity, amount: 0,

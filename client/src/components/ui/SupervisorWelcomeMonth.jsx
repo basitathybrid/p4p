@@ -150,7 +150,7 @@ function WelcomeMonthPanel() {
 
           <div className="welcome-month-after">
             <h4>What happens on {settings.endsOnLabel}</h4>
-            <p>Deposits made during Welcome Month decide each player&apos;s tier. They keep at least that tier until {tierUntilLabel}, then tiers go by month again. So far:</p>
+            <p>Deposits made during Welcome Month decide each player&apos;s tier. They keep at least that tier until {tierUntilLabel}, then only their last 30 days of deposits count. So far:</p>
             <ul>
               {TIERS.map((tier) => (
                 <li key={tier} className={`welcome-month-tier tier-${tier.toLowerCase()}`}>

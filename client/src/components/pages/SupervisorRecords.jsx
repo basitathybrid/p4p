@@ -311,7 +311,7 @@ export function SupervisorTierManagement() {
   return (
     <section className="threshold-panel card-light tier-configuration-panel" id="tier-configuration">
         <div className="threshold-header">
-          <h3>Monthly Tier Thresholds</h3>
+          <h3>Tier Thresholds</h3>
           <button className="edit-btn" onClick={saveThresholds} disabled={savingThresholds || loadingThresholds}>
             {savingThresholds ? 'Saving...' : 'Save Thresholds'}
           </button>
@@ -324,7 +324,7 @@ export function SupervisorTierManagement() {
               <div className={`threshold-icon ${tierMap[name] || 'tier-default'}`}><Icon name="star" /></div>
               <div className="threshold-copy">
                 <div className="threshold-name">{name}</div>
-                <div className="threshold-meta">Game room deposits this month</div>
+                <div className="threshold-meta">Game room deposits in the last 30 days</div>
               </div>
               <input
                 className="threshold-amount"

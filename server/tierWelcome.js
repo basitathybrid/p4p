@@ -5,12 +5,12 @@ const { writeAuditLog } = require('./auditLog');
 const { notifySupervisors } = require('./notificationService');
 const { easternDateString, addDays } = require('./easternTime');
 const { requestRoomId } = require('./gameRooms');
-const { monthKey, startTierMonth, recountRoomTiers, getWelcomeWindow, welcomeCounts } = require('./tierMonth');
+const { startTierDay, recountRoomTiers, getWelcomeWindow, welcomeCounts } = require('./tierPeriod');
 
 // Diamond Welcome Month: while a supervisor has it switched on, every player is shown as
 // Diamond until the end date. Deposits are counted underneath, so when it ends each player
-// moves to the tier their deposits between its first and last day earned, and keeps it until
-// the monthly reset takes over (see tierMonth.js). A tier set by hand still wins throughout.
+// moves to the tier their deposits between its first and last day earned, and keeps it for 29
+// days more (see tierPeriod.js). A tier set by hand still wins throughout.
 // Each game room has its own settings row (keyed by game_room_id) and switches the month on
 // for its own players only. Rows store moments in UTC; the end date is an Eastern date and
 // the month runs to the end of that day in Eastern time.
@@ -28,7 +28,7 @@ function welcomeActiveSql(roomSql) {
 }
 
 // A tier set by hand is always lower than what the player had earned. It holds them down, never
-// up: when a new month starts at Bronze it waits until they earn more than it again. `highSql`
+// up: when older deposits drop off and they earn less, it waits until they earn more again. `highSql`
 // is SQL for "the player would otherwise be Diamond because of the welcome month".
 function overrideSql(column, highSql) {
   // Tiers are an ENUM from Bronze to Diamond, so + 0 compares their order.
@@ -135,7 +135,7 @@ async function customerWelcomeStatus(phone, gameRoomId, conn = db) {
   if (!gameRoomId) return { active: false };
   const settings = await readSettings(conn, gameRoomId);
   const welcome = await getWelcomeWindow(conn, gameRoomId);
-  if (!settings.active) return welcomeCounts(welcome, monthKey()) ? { active: false, tierUntil: welcome.keptUntil } : { active: false };
+  if (!settings.active) return welcomeCounts(welcome, easternDateString()) ? { active: false, tierUntil: welcome.keptUntil } : { active: false };
   const [[usage]] = await conn.query(
     `SELECT ${earnedTierSql('')} AS earnedTier FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
     [phone, gameRoomId],
@@ -187,8 +187,8 @@ async function runWelcomeMonthJobs() {
   let rooms = [];
   try {
     [rooms] = await db.query('SELECT game_room_id FROM tier_welcome_month WHERE enabled = 1');
-    // A new calendar month first, so the messages below give the right tiers.
-    if (rooms.length) await startTierMonth();
+    // The new day first, so the messages below give the right tiers.
+    if (rooms.length) await startTierDay();
   } catch (error) {
     console.error('Diamond Welcome Month job failed:', error);
     return;

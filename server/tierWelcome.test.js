@@ -2,13 +2,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { shownTierSql, earnedTierSql, easternMidnightUtc, oneMonthAfter, validateEndDate } = require('./tierWelcome');
 const { easternDateString, addDays } = require('./easternTime');
-const { keptThroughMonth } = require('./tierMonth');
+const { recentStartWall, tierLastsUntil } = require('./tierPeriod');
 
 test('a hand-set tier wins, then the welcome month, then the earned tier', () => {
   const sql = shownTierSql('u');
   assert.ok(sql.indexOf('THEN u.tier_override') < sql.indexOf("THEN 'Diamond'"));
   assert.ok(sql.indexOf("THEN 'Diamond'") < sql.indexOf('ELSE COALESCE(u.reward_tier'));
-  // It only ever holds a player down: at the start of a month, when they are Bronze, it waits.
+  // It only ever holds a player down: when older deposits drop off and they earn less, it waits.
   assert.match(earnedTierSql(''), /tier_override \+ 0 <= reward_tier \+ 0/);
 });
 
@@ -30,10 +30,24 @@ test('end date must be a real date after today and at most 92 days away', () => 
   assert.match(validateEndDate(addDays(today, 93)), /at most 92 days/);
 });
 
-test('a Welcome Month tier is kept at least two weeks, to the end of a month', () => {
-  assert.equal(keptThroughMonth('2027-02-01 00:00:00'), '2027-02', 'last day January 31');
-  assert.equal(keptThroughMonth('2027-02-02 00:00:00'), '2027-02', 'last day February 1');
-  assert.equal(keptThroughMonth('2027-01-31 00:00:00'), '2027-02', 'last day January 30');
-  assert.equal(keptThroughMonth('2027-01-10 00:00:00'), '2027-01');
-  assert.equal(keptThroughMonth('2027-12-20 00:00:00'), '2028-01');
+const thresholds = [['Bronze', 300], ['Silver', 2000], ['Gold', 9000], ['Diamond', 15000]].map(([name, minimum]) => ({ name, minimum }));
+
+test('a deposit counts for 30 days: made on day 1, gone on day 31', () => {
+  // $15,000 on January 20 and nothing else: Diamond through February 18, down on February 19.
+  assert.equal(recentStartWall('2027-02-18'), '2027-01-20 00:00:00');
+  assert.equal(recentStartWall('2027-02-19'), '2027-01-21 00:00:00');
+  const deposits = [{ day: '2027-01-20', amount: '15000.00' }];
+  assert.equal(tierLastsUntil({ tier: 'Diamond', today: '2027-01-20', deposits, thresholds }), '2027-02-18');
+  assert.equal(tierLastsUntil({ tier: 'Diamond', today: '2027-02-18', deposits, thresholds }), '2027-02-18');
+});
+
+test('how long a tier lasts follows the deposit that holds it up', () => {
+  const deposits = [{ day: '2027-01-05', amount: 6000 }, { day: '2027-01-20', amount: 4000 }];
+  assert.equal(tierLastsUntil({ tier: 'Gold', today: '2027-01-25', deposits, thresholds }), '2027-02-03');
+  assert.equal(tierLastsUntil({ tier: 'Silver', today: '2027-02-10', deposits: deposits.slice(1), thresholds }), '2027-02-18');
+  assert.equal(tierLastsUntil({ tier: 'Bronze', today: '2027-01-25', deposits, thresholds }), null);
+  // Kept from Welcome Month, unless newer deposits hold it longer.
+  const welcome = { welcomeVolume: 10000, welcomeUntil: '2027-03-01', thresholds };
+  assert.equal(tierLastsUntil({ tier: 'Gold', today: '2027-02-05', deposits: [], ...welcome }), '2027-03-01');
+  assert.equal(tierLastsUntil({ tier: 'Gold', today: '2027-02-05', deposits: [{ day: '2027-02-05', amount: 9000 }], ...welcome }), '2027-03-06');
 });

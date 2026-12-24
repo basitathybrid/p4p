@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { workOut, settle, readSettings, firstEarningDay, tierOf } = require('./cashbackService');
-const { addMonths, monthKey, monthName } = require('./tierMonth');
+const { addMonths, monthKey, monthName } = require('./tierPeriod');
 
 const RULES = {
   steps: [{ tier: 'Bronze', minimum: 0, rate: 1 }, { tier: 'Silver', minimum: 2000, rate: 2 }, { tier: 'Gold', minimum: 9000, rate: 3 }, { tier: 'Diamond', minimum: 15000, rate: 5 }],

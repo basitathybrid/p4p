@@ -1266,6 +1266,21 @@ const MIGRATIONS = [
       await conn.query("UPDATE customer_usage SET month_key = ''");
     },
   },
+  {
+    // Tiers go by the last 30 days instead of the calendar month. An empty tier_day makes the
+    // server count every player again when it starts.
+    id: '044_rolling_tiers',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT column_name AS name FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'customer_usage' AND column_name IN ('month_volume', 'month_key')`,
+      );
+      const names = columns.map((column) => column.name);
+      if (names.includes('month_volume')) await conn.query('ALTER TABLE customer_usage CHANGE COLUMN month_volume recent_volume DECIMAL(18, 2) NOT NULL DEFAULT 0');
+      if (names.includes('month_key')) await conn.query("ALTER TABLE customer_usage CHANGE COLUMN month_key tier_day CHAR(10) NOT NULL DEFAULT ''");
+      await conn.query("UPDATE customer_usage SET tier_day = ''");
+    },
+  },
 ];
 
 async function migrateDatabase() {

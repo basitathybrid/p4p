@@ -6,7 +6,7 @@ import { useAppLayout } from '../layout/AppLayout'
 import { POPULAR_GAMES } from '../../data/popularGames'
 import { HomeBannerCarousel } from './HomeBannerCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
-import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, keptTierText } from '../../tierWelcome'
+import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
 import { tierProgress } from '../../tierProgress'
 import { CashbackHomeCard } from '../pages/Cashback'
 import { trackEvent } from '../../analytics'
@@ -273,7 +273,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
               <b>{progress.next ? `${formatMoney(progress.toGo)} to go` : 'Top tier reached'}</b>
             </span>
             <span className="cm-tier-track"><span style={{ width: `${progress.percent}%` }} /></span>
-            <span>{progress.kept ? keptTierText(progress.kept) : `Tiers start again on ${progress.restartsOn}`}</span>
+            <span>{progress.lastsText}</span>
           </span>
         )}
       </Link>

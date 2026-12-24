@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const db = require('./db');
 const { importTransactions } = require('./transactionService');
 
-test("upload recalculates reward tier from this month's deposits", async () => {
+test("upload recalculates reward tier from the last 30 days of deposits", async () => {
   const tierUpdates = [];
   const insertedTransactions = [];
   const originalGetConnection = db.getConnection;
@@ -29,9 +29,8 @@ test("upload recalculates reward tier from this month's deposits", async () => {
         return [{}];
       }
       if (sql.includes('INSERT INTO customer_usage')) return [{}];
-      if (sql.includes('SELECT month_key FROM customer_usage')) return [[]];
       if (sql.includes('FROM cashback_closed_months')) return [[]];
-      if (sql.includes('AS tier_volume, welcome_volume, reward_tier FROM customer_usage')) return [[{ tier_volume: 5600 }]];
+      if (sql.includes('AS tier_volume, reward_tier FROM customer_usage')) return [[{ tier_volume: 5600 }]];
       if (sql.includes('UPDATE customer_usage SET reward_tier')) {
         tierUpdates.push(params);
         return [{}];
@@ -108,9 +107,8 @@ test('lifetime volume includes only completed send transactions with a GR name',
         auditEvents.push({ sql, params });
         return [{}];
       }
-      if (sql.includes('SELECT month_key FROM customer_usage')) return [[]];
       if (sql.includes('FROM cashback_closed_months')) return [[]];
-      if (sql.includes('AS tier_volume, welcome_volume, reward_tier FROM customer_usage')) return [[{ tier_volume: 0 }]];
+      if (sql.includes('AS tier_volume, reward_tier FROM customer_usage')) return [[{ tier_volume: 0 }]];
       if (sql.includes('UPDATE customer_usage SET reward_tier')) return [{}];
       if (sql.includes('DATE_FORMAT(CURRENT_DATE()')) return [[{ today: '2026-09-27' }]];
       if (sql.includes('SELECT COUNT(*) AS transaction_count')) return [[{ transaction_count: 3 }]];
@@ -188,9 +186,8 @@ test('with PayFe rewards on, CSV rows from the start date are left out and earli
       if (sql.includes('SELECT transaction_id FROM transactions')) return [[]];
       if (sql.includes('INSERT INTO transactions')) { inserted.push(params[0]); return [{}]; }
       if (sql.includes('INSERT INTO customer_usage')) return [{}];
-      if (sql.includes('SELECT month_key FROM customer_usage')) return [[]];
       if (sql.includes('FROM cashback_closed_months')) return [[]];
-      if (sql.includes('AS tier_volume, welcome_volume, reward_tier FROM customer_usage')) return [[{ tier_volume: 10, reward_tier: 'Bronze' }]];
+      if (sql.includes('AS tier_volume, reward_tier FROM customer_usage')) return [[{ tier_volume: 10, reward_tier: 'Bronze' }]];
       if (sql.includes('UPDATE customer_usage SET reward_tier')) return [{}];
       if (sql.includes("tier_welcome_month")) return [[]];
       if (sql.includes('SELECT COUNT(*) AS transaction_count')) return [[{ transaction_count: 0 }]];
