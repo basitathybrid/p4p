@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
+import claimCreditPicture from '../../assets/claim-credit.png'
 import cashbackPicture from '../../assets/cashback.png'
 import tiersPicture from '../../assets/tiers-rewards.svg'
 import dailyMissionsPicture from '../../assets/daily-missions.png'
@@ -161,7 +162,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     { label: 'Tiers & Rewards', picture: tiersPicture, pictureFit: ' is-wide', to: '/customer/tiers' },
     { label: 'Cashback', picture: cashbackPicture, pictureFit: ' is-wide', to: '/customer/cashback' },
     { label: 'Birthday Freeplay', picture: birthdayPicture, pictureFit: ' is-wide', to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
-    { label: 'Claim Game Credit', icon: 'coins', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
+    { label: 'Claim Game Credit', picture: claimCreditPicture, pictureFit: ' is-wide', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
     { label: 'My Profile', icon: 'user', to: '/customer/profile' },
     { label: 'Refer a Friend', icon: 'users', to: '/customer/refer' },
     { label: 'Settings', icon: 'settings', to: '/customer/settings' },
