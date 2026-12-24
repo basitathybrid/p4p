@@ -9811,7 +9811,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
     0 0 10px rgba(246, 183, 60, 0.35);
 }
 
-/* The pictures for My Points and Rewards. Their outlines are black, so they need a light circle. */
+/* The pictures for My Points, Rewards and Deposits. Their outlines are black, so they need a light circle. */
 .stat-picture {
   display: inline-grid;
   place-items: center;

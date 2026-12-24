@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
+import myDepositsPicture from '../../assets/my-deposits.png'
 import myPointsPicture from '../../assets/my-points.png'
 import myRewardsPicture from '../../assets/my-rewards.png'
 import { PictureButton } from './PictureButton'
@@ -205,7 +206,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
               <span><small>Rewards</small><b>{rewardsEarned === undefined ? '—' : formatMoney(rewardsEarned)}</b></span>
             </span>
             <span className="cm-stat">
-              <span className="cm-coin"><Icon name="table" /></span>
+              <span className="stat-picture"><img src={myDepositsPicture} alt="" /></span>
               <span><small>Deposits</small><b>{formatMoney(progress.volume)}</b></span>
             </span>
           </span>

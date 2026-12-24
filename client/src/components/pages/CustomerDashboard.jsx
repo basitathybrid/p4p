@@ -8,6 +8,7 @@ import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText 
 import { tierPointsText } from '../../depositPoints'
 import { tierGuide, tierProgress } from '../../tierProgress'
 import { useMyCashback } from './Cashback'
+import myDepositsPicture from '../../assets/my-deposits.png'
 import myPointsPicture from '../../assets/my-points.png'
 import myRewardsPicture from '../../assets/my-rewards.png'
 import { EarnHomeCard } from '../ui/EarnHomeCard'
@@ -30,7 +31,7 @@ import { isOn, useRoomFeatures } from '../../roomFeatures'
 import { buildHomeStats } from '../../homeStats'
 
 // The boxes with a picture of their own; the others keep a gold icon.
-const STAT_PICTURES = { points: myPointsPicture, rewards: myRewardsPicture }
+const STAT_PICTURES = { points: myPointsPicture, rewards: myRewardsPicture, period: myDepositsPicture }
 
 function formatCurrency(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
