@@ -9719,7 +9719,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
     grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 4px;
     padding: 8px 8px calc(8px + env(safe-area-inset-bottom));
-    border-top: 1px solid rgba(196, 92, 255, 0.35);
+    border-top: 1.5px solid rgba(245, 197, 66, 0.75);
     background: linear-gradient(180deg, rgba(28, 11, 48, 0.95), rgba(18, 5, 31, 0.98));
     backdrop-filter: blur(12px);
   }
@@ -9730,7 +9730,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
     gap: 3px;
     padding: 7px 2px;
     border-radius: 16px;
-    color: #e3d3f7;
+    color: #f7d683;
     font-size: 11.5px;
     font-weight: 600;
     text-decoration: none;
@@ -9748,9 +9748,9 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   }
 
   .customer-bottom-tab.is-active {
-    background: linear-gradient(180deg, #9a5cff, #6d2fd6);
-    box-shadow: 0 0 16px rgba(166, 77, 255, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
-    color: #fff;
+    background: linear-gradient(180deg, #ffe08a, #e9a923);
+    box-shadow: 0 0 14px rgba(245, 197, 66, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    color: #3a2200;
     font-weight: 800;
   }
 
