@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing for Chat With Us. -->
+  <g stroke="#2a1303" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#fff0a8" d="M48 38 H86 Q96 38 96 48 V72 Q96 82 86 82 H84 V95 L70 82 H48 Q38 82 38 72 V48 Q38 38 48 38 Z"/>
+    <path fill="#f3a51a" d="M15 8 H63 Q74 8 74 19 V44 Q74 55 63 55 H34 L18 70 V55 H15 Q4 55 4 44 V19 Q4 8 15 8 Z"/>
+    <circle cx="22" cy="32" r="4.5" fill="#2a1303" stroke="none"/><circle cx="39" cy="32" r="4.5" fill="#2a1303" stroke="none"/><circle cx="56" cy="32" r="4.5" fill="#2a1303" stroke="none"/>
+    <path fill="none" d="M52 69 H82"/>
+  </g>
+</svg>
