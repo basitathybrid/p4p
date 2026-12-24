@@ -93,24 +93,29 @@ function choosePrompt({ birthday, profileImage }) {
   return null
 }
 
-// Two rows of tiles and the top of the third; the rest scroll up inside. The bottom fades while
-// there is more below.
+// Two full rows of tiles; the rest scroll up inside, a row at a time. The slim gold bar beside
+// them shows how far, since phones hide the scroll bar.
 function ScrollingTiles({ count, children }) {
   const ref = useRef(null)
-  const [more, setMore] = useState(false)
-  const check = useCallback(() => {
+  const [bar, setBar] = useState(null)
+  const measure = useCallback(() => {
     const box = ref.current
-    if (box) setMore(box.scrollTop + box.clientHeight < box.scrollHeight - 4)
+    if (!box) return
+    const { scrollTop, clientHeight, scrollHeight } = box
+    setBar(scrollHeight > clientHeight + 4 ? { height: `${(clientHeight / scrollHeight) * 100}%`, top: `${(scrollTop / scrollHeight) * 100}%` } : null)
   }, [])
 
   useEffect(() => {
-    check()
-    window.addEventListener('resize', check)
-    return () => window.removeEventListener('resize', check)
-  }, [check, count])
+    measure()
+    window.addEventListener('resize', measure)
+    return () => window.removeEventListener('resize', measure)
+  }, [measure, count])
 
   return (
-    <nav className={`cm-tiles is-scroll${more ? ' has-more' : ''}`} id="cm-tiles" aria-label="Customer features" ref={ref} onScroll={check}>{children}</nav>
+    <div className="cm-tiles-window">
+      <nav className="cm-tiles is-scroll" id="cm-tiles" aria-label="Customer features" ref={ref} onScroll={measure}>{children}</nav>
+      {bar && <span className="cm-tiles-bar" aria-hidden="true"><span style={bar} /></span>}
+    </div>
   )
 }
 
@@ -155,9 +160,10 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     { label: 'Refer a Friend', icon: 'users', to: '/customer/refer' },
     { label: 'Settings', icon: 'settings', to: '/customer/settings' },
   ].filter((tile) => isPathOn(features, tile.to))
+  // Popular Games has its own row just above, so it is only under "See all".
   const mainFirst = [
     ...MAIN_TILES.map((label) => tiles.find((tile) => tile.label === label)).filter(Boolean),
-    ...tiles.filter((tile) => !MAIN_TILES.includes(tile.label)),
+    ...tiles.filter((tile) => !MAIN_TILES.includes(tile.label) && tile.label !== 'Popular Games'),
   ]
 
   const renderTile = (tile) => (
@@ -227,17 +233,19 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
 
       <PopularGamesCarousel />
 
-      <div className="cm-tiles-head">
-        <h2>Quick Actions</h2>
-        <button type="button" className="cm-tiles-toggle" aria-expanded={showAllTiles} aria-controls="cm-tiles" onClick={() => setShowAllTiles((value) => !value)}>
-          {showAllTiles ? 'Show less' : 'See all'} <Icon name={showAllTiles ? 'chevron-up' : 'arrowRight'} />
-        </button>
-      </div>
-      {showAllTiles ? (
-        <nav className="cm-tiles" id="cm-tiles" aria-label="Customer features">{tiles.map(renderTile)}</nav>
-      ) : (
-        <ScrollingTiles count={mainFirst.length}>{mainFirst.map(renderTile)}</ScrollingTiles>
-      )}
+      <section className="cm-quick" aria-labelledby="cm-quick-title">
+        <div className="cm-tiles-head">
+          <h2 id="cm-quick-title">Quick Actions</h2>
+          <button type="button" className="cm-tiles-toggle" aria-expanded={showAllTiles} aria-controls="cm-tiles" onClick={() => setShowAllTiles((value) => !value)}>
+            {showAllTiles ? 'Show less' : 'See all'} <Icon name={showAllTiles ? 'chevron-up' : 'arrowRight'} />
+          </button>
+        </div>
+        {showAllTiles ? (
+          <nav className="cm-tiles" id="cm-tiles" aria-label="Customer features">{tiles.map(renderTile)}</nav>
+        ) : (
+          <ScrollingTiles count={mainFirst.length}>{mainFirst.map(renderTile)}</ScrollingTiles>
+        )}
+      </section>
 
       <div className="cm-below">{children}</div>
 
