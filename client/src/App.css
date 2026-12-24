@@ -11572,14 +11572,17 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .customer-shell .main-panel > .topbar { right: calc(22px + 40px + 12px); }
 }
 
-/* Phones and tablets, upright or sideways: the banner runs edge to edge right under the logo row. */
+/* Phones and tablets, upright or sideways: the cover photo lines up with the cards below it and
+   has the same golden border and round corners. */
 @media (max-width: 1024px) {
   .cm-banners {
-    justify-self: start;
-    width: 100vw;
-    margin: -16px 0 0 calc(50% - 50vw);
-    border: 0;
-    border-radius: 0;
+    box-sizing: border-box;
+    width: 100%;
+    margin: -2px 0 0;
+    border: 1.5px solid rgba(245, 197, 66, 0.8);
+    border-radius: 20px;
+    overflow: hidden;
+    box-shadow: 0 0 18px rgba(245, 197, 66, 0.18);
   }
 }
 
@@ -11870,7 +11873,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .supervisor-mobile-identity .supervisor-mobile-identity-name { width: 100%; max-width: 100%; }
 }
 
-/* Phones and tablets: the home page runs edge to edge like the cover photo, with one gap beside
+/* Phones and tablets: the home page's background runs edge to edge, with one gap beside
    the cards (it used to be the page's gap plus the panel's own). */
 @media (max-width: 1024px) {
   .customer-dashboard-shell.customer-compact-home {
