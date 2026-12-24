@@ -27,7 +27,7 @@ function fakeDatabase({ welcomeRunning = false } = {}) {
       return [[{ id: 1, room_code: '6326749', name: 'Freeplay Kingz', is_active: 1 }, { id: 2, room_code: '7000001', name: 'Second Room', is_active: 1 }]];
     }
     if (sql.includes('FROM game_rooms WHERE id = ? FOR UPDATE')) return [[params[0] <= 2 ? { id: params[0], name: 'Second Room' } : undefined].filter(Boolean)];
-    if (sql.includes('FROM tier_welcome_month WHERE game_room_id = ? AND enabled = 1')) return [welcomeRunning ? [{ running: 1 }] : []];
+    if (sql.includes('FROM tier_welcome_month WHERE game_room_id = ? AND (planned_starts_on')) return [welcomeRunning ? [{ running: 1 }] : []];
     if (/^\s*(UPDATE|INSERT|DELETE)/i.test(sql)) return [{ affectedRows: 1, insertId: 1 }];
     if (sql.includes('COUNT(')) return [[{ total: 0, pending: 0, count: 0, unreadCount: 0 }]];
     return [[]];

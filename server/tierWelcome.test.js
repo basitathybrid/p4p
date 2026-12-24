@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { shownTierSql, earnedTierSql, easternMidnightUtc, oneMonthAfter, validateEndDate } = require('./tierWelcome');
+const { shownTierSql, earnedTierSql, easternMidnightUtc, oneMonthAfter, validateEndDate, validateStartDate } = require('./tierWelcome');
 const { easternDateString, addDays } = require('./easternTime');
 const { currentPeriod, assignPeriods } = require('./tierPeriod');
 
@@ -28,6 +28,18 @@ test('end date must be a real date after today and at most 92 days away', () => 
   assert.match(validateEndDate('2027-02-30'), /valid end date/);
   assert.equal(validateEndDate(addDays(today, 30)), null);
   assert.match(validateEndDate(addDays(today, 93)), /at most 92 days/);
+});
+
+test('a planned month starts today or later, and its end counts from its start', () => {
+  const today = easternDateString();
+  const start = addDays(today, 60);
+  assert.equal(validateStartDate(today), null);
+  assert.match(validateStartDate(addDays(today, -1)), /cannot be before today/);
+  assert.match(validateStartDate(addDays(today, 366)), /at most 365 days/);
+  assert.match(validateStartDate('2027-02-30'), /valid start date/);
+  assert.match(validateEndDate(start, start), /after the start date/);
+  assert.equal(validateEndDate(addDays(start, 92), start), null);
+  assert.match(validateEndDate(addDays(start, 93), start), /at most 92 days after the start date/);
 });
 
 const on = (day, amount) => ({ at: `${day} 12:00:00`, amount });

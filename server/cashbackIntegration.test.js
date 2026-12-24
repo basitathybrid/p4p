@@ -299,6 +299,40 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   assert.equal((await usage(ANN)).ends, day(29));
   await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL WHERE game_room_id = 1');
 
+  // ----- A Welcome Month planned for a later day -----
+  const { startPlannedMonths } = require('./tierWelcome');
+  const plan = () => one("SELECT enabled, DATE_FORMAT(planned_starts_on, '%Y-%m-%d') AS starts, DATE_FORMAT(planned_ends_on, '%Y-%m-%d') AS ends, DATE_FORMAT(started_at, '%Y-%m-%d %H:%i:%s') AS started FROM tier_welcome_month WHERE game_room_id = 1");
+  const hellos = async () => Number((await one("SELECT COUNT(*) AS n FROM notifications WHERE recipient_id = ? AND event_key LIKE 'tier-welcome:start:%'", [ANN])).n);
+  await clear();
+  const beforePlan = await hellos();
+  await deposit(ANN, 2500, day0);
+  assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { startsOn: day(5), endsOn: day(5) })).status, 400);
+  assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { startsOn: day(-1), endsOn: day(20) })).status, 400);
+  assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { startsOn: day(5), endsOn: day(35) })).status, 200);
+  await startPlannedMonths();
+  await runWelcomeMonthJobs();
+  assert.deepEqual({ ...(await plan()) }, { enabled: 0, starts: day(5), ends: day(35), started: null });
+  assert.deepEqual([(await usage(ANN)).shown, Number((await usage(ANN)).period_volume), await hellos()], ['Silver', 2500, beforePlan], 'a plan changes nothing yet');
+  const shownPlan = await (await fetch(`http://127.0.0.1:${server.address().port}/api/supervisor/tier-welcome`, { headers: { Authorization: `Bearer ${staff}` } })).json();
+  assert.deepEqual([shownPlan.settings.active, shownPlan.settings.planned.startsOn, shownPlan.settings.planned.endsOn], [false, day(5), day(35)]);
+  // The dates can be changed, and the plan cancelled.
+  assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { startsOn: day(6), endsOn: day(30) })).status, 200);
+  assert.deepEqual([(await plan()).starts, (await plan()).ends], [day(6), day(30)]);
+  assert.equal((await welcomeApp('supervisor/tier-welcome/stop', 'POST')).status, 200);
+  await startPlannedMonths({ now: new Date(easternMidnightUtc(day(7))) });
+  assert.deepEqual({ ...(await plan()) }, { enabled: 0, starts: null, ends: null, started: null }, 'a cancelled plan never starts');
+  // Its day comes: not a second before midnight, once, and counted from midnight.
+  assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { startsOn: day(1), endsOn: day(31) })).status, 200);
+  const midnight = easternMidnightUtc(day(1)).getTime();
+  await startPlannedMonths({ now: new Date(midnight - 1000) });
+  assert.equal((await plan()).enabled, 0);
+  await Promise.all([startPlannedMonths({ now: new Date(midnight) }), startPlannedMonths({ now: new Date(midnight) })]);
+  assert.deepEqual({ ...(await plan()) }, { enabled: 1, starts: null, ends: null, started: utc(day(1)) });
+  assert.equal(await hellos(), beforePlan + 1);
+  assert.deepEqual([(await customerWelcomeStatus(ANN, 1)).active, (await usage(ANN)).shown, Number((await usage(ANN)).period_volume)], [true, 'Bronze', 0], 'on, and everyone starts from zero');
+  assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { startsOn: day(3), endsOn: day(31) })).status, 409);
+  await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL, ended_at = NULL WHERE game_room_id = 1');
+
   // ----- Supervisors change how long a tier lasts -----
   await db.query('DELETE FROM tier_period_lengths');
   await clear();

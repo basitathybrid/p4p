@@ -1359,6 +1359,17 @@ const MIGRATIONS = [
       }
     },
   },
+  {
+    // Diamond Welcome Month can be set to start on a later day (US Eastern).
+    id: '050_welcome_month_plan',
+    async up(conn) {
+      const [columns] = await conn.query(
+        "SELECT COUNT(*) AS count FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'tier_welcome_month' AND column_name = 'planned_starts_on'",
+      );
+      if (columns[0].count) return;
+      await conn.query('ALTER TABLE tier_welcome_month ADD COLUMN planned_starts_on DATE NULL, ADD COLUMN planned_ends_on DATE NULL, ADD COLUMN planned_by VARCHAR(120) NULL');
+    },
+  },
 ];
 
 async function migrateDatabase() {

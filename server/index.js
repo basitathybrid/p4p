@@ -2190,7 +2190,7 @@ async function startServer() {
   startChatRetention();
   startFeedCleanup();
   startBirthdayJobs();
-  startWelcomeMonthJobs();
+  await startWelcomeMonthJobs();
   startPayfeSync();
   referrals.startReferralJobs();
   app.listen(PORT, () => {

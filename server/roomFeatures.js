@@ -195,11 +195,11 @@ router.put('/rooms/:roomId/:featureKey', requireSupervisorAuth, requirePlatformO
       await conn.rollback();
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Game room not found.' });
     }
-    // A running Welcome Month shows every player as Diamond; switching the feature off
+    // A planned Welcome Month would still start, and a running one shows every player as Diamond; switching the feature off
     // underneath it would leave players stuck there, so it has to be stopped first.
     if (featureKey === 'welcome_month' && !enabled) {
       const [[welcome]] = await conn.query(
-        'SELECT 1 AS running FROM tier_welcome_month WHERE game_room_id = ? AND enabled = 1 AND ends_at > UTC_TIMESTAMP()',
+        'SELECT 1 AS running FROM tier_welcome_month WHERE game_room_id = ? AND (planned_starts_on IS NOT NULL OR (enabled = 1 AND ends_at > UTC_TIMESTAMP()))',
         [roomId],
       );
       if (welcome) {
@@ -207,7 +207,7 @@ router.put('/rooms/:roomId/:featureKey', requireSupervisorAuth, requirePlatformO
         return res.status(409).json({
           success: false,
           code: 'WELCOME_MONTH_RUNNING',
-          message: `A Diamond Welcome Month is running in ${room.name}. Stop it on the Diamond Welcome Month page first.`,
+          message: `A Diamond Welcome Month is running or planned in ${room.name}. Stop it on the Diamond Welcome Month page first.`,
         });
       }
     }

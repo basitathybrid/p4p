@@ -10949,12 +10949,16 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 }
 
 .welcome-month-state.is-on { background: #3bb273; color: #0d2416; }
+.welcome-month-state.is-planned { background: #f5c542; color: #140b26; }
 
 .welcome-month-stats {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
+
+.welcome-month-stats.has-start { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.welcome-month-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 
 .welcome-month-field { display: grid; gap: 6px; align-content: start; }
 .welcome-month-field label { color: #cdb9ea; font-size: 13px; }
@@ -11048,7 +11052,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .welcome-month-confirm p { flex: 1 1 320px; margin: 0; color: #e7defa; font-size: 14px; line-height: 1.5; }
 .welcome-month-confirm p b { color: #fff; }
 .welcome-month-confirm > div { display: flex; flex-wrap: wrap; gap: 10px; }
-.welcome-month-confirm .welcome-month-field { flex: 0 1 220px; }
+.welcome-month-confirm.is-start p { flex-basis: 100%; }
+.welcome-month-confirm > .welcome-month-field { display: grid; flex: 1 1 200px; gap: 6px; }
 
 .welcome-month-btn {
   min-height: 44px;
@@ -11072,12 +11077,19 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 @media (max-width: 760px) {
   .welcome-month { padding: 16px; }
   .welcome-month-head { flex-wrap: wrap; }
-  .welcome-month-stats { grid-template-columns: minmax(0, 1fr); }
+  .welcome-month-stats, .welcome-month-stats.has-start { grid-template-columns: minmax(0, 1fr); }
   .welcome-month-after ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .welcome-month-actions .welcome-month-btn,
+  .welcome-month-buttons, .welcome-month-actions .welcome-month-btn,
   .welcome-month-confirm > div,
   .welcome-month-confirm .welcome-month-btn { width: 100%; }
   .welcome-month-confirm .welcome-month-field { flex-basis: 100%; }
+  /* The title says it too, and needs the room. */
+  .welcome-month-state { display: none; }
+  .welcome-month-head { align-items: flex-start; }
+}
+
+@media (min-width: 761px) and (max-width: 1100px) {
+  .welcome-month-stats.has-start { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 /* Diamond Welcome Month on customer screens. */

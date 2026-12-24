@@ -15,9 +15,14 @@ const { startTierDay, recountPlayers, getWelcomeWindow } = require('./tierPeriod
 // Each game room has its own settings row (keyed by game_room_id) and switches the month on
 // for its own players only. Rows store moments in UTC; the end date is an Eastern date and
 // the month runs to the end of that day in Eastern time.
+//
+// It starts at once, or on a later day: the planned_ columns hold that plan, and a timed check
+// starts the month at midnight Eastern. A plan changes nothing for players until then.
 
 const REMINDER_DAYS = 3;
 const MAX_LENGTH_DAYS = 92;
+const MAX_PLAN_DAYS = 365;
+const PLAN_CHECK_SECONDS = 15;
 const TIERS = ['Bronze', 'Silver', 'Gold', 'Diamond'];
 
 // True while the month is on and its end has not passed. Used inside SQL everywhere a
@@ -106,11 +111,13 @@ async function readSettings(conn, gameRoomId) {
     `SELECT enabled, DATE_FORMAT(ends_on, '%Y-%m-%d') AS endsOn,
             DATE_FORMAT(started_at, '%Y-%m-%d %H:%i:%s') AS startedAt,
             DATE_FORMAT(ends_at, '%Y-%m-%d %H:%i:%s') AS endsAt,
+            DATE_FORMAT(planned_starts_on, '%Y-%m-%d') AS plannedStartsOn,
+            DATE_FORMAT(planned_ends_on, '%Y-%m-%d') AS plannedEndsOn, planned_by AS plannedBy,
             started_by AS startedBy, (enabled = 1 AND ends_at > UTC_TIMESTAMP()) AS active
      FROM tier_welcome_month WHERE game_room_id = ?`,
     [gameRoomId],
   );
-  if (!row) return { enabled: false, active: false, endsOn: null, endsAt: null, startedAt: null, startedBy: null, daysLeft: 0 };
+  if (!row) return { enabled: false, active: false, endsOn: null, endsAt: null, startedAt: null, startedBy: null, daysLeft: 0, planned: null };
   const endsAt = fromUtcSql(row.endsAt);
   const active = Boolean(Number(row.active));
   return {
@@ -122,6 +129,13 @@ async function readSettings(conn, gameRoomId) {
     startedAt: row.startedAt ? fromUtcSql(row.startedAt).toISOString() : null,
     startedBy: row.startedBy,
     daysLeft: active && endsAt ? Math.max(1, Math.ceil((endsAt.getTime() - Date.now()) / 86400000)) : 0,
+    planned: !active && row.plannedStartsOn ? {
+      startsOn: row.plannedStartsOn,
+      startsOnLabel: dateLabel(row.plannedStartsOn),
+      endsOn: row.plannedEndsOn,
+      endsOnLabel: dateLabel(row.plannedEndsOn),
+      by: row.plannedBy,
+    } : null,
   };
 }
 
@@ -268,7 +282,71 @@ async function runWelcomeMonthJobsForRoom(gameRoomId) {
   }
 }
 
-function startWelcomeMonthJobs() {
+// Switches the month on from `startedAt` until the end of `endsOn`, and tells everyone.
+async function startMonth(conn, { gameRoomId, startedAt, endsOn, startedBy }) {
+  await conn.query(
+    `UPDATE tier_welcome_month
+     SET enabled = 1, started_at = ?, started_by = ?, ends_on = ?, ends_at = ?, reminder_sent_at = NULL, ended_at = NULL,
+         planned_starts_on = NULL, planned_ends_on = NULL, planned_by = NULL
+     WHERE game_room_id = ?`,
+    [utcSql(startedAt), startedBy, endsOn, utcSql(easternMidnightUtc(addDays(endsOn, 1))), gameRoomId],
+  );
+  // Everyone starts from $0: only its own deposits decide the tier when it ends.
+  await recountPlayers(conn, gameRoomId);
+  const stamp = Date.now();
+  await notifyAllPlayers(conn, {
+    gameRoomId,
+    title: 'Welcome to Diamond!',
+    // A player whose tier is held down by hand does not get the Diamond rewards.
+    messageSql: "CONCAT('Everyone is Diamond for our Diamond Welcome Month, until ', ?, '.', IF(u.tier_override IS NULL, ?, ''), ' Keep playing to earn your own tier.')",
+    params: [dateLabel(endsOn), await welcomeOffers(conn, gameRoomId)],
+    keyPrefix: `tier-welcome:start:${stamp}:`,
+    type: 'success',
+  });
+  await notifySupervisors({
+    connection: conn,
+    gameRoomId,
+    title: 'Diamond Welcome Month started',
+    message: `Diamond Welcome Month switched on by ${startedBy}, until ${dateLabel(endsOn)}.`,
+    eventKey: `tier-welcome:started:${stamp}`,
+    actionUrl: '/supervisor/tiers',
+    metadata: { kind: 'tier_welcome', actionLabel: 'Open Tier configuration' },
+  });
+}
+
+// Starts the months whose planned day has come, counted from that day's midnight even when this
+// runs a little late.
+async function startPlannedMonths({ now = new Date() } = {}) {
+  const today = easternDateString(now);
+  const [due] = await db.query('SELECT game_room_id AS id FROM tier_welcome_month WHERE planned_starts_on <= ?', [today]);
+  for (const room of due) {
+    const conn = await db.getConnection();
+    try {
+      await conn.beginTransaction();
+      const [[plan]] = await conn.query(
+        `SELECT DATE_FORMAT(planned_starts_on, '%Y-%m-%d') AS startsOn, DATE_FORMAT(planned_ends_on, '%Y-%m-%d') AS endsOn, planned_by AS plannedBy
+         FROM tier_welcome_month WHERE game_room_id = ? AND planned_starts_on <= ? FOR UPDATE`,
+        [room.id, today],
+      );
+      if (plan) {
+        await startMonth(conn, { gameRoomId: room.id, startedAt: easternMidnightUtc(plan.startsOn), endsOn: plan.endsOn, startedBy: plan.plannedBy });
+        await writeAuditLog({ name: 'System', role: 'system', gameRoomId: room.id }, 'tier_welcome_month_started', 'tier_configuration', null, { ...plan }, conn);
+      }
+      await conn.commit();
+    } catch (error) {
+      await conn.rollback().catch(() => {});
+      console.error('planned Diamond Welcome Month failed to start:', error);
+    } finally {
+      conn.release();
+    }
+  }
+}
+
+// Awaited before the server takes requests, so a month that began while it was off is on.
+async function startWelcomeMonthJobs() {
+  const startPlanned = () => startPlannedMonths().catch((error) => console.error('planned Diamond Welcome Month check failed:', error));
+  await startPlanned();
+  setInterval(startPlanned, PLAN_CHECK_SECONDS * 1000).unref();
   runWelcomeMonthJobs();
   const timer = setInterval(runWelcomeMonthJobs, 5 * 60 * 1000);
   timer.unref();
@@ -276,11 +354,19 @@ function startWelcomeMonthJobs() {
 
 // ---------- Supervisors ----------
 
-function validateEndDate(endsOn) {
+function validateEndDate(endsOn, startsOn = easternDateString()) {
   if (!isDateString(endsOn)) return 'Choose a valid end date.';
+  const planned = startsOn > easternDateString();
+  if (endsOn <= startsOn) return `The end date must be after ${planned ? 'the start date' : 'today'}.`;
+  if (endsOn > addDays(startsOn, MAX_LENGTH_DAYS)) return `The end date can be at most ${MAX_LENGTH_DAYS} days ${planned ? 'after the start date' : 'away'}.`;
+  return null;
+}
+
+function validateStartDate(startsOn) {
+  if (!isDateString(startsOn)) return 'Choose a valid start date.';
   const today = easternDateString();
-  if (endsOn <= today) return 'The end date must be after today.';
-  if (endsOn > addDays(today, MAX_LENGTH_DAYS)) return `The end date can be at most ${MAX_LENGTH_DAYS} days away.`;
+  if (startsOn < today) return 'The start date cannot be before today.';
+  if (startsOn > addDays(today, MAX_PLAN_DAYS)) return `The start date can be at most ${MAX_PLAN_DAYS} days away.`;
   return null;
 }
 
@@ -333,51 +419,45 @@ router.get('/', requireSupervisorAuth, async (req, res) => {
   }
 });
 
+// Starts the month today, or saves (or changes) the plan for a later day.
 router.post('/start', requireSupervisorAuth, express.json({ limit: '1kb' }), async (req, res) => {
   const endsOn = String(req.body?.endsOn || '');
-  const problem = validateEndDate(endsOn);
-  if (problem) return res.status(400).json({ success: false, code: 'INVALID_END_DATE', message: problem });
+  const startsOn = String(req.body?.startsOn || easternDateString());
+  const startProblem = validateStartDate(startsOn);
+  const problem = startProblem || validateEndDate(endsOn, startsOn);
+  if (problem) return res.status(400).json({ success: false, code: startProblem ? 'INVALID_START_DATE' : 'INVALID_END_DATE', message: problem });
 
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
     const gameRoomId = requestRoomId(req);
+    // Locked, so a plan that starts right now and this change cannot cross.
+    await conn.query('SELECT game_room_id FROM tier_welcome_month WHERE game_room_id = ? FOR UPDATE', [gameRoomId]);
     const [[current]] = await conn.query(`SELECT ${welcomeActiveSql('?')} AS active`, [gameRoomId]);
     if (Number(current.active)) {
       await conn.rollback();
       return res.status(409).json({ success: false, code: 'ALREADY_ON', message: 'Diamond Welcome Month is already on.' });
     }
-    const endsAt = easternMidnightUtc(addDays(endsOn, 1));
-    const startedBy = actorName(req.user);
-    await conn.query(
-      `UPDATE tier_welcome_month
-       SET enabled = 1, started_at = UTC_TIMESTAMP(), started_by = ?, ends_on = ?, ends_at = ?,
-           reminder_sent_at = NULL, ended_at = NULL
-       WHERE game_room_id = ?`,
-      [startedBy, endsOn, utcSql(endsAt), gameRoomId],
-    );
-    // Everyone starts from $0: only its own deposits decide the tier when it ends.
-    await recountPlayers(conn, gameRoomId);
-    const stamp = Date.now();
-    await notifyAllPlayers(conn, {
-      gameRoomId,
-      title: 'Welcome to Diamond!',
-      // A player whose tier is held down by hand does not get the Diamond rewards.
-      messageSql: "CONCAT('Everyone is Diamond for our Diamond Welcome Month, until ', ?, '.', IF(u.tier_override IS NULL, ?, ''), ' Keep playing to earn your own tier.')",
-      params: [dateLabel(endsOn), await welcomeOffers(conn, gameRoomId)],
-      keyPrefix: `tier-welcome:start:${stamp}:`,
-      type: 'success',
-    });
-    await notifySupervisors({
-      connection: conn,
-      gameRoomId,
-      title: 'Diamond Welcome Month started',
-      message: `Diamond Welcome Month switched on by ${startedBy}, until ${dateLabel(endsOn)}.`,
-      eventKey: `tier-welcome:started:${stamp}`,
-      actionUrl: '/supervisor/tiers',
-      metadata: { kind: 'tier_welcome', actionLabel: 'Open Tier configuration' },
-    });
-    await writeAuditLog(req.user, 'tier_welcome_month_started', 'tier_configuration', null, { endsOn }, conn);
+    const by = actorName(req.user);
+    if (startsOn > easternDateString()) {
+      await conn.query(
+        'UPDATE tier_welcome_month SET planned_starts_on = ?, planned_ends_on = ?, planned_by = ? WHERE game_room_id = ?',
+        [startsOn, endsOn, by, gameRoomId],
+      );
+      await notifySupervisors({
+        connection: conn,
+        gameRoomId,
+        title: 'Diamond Welcome Month planned',
+        message: `Diamond Welcome Month will run from ${dateLabel(startsOn)} to ${dateLabel(endsOn)}, set by ${by}.`,
+        eventKey: `tier-welcome:planned:${Date.now()}`,
+        actionUrl: '/supervisor/tiers',
+        metadata: { kind: 'tier_welcome', actionLabel: 'Open Tier configuration' },
+      });
+      await writeAuditLog(req.user, 'tier_welcome_month_planned', 'tier_configuration', null, { startsOn, endsOn }, conn);
+    } else {
+      await startMonth(conn, { gameRoomId, startedAt: new Date(), endsOn, startedBy: by });
+      await writeAuditLog(req.user, 'tier_welcome_month_started', 'tier_configuration', null, { endsOn }, conn);
+    }
     await conn.commit();
     return res.json({ success: true, ...(await supervisorView(requestRoomId(req))) });
   } catch (error) {
@@ -437,12 +517,21 @@ router.put('/', requireSupervisorAuth, express.json({ limit: '1kb' }), async (re
   }
 });
 
+// Switches the month off, or cancels a planned one.
 router.post('/stop', requireSupervisorAuth, async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
     const gameRoomId = requestRoomId(req);
+    await conn.query('SELECT game_room_id FROM tier_welcome_month WHERE game_room_id = ? FOR UPDATE', [gameRoomId]);
     const settings = await readSettings(conn, gameRoomId);
+    if (settings.planned) {
+      const { startsOn, endsOn } = settings.planned;
+      await conn.query('UPDATE tier_welcome_month SET planned_starts_on = NULL, planned_ends_on = NULL, planned_by = NULL WHERE game_room_id = ?', [gameRoomId]);
+      await writeAuditLog(req.user, 'tier_welcome_month_plan_cancelled', 'tier_configuration', null, { startsOn, endsOn }, conn);
+      await conn.commit();
+      return res.json({ success: true, ...(await supervisorView(gameRoomId)) });
+    }
     if (!settings.active) {
       await conn.rollback();
       return res.status(409).json({ success: false, code: 'NOT_ON', message: 'Diamond Welcome Month is not on.' });
@@ -482,7 +571,9 @@ module.exports = {
   customerWelcomeStatus,
   startWelcomeMonthJobs,
   runWelcomeMonthJobs,
+  startPlannedMonths,
   easternMidnightUtc,
   oneMonthAfter,
   validateEndDate,
+  validateStartDate,
 };
