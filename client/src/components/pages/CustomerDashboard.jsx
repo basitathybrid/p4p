@@ -8,6 +8,7 @@ import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText 
 import { tierPointsText } from '../../depositPoints'
 import { tierGuide, tierProgress } from '../../tierProgress'
 import { useMyCashback } from './Cashback'
+import myPointsPicture from '../../assets/my-points.png'
 import { EarnHomeCard } from '../ui/EarnHomeCard'
 import { PictureButton } from '../ui/PictureButton'
 import { initials } from '../../initials'
@@ -491,7 +492,9 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           <>
             <span className="stat-head">
               <span>{stat.label}</span>
-              <span className="mini-icon"><Icon name={stat.icon} /></span>
+              {stat.key === 'points'
+                ? <span className="points-picture is-large"><img src={myPointsPicture} alt="" /></span>
+                : <span className="mini-icon"><Icon name={stat.icon} /></span>}
             </span>
             <span className="stat-value">{stat.value}</span>
             <span className="stat-note">

@@ -9811,6 +9811,28 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
     0 0 10px rgba(246, 183, 60, 0.35);
 }
 
+/* The hand with a star coin for My Points. Its outlines are black, so it needs a light circle. */
+.points-picture {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 26px;
+  border: 1.5px solid #f5c542;
+  border-radius: 50%;
+  background: #fff8e1;
+}
+
+/* Same size and spacing as the icons in the boxes beside it. */
+.points-picture.is-large { width: 32px; height: 32px; margin-bottom: 12px; }
+
+.points-picture img {
+  display: block;
+  width: 80%;
+  height: 80%;
+  object-fit: contain;
+}
+
 .cm-coin svg {
   width: 58%;
   height: 58%;
@@ -9925,9 +9947,9 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .cm-stat {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
-  padding: 6px 7px;
+  padding: 6px 5px;
   border: 1px solid rgba(245, 197, 66, 0.32);
   border-radius: 14px;
   background: rgba(18, 6, 31, 0.8);
@@ -9944,6 +9966,11 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   font-size: 10.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Very small phones: the icon goes above, so the words and amounts fit. */
+@media (max-width: 359px) {
+  .cm-stat { flex-direction: column; text-align: center; }
 }
 
 .cm-stat b {
@@ -10589,6 +10616,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .cm-summary-photo { width: 54px; height: 54px; }
   .cm-summary-name strong { font-size: 20px; }
   .cm-stat { padding: 10px 12px; }
+  .cm-stat .points-picture { width: 30px; height: 30px; }
   .cm-stat small { font-size: 12px; }
   .cm-stat b { font-size: 17px; }
   .cm-coin.cm-tile-coin { width: 52px; height: 52px; }
