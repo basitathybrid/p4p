@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing for Lounge Reports: a warning sign on a report. -->
+  <g stroke="#2a1303" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="8" y="7" width="62" height="80" rx="8" fill="#fff0a8"/>
+    <path fill="none" d="M21 24 H57 M21 38 H46 M21 52 H36"/>
+    <path fill="#f3a51a" d="M61 40 Q64 35 67 40 L95 88 Q97 94 91 94 H37 Q31 94 33 88 Z"/>
+    <path fill="none" stroke-width="6" d="M64 57 V72"/>
+    <circle cx="64" cy="83" r="3.6" fill="#2a1303" stroke="none"/>
+  </g>
+</svg>

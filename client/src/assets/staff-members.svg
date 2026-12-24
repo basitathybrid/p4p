@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing for Staff: a team member with a headset and a name badge. -->
+  <g stroke="#2a1303" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#f3a51a" d="M10 95 Q10 62 50 62 Q90 62 90 95 Z"/>
+    <path fill="#fff0a8" d="M38 63 L50 79 L62 63 Z"/>
+    <circle cx="50" cy="38" r="22" fill="#ffdfcf"/>
+    <path fill="none" stroke-width="5" d="M25 38 Q25 8 50 8 Q75 8 75 38"/>
+    <rect x="17" y="32" width="13" height="21" rx="6" fill="#ffd84a"/>
+    <rect x="70" y="32" width="13" height="21" rx="6" fill="#ffd84a"/>
+    <path fill="none" d="M76 53 Q74 62 60 60 M43 47 Q50 53 57 47"/>
+    <rect x="66" y="76" width="15" height="11" rx="2" fill="#fff8e1" stroke-width="3"/>
+  </g>
+</svg>

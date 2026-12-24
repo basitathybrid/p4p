@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing for Game Credit Configuration: coins with a gear. -->
+  <g stroke="#2a1303" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#e08e08" d="M6 62 V78 Q6 89 35 89 Q64 89 64 78 V62 Z"/>
+    <path fill="#ffd84a" d="M6 43 V59 Q6 70 35 70 Q64 70 64 59 V43 Z"/>
+    <path fill="#f3a51a" d="M6 23 V40 Q6 51 35 51 Q64 51 64 40 V23 Z"/>
+    <ellipse cx="35" cy="22" rx="29" ry="12" fill="#fff0a8"/>
+    <polygon fill="#f3a51a" points="90.2,62.4 96.6,63.8 96.6,72.2 90.2,73.6 88.8,76.9 92.4,82.4 86.4,88.4 80.9,84.8 77.6,86.2 76.2,92.6 67.8,92.6 66.4,86.2 63.1,84.8 57.6,88.4 51.6,82.4 55.2,76.9 53.8,73.6 47.4,72.2 47.4,63.8 53.8,62.4 55.2,59.1 51.6,53.6 57.6,47.6 63.1,51.2 66.4,49.8 67.8,43.4 76.2,43.4 77.6,49.8 80.9,51.2 86.4,47.6 92.4,53.6 88.8,59.1"/>
+    <circle cx="72" cy="68" r="9" fill="#fff8e1"/>
+  </g>
+</svg>

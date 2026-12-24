@@ -4,6 +4,7 @@ import { notifyAuditLogUpdated } from '../../auditEvents'
 import { POPULAR_GAMES } from '../../data/popularGames'
 import { AppLayout } from '../layout/AppLayout'
 import './LoungeReports.css'
+import { StaffTitle } from '../ui/PageTitle'
 
 const REFRESH_MS = 30000
 
@@ -102,7 +103,7 @@ export function SupervisorLoungeReportsPage() {
 
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>Lounge Reports</h1></div>
+      <div className="page-header compact"><StaffTitle picture="reports">Lounge Reports</StaffTitle></div>
       <p className="lounge-reports-intro">Messages that players reported in the game lounges. Nothing here needs action until a player reports it.</p>
 
       {status && <div className={`status-banner ${status.type}`} role="status">{status.text}</div>}

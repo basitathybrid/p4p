@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing for Home Banners: a wide photo with slide dots. -->
+  <g stroke="#2a1303" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="4" y="14" width="92" height="56" rx="8" fill="#fff0a8"/>
+    <path fill="#f3a51a" d="M10 66 L34 36 L52 57 L66 43 L90 66 Z"/>
+    <circle cx="72" cy="30" r="7" fill="#ffd84a"/>
+    <circle cx="30" cy="86" r="5.5" fill="#ffe27a"/>
+    <circle cx="50" cy="86" r="5.5" fill="#e08e08"/>
+    <circle cx="70" cy="86" r="5.5" fill="#ffe27a"/>
+  </g>
+</svg>

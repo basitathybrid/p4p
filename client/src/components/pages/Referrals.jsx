@@ -7,7 +7,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import './GameCredit.css'
 import './Referrals.css'
-import { PageTitle, TilePicture } from '../ui/PageTitle'
+import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
 
 const API = config.REST_API.Referrals
 
@@ -311,7 +311,7 @@ function SupervisorReferrals() {
 export function SupervisorReferralsPage() {
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>Refer a Friend</h1></div>
+      <div className="page-header compact"><StaffTitle picture="refer">Refer a Friend</StaffTitle></div>
       <p className="gc-intro">Players invite friends with their own link. When the friend has deposited and the player who invited them is a regular player, you get a request to approve the reward.</p>
       <SupervisorReferrals />
     </AppLayout>

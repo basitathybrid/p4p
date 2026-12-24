@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing for Approved players: a player with a tick. -->
+  <g stroke="#2a1303" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#ffe27a" d="M6 92 Q6 54 40 54 Q74 54 74 92 Z"/>
+    <circle cx="40" cy="31" r="19" fill="#ffdfcf"/>
+    <path fill="#f3a51a" d="M72 45 L79 50 L88 50 L90 59 L97 65 L93 73 L95 82 L86 85 L81 93 L72 90 L63 93 L58 85 L49 82 L51 73 L47 65 L54 59 L56 50 L65 50 Z"/>
+    <path fill="none" stroke-width="6" d="M61 70 L69 78 L84 61"/>
+  </g>
+</svg>

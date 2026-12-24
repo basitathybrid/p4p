@@ -12,6 +12,8 @@ import { CustomerUsageProfile } from '../ui/CustomerUsageProfile'
 import { PlayerFilters } from '../ui/PlayerFilters'
 import { EMPTY_PLAYER_FILTERS } from '../../playerFilters'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
+import { TierPicture } from '../ui/TierPicture'
+import { StaffTitle, TilePicture } from '../ui/PageTitle'
 
 function formatPhone(phone) {
   const digits = String(phone || '').replace(/\D/g, '')
@@ -311,6 +313,9 @@ function BasicUserTable() {
   )
 }
 
+// The tiers behind the last four counts.
+const TIER_ORDER = ['Bronze', 'Silver', 'Gold', 'Diamond']
+
 export function BasicUserDashboard() {
   const stats = useStaffStats()
   const { profileImage } = useProfilePicture('basic')
@@ -327,7 +332,7 @@ export function BasicUserDashboard() {
           <div className="basic-profile-upload">
             {profileImage && !profileImageFailed
               ? <img src={profileImage} alt="Basic user profile" onError={() => setProfileImageFailed(true)} />
-              : <Icon name="user" />}
+              : <TilePicture name="staff" className="banner-picture" />}
           </div>
           <div className="basic-banner-text">
             <span className="basic-banner-kicker">PayFe operations workspace</span>
@@ -342,7 +347,7 @@ export function BasicUserDashboard() {
       <div className="summary-grid five-up">
         {stats.map((card, index) => (
           <div className={`stat-compact ${card.tone}`} key={card.title}>
-            <div className="mini-icon"><Icon name={index === 0 ? 'user' : index === 1 ? 'trophy' : index === 2 ? 'shield' : index === 3 ? 'star' : 'diamond'} /></div>
+            {index === 0 ? <TilePicture name="approved" className="is-row" /> : <TierPicture tier={TIER_ORDER[index - 1]} />}
             <div className="mini-top">{card.title}</div>
             <div className="mini-value">{card.value}</div>
             <div className="mini-note">{card.percent}</div>
@@ -364,7 +369,7 @@ export function BasicUserPage({ section }) {
   if (section === 'customers') {
     content = (
       <>
-        <h1 className="basic-section-title">Player Details</h1>
+        <StaffTitle picture="players" className="basic-section-title">Player Details</StaffTitle>
         <p className="basic-section-intro">Find a player to see their deposits, tier and history.</p>
         <div className="view-only-alert">
           <Icon name="info" /> Select an approved player to edit their details.
@@ -375,7 +380,7 @@ export function BasicUserPage({ section }) {
   } else if (section === 'tiers') {
     content = (
       <>
-        <h1 className="basic-section-title">Rewards &amp; Tiers</h1>
+        <StaffTitle picture="tiers" className="basic-section-title">Rewards &amp; Tiers</StaffTitle>
         <BasicTierThresholds />
       </>
     )

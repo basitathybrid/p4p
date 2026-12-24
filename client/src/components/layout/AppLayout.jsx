@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { GameRoomSwitcher } from '../ui/GameRoomSwitcher'
 import { Icon } from '../ui/Icon'
+import { PICTURES, TilePicture } from '../ui/PageTitle'
 import { TopbarPanel } from '../ui/TopbarPanel'
 import roles from '../../data/roles'
 import { isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
@@ -99,29 +100,29 @@ export function AppLayout({ route, children }) {
     { label: 'Chat', picture: chatPicture, to: '/customer/chat', match: (path) => path.startsWith('/customer/chat') },
     { label: 'Profile', picture: myProfilePicture, to: '/customer/profile', match: (path) => path.startsWith('/customer/profile') },
   ]
-  const supervisorSidebar = {
-    Dashboard: 'dashboard',
-    'Player Details': 'users',
-    'Rewards & Tiers': 'tier-config',
-    'Members Approval': 'pending',
-    'Game Credit': 'gamepad',
-    'Game Credit Configuration': 'coins',
-    'All Transactions': 'money',
-    'Tier Configuration': 'tier-config',
-    'Home Banners': 'image',
-    'Community Feed': 'feed',
-    'Daily Missions': 'spark',
-    'Audit Logs': 'audit',
-    'Support Chat': 'headset',
-    'Lounge Reports': 'alert',
-    'ID Verifications': 'shield',
-    'Birthday Freeplay': 'gift',
-    Cashback: 'money',
-    'Refer a Friend': 'heart',
-    Staff: 'users',
-    'Game Room Features': 'toggles',
-    'PayFe Sync': 'refresh',
-    Settings: 'settings',
+  const staffPictures = {
+    Dashboard: PICTURES.home,
+    'Player Details': PICTURES.players,
+    'Rewards & Tiers': PICTURES.tiers,
+    'Members Approval': PICTURES.approvals,
+    'Game Credit': PICTURES.claim,
+    'Game Credit Configuration': PICTURES.creditSettings,
+    'All Transactions': PICTURES.transactions,
+    'Tier Configuration': PICTURES.tiers,
+    'Home Banners': PICTURES.banners,
+    'Community Feed': PICTURES.feed,
+    'Daily Missions': PICTURES.missions,
+    'Audit Logs': PICTURES.audit,
+    'Support Chat': PICTURES.chat,
+    'Lounge Reports': PICTURES.reports,
+    'ID Verifications': PICTURES.ids,
+    'Birthday Freeplay': PICTURES.birthday,
+    Cashback: PICTURES.cashback,
+    'Refer a Friend': PICTURES.refer,
+    Staff: PICTURES.staff,
+    'Game Room Features': PICTURES.features,
+    'PayFe Sync': PICTURES.sync,
+    Settings: PICTURES.settings,
   }
   const supervisorPaths = {
     'Members Approval': '/supervisor/approvals',
@@ -573,7 +574,8 @@ export function AppLayout({ route, children }) {
               .filter((item) => (item !== 'Game Room Features' && item !== 'PayFe Sync') || (route === 'supervisor' && platformOwner))
               .map((item, index) => ({
               label: index === 0 ? 'Home' : item,
-              icon: index === 0 ? 'home' : supervisorSidebar[item] || 'info',
+              picture: index === 0 ? PICTURES.home : staffPictures[item],
+              icon: 'info',
             to: route === 'supervisor' && supervisorPaths[item]
               ? supervisorPaths[item]
               : route === 'basic' && basicPaths[item]
@@ -683,7 +685,7 @@ export function AppLayout({ route, children }) {
           <div className="topbar-actions">
             {isStaffPortal && (
               <div className="supervisor-mobile-identity" aria-label={`Signed in as ${displayUser.name}`}>
-                <span className="supervisor-mobile-identity-icon"><Icon name="user" /></span>
+                <TilePicture name="staff" className="supervisor-mobile-identity-picture" />
                 <span className="supervisor-mobile-identity-copy">
                   <span className="supervisor-mobile-identity-tags">
                     <span className="supervisor-mobile-identity-tag">{route !== 'supervisor' ? 'PayFe Operations' : platformOwner ? 'Platform Owner' : 'CK Manager'}</span>
@@ -924,8 +926,8 @@ export default AppLayout
 // Configuration; clicking the item itself opens Requests. On phones and touch screens there is no hover,
 // so tapping the item shows the two choices underneath it instead.
 const GAME_CREDIT_LINKS = [
-  { tab: 'requests', label: 'Game Credit Requests', hint: 'Review and complete player requests', icon: 'history' },
-  { tab: 'configuration', label: 'Game Credit Configuration', hint: '$1 rate and credit amounts', icon: 'settings' },
+  { tab: 'requests', label: 'Game Credit Requests', hint: 'Review and complete player requests', picture: 'claim' },
+  { tab: 'configuration', label: 'Game Credit Configuration', hint: '$1 rate and credit amounts', picture: 'creditSettings' },
 ]
 
 function GameCreditNavItem({ item, isActive, onNavigate }) {
@@ -1011,7 +1013,7 @@ function GameCreditNavItem({ item, isActive, onNavigate }) {
           if (event.key === 'Escape') setFlyout(null)
         }}
       >
-        <span className="nav-icon"><Icon name={item.icon} /></span>
+        <span className="nav-icon has-picture"><img src={item.picture} alt="" /></span>
         <span className="nav-label">{item.label}</span>
         {badge}
         <span className={`nav-sub-arrow ${expanded ? 'is-open' : ''}`} aria-hidden="true">▸</span>
@@ -1027,7 +1029,7 @@ function GameCreditNavItem({ item, isActive, onNavigate }) {
               className={`nav-sub-item ${isActive && currentTab === link.tab ? 'is-current' : ''}`}
               onClick={(event) => { event.preventDefault(); go(link.tab) }}
             >
-              <span className="nav-sub-coin"><Icon name={link.icon} /></span>
+              <TilePicture name={link.picture} className="nav-sub-picture" />
               <span>{link.tab === 'requests' ? 'Requests' : 'Configuration'}</span>
               {link.tab === 'requests' && badge}
             </a>
@@ -1055,7 +1057,7 @@ function GameCreditNavItem({ item, isActive, onNavigate }) {
               onClick={(event) => { event.preventDefault(); go(link.tab) }}
               onBlur={(event) => { if (!event.currentTarget.parentElement.contains(event.relatedTarget)) closeSoon() }}
             >
-              <span className="nav-sub-coin"><Icon name={link.icon} /></span>
+              <TilePicture name={link.picture} className="nav-sub-picture" />
               <span className="nav-flyout-text"><b>{link.label}</b><small>{link.hint}</small></span>
               {link.tab === 'requests' && badge}
             </a>

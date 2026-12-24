@@ -5,6 +5,7 @@ import { notifyAuditLogUpdated } from '../../auditEvents'
 import { forgetRoomFeatures } from '../../roomFeatures'
 import { CopyLink, roomLinkFor } from '../ui/RoomLinkBox'
 import './SupervisorFeatures.css'
+import { StaffTitle } from '../ui/PageTitle'
 
 // The platform owner (Damian's master account) switches features on or off for each game
 // room. The server checks every change; this page only shows the switches.
@@ -210,7 +211,7 @@ function SupervisorFeatures() {
 export function SupervisorFeaturesPage() {
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>Game Room Features</h1></div>
+      <div className="page-header compact"><StaffTitle picture="features">Game Room Features</StaffTitle></div>
       <SupervisorFeatures />
     </AppLayout>
   )

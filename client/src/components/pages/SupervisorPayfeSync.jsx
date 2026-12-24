@@ -4,6 +4,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import './SupervisorPayfeSync.css'
+import { StaffTitle } from '../ui/PageTitle'
 
 // PayFe sync, check only: the server reads PayFe's transactions every 5 minutes and keeps them
 // beside the CSV uploads. This page shows whether that is working and how PayFe's numbers
@@ -491,7 +492,7 @@ function SupervisorPayfeSync() {
 export function SupervisorPayfeSyncPage() {
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>PayFe Sync</h1></div>
+      <div className="page-header compact"><StaffTitle picture="sync">PayFe Sync</StaffTitle></div>
       <SupervisorPayfeSync />
     </AppLayout>
   )

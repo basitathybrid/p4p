@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing for P3M Manual Upload: a file going up. -->
+  <g stroke="#2a1303" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#fff0a8" d="M24 5 H58 L80 27 V60 H24 Z"/>
+    <path fill="#e08e08" d="M58 5 L80 27 H58 Z"/>
+    <path fill="none" d="M34 24 H48 M34 36 H46"/>
+    <path fill="#ffd84a" d="M8 62 H28 V76 H72 V62 H92 V86 Q92 94 84 94 H16 Q8 94 8 86 Z"/>
+    <path fill="#f3a51a" d="M52 33 L74 56 H61 V70 H43 V56 H30 Z"/>
+  </g>
+</svg>

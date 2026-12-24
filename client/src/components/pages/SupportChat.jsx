@@ -8,7 +8,7 @@ import { SupportAttachment } from '../ui/SupportAttachment'
 import { SupportFieldIcon } from '../ui/SupportFieldIcon'
 import './SupportChat.css'
 import { trackEvent } from '../../analytics'
-import { PageTitle, TilePicture } from '../ui/PageTitle'
+import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
 
 // The server sends ages in seconds (from the database clock); turn them into moments on this device.
 function withInboxTimes(rows) {
@@ -348,7 +348,7 @@ export function SupportChatPage({ role }) {
 
   return (
     <AppLayout route={role}>
-      {isCustomer ? <PageTitle picture="chat" title="Chat With Us" /> : <div className="page-header compact"><h1>Support Chat</h1></div>}
+      {isCustomer ? <PageTitle picture="chat" title="Chat With Us" /> : <div className="page-header compact"><StaffTitle picture="chat">Support Chat</StaffTitle></div>}
       <section className={`support-chat card-light${isCustomer ? ' support-chat-customer' : ''}${!isCustomer && phone ? ' support-thread-open' : ''}`}>
         {isCustomer && <div className="support-mobile-bar">
           <button type="button" className="support-minimize" onClick={minimize}><Icon name="chevron-down" /><span>Minimize</span></button>

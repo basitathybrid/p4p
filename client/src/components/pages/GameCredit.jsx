@@ -7,7 +7,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import './GameCredit.css'
 import { trackEvent } from '../../analytics'
-import { PageTitle, TilePicture } from '../ui/PageTitle'
+import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
 
 
 const API = config.REST_API.GameCredit
@@ -567,7 +567,7 @@ function GameCreditConfig({ role }) {
     return (
       <div className="gc-config is-readonly">
         <div className="gc-lock"><Coin name="lock" size="sm" />View only. Only supervisors can change Game Credit settings.</div>
-        <div className="gc-rate"><Coin name="coins" />$1 = <b>{formatPoints(saved.pointsPerDollar)}</b> points</div>
+        <div className="gc-rate"><TilePicture name="points" className="is-row" />$1 = <b>{formatPoints(saved.pointsPerDollar)}</b> points</div>
         <table className="data-table gc-config-table">
           <thead><tr><th>Credit</th><th>Costs</th><th>Shown to players</th></tr></thead>
           <tbody>
@@ -585,7 +585,7 @@ function GameCreditConfig({ role }) {
     <div className="gc-config">
       <div className="gc-config-main">
         <label className="gc-rate">
-          <Coin name="coins" />
+          <TilePicture name="points" className="is-row" />
           <span>$1 =</span>
           <input inputMode="numeric" value={draft.rate} aria-label="Points for one dollar" onChange={(event) => { setStatus(''); setDraft({ ...draft, rate: event.target.value.replace(/[^\d]/g, '') }) }} />
           <span>points</span>
@@ -638,7 +638,7 @@ function GameCreditConfig({ role }) {
         {preview.length === 0 && <p className="gc-muted">No amounts are shown, so players can’t ask for game credit.</p>}
         {preview.map((amount) => (
           <div key={amount} className="gc-preview-row">
-            <Coin name="gamepad" />
+            <TilePicture name="games" className="is-row" />
             <div><b>${amount} Game Credit</b><span>{rate ? `${formatPoints(amount * rate)} points` : '—'}</span></div>
           </div>
         ))}
@@ -655,7 +655,7 @@ export function SupervisorGameCreditPage() {
   const tab = searchParams.get('tab') === 'configuration' ? 'configuration' : 'requests'
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>Game Credit</h1></div>
+      <div className="page-header compact"><StaffTitle picture="claim">Game Credit</StaffTitle></div>
       <p className="gc-intro">
         {tab === 'requests'
           ? 'Check requests, add the credit in the game, then mark them completed.'
@@ -676,7 +676,7 @@ export function SupervisorGameCreditPage() {
 export function BasicGameCreditConfigPage() {
   return (
     <AppLayout route="basic">
-      <div className="page-header compact gc-page-header"><h1>Game Credit Configuration</h1></div>
+      <div className="page-header compact gc-page-header"><StaffTitle picture="creditSettings">Game Credit Configuration</StaffTitle></div>
       <p className="gc-intro">How many points $1 of game credit costs, and which amounts players can choose.</p>
       <section className="supervisor-audit-panel card-light gc-supervisor">
         <GameCreditConfig role="basic" />

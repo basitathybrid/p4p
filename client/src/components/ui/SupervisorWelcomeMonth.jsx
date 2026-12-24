@@ -4,6 +4,7 @@ import { Icon } from './Icon'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
+import { TierPicture } from './TierPicture'
 
 // Diamond Welcome Month: a supervisor picks a start and an end date, and every player is shown
 // as Diamond between them. With today as the start it begins at once. Deposits made while it is on decide each player's tier when it ends.
@@ -35,14 +36,6 @@ function oneMonthAfter(dateString) {
 }
 
 const daysBetween = (from, to) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000)
-
-function DiamondIcon() {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
-      <path d="M6 3h12l4 6-10 12L2 9z" /><path d="M2 9h20M12 21 8 9l4-6 4 6z" />
-    </svg>
-  )
-}
 
 // Hidden while the platform owner has the Diamond Welcome Month switched off for this room.
 export function SupervisorWelcomeMonth() {
@@ -151,7 +144,7 @@ function WelcomeMonthPanel() {
   return (
     <section className={`welcome-month card-light${active ? ' is-on' : ''}`} aria-labelledby="welcome-month-title">
       <div className="welcome-month-head">
-        <span className="welcome-month-icon"><DiamondIcon /></span>
+        <TierPicture tier="Diamond" className="welcome-month-picture" />
         <div className="welcome-month-heading">
           <h3 id="welcome-month-title">Diamond Welcome Month is {state}</h3>
           <p>

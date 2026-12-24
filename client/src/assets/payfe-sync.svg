@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing for PayFe Sync: two arrows around a coin. -->
+  <g stroke="#2a1303" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path stroke-width="17" fill="none" d="M15 45 Q20 14 50 14 Q66 14 77 25 M85 55 Q80 86 50 86 Q34 86 23 75"/>
+    <path stroke="#f3a51a" stroke-width="9" fill="none" d="M15 45 Q20 14 50 14 Q66 14 77 25 M85 55 Q80 86 50 86 Q34 86 23 75"/>
+    <path fill="#f3a51a" d="M90 9 V39 H60 Z"/>
+    <path fill="#f3a51a" d="M10 91 V61 H40 Z"/>
+    <circle cx="50" cy="50" r="20" fill="#ffd84a"/>
+    <path fill="none" stroke-width="4.5" d="M57 43 Q55 39 50 39 Q43 39 43 44.500 Q43 50 50 50 Q57 50 57 55.500 Q57 61 50 61 Q45 61 43 57 M50 35 V65"/>
+  </g>
+</svg>

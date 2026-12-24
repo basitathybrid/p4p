@@ -89,10 +89,10 @@ export function TierBadge({ label }) {
   return <span className={`tier-badge ${tierMap[label] || 'tier-default'}`}>{label}</span>
 }
 
-export function StatCard({ title, value, note, tone = 'blue' }) {
+export function StatCard({ title, value, note, tone = 'blue', picture }) {
   return (
     <div className={`stat-card ${tone}`}>
-      <div className="stat-icon"><Icon name={tone === 'green' ? 'check' : tone === 'purple' ? 'upload' : tone === 'orange' ? 'alert' : 'user'} /></div>
+      {picture ? <span className="stat-picture is-row stat-card-picture" aria-hidden="true"><img src={picture} alt="" /></span> : <div className="stat-icon"><Icon name={tone === 'green' ? 'check' : tone === 'purple' ? 'upload' : tone === 'orange' ? 'alert' : 'user'} /></div>}
       <div className="stat-title">{title}</div>
       <div className="stat-value">{value}</div>
       <div className="stat-note">{note}</div>

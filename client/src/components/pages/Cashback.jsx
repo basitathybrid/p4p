@@ -10,7 +10,7 @@ import { TierBadge } from '../ui/Icon'
 import './GameCredit.css'
 import './Referrals.css'
 import './Cashback.css'
-import { PageTitle } from '../ui/PageTitle'
+import { PageTitle, StaffTitle } from '../ui/PageTitle'
 import { TierPicture } from '../ui/TierPicture'
 
 const API = config.REST_API.Cashback
@@ -357,7 +357,7 @@ function SupervisorCashback() {
 export function SupervisorCashbackPage() {
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>Cashback</h1></div>
+      <div className="page-header compact"><StaffTitle picture="cashback">Cashback</StaffTitle></div>
       <p className="gc-intro">Players get part of every deposit back, at the rate of their tier. Load it into their game account as the deposits come in.</p>
       <SupervisorCashback />
     </AppLayout>

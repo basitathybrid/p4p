@@ -5,6 +5,7 @@ import { Icon } from '../ui/Icon'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { BANNER_TYPES, makeCover, openBannerImage } from '../../bannerImage'
 import { CoverPhotoEditor } from '../ui/CoverPhotoEditor'
+import { StaffTitle } from '../ui/PageTitle'
 
 // Master account only: the banners that slide across the top of the customer home screen.
 
@@ -295,7 +296,7 @@ function SupervisorBanners() {
 export function SupervisorBannersPage() {
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>Home Banners</h1></div>
+      <div className="page-header compact"><StaffTitle picture="banners">Home Banners</StaffTitle></div>
       <SupervisorBanners />
     </AppLayout>
   )

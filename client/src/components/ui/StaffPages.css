@@ -1,0 +1,50 @@
+/* Owner, CK Manager and staff screens: the same cream and gold pictures as the players' pages. */
+.staff-title { display: flex; align-items: center; gap: 12px; }
+.staff-title .page-title-picture { width: 44px; height: 44px; }
+.staff-heading { display: flex; align-items: center; gap: 10px; }
+.staff-heading .stat-picture { width: 32px; height: 32px; }
+.stat-picture.stat-card-picture { width: 48px; height: 48px; margin-bottom: 12px; }
+.nav-sub-picture.nav-sub-picture { width: 30px; height: 30px; }
+
+/* Small line icons: dark brown on the cream circle with the gold ring. */
+:is(.supervisor-shell, .basic-shell) :is(.gc-coin.gc-coin, .mission-card-icon.mission-card-icon.mission-card-icon:not(.has-picture)) {
+  border: 1.5px solid #f5c542;
+  box-sizing: border-box;
+  background: #fff8e1;
+  box-shadow: none;
+  color: #2a1303;
+}
+:is(.supervisor-shell, .basic-shell) :is(.gc-coin.gc-coin, .mission-card-icon.mission-card-icon.mission-card-icon:not(.has-picture)) svg { filter: none; }
+
+/* Tiers show their medal or diamond. */
+.threshold-item .tier-picture { width: 40px; height: 40px; }
+.stat-compact .tier-picture { width: 40px; height: 40px; }
+
+:is(.supervisor-shell, .basic-shell) .account-settings-avatar { border: 2px solid #f5c542; background: #1a0d30; color: #fff; font-size: 20px; font-weight: 800; }
+:is(.supervisor-shell, .basic-shell) .account-settings-card h2 { display: flex; align-items: center; gap: 8px; }
+:is(.supervisor-shell, .basic-shell) .account-settings-card h2 .stat-picture { width: 32px; height: 32px; }
+
+@media (max-width: 1024px) {
+  .supervisor-mobile-tile-picture.supervisor-mobile-tile-picture { width: 52px; height: 52px; border-width: 2px; }
+  .supervisor-mobile-stat .stat-picture,
+  .supervisor-mobile-stat .tier-picture { width: 32px; height: 32px; }
+  .supervisor-mobile-identity-picture.supervisor-mobile-identity-picture { width: 26px; height: 26px; }
+  .staff-title .page-title-picture { width: 38px; height: 38px; }
+  .staff-title { gap: 10px; }
+}
+
+@media (min-width: 600px) and (max-width: 1024px) {
+  .supervisor-mobile-tile-picture.supervisor-mobile-tile-picture { width: 58px; height: 58px; }
+}
+
+.welcome-month-picture.welcome-month-picture { width: 44px; height: 44px; }
+/* The owner's or staff member's place in the home banner, until they add a photo. */
+.banner-picture.banner-picture { width: 100%; height: 100%; box-sizing: border-box; }
+.approvals-page-header .staff-title { margin: 6px 0; }
+.banner-picture.banner-picture.banner-picture img { position: static; width: 76%; height: 76%; border-radius: 0; clip-path: none; }
+.upload-picture.upload-picture { width: 64px; height: 64px; margin: 0 auto 10px; border-width: 2px; }
+.supervisor-queue .section-title-row .staff-heading.staff-heading { gap: 10px; }
+
+@media (max-width: 1024px) {
+  .supervisor-mobile-home + .room-link-box { margin-top: 14px; }
+}

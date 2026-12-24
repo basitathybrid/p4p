@@ -19,6 +19,7 @@ import { RoomLinkBox } from '../ui/RoomLinkBox'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
 import { SupervisorTierManagement } from './SupervisorRecords'
+import { PICTURES, StaffTitle, TilePicture } from '../ui/PageTitle'
 
 const SUPERVISOR_HEADERS = () => ({
   'Content-Type': 'application/json',
@@ -433,7 +434,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
   const approvedMembersList = (
     <section className="supervisor-reports-panel approved-members-export card-light">
       <div>
-        <h3>Approved Members List</h3>
+        <h3 className="staff-heading"><TilePicture name="approved" />Approved Members List</h3>
         <p className="supervisor-reports-copy">
           {loading
             ? 'Loading…'
@@ -460,7 +461,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
         <>
         <div className="supervisor-queue card-light" id="pending-applications">
           <div className="section-title-row">
-            <h3>Pending Applications</h3>
+            <h3 className="staff-heading"><TilePicture name="waiting" />Pending Applications</h3>
             <span className="secondary-badge">{applications.length}</span>
           </div>
           {status.message && (
@@ -589,7 +590,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
           </div>
           )}
           <div className={`upload-zone ${draggingFile ? 'is-dragging' : ''}`} onDragOver={handleUploadDrag} onDragLeave={handleUploadDrag} onDrop={handleUploadDrop}>
-            <div className="upload-illustration"><Icon name="upload" /></div>
+            <TilePicture name="upload" className="upload-picture" />
             <div className="upload-prompt"><span className="upload-prompt-drag">{draggingFile ? 'Drop the file to upload it' : 'Drag and drop a CSV or Excel file here'}</span><span className="upload-prompt-tap">Choose a CSV or Excel file</span></div>
             <label className="approve-btn" htmlFor="transaction-upload">{uploading ? 'Uploading...' : 'Choose File'}</label>
             <input id="transaction-upload" type="file" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" onChange={handleTransactionUpload} hidden disabled={uploading} />
@@ -672,7 +673,7 @@ export function SupervisorDashboard() {
       <div className="page-header compact">
         <div className="page-header-title-wrap">
           <div className="supervisor-profile-upload">
-            {profileImage ? <img src={profileImage} alt="Supervisor profile" /> : <Icon name="user" />}
+            {profileImage ? <img src={profileImage} alt="Supervisor profile" /> : <TilePicture name="staff" className="banner-picture" />}
           </div>
           <div className="page-header-copy">
             <div className="supervisor-banner-tags">
@@ -690,7 +691,7 @@ export function SupervisorDashboard() {
       <div className="summary-grid two-up supervisor-stats">
         {stats.map((card) => (
           <Link key={card.title} to={card.to} className="stat-card-link">
-            <StatCard title={card.title} value={card.value} note={card.note} tone={card.tone} />
+            <StatCard title={card.title} value={card.value} note={card.note} tone={card.tone} picture={PICTURES[card.picture]} />
           </Link>
         ))}
       </div>
@@ -720,7 +721,7 @@ export function SupervisorApprovalsPage() {
       <div className="page-header compact approvals-page-header">
         <div className="page-header-copy">
           <span className="page-header-kicker">Customer onboarding</span>
-          <h1>Members Approval</h1>
+          <StaffTitle picture="approvals">Members Approval</StaffTitle>
           <p>Review applications, update customer details, and record approval decisions.</p>
         </div>
       </div>
@@ -732,7 +733,7 @@ export function SupervisorApprovalsPage() {
 function SupervisorSectionPage({ title, sections }) {
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>{title}</h1></div>
+      <div className="page-header compact"><StaffTitle picture="upload">{title}</StaffTitle></div>
       <SupervisorTable sections={sections} />
     </AppLayout>
   )
@@ -741,7 +742,7 @@ function SupervisorSectionPage({ title, sections }) {
 export function SupervisorCustomersPage() {
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>Player Details</h1></div>
+      <div className="page-header compact"><StaffTitle picture="players">Player Details</StaffTitle></div>
       <SupervisorCustomerDirectory titled={false} />
     </AppLayout>
   )

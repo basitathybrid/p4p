@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
-import { Icon, StatusBadge, TierBadge } from '../ui/Icon'
+import { StatusBadge, TierBadge } from '../ui/Icon'
 import { TransactionFilters } from '../ui/TransactionFilters'
 import { EMPTY_TRANSACTION_FILTERS, transactionTone } from '../../playerFilters'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
@@ -13,6 +13,8 @@ import { tierMap } from '../../data/roles'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { cleanThresholdInput, thresholdsForEditing, thresholdsForSave } from '../../tierThresholds'
+import { StaffTitle } from '../ui/PageTitle'
+import { TierPicture } from '../ui/TierPicture'
 
 function supervisorHeaders() {
   const token = localStorage.getItem('p4p_supervisor_token')
@@ -51,7 +53,7 @@ function formatActivityDate(value) {
 export function SupervisorAuditPage() {
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>Audit Log</h1></div>
+      <div className="page-header compact"><StaffTitle picture="audit">Audit Log</StaffTitle></div>
       <SupervisorAuditLog />
     </AppLayout>
   )
@@ -108,7 +110,7 @@ export function SupervisorTransactionsPage() {
 
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>All Transactions</h1></div>
+      <div className="page-header compact"><StaffTitle picture="transactions">All Transactions</StaffTitle></div>
       <section className="supervisor-directory-panel transactions-panel card-light" aria-label="All transactions">
         <p className="supervisor-directory-intro">Every transaction from your P4P players, newest first.</p>
         <div className="transactions-today">
@@ -344,7 +346,7 @@ export function SupervisorTierManagement() {
           {loadingThresholds && <p role="status">Loading tier thresholds...</p>}
           {!loadingThresholds && thresholds.map(({ name, minimum }) => (
             <div key={name} className="threshold-item">
-              <div className={`threshold-icon ${tierMap[name] || 'tier-default'}`}><Icon name="star" /></div>
+              <TierPicture tier={name} />
               <div className="threshold-copy">
                 <div className="threshold-name">
                   {name}
@@ -474,7 +476,7 @@ export function SupervisorTierManagement() {
 export function SupervisorTierPage() {
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>Tier Configuration</h1></div>
+      <div className="page-header compact"><StaffTitle picture="tiers">Tier Configuration</StaffTitle></div>
       <SupervisorWelcomeMonth />
       <SupervisorTierManagement />
     </AppLayout>

@@ -4,6 +4,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { RoomLinkBox } from '../ui/RoomLinkBox'
 import './SupervisorStaff.css'
+import { StaffTitle } from '../ui/PageTitle'
 
 // The room's master supervisor adds and manages the room's own staff. The server decides the
 // room from the master's sign-in, so a new account always belongs to this room.
@@ -256,7 +257,7 @@ function SupervisorStaff() {
 export function SupervisorStaffPage() {
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><h1>Staff</h1></div>
+      <div className="page-header compact"><StaffTitle picture="staff">Staff</StaffTitle></div>
       <SupervisorStaff />
     </AppLayout>
   )

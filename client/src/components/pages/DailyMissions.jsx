@@ -5,7 +5,7 @@ import { DepositPointsSettings, PlayerDepositPoints } from '../ui/DepositPoints'
 import config from '../../config'
 import { compareMissions, streakCardLine } from '../../missionDisplay'
 import { MissionIcon } from '../ui/MissionIcon'
-import { PageTitle } from '../ui/PageTitle'
+import { PageTitle, StaffTitle } from '../ui/PageTitle'
 
 function MissionProgress({ mission }) {
   const percent = Math.min(100, (mission.progress / mission.target) * 100)
@@ -262,7 +262,7 @@ function SupervisorMissions({ readOnly = false }) {
   return (
     <div className="missions-page supervisor-missions-page">
       <section className="missions-header supervisor-missions-header">
-        <div><h1>Daily Missions</h1><p>{readOnly ? 'The daily missions customers can complete right now.' : 'Configure and manage daily missions for your customers.'}</p></div>
+        <div><StaffTitle picture="missions">Daily Missions</StaffTitle><p>{readOnly ? 'The daily missions customers can complete right now.' : 'Configure and manage daily missions for your customers.'}</p></div>
         {!readOnly && <button type="button" className="mission-primary-button" onClick={() => openMissionForm()}><Icon name="plus" /> Add New Mission</button>}
       </section>
       {readOnly && <p className="staff-view-only-note"><Icon name="lock" /> View only. Only supervisors can change daily missions.</p>}

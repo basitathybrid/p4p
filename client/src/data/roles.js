@@ -61,8 +61,8 @@ export const roles = {
     sidebar: ['Dashboard', 'Members Approval', 'Player Details', 'All Transactions', 'Tier Configuration', 'Home Banners', 'Community Feed', 'Daily Missions', 'Game Credit', 'Cashback', 'Audit Logs', 'Support Chat', 'Lounge Reports', 'ID Verifications', 'Birthday Freeplay', 'Refer a Friend', 'Staff', 'Game Room Features', 'PayFe Sync', 'Settings'],
     user: { name: 'Maria Rodriguez', role: 'Supervisor' },
     stats: [
-      { title: 'Waiting for Approval', value: '0', note: 'Queue is clear', tone: 'blue', to: '/supervisor/approvals' },
-      { title: 'Approved Players', value: '0', note: 'No approved players yet', tone: 'green', to: '/supervisor/customers' },
+      { title: 'Waiting for Approval', value: '0', note: 'Queue is clear', tone: 'blue', picture: 'waiting', to: '/supervisor/approvals' },
+      { title: 'Approved Players', value: '0', note: 'No approved players yet', tone: 'green', picture: 'approved', to: '/supervisor/customers' },
     ],
     queue: [
       ['Mia Thompson', '+1 (407) 555-2999', 'Submitted on May 26, 2026 10:15 AM'],

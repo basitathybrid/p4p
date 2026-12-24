@@ -5,7 +5,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import { cleanThresholdInput } from '../../tierThresholds'
 import './BirthdayFreeplay.css'
-import { PageTitle, TilePicture } from '../ui/PageTitle'
+import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
 
 function formatMoney(amount) {
   return Number(amount).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
@@ -429,7 +429,7 @@ export function SupervisorIdVerificationsPage({ role = 'supervisor' }) {
 
   return (
     <AppLayout route={role}>
-      <div className="page-header compact staff-title-header"><h1>ID Verifications</h1></div>
+      <div className="page-header compact staff-title-header"><StaffTitle picture="ids">ID Verifications</StaffTitle></div>
       <p className="bday-intro">Players upload a US government ID to verify their birthday. {readOnly ? 'A supervisor compares it with the account and approves or rejects it.' : 'Compare it with the account, then approve or reject it.'} The photo is deleted either way.</p>
       {readOnly && <p className="staff-view-only-note"><Icon name="lock" /> View only. Only supervisors can approve or reject IDs.</p>}
       {status && <div className="status-banner success" role="status">{status}</div>}
@@ -618,7 +618,7 @@ export function SupervisorBirthdayFreeplayPage({ role = 'supervisor' }) {
 
   return (
     <AppLayout route={role}>
-      <div className="page-header compact staff-title-header"><h1>Birthday Freeplay</h1></div>
+      <div className="page-header compact staff-title-header"><StaffTitle picture="birthday">Birthday Freeplay</StaffTitle></div>
       <p className="bday-intro">
         Players with a verified birthday show up here on their birthday (US Eastern time). {readOnly ? 'A supervisor adds their freeplay in the game and marks it as given.' : 'Add their freeplay in the game, enter the amount and mark it as given.'} Each player can only get it once a year.
       </p>
