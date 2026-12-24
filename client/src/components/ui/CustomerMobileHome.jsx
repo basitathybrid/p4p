@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
+import birthdayPicture from '../../assets/birthday.png'
 import transactionsPicture from '../../assets/transactions.png'
 import dragonLoungePicture from '../../assets/dragon-lounge.svg'
 import myDepositsPicture from '../../assets/my-deposits.png'
@@ -157,7 +158,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     { label: 'Claim Game Credit', icon: 'coins', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
     { label: 'Daily Missions', icon: 'spark', to: '/customer/missions', badge: missions.length ? (missionsLeft ? { text: `${missionsLeft} left`, tone: 'purple' } : { text: 'Done', tone: 'green' }) : null },
     { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
-    { label: 'Birthday Freeplay', icon: 'gift', to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
+    { label: 'Birthday Freeplay', picture: birthdayPicture, pictureFit: ' is-wide', to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
     { label: 'Chat With Us', icon: 'headset', to: '/customer/chat', badge: unreadChatCount > 0 ? { text: unreadChatCount > 99 ? '99+' : String(unreadChatCount), tone: 'red' } : null },
     { label: 'My Profile', icon: 'user', to: '/customer/profile' },
     { label: 'Tiers & Rewards', icon: 'trophy', to: '/customer/tiers' },
@@ -176,7 +177,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}`}>
       {tile.badge && <span className={`cm-tile-badge tone-${tile.badge.tone}`}>{tile.badge.text}</span>}
       {tile.picture
-        ? <span className="stat-picture is-tile"><img src={tile.picture} alt="" /></span>
+        ? <span className={`stat-picture is-tile${tile.pictureFit || ''}`}><img src={tile.picture} alt="" /></span>
         : <span className="cm-coin cm-tile-coin"><Icon name={tile.icon} /></span>}
       <span className="cm-tile-label">{tile.label}</span>
     </Link>

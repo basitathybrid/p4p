@@ -9828,6 +9828,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 .stat-picture.is-tile { width: 40px; height: 40px; border-width: 2px; }
 .stat-picture.is-tile img { width: 82%; height: 82%; }
+.stat-picture.is-tile.is-wide img { width: 74%; height: 74%; }
 .stat-picture.is-gift img { width: 70%; height: 70%; }
 
 .stat-picture img {
@@ -10607,6 +10608,12 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .cm-tile-badge.tone-gold { background: linear-gradient(180deg, #ffd760, #e9a923); color: #3a2200; }
 .cm-tile-badge.tone-green { background: #20a85a; }
 .cm-tile-badge.tone-purple { background: #7a3cf0; }
+
+/* Phones: the label sits in the tile's corner, so it doesn't cover the picture. */
+@media (max-width: 599px) {
+  .cm-tile .cm-tile-badge { top: -1px; right: -1px; padding: 3px 9px 3px 7px; border-radius: 0 17px 0 9px; }
+  .cm-tile:has(.cm-tile-badge) { padding-top: 16px; padding-bottom: 4px; }
+}
 
 .cm-below {
   display: grid;
