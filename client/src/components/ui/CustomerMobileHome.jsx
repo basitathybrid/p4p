@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
 import myPointsPicture from '../../assets/my-points.png'
+import myRewardsPicture from '../../assets/my-rewards.png'
 import { PictureButton } from './PictureButton'
 import { initials } from '../../initials'
 import { Icon } from './Icon'
@@ -196,11 +197,11 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
         <Link to="/customer/tiers" className="cm-summary-more">
           <span className="cm-summary-stats">
             <span className="cm-stat">
-              <span className="points-picture"><img src={myPointsPicture} alt="" /></span>
+              <span className="stat-picture"><img src={myPointsPicture} alt="" /></span>
               <span><small>My Points</small><b>{pointsBalance === null || pointsBalance === undefined ? '—' : points.toLocaleString('en-US')}</b></span>
             </span>
             <span className="cm-stat">
-              <span className="cm-coin"><Icon name="trophy" /></span>
+              <span className="stat-picture is-gift"><img src={myRewardsPicture} alt="" /></span>
               <span><small>Rewards</small><b>{rewardsEarned === undefined ? '—' : formatMoney(rewardsEarned)}</b></span>
             </span>
             <span className="cm-stat">

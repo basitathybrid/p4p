@@ -9811,8 +9811,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
     0 0 10px rgba(246, 183, 60, 0.35);
 }
 
-/* The hand with a star coin for My Points. Its outlines are black, so it needs a light circle. */
-.points-picture {
+/* The pictures for My Points and Rewards. Their outlines are black, so they need a light circle. */
+.stat-picture {
   display: inline-grid;
   place-items: center;
   flex: none;
@@ -9824,9 +9824,11 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 }
 
 /* Same size and spacing as the icons in the boxes beside it. */
-.points-picture.is-large { width: 32px; height: 32px; margin-bottom: 12px; }
+.stat-picture.is-large { width: 32px; height: 32px; margin-bottom: 12px; }
 
-.points-picture img {
+.stat-picture.is-gift img { width: 70%; height: 70%; }
+
+.stat-picture img {
   display: block;
   width: 80%;
   height: 80%;
@@ -10616,7 +10618,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .cm-summary-photo { width: 54px; height: 54px; }
   .cm-summary-name strong { font-size: 20px; }
   .cm-stat { padding: 10px 12px; }
-  .cm-stat .points-picture { width: 30px; height: 30px; }
+  .cm-stat .stat-picture { width: 30px; height: 30px; }
   .cm-stat small { font-size: 12px; }
   .cm-stat b { font-size: 17px; }
   .cm-coin.cm-tile-coin { width: 52px; height: 52px; }

@@ -9,6 +9,7 @@ import { tierPointsText } from '../../depositPoints'
 import { tierGuide, tierProgress } from '../../tierProgress'
 import { useMyCashback } from './Cashback'
 import myPointsPicture from '../../assets/my-points.png'
+import myRewardsPicture from '../../assets/my-rewards.png'
 import { EarnHomeCard } from '../ui/EarnHomeCard'
 import { PictureButton } from '../ui/PictureButton'
 import { initials } from '../../initials'
@@ -27,6 +28,9 @@ import { compareMissions, missionIcon } from '../../missionDisplay'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
 import { buildHomeStats } from '../../homeStats'
+
+// The boxes with a picture of their own; the others keep a gold icon.
+const STAT_PICTURES = { points: myPointsPicture, rewards: myRewardsPicture }
 
 function formatCurrency(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -492,8 +496,8 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           <>
             <span className="stat-head">
               <span>{stat.label}</span>
-              {stat.key === 'points'
-                ? <span className="points-picture is-large"><img src={myPointsPicture} alt="" /></span>
+              {STAT_PICTURES[stat.key]
+                ? <span className={`stat-picture is-large${stat.key === 'rewards' ? ' is-gift' : ''}`}><img src={STAT_PICTURES[stat.key]} alt="" /></span>
                 : <span className="mini-icon"><Icon name={stat.icon} /></span>}
             </span>
             <span className="stat-value">{stat.value}</span>
