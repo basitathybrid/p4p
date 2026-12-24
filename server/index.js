@@ -47,6 +47,7 @@ const { router: supportChatRouter, startChatRetention } = require('./supportChat
 const { router: gameLoungeRouter } = require('./gameLounge');
 const { router: birthdayRouter, startBirthdayJobs } = require('./birthdayFreeplay');
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
+const { router: depositPointsRouter, readPlayerDepositPoints } = require('./depositPoints');
 const { getHomeSummary } = require('./customerSummary');
 const referrals = require('./referrals');
 const { router: cashbackRouter } = require('./cashback');
@@ -89,6 +90,7 @@ app.use('/api/supervisor/tier-welcome', requireFeature('welcome_month'), tierWel
 // The code lookup is public and checks the code's own room, so it sits before the room's switch.
 app.get('/api/referrals/code/:code', referrals.lookUpCode);
 app.use('/api/referrals', requireFeature('referrals'), referrals.router);
+app.use('/api/deposit-points', requireFeature('daily_missions'), depositPointsRouter);
 app.use('/api/cashback', requireFeature('cashback'), cashbackRouter);
 app.use('/api/banners', homeBannersRouter);
 app.use('/api/feed', requireFeature('community_feed'), communityFeedRouter);
@@ -1249,6 +1251,7 @@ app.get('/api/customer/missions', requireCustomerAuth, requireFeature('daily_mis
       loggedInToday: activity.loginDates.includes(activity.today),
       hasLoginHistory: activity.loginDates.length > 0,
       pointsBalance: points.available,
+      depositPoints: await readPlayerDepositPoints(db, req.customerPhone, requestRoomId(req)),
     });
   } catch (error) {
     console.error('load customer daily missions failed:', error);
@@ -1635,23 +1638,27 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
     }
 
     const [[{ total }]] = await db.query(
-      'SELECT COUNT(*) AS total FROM customer_points_ledger WHERE phone = ? AND game_room_id = ?',
-      [phone, roomId],
+      `SELECT (SELECT COUNT(*) FROM customer_points_ledger WHERE phone = ? AND game_room_id = ?)
+            + (SELECT COUNT(*) FROM deposit_points WHERE phone = ? AND game_room_id = ? AND points > 0) AS total`,
+      [phone, roomId, phone, roomId],
     );
     const pageCount = Math.max(1, Math.ceil(Number(total) / pageSize));
     const page = Math.min(Math.max(requestedPage, 1), pageCount);
     const [rewards] = await db.query(
-      `SELECT ledger.id, ledger.points,
+      `SELECT CONCAT('mission-', ledger.id) AS id, ledger.points,
               DATE_FORMAT(ledger.activity_date, '%Y-%m-%d') AS activityDate,
               ledger.created_at AS awardedAt,
               COALESCE(ledger.mission_title, mission.title) AS missionTitle,
-              ledger.mission_title IS NULL AS usesCurrentMissionTitle
+              ledger.mission_title IS NULL AS usesCurrentMissionTitle, NULL AS deposit
        FROM customer_points_ledger ledger
        JOIN daily_missions mission ON mission.id = ledger.mission_id
        WHERE ledger.phone = ? AND ledger.game_room_id = ?
-       ORDER BY ledger.activity_date DESC, ledger.id DESC
+       UNION ALL
+       SELECT CONCAT('deposit-', transaction_id), points, DATE_FORMAT(deposited_at, '%Y-%m-%d'), created_at, NULL, 0, deposit
+       FROM deposit_points WHERE phone = ? AND game_room_id = ? AND points > 0
+       ORDER BY activityDate DESC, awardedAt DESC, id DESC
        LIMIT ? OFFSET ?`,
-      [phone, roomId, pageSize, (page - 1) * pageSize],
+      [phone, roomId, phone, roomId, pageSize, (page - 1) * pageSize],
     );
     return res.status(200).json({
       success: true,
@@ -1660,7 +1667,7 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
         points: Number(reward.points),
         activityDate: reward.activityDate,
         awardedAt: reward.awardedAt,
-        description: `Daily Mission Reward - ${reward.missionTitle}`,
+        description: reward.deposit == null ? `Daily Mission Reward - ${reward.missionTitle}` : `Points on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}`,
         usesCurrentMissionTitle: Boolean(reward.usesCurrentMissionTitle),
       })),
       pagination: { page, pageSize, pageCount, total: Number(total) },

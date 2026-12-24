@@ -30,7 +30,7 @@ test("upload recalculates reward tier from the player's 30 days of deposits", as
         return [{}];
       }
       if (sql.includes('INSERT INTO customer_usage')) return [{}];
-      if (sql.includes('FROM cashback_')) return [[]];
+      if (sql.includes('FROM cashback_') || sql.includes('FROM deposit_point')) return [[]];
       if (sql.includes('FROM tier_period_lengths')) return [[]];
       if (sql.includes('FROM customer_usage') && sql.includes('FOR UPDATE')) return [[{ phone: '19195550147', reward_tier: 'Bronze' }]];
       if (sql.includes('transaction_amount AS amount')) return [[{ phone: '19195550147', amount: '5600.00', at: `${easternDateString()} 10:00:00` }]];
@@ -113,7 +113,7 @@ test('lifetime volume includes only completed send transactions with a GR name',
         auditEvents.push({ sql, params });
         return [{}];
       }
-      if (sql.includes('FROM cashback_')) return [[]];
+      if (sql.includes('FROM cashback_') || sql.includes('FROM deposit_point')) return [[]];
       if (sql.includes('FROM tier_period_lengths')) return [[]];
       if (sql.includes('FROM customer_usage') && sql.includes('FOR UPDATE')) return [[{ phone: '19195550147', reward_tier: 'Bronze' }]];
       if (sql.includes('transaction_amount AS amount')) return [[]];
@@ -194,7 +194,7 @@ test('with PayFe rewards on, CSV rows from the start date are left out and earli
       if (sql.includes('SELECT transaction_id FROM transactions')) return [[]];
       if (sql.includes('INSERT INTO transactions')) { inserted.push(params[0]); return [{}]; }
       if (sql.includes('INSERT INTO customer_usage')) return [{}];
-      if (sql.includes('FROM cashback_')) return [[]];
+      if (sql.includes('FROM cashback_') || sql.includes('FROM deposit_point')) return [[]];
       if (sql.includes('FROM tier_period_lengths')) return [[]];
       if (sql.includes('FROM customer_usage') && sql.includes('FOR UPDATE')) return [[]];
       if (sql.includes('transaction_amount AS amount')) return [[]];

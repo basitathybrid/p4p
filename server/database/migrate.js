@@ -1310,6 +1310,39 @@ const MIGRATIONS = [
       `);
     },
   },
+  {
+    // Points on big deposits, by tier: see depositPoints.js.
+    id: '048_deposit_points',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS deposit_point_settings (
+        game_room_id INT UNSIGNED NOT NULL PRIMARY KEY,
+        enabled TINYINT(1) NOT NULL DEFAULT 0,
+        bronze DECIMAL(6, 2) NOT NULL,
+        silver DECIMAL(6, 2) NOT NULL,
+        gold DECIMAL(6, 2) NOT NULL,
+        diamond DECIMAL(6, 2) NOT NULL,
+        min_deposit INT UNSIGNED NOT NULL,
+        starts_at DATETIME NULL,
+        updated_by VARCHAR(255) NULL,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        CONSTRAINT fk_deposit_point_settings_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS deposit_points (
+        game_room_id INT UNSIGNED NOT NULL,
+        transaction_id VARCHAR(100) NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        deposited_at DATETIME NOT NULL,
+        deposit DECIMAL(18, 2) NOT NULL,
+        points INT UNSIGNED NOT NULL,
+        rules JSON NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (game_room_id, transaction_id),
+        INDEX idx_deposit_points_player (phone, game_room_id, deposited_at),
+        CONSTRAINT fk_deposit_points_customer FOREIGN KEY (phone) REFERENCES customers(phone) ON DELETE CASCADE,
+        CONSTRAINT fk_deposit_points_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

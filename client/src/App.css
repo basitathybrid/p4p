@@ -10537,6 +10537,16 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .customer-overview-section .profile-summary-view-button { display: none; }
 .customer-overview.customer-overview-section { grid-template-columns: minmax(0, 1fr); }
 
+/* Extra points on big deposits, on the Daily Missions pages. */
+.deposit-points { margin: 18px 0 20px; max-width: none; }
+.deposit-points .status-banner { margin-top: 12px; }
+.deposit-points fieldset { min-width: 0; margin: 12px 0 0; padding: 0; border: 0; }
+.deposit-points h3 { color: #fff; font-size: 0.95rem; }
+.deposit-points .cb-rates { margin: 10px 0; }
+.deposit-points-now { margin: 0 0 12px; color: #f0e4ff; line-height: 1.5; }
+.deposit-points-plus { color: #5fe3a5; white-space: nowrap; }
+.gc-rate-note { margin: 10px 0; color: #ffd56b; font-size: 0.85rem; line-height: 1.5; }
+
 /* Tier Configuration: how many days a tier lasts. */
 .tier-period { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 20px; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .tier-period label { display: grid; gap: 4px; }

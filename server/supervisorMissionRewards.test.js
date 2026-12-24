@@ -14,7 +14,7 @@ test('mission reward history is supervisor-only, paginated and scoped to the cus
     if (sql.includes('SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ?')) return [[{ found: 1 }]];
     queries.push({ sql, params });
     if (sql.includes('FROM applications')) return params[0] === '19195550147' ? [[{ phone: params[0] }]] : [[]];
-    if (sql.includes('COUNT(*) AS total')) return [[{ total: 26 }]];
+    if (sql.includes('AS total')) return [[{ total: 26 }]];
     if (sql.includes('JOIN daily_missions')) {
       return [[{
         id: 1, points: 1000, activityDate: '2026-11-15', awardedAt: '2026-11-15T12:00:00Z',
@@ -47,8 +47,8 @@ test('mission reward history is supervisor-only, paginated and scoped to the cus
     assert.equal(body.rewards[0].usesCurrentMissionTitle, false);
     assert.equal(body.rewards[1].usesCurrentMissionTitle, true);
     assert.match(queries[2].sql, /COALESCE\(ledger\.mission_title, mission\.title\)/);
-    assert.deepEqual(queries[2].params, ['19195550147', 1, 25, 25]);
-    assert.deepEqual(queries[1].params, ['19195550147', 1]);
+    assert.deepEqual(queries[2].params, ['19195550147', 1, '19195550147', 1, 25, 25]);
+    assert.deepEqual(queries[1].params, ['19195550147', 1, '19195550147', 1]);
 
     const missing = await fetch(`${base}/19195550999/mission-rewards`, {
       headers: { Authorization: `Bearer ${supervisor}` },

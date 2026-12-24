@@ -2,6 +2,7 @@ const db = require('./db');
 const { writeAuditLog } = require('./auditLog');
 const { creditTransactionMissions, hasAppLogin, revokeTransactionMissions } = require('./missionService');
 const { recountPlayers } = require('./tierPeriod');
+const { refreshDepositPoints } = require('./depositPoints');
 const { refreshPlayerCashback } = require('./cashbackService');
 const { DEFAULT_THRESHOLDS, getTierThresholds, tierForVolume: calculateTier } = require('./tierService');
 const { createTierChangeNotification } = require('./notificationService');
@@ -170,7 +171,12 @@ async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, trans
     await createTierChangeNotification({ connection: conn, phone, gameRoomId, previousTier: change.previousTier, newTier: change.tier });
   }
 
-  await refreshPlayerCashback(conn, phone, gameRoomId);
+  // Points and cashback belong to an app login: a player added without one has neither.
+  const hasLogin = await hasAppLogin(conn, phone);
+  if (hasLogin) {
+    await refreshPlayerCashback(conn, phone, gameRoomId);
+    await refreshDepositPoints(conn, phone, gameRoomId);
+  }
 
   // Daily missions: first take back awards that deposits which no longer count had earned,
   // then credit the 5 AM to 5 AM mission days these transactions fall on.
@@ -178,7 +184,7 @@ async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, trans
     ? await revokeTransactionMissions(conn, phone, gameRoomId, lostTransactions)
     : [];
   // A player without an app login cannot hold points: say so instead of failing the upload.
-  if (transactionDates.length && !(await hasAppLogin(conn, phone))) {
+  if (transactionDates.length && !hasLogin) {
     return { revokedMissions, missionsSkippedNoLogin: true };
   }
   await creditTransactionMissions(conn, phone, gameRoomId, transactionDates);

@@ -591,6 +591,9 @@ function GameCreditConfig({ role }) {
           <input inputMode="numeric" value={draft.rate} aria-label="Points for one dollar" onChange={(event) => { setStatus(''); setDraft({ ...draft, rate: event.target.value.replace(/[^\d]/g, '') }) }} />
           <span>points</span>
         </label>
+        {rate > 0 && rate !== saved.pointsPerDollar && !problem && (
+          <p className="gc-rate-note">Players keep the value of their points: {formatPoints(saved.pointsPerDollar)} points become {formatPoints(rate)}, still worth $1. The points your missions and big deposits give do not change by themselves, so check them in Daily Missions after saving.</p>
+        )}
         <table className="data-table gc-config-table">
           <thead><tr><th>Credit</th><th>Costs (worked out)</th><th>Shown to players</th><th /></tr></thead>
           <tbody>
@@ -628,7 +631,7 @@ function GameCreditConfig({ role }) {
             <button type="button" className="gc-primary" onClick={save} disabled={!dirty || saving || Boolean(problem)}>{saving ? 'Saving…' : 'Save changes'}</button>
           </div>
         </div>
-        <p className="gc-muted gc-small">Requests already sent keep the price they were sent at. Every change goes into the Audit Log.</p>
+        <p className="gc-muted gc-small">Requests already sent keep their dollar amount. Every change goes into the Audit Log.</p>
       </div>
 
       <aside className="gc-preview" aria-label="What players will see">

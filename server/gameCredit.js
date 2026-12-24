@@ -51,15 +51,37 @@ async function getPointsSummary(phone, gameRoomId, executor = db) {
     `SELECT
        (SELECT COALESCE(SUM(points), 0) FROM customer_points_ledger WHERE phone = ? AND game_room_id = ?)
          + (SELECT COALESCE(SUM(inviter_points), 0) FROM referrals WHERE inviter_phone = ? AND game_room_id = ? AND status = 'rewarded')
-         + (SELECT COALESCE(SUM(friend_points), 0) FROM referrals WHERE friend_phone = ? AND game_room_id = ? AND status = 'rewarded') AS earned,
+         + (SELECT COALESCE(SUM(friend_points), 0) FROM referrals WHERE friend_phone = ? AND game_room_id = ? AND status = 'rewarded')
+         + (SELECT COALESCE(SUM(points), 0) FROM deposit_points WHERE phone = ? AND game_room_id = ?) AS earned,
        (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'pending') AS held,
        (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'completed') AS used`,
-    [phone, gameRoomId, phone, gameRoomId, phone, gameRoomId, phone, gameRoomId, phone, gameRoomId],
+    [phone, gameRoomId, phone, gameRoomId, phone, gameRoomId, phone, gameRoomId, phone, gameRoomId, phone, gameRoomId],
   );
   const earned = Number(row.earned) || 0;
   const held = Number(row.held) || 0;
   const used = Number(row.used) || 0;
   return { earned, held, used, available: Math.max(0, earned - held - used) };
+}
+
+// $1 now equals another number of points: every stored number of points in the room is converted,
+// so what players have keeps its value in dollars. Earned points round up, in their favor.
+// What missions and deposits give from now on is set by the supervisors.
+async function convertPoints(conn, gameRoomId, from, to) {
+  await conn.query('UPDATE customer_points_ledger SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
+  await conn.query(
+    'UPDATE referrals SET inviter_points = CEIL(inviter_points * ? / ?), friend_points = CEIL(friend_points * ? / ?) WHERE game_room_id = ?',
+    [to, from, to, from, gameRoomId],
+  );
+  await conn.query(
+    `UPDATE deposit_points SET points = CEIL(points * ? / ?),
+       rules = JSON_SET(rules, '$.scale', COALESCE(JSON_EXTRACT(rules, '$.scale'), 1) * ? / ?) WHERE game_room_id = ?`,
+    [to, from, to, from, gameRoomId],
+  );
+  await conn.query(
+    `UPDATE game_credit_requests SET points = ROUND(points * ? / ?), points_per_dollar = GREATEST(1, ROUND(points_per_dollar * ? / ?))
+     WHERE game_room_id = ?`,
+    [to, from, to, from, gameRoomId],
+  );
 }
 
 // One game room's rate and credit amounts.
@@ -426,6 +448,7 @@ router.put('/config', requireSupervisorAuth, express.json({ limit: '8kb' }), asy
        ON DUPLICATE KEY UPDATE points_per_dollar = VALUES(points_per_dollar), updated_at = NOW(), updated_by = VALUES(updated_by)`,
       [gameRoomId, pointsPerDollar, actorName(req)],
     );
+    if (before.pointsPerDollar !== pointsPerDollar) await convertPoints(conn, gameRoomId, before.pointsPerDollar, pointsPerDollar);
     await conn.query('DELETE FROM game_credit_options WHERE game_room_id = ?', [gameRoomId]);
     await conn.query(
       'INSERT INTO game_credit_options (amount_dollars, is_active, game_room_id) VALUES ?',

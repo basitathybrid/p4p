@@ -313,4 +313,45 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   await startTierDay(onDay(25));
   assert.match((await toldOn(25)).join(), /Your next deposit starts a new 60 days/);
   await db.query('DELETE FROM tier_period_lengths');
+
+  // ----- Points on big deposits -----
+  const app2 = (path, method, token, body) => fetch(`http://127.0.0.1:${server.address().port}/api/${path}`, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }).then(async (response) => ({ status: response.status, body: await response.json() }));
+  await clear();
+  const available = async () => (await getPointsSummary(ANN, 1)).available;
+  const start = await available();
+  const wanted = { enabled: true, perDollar: { Bronze: 1, Silver: 2, Gold: 3, Diamond: 5 }, minDeposit: 100 };
+  assert.equal((await app2('deposit-points/settings', 'GET', player)).status, 403);
+  assert.equal((await app2('deposit-points/settings', 'PUT', player, wanted)).status, 403);
+  assert.equal((await app2('customer/missions', 'GET', player)).body.depositPoints, null);
+  await deposit(ANN, 100, day0);
+  assert.equal((await app2('deposit-points/settings', 'PUT', staff, wanted)).status, 200);
+  await refresh(ANN);
+  assert.equal(await available(), start, 'only deposits made after it was switched on');
+  await db.query("UPDATE deposit_point_settings SET starts_at = '2020-01-01'");
+  await refresh(ANN);
+  await deposit(ANN, 50, day0);
+  assert.equal(await available(), start + 100, '$100 gives 100, $50 gives none');
+  const gold = await deposit(ANN, 9000, day0);
+  // $1,850 at 1, $7,000 at 2 and $150 at 3.
+  assert.equal(await available(), start + 100 + 1850 + 14000 + 450);
+  await refund(gold, ANN);
+  assert.equal(await available(), start + 100, 'a refund takes them back');
+  const view = (await app2('customer/missions', 'GET', player)).body.depositPoints;
+  assert.deepEqual([view.tier, view.minDeposit, view.recent], ['Bronze', 100, [{ day: day0, deposit: 100, points: 100 }]]);
+  const history = (await app2(`supervisor/customers/${ANN}/mission-rewards`, 'GET', staff)).body;
+  assert.ok(history.rewards.some((row) => row.description === 'Points on a deposit of $100' && row.points === 100));
+
+  // Another value for a point keeps what players have worth the same.
+  const { config: credit } = (await app2('game-credit/config', 'GET', staff)).body;
+  const rateTo = (rate) => app2('game-credit/config', 'PUT', staff, { pointsPerDollar: rate, options: credit.options });
+  const had = await available();
+  assert.equal((await rateTo(credit.pointsPerDollar * 10)).status, 200);
+  assert.equal(await available(), had * 10);
+  await refresh(ANN);
+  assert.equal(await available(), had * 10, 'also when their deposits are counted again');
+  assert.equal((await rateTo(credit.pointsPerDollar)).status, 200);
+  await refresh(ANN);
+  assert.equal(await available(), had);
+  await db.query('DELETE FROM deposit_points');
+  await db.query('DELETE FROM deposit_point_settings');
 });
