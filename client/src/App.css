@@ -10335,13 +10335,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   text-decoration: none;
 }
 
-.cm-missions-bolt svg {
-  display: block;
-  width: 26px;
-  height: 26px;
-  color: #ffc83d;
-  filter: drop-shadow(0 0 6px rgba(255, 190, 40, 0.65));
-}
+.cm-missions-picture { width: 32px; height: 32px; }
 
 .cm-missions-refresh {
   display: grid;

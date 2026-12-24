@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from './Icon'
 import { MissionIcon } from './MissionIcon'
+import dailyMissionsPicture from '../../assets/daily-missions.png'
 
 // Phones and tablets: today's missions one at a time. Players swipe between them
 // (or tap the dots), like the Popular Games row.
@@ -38,7 +39,7 @@ export function MissionCarousel({ missions, loading, error, refreshing, onRefres
     <section className="cm-missions" aria-labelledby="cm-missions-title">
       <div className="cm-missions-head">
         <h2 id="cm-missions-title">
-          <Link to="/customer/missions"><span className="cm-missions-bolt" aria-hidden="true"><Icon name="bolt" /></span> Daily Mission</Link>
+          <Link to="/customer/missions"><span className="stat-picture cm-missions-picture"><img src={dailyMissionsPicture} alt="" /></span> Daily Mission</Link>
         </h2>
         {onRefresh && (
           <button type="button" className={`cm-missions-refresh${refreshing ? ' is-spinning' : ''}`} aria-label="Refresh missions" disabled={refreshing} onClick={onRefresh}>

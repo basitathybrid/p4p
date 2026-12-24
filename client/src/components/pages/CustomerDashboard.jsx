@@ -27,6 +27,7 @@ import AnonymousSupportWidget from '../ui/AnonymousSupportWidget'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { compareMissions } from '../../missionDisplay'
 import { MissionIcon } from '../ui/MissionIcon'
+import dailyMissionsPicture from '../../assets/daily-missions.png'
 import completeProfilePicture from '../../assets/complete-profile.svg'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
@@ -449,7 +450,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
     <section className="dashboard-missions panel-card" aria-labelledby="dashboard-missions-title">
       <div className="dashboard-missions-header">
         <div className="dashboard-missions-heading">
-          <span className="dashboard-missions-mark"><Icon name="spark" /></span>
+          <span className="dashboard-missions-mark has-picture"><img src={dailyMissionsPicture} alt="" /></span>
           <div>
             <h2 id="dashboard-missions-title">Complete Today&apos;s Missions</h2>
             <p>Play, transact and log in daily to earn extra points!</p>
