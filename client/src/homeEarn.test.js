@@ -20,11 +20,25 @@ test('only what is switched on is shown, and nothing when both are off', () => {
   assert.equal(homeEarn({ enabled: false, due: 0, current: null }, null), null)
   assert.deepEqual(homeEarn(cashback, null).tiles.map((tile) => tile.key), ['cashback'])
   assert.deepEqual(homeEarn(null, points).tiles.map((tile) => tile.key), ['points'])
-  assert.deepEqual(homeEarn({ enabled: false, due: 4, current: null }, null), { title: 'Cashback', who: '', tiles: [], waiting: '$4.00 is on its way to your game account.' })
+  assert.deepEqual(homeEarn({ enabled: false, due: 4, current: null }, null), { welcome: false, title: 'Cashback', who: '', tiles: [], waiting: '$4.00 is on its way to your game account.' })
 })
 
-test('Welcome Month, a later start and a reached limit are said', () => {
-  assert.equal(homeEarn({ ...cashback, current: { ...current, tier: 'Diamond', rateNow: 5, welcomeUntil: '2027-01-31' } }, points).who, 'Welcome Month until January 31')
+test('Welcome Month has its own headline, with only what is switched on', () => {
+  const welcome = { endsOn: '2027-01-31' }
+  const diamond = { ...cashback, current: { ...current, tier: 'Diamond', rateNow: 5 } }
+  const diamondPoints = { ...points, tier: 'Diamond' }
+  const all = homeEarn(diamond, diamondPoints, welcome)
+  assert.equal(all.title, '5% cashback on every deposit + 500 points on $100+ deposits')
+  assert.equal(all.who, 'Diamond Welcome Month · until January 31')
+  assert.equal(homeEarn(diamond, null, welcome).title, '5% cashback on every deposit')
+  assert.equal(homeEarn(null, diamondPoints, welcome).title, '500 points on $100+ deposits')
+  assert.equal(homeEarn(null, null, welcome), null)
+  assert.equal(homeEarn(cashback, points, welcome).title, 'Deposit and earn', 'not for a tier held down by hand')
+  const later = { ...diamond, current: { ...diamond.current, counting: false, startsOn: '2027-02-01' } }
+  assert.equal(homeEarn(later, diamondPoints, welcome).title, '500 points on $100+ deposits', 'cashback has not started')
+})
+
+test('a later start and a reached limit are said', () => {
   assert.match(homeEarn({ ...cashback, current: { ...current, counting: false, startsOn: '2027-02-01' } }, null).tiles[0].note, /starts on February 1/)
   assert.match(homeEarn({ ...cashback, current: { ...current, limited: true, limit: 50, endsOn: '2027-02-04' } }, null).tiles[0].note, /limit of \$50/)
 })

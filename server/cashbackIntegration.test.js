@@ -282,7 +282,11 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   await deposit(ANN, 15000, day(-1));
   const welcomeApp = (path, method, body) => fetch(`http://127.0.0.1:${server.address().port}/api/${path}`, { method, headers: { Authorization: `Bearer ${staff}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
   await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL WHERE game_room_id = 1');
+  await db.query('INSERT INTO deposit_point_settings (game_room_id, enabled, bronze, silver, gold, diamond, min_deposit, starts_at) VALUES (1, 1, 100, 200, 300, 500, 100, UTC_TIMESTAMP() + INTERVAL 1 YEAR)');
   assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { endsOn: day(20) })).status, 200);
+  const hello = await one("SELECT message FROM notifications WHERE recipient_id = ? AND event_key LIKE 'tier-welcome:start:%' ORDER BY id DESC LIMIT 1", [ANN]);
+  assert.match(hello.message, /\. You get 5% cashback on every deposit and 500 points on every deposit of \$100 or more\. Keep playing/);
+  await db.query('UPDATE deposit_point_settings SET enabled = 0 WHERE game_room_id = 1');
   assert.deepEqual([Number((await usage(ANN)).period_volume), (await usage(ANN)).reward_tier], [0, 'Bronze'], 'everyone starts from zero');
   await db.query('UPDATE tier_welcome_month SET started_at = UTC_TIMESTAMP() - INTERVAL 2 DAY WHERE game_room_id = 1');
   await deposit(ANN, 2500, day0);

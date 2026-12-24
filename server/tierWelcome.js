@@ -5,6 +5,7 @@ const { writeAuditLog } = require('./auditLog');
 const { notifySupervisors } = require('./notificationService');
 const { easternDateString, addDays } = require('./easternTime');
 const { requestRoomId } = require('./gameRooms');
+const { isFeatureOn } = require('./roomFeatures');
 const { startTierDay, recountPlayers, getWelcomeWindow } = require('./tierPeriod');
 
 // Diamond Welcome Month: while a supervisor has it switched on, every player is shown as
@@ -165,6 +166,22 @@ async function notifyAllPlayers(conn, { gameRoomId, title, messageSql, params = 
      ON DUPLICATE KEY UPDATE id = id`,
     [title, ...params, type, keyPrefix, JSON.stringify({ kind: 'tier_welcome', actionLabel: 'View my tier' }), gameRoomId],
   );
+}
+
+// What a deposit earns during the month, for the message when it starts: only what is running in
+// the room. Empty when nothing is.
+async function welcomeOffers(conn, gameRoomId) {
+  // Loaded here, not at the top: depositPoints.js uses this file too.
+  const cashback = await require('./cashbackService').getSettings(conn, gameRoomId);
+  const points = await require('./depositPoints').getSettings(conn, gameRoomId);
+  const offers = [];
+  if (cashback.enabled && cashback.startDate <= easternDateString() && cashback.rates.Diamond > 0 && await isFeatureOn(gameRoomId, 'cashback', conn)) {
+    offers.push(`${cashback.rates.Diamond}% cashback on every deposit`);
+  }
+  if (points.enabled && points.points.Diamond > 0 && await isFeatureOn(gameRoomId, 'daily_missions', conn)) {
+    offers.push(`${points.points.Diamond.toLocaleString('en-US')} points on every deposit of $${points.minDeposit.toLocaleString('en-US')} or more`);
+  }
+  return offers.length ? ` You get ${offers.join(' and ')}.` : '';
 }
 
 async function sendEndNotifications(conn, gameRoomId, stamp) {
@@ -345,8 +362,9 @@ router.post('/start', requireSupervisorAuth, express.json({ limit: '1kb' }), asy
     await notifyAllPlayers(conn, {
       gameRoomId,
       title: 'Welcome to Diamond!',
-      messageSql: "CONCAT('Everyone is Diamond for our Diamond Welcome Month, until ', ?, '. Keep playing to earn your own tier.')",
-      params: [dateLabel(endsOn)],
+      // A player whose tier is held down by hand does not get the Diamond rewards.
+      messageSql: "CONCAT('Everyone is Diamond for our Diamond Welcome Month, until ', ?, '.', IF(u.tier_override IS NULL, ?, ''), ' Keep playing to earn your own tier.')",
+      params: [dateLabel(endsOn), await welcomeOffers(conn, gameRoomId)],
       keyPrefix: `tier-welcome:start:${stamp}:`,
       type: 'success',
     });

@@ -4,18 +4,20 @@ import { useRoomFeatures } from '../../roomFeatures'
 import { useMyCashback } from '../pages/Cashback'
 import { useMyDepositPoints } from '../../useMyDepositPoints'
 import { homeEarn } from '../../homeEarn'
+import { welcomeFor } from '../../tierWelcome'
 import './EarnHomeCard.css'
 
 // Near the top of the player's home page, on every screen size: the cashback and the points a
-// deposit gives them now. Shows only what is switched on in their room.
-export function EarnHomeCard() {
+// deposit gives them now, with a headline of its own during Welcome Month. Shows only what is
+// switched on in their room.
+export function EarnHomeCard({ usage }) {
   const { features } = useRoomFeatures('customer')
   const { data: cashback } = useMyCashback(features.cashback === true)
   const points = useMyDepositPoints(features.daily_missions === true)
-  const card = homeEarn(cashback, points)
+  const card = homeEarn(cashback, points, welcomeFor(usage))
   if (!card) return null
   return (
-    <section className="earn-home" aria-labelledby="earn-home-title">
+    <section className={`earn-home${card.welcome ? ' is-welcome' : ''}`}aria-labelledby="earn-home-title">
       <div className="earn-home-head">
         <h2 id="earn-home-title">{card.title}</h2>
         {card.who && <span>{card.who}</span>}

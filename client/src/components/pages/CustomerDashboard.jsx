@@ -579,6 +579,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
     <div className="customer-dashboard-shell">
       <div className="dashboard-inner">
         <HomeBannerCarousel />
+        <EarnHomeCard usage={usage} />
         <section className="welcome-banner">
           <div className="welcome-brand">
             <div className="welcome-profile-upload">
@@ -602,8 +603,6 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
         <section className="top-cards-grid">
           <CustomerOverview application={application} usage={usage} profileImage={profileImage} />
         </section>
-
-        <EarnHomeCard />
 
         <div className="feed-home-desktop"><FeedHomeSection /></div>
 

@@ -13,3 +13,9 @@
 .earn-home-copy small { color: #d9c6f0; font-size: .78rem; }
 .earn-home-go { flex: none; width: 18px; height: 18px; color: #e3b8ff; }
 .earn-home-waiting { color: #9ff0bf; font-size: .82rem; text-decoration: none; }
+
+/* Welcome Month: the rewards themselves are the headline. */
+.earn-home.is-welcome { border-color: #ffcf55; background: linear-gradient(135deg, #5b21b6, #2a1145 60%, #1a0b2d); box-shadow: 0 0 22px rgba(180, 108, 255, .35); }
+.is-welcome .earn-home-head { flex-direction: column-reverse; align-items: flex-start; gap: 4px; }
+.is-welcome .earn-home-head h2 { color: #ffcf55; font-size: clamp(1.25rem, 2.2vw, 1.6rem); font-weight: 900; line-height: 1.25; }
+.is-welcome .earn-home-head span { color: #fff; }

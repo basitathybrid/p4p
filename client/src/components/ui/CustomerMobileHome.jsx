@@ -193,7 +193,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
         )}
       </Link>
 
-      <EarnHomeCard />
+      <EarnHomeCard usage={usage} />
 
       <FeedHomeSection />
 
