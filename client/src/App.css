@@ -11869,3 +11869,19 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .supervisor-mobile-identity .supervisor-mobile-identity-copy { flex: 1 1 0; width: 0; min-width: 72px; overflow: hidden; }
   .supervisor-mobile-identity .supervisor-mobile-identity-name { width: 100%; max-width: 100%; }
 }
+
+/* Phones and tablets: the home page runs edge to edge like the cover photo, with one gap beside
+   the cards (it used to be the page's gap plus the panel's own). */
+@media (max-width: 1024px) {
+  .customer-dashboard-shell.customer-compact-home {
+    box-sizing: border-box;
+    width: 100vw;
+    max-width: none;
+    margin-inline: calc(50% - 50vw);
+    padding-inline: 20px;
+  }
+}
+
+@media (max-width: 760px) {
+  .customer-dashboard-shell.customer-compact-home { padding-inline: 12px; }
+}
