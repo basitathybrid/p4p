@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
+import dragonLoungePicture from '../../assets/dragon-lounge.svg'
 import myDepositsPicture from '../../assets/my-deposits.png'
 import myPointsPicture from '../../assets/my-points.png'
 import myRewardsPicture from '../../assets/my-rewards.png'
@@ -151,7 +152,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   const birthdayTileBadge = birthdayBadge(birthday)
   const tiles = [
     { label: 'Popular Games', icon: 'gamepad', to: '/customer/games' },
-    { label: 'Golden Dragon Lounge', icon: 'crown', to: '/customer/games/golden-dragon' },
+    { label: 'Golden Dragon Lounge', picture: dragonLoungePicture, to: '/customer/games/golden-dragon' },
     { label: 'Claim Game Credit', icon: 'coins', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
     { label: 'Daily Missions', icon: 'spark', to: '/customer/missions', badge: missions.length ? (missionsLeft ? { text: `${missionsLeft} left`, tone: 'purple' } : { text: 'Done', tone: 'green' }) : null },
     { label: 'Transactions', icon: 'history', to: '/customer/transactions' },
@@ -173,7 +174,9 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   const renderTile = (tile) => (
     <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}`}>
       {tile.badge && <span className={`cm-tile-badge tone-${tile.badge.tone}`}>{tile.badge.text}</span>}
-      <span className="cm-coin cm-tile-coin"><Icon name={tile.icon} /></span>
+      {tile.picture
+        ? <span className="stat-picture is-tile"><img src={tile.picture} alt="" /></span>
+        : <span className="cm-coin cm-tile-coin"><Icon name={tile.icon} /></span>}
       <span className="cm-tile-label">{tile.label}</span>
     </Link>
   )
