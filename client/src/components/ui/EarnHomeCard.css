@@ -3,7 +3,7 @@
 .earn-home-head h2 { margin: 0; color: #fff; font-size: 1.05rem; }
 .earn-home-head span { color: #e3b8ff; font-size: .8rem; font-weight: 700; }
 .earn-home-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; }
-.earn-home-tile { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 12px; border: 1px solid #bd93ff55; border-radius: 14px; background: #180930; color: #fff; text-decoration: none; }
+.earn-home-tile { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 12px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 14px; background: #180930; color: #fff; text-decoration: none; }
 .earn-home-tile:hover { border-color: #ffcf55; }
 .earn-home-tile:focus-visible, .earn-home-waiting:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .earn-home-icon { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(145deg, #ffe08a, #c98a1b); color: #2a1145; }

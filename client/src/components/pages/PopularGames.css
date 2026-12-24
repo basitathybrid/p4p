@@ -14,7 +14,7 @@
 .popular-games-hero {
   position: relative;
   padding: 26px 28px 30px;
-  border: 1.5px solid #c45cff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 22px;
   background:
     radial-gradient(70% 90% at 100% 0%, #8b1fd659 0%, transparent 60%),
@@ -114,7 +114,7 @@
   align-items: center;
   gap: 24px;
   padding: 24px 28px;
-  border: 1.5px solid #e49bff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 22px;
   overflow: hidden;
   background: linear-gradient(120deg, #2a1050, #12071f);
@@ -164,7 +164,7 @@
 .popular-games-card {
   display: flex;
   flex-direction: column;
-  border: 1.5px solid #c45cff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 20px;
   overflow: hidden;
   background: linear-gradient(180deg, #1c0a30, #12071f);
@@ -174,7 +174,7 @@
 
 .popular-games-card:hover {
   transform: translateY(-4px);
-  border-color: #e49bff;
+  border-color: rgba(245, 197, 66, 0.8);
   box-shadow: 0 10px 28px #b02cff73;
 }
 

@@ -6,7 +6,7 @@
   min-width: 0;
   margin: 0;
   padding: 18px;
-  border: 1px solid #c45cff55;
+  border: 1px solid rgba(245, 197, 66, 0.45);
   border-radius: 18px;
   background: linear-gradient(135deg, #2a1145, #1a0b2d);
 }
@@ -72,7 +72,7 @@
 .ref-totals b { color: #fff; }
 
 .ref-list { margin: 0; padding: 0; list-style: none; }
-.ref-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid #c45cff33; }
+.ref-list li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid rgba(245, 197, 66, 0.32); }
 .ref-list li small { display: block; color: #a993c4; font-size: .78rem; }
 .ref-pill { white-space: normal; text-align: center; }
 .ref-claim { display: inline-block; margin-top: 12px; color: #ffcf55; font-weight: 700; text-decoration: none; }

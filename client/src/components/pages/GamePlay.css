@@ -15,7 +15,7 @@
   gap: 14px;
   min-height: 56px;
   padding: 8px 18px;
-  border-bottom: 1px solid #c45cff55;
+  border-bottom: 1px solid rgba(245, 197, 66, 0.45);
   background: linear-gradient(180deg, #1c0a30, #12071f);
   box-shadow: 0 2px 14px #b02cff33;
 }
@@ -70,7 +70,7 @@
 
 .game-play-tool {
   padding: 7px 12px;
-  border: 1px solid #a84dff;
+  border: 1px solid rgba(245, 197, 66, 0.8);
   border-radius: 10px;
   background: #2a1145;
   color: #f0e4ff;
@@ -83,7 +83,7 @@
 }
 
 .game-play-tool:hover {
-  border-color: #e49bff;
+  border-color: rgba(245, 197, 66, 0.8);
   box-shadow: 0 0 10px #b02cff80;
 }
 
@@ -125,7 +125,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  border-left: 1.5px solid #c45cff;
+  border-left: 1.5px solid rgba(245, 197, 66, 0.8);
   background: radial-gradient(90% 40% at 100% 0%, #6d16b540, transparent 60%), #0d0517;
 }
 
@@ -177,7 +177,7 @@
   margin-left: auto;
   width: 32px;
   height: 32px;
-  border: 1px solid #c45cff99;
+  border: 1px solid rgba(245, 197, 66, 0.8);
   border-radius: 9px;
   background: #2a1145cc;
   color: #fff;
@@ -222,7 +222,7 @@
   border-radius: 50%;
   display: grid;
   place-items: center;
-  border: 1.5px solid #a84dff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   background: #3b1563;
   font-size: .62rem;
   font-weight: 800;
@@ -241,7 +241,7 @@
 
 .game-lounge-bubble {
   padding: 8px 11px;
-  border: 1.5px solid #a84dff80;
+  border: 1.5px solid rgba(245, 197, 66, 0.6);
   border-radius: 4px 14px 14px 14px;
   background: linear-gradient(180deg, #24103d, #1a0b2d);
   font-size: .85rem;
@@ -254,7 +254,7 @@
 }
 
 .game-lounge-msg.is-own .game-lounge-bubble {
-  border-color: #d77bff;
+  border-color: rgba(245, 197, 66, 0.8);
   border-radius: 14px 4px 14px 14px;
   background: linear-gradient(135deg, #5b2490, #3a1563);
   box-shadow: 0 0 10px #b02cff55;
@@ -272,7 +272,7 @@
 
 .game-lounge-tier {
   padding: 1px 7px;
-  border: 1px solid #c45cff88;
+  border: 1px solid rgba(245, 197, 66, 0.6);
   border-radius: 999px;
   background: #2a1145;
   color: #e3cfff;
@@ -283,7 +283,7 @@
 }
 
 .game-lounge-tier.tier-gold { background: #3a2a06; color: #ffb72b; border-color: #f6b73c88; }
-.game-lounge-tier.tier-silver { background: #22283a; color: #c9d6e6; border-color: #a7b5c488; }
+.game-lounge-tier.tier-silver { background: #22283a; color: #c9d6e6; border-color: rgba(245, 197, 66, 0.6); }
 .game-lounge-tier.tier-bronze { background: #33200f; color: #e0a465; border-color: #d9994d88; }
 .game-lounge-tier.tier-diamond { background: #0f2440; color: #8cc4ff; border-color: #5da9ff88; }
 
@@ -311,7 +311,7 @@
 
 .game-lounge-actions button {
   padding: 3px 9px;
-  border: 1px solid #c45cff66;
+  border: 1px solid rgba(245, 197, 66, 0.45);
   border-radius: 6px;
   background: #1a0b2d;
   color: #e9dcff;
@@ -320,7 +320,7 @@
 }
 
 .game-lounge-actions button:hover {
-  border-color: #e49bff;
+  border-color: rgba(245, 197, 66, 0.8);
 }
 
 .game-lounge-actions button.danger {
@@ -347,7 +347,7 @@
 
 .game-lounge-compose {
   padding: 10px 12px 12px;
-  border-top: 1px solid #c45cff44;
+  border-top: 1px solid rgba(245, 197, 66, 0.32);
 }
 
 .game-lounge-notice {
@@ -376,13 +376,13 @@
   align-items: center;
   gap: 8px;
   padding: 6px 6px 6px 12px;
-  border: 1.5px solid #a84dff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 14px;
   background: linear-gradient(180deg, #170a28, #2a0f48);
 }
 
 .game-lounge-form:focus-within {
-  border-color: #e49bff;
+  border-color: rgba(245, 197, 66, 0.8);
   box-shadow: 0 0 12px #b02cff66;
 }
 
@@ -474,7 +474,7 @@
 
   .game-lounge {
     border-left: 0;
-    border-top: 1.5px solid #c45cff;
+    border-top: 1.5px solid rgba(245, 197, 66, 0.8);
     border-radius: 22px 22px 0 0;
     box-shadow: 0 -10px 30px #000c, 0 0 18px #b02cff66;
     padding-bottom: env(safe-area-inset-bottom);
@@ -498,7 +498,7 @@
     place-items: center;
     width: 58px;
     height: 58px;
-    border: 2px solid #f1b5ff;
+    border: 2px solid rgba(245, 197, 66, 0.8);
     border-radius: 50%;
     background: linear-gradient(135deg, #a600ff, #d500c9);
     box-shadow: 0 5px 24px #a600ff99;
@@ -550,7 +550,7 @@
 
 .game-play-page.is-landscape .game-lounge {
   border-top: 0;
-  border-left: 1.5px solid #c45cff;
+  border-left: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 18px 0 0 18px;
   box-shadow: -10px 0 30px #000c, 0 0 18px #b02cff66;
   padding-bottom: 0;

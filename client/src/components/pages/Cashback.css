@@ -16,7 +16,7 @@
   gap: 6px;
   min-width: 0;
   padding: 12px 6px;
-  border: 1px solid #c45cff44;
+  border: 1px solid rgba(245, 197, 66, 0.32);
   border-radius: 14px;
   text-align: center;
 }
@@ -33,7 +33,7 @@
   width: 100%;
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid #c45cff77;
+  border: 1px solid rgba(245, 197, 66, 0.6);
   border-radius: 12px;
   background: #12071f;
   color: #fff;
@@ -53,7 +53,7 @@
 .ref-head .cb-lead { flex: 1 1 240px; margin: 0; }
 
 .cb-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; margin: 0 0 16px; }
-.cb-totals div { min-width: 0; padding: 12px; border: 1px solid #c45cff55; border-radius: 14px; background: #1a0b2d; }
+.cb-totals div { min-width: 0; padding: 12px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 14px; background: #1a0b2d; }
 .cb-totals dt { color: #cdb7e6; font-size: .78rem; }
 .cb-totals dd { margin: 2px 0 0; color: #fff; font-size: 1.1rem; font-weight: 900; overflow-wrap: anywhere; }
 .cb-totals .is-due dd { color: #ffcf55; }
@@ -70,7 +70,7 @@
   gap: 4px;
   max-width: 100%;
   padding: 0 10px;
-  border: 1px solid #c45cff77;
+  border: 1px solid rgba(245, 197, 66, 0.6);
   border-radius: 12px;
   background: #12071f;
   color: #fff;
@@ -79,7 +79,7 @@
 .cb-rate-input input { width: 3.4em; min-width: 0; min-height: 42px; border: 0; outline: 0; background: none; color: #fff; font: inherit; font-size: 16px; text-align: center; }
 .cb-rate-input:focus-within { border-color: #f6b73c; }
 
-.cb-setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-top: 14px; padding: 14px 0 0; border-top: 1px solid #c45cff33; }
+.cb-setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-top: 14px; padding: 14px 0 0; border-top: 1px solid rgba(245, 197, 66, 0.32); }
 .cb-setting label { display: grid; flex: 1 1 220px; gap: 2px; }
 .cb-setting b { color: #fff; }
 .cb-setting small { color: #a993c4; font-size: .78rem; }

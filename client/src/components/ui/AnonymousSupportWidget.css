@@ -13,7 +13,7 @@
   width: 62px;
   height: 62px;
   margin-left: auto;
-  border: 2px solid #f1b5ff;
+  border: 2px solid rgba(245, 197, 66, 0.8);
   border-radius: 50%;
   background: linear-gradient(135deg, #a600ff, #d500c9);
   box-shadow: 0 5px 24px #a600ff99;
@@ -56,7 +56,7 @@
   max-height: calc(100dvh - 110px);
   margin-bottom: 12px;
   overflow: hidden;
-  border: 1.5px solid #c45cff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 20px;
   background:
     radial-gradient(120% 60% at 100% 0%, #6d16b54d 0%, transparent 60%),
@@ -152,7 +152,7 @@
   place-items: center;
   width: 32px;
   height: 32px;
-  border: 1px solid #c45cff99;
+  border: 1px solid rgba(245, 197, 66, 0.8);
   border-radius: 10px;
   background: #2a1145cc;
   font-size: 22px;
@@ -189,7 +189,7 @@
   max-width: 88%;
   box-sizing: border-box;
   padding: 10px 12px;
-  border: 1px solid #ffffff20;
+  border: 1px solid rgba(245, 197, 66, 0.2);
   border-radius: 12px 12px 12px 3px;
   background: #302047;
   overflow-wrap: anywhere;
@@ -197,7 +197,7 @@
 
 .anonymous-support-message.own {
   align-self: flex-end;
-  border-color: #9c54d3;
+  border-color: rgba(245, 197, 66, 0.8);
   border-radius: 12px 12px 3px 12px;
   background: #54247b;
 }
@@ -232,7 +232,7 @@
   max-height: 55%;
   overflow-y: auto;
   padding: 12px;
-  border-top: 1px solid #ffffff20;
+  border-top: 1px solid rgba(245, 197, 66, 0.2);
 }
 
 .anonymous-support-compose-message,
@@ -254,7 +254,7 @@
   min-width: 0;
   resize: none;
   padding: 10px 12px;
-  border: 1px solid #684487;
+  border: 1px solid rgba(245, 197, 66, 0.35);
   border-radius: 9px;
   background: #0e0716;
   color: #fff;
@@ -275,7 +275,7 @@
 .anonymous-support-compose input[type='file']::file-selector-button {
   margin-right: 8px;
   padding: 7px 10px;
-  border: 1px solid #a56acb;
+  border: 1px solid rgba(245, 197, 66, 0.8);
   border-radius: 8px;
   background: #392155;
   color: #fff;
@@ -294,7 +294,7 @@
   box-sizing: border-box;
   margin: 4px 0;
   padding: 6px 9px;
-  border: 1px solid #ffffff40;
+  border: 1px solid rgba(245, 197, 66, 0.32);
   border-radius: 7px;
   background: #ffffff20;
   color: #fff;
@@ -316,7 +316,7 @@
   flex: 0 0 auto;
   min-height: 32px;
   padding: 0 9px;
-  border: 1px solid #a56acb;
+  border: 1px solid rgba(245, 197, 66, 0.8);
   background: #392155;
   font-size: .78rem;
 }
@@ -330,7 +330,7 @@
 .anonymous-support button:focus-visible,
 .anonymous-support input:focus-visible,
 .anonymous-support textarea:focus-visible {
-  outline: 2px solid #e5c4ff;
+  outline: 2px solid #f5c542;
   outline-offset: 2px;
 }
 
@@ -354,7 +354,7 @@
   --tab-width: 58px;
   position: relative;
   padding: 10px 12px 12px calc(var(--tab-width) + 12px);
-  border: 1.5px solid #c45cff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 16px;
   background: linear-gradient(180deg, #1c0a30, #12071f);
   box-shadow: 0 0 10px #b02cff73, inset 0 0 14px #8a2be22e;
@@ -362,7 +362,7 @@
 }
 
 .anonymous-support-field:focus-within {
-  border-color: #e49bff;
+  border-color: rgba(245, 197, 66, 0.8);
   box-shadow: 0 0 16px #c94dffb3, inset 0 0 16px #8a2be240;
 }
 
@@ -418,7 +418,7 @@
   flex: none;
   width: 100%;
   box-sizing: border-box;
-  border: 1.5px solid #a84dff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 12px;
   background: linear-gradient(180deg, #170a28, #2a0f48);
   box-shadow: inset 0 0 10px #7d2cd040;
@@ -432,7 +432,7 @@
 
 .anonymous-support-prechat input:focus,
 .anonymous-support-prechat textarea:focus {
-  border-color: #e49bff;
+  border-color: rgba(245, 197, 66, 0.8);
   outline: none;
 }
 

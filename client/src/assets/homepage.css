@@ -20,9 +20,9 @@
   min-height: 100vh;
   margin: auto;
   padding: 12px 15px 25px;
-  border: 2px solid #e000ff;
+  border: 2px solid rgba(245, 197, 66, 0.8);
   border-radius: 34px;
-  box-shadow: 0 0 18px #d000ff, inset 0 0 30px #7200b5;
+  box-shadow: 0 0 18px rgba(245, 197, 66, 0.28), inset 0 0 30px rgba(245, 197, 66, 0.28);
   background: linear-gradient(160deg, #190025, #08000f 75%);
   overflow: hidden;
   position: relative;
@@ -65,9 +65,9 @@
 }
 
 .p4p-menu-button span {
-  border: 2px solid white;
+  border: 2px solid #f5c542;
   border-radius: 6px;
-  box-shadow: 0 0 9px #d000ff;
+  box-shadow: 0 0 9px rgba(245, 197, 66, 0.28);
 }
 
 .p4p-menu {
@@ -81,9 +81,9 @@
   padding: 17px;
   min-width: 155px;
   background: #1b002b;
-  border: 1px solid #d000ff;
+  border: 1px solid rgba(245, 197, 66, 0.8);
   border-radius: 15px;
-  box-shadow: 0 0 18px #b000ff;
+  box-shadow: 0 0 18px rgba(245, 197, 66, 0.28);
 }
 
 .p4p-menu a {
@@ -112,15 +112,15 @@
 
 .p4p-signin {
   color: white;
-  border: 2px solid white;
+  border: 2px solid #f5c542;
   background: transparent;
 }
 
 .p4p-signup {
   color: white;
-  border: 1px solid #ff8aff;
+  border: 1px solid rgba(245, 197, 66, 0.8);
   background: linear-gradient(100deg, #9700ff, #e000ff);
-  box-shadow: 0 0 18px #d000ff;
+  box-shadow: 0 0 18px rgba(245, 197, 66, 0.28);
 }
 
 /* GAME CAROUSEL */
@@ -143,9 +143,9 @@
   width: 62%;
   height: 230px;
   object-fit: contain;
-  border: 2px solid #e500ff;
+  border: 2px solid rgba(245, 197, 66, 0.8);
   border-radius: 25px;
-  box-shadow: 0 0 18px #c000ff;
+  box-shadow: 0 0 18px rgba(245, 197, 66, 0.28);
   z-index: 2;
 }
 
@@ -154,10 +154,10 @@
   width: 29%;
   height: 145px;
   object-fit: cover;
-  border: 2px solid #c000ff;
+  border: 2px solid rgba(245, 197, 66, 0.8);
   border-radius: 22px;
   opacity: 0.9;
-  box-shadow: 0 0 12px #a000ff;
+  box-shadow: 0 0 12px rgba(245, 197, 66, 0.28);
 }
 
 .p4p-left-art {
@@ -188,13 +188,13 @@
   transform: translateY(-50%);
   width: 43px;
   height: 43px;
-  border: 2px solid #f0aaff;
+  border: 2px solid rgba(245, 197, 66, 0.8);
   border-radius: 50%;
   background: #19002c;
   color: white;
   font-size: 30px;
   line-height: 25px;
-  box-shadow: 0 0 12px #d000ff;
+  box-shadow: 0 0 12px rgba(245, 197, 66, 0.28);
   cursor: pointer;
 }
 
@@ -285,10 +285,10 @@
   color: white;
   text-decoration: none;
   text-align: center;
-  border: 1.5px solid #d000ff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 19px;
   background: linear-gradient(145deg, #31004b, #11001e);
-  box-shadow: 0 0 13px #9700ff;
+  box-shadow: 0 0 13px rgba(245, 197, 66, 0.28);
 }
 
 .p4p-feature-card span {
@@ -310,10 +310,10 @@
   gap: 12px;
   color: white;
   text-decoration: none;
-  border: 2px solid #e000ff;
+  border: 2px solid rgba(245, 197, 66, 0.8);
   border-radius: 30px;
   background: linear-gradient(110deg, #32005c, #8d00d8, #24003d);
-  box-shadow: 0 0 20px #d000ff;
+  box-shadow: 0 0 20px rgba(245, 197, 66, 0.28);
 }
 
 .p4p-gift-banner img {
@@ -432,7 +432,7 @@
   min-height: calc(100svh - 16px);
   margin: 0 auto;
   padding: 12px 28px 20px;
-  border-color: #e879ff;
+  border-color: rgba(245, 197, 66, 0.8);
   border-radius: 48px;
   background: radial-gradient(ellipse at 50% 43%, rgba(84, 0, 130, 0.48), transparent 49%), linear-gradient(160deg, #100019, #08000f 75%);
 }
@@ -755,7 +755,7 @@
   .p4p-gift-banner img {
     width: 24%;
     padding-right: 10px;
-    border-right: 1px solid rgba(255, 255, 255, 0.72);
+    border-right: 1px solid rgba(245, 197, 66, 0.8);
   }
 
   .p4p-gift-banner h2 {

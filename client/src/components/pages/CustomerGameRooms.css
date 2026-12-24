@@ -23,7 +23,7 @@
   display: grid;
   gap: 16px;
   padding: 20px 18px;
-  border: 1.5px solid rgba(190, 92, 255, 0.45);
+  border: 1.5px solid rgba(245, 197, 66, 0.6);
   border-radius: 22px;
   background:
     radial-gradient(circle at 100% 0%, rgba(208, 0, 255, 0.18), transparent 55%),
@@ -79,14 +79,14 @@
   gap: 10px;
   min-height: 54px;
   padding: 0 14px;
-  border: 1.5px solid rgba(194, 133, 255, 0.35);
+  border: 1.5px solid rgba(245, 197, 66, 0.45);
   border-radius: 14px;
   background: rgba(10, 4, 22, 0.65);
   transition: border-color .15s, box-shadow .15s;
 }
 
 .game-rooms-input:focus-within {
-  border-color: #c45cff;
+  border-color: rgba(245, 197, 66, 0.8);
   box-shadow: 0 0 0 3px rgba(196, 92, 255, 0.22);
 }
 
@@ -221,7 +221,7 @@
   align-items: center;
   gap: 12px;
   padding: 12px 14px;
-  border: 1px solid rgba(190, 92, 255, 0.28);
+  border: 1px solid rgba(245, 197, 66, 0.32);
   border-radius: 16px;
   background: linear-gradient(135deg, rgba(60, 22, 110, 0.75), rgba(28, 10, 54, 0.85));
 }
@@ -320,7 +320,7 @@
   gap: 14px;
   width: 100%;
   padding: 14px 16px;
-  border: 1.5px solid rgba(190, 92, 255, 0.45);
+  border: 1.5px solid rgba(245, 197, 66, 0.6);
   border-radius: 18px;
   background: linear-gradient(135deg, rgba(60, 22, 110, 0.85), rgba(28, 10, 54, 0.92));
   color: #fff;
@@ -371,7 +371,7 @@
   justify-content: center;
   gap: 8px;
   min-height: 52px;
-  border: 1.5px dashed rgba(194, 133, 255, 0.55);
+  border: 1.5px dashed rgba(245, 197, 66, 0.6);
   border-radius: 18px;
   background: transparent;
   color: #ffd975;

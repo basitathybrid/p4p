@@ -2,7 +2,7 @@
   padding: 24px;
   color: #f5efff;
   background: linear-gradient(180deg, #23133e, #10091e);
-  border: 1px solid rgba(206, 146, 255, .34);
+  border: 1px solid rgba(245, 197, 66, 0.45);
 }
 
 .support-chat > p {
@@ -18,7 +18,7 @@
 }
 
 .support-chat-layout:has(.support-thread:only-child) { grid-template-columns: minmax(0, 1fr); }
-.support-inbox { border-right: 1px solid rgba(206, 146, 255, .3); padding-right: 16px; }
+.support-inbox { border-right: 1px solid rgba(245, 197, 66, 0.45); padding-right: 16px; }
 .support-inbox h2 { margin: 0 0 12px; color: #fff; font-size: 1.1rem; }
 .support-inbox p, .support-thread > p { color: #d3c4e8; }
 .support-conversation-list {
@@ -30,7 +30,7 @@
 }
 
 .support-chat button {
-  border: 1px solid rgba(206, 146, 255, .45);
+  border: 1px solid rgba(245, 197, 66, 0.6);
   border-radius: 8px;
   background: #392155;
   color: #f5efff;
@@ -46,7 +46,7 @@
 }
 .support-chat button:disabled { opacity: .55; cursor: not-allowed; }
 .support-inbox button { display: block; width: 100%; text-align: left; margin-bottom: 6px; overflow-wrap: anywhere; }
-.support-inbox button.selected { background: #6b2fad; border-color: #d0a4ff; color: #fff; }
+.support-inbox button.selected { background: #6b2fad; border-color: rgba(245, 197, 66, 0.8); color: #fff; }
 .support-inbox small { display: block; margin-top: 3px; color: #e2d4f1; }
 .support-inbox-unread {
   float: right;
@@ -65,15 +65,15 @@
   white-space: nowrap;
 }
 
-.support-prechat-details { padding: 12px; border: 1px solid rgba(206, 146, 255, .3); border-radius: 8px; background: #302047; }
+.support-prechat-details { padding: 12px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 8px; background: #302047; }
 .support-prechat-details h2 { margin: 0 0 10px; font-size: 1rem; }
 .support-prechat-details dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 6px 12px; margin: 0; }
 .support-prechat-details dt { font-weight: 600; }
 .support-prechat-details dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
 .support-messages { display: flex; flex-direction: column; gap: 10px; max-height: 55vh; overflow-y: auto; margin: 12px 0; }
-.support-message { background: #302047; border: 1px solid rgba(206, 146, 255, .2); border-radius: 8px; padding: 12px; color: #f5efff; overflow-wrap: anywhere; }
-.support-message.own { background: #4a2673; border-color: rgba(206, 146, 255, .45); }
+.support-message { background: #302047; border: 1px solid rgba(245, 197, 66, 0.32); border-radius: 8px; padding: 12px; color: #f5efff; overflow-wrap: anywhere; }
+.support-message.own { background: #4a2673; border-color: rgba(245, 197, 66, 0.6); }
 .support-message time { display: block; margin-top: 4px; font-size: .8rem; color: #d3c4e8; }
 .support-message p { white-space: pre-wrap; margin: 8px 0; }
 
@@ -83,7 +83,7 @@
   width: 100%;
   resize: vertical;
   padding: 10px;
-  border: 1px solid rgba(206, 146, 255, .45);
+  border: 1px solid rgba(245, 197, 66, 0.6);
   border-radius: 8px;
   background: #160c28;
   color: #fff;
@@ -93,7 +93,7 @@
 .support-compose input::file-selector-button {
   margin-right: 10px;
   padding: 8px 12px;
-  border: 1px solid rgba(206, 146, 255, .45);
+  border: 1px solid rgba(245, 197, 66, 0.6);
   border-radius: 8px;
   background: #392155;
   color: #f5efff;
@@ -105,7 +105,7 @@
 @media (max-width: 700px) {
   .app-shell .support-chat { padding: 16px; }
   .support-chat-layout { grid-template-columns: minmax(0, 1fr); }
-  .support-inbox { border-right: 0; border-bottom: 1px solid rgba(206, 146, 255, .3); padding: 0 0 12px; }
+  .support-inbox { border-right: 0; border-bottom: 1px solid rgba(245, 197, 66, 0.45); padding: 0 0 12px; }
   .support-conversation-list { max-height: 40vh; }
 }
 
@@ -134,7 +134,7 @@
 /* ---------- Neon theme (matches the customer chat widget) ---------- */
 
 .app-shell .support-chat {
-  border: 1.5px solid #c45cff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 20px;
   background:
     radial-gradient(70% 40% at 100% 0%, #6d16b540 0%, transparent 60%),
@@ -162,7 +162,7 @@
   box-shadow: 0 0 10px #c34dff, 0 0 18px #a600ff;
 }
 
-.support-inbox { border-right-color: #c45cff55; }
+.support-inbox { border-right-color: rgba(245, 197, 66, 0.45); }
 
 .support-inbox h2,
 .support-prechat-details h2 {
@@ -179,7 +179,7 @@
   position: relative;
   margin-bottom: 10px;
   padding: 11px 12px 11px 16px;
-  border: 1.5px solid #a84dff99;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 14px;
   background: linear-gradient(180deg, #1c0a30, #12071f);
   box-shadow: inset 0 0 12px #8a2be226;
@@ -188,12 +188,12 @@
 
 .support-inbox button:hover:not(:disabled) {
   background: linear-gradient(180deg, #2a0f48, #170a28);
-  border-color: #c45cff;
+  border-color: rgba(245, 197, 66, 0.8);
   box-shadow: 0 0 10px #b02cff59, inset 0 0 12px #8a2be233;
 }
 
 .support-inbox button.selected {
-  border-color: #e49bff;
+  border-color: rgba(245, 197, 66, 0.8);
   background: linear-gradient(180deg, #3b1563, #1e0b33);
   box-shadow: 0 0 14px #c94dff99, inset 0 0 14px #8a2be240;
 }
@@ -232,7 +232,7 @@
   position: relative;
   min-width: 0;
   padding: 10px 12px 12px 66px;
-  border: 1.5px solid #c45cff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 16px;
   background: linear-gradient(180deg, #1c0a30, #12071f);
   box-shadow: 0 0 10px #b02cff59, inset 0 0 14px #8a2be22e;
@@ -280,7 +280,7 @@
 .support-message {
   max-width: 82%;
   align-self: flex-start;
-  border: 1.5px solid #a84dff80;
+  border: 1.5px solid rgba(245, 197, 66, 0.6);
   border-radius: 14px 14px 14px 4px;
   background: linear-gradient(180deg, #24103d, #1a0b2d);
   box-shadow: inset 0 0 10px #7d2cd026;
@@ -288,7 +288,7 @@
 
 .support-message.own {
   align-self: flex-end;
-  border-color: #d77bff;
+  border-color: rgba(245, 197, 66, 0.8);
   border-radius: 14px 14px 4px 14px;
   background: linear-gradient(135deg, #5b2490, #3a1563);
   box-shadow: 0 0 12px #b02cff59;
@@ -296,7 +296,7 @@
 
 .support-message strong { color: #fff; font-size: .85rem; }
 /* Staff only: who on the team answered this reply. */
-.support-answered-by { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(255, 255, 255, .14); color: #e6d6ff; font-size: .78rem; font-weight: 700; }
+.support-answered-by { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(245, 197, 66, 0.2); color: #e6d6ff; font-size: .78rem; font-weight: 700; }
 .support-answered-by.is-you { color: #a8f5c4; }
 .support-message time { color: #cdb7e6; }
 
@@ -313,7 +313,7 @@
   min-width: 0;
   box-sizing: border-box;
   padding: 14px;
-  border: 1.5px solid #c45cff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 16px;
   background: linear-gradient(180deg, #1c0a30, #12071f);
   box-shadow: 0 0 10px #b02cff59, inset 0 0 14px #8a2be22e;
@@ -328,14 +328,14 @@
 
 .support-compose textarea {
   box-sizing: border-box;
-  border: 1.5px solid #a84dff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 12px;
   background: linear-gradient(180deg, #170a28, #2a0f48);
   box-shadow: inset 0 0 10px #7d2cd040;
 }
 
 .support-compose textarea:focus {
-  border-color: #e49bff;
+  border-color: rgba(245, 197, 66, 0.8);
   box-shadow: 0 0 12px #c94dff80, inset 0 0 10px #7d2cd040;
   outline: none;
 }
@@ -343,7 +343,7 @@
 .support-compose textarea:disabled { opacity: .55; }
 
 .support-compose input::file-selector-button {
-  border-color: #a84dff;
+  border-color: rgba(245, 197, 66, 0.8);
   border-radius: 10px;
   background: #2a1145;
 }
@@ -365,7 +365,7 @@
 }
 
 @media (max-width: 700px) {
-  .support-inbox { border-bottom-color: #c45cff55; }
+  .support-inbox { border-bottom-color: rgba(245, 197, 66, 0.45); }
   .support-prechat-details dl { grid-template-columns: minmax(0, 1fr); }
   .support-message { max-width: 92%; }
   .support-compose button[type='submit'] { justify-self: stretch; }
@@ -395,12 +395,12 @@
 .support-inbox-wait.late { background: #a1620740; border-color: #f6b73c; color: #fde68a; }
 .support-inbox-wait.overdue { background: #b91c1c55; border-color: #f87171; color: #fecaca; }
 .support-inbox-wait.replied { padding: 0; font-weight: 600; color: #a7f3d0; }
-.support-inbox-wait.missed { background: #ffffff12; border-color: #ffffff33; color: #d3c4e8; }
+.support-inbox-wait.missed { background: #ffffff12; border-color: rgba(245, 197, 66, 0.32); color: #d3c4e8; }
 
 .support-inbox-summary {
   margin: -4px 0 10px;
   padding: 6px 10px;
-  border: 1px solid #ffffff26;
+  border: 1px solid rgba(245, 197, 66, 0.2);
   border-radius: 10px;
   font-size: .82rem;
   font-weight: 700;
@@ -448,7 +448,7 @@
     align-items: center;
     gap: 12px;
     padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
-    border-bottom: 1px solid rgba(206, 146, 255, .3);
+    border-bottom: 1px solid rgba(245, 197, 66, 0.45);
     background: #1c0f33;
   }
   .support-chat-customer .support-minimize {
@@ -493,7 +493,7 @@
     align-items: end;
     gap: 8px;
     padding: 8px 10px;
-    border-top: 1px solid rgba(206, 146, 255, .3);
+    border-top: 1px solid rgba(245, 197, 66, 0.45);
     background: #1c0f33;
   }
   .support-chat-customer .support-compose > label:not(.support-attach-button),
@@ -528,7 +528,7 @@
   }
   .support-chat-customer .support-attach-button {
     grid-area: attach;
-    border: 1px solid rgba(206, 146, 255, .45);
+    border: 1px solid rgba(245, 197, 66, 0.6);
     background: #392155;
     color: #f5efff;
     cursor: pointer;
@@ -600,7 +600,7 @@
     align-items: center;
     gap: 12px;
     padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
-    border-bottom: 1px solid rgba(206, 146, 255, .3);
+    border-bottom: 1px solid rgba(245, 197, 66, 0.45);
     background: #1c0f33;
   }
   .support-thread-open .support-thread-back {

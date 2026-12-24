@@ -24,7 +24,7 @@
 .bday-tier {
   display: inline-block;
   padding: 1px 8px;
-  border: 1px solid #c45cff88;
+  border: 1px solid rgba(245, 197, 66, 0.6);
   border-radius: 999px;
   background: #2a1145;
   color: #e3cfff;
@@ -35,14 +35,14 @@
 }
 
 .bday-tier.tier-gold { background: #3a2a06; color: #ffb72b; border-color: #f6b73c88; }
-.bday-tier.tier-silver { background: #22283a; color: #c9d6e6; border-color: #a7b5c488; }
+.bday-tier.tier-silver { background: #22283a; color: #c9d6e6; border-color: rgba(245, 197, 66, 0.6); }
 .bday-tier.tier-bronze { background: #33200f; color: #e0a465; border-color: #d9994d88; }
 .bday-tier.tier-diamond { background: #0f2440; color: #8cc4ff; border-color: #5da9ff88; }
 
 .bday-btn {
   min-height: 38px;
   padding: 0 16px;
-  border: 1px solid #a84dff;
+  border: 1px solid rgba(245, 197, 66, 0.8);
   border-radius: 10px;
   background: #2a1145;
   color: #f0e4ff;
@@ -54,7 +54,7 @@
 }
 
 .bday-btn:hover:not(:disabled) {
-  border-color: #e49bff;
+  border-color: rgba(245, 197, 66, 0.8);
   box-shadow: 0 0 10px #b02cff66;
 }
 
@@ -75,7 +75,7 @@
 
 .bday-tabs button {
   padding: 7px 14px;
-  border: 1px solid #c45cff55;
+  border: 1px solid rgba(245, 197, 66, 0.45);
   border-radius: 999px;
   background: none;
   color: #cdb7e6;
@@ -85,7 +85,7 @@
 }
 
 .bday-tabs button.is-on {
-  border-color: #e49bff;
+  border-color: rgba(245, 197, 66, 0.8);
   background: #2a1145;
   color: #fff;
 }
@@ -94,7 +94,7 @@
 .bday-card {
   max-width: 520px;
   padding: 22px;
-  border: 1.5px solid #c45cff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 22px;
   background: radial-gradient(70% 60% at 100% 0%, #8b1fd640, transparent 60%), #0d0517;
   box-shadow: 0 0 22px #b02cff40;
@@ -125,7 +125,7 @@
   text-transform: uppercase;
 }
 
-.bday-pill.is-none { background: #2a1145; color: #e3cfff; border: 1px solid #c45cff88; }
+.bday-pill.is-none { background: #2a1145; color: #e3cfff; border: 1px solid rgba(245, 197, 66, 0.6); }
 .bday-pill.is-pending { background: #3a2a06; color: #ffb72b; border: 1px solid #f6b73c88; }
 .bday-pill.is-verified { background: #123321; color: #9ff0bf; border: 1px solid #3ee07a77; }
 .bday-pill.is-rejected { background: #3a1020; color: #ffb3c4; border: 1px solid #ff6b8a77; }
@@ -140,13 +140,13 @@
   align-items: center;
   gap: 12px;
   padding: 10px 12px;
-  border: 1.5px solid #a84dff80;
+  border: 1.5px solid rgba(245, 197, 66, 0.6);
   border-radius: 14px;
   background: linear-gradient(180deg, #170a28, #24103d);
 }
 
 .bday-field:focus-within {
-  border-color: #e49bff;
+  border-color: rgba(245, 197, 66, 0.8);
   box-shadow: 0 0 12px #b02cff55;
 }
 
@@ -203,7 +203,7 @@
   justify-items: center;
   gap: 4px;
   padding: 18px;
-  border: 1.5px dashed #c45cffaa;
+  border: 1.5px dashed rgba(245, 197, 66, 0.8);
   border-radius: 14px;
   background: #12071f;
   color: #d9c6f0;
@@ -227,7 +227,7 @@
 
 .bday-drop:hover,
 .bday-drop.has-file {
-  border-color: #e49bff;
+  border-color: rgba(245, 197, 66, 0.8);
   background: #1a0b2d;
 }
 
@@ -272,7 +272,7 @@
   gap: 4px 12px;
   margin-bottom: 10px;
   padding: 12px 14px;
-  border: 1px solid #c45cff44;
+  border: 1px solid rgba(245, 197, 66, 0.32);
   border-radius: 14px;
   background: #170a28;
 }
@@ -296,7 +296,7 @@
   gap: 4px;
   margin: 4px 0 14px;
   padding: 18px;
-  border: 1px solid #c45cff55;
+  border: 1px solid rgba(245, 197, 66, 0.45);
   border-radius: 16px;
   background: #1a0b2d;
   text-align: center;
@@ -330,7 +330,7 @@
   grid-template-columns: minmax(0, 340px) minmax(0, 1fr);
   gap: 20px;
   padding: 16px;
-  border: 1.5px solid #c45cff55;
+  border: 1.5px solid rgba(245, 197, 66, 0.45);
   border-radius: 16px;
   background: linear-gradient(180deg, #1c0a30, #12071f);
   color: #fff;
@@ -342,7 +342,7 @@
   width: 100%;
   height: 220px;
   padding: 0;
-  border: 1px solid #c45cff44;
+  border: 1px solid rgba(245, 197, 66, 0.32);
   border-radius: 12px;
   background: #0d0517;
   overflow: hidden;
@@ -398,7 +398,7 @@
   right: 16px;
   width: 40px;
   height: 40px;
-  border: 1px solid #c45cff;
+  border: 1px solid rgba(245, 197, 66, 0.8);
   border-radius: 10px;
   background: #2a1145;
   color: #fff;
@@ -414,7 +414,7 @@
 .bday-compare th,
 .bday-compare td {
   padding: 8px 10px 8px 0;
-  border-top: 1px solid #c45cff22;
+  border-top: 1px solid rgba(245, 197, 66, 0.2);
   text-align: left;
 }
 
@@ -503,7 +503,7 @@
   align-items: center;
   gap: 4px;
   padding: 4px 10px;
-  border: 1.5px solid #a84dff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 10px;
   background: #170a28;
   color: #cdb7e6;
@@ -525,7 +525,7 @@
 
 .bday-date-edit {
   padding: 6px 8px;
-  border: 1.5px solid #a84dff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 8px;
   background: #170a28;
   color: #fff;

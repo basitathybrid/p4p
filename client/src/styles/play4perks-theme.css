@@ -14,7 +14,7 @@
   --p4p-white: #ffffff;
   --p4p-text: #f5efff;
   --p4p-muted: #b9acd1;
-  --p4p-border: rgba(153, 50, 255, .65);
+  --p4p-border: rgba(245, 197, 66, 0.8);
   --p4p-purple-glow: 0 0 6px rgba(163, 55, 255, .55), 0 0 18px rgba(132, 34, 255, .30);
 }
 
@@ -41,7 +41,7 @@ html, body, #root {
   min-width: 150px;
   max-width: 220px;
   background: linear-gradient(180deg, #120521 0%, #0b0318 100%);
-  border-right: 1px solid rgba(150, 50, 255, .35);
+  border-right: 1px solid rgba(245, 197, 66, 0.45);
   box-shadow: inset -1px 0 rgba(180, 50, 255, .15);
 }
 
@@ -68,7 +68,7 @@ html, body, #root {
 .nav-item.active {
   background: linear-gradient(90deg, #8f43ff 0%, #b16cff 100%) !important;
   background-image: linear-gradient(90deg, #8f43ff 0%, #b16cff 100%) !important;
-  border: 1px solid rgba(214, 181, 255, 0.70) !important;
+  border: 1px solid rgba(245, 197, 66, 0.8) !important;
   border-radius: 12px !important;
   box-shadow: 0 12px 24px rgba(110, 49, 214, 0.28), inset 0 1px 0 rgba(255,255,255,0.18), 0 0 16px rgba(143, 67, 255, 0.20) !important;
   color: #ffffff !important;
@@ -86,7 +86,7 @@ html, body, #root {
 .topbar {
   height: 64px;
   background: #0d041d;
-  border-bottom: 1px solid rgba(140, 50, 255, .25);
+  border-bottom: 1px solid rgba(245, 197, 66, 0.32);
 }
 
 .header-menu,
@@ -94,7 +94,7 @@ html, body, #root {
 .header-icon {
   border-radius: 10px;
   background: rgba(123, 32, 255, .15);
-  border: 1px solid rgba(153, 50, 255, .45);
+  border: 1px solid rgba(245, 197, 66, 0.6);
 }
 
 .p4p-dashboard {
@@ -113,7 +113,7 @@ html, body, #root {
   min-height: 92px;
   overflow: hidden;
   border-radius: 14px;
-  border: 1px solid rgba(174, 54, 255, .7);
+  border: 1px solid rgba(245, 197, 66, 0.8);
   background: linear-gradient(100deg, #1b0637, #35105e, #210738);
   box-shadow: 0 0 10px rgba(161, 45, 255, .5);
 }
@@ -225,7 +225,7 @@ html, body, #root {
 .cta-card {
   position: relative;
   border-radius: 14px;
-  border: 1px solid rgba(160, 50, 255, .5);
+  border: 1px solid rgba(245, 197, 66, 0.6);
   background: linear-gradient(145deg, rgba(34, 13, 65, .96), rgba(18, 7, 36, .98));
   box-shadow: 0 0 8px rgba(137, 35, 255, .25);
   transition: transform .2s ease, box-shadow .2s ease, border-color .2s ease;
@@ -237,7 +237,7 @@ html, body, #root {
 .cta-card:hover {
   transform: translateY(-2px);
   box-shadow: 0 0 14px rgba(160, 45, 255, .45);
-  border-color: rgba(185, 100, 255, .8);
+  border-color: rgba(245, 197, 66, 0.8);
 }
 
 .info-card {
@@ -288,7 +288,7 @@ html, body, #root {
   color: #fff;
   font-weight: 800;
   box-shadow: 0 0 12px rgba(180, 80, 255, .5);
-  border: 2px solid rgba(255, 255, 255, .22);
+  border: 2px solid rgba(245, 197, 66, 0.32);
 }
 
 .profile-topline {
@@ -576,13 +576,13 @@ html, body, #root {
   text-align: left;
   font-size: 11px;
   font-weight: 600;
-  border-bottom: 1px solid rgba(255, 255, 255, .08);
+  border-bottom: 1px solid rgba(245, 197, 66, 0.2);
 }
 
 .transactions-panel tbody td {
   padding: 12px 8px;
   color: #f2ebff;
-  border-bottom: 1px solid rgba(255, 255, 255, .06);
+  border-bottom: 1px solid rgba(245, 197, 66, 0.2);
 }
 
 .status-pill {
@@ -735,7 +735,7 @@ html, body, #root {
   height: 72px;
   border-radius: 16px;
   background: linear-gradient(180deg, #b858ff 0%, #6e2bff 100%);
-  border: 3px solid rgba(243, 190, 255, 0.55);
+  border: 3px solid rgba(245, 197, 66, 0.6);
   box-shadow: 0 0 18px rgba(190, 76, 255, 0.75), inset 0 0 14px rgba(255,255,255,0.2);
   font-size: 42px;
   line-height: 1;
@@ -920,7 +920,7 @@ html, body, #root {
   justify-content: space-between;
   gap: 24px;
   padding: 30px 34px;
-  border: 1px solid rgba(168, 60, 255, .6);
+  border: 1px solid rgba(245, 197, 66, 0.8);
   border-radius: 20px;
   background: linear-gradient(110deg, #1d073d, #32105c 58%, #1b0b38);
   box-shadow: 0 16px 40px rgba(6, 0, 20, .3);
@@ -959,7 +959,7 @@ html, body, #root {
   align-items: center;
   gap: 13px;
   padding: 18px;
-  border: 1px solid rgba(153, 50, 255, .35);
+  border: 1px solid rgba(245, 197, 66, 0.45);
   border-radius: 14px;
   background: rgba(24, 8, 47, .82);
 }
@@ -1012,7 +1012,7 @@ html, body, #root {
   text-align: left;
   transition: border-color .2s ease;
 }
-.mission-card:hover { border-color: var(--p4p-purple-light); }
+.mission-card:hover { border-color: rgba(245, 197, 66, 0.8); }
 .mission-card-icon,
 .mission-detail-icon {
   display: grid;
@@ -1049,11 +1049,11 @@ html, body, #root {
 .mission-detail-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 18px; margin-top: 18px; }
 .mission-detail-card, .mission-steps-card { padding: 26px; }
 .mission-detail-card .mission-progress { margin: 28px 0; }
-.mission-detail-action { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding-top: 20px; border-top: 1px solid rgba(153, 50, 255, .24); }
+.mission-detail-action { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding-top: 20px; border-top: 1px solid rgba(245, 197, 66, 0.32); }
 .mission-detail-action p { margin: 0; color: var(--p4p-muted); font-size: 13px; }
 .mission-primary-button { display: inline-flex; align-items: center; gap: 8px; border: 0; border-radius: 10px; padding: 11px 16px; color: #fff; background: linear-gradient(100deg, #8f43ff, #d52cff); font-weight: 700; cursor: pointer; }
 .mission-primary-button svg { width: 17px; }
-.mission-step { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid rgba(153, 50, 255, .18); }
+.mission-step { display: flex; align-items: center; gap: 12px; padding: 13px 0; border-bottom: 1px solid rgba(245, 197, 66, 0.2); }
 .mission-step:last-child { border-bottom: 0; }
 .mission-step span { display: grid; width: 27px; height: 27px; place-items: center; border-radius: 50%; color: var(--p4p-yellow); background: rgba(255, 204, 51, .14); font-weight: 700; }
 .mission-step p { margin: 0; color: var(--p4p-muted); font-size: 13px; }
@@ -1063,13 +1063,13 @@ html, body, #root {
 .mission-admin-stats > div { display: block; padding: 17px; }
 .mission-admin-stats span, .mission-admin-stats small { display: block; color: var(--p4p-muted); font-size: 12px; }
 .mission-admin-stats strong { display: block; margin: 7px 0 4px; font-size: 25px; }
-.mission-filter { display: flex; align-items: center; gap: 8px; padding: 7px 11px; border: 1px solid rgba(153, 50, 255, .4); border-radius: 8px; background: rgba(24, 8, 47, .8); }
+.mission-filter { display: flex; align-items: center; gap: 8px; padding: 7px 11px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 8px; background: rgba(24, 8, 47, .8); }
 .mission-filter svg { width: 16px; color: var(--p4p-muted); }
 .mission-filter input { width: 150px; border: 0; outline: 0; color: var(--p4p-text); background: transparent; }
 .mission-admin-table { overflow: hidden; }
 .mission-admin-table-head, .mission-admin-row { display: grid; grid-template-columns: 2fr 1.3fr .9fr .7fr .6fr; align-items: center; gap: 16px; padding: 16px 20px; }
 .mission-admin-table-head { color: var(--p4p-muted); font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; background: rgba(123, 32, 255, .12); }
-.mission-admin-row { min-height: 76px; border-top: 1px solid rgba(153, 50, 255, .18); color: var(--p4p-muted); font-size: 12px; }
+.mission-admin-row { min-height: 76px; border-top: 1px solid rgba(245, 197, 66, 0.2); color: var(--p4p-muted); font-size: 12px; }
 .mission-admin-name { display: flex; align-items: center; gap: 11px; }
 .mission-admin-name .mission-card-icon { width: 35px; height: 35px; border-radius: 10px; }
 .mission-admin-name .mission-card-icon svg { width: 18px; }
@@ -1077,28 +1077,28 @@ html, body, #root {
 .mission-admin-name strong { color: var(--p4p-text); font-size: 13px; }
 .mission-admin-name small { max-width: 290px; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mission-admin-row > strong, .mission-admin-meta > strong { color: var(--p4p-yellow); }
-.mission-status-toggle { position: relative; width: 40px; height: 22px; padding: 2px; border: 1px solid rgba(185, 172, 209, .45); border-radius: 20px; background: rgba(185, 172, 209, .2); cursor: pointer; transition: background .2s ease, border-color .2s ease; }
+.mission-status-toggle { position: relative; width: 40px; height: 22px; padding: 2px; border: 1px solid rgba(245, 197, 66, 0.6); border-radius: 20px; background: rgba(185, 172, 209, .2); cursor: pointer; transition: background .2s ease, border-color .2s ease; }
 .mission-status-toggle span { display: block; width: 16px; height: 16px; border-radius: 50%; background: #d7cde5; transition: transform .2s ease; }
 .mission-status-toggle.active { border-color: rgba(71, 230, 160, .7); background: rgba(44, 206, 119, .75); }
 .mission-status-toggle.active span { background: #fff; transform: translateX(17px); }
 .mission-row-action { border: 0; color: var(--p4p-cyan); background: none; cursor: pointer; font-weight: 700; }
 .mission-form-modal { width: min(520px, calc(100vw - 32px)); padding: 24px; }
 .app-shell .modal-overlay:has(.mission-form-modal) { background: rgba(7, 2, 22, .78); backdrop-filter: blur(7px); }
-.app-shell .mission-form-modal { border: 1px solid rgba(168, 60, 255, .6); background: linear-gradient(145deg, #210b40, #10051f); color: var(--p4p-text); box-shadow: 0 20px 60px rgba(0, 0, 0, .55); }
+.app-shell .mission-form-modal { border: 1px solid rgba(245, 197, 66, 0.8); background: linear-gradient(145deg, #210b40, #10051f); color: var(--p4p-text); box-shadow: 0 20px 60px rgba(0, 0, 0, .55); }
 .app-shell .mission-form-modal .modal-header h3 { color: var(--p4p-text); }
 .app-shell .mission-form-modal .modal-close { color: var(--p4p-muted); }
 .mission-form { display: flex; flex-direction: column; gap: 16px; }
 .mission-form label { display: flex; flex-direction: column; gap: 7px; color: var(--p4p-muted); font-size: 12px; font-weight: 700; }
-.app-shell .mission-form input, .app-shell .mission-form textarea, .app-shell .mission-form select { width: 100%; box-sizing: border-box; border: 1px solid rgba(153, 50, 255, .45); border-radius: 9px; padding: 11px 12px; outline: 0; color: var(--p4p-text); background: rgba(9, 3, 22, .72); font: inherit; font-weight: 400; resize: vertical; color-scheme: dark; }
+.app-shell .mission-form input, .app-shell .mission-form textarea, .app-shell .mission-form select { width: 100%; box-sizing: border-box; border: 1px solid rgba(245, 197, 66, 0.6); border-radius: 9px; padding: 11px 12px; outline: 0; color: var(--p4p-text); background: rgba(9, 3, 22, .72); font: inherit; font-weight: 400; resize: vertical; color-scheme: dark; }
 .mission-number-with-unit { position: relative; display: flex; align-items: center; }
 .mission-number-with-unit input { padding-right: 92px !important; }
 .mission-number-with-unit > span { position: absolute; right: 12px; color: var(--p4p-muted); font-size: 11px; font-weight: 500; pointer-events: none; }
 .mission-form-status-row { display: flex; align-items: center; gap: 10px; color: var(--p4p-muted); font-size: 12px; font-weight: 700; }
 .mission-form-status-row strong { color: var(--p4p-text); font-size: 12px; }
-.mission-form input:focus, .mission-form textarea:focus { border-color: var(--p4p-purple-light); box-shadow: 0 0 0 3px rgba(123, 32, 255, .15); }
+.mission-form input:focus, .mission-form textarea:focus { border-color: rgba(245, 197, 66, 0.8); box-shadow: 0 0 0 3px rgba(123, 32, 255, .15); }
 .mission-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
 .mission-form-actions { display: flex; justify-content: flex-end; gap: 10px; padding-top: 6px; }
-.mission-form-cancel { border: 1px solid rgba(153, 50, 255, .45); border-radius: 10px; padding: 11px 16px; color: var(--p4p-muted); background: transparent; cursor: pointer; font-weight: 700; }
+.mission-form-cancel { border: 1px solid rgba(245, 197, 66, 0.6); border-radius: 10px; padding: 11px 16px; color: var(--p4p-muted); background: transparent; cursor: pointer; font-weight: 700; }
 
 @media (max-width: 850px) {
   .missions-page { padding: 20px 16px 40px; }
@@ -1260,7 +1260,7 @@ html, body, #root {
   gap: 6px;
   margin: 0 0 2px 22px;
   padding-left: 12px;
-  border-left: 2px solid #c45cff66;
+  border-left: 2px solid rgba(245, 197, 66, 0.45);
 }
 
 .nav-sub-item,
@@ -1278,14 +1278,14 @@ html, body, #root {
 .nav-sub-item {
   min-height: 40px;
   padding: 6px 10px;
-  border-color: #b46bff44;
+  border-color: rgba(245, 197, 66, 0.32);
   background: #1c0a30;
   font-size: 13px;
   font-weight: 600;
 }
 
 .nav-sub-item.is-current,
-.nav-flyout-item.is-current { border-color: #e49bff; background: #2a1145; }
+.nav-flyout-item.is-current { border-color: rgba(245, 197, 66, 0.8); background: #2a1145; }
 
 .nav-sub-coin {
   flex: none;
@@ -1310,7 +1310,7 @@ html, body, #root {
   z-index: 400;
   width: 290px;
   padding: 10px;
-  border: 1.5px solid #c45cff;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 16px;
   background: radial-gradient(80% 70% at 100% 0%, #8b1fd640, transparent 60%), #120625;
   box-shadow: 0 10px 30px #000a, 0 0 22px #b02cff55;
@@ -1334,8 +1334,8 @@ html, body, #root {
   left: -8px;
   width: 13px;
   height: 13px;
-  border-bottom: 1.5px solid #c45cff;
-  border-left: 1.5px solid #c45cff;
+  border-bottom: 1.5px solid rgba(245, 197, 66, 0.8);
+  border-left: 1.5px solid rgba(245, 197, 66, 0.8);
   background: #120625;
   transform: rotate(45deg);
 }
@@ -1351,7 +1351,7 @@ html, body, #root {
 
 .nav-flyout-item { padding: 10px; }
 .nav-flyout-item:hover,
-.nav-flyout-item:focus-visible { border-color: #e49bff; background: #2a1145; outline: none; }
+.nav-flyout-item:focus-visible { border-color: rgba(245, 197, 66, 0.8); background: #2a1145; outline: none; }
 .nav-flyout-text { display: grid; min-width: 0; }
 .nav-flyout-text b { font-size: 13.5px; }
 .nav-flyout-text small { color: #cdb7e6; font-size: 11.5px; }
