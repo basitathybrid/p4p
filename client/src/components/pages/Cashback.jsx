@@ -78,7 +78,7 @@ function GameChoice({ data, onSaved }) {
             {data.games.map((name) => <option key={name}>{name}</option>)}
           </select>
         </label>
-        <label><span>Your username in that game</span>
+        <label><span>Your Mobile ID in that game</span>
           <input value={username} maxLength={100} autoComplete="off" onChange={(event) => setUsername(event.target.value)} required />
         </label>
         <button type="submit" className="gc-primary" disabled={!dirty || saving || !game || !username.trim()}>{saving ? 'Saving…' : 'Save'}</button>

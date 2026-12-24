@@ -102,7 +102,7 @@ router.put('/me/game', requireCustomerAuth, express.json({ limit: '2kb' }), asyn
   const game = GAMES.find((name) => name === req.body?.game);
   const username = String(req.body?.username ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (!game) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose a game.' });
-  if (!username || username.length > 100) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Enter your username in that game.' });
+  if (!username || username.length > 100) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Enter your Mobile ID in that game.' });
   try {
     await db.query(
       `INSERT INTO cashback_games (phone, game_room_id, game_name, game_username) VALUES (?, ?, ?, ?)
