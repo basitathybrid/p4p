@@ -6,7 +6,7 @@ import { ROOM_STATUS_LABELS, switchGameRoom } from '../../gameRooms'
 import './GameRoomSwitcher.css'
 
 // The name of the game room the player has open, at the top of every player page. A tap
-// lists their other rooms (with any still waiting for approval) and "Join another game room".
+// lists their other rooms (with any still waiting for approval) and "Add Gameroom".
 export function GameRoomSwitcher() {
   const [rooms, setRooms] = useState([])
   const [currentId, setCurrentId] = useState(null)
@@ -96,7 +96,7 @@ export function GameRoomSwitcher() {
           ))}
           {error && <p className="game-room-switcher-error" role="alert">{error}</p>}
           <Link to="/customer/join-room" role="menuitem" className="game-room-switcher-join" onClick={() => setOpen(false)}>
-            <Icon name="plus" /> Join another game room
+            <Icon name="plus" /> Add Gameroom
           </Link>
         </div>
       )}

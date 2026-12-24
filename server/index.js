@@ -340,7 +340,7 @@ app.post('/api/signup/request', async (req, res) => {
         : created.code === 'PHONE_EXISTS'
           ? 'This phone number is already registered.'
         : created.code === 'ACCOUNT_EXISTS'
-          ? 'You already have a Play4Perks account. Log in, then choose "Join another game room" to join this room.'
+          ? 'You already have a Play4Perks account. Log in, then choose "Add Gameroom" to join this room.'
           : created.code === 'SIGNUP_LOCKED'
             ? 'Signup is temporarily locked after too many incorrect OTP attempts.'
           : 'Unable to create signup request.';

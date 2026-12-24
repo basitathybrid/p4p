@@ -90,7 +90,7 @@ export function ChooseGameRoomPage() {
             </button>
           )
         })}
-        {!loading && !error && <Link to="/customer/join-room" className="choose-room-join"><Icon name="plus" /> Join another game room</Link>}
+        {!loading && !error && <Link to="/customer/join-room" className="choose-room-join"><Icon name="plus" /> Add Gameroom</Link>}
         <button type="button" className="choose-room-signout" onClick={signOut}>Sign out</button>
       </section>
     </main>
@@ -166,7 +166,7 @@ export function JoinGameRoomPage() {
   return (
     <AppLayout route="customer">
       <section className="game-rooms-page">
-        <div className="page-header compact"><h1>Join another game room</h1></div>
+        <div className="page-header compact"><h1>Add Gameroom</h1></div>
         {joined ? (
           <div className="game-rooms-done" role="status">
             <Icon name="check" />
