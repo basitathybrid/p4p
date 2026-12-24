@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
+import completeProfilePicture from '../../assets/complete-profile.svg'
 import settingsPicture from '../../assets/settings-gear.svg'
 import chatPicture from '../../assets/chat-with-us.svg'
 import popularGamesPicture from '../../assets/popular-games.svg'
@@ -87,7 +88,7 @@ function choosePrompt({ birthday, profileImage }) {
   if (!profileImage) {
     return {
       id: 'profile-photo',
-      icon: 'edit',
+      picture: completeProfilePicture,
       title: 'Complete your profile',
       text: 'Add a profile photo for a safer, smoother experience.',
       action: 'Add',
@@ -268,7 +269,9 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
       {/* Reminders (profile photo, birthday) sit at the very bottom of the home page. */}
       {showPrompt && (
         <div className="cm-prompt" role="status">
-          <span className="cm-coin cm-prompt-coin"><Icon name={prompt.icon} /></span>
+          <span className={`cm-coin cm-prompt-coin${prompt.picture ? ' has-picture' : ''}`}>
+            {prompt.picture ? <img src={prompt.picture} alt="" /> : <Icon name={prompt.icon} />}
+          </span>
           <span className="cm-prompt-copy"><b>{prompt.title}</b><small>{prompt.text}</small></span>
           <Link to={prompt.to} className="cm-prompt-action">{prompt.action}</Link>
           <button type="button" className="cm-prompt-close" aria-label="Hide this message" onClick={dismissPrompt}><Icon name="x" /></button>

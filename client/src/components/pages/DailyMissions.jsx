@@ -3,7 +3,8 @@ import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import { DepositPointsSettings, PlayerDepositPoints } from '../ui/DepositPoints'
 import config from '../../config'
-import { compareMissions, missionIcon, streakCardLine } from '../../missionDisplay'
+import { compareMissions, streakCardLine } from '../../missionDisplay'
+import { MissionIcon } from '../ui/MissionIcon'
 
 function MissionProgress({ mission }) {
   const percent = Math.min(100, (mission.progress / mission.target) * 100)
@@ -81,7 +82,7 @@ function CustomerMissions() {
         )}
         {sortedMissions.map((mission) => (
           <div className="mission-card panel-card" key={mission.id}>
-            <div className="mission-card-icon"><Icon name={missionIcon(mission)} /></div>
+            <MissionIcon mission={mission} className="mission-card-icon" />
             <div className="mission-card-copy"><div className="mission-card-title"><h3>{mission.title}</h3></div><p>{mission.description}</p></div>
             <MissionProgress mission={mission} />
             {streakCardLine(mission, streakInfo) && <p className="mission-streak-line">{streakCardLine(mission, streakInfo)}</p>}
@@ -279,7 +280,7 @@ function SupervisorMissions({ readOnly = false }) {
         {loading && <div className="mission-admin-row"><span role="status">Loading daily missions...</span></div>}
         {!loading && filteredMissions.map((mission) => (
           <div className="mission-admin-row" key={mission.id}>
-            <div className="mission-admin-name"><span className="mission-card-icon"><Icon name={missionIcon(mission)} /></span><div><strong>{mission.title}</strong></div></div>
+            <div className="mission-admin-name"><MissionIcon mission={mission} className="mission-card-icon" /><div><strong>{mission.title}</strong></div></div>
             <div className="mission-admin-meta">
               <span>{mission.target} {mission.missionType === 'Login Streak' ? (Number(mission.target) === 1 ? 'day' : 'days') : (Number(mission.target) === 1 ? 'transaction' : 'transactions')}</span><strong>{mission.reward}</strong>
             </div>

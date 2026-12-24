@@ -5,6 +5,13 @@ export function missionIcon(mission) {
   return isLoginStreak(mission) ? 'calendar' : 'coins'
 }
 
+// Active, Power and Legendary Player missions have their own pictures. Supervisors name the
+// missions, so the picture goes by the name; any other name keeps the coin symbol.
+export function missionPicture(mission) {
+  const match = /\b(active|power|legendary)\s+player\b/i.exec(mission?.title || '')
+  return match ? match[1].toLowerCase() : null
+}
+
 // Mission lists show transaction missions first, smallest requirement first, and login streaks always last.
 export function compareMissions(left, right) {
   return (Number(isLoginStreak(left)) - Number(isLoginStreak(right)))

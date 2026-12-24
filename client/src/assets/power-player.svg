@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing: Lightning shield. -->
+  <g stroke="#2a1303" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"><path fill="#f3a51a" d="M50 5 Q68 17 90 17 V48 Q90 80 50 96 Q10 80 10 48 V17 Q32 17 50 5 Z"/><path fill="#fff0a8" d="M57 22 L30 54 H48 L42 80 L70 46 H52 Z"/></g>
+</svg>

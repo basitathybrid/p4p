@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from './Icon'
-import { missionIcon } from '../../missionDisplay'
+import { MissionIcon } from './MissionIcon'
 
 // Phones and tablets: today's missions one at a time. Players swipe between them
 // (or tap the dots), like the Popular Games row.
@@ -65,7 +65,7 @@ export function MissionCarousel({ missions, loading, error, refreshing, onRefres
                   aria-roledescription="slide"
                   aria-label={`${index + 1} of ${missions.length}: ${mission.title}`}
                 >
-                  <span className="cm-coin cm-mission-coin"><Icon name={missionIcon(mission)} /></span>
+                  <MissionIcon mission={mission} className="cm-coin cm-mission-coin" />
                   <div className="cm-mission-copy">
                     <h3>{mission.title}</h3>
                     <p>{mission.description}</p>

@@ -25,7 +25,9 @@ import { Icon, StatusBadge } from '../ui/Icon'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import AnonymousSupportWidget from '../ui/AnonymousSupportWidget'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
-import { compareMissions, missionIcon } from '../../missionDisplay'
+import { compareMissions } from '../../missionDisplay'
+import { MissionIcon } from '../ui/MissionIcon'
+import completeProfilePicture from '../../assets/complete-profile.svg'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
 import { buildHomeStats } from '../../homeStats'
@@ -470,7 +472,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
 
           return (
             <article className={`dashboard-mission-row${mission.completed ? ' complete' : ''}`} key={mission.id}>
-              <span className="dashboard-mission-icon"><Icon name={missionIcon(mission)} /></span>
+              <MissionIcon mission={mission} className="dashboard-mission-icon" />
               <div className="dashboard-mission-copy">
                 <h3>{mission.title}</h3>
                 <p>{mission.description}</p>
@@ -519,8 +521,8 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
   const ctaSection = (
     <section className="bottom-cta-row">
       <div className="panel-card cta-banner profile-cta">
-        <div className={`cta-mark${profileImage ? '' : ' cta-mark-coin'}`}>
-          {profileImage ? <img src={profileImage} alt="" /> : <Icon name="edit" />}
+        <div className={`cta-mark${profileImage ? '' : ' has-picture'}`}>
+          <img src={profileImage || completeProfilePicture} alt="" />
         </div>
         <div className="cta-copy">
           <h3>{profileImage ? 'Profile Photo Updated!' : 'Complete Your Profile'}</h3>

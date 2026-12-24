@@ -11789,3 +11789,23 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .feature-off-page h1 { margin: 0; font-size: 22px; color: #fff; }
 .feature-off-page p { margin: 0; color: #c9bfe3; }
 .feature-off-page a { color: #e49bff; font-weight: 700; }
+
+/* Mission and profile pictures: the same cream circle and gold ring as the Quick Actions tiles.
+   The class is repeated so it wins over the coin styles of each page it sits on. */
+.has-picture.has-picture.has-picture.has-picture {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  border: 2px solid #f5c542;
+  border-radius: 50%;
+  background: #fff8e1;
+  box-shadow: none;
+}
+
+.has-picture.has-picture.has-picture.has-picture img {
+  display: block;
+  width: 72%;
+  height: 72%;
+  border-radius: 0;
+  object-fit: contain;
+}

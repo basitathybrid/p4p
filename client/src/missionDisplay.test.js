@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { compareMissions, missionIcon } from './missionDisplay.js'
+import { compareMissions, missionIcon, missionPicture } from './missionDisplay.js'
 
 test('login streaks always come last, other missions by requirement', () => {
   const missions = [
@@ -16,6 +16,15 @@ test('login streaks always come last, other missions by requirement', () => {
 test('mission icons match the mission type', () => {
   assert.equal(missionIcon({ missionType: 'Login Streak' }), 'calendar')
   assert.equal(missionIcon({ missionType: 'Transaction Count' }), 'coins')
+})
+
+test('Active, Power and Legendary Player missions get their own picture by name', () => {
+  assert.equal(missionPicture({ title: 'Active Player' }), 'active')
+  assert.equal(missionPicture({ title: 'POWER  player' }), 'power')
+  assert.equal(missionPicture({ title: 'Legendary Player!' }), 'legendary')
+  assert.equal(missionPicture({ title: 'Complete one transaction' }), null)
+  assert.equal(missionPicture({ title: 'Inactive Player' }), null)
+  assert.equal(missionPicture({}), null)
 })
 
 import { streakCardLine } from './missionDisplay.js'
