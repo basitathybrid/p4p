@@ -11827,19 +11827,45 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .customer-shell .sidebar-nav.mobile-nav-open .nav-item .nav-icon.has-picture { width: 34px; min-width: 34px; height: 34px; }
 }
 
-/* Phones and tablets: the logo is the lion in a golden circle, as the full logo is too small to read there. */
+/* Phones and tablets: the whole logo inside a golden circle, on a slightly taller top bar. */
 .brand-badge {
   box-sizing: border-box;
-  border: 2.5px solid #f5c542;
+  border: 2px solid #f5c542;
   border-radius: 50%;
-  background: #fff8e1;
-  box-shadow: 0 0 12px rgba(245, 197, 66, 0.4);
+  background: radial-gradient(circle at 50% 50%, #4d2690 0%, #371568 45%, #260e4a 75%);
+  box-shadow: 0 0 10px rgba(245, 197, 66, 0.35);
 }
 
 .brand-mark .brand-badge { display: none; }
 
 @media (max-width: 1024px) {
   .customer-shell .brand-mark .brand-logo { display: none; }
-  .customer-shell .brand-mark .brand-badge { display: block; width: 52px; height: 52px; margin: -5px 0; }
-  .supervisor-mobile-brand img.brand-badge { width: 46px; height: 46px; max-width: none; }
+  .customer-shell .brand-mark .brand-badge { display: block; width: 76px; height: 76px; margin: -5px 0; }
+  .customer-shell .main-panel > .topbar { height: 86px; }
+
+  .supervisor-mobile-brand img.brand-badge { width: 76px; height: 76px; max-width: none; margin: -5px 0; }
+
+  /* The lists open under the taller bar. */
+  .customer-shell .main-panel > .topbar .notifications-dropdown,
+  .customer-shell .main-panel > .topbar .toolbar-dropdown,
+  :is(.supervisor-shell, .basic-shell) .notifications-dropdown { top: 90px; }
+}
+
+/* Phones: trim the empty space around the player's initials, so the round logo has room. */
+@media (max-width: 599px) {
+  .customer-shell .brand-mark .brand-badge { margin-left: -4px; }
+  .customer-shell .main-panel > .topbar .toolbar-user { gap: 0; padding: 5px; }
+}
+
+@media (max-width: 359px) {
+  .customer-shell .brand-mark .brand-badge { width: 70px; height: 70px; margin: -2px 0 -2px -6px; }
+}
+
+/* Very small phones: the staff top bar stays on one line. */
+@media (max-width: 359px) {
+  :is(.supervisor-shell, .basic-shell) .topbar { flex-wrap: nowrap; }
+  .supervisor-mobile-brand img.brand-badge { width: 68px; height: 68px; margin: -1px 0 -1px -4px; }
+  :is(.supervisor-shell, .basic-shell) .supervisor-mobile-identity { flex: 0 1 auto; overflow: hidden; }
+  .supervisor-mobile-identity .supervisor-mobile-identity-copy { flex: 1 1 0; width: 0; min-width: 72px; overflow: hidden; }
+  .supervisor-mobile-identity .supervisor-mobile-identity-name { width: 100%; max-width: 100%; }
 }

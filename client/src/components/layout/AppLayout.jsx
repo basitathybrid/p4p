@@ -15,7 +15,7 @@ import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED }
 import { useCashbackWaiting } from '../../cashbackWaiting'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
-import play4PerksLion from '../../assets/play4perks-lion.png'
+import play4PerksRoundLogo from '../../assets/play4perks-logo-round.png'
 import moreThanJustPlay from '../../assets/more-than-just-play.png'
 import homePicture from '../../assets/home-house.svg'
 import popularGamesPicture from '../../assets/popular-games.svg'
@@ -548,7 +548,7 @@ export function AppLayout({ route, children }) {
           <div className="brand-stack">
             <div className="brand-mark">
               <img className="brand-logo" src={play4PerksLogo} alt="Play4Perks" />
-              <img className="brand-badge" src={play4PerksLion} alt="Play4Perks" />
+              <img className="brand-badge" src={play4PerksRoundLogo} alt="Play4Perks" />
             </div>
             <div className="brand-tagline">Play More Earn More</div>
           </div>
@@ -674,7 +674,7 @@ export function AppLayout({ route, children }) {
 
           {isStaffPortal && (
             <Link to={currentRole.path} className="supervisor-mobile-brand" aria-label={route === 'supervisor' ? 'Supervisor home' : 'Home'}>
-              <img className="brand-badge" src={play4PerksLion} alt="Play4Perks" />
+              <img className="brand-badge" src={play4PerksRoundLogo} alt="Play4Perks" />
             </Link>
           )}
 
