@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
+import settingsPicture from '../../assets/settings-gear.svg'
 import chatPicture from '../../assets/chat-with-us.svg'
 import popularGamesPicture from '../../assets/popular-games.svg'
 import referFriendPicture from '../../assets/refer-friend.svg'
@@ -169,7 +170,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     { label: 'Claim Game Credit', picture: claimCreditPicture, pictureFit: ' is-wide', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
     { label: 'My Profile', picture: myProfilePicture, pictureFit: ' is-wide', to: '/customer/profile' },
     { label: 'Refer a Friend', picture: referFriendPicture, pictureFit: ' is-wide', to: '/customer/refer' },
-    { label: 'Settings', icon: 'settings', to: '/customer/settings' },
+    { label: 'Settings', picture: settingsPicture, pictureFit: ' is-wide', to: '/customer/settings' },
     { label: 'Chat With Us', picture: chatPicture, pictureFit: ' is-wide', to: '/customer/chat', badge: unreadChatCount > 0 ? { text: unreadChatCount > 99 ? '99+' : String(unreadChatCount), tone: 'red' } : null },
     { label: 'Popular Games', picture: popularGamesPicture, pictureFit: ' is-wide', to: '/customer/games' },
   ].filter((tile) => isPathOn(features, tile.to))
