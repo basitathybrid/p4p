@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing for Refer a Friend: one player who brings in two friends. -->
+  <g stroke="#2a1303" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="none" stroke-width="5" d="M50 46 V56 M24 62 Q24 55 31 55 H69 Q76 55 76 62"/>
+    <circle cx="50" cy="26" r="24" fill="#ffd84a"/>
+    <path fill="#e08e08" d="M36.9 41.3 V38.0 Q36.9 28.2 50 28.2 Q63.1 28.2 63.1 38.0 V41.3 Z"/>
+    <circle cx="50" cy="19.5" r="8.2" fill="#ffdfcf"/>
+    <circle cx="23" cy="75" r="21" fill="#fff0a8"/>
+    <path fill="#f3a51a" d="M11.5 88.4 V85.5 Q11.5 76.9 23 76.9 Q34.5 76.9 34.5 85.5 V88.4 Z"/>
+    <circle cx="23" cy="69.3" r="7.2" fill="#ffdfcf"/>
+    <circle cx="77" cy="75" r="21" fill="#fff0a8"/>
+    <path fill="#f3a51a" d="M65.5 88.4 V85.5 Q65.5 76.9 77 76.9 Q88.5 76.9 88.5 85.5 V88.4 Z"/>
+    <circle cx="77" cy="69.3" r="7.2" fill="#ffdfcf"/>
+  </g>
+</svg>

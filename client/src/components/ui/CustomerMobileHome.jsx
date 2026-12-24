@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
+import referFriendPicture from '../../assets/refer-friend.svg'
 import myProfilePicture from '../../assets/my-profile.svg'
 import claimCreditPicture from '../../assets/claim-credit.png'
 import cashbackPicture from '../../assets/cashback.png'
@@ -165,7 +166,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     { label: 'Birthday Freeplay', picture: birthdayPicture, pictureFit: ' is-wide', to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
     { label: 'Claim Game Credit', picture: claimCreditPicture, pictureFit: ' is-wide', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
     { label: 'My Profile', picture: myProfilePicture, pictureFit: ' is-wide', to: '/customer/profile' },
-    { label: 'Refer a Friend', icon: 'users', to: '/customer/refer' },
+    { label: 'Refer a Friend', picture: referFriendPicture, pictureFit: ' is-wide', to: '/customer/refer' },
     { label: 'Settings', icon: 'settings', to: '/customer/settings' },
     { label: 'Chat With Us', icon: 'headset', to: '/customer/chat', badge: unreadChatCount > 0 ? { text: unreadChatCount > 99 ? '99+' : String(unreadChatCount), tone: 'red' } : null },
     { label: 'Popular Games', icon: 'gamepad', to: '/customer/games' },
