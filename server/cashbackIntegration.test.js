@@ -92,6 +92,8 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   const settings = { enabled: true, rates, monthlyLimit: null, startDate: day0 };
   assert.equal((await call('PUT', '/settings', staff, { ...settings, startDate: day(-1) })).status, 400);
   assert.equal((await call('PUT', '/settings', staff, settings)).status, 200);
+  assert.equal((await call('GET', '/settings', player)).status, 403);
+  assert.deepEqual((await call('GET', '/settings', staff)).body, { success: true, enabled: true, rates });
   const manage = async () => (await call('GET', '/manage', staff)).body;
   const waiting = async () => (await call('GET', '/summary', staff)).body.waiting;
   let list = await manage();

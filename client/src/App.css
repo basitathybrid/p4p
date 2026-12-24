@@ -10547,6 +10547,14 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .deposit-points-plus { color: #5fe3a5; white-space: nowrap; }
 .gc-rate-note { margin: 10px 0; color: #ffd56b; font-size: 0.85rem; line-height: 1.5; }
 
+/* Tier Configuration: each tier's cashback rate. */
+.tier-configuration-panel .manual-tier-table-section h4 { color: #fff; }
+.tier-configuration-panel .threshold-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.threshold-cashback { padding: 2px 9px; border: 1px solid rgba(255, 213, 107, 0.45); border-radius: 999px; background: rgba(255, 213, 107, 0.1); color: #ffd56b; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
+.threshold-cashback.is-off { border-color: rgba(205, 185, 234, 0.35); background: none; color: #cdb9ea; }
+.threshold-cashback-note { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 20px; margin: 12px 0 0; color: #cdb9ea; font-size: 0.8rem; line-height: 1.45; }
+.threshold-cashback-note a { color: #ffd56b; font-weight: 700; }
+
 /* Tier Configuration: how many days a tier lasts. */
 .tier-period { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 20px; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .tier-period label { display: grid; gap: 4px; }

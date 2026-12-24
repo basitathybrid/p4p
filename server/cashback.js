@@ -188,6 +188,16 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
   }
 });
 
+// The rates, for Tier Configuration.
+router.get('/settings', requireSupervisorAuth, async (req, res) => {
+  try {
+    const { enabled, rates } = await service.getSettings(db, requestRoomId(req));
+    return res.json({ success: true, enabled, rates });
+  } catch (error) {
+    return serverError(res, 'load cashback rates', error);
+  }
+});
+
 router.put('/settings', requireSupervisorAuth, express.json({ limit: '4kb' }), async (req, res) => {
   const gameRoomId = requestRoomId(req);
   const conn = await db.getConnection();

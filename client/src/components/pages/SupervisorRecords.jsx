@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon, StatusBadge, TierBadge } from '../ui/Icon'
@@ -7,6 +8,7 @@ import { EMPTY_TRANSACTION_FILTERS, transactionTone } from '../../playerFilters'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
 import { TierPeriodForm } from '../ui/TierPeriodForm'
 import { SupervisorWelcomeMonth } from '../ui/SupervisorWelcomeMonth'
+import { useRoomFeatures } from '../../roomFeatures'
 import { tierMap } from '../../data/roles'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
@@ -150,7 +152,25 @@ export function SupervisorTransactionsPage() {
   )
 }
 
+// The room's cashback rates, or null while loading and in rooms without cashback.
+function useCashbackRates() {
+  const features = useRoomFeatures('supervisor').features
+  const available = features.cashback === true
+  const [cashback, setCashback] = useState(null)
+  useEffect(() => {
+    if (!available) return undefined
+    const controller = new AbortController()
+    fetch(config.REST_API.Cashback.Settings, { headers: supervisorHeaders(), cache: 'no-store', signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then(setCashback)
+      .catch(() => {})
+    return () => controller.abort()
+  }, [available])
+  return available ? cashback : null
+}
+
 export function SupervisorTierManagement() {
+  const cashback = useCashbackRates()
   const [thresholds, setThresholds] = useState(() => thresholdsForEditing(DEFAULT_THRESHOLDS))
   const [approvedCustomers, setApprovedCustomers] = useState([])
   const [manualTierCustomers, setManualTierCustomers] = useState([])
@@ -326,7 +346,10 @@ export function SupervisorTierManagement() {
             <div key={name} className="threshold-item">
               <div className={`threshold-icon ${tierMap[name] || 'tier-default'}`}><Icon name="star" /></div>
               <div className="threshold-copy">
-                <div className="threshold-name">{name}</div>
+                <div className="threshold-name">
+                  {name}
+                  {cashback && <span className={`threshold-cashback${cashback.enabled ? '' : ' is-off'}`}>{cashback.rates[name]}% cashback</span>}
+                </div>
                 <div className="threshold-meta">Game room deposits in the player&apos;s {periodDays} days</div>
               </div>
               <input
@@ -345,6 +368,12 @@ export function SupervisorTierManagement() {
             </div>
           ))}
         </div>
+        {cashback && (
+          <p className="threshold-cashback-note">
+            <span>{cashback.enabled ? 'Players earn this cashback on every deposit. During Diamond Welcome Month everyone earns the Diamond rate.' : 'Cashback is switched off, so players earn none now.'}</span>
+            <Link to="/supervisor/cashback?tab=settings">Change cashback</Link>
+          </p>
+        )}
         {periodDays && <TierPeriodForm days={periodDays} onSaved={setPeriodDays} />}
         <div className="tier-override-controls">
           <strong>Manual Customer Tier</strong>
