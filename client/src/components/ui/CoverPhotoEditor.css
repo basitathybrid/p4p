@@ -1,0 +1,65 @@
+.cover-editor {
+  box-sizing: border-box;
+  width: min(760px, calc(100vw - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: auto;
+  padding: 22px;
+  overflow-y: auto;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
+  border-radius: 22px;
+  background: linear-gradient(160deg, #2c1450, #160a2a);
+  color: #fff;
+}
+
+.cover-editor[open] { display: grid; gap: 14px; }
+.cover-editor::backdrop { background: rgba(6, 1, 14, 0.78); }
+.cover-editor h2 { margin: 0; color: #fff; font-size: 22px; }
+.cover-editor p { margin: 0; font-size: 15px; line-height: 1.5; }
+.cover-editor-help { color: #e6dcfb; }
+
+.cover-editor-photo {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 3 / 1;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
+  border-radius: 20px;
+}
+
+.cover-editor-photo.can-move { cursor: grab; touch-action: none; }
+.cover-editor-photo.can-move:active { cursor: grabbing; }
+.cover-editor-photo:focus-visible { outline: 3px solid #c285ff; outline-offset: 3px; }
+
+.cover-editor-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+.cover-editor button {
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid rgba(245, 197, 66, 0.45);
+  border-radius: 12px;
+  background: rgba(20, 8, 38, 0.6);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.cover-editor button:disabled { opacity: 0.6; cursor: default; }
+.cover-editor-modes button[aria-pressed='true'] { border-color: #f5c542; background: rgba(153, 50, 255, 0.45); }
+
+.cover-editor-zoom { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; font-size: 15px; font-weight: 700; }
+.cover-editor-zoom input { width: 100%; height: 32px; margin: 0; accent-color: #f5c542; }
+
+.cover-editor .cover-editor-warn { color: #ffd98a; }
+.cover-editor .cover-editor-error { padding: 10px 14px; border: 1px solid #e5484d; border-radius: 12px; background: rgba(229, 72, 77, 0.18); color: #ffd5d9; }
+
+.cover-editor-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.cover-editor-actions button.is-main { flex: 1 1 200px; border: 0; background: #f5c542; color: #140b26; font-size: 17px; }
+
+@media (max-width: 599px) {
+  .cover-editor { padding: 16px; }
+  .cover-editor-actions button { flex: 1 1 100%; }
+}

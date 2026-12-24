@@ -3,7 +3,8 @@ import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import { notifyAuditLogUpdated } from '../../auditEvents'
-import { BANNER_TYPES, formatBytes, prepareBannerImage } from '../../bannerImage'
+import { BANNER_TYPES, makeCover, openBannerImage } from '../../bannerImage'
+import { CoverPhotoEditor } from '../ui/CoverPhotoEditor'
 
 // Master account only: the banners that slide across the top of the customer home screen.
 
@@ -22,14 +23,15 @@ function SupervisorBanners() {
   const fileRef = useRef(null)
   const replaceRef = useRef(null)
   const replaceTarget = useRef(null)
-  // A picture waiting for "Save": { blob, type, url, width, height, originalBytes, shrunk, target }
+  const statusRef = useRef(null)
+  // A photo being placed: { file, image, width, height, target }
   const [pending, setPending] = useState(null)
+  const [pendingError, setPendingError] = useState('')
+  const [dropping, setDropping] = useState(false)
   const [preparing, setPreparing] = useState(false)
   const [community, setCommunity] = useState({ saved: '', draft: '', max: 40 })
   const [nameStatus, setNameStatus] = useState({ type: '', message: '' })
   const [nameBusy, setNameBusy] = useState(false)
-
-  useEffect(() => () => { if (pending?.url) URL.revokeObjectURL(pending.url) }, [pending])
 
   const apply = (data) => setState((previous) => ({ ...previous, loading: false, banners: data.banners, maxBanners: data.maxBanners }))
 
@@ -48,6 +50,11 @@ function SupervisorBanners() {
 
   useEffect(() => { load() }, [load])
 
+  // The list is long on a phone: bring "Done!" (or what went wrong) into view.
+  useEffect(() => {
+    if (status.message) statusRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }, [status])
+
   async function send(url, options, successMessage) {
     setBusy(true)
     setStatus({ type: '', message: '' })
@@ -62,30 +69,32 @@ function SupervisorBanners() {
       notifyAuditLogUpdated()
     } catch (error) {
       setStatus({ type: 'error', message: error.message })
+      setPendingError(error.message)
     } finally {
       setBusy(false)
     }
   }
 
-  // Shrink the picture if needed, then show it as players will see it before saving.
-  async function preview(event, target) {
-    const file = event.target.files?.[0]
-    event.target.value = ''
+  // Open the photo, then let the person place it before it goes live.
+  async function openPhoto(file, target) {
     if (!file) return
     setStatus({ type: '', message: '' })
+    setPendingError('')
     setPreparing(true)
     try {
-      const prepared = await prepareBannerImage(file)
-      setPending({ ...prepared, url: URL.createObjectURL(prepared.blob), target })
+      setPending({ ...(await openBannerImage(file)), target })
     } catch (error) {
-      setStatus({ type: 'error', message: error.message })
+      if (pending) setPendingError(error.message)
+      else setStatus({ type: 'error', message: error.message })
     } finally {
       setPreparing(false)
     }
   }
 
-  function upload(event) {
-    preview(event, null)
+  function picked(event, target) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    openPhoto(file, target)
   }
 
   function chooseReplacement(banner, index) {
@@ -93,17 +102,29 @@ function SupervisorBanners() {
     replaceRef.current?.click()
   }
 
-  function replace(event) {
-    preview(event, replaceTarget.current)
+  function drop(event) {
+    event.preventDefault()
+    setDropping(false)
+    if (!busy && !preparing) openPhoto(event.dataTransfer.files?.[0], null)
   }
 
-  function savePending() {
+  async function savePending(view) {
     if (!pending) return
-    const options = { headers: headers({ 'Content-Type': pending.type }), body: pending.blob }
+    setBusy(true)
+    setPendingError('')
+    let cover
+    try {
+      cover = await makeCover(pending, view)
+    } catch (error) {
+      setPendingError(error.message)
+      setBusy(false)
+      return
+    }
+    const options = { headers: headers({ 'Content-Type': cover.type }), body: cover.blob }
     if (pending.target) {
-      send(config.REST_API.Banners.ReplaceImage(pending.target.id), { method: 'PUT', ...options }, `Banner ${pending.target.number} updated. Players see the new image now.`)
+      await send(config.REST_API.Banners.ReplaceImage(pending.target.id), { method: 'PUT', ...options }, `Done! Photo ${pending.target.number} is changed. Players see it now.`)
     } else {
-      send(config.REST_API.Banners.Manage, { method: 'POST', ...options }, 'Banner added. Players see it on their home screen now.')
+      await send(config.REST_API.Banners.Manage, { method: 'POST', ...options }, 'Done! Your photo is added. Players see it now.')
     }
   }
 
@@ -143,7 +164,7 @@ function SupervisorBanners() {
   function toggle(banner) {
     send(config.REST_API.Banners.ManageItem(banner.id), {
       method: 'PUT', headers: headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ isActive: !banner.isActive }),
-    }, banner.isActive ? 'Banner hidden from players.' : 'Banner shown to players.')
+    }, banner.isActive ? 'Photo hidden from players.' : 'Players see this photo now.')
   }
 
   if (state.loading) return <p role="status">Loading banners...</p>
@@ -154,16 +175,94 @@ function SupervisorBanners() {
 
   const { banners, maxBanners } = state
   const full = banners.length >= maxBanners
-  const shown = banners.filter((banner) => banner.isActive).length
 
   const nameChanged = community.draft.trim() !== community.saved
 
   return (
     <>
+    <section className="banner-admin card-light" aria-labelledby="banner-admin-title">
+      <div className="banner-admin-head">
+        <div>
+          <h2 id="banner-admin-title">Cover photos</h2>
+          <p>These photos slide across the top of every player&apos;s home page. Any photo works.</p>
+        </div>
+      </div>
+      <input ref={fileRef} type="file" accept={TYPES.join(',')} hidden onChange={(event) => picked(event, null)} />
+      <input ref={replaceRef} type="file" accept={TYPES.join(',')} hidden onChange={(event) => picked(event, replaceTarget.current)} />
+
+      {full ? (
+        <p className="banner-admin-full">You have {maxBanners} photos, which is the most. To use a new one, tap <b>Change photo</b> on any photo below.</p>
+      ) : (
+        <button
+          type="button"
+          className={`cover-drop${dropping ? ' is-over' : ''}`}
+          disabled={busy || preparing}
+          onClick={() => fileRef.current?.click()}
+          onDragOver={(event) => { event.preventDefault(); setDropping(true) }}
+          onDragLeave={() => setDropping(false)}
+          onDrop={drop}
+        >
+          <Icon name="upload" />
+          <strong>{preparing ? 'Opening your photo...' : 'Add a photo'}</strong>
+          <span className="cover-drop-touch">Tap here and pick a photo</span>
+          <span className="cover-drop-mouse">Click here to pick a photo, or drag one into this box</span>
+        </button>
+      )}
+
+      {pending && (
+        <CoverPhotoEditor
+          key={`${pending.file.name}-${pending.file.size}-${pending.file.lastModified}`}
+          photo={pending}
+          title={pending.target ? `Change photo ${pending.target.number}` : 'Add a photo'}
+          busy={busy || preparing}
+          error={pendingError}
+          onSave={savePending}
+          onChooseAgain={choosePendingAgain}
+          onCancel={() => { setPending(null); setPendingError('') }}
+        />
+      )}
+
+      {status.message && <div ref={statusRef} className={`status-banner ${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.message}</div>}
+
+      {banners.length === 0 ? (
+        <p className="banner-admin-empty">No photos yet. Add your first one above.</p>
+      ) : (
+        <ol className="banner-admin-list">
+          {banners.map((banner, index) => (
+            <li key={banner.id} className={banner.isActive ? '' : 'is-hidden'}>
+              <span className="banner-admin-number">{index + 1}</span>
+              <button type="button" className="cover-photo-button" disabled={busy || preparing} onClick={() => chooseReplacement(banner, index)} aria-label={`Change photo ${index + 1}`}>
+                <img src={config.REST_API.Banners.Image(banner.id, banner.version)} alt="" />
+              </button>
+              <div className="banner-admin-actions">
+                <button type="button" className="is-upload" disabled={busy || preparing} onClick={() => chooseReplacement(banner, index)}>
+                  <Icon name="upload" /> Change photo
+                </button>
+                <span className={`banner-admin-state${banner.isActive ? ' is-on' : ''}`}>{banner.isActive ? 'Players see this' : 'Hidden'}</span>
+                <button type="button" disabled={busy || index === 0} onClick={() => move(index, -1)} aria-label={`Move photo ${index + 1} up`}>↑ Up</button>
+                <button type="button" disabled={busy || index === banners.length - 1} onClick={() => move(index, 1)} aria-label={`Move photo ${index + 1} down`}>↓ Down</button>
+                <button type="button" disabled={busy} onClick={() => toggle(banner)}>{banner.isActive ? 'Hide' : 'Show'}</button>
+                {confirmDelete === banner.id ? (
+                  <>
+                    <button type="button" className="is-danger" disabled={busy}
+                      onClick={() => send(config.REST_API.Banners.ManageItem(banner.id), { method: 'DELETE', headers: headers() }, 'Photo deleted.')}>
+                      Yes, delete
+                    </button>
+                    <button type="button" disabled={busy} onClick={() => setConfirmDelete(null)}>Keep</button>
+                  </>
+                ) : (
+                  <button type="button" className="is-danger-outline" disabled={busy} onClick={() => setConfirmDelete(banner.id)}>Delete</button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
     <section className="banner-admin card-light community-name-admin" aria-labelledby="community-name-title">
       <div>
         <h2 id="community-name-title">Community name</h2>
-        <p>Shown in bold under the banners on every player&apos;s home screen, with &ldquo;Official Gaming Community&rdquo; beneath it. Leave it empty to show nothing.</p>
+        <p>Shown in bold under the cover photos on every player&apos;s home screen, with &ldquo;Official Gaming Community&rdquo; beneath it. Leave it empty to show nothing.</p>
       </div>
       <form className="community-name-form" onSubmit={saveCommunityName}>
         <input
@@ -188,76 +287,6 @@ function SupervisorBanners() {
         </div>
       )}
       {nameStatus.message && <div className={`status-banner ${nameStatus.type}`} role={nameStatus.type === 'error' ? 'alert' : 'status'}>{nameStatus.message}</div>}
-    </section>
-    <section className="banner-admin card-light" aria-labelledby="banner-admin-title">
-      <div className="banner-admin-head">
-        <div>
-          <h2 id="banner-admin-title">Home banners</h2>
-          <p>They slide across the top of every player&apos;s home screen, one every 5 seconds. {shown} of {banners.length} shown · up to {maxBanners}.</p>
-        </div>
-        <button type="button" className="banner-admin-add" disabled={busy || full || preparing} onClick={() => fileRef.current?.click()}>
-          <Icon name="upload" /> {full ? `${maxBanners} banners (the most)` : 'Add banner'}
-        </button>
-        <input ref={fileRef} type="file" accept={TYPES.join(',')} hidden onChange={upload} />
-        <input ref={replaceRef} type="file" accept={TYPES.join(',')} hidden onChange={replace} />
-      </div>
-      <p className="banner-admin-tip">Best shape: 3 times wider than tall, e.g. 1200 × 400. JPG, PNG or WebP. Big pictures are shrunk for you.</p>
-      {preparing && <p className="banner-admin-tip" role="status">Getting the picture ready...</p>}
-
-      {pending && (
-        <div className="banner-preview" role="region" aria-labelledby="banner-preview-title">
-          <h3 id="banner-preview-title">{pending.target ? `New image for banner ${pending.target.number}` : 'New banner'}: what players will see</h3>
-          <div className="banner-preview-frame"><img src={pending.url} alt="Preview of the banner as players will see it" /></div>
-          <p className="banner-preview-info">
-            {pending.width} × {pending.height} pixels · {formatBytes(pending.blob.size)}
-            {pending.shrunk && ` (shrunk from ${formatBytes(pending.originalBytes)})`}
-          </p>
-          {Math.abs(pending.width / pending.height - 3) > 0.35 && (
-            <p className="banner-preview-warn">This picture isn&apos;t 3 times wider than tall, so its {pending.width / pending.height < 3 ? 'top and bottom' : 'sides'} are trimmed, as shown above. Check that nothing important is cut off.</p>
-          )}
-          <div className="banner-preview-actions">
-            <button type="button" className="banner-admin-add" disabled={busy} onClick={savePending}>{busy ? 'Saving...' : 'Save banner'}</button>
-            <button type="button" className="banner-preview-secondary" disabled={busy} onClick={choosePendingAgain}>Choose another picture</button>
-            <button type="button" className="banner-preview-secondary" disabled={busy} onClick={() => setPending(null)}>Cancel</button>
-          </div>
-        </div>
-      )}
-      {full && <p className="banner-admin-full">You have {maxBanners} banners, the most. Use <b>Upload new image</b> on a banner to change it.</p>}
-
-      {status.message && <div className={`status-banner ${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.message}</div>}
-
-      {banners.length === 0 ? (
-        <p className="banner-admin-empty">No banners yet. Players don&apos;t see a banner until you add one.</p>
-      ) : (
-        <ol className="banner-admin-list">
-          {banners.map((banner, index) => (
-            <li key={banner.id} className={banner.isActive ? '' : 'is-hidden'}>
-              <span className="banner-admin-number">{index + 1}</span>
-              <img src={config.REST_API.Banners.Image(banner.id, banner.version)} alt={`Banner ${index + 1}`} />
-              <div className="banner-admin-actions">
-                <button type="button" className="is-upload" disabled={busy} onClick={() => chooseReplacement(banner, index)}>
-                  <Icon name="upload" /> Upload new image
-                </button>
-                <span className={`banner-admin-state${banner.isActive ? ' is-on' : ''}`}>{banner.isActive ? 'Shown' : 'Hidden'}</span>
-                <button type="button" disabled={busy || index === 0} onClick={() => move(index, -1)} aria-label={`Move banner ${index + 1} earlier`}>↑</button>
-                <button type="button" disabled={busy || index === banners.length - 1} onClick={() => move(index, 1)} aria-label={`Move banner ${index + 1} later`}>↓</button>
-                <button type="button" disabled={busy} onClick={() => toggle(banner)}>{banner.isActive ? 'Hide' : 'Show'}</button>
-                {confirmDelete === banner.id ? (
-                  <>
-                    <button type="button" className="is-danger" disabled={busy}
-                      onClick={() => send(config.REST_API.Banners.ManageItem(banner.id), { method: 'DELETE', headers: headers() }, 'Banner deleted.')}>
-                      Yes, delete
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => setConfirmDelete(null)}>Keep</button>
-                  </>
-                ) : (
-                  <button type="button" className="is-danger-outline" disabled={busy} onClick={() => setConfirmDelete(banner.id)}>Delete</button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ol>
-      )}
     </section>
     </>
   )

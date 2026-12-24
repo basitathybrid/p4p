@@ -11390,7 +11390,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .cm-community-tag::after { transform: scaleX(-1); }
 
 /* Master account: the community name form on the Home Banners page. */
-.community-name-admin { margin-bottom: 18px; }
+.community-name-admin { margin-top: 18px; }
 .community-name-admin h2 { margin: 0 0 4px; }
 .community-name-admin p { margin: 0; color: #d9ccf5; }
 
@@ -11649,49 +11649,36 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .supervisor-shell .supervisor-mobile-identity-name { max-width: 110px; }
 }
 
-/* Banner preview before saving. */
-.banner-preview {
+/* Cover photos: the big box to add one, and the photos themselves (tap one to change it). */
+.cover-drop {
   display: grid;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid rgba(245, 197, 66, 0.6);
-  border-radius: 16px;
-  background: rgba(20, 11, 38, 0.7);
-}
-
-.banner-preview h3 { margin: 0; color: #fff; font-size: 16px; }
-
-.banner-preview-frame {
-  overflow: hidden;
+  justify-items: center;
+  gap: 4px;
   width: 100%;
-  max-width: 720px;
-  aspect-ratio: 3 / 1;
-  border-radius: 12px;
-  background: #140b26;
-}
-
-.banner-preview-frame img { display: block; width: 100%; height: 100%; object-fit: cover; }
-.banner-preview-info { margin: 0; color: #c9bfe3; font-size: 13px; }
-.banner-preview-warn { margin: 0; color: #ffd98a; font-size: 13px; line-height: 1.5; }
-.banner-preview-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-
-.banner-preview-secondary {
-  min-height: 44px;
-  padding: 0 16px;
-  border: 1px solid rgba(245, 197, 66, 0.35);
-  border-radius: 10px;
-  background: transparent;
-  color: #f3eeff;
+  padding: 24px 16px;
+  border: 2px dashed rgba(245, 197, 66, 0.75);
+  border-radius: 16px;
+  background: rgba(153, 50, 255, 0.14);
+  color: #fff;
   font: inherit;
-  font-weight: 700;
   cursor: pointer;
 }
 
-.banner-preview-secondary:disabled { opacity: 0.5; cursor: default; }
+.cover-drop:hover, .cover-drop.is-over { background: rgba(153, 50, 255, 0.3); }
+.cover-drop:disabled { cursor: wait; }
+.cover-drop svg { width: 34px; height: 34px; color: #f5c542; pointer-events: none; }
+.cover-drop strong { font-size: 19px; pointer-events: none; }
+.cover-drop span { color: #d9ccf5; font-size: 14px; pointer-events: none; }
+.cover-drop-touch { display: none; }
 
-@media (max-width: 760px) {
-  .banner-preview-actions > button { width: 100%; }
+@media (hover: none), (max-width: 1024px) {
+  .cover-drop-mouse { display: none; }
+  .cover-drop-touch { display: inline; }
 }
+
+.cover-photo-button { display: block; width: 100%; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; }
+.cover-photo-button img { display: block; }
+.cover-photo-button:focus-visible { outline: 3px solid #c285ff; outline-offset: 2px; }
 
 /* Customer, supervisor and staff headers: a solid gold bell and a gold-ringed avatar. */
 .customer-shell .notification-wrap .header-icon,

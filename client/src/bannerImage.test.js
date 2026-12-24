@@ -1,14 +1,39 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { fitWidth, formatBytes } from './bannerImage.js'
+import { coverCrop, dragView, fitWidth, isCoverShape, START_VIEW, wholeRect } from './bannerImage.js'
+
+test('a photo in the cover shape shows completely', () => {
+  assert.deepEqual(coverCrop(1200, 400), { sx: 0, sy: 0, sw: 1200, sh: 400 })
+  assert.equal(isCoverShape(1200, 400), true)
+  assert.equal(isCoverShape(4032, 3024), false)
+})
+
+test('a tall photo fills the width and shows the middle', () => {
+  assert.deepEqual(coverCrop(3000, 4000), { sx: 0, sy: 1500, sw: 3000, sh: 1000 })
+})
+
+test('a very wide photo fills the height', () => {
+  assert.deepEqual(coverCrop(5000, 1000), { sx: 1000, sy: 0, sw: 3000, sh: 1000 })
+})
+
+test('dragging down shows more of the top and stops at the edge', () => {
+  const moved = dragView(START_VIEW, 0, 100, 3000, 4000, 300)
+  assert.ok(Math.abs(coverCrop(3000, 4000, moved).sy - 500) < 0.001)
+  assert.equal(dragView(START_VIEW, 0, 9999, 3000, 4000, 300).y, 0)
+  assert.equal(dragView(START_VIEW, 0, -9999, 3000, 4000, 300).y, 1)
+  assert.equal(dragView(START_VIEW, 80, 0, 3000, 4000, 300).x, 0.5)
+})
+
+test('zooming in stays inside the photo', () => {
+  const { sx, sy, sw, sh } = coverCrop(1200, 400, { zoom: 2, x: 1, y: 1 })
+  assert.deepEqual({ sx, sy, sw, sh }, { sx: 600, sy: 200, sw: 600, sh: 200 })
+})
+
+test('the whole photo fits in the middle of the cover', () => {
+  assert.deepEqual(wholeRect(1000, 1000, 1500, 500), { x: 500, y: 0, w: 500, h: 500 })
+})
 
 test('big pictures shrink to 2400 wide and keep their shape', () => {
   assert.deepEqual(fitWidth(6000, 2000), { width: 2400, height: 800 })
-  assert.deepEqual(fitWidth(4032, 3024), { width: 2400, height: 1800 })
   assert.deepEqual(fitWidth(1200, 400), { width: 1200, height: 400 })
-})
-
-test('sizes read nicely', () => {
-  assert.equal(formatBytes(512 * 1024), '512 KB')
-  assert.equal(formatBytes(8.24 * 1024 * 1024), '8.2 MB')
 })
