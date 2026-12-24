@@ -10537,6 +10537,18 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .customer-overview-section .profile-summary-view-button { display: none; }
 .customer-overview.customer-overview-section { grid-template-columns: minmax(0, 1fr); }
 
+/* Tier Configuration: how many days a tier lasts. */
+.tier-period { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 20px; align-items: center; margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.tier-period label { display: grid; gap: 4px; }
+.tier-period label b { color: #fff; }
+.tier-period label small { color: #cdb9ea; font-size: 0.8rem; line-height: 1.45; }
+.tier-period-controls { display: flex; align-items: center; gap: 10px; color: #e6d8fa; }
+.tier-period-controls input { width: 76px; min-height: 40px; box-sizing: border-box; padding: 7px 10px; border: 1px solid rgba(160, 68, 236, 0.6); border-radius: 8px; background: rgba(16, 3, 40, 0.7); color: #fff; font: inherit; font-weight: 700; text-align: right; }
+.tier-period-note, .tier-period .status-banner { grid-column: 1 / -1; margin: 0; }
+.tier-period-note { color: #ffd56b; font-size: 0.85rem; line-height: 1.45; }
+.tier-period-note.is-error { color: #ff9aa8; }
+@media (max-width: 700px) { .tier-period { grid-template-columns: minmax(0, 1fr); } }
+
 /* Tier ladder: every tier on the Current Tier card, with how much is left for each. */
 .tier-card .tier-ladder { width: 100%; margin-top: 14px; text-align: left; }
 .tier-card .tier-ladder-goal {

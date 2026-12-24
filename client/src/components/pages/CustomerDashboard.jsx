@@ -60,7 +60,7 @@ function formatWholeCurrency(value) {
 const TIER_LADDER_ICONS = { bronze: 'star', silver: 'star', gold: 'crown', diamond: 'spark' }
 
 // Every tier, with how much more the customer has to deposit to reach it.
-function TierLadder({ tier, thresholds, volume, tierOverride, rates }) {
+function TierLadder({ tier, thresholds, volume, tierOverride, rates, days }) {
   if (!thresholds.length) return null
   const byName = thresholds.findIndex((threshold) => threshold.name === tier)
   const byVolume = thresholds.reduce((found, threshold, index) => (Number(threshold.minimum) <= volume ? index : found), 0)
@@ -92,7 +92,7 @@ function TierLadder({ tier, thresholds, volume, tierOverride, rates }) {
           return (
             <li key={threshold.name} className={`tier-ladder-step is-${state}`}>
               <span className={`tier-ladder-badge tier-${key}`}><Icon name={TIER_LADDER_ICONS[key] || 'star'} /></span>
-              <span className="tier-ladder-name"><b>{threshold.name}</b><small>{index === 0 ? 'From your first deposit' : `From ${formatWholeCurrency(threshold.minimum)} in 30 days`}</small>{rates[threshold.name] > 0 && <small className="tier-ladder-rate">{rates[threshold.name]}% cashback</small>}</span>
+              <span className="tier-ladder-name"><b>{threshold.name}</b><small>{index === 0 ? 'From your first deposit' : `From ${formatWholeCurrency(threshold.minimum)} in ${days} days`}</small>{rates[threshold.name] > 0 && <small className="tier-ladder-rate">{rates[threshold.name]}% cashback</small>}</span>
               {pill}
             </li>
           )
@@ -258,7 +258,7 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
             <p className="tier-welcome-earned">Your earned tier: <b>{earnedTier}</b>. {afterWelcomeText(welcome)}</p>
           </div>
         ) : (
-          <p>From your deposits in these 30 days</p>
+          <p>From your deposits in these {progress.days} days</p>
         )}
         {!usage?.tier_override && (
           <>
@@ -270,14 +270,14 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
               </>
             ) : (
               <>
-                <div className="tier-points">{formatCurrency(progress.volume)} {welcome ? 'so far' : 'in these 30 days'}</div>
+                <div className="tier-points">{formatCurrency(progress.volume)} {welcome ? 'so far' : `in these ${progress.days} days`}</div>
                 <small>Top tier reached.{lastsNote}</small>
               </>
             )}
           </>
         )}
         {/* The desktop home row keeps the card short; the Tiers & Rewards page shows the full ladder. */}
-        {cards !== OVERVIEW_CARDS && <TierLadder tier={earnedTier} thresholds={progress.tiers} volume={progress.volume} tierOverride={Boolean(usage?.tier_override)} rates={rates} />}
+        {cards !== OVERVIEW_CARDS && <TierLadder tier={earnedTier} thresholds={progress.tiers} volume={progress.volume} tierOverride={Boolean(usage?.tier_override)} rates={rates} days={progress.days} />}
       </div>
       )}
 
@@ -426,7 +426,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
   }, [missionsReload, missionsOn])
 
   const pointsNow = missionState.pointsBalance ?? pointsBalance
-  const homeStats = buildHomeStats(summary, { points: pointsNow, features })
+  const homeStats = buildHomeStats(summary, { periodDays: usage?.period_days, points: pointsNow, features })
 
   const sortedMissions = [...missionState.missions].sort(compareMissions)
 
@@ -717,7 +717,7 @@ function CustomerStatusCard({ status, application }) {
 }
 
 function dashboardStateFromSession(data) {
-  return { loading: false, error: null, status: data.status, application: data.application, usage: { ...data.usage, tier_thresholds: data.tierThresholds || [], tier_welcome: data.tierWelcome || null, transactionTotal: data.transactionTotal }, transactions: data.transactions || [], pointsBalance: data.pointsBalance ?? null, summary: data.summary || null }
+  return { loading: false, error: null, status: data.status, application: data.application, usage: { ...data.usage, period_days: data.periodDays, next_period_days: data.nextPeriodDays, tier_thresholds: data.tierThresholds || [], tier_welcome: data.tierWelcome || null, transactionTotal: data.transactionTotal }, transactions: data.transactions || [], pointsBalance: data.pointsBalance ?? null, summary: data.summary || null }
 }
 
 export function CustomerDashboard({ section = null }) {

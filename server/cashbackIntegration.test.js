@@ -290,4 +290,27 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   await recountPlayers(db, 1);
   assert.equal((await usage(ANN)).ends, day(29));
   await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL WHERE game_room_id = 1');
+
+  // ----- Supervisors change how long a tier lasts -----
+  await db.query('DELETE FROM tier_period_lengths');
+  await clear();
+  await deposit(ANN, 9000, day(-5));
+  assert.equal((await usage(ANN)).ends, day(24));
+  const setDays = (days) => welcomeApp('tier-period', 'PUT', { days });
+  for (const bad of [6, 366, 30.5, '60', null]) assert.equal((await setDays(bad)).status, 400);
+  const asPlayer = await fetch(`http://127.0.0.1:${server.address().port}/api/tier-period`, { method: 'PUT', headers: { Authorization: `Bearer ${player}`, 'Content-Type': 'application/json' }, body: '{"days":60}' });
+  assert.ok([401, 403].includes(asPlayer.status), 'players cannot');
+  assert.equal((await setDays(60)).status, 200);
+  assert.equal((await setDays(60)).status, 200);
+  assert.equal((await db.query('SELECT COUNT(*) AS n FROM tier_period_lengths'))[0][0].n, 1, 'saving the same again changes nothing');
+  await recount();
+  assert.deepEqual([(await usage(ANN)).ends, (await usage(ANN)).reward_tier], [day(24), 'Gold'], 'Ann keeps the days she was shown');
+  const own = await session();
+  assert.deepEqual([own.periodDays, own.nextPeriodDays], [30, 60]);
+  await db.query("UPDATE tier_period_lengths SET starts_at = CONCAT(?, ' 00:00:00')", [day0]);
+  await deposit(BEN, 100, day0);
+  assert.equal((await usage(BEN)).ends, day(59), 'a new period lasts 60 days');
+  await startTierDay(onDay(25));
+  assert.match((await toldOn(25)).join(), /Your next deposit starts a new 60 days/);
+  await db.query('DELETE FROM tier_period_lengths');
 });

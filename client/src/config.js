@@ -106,6 +106,7 @@ const config = {
     },
     Tiers: {
       Thresholds: `${ROOT_URL}tier-thresholds`,
+      Period: `${ROOT_URL}tier-period`,
       CustomerTier: (phone) => `${ROOT_URL}review/customers/${encodeURIComponent(phone)}/tier`,
       ManualTiers: `${ROOT_URL}review/customers/manual-tiers`,
       RevertCustomerTier: (phone) => `${ROOT_URL}review/customers/${encodeURIComponent(phone)}/tier/revert`,

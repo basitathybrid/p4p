@@ -5,6 +5,7 @@ import { Icon, StatusBadge, TierBadge } from '../ui/Icon'
 import { TransactionFilters } from '../ui/TransactionFilters'
 import { EMPTY_TRANSACTION_FILTERS, transactionTone } from '../../playerFilters'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
+import { TierPeriodForm } from '../ui/TierPeriodForm'
 import { SupervisorWelcomeMonth } from '../ui/SupervisorWelcomeMonth'
 import { tierMap } from '../../data/roles'
 import { notifyAuditLogUpdated } from '../../auditEvents'
@@ -193,6 +194,7 @@ export function SupervisorTierManagement() {
       if (!signal?.aborted) setLoadingManualTiers(false)
     }
   }
+  const [periodDays, setPeriodDays] = useState(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -201,6 +203,7 @@ export function SupervisorTierManagement() {
         const data = await response.json()
         if (!response.ok) throw new Error(data.message || 'Unable to load tier configuration.')
         setThresholds(thresholdsForEditing(data.thresholds))
+        setPeriodDays(data.periodDays)
       })
       .catch((error) => {
         if (!controller.signal.aborted) setThresholdStatus({ type: 'error', message: error.message || 'Unable to load tier configuration.' })
@@ -324,7 +327,7 @@ export function SupervisorTierManagement() {
               <div className={`threshold-icon ${tierMap[name] || 'tier-default'}`}><Icon name="star" /></div>
               <div className="threshold-copy">
                 <div className="threshold-name">{name}</div>
-                <div className="threshold-meta">Game room deposits in the player&apos;s 30 days</div>
+                <div className="threshold-meta">Game room deposits in the player&apos;s {periodDays} days</div>
               </div>
               <input
                 className="threshold-amount"
@@ -342,6 +345,7 @@ export function SupervisorTierManagement() {
             </div>
           ))}
         </div>
+        {periodDays && <TierPeriodForm days={periodDays} onSaved={setPeriodDays} />}
         <div className="tier-override-controls">
           <strong>Manual Customer Tier</strong>
           {tierStatus.message && <div className={`status-banner ${tierStatus.type}`} role={tierStatus.type === 'error' ? 'alert' : 'status'}>{tierStatus.message}</div>}

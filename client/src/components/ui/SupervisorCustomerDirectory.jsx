@@ -44,7 +44,7 @@ const EXPORT_COLUMNS = [
   ['reviewReviewer', 'Reviewed By'],
   ['rewardTier', 'Tier'],
   ['originalTier', 'Automatic Tier'],
-  ['periodVolume', 'Deposits, Current 30 Days'],
+  ['periodVolume', 'Deposits, Tier Period'],
   ['lifetimeVolume', 'Game Room Deposits (all time)'],
   ['transactionCount', 'Completed Transactions'],
   ['lastActivityAt', 'Last Activity Date'],
@@ -241,7 +241,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
           {error && <div className="status-banner error">{error}</div>}
           <div className="table-scroll supervisor-directory-scroll">
             <table className="data-table supervisor-directory-table">
-              <thead><tr><th>Name</th><th>Phone Number</th><th>Current Tier</th><th>Approval Status</th><th>Deposits, Current 30 Days</th><th>All-Time Deposits</th><th>Transactions</th><th>Last Activity</th><th>Signup Date</th></tr></thead>
+              <thead><tr><th>Name</th><th>Phone Number</th><th>Current Tier</th><th>Approval Status</th><th>Deposits, Tier Period</th><th>All-Time Deposits</th><th>Transactions</th><th>Last Activity</th><th>Signup Date</th></tr></thead>
               <tbody>
                 {!loading && !error && customers.length === 0 && <tr><td colSpan="9">No players match these filters.</td></tr>}
                 {customers.map((customer) => (

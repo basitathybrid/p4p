@@ -36,7 +36,7 @@ async function getHomeSummary(phone, gameRoomId, conn, { now = new Date() } = {}
       [month.utc, phone, gameRoomId, phone, gameRoomId],
     ),
     conn.query(
-      // The player's current 30 days, as for their tier.
+      // The player's current period, as for their tier.
       `SELECT period_volume AS amount, (
          SELECT COUNT(*) FROM transactions t WHERE t.phone = u.phone AND t.game_room_id = u.game_room_id
            AND t.transaction_datetime >= u.period_from AND ${COUNTED_DEPOSIT_SQL}

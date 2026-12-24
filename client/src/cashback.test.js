@@ -21,7 +21,7 @@ test('what the player reads', () => {
   const current = { tier: 'Silver', counting: true, limited: false, rateNow: 2, limit: null, startsOn: null, amount: 0 }
   assert.equal(cashbackNote(current), "You're Silver, so you earn 2% on your next deposit.")
   assert.match(cashbackNote({ ...current, counting: false, startsOn: '2027-02-15' }), /starts on February 15/)
-  assert.match(cashbackNote({ ...current, limited: true, limit: 500, endsOn: '2027-02-18' }), /limit of \$500 for these 30 days\. You earn again after February 18/)
+  assert.match(cashbackNote({ ...current, limited: true, limit: 500, days: 30, endsOn: '2027-02-18' }), /limit of \$500 for these 30 days\. You earn again after February 18/)
   assert.equal(waitingText(0), '')
   assert.equal(waitingText(30.1), '$30.10 is on its way to your game account.')
   const parts = [{ rate: 1, amount: 2000 }, { rate: 2, amount: 500 }]
@@ -69,4 +69,11 @@ test('the Tiers page explains only what is true for this player', () => {
   assert.match(during, /Everyone is Diamond until Jan 31.*keep it until Mar 1/)
   const byHand = tierGuide({ ...usage, tier_override: 'Bronze' }, { cashback: { ...cashback, tier: 'Bronze', rateNow: 1 } })
   assert.deepEqual(byHand.map((item) => item.title), ['What your tier does', 'Your tier right now'])
+})
+
+test('another length shows everywhere, and the next one may differ', () => {
+  const usage = { original_reward_tier: 'Silver', period_ends: '2027-02-18', period_days: 30, next_period_days: 60 }
+  const text = tierGuide(usage).map((item) => item.text).join(' ')
+  assert.match(text, /last day of your 30 days.*starts a new 60 days/)
+  assert.equal(tierProgress({ period_days: 60 }).periodText, 'Your 60 days start with your next deposit.')
 })

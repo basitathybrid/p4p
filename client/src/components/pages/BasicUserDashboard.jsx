@@ -69,6 +69,7 @@ function StaffMobileHome() {
 // Staff see the tier thresholds read only; only supervisors change them (Tier Configuration).
 function BasicTierThresholds() {
   const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS)
+  const [periodDays, setPeriodDays] = useState(30)
 
   useEffect(() => {
     const token = localStorage.getItem('p4p_basic_token')
@@ -76,7 +77,7 @@ function BasicTierThresholds() {
       headers: token ? { Authorization: `Bearer ${token}` } : {},
     })
       .then((response) => response.json())
-      .then((data) => { if (data.success) setThresholds(data.thresholds) })
+      .then((data) => { if (data.success) { setThresholds(data.thresholds); setPeriodDays(data.periodDays) } })
       .catch(() => {})
   }, [])
 
@@ -91,7 +92,7 @@ function BasicTierThresholds() {
           <div key={tier.name} className="threshold-item basic-threshold-item">
             <div className="threshold-copy">
               <div className="threshold-name">{tier.name}</div>
-              <div className="threshold-meta">Game room deposits in the player&apos;s 30 days</div>
+              <div className="threshold-meta">Game room deposits in the player&apos;s {periodDays} days</div>
             </div>
             <div className="threshold-amount basic-threshold-amount is-read-only">{formatCurrency(tier.minimum)}</div>
           </div>

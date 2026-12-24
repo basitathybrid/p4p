@@ -105,7 +105,7 @@ export function CustomerUsageProfile({ phone, role }) {
       <div className="summary-grid internal-usage-grid">
         <div><span>Current Tier</span><strong>{usage.rewardTier || 'Bronze'}</strong></div>
         <div><span>Game Room Deposits</span><strong>{formatCurrency(usage.lifetimeVolume)}</strong><small>All time</small></div>
-        <div><span>Deposits, Current 30 Days</span><strong>{formatCurrency(usage.periodVolume)}</strong><small>{usage.periodEnds ? `Back to $0 after ${shortDate(usage.periodEnds)}` : 'Starts with the next deposit'}</small></div>
+        <div><span>Deposits, Current Tier Period</span><strong>{formatCurrency(usage.periodVolume)}</strong><small>{usage.periodEnds ? `Back to $0 after ${shortDate(usage.periodEnds)}` : 'Starts with the next deposit'}</small></div>
         <div><span>Completed Transactions</span><strong>{Number(usage.transactionCount || 0).toLocaleString()}</strong></div>
         <div><span>Last Activity</span><strong>{formatDate(usage.lastActivityAt)}</strong></div>
       </div>

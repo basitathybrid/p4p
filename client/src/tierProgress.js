@@ -1,8 +1,9 @@
 import { formatCashback } from './cashback.js'
 import { shortDate } from './tierWelcome.js'
 
-// Where a player stands in their current 30 days. Everyone is at least Bronze, so the first tier
-// is never "to go". The server ends the 30 days; period_ends is their last day.
+// Where a player stands in their current period (30 days unless the game room
+// set another length). Everyone is at least Bronze, so the first tier
+// is never "to go". The server ends the period; period_ends is its last day.
 export function tierProgress(usage) {
   const volume = Number(usage?.period_volume || 0)
   const tiers = (usage?.tier_thresholds || []).map((tier, index) => ({ name: tier.name, minimum: index === 0 ? 0 : Number(tier.minimum) }))
@@ -10,15 +11,17 @@ export function tierProgress(usage) {
   const current = byName >= 0 ? byName : tiers.findLastIndex((tier) => tier.minimum <= volume)
   const next = tiers[current + 1] || null
   const minimum = tiers[current]?.minimum || 0
+  const days = usage?.period_days || 30
   return {
     volume,
+    days,
     tiers,
     next,
     toGo: next ? Math.max(0, Math.round((next.minimum - volume) * 100) / 100) : 0,
     percent: next ? Math.min(100, Math.max(0, ((volume - minimum) / (next.minimum - minimum)) * 100)) : 100,
     periodText: usage?.period_ends
-      ? `Your 30 days end on ${shortDate(usage.period_ends)}. Then deposits start again from $0.`
-      : 'Your 30 days start with your next deposit.',
+      ? `Your ${days} days end on ${shortDate(usage.period_ends)}. Then deposits start again from $0.`
+      : `Your ${days} days start with your next deposit.`,
   }
 }
 
@@ -29,6 +32,8 @@ export function tierGuide(usage, { cashback = null, loungeOn = false } = {}) {
   const tier = usage?.original_reward_tier || 'Bronze'
   const welcome = usage?.tier_welcome?.active ? usage.tier_welcome : null
   const names = loungeOn ? ' Your tier also shows next to your name in the Game Lounge.' : ''
+  const days = usage?.period_days || 30
+  const nextDays = usage?.next_period_days || days
   const guide = []
 
   if (!cashback) {
@@ -48,10 +53,10 @@ export function tierGuide(usage, { cashback = null, loungeOn = false } = {}) {
   if (welcome) {
     guide.push({ icon: 'gift', title: 'Welcome Month', text: `Everyone is Diamond until ${shortDate(welcome.endsOn)}. What you deposit until then decides your own tier, and you keep it until ${shortDate(welcome.tierUntil)}.` })
   } else {
-    guide.push({ icon: 'history', title: 'Your 30 days', text: usage?.period_ends
-      ? `Your deposits add up until ${shortDate(usage.period_ends)}, the last day of your 30 days.`
-      : 'They start with your next deposit. Everything you deposit in those 30 days adds up.' })
+    guide.push({ icon: 'history', title: `Your ${days} days`, text: usage?.period_ends
+      ? `Your deposits add up until ${shortDate(usage.period_ends)}, the last day of your ${days} days.`
+      : `They start with your next deposit. Everything you deposit in those ${days} days adds up.` })
   }
-  guide.push({ icon: 'refresh', title: welcome ? 'After that' : 'After 30 days', text: `Your total goes back to $0${tier === 'Bronze' && !welcome ? '' : ' and you start again at Bronze'}. Your next deposit starts a new 30 days. Your points${cashback ? ' and the cashback you earned' : ''} stay yours.` })
+  guide.push({ icon: 'refresh', title: welcome ? 'After that' : `After ${days} days`, text: `Your total goes back to $0${tier === 'Bronze' && !welcome ? '' : ' and you start again at Bronze'}. Your next deposit starts a new ${nextDays} days. Your points${cashback ? ' and the cashback you earned' : ''} stay yours.` })
   return guide
 }

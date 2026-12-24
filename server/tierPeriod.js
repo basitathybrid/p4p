@@ -1,6 +1,10 @@
-// Each player has their own 30 days, US Eastern. They start with a deposit; every deposit in
-// them counts together, and on day 31 everything goes back to $0 and Bronze. The next 30 days
-// start with the player's next deposit.
+// Each player has their own period of 30 days, US Eastern. It starts with a deposit; every
+// deposit in it counts together, and the day after it everything goes back to $0 and Bronze.
+// The next period starts with the player's next deposit.
+//
+// Supervisors can change the number of days. tier_period_lengths keeps every change with its
+// time, and a period has the length that was set when it started: a player keeps the end date
+// they were shown, and old deposits are always counted the same way.
 //
 // customer_usage holds the period a player is in: period_volume, period_from (Eastern clock
 // time), period_ends (its last day) and reward_tier. A player's own deposits bring it up to
@@ -8,7 +12,7 @@
 //
 // Diamond Welcome Month is the one exception: it starts everyone from $0, everything deposited
 // while it is on counts together, and those deposits decide the tier when it ends and for the
-// 29 days after its last day.
+// rest of a period that starts on its last day.
 //
 // Cashback follows the same periods: see cashbackService.js.
 const db = require('./db');
@@ -16,14 +20,40 @@ const { easternDateString, addDays, toEasternWallTime } = require('./easternTime
 const { getTierThresholds, tierForVolume } = require('./tierService');
 
 const CHECK_SECONDS = 60;
-const PERIOD_DAYS = 30;
+const DEFAULT_DAYS = 30;
+const MIN_DAYS = 7;
+const MAX_DAYS = 365;
 
 // A deposit that counts for tiers and cashback: completed, and sent to the game room.
 const COUNTED_DEPOSIT_SQL = "transaction_type = 'send' AND LOWER(TRIM(transaction_status)) = 'completed' AND NULLIF(TRIM(gr_name), '') IS NOT NULL";
 
-// The last of the 30 days that start on `day`.
-const periodEnd = (day) => addDays(day, PERIOD_DAYS - 1);
+// The last of the `days` days that start on `day`.
+const periodEnd = (day, days) => addDays(day, days - 1);
 const cents = (value) => Math.round(Number(value || 0) * 100);
+
+const nowWall = () => toEasternWallTime(new Date().toISOString());
+
+// Every length a room has set, oldest first: { at, days }, from when (Eastern clock time).
+async function getPeriodLengths(conn, gameRoomId) {
+  const [rows] = await conn.query(
+    "SELECT days, DATE_FORMAT(starts_at, '%Y-%m-%d %H:%i:%s') AS at FROM tier_period_lengths WHERE game_room_id = ? ORDER BY starts_at, id",
+    [gameRoomId],
+  );
+  return rows;
+}
+
+// Pure: the length of a period that starts at `at`.
+const lengthAt = (lengths, at) => Number(lengths.findLast((length) => length.at <= at)?.days || DEFAULT_DAYS);
+
+// The length new periods get now.
+const getPeriodDays = async (conn, gameRoomId) => lengthAt(await getPeriodLengths(conn, gameRoomId), nowWall());
+
+const validPeriodDays = (days) => Number.isInteger(days) && days >= MIN_DAYS && days <= MAX_DAYS;
+
+const setPeriodDays = (conn, gameRoomId, days, setBy) => conn.query(
+  'INSERT INTO tier_period_lengths (game_room_id, days, starts_at, set_by) VALUES (?, ?, ?, ?)',
+  [gameRoomId, days, nowWall(), setBy],
+);
 
 // The last Diamond Welcome Month of a room, as Eastern clock times, or null:
 // { active, endsOn, from, to, keptUntil }. Deposits from `from` until just before `to` were made
@@ -41,13 +71,15 @@ async function getWelcomeWindow(conn, gameRoomId) {
   const ended = toEasternWallTime(row.ended);
   const to = ended < midnight ? ended : midnight;
   const lastDay = to === midnight ? row.ends_on : to.slice(0, 10);
-  return { active: Boolean(Number(row.active)), endsOn: row.ends_on, from: toEasternWallTime(row.started), to, keptUntil: periodEnd(lastDay) };
+  const from = toEasternWallTime(row.started);
+  const days = lengthAt(await getPeriodLengths(conn, gameRoomId), from);
+  return { active: Boolean(Number(row.active)), endsOn: row.ends_on, from, to, keptUntil: periodEnd(lastDay, days) };
 }
 
 // Pure: the period each deposit falls in, as { from, ends }; deposits of the same period get the
 // same object. `deposits` are all of one player's counted deposits, { at }, oldest first, and
 // welcomeOf gives the Welcome Month that matters for one, if any.
-function assignPeriods(deposits, welcomeOf) {
+function assignPeriods(deposits, welcomeOf, lengths = []) {
   let period = null;
   return deposits.map((deposit) => {
     const day = deposit.at.slice(0, 10);
@@ -56,7 +88,7 @@ function assignPeriods(deposits, welcomeOf) {
     if (!period || day > period.ends || (sinceWelcome && period.from < welcome.from)) {
       period = sinceWelcome && deposit.at < welcome.to
         ? { from: welcome.from, ends: welcome.keptUntil }
-        : { from: deposit.at, ends: periodEnd(day) };
+        : { from: deposit.at, ends: periodEnd(day, lengthAt(lengths, deposit.at)) };
     }
     return period;
   });
@@ -65,8 +97,8 @@ function assignPeriods(deposits, welcomeOf) {
 const NO_PERIOD = { volume: 0, from: null, ends: null };
 
 // Pure: the period a player is in on `today`: { volume, from, ends }.
-function currentPeriod(deposits, welcome, today) {
-  const periods = assignPeriods(deposits, () => welcome);
+function currentPeriod(deposits, welcome, today, lengths = []) {
+  const periods = assignPeriods(deposits, () => welcome, lengths);
   const last = periods.at(-1);
   // A Welcome Month since their last deposit started them from $0.
   if (!last || last.ends < today || (welcome && last.from < welcome.from)) return NO_PERIOD;
@@ -89,11 +121,12 @@ async function recountPlayers(conn, gameRoomId, { phone = null, now = new Date()
   const deposits = new Map(players.map((player) => [player.phone, []]));
   for (const row of rows) deposits.get(row.phone)?.push(row);
   const welcome = await getWelcomeWindow(conn, gameRoomId);
+  const lengths = await getPeriodLengths(conn, gameRoomId);
   const tiers = thresholds || await getTierThresholds(conn, gameRoomId);
   const today = easternDateString(now);
   const results = [];
   for (const player of players) {
-    const { volume, from, ends } = currentPeriod(deposits.get(player.phone), welcome, today);
+    const { volume, from, ends } = currentPeriod(deposits.get(player.phone), welcome, today, lengths);
     const tier = tierForVolume(volume, tiers);
     await conn.query(
       'UPDATE customer_usage SET period_volume = ?, period_from = ?, period_ends = ?, reward_tier = ?, tier_day = ? WHERE phone = ? AND game_room_id = ?',
@@ -120,8 +153,10 @@ async function startTierDay({ now = new Date() } = {}) {
     await conn.query(
       `INSERT INTO notifications
          (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata, game_room_id)
-       SELECT 'customer', a.phone, 'Your ${PERIOD_DAYS} days are up',
-         'You are now Bronze and your deposits start again from $0. Your next deposit starts a new ${PERIOD_DAYS} days. Your points stay.',
+       SELECT 'customer', a.phone, 'Your tier starts again',
+         CONCAT('You are now Bronze and your deposits start again from $0. Your next deposit starts a new ', COALESCE(
+           (SELECT l.days FROM tier_period_lengths l WHERE l.game_room_id = a.game_room_id ORDER BY l.starts_at DESC, l.id DESC LIMIT 1), ${DEFAULT_DAYS}
+         ), ' days. Your points stay.'),
          'info', LEFT(CONCAT(?, a.phone), 128), '/customer/tiers', ?, a.game_room_id
        FROM customer_usage u
        JOIN applications a ON a.phone = u.phone AND a.game_room_id = u.game_room_id AND a.status = 'approved'
@@ -151,4 +186,7 @@ async function startTierDayJobs() {
   setInterval(run, CHECK_SECONDS * 1000).unref();
 }
 
-module.exports = { COUNTED_DEPOSIT_SQL, getWelcomeWindow, assignPeriods, currentPeriod, recountPlayers, startTierDay, startTierDayJobs };
+module.exports = {
+  COUNTED_DEPOSIT_SQL, MIN_DAYS, MAX_DAYS, getPeriodLengths, lengthAt, getPeriodDays, validPeriodDays, setPeriodDays,
+  getWelcomeWindow, assignPeriods, currentPeriod, recountPlayers, startTierDay, startTierDayJobs,
+};

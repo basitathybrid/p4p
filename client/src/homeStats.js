@@ -36,7 +36,7 @@ function depositStatus(status) {
 
 // points: the newest balance the page has (missions refresh it); falls back to the summary's.
 // A box whose page is switched off for the room keeps its number but links nowhere.
-export function buildHomeStats(summary, { points = null, features = {}, now = new Date() } = {}) {
+export function buildHomeStats(summary, { points = null, features = {}, periodDays = 30, now = new Date() } = {}) {
   const loaded = Boolean(summary)
   const balance = points ?? summary?.points ?? null
   const creditOn = isPathOn(features, '/customer/game-credit')
@@ -63,7 +63,7 @@ export function buildHomeStats(summary, { points = null, features = {}, now = ne
       link: creditOn ? { to: '/customer/game-credit', text: rewards.total > 0 ? 'See my claims' : 'How it works' } : null,
     },
     {
-      key: 'period', label: 'Deposits, Current 30 Days', icon: 'table',
+      key: 'period', label: `Deposits, Current ${periodDays} Days`, icon: 'table',
       value: loaded ? formatCents(period.amount) : '—',
       note: !loaded ? '' : period.count > 0 ? `${period.count} deposit${period.count === 1 ? '' : 's'}` : 'Deposits count toward your tier',
       link: period.count > 0 ? { to: '/customer/transactions', text: 'See transactions' } : { to: '/customer/tiers', text: 'See tiers' },

@@ -123,7 +123,7 @@ function mapRow(headers, values, rowNumber) {
 // player's history but not in the totals.
 const COMPLETED_SQL = "LOWER(TRIM(transaction_status)) = 'completed'";
 
-// Works out a player's totals, tier (from their current 30 days, see tierPeriod.js) and cashback
+// Works out a player's totals, tier (from their current period, see tierPeriod.js) and cashback
 // from their stored transactions, tells them when the tier changes, and credits transaction missions for the days given. Used by the CSV upload and by
 // PayFe rewards, so both count the same way.
 async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, transactionDates = [], lostTransactions = [] } = {}) {

@@ -28,7 +28,7 @@ function welcomeActiveSql(roomSql) {
 }
 
 // A tier set by hand is always lower than what the player had earned. It holds them down, never
-// up: when their 30 days are over and they earn less, it waits until they earn more again. `highSql`
+// up: when their period is over and they earn less, it waits until they earn more again. `highSql`
 // is SQL for "the player would otherwise be Diamond because of the welcome month".
 function overrideSql(column, highSql) {
   // Tiers are an ENUM from Bronze to Diamond, so + 0 compares their order.
@@ -396,7 +396,7 @@ router.put('/', requireSupervisorAuth, express.json({ limit: '1kb' }), async (re
       `UPDATE tier_welcome_month SET ends_on = ?, ends_at = ?${resetReminder ? ', reminder_sent_at = NULL' : ''} WHERE game_room_id = ?`,
       [endsOn, utcSql(endsAt), gameRoomId],
     );
-    // The earned tiers are kept for 29 days after the new last day.
+    // The earned tiers are kept for the rest of a period from the new last day.
     await recountPlayers(conn, gameRoomId);
     await notifySupervisors({
       connection: conn,

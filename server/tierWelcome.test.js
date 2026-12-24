@@ -63,3 +63,16 @@ test('Welcome Month starts everyone from zero, and its deposits count until 29 d
   const periods = assignPeriods([...during, on('2027-03-02', 1)], () => welcome);
   assert.deepEqual(periods.map((item) => item.ends), ['2027-01-31', '2027-03-01', '2027-03-01', '2027-03-31']);
 });
+
+test('a new length counts from the next period, and the one a player is in stays', () => {
+  const lengths = [{ at: '2027-01-10 09:00:00', days: 60 }, { at: '2027-06-01 09:00:00', days: 14 }];
+  const deposits = [on('2027-01-01', 9000), on('2027-01-20', 100), on('2027-01-31', 500), on('2027-03-31', 50), on('2027-06-01', 5)];
+  const ends = assignPeriods(deposits, () => null, lengths).map((period) => period.ends);
+  // 30 days from January 1; then 60 from January 31; 60 from March 31 would end May 29; then 14.
+  assert.deepEqual(ends, ['2027-01-30', '2027-01-30', '2027-03-31', '2027-03-31', '2027-06-14']);
+  assert.equal(currentPeriod(deposits.slice(0, 3), null, '2027-03-31', lengths).volume, 500);
+  assert.equal(currentPeriod(deposits.slice(0, 3), null, '2027-04-01', lengths).volume, 0);
+  // The same day as the change, but before it: still 30 days.
+  assert.equal(assignPeriods([{ at: '2027-01-10 08:59:59' }, ], () => null, lengths)[0].ends, '2027-02-08');
+  assert.equal(assignPeriods([{ at: '2027-01-10 09:00:00' }], () => null, lengths)[0].ends, '2027-03-10');
+});

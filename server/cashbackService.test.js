@@ -104,3 +104,9 @@ test('cashback waits for Welcome Month to end', () => {
   assert.equal(firstEarningDay(settings, { active: false, endsOn: '2027-01-31' }), '2027-01-10');
   assert.equal(firstEarningDay(settings, null), '2027-01-10');
 });
+
+test('cashback follows a period of another length', () => {
+  const lengths = [{ at: '2027-01-01 00:00:00', days: 60 }];
+  const rows = workOut([on('2027-01-01', 15000), on('2027-03-01', 100), on('2027-03-02', 100)], null, lengths);
+  assert.deepEqual(rows.map((row) => row.cashback), [340, 5, 1]);
+});

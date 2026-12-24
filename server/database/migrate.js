@@ -1294,6 +1294,22 @@ const MIGRATIONS = [
       await conn.query("UPDATE customer_usage SET tier_day = ''");
     },
   },
+  {
+    // How many days a tier period lasts, per game room. No row means 30; a change adds a row.
+    id: '047_tier_period_lengths',
+    async up(conn) {
+      await conn.query(`
+        CREATE TABLE IF NOT EXISTS tier_period_lengths (
+          id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+          game_room_id INT UNSIGNED NOT NULL,
+          days SMALLINT UNSIGNED NOT NULL,
+          starts_at DATETIME NOT NULL,
+          set_by VARCHAR(255) NULL,
+          KEY idx_tier_period_lengths (game_room_id, starts_at)
+        )
+      `);
+    },
+  },
 ];
 
 async function migrateDatabase() {

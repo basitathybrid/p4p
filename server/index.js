@@ -50,7 +50,7 @@ const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
 const { getHomeSummary } = require('./customerSummary');
 const referrals = require('./referrals');
 const { router: cashbackRouter } = require('./cashback');
-const { startTierDayJobs } = require('./tierPeriod');
+const { startTierDayJobs, getPeriodLengths, lengthAt, getPeriodDays, validPeriodDays, setPeriodDays, MIN_DAYS, MAX_DAYS } = require('./tierPeriod');
 const { router: homeBannersRouter } = require('./homeBanners');
 const { router: communityFeedRouter, startFeedCleanup } = require('./communityFeed');
 const { router: roomFeaturesRouter, requireFeature } = require('./roomFeatures');
@@ -1312,7 +1312,7 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
 
     await refreshCustomerMissionAwards(req.customerPhone, requestRoomId(req));
     const [usageRows] = await db.query(
-      `SELECT lifetime_transaction_volume, period_volume, DATE_FORMAT(period_ends, '%Y-%m-%d') AS period_ends, transaction_count, last_activity_at,
+      `SELECT lifetime_transaction_volume, period_volume, DATE_FORMAT(period_from, '%Y-%m-%d %H:%i:%s') AS period_from, DATE_FORMAT(period_ends, '%Y-%m-%d') AS period_ends, transaction_count, last_activity_at,
               ${shownTierSql('')} AS reward_tier,
               reward_tier AS original_reward_tier,
               CASE WHEN ${overrideAppliesSql('')} THEN tier_override END AS tier_override
@@ -1337,6 +1337,11 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
     // The four boxes on the home page, including the spendable points balance.
     const summary = await getHomeSummary(req.customerPhone, requestRoomId(req), db);
     const tierWelcome = await customerWelcomeStatus(req.customerPhone, requestRoomId(req));
+
+    // How long the player's current period is, and how long their next one will be.
+    const nextPeriodDays = await getPeriodDays(db, requestRoomId(req));
+    const periodFrom = usageRows[0]?.period_from;
+    const periodDays = periodFrom ? lengthAt(await getPeriodLengths(db, requestRoomId(req)), periodFrom) : nextPeriodDays;
 
     // Every game room this player belongs to, for the room name and the room switcher.
     const gameRooms = await listMemberships(req.customerPhone);
@@ -1363,6 +1368,8 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
         tier_override: null,
       },
       tierThresholds,
+      periodDays,
+      nextPeriodDays,
       transactions: withEasternTimes(transactionRows, 'transaction_datetime'),
       transactionTotal: Number(transactionTotal),
     });
@@ -1787,7 +1794,7 @@ app.get('/api/tier-thresholds', requireAuth(), async (req, res) => {
   try {
     const conn = await db.getConnection();
     try {
-      return res.status(200).json({ success: true, thresholds: await getTierThresholds(conn, requestRoomId(req)) });
+      return res.status(200).json({ success: true, thresholds: await getTierThresholds(conn, requestRoomId(req)), periodDays: await getPeriodDays(conn, requestRoomId(req)) });
     } finally {
       conn.release();
     }
@@ -1848,6 +1855,33 @@ app.put('/api/tier-thresholds', requireAuth(), async (req, res) => {
     await conn.rollback();
     console.error('update tier thresholds failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to update tier thresholds.' });
+  } finally {
+    conn.release();
+  }
+});
+
+// How many days each player's deposits add up before their tier starts again. Players keep the
+// period they are in; the new length counts for periods that start from now on.
+app.put('/api/tier-period', requireSupervisorAuth, async (req, res) => {
+  const days = req.body?.days;
+  if (!validPeriodDays(days)) {
+    return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: `Enter a whole number of days from ${MIN_DAYS} to ${MAX_DAYS}.` });
+  }
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const roomId = requestRoomId(req);
+    const previousDays = await getPeriodDays(conn, roomId);
+    if (days !== previousDays) {
+      await setPeriodDays(conn, roomId, days, req.user.name || req.user.username || 'Supervisor');
+      await writeAuditLog(req.user, 'tier_period_updated', 'tier_configuration', null, { previousDays, days }, conn);
+    }
+    await conn.commit();
+    return res.json({ success: true, periodDays: days });
+  } catch (error) {
+    await conn.rollback();
+    console.error('update tier period failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to save the number of days.' });
   } finally {
     conn.release();
   }

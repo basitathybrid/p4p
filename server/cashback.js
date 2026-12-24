@@ -8,7 +8,7 @@ const { createNotification } = require('./notificationService');
 const { requestRoomId } = require('./gameRooms');
 const { GAMES } = require('./gameCredit');
 const { easternDateString, toEasternWallTime } = require('./easternTime');
-const { COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
+const { COUNTED_DEPOSIT_SQL, getPeriodLengths, getPeriodDays, lengthAt } = require('./tierPeriod');
 const { TIER_RANK } = require('./tierService');
 const service = require('./cashbackService');
 
@@ -73,10 +73,10 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
       const earned = usage?.reward_tier || 'Bronze';
       const tier = usage?.tier_override && TIER_RANK[usage.tier_override] < TIER_RANK[earned] ? usage.tier_override : earned;
       const counting = service.countsAt(nowWall(), rules);
-      // What they earned in the 30 days they are in.
+      // What they earned in the period they are in.
       const amount = usage?.period_from ? sum(player.deposits.filter((row) => row.at >= usage.period_from), 'cashback') : 0;
       current = {
-        amount, tier, counting, endsOn: usage?.period_ends || null, steps: rules.steps, limit: rules.limit,
+        amount, tier, counting, endsOn: usage?.period_ends || null, days: lengthAt(await getPeriodLengths(db, gameRoomId), usage?.period_from || nowWall()), steps: rules.steps, limit: rules.limit,
         rateNow: rules.steps.find((step) => step.tier === tier).rate,
         limited: rules.limit !== null && amount >= rules.limit,
         startsOn: counting ? null : service.firstEarningDay(settings, welcome),
@@ -170,7 +170,7 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
     // Whoever has waited longest comes first.
     players.sort((a, b) => a.deposits[0].day.localeCompare(b.deposits[0].day) || b.due - a.due || a.name.localeCompare(b.name));
     return res.json({
-      success: true, settings, today: easternDateString(),
+      success: true, settings, today: easternDateString(), periodDays: await getPeriodDays(db, gameRoomId),
       minimums: Object.fromEntries(rules.steps.map((step) => [step.tier, step.minimum])),
       welcome: welcome?.active ? { endsOn: welcome.endsOn } : null,
       earnsFrom: settings.enabled ? service.firstEarningDay(settings, welcome) : null,

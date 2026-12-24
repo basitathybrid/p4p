@@ -1,5 +1,5 @@
 // Cashback on deposits. Each deposit earns the rate of the player's tier at that moment. It is
-// stacked on top of the other deposits of their 30 days (see tierPeriod.js), like tax bands: with Silver from $2,000, a first
+// stacked on top of the other deposits of their period (see tierPeriod.js), like tax bands: with Silver from $2,000, a first
 // deposit of $2,500 earns the Bronze rate on $2,000 and the Silver rate on $500.
 //
 // When a deposit is first counted, the rules of that moment (rates, tier amounts, limit, dates
@@ -11,7 +11,7 @@
 // Cashback never touches points, missions or tiers.
 const { addDays, easternDateString } = require('./easternTime');
 const { getTierThresholds } = require('./tierService');
-const { getWelcomeWindow, assignPeriods, COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
+const { getWelcomeWindow, getPeriodLengths, assignPeriods, COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
 
 const TIERS = ['Bronze', 'Silver', 'Gold', 'Diamond'];
 const DEFAULT_RATES = { Bronze: 1, Silver: 2, Gold: 3, Diamond: 5 };
@@ -59,11 +59,11 @@ const countsAt = (at, { from, welcome }) => at >= from && !(welcome && at >= wel
 
 // Pure: the cashback of each deposit. `deposits` are all of one player's counted deposits,
 // { id, amount, at, rules }, oldest first; without rules they earn nothing, but like every
-// deposit they still count toward the 30 days that set the rate. `welcome` is the room's last
+// deposit they still count toward the period that sets the rate. `welcome` is the room's last
 // Welcome Month; rules locked in during an earlier one know that one themselves.
-function workOut(deposits, welcome = null) {
+function workOut(deposits, welcome = null, lengths = []) {
   const welcomeOf = ({ rules }) => (rules?.welcome && rules.welcome.from !== welcome?.from ? rules.welcome : welcome);
-  const periods = assignPeriods(deposits, welcomeOf);
+  const periods = assignPeriods(deposits, welcomeOf, lengths);
   const totals = new Map(); // period -> { deposits, cashback }, in cents
   return deposits.map((deposit, index) => {
     const { id, amount, at, rules } = deposit;
@@ -132,7 +132,7 @@ async function refreshPlayerCashback(conn, phone, gameRoomId) {
     const old = stored.get(row.id);
     return { ...row, rules: old ? parseJson(old.rules) : rulesNow && row.at >= rulesNow.from ? rulesNow : null };
   });
-  const results = workOut(deposits, await getWelcomeWindow(conn, gameRoomId));
+  const results = workOut(deposits, await getWelcomeWindow(conn, gameRoomId), await getPeriodLengths(conn, gameRoomId));
   for (const [index, { id, amount, at, rules }] of deposits.entries()) {
     if (!rules) continue;
     const { cashback, limited, parts } = results[index];
