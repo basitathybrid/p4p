@@ -1,0 +1,16 @@
+.tier-picture {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 40px;
+  height: 40px;
+  border: 2px solid #f5c542;
+  border-radius: 50%;
+  background: #fff8e1;
+  box-shadow: 0 0 12px rgba(245, 197, 66, 0.3);
+}
+
+.tier-picture svg { display: block; width: 74%; height: 74%; }
+.tier-picture.is-diamond { box-shadow: 0 0 16px rgba(120, 200, 255, 0.55); }
+.tier-card .tier-picture.is-home { width: 74px; height: 74px; align-self: center; }

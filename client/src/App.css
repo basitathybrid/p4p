@@ -2398,18 +2398,10 @@ button {
   align-items: center;
 }
 
-.verification-shield,
-.tier-graphic {
-  width: 100px;
-  height: 100px;
-  border-radius: 22px;
+.verification-shield {
   display: grid;
   place-items: center;
-  margin-bottom: 12px;
   color: #fff;
-  background: radial-gradient(circle at 35% 30%, rgba(120, 255, 199, 0.38), rgba(47, 151, 101, 0.8));
-  border: 2px solid rgba(109, 255, 187, 0.5);
-  box-shadow: 0 0 22px rgba(64, 255, 172, 0.18);
   position: relative;
 }
 
@@ -2424,9 +2416,7 @@ button {
   box-shadow: 0 0 12px rgba(218, 76, 255, 0.8), 0 0 34px rgba(139, 39, 255, 0.5), inset 0 0 22px rgba(255, 130, 255, 0.25);
 }
 
-.verification-shield::before,
-.tier-graphic::before,
-.tier-graphic::after {
+.verification-shield::before {
   content: '';
   position: absolute;
   inset: 12px;
@@ -2446,8 +2436,7 @@ button {
   top: 14px;
 }
 
-.verification-shield svg,
-.tier-graphic svg {
+.verification-shield svg {
   width: 42px;
   height: 42px;
   position: relative;
@@ -2612,69 +2601,6 @@ button {
   border-radius: 50%;
   background: #53e7a5;
   box-shadow: 0 0 10px rgba(83, 231, 165, 0.8);
-}
-
-.tier-card .tier-graphic {
-  position: relative;
-  background: linear-gradient(135deg, rgba(220, 208, 255, 0.9), rgba(111, 92, 184, 0.92));
-  border-color: rgba(245, 197, 66, 0.6);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.54), 0 0 24px rgba(127, 112, 255, 0.26);
-  color: #fff;
-}
-
-.tier-card .tier-graphic::before {
-  content: '';
-  position: absolute;
-  inset: 8px;
-  border-radius: 18px;
-  background: linear-gradient(135deg, rgba(255,255,255,0.28), rgba(255,255,255,0.03) 48%, rgba(255,255,255,0.12));
-  border: 1px solid rgba(245, 197, 66, 0.32);
-}
-
-.tier-card .tier-graphic.tier-bronze {
-  background: linear-gradient(135deg, #fdf3e3 0%, #f2d5a0 22%, #d69646 45%, #6d4214 100%);
-  border-color: rgba(255, 214, 146, 0.8);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.72), 0 0 24px rgba(217, 153, 77, 0.4);
-  color: #fff;
-}
-
-.tier-card .tier-graphic.tier-silver {
-  background: linear-gradient(135deg, #ffffff 0%, #edf2f6 18%, #bfc9d6 38%, #56606c 100%);
-  border-color: rgba(223, 230, 237, 0.9);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.95), 0 0 24px rgba(167, 181, 196, 0.34);
-  color: #fff;
-}
-
-.tier-card .tier-graphic.tier-gold {
-  background: linear-gradient(135deg, #fffde9 0%, #f9df8a 18%, #efbc37 46%, #8a5d0d 100%);
-  border-color: rgba(255, 216, 102, 0.82);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.78), 0 0 28px rgba(248, 186, 50, 0.4);
-  color: #fff;
-}
-
-.tier-card .tier-graphic.tier-diamond {
-  background: linear-gradient(135deg, #f6fbff 0%, #dfeeff 16%, #a6cbff 42%, #224eae 100%);
-  border-color: rgba(164, 206, 255, 0.8);
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.72), 0 0 26px rgba(93, 169, 255, 0.36);
-  color: #fff;
-}
-
-.tier-card .tier-graphic svg {
-  position: relative;
-  z-index: 1;
-  filter: drop-shadow(0 3px 8px rgba(0,0,0,0.24));
-}
-
-.tier-card .tier-graphic::after {
-  content: '';
-  position: absolute;
-  left: 22px;
-  right: 22px;
-  bottom: 12px;
-  height: 8px;
-  border-radius: 999px;
-  background: linear-gradient(90deg, rgba(255,255,255,0.25), rgba(255,255,255,0.7), rgba(255,255,255,0.15));
-  box-shadow: 0 0 12px rgba(255,255,255,0.2);
 }
 
 .tier-progress {
@@ -10626,71 +10552,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .tier-period-note.is-error { color: #ff9aa8; }
 @media (max-width: 700px) { .tier-period { grid-template-columns: minmax(0, 1fr); } }
 
-/* Tier ladder: every tier on the Current Tier card, with how much is left for each. */
-.tier-card .tier-ladder { width: 100%; margin-top: 14px; text-align: left; }
-.tier-card .tier-ladder-goal {
-  display: flex; align-items: center; gap: 8px;
-  padding: 9px 12px; border-radius: 12px;
-  background: rgba(255, 213, 107, 0.08); border: 1px dashed rgba(255, 213, 107, 0.45);
-  color: #f4e3b5; font-size: 0.8rem; line-height: 1.35;
-}
-.tier-card .tier-ladder-goal svg { width: 18px; height: 18px; flex: none; color: #ffd56b; }
-.tier-card .tier-ladder-goal b { color: #ffd56b; }
-.tier-card .tier-ladder-title {
-  margin: 14px 0 6px; font-size: 0.72rem; font-weight: 700;
-  letter-spacing: 0.04em; text-transform: uppercase; color: rgba(214, 196, 245, 0.8);
-}
-.tier-card .tier-ladder-list { list-style: none; margin: 0; padding: 0; position: relative; }
-.tier-card .tier-ladder-list::before {
-  content: ''; position: absolute; left: 25px; top: 22px; bottom: 22px; width: 2px;
-  background: rgba(143, 128, 183, 0.3);
-}
-.tier-card .tier-ladder-step {
-  position: relative; display: flex; align-items: center; gap: 10px;
-  padding: 6px 8px; border-radius: 14px;
-}
-.tier-card .tier-ladder-step.is-current {
-  background: rgba(255, 213, 107, 0.07); box-shadow: inset 0 0 0 1px rgba(255, 213, 107, 0.35);
-}
-.tier-card .tier-ladder-badge {
-  position: relative; z-index: 1; flex: none;
-  width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center;
-  color: #fff; background: linear-gradient(135deg, rgba(220, 208, 255, 0.9), rgba(111, 92, 184, 0.92));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
-}
-.tier-card .tier-ladder-badge svg { width: 18px; height: 18px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3)); }
-.tier-card .tier-ladder-badge.tier-bronze { background: linear-gradient(135deg, #f2d5a0 0%, #d69646 45%, #6d4214 100%); }
-.tier-card .tier-ladder-badge.tier-silver { background: linear-gradient(135deg, #edf2f6 0%, #bfc9d6 38%, #56606c 100%); }
-.tier-card .tier-ladder-badge.tier-gold { background: linear-gradient(135deg, #f9df8a 0%, #efbc37 46%, #8a5d0d 100%); }
-.tier-card .tier-ladder-badge.tier-diamond { background: linear-gradient(135deg, #dfeeff 0%, #a6cbff 42%, #224eae 100%); }
-.tier-card .tier-ladder-step.is-locked .tier-ladder-badge { filter: grayscale(0.7) brightness(0.6); }
-.tier-card .tier-ladder-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.tier-card .tier-ladder-name b { color: #fff; font-size: 0.9rem; }
-.tier-card .tier-ladder-name small { margin: 1px 0 0; font-size: 0.72rem; color: rgba(200, 184, 230, 0.7); }
-.tier-card .tier-ladder-name .tier-ladder-rate { color: #ffd56b; font-weight: 700; }
-.tier-guide { margin: 16px 0; padding: 18px 20px; text-align: left; }
-.tier-guide h3 { margin: 0 0 14px; color: #fff; font-size: 1.05rem; }
-.tier-guide ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; margin: 0; padding: 0; list-style: none; }
-.tier-guide li { display: flex; gap: 12px; align-items: flex-start; }
-.tier-guide-icon {
-  display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%;
-  background: linear-gradient(135deg, #ffe08a, #e0a52e); color: #3a2400;
-}
-.tier-guide-icon svg { width: 18px; height: 18px; }
-.tier-guide b { color: #fff; font-size: 0.95rem; }
-.tier-guide p { margin: 3px 0 0; color: #d9c6f0; font-size: 0.88rem; line-height: 1.5; }
-.tier-guide-link { display: inline-block; margin-top: 12px; padding: 8px 0; color: #ffd56b; font-weight: 700; text-decoration: none; }
-@media (max-width: 700px) { .tier-guide ul { grid-template-columns: minmax(0, 1fr); } }
-.tier-card .tier-ladder-pill {
-  flex: none; display: inline-flex; align-items: center; gap: 4px;
-  padding: 4px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap;
-}
-.tier-card .tier-ladder-pill svg { width: 12px; height: 12px; }
-.tier-card .tier-ladder-pill.is-reached { background: rgba(60, 214, 140, 0.15); color: #5fe3a5; }
-.tier-card .tier-ladder-pill.is-current { background: #ffd56b; color: #3a2400; }
-.tier-card .tier-ladder-pill.is-next { background: rgba(163, 91, 255, 0.22); color: #d9b8ff; }
-.tier-card .tier-ladder-pill.is-locked { background: rgba(255, 255, 255, 0.06); color: rgba(200, 184, 230, 0.8); }
-
 @media (max-width: 1024px) {
   /* A full-size bell on phones, as big as a fingertip and the points card beside it. */
   .customer-shell .notification-wrap .header-icon { width: 46px; height: 46px; }
@@ -11774,7 +11635,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 /* Phones and tablets: the home page's background runs edge to edge, with one gap beside
    the cards (it used to be the page's gap plus the panel's own). */
 @media (max-width: 1024px) {
-  .customer-dashboard-shell.customer-compact-home {
+  .customer-dashboard-shell.customer-compact-home,
+  .customer-dashboard-shell.customer-tiers-page {
     box-sizing: border-box;
     width: 100vw;
     max-width: none;
@@ -11784,5 +11646,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 }
 
 @media (max-width: 760px) {
-  .customer-dashboard-shell.customer-compact-home { padding-inline: 12px; }
+  .customer-dashboard-shell.customer-compact-home,
+  .customer-dashboard-shell.customer-tiers-page { padding-inline: 12px; }
 }

@@ -1,0 +1,158 @@
+/* Tiers & Rewards: small boxes with one even gap between them, on every device. */
+.customer-tiers-page .dashboard-inner { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.customer-tiers-page .dashboard-inner > * { margin: 0; }
+
+.tier-now,
+.tier-all,
+.tier-how {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 16px;
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
+  border-radius: 20px;
+  text-align: left;
+}
+
+.tier-all h2,
+.tier-how h2 { margin: 0; color: #fff; font-size: 16px; font-weight: 700; }
+
+/* Your tier */
+.tier-now { display: grid; gap: 10px; }
+.tier-now-head { display: flex; align-items: center; gap: 12px; }
+.tier-picture.is-hero { width: 64px; height: 64px; }
+.tier-now-name { flex: 1; min-width: 0; }
+.tier-now-name small { display: block; color: #d9c6f0; font-size: 13px; }
+.tier-now-name strong { display: block; color: #fff; font-size: 25px; font-weight: 800; line-height: 1.15; }
+
+.tier-now-welcome {
+  padding: 7px 12px;
+  border: 1px solid rgba(245, 197, 66, 0.6);
+  border-radius: 14px;
+  background: linear-gradient(90deg, rgba(123, 47, 214, 0.55), rgba(180, 92, 255, 0.45));
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.tier-now-welcome b,
+.tier-now-welcome span { display: block; }
+
+.tier-now-row { display: flex; justify-content: space-between; gap: 12px; color: #d9c6f0; font-size: 13px; }
+.tier-now-row b { color: #fff; }
+.tier-now-track { height: 8px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, 0.14); }
+.tier-now-track span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #a64dff, #ffcf55); }
+.tier-now-note { margin: 0; color: #d9c6f0; font-size: 12.5px; line-height: 1.45; }
+
+/* All tiers: two by two on phones, four in a row when there is room. */
+.tier-all ol {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.tier-all-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tier-all-head span { color: #cdb9ea; font-size: 12px; }
+.tier-all .tier-now-note { margin-top: 10px; }
+
+.tier-all li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid rgba(245, 197, 66, 0.35);
+  border-radius: 14px;
+  background: rgba(20, 8, 38, 0.6);
+}
+
+.tier-all li.is-current { border: 1.5px solid #f5c542; background: rgba(245, 197, 66, 0.1); }
+.tier-all .tier-picture { width: 38px; height: 38px; }
+.tier-all-text b { display: block; color: #fff; font-size: 15px; line-height: 1.2; }
+.tier-all-text small { display: block; color: #cdb9ea; font-size: 11.5px; line-height: 1.3; }
+.tier-all-perks { grid-column: 1 / -1; align-self: start; color: #ffd56b; font-size: 13px; font-weight: 700; line-height: 1.45; }
+.tier-all-perks span { display: block; }
+
+.tier-all-state {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 6px;
+  border-radius: 999px;
+  background: rgba(163, 91, 255, 0.24);
+  color: #e3ccff;
+  font-size: 11.5px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.tier-all-state svg { width: 12px; height: 12px; }
+.tier-all-state.is-reached { background: rgba(60, 214, 140, 0.15); color: #5fe3a5; }
+.tier-all-state.is-current { background: #ffd56b; color: #3a2400; }
+
+/* The four money boxes, as small as the ones on the home page. */
+.customer-tiers-page .dashboard-stat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.customer-tiers-page .dashboard-stat-card { min-height: 0; padding: 10px 12px; border-color: rgba(245, 197, 66, 0.6); border-radius: 14px; }
+.customer-tiers-page .stat-head { margin-bottom: 2px; color: #fff; font-size: 12.5px; line-height: 1.25; }
+.customer-tiers-page .stat-picture.is-large,
+.customer-tiers-page .dashboard-stat-card .mini-icon { width: 30px; height: 30px; margin: 0; }
+.customer-tiers-page .stat-value { margin-bottom: 0; font-size: 20px; letter-spacing: -0.02em; }
+.customer-tiers-page .dashboard-stat-card .stat-note { font-size: 12px; }
+.customer-tiers-page .dashboard-stat-card .stat-go { padding-top: 4px; font-size: 12px; }
+
+/* How tiers work */
+.tier-how { padding-bottom: 8px; }
+.tier-how-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 6px; }
+.tier-how-head a { color: #d8a8ff; font-size: 13px; font-weight: 700; text-decoration: none; }
+.tier-how details { border-top: 1px solid rgba(245, 197, 66, 0.2); }
+
+.tier-how summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 46px;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.tier-how summary::-webkit-details-marker { display: none; }
+.tier-how summary b { flex: 1; }
+.tier-how summary > svg { width: 18px; height: 18px; color: #f5c542; }
+.tier-how details[open] summary > svg { transform: rotate(180deg); }
+.tier-how summary:focus-visible { outline: 2px solid #ffcf55; outline-offset: 2px; border-radius: 8px; }
+.tier-how-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(145deg, #ffe27a, #e0a32a); color: #2a1303; }
+.tier-how-icon svg { width: 15px; height: 15px; }
+.tier-how details p { margin: 0 0 12px 38px; color: #d9c6f0; font-size: 13.5px; line-height: 1.5; }
+
+@media (min-width: 700px) {
+  .tier-all ol,
+  .customer-tiers-page .dashboard-stat-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+/* Phones: Welcome Month sits on one line under the tier's name. */
+@media (max-width: 599px) {
+  .tier-now { padding: 14px; }
+  .tier-all { padding: 14px; }
+  .tier-now-head { flex-wrap: wrap; }
+  .tier-now-welcome { flex: 1 0 100%; box-sizing: border-box; padding: 5px 10px; }
+  .tier-now-welcome b,
+  .tier-now-welcome span { display: inline; }
+  .tier-now-welcome span::before { content: ' · '; white-space: pre; }
+}
+
+@media (max-width: 359px) {
+  .tier-all { padding: 12px; }
+  .tier-all ol { gap: 8px; }
+  .tier-all li { gap: 6px; padding: 8px; }
+  .tier-all .tier-picture { width: 32px; height: 32px; }
+  .tier-all-text b { font-size: 14px; }
+  .tier-all-text small { font-size: 11px; }
+}

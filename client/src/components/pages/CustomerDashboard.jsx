@@ -5,8 +5,7 @@ import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import promoGiftBox from '../../assets/more-than-just-play.png'
 import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText } from '../../tierWelcome'
-import { tierPointsText } from '../../depositPoints'
-import { tierGuide, tierProgress } from '../../tierProgress'
+import { tierProgress } from '../../tierProgress'
 import { useMyCashback } from './Cashback'
 import myDepositsPicture from '../../assets/my-deposits.png'
 import myPointsPicture from '../../assets/my-points.png'
@@ -26,6 +25,8 @@ import { GlobalLoader } from '../ui/GlobalLoader'
 import AnonymousSupportWidget from '../ui/AnonymousSupportWidget'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { compareMissions } from '../../missionDisplay'
+import { TierGuide, TierOverview } from '../ui/TierOverview'
+import { TierPicture } from '../ui/TierPicture'
 import { MissionIcon } from '../ui/MissionIcon'
 import dailyMissionsPicture from '../../assets/daily-missions.png'
 import referFriendPicture from '../../assets/refer-friend.svg'
@@ -68,76 +69,9 @@ function formatActivityDateParts(value) {
   }
 }
 
-function formatWholeCurrency(value) {
-  return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
-}
-
-const TIER_LADDER_ICONS = { bronze: 'star', silver: 'star', gold: 'crown', diamond: 'spark' }
-
-// Every tier, with how much more the customer has to deposit to reach it.
-function TierLadder({ tier, thresholds, volume, tierOverride, rates, points, days }) {
-  if (!thresholds.length) return null
-  const byName = thresholds.findIndex((threshold) => threshold.name === tier)
-  const byVolume = thresholds.reduce((found, threshold, index) => (Number(threshold.minimum) <= volume ? index : found), 0)
-  const currentIndex = byName >= 0 ? byName : byVolume
-  const topTier = thresholds[thresholds.length - 1]
-  const atTop = currentIndex === thresholds.length - 1
-  const toTop = Math.max(0, Number(topTier.minimum) - volume)
-
-  return (
-    <div className="tier-ladder">
-      {atTop ? (
-        <div className="tier-ladder-goal"><Icon name="trophy" /><span>You&apos;ve reached <b>{topTier.name}</b>, the highest tier</span></div>
-      ) : !tierOverride && (
-        <div className="tier-ladder-goal"><Icon name="spark" /><span><b>{formatWholeCurrency(toTop)}</b> more to reach {topTier.name}, the top tier</span></div>
-      )}
-      <div className="tier-ladder-title">All tiers</div>
-      <ol className="tier-ladder-list">
-        {thresholds.map((threshold, index) => {
-          const key = threshold.name.toLowerCase()
-          const state = index < currentIndex ? 'reached' : index === currentIndex ? 'current' : 'locked'
-          let pill
-          if (state === 'reached') pill = <span className="tier-ladder-pill is-reached"><Icon name="check" /> Reached</span>
-          else if (state === 'current') pill = <span className="tier-ladder-pill is-current">You&apos;re here</span>
-          else if (tierOverride) pill = <span className="tier-ladder-pill is-locked">Locked</span>
-          else {
-            const toGo = Math.max(0, Number(threshold.minimum) - volume)
-            pill = <span className={`tier-ladder-pill ${index === currentIndex + 1 ? 'is-next' : 'is-locked'}`}>{formatWholeCurrency(toGo)} to go</span>
-          }
-          return (
-            <li key={threshold.name} className={`tier-ladder-step is-${state}`}>
-              <span className={`tier-ladder-badge tier-${key}`}><Icon name={TIER_LADDER_ICONS[key] || 'star'} /></span>
-              <span className="tier-ladder-name"><b>{threshold.name}</b><small>{index === 0 ? 'From your first deposit' : `From ${formatWholeCurrency(threshold.minimum)} in ${days} days`}</small>{rates[threshold.name] > 0 && <small className="tier-ladder-rate">{rates[threshold.name]}% cashback</small>}{points?.points[threshold.name] > 0 && <small className="tier-ladder-rate">{tierPointsText(points, threshold.name)}</small>}</span>
-              {pill}
-            </li>
-          )
-        })}
-      </ol>
-    </div>
-  )
-}
-
-// What a tier is for and how it works, under the ladder on the Tiers & Rewards page.
-function TierGuide({ usage, cashback, points, loungeOn }) {
-  return (
-    <section className="tier-guide panel-card">
-      <h3>How tiers work</h3>
-      <ul>
-        {tierGuide(usage, { cashback, points, loungeOn }).map((item) => (
-          <li key={item.title}>
-            <span className="tier-guide-icon"><Icon name={item.icon} /></span>
-            <div><b>{item.title}</b><p>{item.text}</p></div>
-          </li>
-        ))}
-      </ul>
-      {cashback && <Link to="/customer/cashback" className="tier-guide-link">See my cashback →</Link>}
-    </section>
-  )
-}
-
 const OVERVIEW_CARDS = ['profile', 'status', 'tier', 'promo']
 
-function TierSection({ application, usage, profileImage }) {
+function TierSection({ usage, children }) {
   const { features } = useRoomFeatures('customer')
   const points = useMyDepositPoints(features.daily_missions === true)
   const { data } = useMyCashback(features.cashback === true)
@@ -145,13 +79,14 @@ function TierSection({ application, usage, profileImage }) {
   const rates = Object.fromEntries((cashback?.steps || []).map((step) => [step.tier, step.rate]))
   return (
     <>
-      <CustomerOverview application={application} usage={usage} profileImage={profileImage} cards={['tier']} rates={rates} points={points} />
+      <TierOverview usage={usage} rates={rates} points={points} />
+      {children}
       <TierGuide usage={usage} cashback={cashback} points={points} loungeOn={isOn(features, 'game_lounge')} />
     </>
   )
 }
 
-function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_CARDS, rates = {}, points = null }) {
+function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_CARDS }) {
   const show = (card) => cards.includes(card)
   const tier = usage?.reward_tier || 'Bronze'
   const welcome = welcomeFor(usage)
@@ -264,7 +199,7 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
           </div>
           <Link to="/customer/tiers" className="profile-summary-view-button">View Tiers <span>→</span></Link>
         </div>
-        <div className={`tier-graphic tier-${tier.toLowerCase()}`}><Icon name="star" /></div>
+        <TierPicture tier={tier} className="is-home" />
         <div className="tier-title">{tier}</div>
         {welcome ? (
           <div className="tier-welcome">
@@ -292,8 +227,6 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
             )}
           </>
         )}
-        {/* The desktop home row keeps the card short; the Tiers & Rewards page shows the full ladder. */}
-        {cards !== OVERVIEW_CARDS && <TierLadder tier={earnedTier} thresholds={progress.tiers} volume={progress.volume} tierOverride={Boolean(usage?.tier_override)} rates={rates} points={points} days={progress.days} />}
       </div>
       )}
 
@@ -549,15 +482,12 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
 
   if (section) {
     return (
-      <div className="customer-dashboard-shell customer-section-page">
+      <div className={`customer-dashboard-shell customer-section-page${section === 'tiers' ? ' customer-tiers-page' : ''}`}>
         <div className="dashboard-inner">
           <div className="page-header compact"><h1>{SECTION_TITLES[section]}</h1></div>
           {section === 'profile' && <CustomerOverview application={application} usage={usage} profileImage={profileImage} cards={['profile', 'status']} />}
           {section === 'tiers' && (
-            <>
-              <TierSection application={application} usage={usage} profileImage={profileImage} />
-              {statsSection}
-            </>
+            <TierSection usage={usage}>{statsSection}</TierSection>
           )}
           {section === 'promos' && <CustomerOverview application={application} usage={usage} profileImage={profileImage} cards={['promo']} />}
         </div>
