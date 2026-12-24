@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
+import tiersPicture from '../../assets/tiers-rewards.svg'
 import dailyMissionsPicture from '../../assets/daily-missions.png'
 import birthdayPicture from '../../assets/birthday.png'
 import transactionsPicture from '../../assets/transactions.png'
@@ -156,7 +157,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     { label: 'Golden Dragon Lounge', picture: dragonLoungePicture, to: '/customer/games/golden-dragon' },
     { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
     { label: 'Daily Missions', picture: dailyMissionsPicture, pictureFit: ' is-wide', to: '/customer/missions', badge: missions.length ? (missionsLeft ? { text: `${missionsLeft} left`, tone: 'purple' } : { text: 'Done', tone: 'green' }) : null },
-    { label: 'Tiers & Rewards', icon: 'trophy', to: '/customer/tiers' },
+    { label: 'Tiers & Rewards', picture: tiersPicture, pictureFit: ' is-wide', to: '/customer/tiers' },
     { label: 'Cashback', icon: 'money', to: '/customer/cashback' },
     { label: 'Birthday Freeplay', picture: birthdayPicture, pictureFit: ' is-wide', to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
     { label: 'Claim Game Credit', icon: 'coins', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing for Tiers & Rewards: one bar for each of the four tiers, and a gift. -->
+  <g stroke="#2a1303" stroke-width="3.8" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#fff0a8" d="M5 94 V74 Q5 70 9 70 H23.5 Q27.5 70 27.5 74 V94 Z"/><path fill="#ffd84a" d="M27.5 94 V57 Q27.5 53 31.5 53 H46.0 Q50.0 53 50.0 57 V94 Z"/><path fill="#f9b41c" d="M50 94 V37 Q50 33 54 33 H68.5 Q72.5 33 72.5 37 V94 Z"/><path fill="#e08e08" d="M72.5 94 V12 Q72.5 8 76.5 8 H91.0 Q95.0 8 95.0 12 V94 Z"/>
+    <path fill="#f9b41c" d="M20 22 Q8 19 11 11 Q17 7 20 22 Q23 7 30 11 Q33 19 20 22 Z"/>
+    <path fill="#ffd84a" d="M8 22 H33 V46 H8 Z"/>
+    <path fill="none" d="M20.500 22 V46 M8 31 H33"/>
+  </g>
+  <g fill="#fffbe8" stroke="#2a1303" stroke-width="2.4" stroke-linejoin="round"><path d="M16.2 75.4 L18.4 80.0 L23.5 80.7 L19.7 84.1 L20.7 89.1 L16.2 86.6 L11.8 89.1 L12.8 84.1 L9.0 80.7 L14.1 80.0 Z"/><path d="M38.8 58.4 L40.9 63.0 L46.0 63.7 L42.2 67.1 L43.2 72.1 L38.8 69.6 L34.3 72.1 L35.3 67.1 L31.5 63.7 L36.6 63.0 Z"/><path d="M61.2 38.4 L63.4 43.0 L68.5 43.7 L64.7 47.1 L65.7 52.1 L61.2 49.6 L56.8 52.1 L57.8 47.1 L54.0 43.7 L59.1 43.0 Z"/><path d="M83.8 13.4 L85.9 18.0 L91.0 18.7 L87.2 22.1 L88.2 27.1 L83.8 24.6 L79.3 27.1 L80.3 22.1 L76.5 18.7 L81.6 18.0 Z"/></g>
+</svg>
