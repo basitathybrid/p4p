@@ -160,6 +160,7 @@ export function AppLayout({ route, children }) {
   const [unreadChatError, setUnreadChatError] = useState('')
   const menuRef = useRef(null)
   const notificationRef = useRef(null)
+  const sidebarRef = useRef(null)
 
   const getAuthToken = () => route === 'supervisor'
     ? localStorage.getItem('p4p_supervisor_token')
@@ -192,6 +193,21 @@ export function AppLayout({ route, children }) {
     document.addEventListener('mousedown', handleClickOutside)
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
+
+  // The ☰ menu closes on a tap anywhere outside it, and on Escape. The dimmed page behind it is
+  // part of the sidebar and closes on click, so that tap does not also press what is under it.
+  useEffect(() => {
+    if (!mobileNavOpen) return undefined
+    const close = (event) => {
+      if (event.type === 'keydown' ? event.key === 'Escape' : !sidebarRef.current?.contains(event.target)) setMobileNavOpen(false)
+    }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => {
+      document.removeEventListener('pointerdown', close)
+      document.removeEventListener('keydown', close)
+    }
+  }, [mobileNavOpen])
 
   useEffect(() => {
     const token = localStorage.getItem(`p4p_${route}_token`)
@@ -510,7 +526,8 @@ export function AppLayout({ route, children }) {
 
   return (
     <div className={`app-shell ${route === 'customer' ? 'customer-shell' : route === 'supervisor' ? 'supervisor-shell' : route === 'basic' ? 'basic-shell' : ''}`}>
-      <aside className="sidebar">
+      <aside className="sidebar" ref={sidebarRef}>
+        {mobileNavOpen && <div className="mobile-nav-scrim" aria-hidden="true" onClick={() => setMobileNavOpen(false)} />}
         <div className="brand-block">
           <div className="brand-stack">
             <div className="brand-mark">
