@@ -8,7 +8,7 @@ import { HomeBannerCarousel } from './HomeBannerCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
 import { tierProgress } from '../../tierProgress'
-import { CashbackHomeCard } from '../pages/Cashback'
+import { EarnHomeCard } from './EarnHomeCard'
 import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 
 // Phone and tablet home screen for customers: a summary card, at most one prompt,
@@ -193,7 +193,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
         )}
       </Link>
 
-      <CashbackHomeCard />
+      <EarnHomeCard />
 
       <FeedHomeSection />
 

@@ -1,19 +1,4 @@
 /* Cashback, player and supervisor pages. Cards come from Referrals.css, buttons from GameCredit.css. */
-.cb-home {
-  display: grid;
-  gap: 4px;
-  padding: 14px 16px;
-  border: 1px solid #c45cff77;
-  border-radius: 18px;
-  background: linear-gradient(135deg, #2a1145, #1a0b2d);
-  color: #fff;
-  text-decoration: none;
-}
-.cb-home:hover { border-color: #e49bff; }
-.cb-home-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.cb-home-head span { color: #e3b8ff; font-size: .8rem; font-weight: 700; white-space: nowrap; }
-.cb-home strong { color: #ffcf55; font-size: 1.6rem; font-weight: 900; line-height: 1.2; }
-.cb-home-note { color: #d9c6f0; font-size: .82rem; line-height: 1.4; }
 .cb-waiting.cb-waiting { color: #9ff0bf; }
 
 .ref-page .ref-card h2 { margin: 0 0 12px; color: #fff; font-size: 1.05rem; }

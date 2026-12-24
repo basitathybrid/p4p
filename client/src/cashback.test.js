@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cashbackNote, cashbackSince, depositStatus, draftProblem, fromDraft, rateText, shortDate, toDraft, waitingText } from './cashback.js'
+import { cashbackNote, depositStatus, draftProblem, fromDraft, rateText, shortDate, toDraft, waitingText } from './cashback.js'
 import { tierGuide, tierProgress } from './tierProgress.js'
 import { afterWelcomeText } from './tierWelcome.js'
 
@@ -21,7 +21,6 @@ test('what the player reads', () => {
   const current = { tier: 'Silver', counting: true, limited: false, rateNow: 2, limit: null, startsOn: null, amount: 0 }
   assert.equal(cashbackNote(current), "You're Silver, so you earn 2% on your next deposit.")
   assert.equal(cashbackNote({ ...current, tier: 'Diamond', rateNow: 5, welcomeUntil: '2027-01-31' }), 'Welcome Month: every deposit earns 5% until January 31.')
-  assert.deepEqual([cashbackSince({ since: '2027-01-05' }), cashbackSince({ since: null })], ['Cashback since Jan 5', 'Cashback'])
   assert.match(cashbackNote({ ...current, counting: false, startsOn: '2027-02-15' }), /starts on February 15/)
   assert.match(cashbackNote({ ...current, limited: true, limit: 500, endsOn: '2027-02-18' }), /limit of \$500 for now\. You earn again after February 18/)
   assert.equal(waitingText(0), '')

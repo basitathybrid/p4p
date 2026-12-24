@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
-import { TIERS, cashbackNote, cashbackSince, dayName, depositStatus, draftProblem, formatCashback, formatDeposits, fromDraft, isRunning, rateText, shortDate, toDraft, waitingText } from '../../cashback'
+import { TIERS, cashbackNote, dayName, depositStatus, draftProblem, formatCashback, formatDeposits, fromDraft, isRunning, rateText, shortDate, toDraft, waitingText } from '../../cashback'
 import { CASHBACK_CHANGED_EVENT } from '../../cashbackWaiting'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
-import { useRoomFeatures } from '../../roomFeatures'
 import { AppLayout } from '../layout/AppLayout'
 import { TierBadge } from '../ui/Icon'
 import './GameCredit.css'
@@ -44,23 +43,6 @@ export function useMyCashback(enabled = true) {
     return () => { active = false }
   }, [enabled])
   return { data: enabled ? data : null, error, setData }
-}
-
-// The box on the player's home page. Shows nothing until cashback is running in their room.
-export function CashbackHomeCard() {
-  const { features } = useRoomFeatures('customer')
-  const { data } = useMyCashback(features.cashback === true)
-  if (!data) return null
-  const waiting = waitingText(data.due)
-  if (!data.enabled && !waiting) return null
-  return (
-    <Link to="/customer/cashback" className="cb-home">
-      <span className="cb-home-head"><b>{data.enabled ? cashbackSince(data.current) : 'Cashback'}</b><span>See details →</span></span>
-      {data.enabled && <strong>{formatCashback(data.current.amount)}</strong>}
-      {data.enabled && <span className="cb-home-note">{cashbackNote(data.current)}</span>}
-      {waiting && <span className="cb-home-note cb-waiting">{waiting}</span>}
-    </Link>
-  )
 }
 
 function GameChoice({ data, onSaved }) {

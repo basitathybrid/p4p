@@ -7,7 +7,9 @@ import promoGiftBox from '../../assets/more-than-just-play.png'
 import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText } from '../../tierWelcome'
 import { tierPointsText } from '../../depositPoints'
 import { tierGuide, tierProgress } from '../../tierProgress'
-import { CashbackHomeCard, useMyCashback } from './Cashback'
+import { useMyCashback } from './Cashback'
+import { EarnHomeCard } from '../ui/EarnHomeCard'
+import { useMyDepositPoints } from '../../useMyDepositPoints'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { CustomerMobileHome } from '../ui/CustomerMobileHome'
 import { PopularGamesCarousel } from '../ui/PopularGamesCarousel'
@@ -122,25 +124,6 @@ function TierGuide({ usage, cashback, points, loungeOn }) {
 }
 
 const OVERVIEW_CARDS = ['profile', 'status', 'tier', 'promo']
-
-// The player's points on big deposits, or null while loading and when they are off.
-function useMyDepositPoints(enabled) {
-  const [points, setPoints] = useState(() => recallCustomerData('depositPoints'))
-  useEffect(() => {
-    if (!enabled) return undefined
-    const controller = new AbortController()
-    fetch(config.REST_API.Customer.DepositPoints, { headers: { Authorization: `Bearer ${localStorage.getItem('p4p_customer_token')}` }, cache: 'no-store', signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => {
-        if (!data) return
-        rememberCustomerData('depositPoints', data.depositPoints)
-        setPoints(data.depositPoints)
-      })
-      .catch(() => {})
-    return () => controller.abort()
-  }, [enabled])
-  return enabled ? points : null
-}
 
 function TierSection({ application, usage, profileImage }) {
   const { features } = useRoomFeatures('customer')
@@ -620,7 +603,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           <CustomerOverview application={application} usage={usage} profileImage={profileImage} />
         </section>
 
-        <CashbackHomeCard />
+        <EarnHomeCard />
 
         <div className="feed-home-desktop"><FeedHomeSection /></div>
 

@@ -24,9 +24,6 @@ export function formatDeposits(value) {
   return `$${amount.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(amount) ? 0 : 2, maximumFractionDigits: 2 })}`
 }
 
-// The heading over the player's cashback: what they earned since their current days started.
-export const cashbackSince = (current) => (current.since ? `Cashback since ${shortDate(current.since)}` : 'Cashback')
-
 // The sentence under the player's cashback.
 export function cashbackNote(current) {
   if (!current.counting) return `Cashback starts on ${dayName(current.startsOn)}. You will get part of every deposit back.`
