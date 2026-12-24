@@ -10907,11 +10907,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   color: #f3eeff;
 }
 
-.welcome-month.is-on {
-  border-color: #5fb8e8;
-  background: linear-gradient(135deg, #1f3b5c, #2a1a47);
-}
-
 .welcome-month-head {
   display: flex;
   align-items: center;
@@ -10925,8 +10920,9 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   width: 48px;
   height: 48px;
   border-radius: 14px;
-  background: #7fd6ff;
-  color: #0e2a3d;
+  border: 1px solid rgba(96, 166, 255, 0.5);
+  background: linear-gradient(135deg, #edf7ff 0%, #cce2ff 20%, #7eb7ff 45%, #345ab0 100%);
+  color: #fff;
 }
 
 .welcome-month-icon svg { width: 26px; height: 26px; }
@@ -10934,7 +10930,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .welcome-month-heading { flex: 1; min-width: 0; }
 .welcome-month-heading h3 { margin: 0; font-size: 20px; color: #fff; }
 .welcome-month-heading p { margin: 4px 0 0; color: #d4c8ee; font-size: 13.5px; line-height: 1.5; }
-.welcome-month.is-on .welcome-month-heading p { color: #c9e9fa; }
 
 .welcome-month-state {
   flex: none;
@@ -10956,12 +10951,12 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 }
 
 .welcome-month-field { display: grid; gap: 6px; align-content: start; }
-.welcome-month-field label { color: #c9e9fa; font-size: 13px; }
+.welcome-month-field label { color: #cdb9ea; font-size: 13px; }
 
 .welcome-month-field input {
   min-height: 44px;
   padding: 0 12px;
-  border: 1px solid #5fb8e8;
+  border: 1px solid rgba(180, 110, 255, 0.3);
   border-radius: 10px;
   background: #140b26;
   color: #f3eeff;
@@ -10977,17 +10972,19 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   gap: 2px;
   padding: 12px 16px;
   border-radius: 12px;
-  background: rgba(20, 11, 38, 0.6);
+  border: 1px solid rgba(180, 110, 255, 0.22);
+  background: rgba(123, 32, 255, 0.06);
 }
 
-.welcome-month-stat span { color: #c9e9fa; font-size: 13px; }
+.welcome-month-stat span { color: #cdb9ea; font-size: 13px; }
 .welcome-month-stat strong { font-size: 26px; color: #fff; }
-.welcome-month-stat small { color: #a9d3ec; font-size: 12px; }
+.welcome-month-stat small { color: #cdb9ea; font-size: 12px; }
 
 .welcome-month-after {
   padding: 16px 18px;
   border-radius: 14px;
-  background: rgba(20, 11, 38, 0.55);
+  border: 1px solid rgba(180, 110, 255, 0.22);
+  background: rgba(123, 32, 255, 0.06);
 }
 
 .welcome-month-after h4 { margin: 0; color: #fff; font-size: 16px; }
@@ -11009,7 +11006,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   column-gap: 8px;
   padding: 12px 14px;
   border-radius: 12px;
-  background: #241645;
+  border: 1px solid rgba(180, 110, 255, 0.22);
+  background: rgba(123, 32, 255, 0.06);
 }
 
 .welcome-month-tier strong, .welcome-month-tier small { grid-column: 1 / -1; }
@@ -11040,7 +11038,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   background: rgba(46, 31, 85, 0.9);
 }
 
-.welcome-month-confirm.is-start { border-color: #5fb8e8; align-items: flex-end; }
+.welcome-month-confirm.is-start { border-color: rgba(206, 146, 255, 0.5); align-items: flex-end; }
 .welcome-month-confirm p { flex: 1 1 320px; margin: 0; color: #e7defa; font-size: 14px; line-height: 1.5; }
 .welcome-month-confirm p b { color: #fff; }
 .welcome-month-confirm > div { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -11061,7 +11059,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 .welcome-month-btn:disabled { opacity: 0.6; cursor: default; }
 .welcome-month-btn.is-gold { border: 0; background: #f5c542; color: #140b26; }
-.welcome-month-btn.is-diamond { border: 0; background: #7fd6ff; color: #0e2a3d; }
+.welcome-month-btn.is-diamond { border: 0; background: linear-gradient(135deg, #7a3cf0, #b44cf0); color: #fff; }
 .welcome-month-btn.is-danger { border: 0; background: #e5484d; color: #fff; }
 .welcome-month-btn.is-danger-outline { border-color: #a3485c; color: #ffb4c2; }
 
