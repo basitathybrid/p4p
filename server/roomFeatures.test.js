@@ -63,6 +63,8 @@ const FEATURE_PAGES = [
   ['referrals', 'player', 'GET', '/api/referrals/me'],
   ['game_lounge', 'staff', 'GET', '/api/lounge/reports'],
   ['game_lounge', 'player', 'GET', '/api/lounge/games/golden-dragon/messages'],
+  ['cashback', 'staff', 'GET', '/api/cashback/manage'],
+  ['cashback', 'player', 'GET', '/api/cashback/me'],
   ['community_feed', 'staff', 'GET', '/api/feed/manage/pending'],
   ['community_feed', 'player', 'GET', '/api/feed/posts'],
   ['support_chat', 'staff', 'GET', '/api/support/conversations'],

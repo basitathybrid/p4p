@@ -5,10 +5,11 @@ const { writeAuditLog } = require('./auditLog');
 const { notifySupervisors } = require('./notificationService');
 const { easternDateString, addDays } = require('./easternTime');
 const { requestRoomId } = require('./gameRooms');
+const { startTierMonth } = require('./tierMonth');
 
 // Diamond Welcome Month: while a supervisor has it switched on, every player is shown as
 // Diamond until the end date. Uploads keep counting real volume underneath, so when it ends
-// each player simply shows the tier they earned. A tier set by hand still wins throughout.
+// each player simply shows the tier they earned that month. A tier set by hand still wins throughout.
 // Each game room has its own settings row (keyed by game_room_id) and switches the month on
 // for its own players only. Rows store moments in UTC; the end date is an Eastern date and
 // the month runs to the end of that day in Eastern time.
@@ -25,19 +26,33 @@ function welcomeActiveSql(roomSql) {
   WHERE twm.game_room_id = ${roomSql} AND twm.enabled = 1 AND twm.ends_at > UTC_TIMESTAMP())`;
 }
 
+// A tier set by hand is always lower than what the player had earned. It holds them down, never
+// up: when a new month starts at Bronze it waits until they earn more than it again. `highSql`
+// is SQL for "the player would otherwise be Diamond because of the welcome month".
+function overrideSql(column, highSql) {
+  // Tiers are an ENUM from Bronze to Diamond, so + 0 compares their order.
+  return `(${column('tier_override')} IS NOT NULL AND (${highSql} OR ${column('tier_override')} + 0 <= ${column('reward_tier')} + 0))`;
+}
+
+const columnsOf = (alias) => (name) => (alias ? `${alias}.${name}` : name);
+const roomOf = (alias) => (alias ? `${alias}.game_room_id` : 'customer_usage.game_room_id');
+
+// True when a hand-set tier decides what the player is shown right now.
+const overrideAppliesSql = (alias = 'u') => overrideSql(columnsOf(alias), welcomeActiveSql(roomOf(alias)));
+
 // The tier a player is shown: a hand-set tier, else Diamond during the welcome month of
 // that membership's game room, else the tier their volume earned. `alias` is the
 // customer_usage table alias ('' when the table is not aliased).
 function shownTierSql(alias = 'u') {
-  const column = (name) => (alias ? `${alias}.${name}` : name);
-  const roomSql = alias ? `${alias}.game_room_id` : 'customer_usage.game_room_id';
-  return `COALESCE(${column('tier_override')}, CASE WHEN ${welcomeActiveSql(roomSql)} THEN 'Diamond' END, ${column('reward_tier')}, 'Bronze')`;
+  const column = columnsOf(alias);
+  const active = welcomeActiveSql(roomOf(alias));
+  return `CASE WHEN ${overrideSql(column, active)} THEN ${column('tier_override')} WHEN ${active} THEN 'Diamond' ELSE COALESCE(${column('reward_tier')}, 'Bronze') END`;
 }
 
 // The tier a player has earned (or been given by hand), ignoring the welcome month.
 function earnedTierSql(alias = 'u') {
-  const column = (name) => (alias ? `${alias}.${name}` : name);
-  return `COALESCE(${column('tier_override')}, ${column('reward_tier')}, 'Bronze')`;
+  const column = columnsOf(alias);
+  return `CASE WHEN ${overrideSql(column, 'FALSE')} THEN ${column('tier_override')} ELSE COALESCE(${column('reward_tier')}, 'Bronze') END`;
 }
 
 const pad = (value) => String(value).padStart(2, '0');
@@ -149,17 +164,23 @@ async function notifyAllPlayers(conn, { gameRoomId, title, messageSql, params = 
   );
 }
 
+// Tiers begin again at Bronze on the 1st, so a welcome month that ends with a calendar month
+// has no earned tier to move to.
+const endsWithCalendarMonth = (endsOn) => Boolean(endsOn) && addDays(endsOn, 1).endsWith('-01');
+const NEW_MONTH_TEXT = 'A new month has started, and everyone begins at Bronze. Every deposit moves you up.';
+
 function endMessageSql() {
   return `CASE WHEN ${earnedTierSql()} = 'Diamond'
-      THEN 'You earned Diamond, so you stay Diamond. Well played!'
-      ELSE CONCAT('You are now ', ${earnedTierSql()}, ', the tier you earned. Keep playing to move up.') END`;
+      THEN 'You earned Diamond this month, so you stay Diamond. Well played!'
+      ELSE CONCAT('You are now ', ${earnedTierSql()}, ', the tier you earned this month. Keep playing to move up.') END`;
 }
 
-async function sendEndNotifications(conn, gameRoomId, stamp) {
+async function sendEndNotifications(conn, gameRoomId, stamp, { newMonth = false } = {}) {
   await notifyAllPlayers(conn, {
     gameRoomId,
     title: 'Diamond Welcome Month has ended',
-    messageSql: endMessageSql(),
+    messageSql: newMonth ? '?' : endMessageSql(),
+    params: newMonth ? [NEW_MONTH_TEXT] : [],
     keyPrefix: `tier-welcome:end:${stamp}:`,
   });
 }
@@ -170,6 +191,8 @@ async function runWelcomeMonthJobs() {
   let rooms = [];
   try {
     [rooms] = await db.query('SELECT game_room_id FROM tier_welcome_month WHERE enabled = 1');
+    // A new calendar month first, so the messages below give this month's tiers.
+    if (rooms.length) await startTierMonth();
   } catch (error) {
     console.error('Diamond Welcome Month job failed:', error);
     return;
@@ -193,16 +216,21 @@ async function runWelcomeMonthJobsForRoom(gameRoomId) {
       await notifyAllPlayers(conn, {
         gameRoomId,
         title: `${REMINDER_DAYS} days left of Diamond`,
+        ...(endsWithCalendarMonth(settings.endsOn) ? {
+          messageSql: "CONCAT('Your Diamond Welcome Month ends on ', ?, '. A new month then starts, and everyone begins at Bronze.')",
+          params: [settings.endsOnLabel],
+        } : {
         messageSql: `CASE WHEN ${earnedTierSql()} = 'Diamond'
             THEN CONCAT('Your Diamond Welcome Month ends on ', ?, '. You earned Diamond, so you stay Diamond.')
             ELSE CONCAT('Your Diamond Welcome Month ends on ', ?, '. You will then move to ', ${earnedTierSql()}, '. Keep playing to earn a higher tier.') END`,
         params: [settings.endsOnLabel, settings.endsOnLabel],
+        }),
         keyPrefix: `tier-welcome:reminder:${settings.endsOn}:`,
       });
     }
 
     const [[ending]] = await conn.query(
-      `SELECT DATE_FORMAT(ends_at, '%Y%m%d%H%i%s') AS stamp FROM tier_welcome_month
+      `SELECT DATE_FORMAT(ends_at, '%Y%m%d%H%i%s') AS stamp, DATE_FORMAT(ends_on, '%Y-%m-%d') AS endsOn FROM tier_welcome_month
        WHERE game_room_id = ? AND enabled = 1 AND ends_at <= UTC_TIMESTAMP()`,
       [gameRoomId],
     );
@@ -212,7 +240,7 @@ async function runWelcomeMonthJobsForRoom(gameRoomId) {
         [gameRoomId],
       );
       if (ended.affectedRows) {
-        await sendEndNotifications(conn, gameRoomId, ending.stamp);
+        await sendEndNotifications(conn, gameRoomId, ending.stamp, { newMonth: endsWithCalendarMonth(ending.endsOn) });
         await notifySupervisors({
           connection: conn,
           gameRoomId,
@@ -432,6 +460,7 @@ module.exports = {
   router,
   welcomeActiveSql,
   shownTierSql,
+  overrideAppliesSql,
   earnedTierSql,
   isWelcomeMonthActive,
   customerWelcomeStatus,

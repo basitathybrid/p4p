@@ -7,6 +7,7 @@ const FEATURE_PATHS = [
   ['game_credit', ['/customer/game-credit', '/supervisor/game-credit', '/basic-user/game-credit-configuration']],
   ['birthday_freeplay', ['/customer/birthday', '/supervisor/birthday-freeplay', '/supervisor/id-verifications', '/basic-user/birthday-freeplay', '/basic-user/id-verifications']],
   ['referrals', ['/customer/refer', '/supervisor/referrals']],
+  ['cashback', ['/customer/cashback', '/supervisor/cashback']],
   ['game_lounge', ['/supervisor/lounge-reports']],
   ['community_feed', ['/customer/feed', '/supervisor/community']],
   ['support_chat', ['/customer/chat', '/supervisor/chat', '/basic-user/chat']],

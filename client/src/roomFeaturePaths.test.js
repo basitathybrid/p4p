@@ -11,6 +11,7 @@ test('every switchable page belongs to its feature, for players, supervisors and
   assert.equal(featureForPath('/customer/feed/12'), 'community_feed')
   assert.equal(featureForPath('/supervisor/lounge-reports'), 'game_lounge')
   assert.equal(featureForPath('/customer/chat'), 'support_chat')
+  assert.equal(featureForPath('/supervisor/cashback?tab=settings'), 'cashback')
 })
 
 test('pages outside any feature are always shown', () => {

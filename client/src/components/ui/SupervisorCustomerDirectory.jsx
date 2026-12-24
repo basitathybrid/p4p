@@ -44,7 +44,8 @@ const EXPORT_COLUMNS = [
   ['reviewReviewer', 'Reviewed By'],
   ['rewardTier', 'Tier'],
   ['originalTier', 'Automatic Tier'],
-  ['lifetimeVolume', 'Game Room Deposits'],
+  ['monthVolume', 'Deposits This Month'],
+  ['lifetimeVolume', 'Game Room Deposits (all time)'],
   ['transactionCount', 'Completed Transactions'],
   ['lastActivityAt', 'Last Activity Date'],
   ['buyTotal', 'Buy Total (completed)'],
@@ -240,9 +241,9 @@ export function SupervisorCustomerDirectory({ titled = true }) {
           {error && <div className="status-banner error">{error}</div>}
           <div className="table-scroll supervisor-directory-scroll">
             <table className="data-table supervisor-directory-table">
-              <thead><tr><th>Name</th><th>Phone Number</th><th>Current Tier</th><th>Approval Status</th><th>Game Room Deposits</th><th>Transactions</th><th>Last Activity</th><th>Signup Date</th></tr></thead>
+              <thead><tr><th>Name</th><th>Phone Number</th><th>Current Tier</th><th>Approval Status</th><th>Deposits This Month</th><th>All-Time Deposits</th><th>Transactions</th><th>Last Activity</th><th>Signup Date</th></tr></thead>
               <tbody>
-                {!loading && !error && customers.length === 0 && <tr><td colSpan="8">No players match these filters.</td></tr>}
+                {!loading && !error && customers.length === 0 && <tr><td colSpan="9">No players match these filters.</td></tr>}
                 {customers.map((customer) => (
                   <Fragment key={customer.phone}>
                     <tr
@@ -261,6 +262,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
                       <td>{formatPhone(customer.phone)}</td>
                       <td><TierBadge label={customer.rewardTier} /></td>
                       <td><StatusBadge text={statusLabel(customer.status)} tone={customer.status === 'approved' ? 'green' : customer.status === 'rejected' ? 'red' : 'info'} /></td>
+                      <td>{formatCurrency(customer.monthVolume)}</td>
                       <td>{formatCurrency(customer.lifetimeVolume)}</td>
                       <td>{customer.transactionCount}</td>
                       <td>{formatDate(customer.lastActivityAt)}</td>

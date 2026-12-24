@@ -6,7 +6,9 @@ import { useAppLayout } from '../layout/AppLayout'
 import { POPULAR_GAMES } from '../../data/popularGames'
 import { HomeBannerCarousel } from './HomeBannerCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
-import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
+import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, endsWithMonth } from '../../tierWelcome'
+import { tierProgress } from '../../tierProgress'
+import { CashbackHomeCard } from '../pages/Cashback'
 import { trackEvent } from '../../analytics'
 import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 
@@ -188,13 +190,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   const initials = name.split(' ').map((part) => part[0]).slice(0, 2).join('') || '?'
   const tier = usage?.reward_tier || 'Bronze'
   const welcome = welcomeFor(usage)
-  const lifetimeVolume = Number(usage?.lifetime_transaction_volume || 0)
-  const thresholds = usage?.tier_thresholds || []
-  const nextTier = thresholds.find((threshold) => Number(threshold.minimum) > lifetimeVolume)
-  const currentTierMinimum = Number(thresholds.find((threshold) => threshold.name === (usage?.original_reward_tier || tier))?.minimum || 0)
-  const tierPercent = nextTier
-    ? Math.min(100, Math.max(0, ((lifetimeVolume - currentTierMinimum) / (Number(nextTier.minimum) - currentTierMinimum)) * 100))
-    : 100
+  const progress = tierProgress(usage)
   const points = Number(pointsBalance || 0)
   const missionsLeft = missions.filter((mission) => !mission.completed).length
 
@@ -219,6 +215,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     { label: 'My Profile', icon: 'user', to: '/customer/profile' },
     { label: 'Tiers & Rewards', icon: 'trophy', to: '/customer/tiers' },
     { label: 'Bonus & Promos', icon: 'star', to: '/customer/promos' },
+    { label: 'Cashback', icon: 'money', to: '/customer/cashback' },
     { label: 'Refer a Friend', icon: 'users', to: '/customer/refer' },
     { label: 'Settings', icon: 'settings', to: '/customer/settings' },
   ].filter((tile) => isPathOn(features, tile.to))
@@ -253,7 +250,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
           </span>
           <span className="cm-stat">
             <span className="cm-coin"><Icon name="table" /></span>
-            <span><small>Volume</small><b>{formatMoney(lifetimeVolume)}</b></span>
+            <span><small>Deposits</small><b>{formatMoney(progress.volume)}</b></span>
           </span>
         </div>
         {welcome && (
@@ -264,21 +261,26 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
             </span>
             <span className="cm-tier-track"><span style={{ width: `${Math.max(3, elapsedPercent(welcome))}%` }} /></span>
             <span className="cm-welcome-earned">
-              Your earned tier: <b>{welcome.earnedTier}</b>
-              {nextTier ? ` · ${formatMoney(Math.max(0, Number(nextTier.minimum) - lifetimeVolume))} to ${nextTier.name}` : ' · top tier'}
+              {endsWithMonth(welcome.endsOn) ? 'A new month then starts, and everyone begins at Bronze' : <>
+                Your earned tier: <b>{welcome.earnedTier}</b>
+                {progress.next ? ` · ${formatMoney(progress.toGo)} to ${progress.next.name}` : ' · top tier'}
+              </>}
             </span>
           </span>
         )}
         {!usage?.tier_override && !welcome && (
           <span className="cm-tier">
             <span className="cm-tier-row">
-              <span>{nextTier ? `${tier} → ${nextTier.name}` : `${tier} · top tier`}</span>
-              <b>{nextTier ? `${formatMoney(Math.max(0, Number(nextTier.minimum) - lifetimeVolume))} to go` : 'Top tier reached'}</b>
+              <span>{progress.next ? `${tier} → ${progress.next.name}` : `${tier} · top tier`}</span>
+              <b>{progress.next ? `${formatMoney(progress.toGo)} to go` : 'Top tier reached'}</b>
             </span>
-            <span className="cm-tier-track"><span style={{ width: `${tierPercent}%` }} /></span>
+            <span className="cm-tier-track"><span style={{ width: `${progress.percent}%` }} /></span>
+            <span>Tiers start again on {progress.restartsOn}</span>
           </span>
         )}
       </Link>
+
+      <CashbackHomeCard />
 
       <FeedHomeSection />
 

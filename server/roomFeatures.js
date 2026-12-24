@@ -16,6 +16,7 @@ const FEATURES = [
   { key: 'game_credit', label: 'Game Credit', description: 'Players trade their points for game credit.' },
   { key: 'birthday_freeplay', label: 'Birthday Freeplay', description: 'Birthday freeplay and the ID check that comes with it.' },
   { key: 'referrals', label: 'Refer a Friend', description: 'Players invite friends, and both get points when the friend deposits.' },
+  { key: 'cashback', label: 'Cashback', description: 'Players earn a part of their deposits back each month.' },
   { key: 'game_lounge', label: 'Game Lounge chat', description: 'The chat beside each game, and its reports.' },
   { key: 'community_feed', label: 'Community Feed', description: 'Posts, comments and likes between players and staff.' },
   { key: 'support_chat', label: 'Support Chat', description: 'Players and visitors chat with the staff.' },
@@ -140,6 +141,15 @@ router.get('/', async (req, res) => {
     if (!isStaff && features.referrals) {
       const [[running]] = await db.query('SELECT enabled FROM referral_settings WHERE game_room_id = ?', [gameRoomId]);
       features.referrals = Boolean(Number(running?.enabled));
+    }
+    // The same for Cashback, except that finished months stay visible until they are paid.
+    if (!isStaff && features.cashback) {
+      const [[running]] = await db.query(
+        `SELECT EXISTS (SELECT 1 FROM cashback_settings WHERE game_room_id = ? AND enabled = 1)
+             OR EXISTS (SELECT 1 FROM cashback_closed_months WHERE game_room_id = ?) AS shown`,
+        [gameRoomId, gameRoomId],
+      );
+      features.cashback = Boolean(Number(running?.shown));
     }
     return res.json({ success: true, features, platformOwner });
   } catch (error) {

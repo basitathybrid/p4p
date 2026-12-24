@@ -49,11 +49,13 @@ const { router: birthdayRouter, startBirthdayJobs } = require('./birthdayFreepla
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
 const { getHomeSummary } = require('./customerSummary');
 const referrals = require('./referrals');
+const { router: cashbackRouter, startCashbackJobs } = require('./cashback');
+const { startTierMonthJobs } = require('./tierMonth');
 const { router: homeBannersRouter } = require('./homeBanners');
 const { router: communityFeedRouter, startFeedCleanup } = require('./communityFeed');
 const { router: roomFeaturesRouter, requireFeature } = require('./roomFeatures');
 const { router: payfeSyncRouter, startPayfeSync } = require('./payfeSync');
-const { router: tierWelcomeRouter, shownTierSql, isWelcomeMonthActive, customerWelcomeStatus, startWelcomeMonthJobs } = require('./tierWelcome');
+const { router: tierWelcomeRouter, shownTierSql, overrideAppliesSql, isWelcomeMonthActive, customerWelcomeStatus, startWelcomeMonthJobs } = require('./tierWelcome');
 const {
   createSignupSession,
   verifySignupOtp,
@@ -87,6 +89,7 @@ app.use('/api/supervisor/tier-welcome', requireFeature('welcome_month'), tierWel
 // The code lookup is public and checks the code's own room, so it sits before the room's switch.
 app.get('/api/referrals/code/:code', referrals.lookUpCode);
 app.use('/api/referrals', requireFeature('referrals'), referrals.router);
+app.use('/api/cashback', requireFeature('cashback'), cashbackRouter);
 app.use('/api/banners', homeBannersRouter);
 app.use('/api/feed', requireFeature('community_feed'), communityFeedRouter);
 // P3M files can be far bigger than the usual 100 KB limit. Only signed-in supervisors may send one.
@@ -1309,10 +1312,10 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
 
     await refreshCustomerMissionAwards(req.customerPhone, requestRoomId(req));
     const [usageRows] = await db.query(
-      `SELECT lifetime_transaction_volume, transaction_count, last_activity_at,
+      `SELECT lifetime_transaction_volume, month_volume, transaction_count, last_activity_at,
               ${shownTierSql('')} AS reward_tier,
               reward_tier AS original_reward_tier,
-              tier_override
+              CASE WHEN ${overrideAppliesSql('')} THEN tier_override END AS tier_override
        FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
       [req.customerPhone, requestRoomId(req)]
     );
@@ -1351,6 +1354,7 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
       summary,
       usage: usageRows[0] ? withEasternTimes(usageRows, 'last_activity_at')[0] : {
         lifetime_transaction_volume: 0,
+        month_volume: 0,
         transaction_count: 0,
         last_activity_at: null,
         reward_tier: tierWelcome.active ? 'Diamond' : 'Bronze',
@@ -1502,6 +1506,7 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
               ${shownTierSql('u')} AS rewardTier,
               COALESCE(u.reward_tier, 'Bronze') AS originalTier,
               COALESCE(u.lifetime_transaction_volume, 0) AS lifetimeVolume,
+              COALESCE(u.month_volume, 0) AS monthVolume,
               COALESCE(u.transaction_count, 0) AS transactionCount,
             u.last_activity_at AS lastActivityAt,
             COALESCE(u.buy_total, 0) AS buyTotal,
@@ -1683,6 +1688,7 @@ app.get('/api/internal/customers/:phone/profile', requireAuth(), requirePlayerIn
     const [usageRows] = await db.query(
       `SELECT ${shownTierSql('')} AS rewardTier,
               COALESCE(lifetime_transaction_volume, 0) AS lifetimeVolume,
+              COALESCE(month_volume, 0) AS monthVolume,
               COALESCE(transaction_count, 0) AS transactionCount,
               last_activity_at AS lastActivityAt,
               COALESCE(buy_total, 0) AS buyTotal,
@@ -1693,7 +1699,7 @@ app.get('/api/internal/customers/:phone/profile', requireAuth(), requirePlayerIn
       [phone, requestRoomId(req)]
     );
     const usage = usageRows[0] || {
-      rewardTier: 'Bronze', lifetimeVolume: 0, transactionCount: 0, lastActivityAt: null,
+      rewardTier: 'Bronze', lifetimeVolume: 0, monthVolume: 0, transactionCount: 0, lastActivityAt: null,
       buyTotal: 0, sendTotal: 0, receiveTotal: 0, sellTotal: 0,
     };
     const [[{ total }]] = await db.query(
@@ -1809,14 +1815,14 @@ app.put('/api/tier-thresholds', requireAuth(), async (req, res) => {
     }
     // Only this room's players move: other rooms keep their own thresholds.
     const [usageRows] = await conn.query(
-      `SELECT u.phone, u.lifetime_transaction_volume, u.reward_tier
+      `SELECT u.phone, u.month_volume, u.reward_tier
        FROM customer_usage u
        WHERE u.game_room_id = ?`,
       [roomId],
     );
     const welcomeMonth = await isWelcomeMonthActive(conn, roomId);
     for (const usage of usageRows) {
-      const nextTier = tierForVolume(usage.lifetime_transaction_volume, thresholds);
+      const nextTier = tierForVolume(usage.month_volume, thresholds);
       await conn.query('UPDATE customer_usage SET reward_tier = ? WHERE phone = ? AND game_room_id = ?', [nextTier, usage.phone, roomId]);
       if (usage.reward_tier !== nextTier) {
         if (!welcomeMonth) await createTierChangeNotification({
@@ -1851,6 +1857,7 @@ app.get('/api/review/customers/manual-tiers', requireSupervisorAuth, async (req,
             `SELECT a.name, a.phone, u.tier_override AS rewardTier,
               u.reward_tier AS originalTier,
               u.lifetime_transaction_volume AS lifetimeVolume,
+              u.month_volume AS monthVolume,
               u.transaction_count AS transactionCount,
               u.last_activity_at AS lastActivityAt,
               u.tier_override_by AS changedBy
@@ -1877,12 +1884,12 @@ app.post('/api/review/customers/:phone/tier', requireSupervisorAuth, requirePlay
     const conn = await db.getConnection();
     try {
       const [usageRows] = await conn.query(
-        'SELECT lifetime_transaction_volume, reward_tier, tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ?',
+        'SELECT month_volume, reward_tier, tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ?',
         [normalizePhone(req.params.phone), requestRoomId(req)],
       );
       if (!usageRows[0]) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Customer usage not found.' });
       const thresholds = await getTierThresholds(conn, requestRoomId(req));
-      const automaticTier = tierForVolume(usageRows[0].lifetime_transaction_volume, thresholds);
+      const automaticTier = tierForVolume(usageRows[0].month_volume, thresholds);
       if (TIER_RANK[tier] >= TIER_RANK[automaticTier]) {
         return res.status(400).json({ success: false, code: 'NOT_A_DOWNGRADE', message: `Customer automatically qualifies for ${automaticTier} and can only be manually downgraded.` });
       }
@@ -1919,7 +1926,7 @@ app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requ
   try {
     await conn.beginTransaction();
     const [usageRows] = await conn.query(
-      'SELECT lifetime_transaction_volume, reward_tier, tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ? AND tier_override IS NOT NULL',
+      'SELECT month_volume, reward_tier, tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ? AND tier_override IS NOT NULL',
       [phone, requestRoomId(req)]
     );
     if (!usageRows[0]) {
@@ -1928,7 +1935,7 @@ app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requ
     }
 
     const thresholds = await getTierThresholds(conn, requestRoomId(req));
-    const tier = tierForVolume(usageRows[0].lifetime_transaction_volume, thresholds);
+    const tier = tierForVolume(usageRows[0].month_volume, thresholds);
     await conn.query(
       'UPDATE customer_usage SET reward_tier = ?, tier_override = NULL, tier_override_by = NULL WHERE phone = ? AND game_room_id = ?',
       [tier, phone, requestRoomId(req)]
@@ -2136,12 +2143,14 @@ app.use((error, req, res, next) => {
 
 async function startServer() {
   await migrateDatabase();
+  await startTierMonthJobs();
   startChatRetention();
   startFeedCleanup();
   startBirthdayJobs();
   startWelcomeMonthJobs();
   startPayfeSync();
   referrals.startReferralJobs();
+  startCashbackJobs();
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });

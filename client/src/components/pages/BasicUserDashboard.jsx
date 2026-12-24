@@ -83,7 +83,7 @@ function BasicTierThresholds() {
   return (
     <section className="basic-threshold-panel card-light" aria-labelledby="basic-threshold-title">
       <div className="threshold-header">
-        <h3 id="basic-threshold-title">Lifetime Tier Thresholds</h3>
+        <h3 id="basic-threshold-title">Monthly Tier Thresholds</h3>
       </div>
       <p className="staff-view-only-note"><Icon name="lock" /> View only. Only supervisors can change tier thresholds.</p>
       <div className="threshold-list basic-threshold-list">
@@ -91,7 +91,7 @@ function BasicTierThresholds() {
           <div key={tier.name} className="threshold-item basic-threshold-item">
             <div className="threshold-copy">
               <div className="threshold-name">{tier.name}</div>
-              <div className="threshold-meta">Minimum game room deposits</div>
+              <div className="threshold-meta">Game room deposits this month</div>
             </div>
             <div className="threshold-amount basic-threshold-amount is-read-only">{formatCurrency(tier.minimum)}</div>
           </div>

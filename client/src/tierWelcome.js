@@ -13,6 +13,21 @@ export function shortDate(dateString) {
   return new Date(`${dateString}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
+// Tiers start again on the 1st, so a welcome month that ends with the calendar month leads
+// straight into everyone's fresh start at Bronze.
+export function endsWithMonth(endsOn) {
+  if (!endsOn) return false
+  const next = new Date(`${endsOn}T12:00:00Z`)
+  next.setUTCDate(next.getUTCDate() + 1)
+  return next.getUTCDate() === 1
+}
+
+export function afterWelcomeText(welcome) {
+  return endsWithMonth(welcome.endsOn)
+    ? 'After that a new month starts, and everyone begins at Bronze.'
+    : `After ${shortDate(welcome.endsOn)} you move to the tier you've earned.`
+}
+
 // How far through the month we are, 0 to 100.
 export function elapsedPercent(welcome, now = Date.now()) {
   const start = Date.parse(welcome?.startedAt || '')

@@ -18,6 +18,7 @@ export const SUPERVISOR_HOME_TILES = [
   { label: 'Daily Missions', icon: 'spark', to: '/supervisor/missions', tone: 'gold' },
   { label: 'Game Credit Requests', icon: 'gamepad', to: '/supervisor/game-credit?tab=requests', tone: 'green' },
   { label: 'Game Credit Configuration', icon: 'coins', to: '/supervisor/game-credit?tab=configuration', tone: 'gold' },
+  { label: 'Cashback', icon: 'money', to: '/supervisor/cashback', tone: 'green' },
   { label: 'Audit Logs', icon: 'audit', to: '/supervisor/audit-logs', tone: 'orange' },
   { label: 'Support Chat', icon: 'headset', to: '/supervisor/chat', tone: 'cyan', badge: 'chat' },
   { label: 'Lounge Reports', icon: 'alert', to: '/supervisor/lounge-reports', tone: 'orange' },

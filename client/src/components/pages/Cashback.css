@@ -1,0 +1,134 @@
+/* Cashback, player and supervisor pages. Cards come from Referrals.css, buttons from GameCredit.css. */
+.cb-home {
+  display: grid;
+  gap: 4px;
+  padding: 14px 16px;
+  border: 1px solid #c45cff77;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #2a1145, #1a0b2d);
+  color: #fff;
+  text-decoration: none;
+}
+.cb-home:hover { border-color: #e49bff; }
+.cb-home-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.cb-home-head span { color: #e3b8ff; font-size: .8rem; font-weight: 700; white-space: nowrap; }
+.cb-home strong { color: #ffcf55; font-size: 1.6rem; font-weight: 900; line-height: 1.2; }
+.cb-home-note { color: #d9c6f0; font-size: .82rem; line-height: 1.4; }
+.cb-waiting.cb-waiting { color: #9ff0bf; }
+
+.ref-page .ref-card h2 { margin: 0 0 12px; color: #fff; font-size: 1.05rem; }
+.cb-taken { color: #ffcf78; }
+.cb-ok { margin: 10px 0 0; color: #9ff0bf; font-size: .85rem; }
+
+.cb-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
+.cb-column { display: grid; gap: 16px; min-width: 0; }
+
+.cb-table { width: 100%; border-collapse: collapse; }
+.cb-table th { padding: 4px 6px; color: #cdb7e6; font-size: .78rem; font-weight: 500; text-align: left; }
+.cb-table td { padding: 10px 6px; border-top: 1px solid #c45cff33; color: #fff; }
+.cb-table th:last-child,
+.cb-table td:last-child { text-align: right; color: #ffcf55; }
+.cb-table th:last-child { color: #cdb7e6; }
+.cb-table tfoot td { font-weight: 800; }
+
+.cb-rates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.cb-rates li {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 6px;
+  border: 1px solid #c45cff44;
+  border-radius: 14px;
+  text-align: center;
+}
+.cb-rates b { color: #fff; font-size: 1.35rem; font-weight: 900; line-height: 1.1; }
+.cb-rates small { color: #cdb7e6; font-size: .75rem; }
+
+.cb-game-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 12px; align-items: end; }
+.cb-game-fields label { display: grid; gap: 6px; min-width: 0; }
+.cb-game-fields label span,
+.cb-month-pick span { color: #cdb7e6; font-size: .8rem; }
+.cb-game-fields select,
+.cb-game-fields input,
+.cb-month-pick select,
+.cb-setting input[type='date'] {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid #c45cff77;
+  border-radius: 12px;
+  background: #12071f;
+  color: #fff;
+  color-scheme: dark;
+  font: inherit;
+  /* 16px stops iPhones from zooming in when the box is tapped. */
+  font-size: 16px;
+}
+
+.cb-month-right { text-align: right; }
+.cb-month-right small.is-completed { color: #9ff0bf; }
+.cb-month-right small.is-pending { color: #ffcf78; }
+
+/* ---------- Supervisor ---------- */
+.cb-month-pick { display: flex; align-items: center; gap: 10px; }
+.cb-month-pick select { width: auto; max-width: 100%; }
+.cb-lead { margin: 0 0 14px; }
+
+.cb-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); gap: 10px; margin: 0 0 16px; }
+.cb-totals div { min-width: 0; padding: 12px; border: 1px solid #c45cff55; border-radius: 14px; background: #1a0b2d; }
+.cb-totals dt { color: #cdb7e6; font-size: .78rem; }
+.cb-totals dd { margin: 2px 0 0; color: #fff; font-size: 1.1rem; font-weight: 900; overflow-wrap: anywhere; }
+.cb-totals .is-due dd { color: #ffcf55; }
+.cb-totals .is-paid dd { color: #9ff0bf; }
+
+.cb-amount { color: #ffcf55; }
+.cb-actions { text-align: right; }
+.cb-actions .ref-confirm { justify-content: flex-end; }
+.cb-pay { min-height: 40px; padding: 0 16px; font-size: .85rem; white-space: nowrap; }
+.cb-paid { color: #9ff0bf; font-size: .85rem; font-weight: 700; }
+.cb-paid small { font-weight: 400; }
+.cb-paid-line { display: inline-flex; align-items: center; gap: 12px; }
+.cb-paid-line .gc-link { padding: 10px 4px; text-decoration: underline; }
+
+.cb-settings-title { margin: 18px 0 10px; }
+.cb-rate-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0 10px;
+  border: 1px solid #c45cff77;
+  border-radius: 12px;
+  background: #12071f;
+  color: #fff;
+  font-weight: 800;
+}
+.cb-rate-input input { width: 3.4em; min-width: 0; min-height: 42px; border: 0; outline: 0; background: none; color: #fff; font: inherit; font-size: 16px; text-align: center; }
+.cb-rate-input:focus-within { border-color: #f6b73c; }
+
+.cb-setting { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 20px; margin-top: 14px; padding: 14px 0 0; border-top: 1px solid #c45cff33; }
+.cb-setting label { display: grid; flex: 1 1 220px; gap: 2px; }
+.cb-setting b { color: #fff; }
+.cb-setting small { color: #a993c4; font-size: .78rem; }
+.cb-setting input[type='date'] { width: auto; }
+
+@media (max-width: 1200px) {
+  .cb-columns { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 700px) {
+  .cb-rates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cb-game-fields { grid-template-columns: minmax(0, 1fr); }
+  /* The total on its own line, so large amounts are never split. */
+  .cb-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cb-totals div:first-child:nth-last-child(3) { grid-column: 1 / -1; }
+  .cb-month-pick { width: 100%; }
+  .cb-month-pick select { flex: 1; min-width: 0; }
+  .cb-actions,
+  .cb-pay,
+  .cb-actions .ref-confirm { width: 100%; }
+  .cb-actions .ref-confirm .gc-btn { flex: 1; }
+  .cb-paid-line { width: 100%; justify-content: space-between; }
+}

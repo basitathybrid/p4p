@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { endsWithMonth } from '../../tierWelcome'
 import config from '../../config'
 import { Icon } from './Icon'
 import { notifyAuditLogUpdated } from '../../auditEvents'
@@ -150,7 +151,9 @@ function WelcomeMonthPanel() {
 
           <div className="welcome-month-after">
             <h4>What happens on {settings.endsOnLabel}</h4>
-            <p>Based on uploads so far. These numbers change when a new sheet is uploaded.</p>
+            {endsWithMonth(settings.endsOn) ? (
+              <p>A new month starts the next day, so every player begins at Bronze and climbs from there.</p>
+            ) : <><p>Based on this month&apos;s deposits so far. These numbers change as players deposit.</p>
             <ul>
               {TIERS.map((tier) => (
                 <li key={tier} className={`welcome-month-tier tier-${tier.toLowerCase()}`}>
@@ -160,7 +163,7 @@ function WelcomeMonthPanel() {
                   <small>{tier === 'Diamond' ? 'stay Diamond' : `move to ${tier}`}</small>
                 </li>
               ))}
-            </ul>
+            </ul></>}
           </div>
 
           {confirming === 'stop' ? (

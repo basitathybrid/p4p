@@ -5,9 +5,10 @@ const { easternDateString, addDays } = require('./easternTime');
 
 test('a hand-set tier wins, then the welcome month, then the earned tier', () => {
   const sql = shownTierSql('u');
-  assert.ok(sql.indexOf('u.tier_override') < sql.indexOf("'Diamond'"));
-  assert.ok(sql.indexOf("'Diamond'") < sql.indexOf('u.reward_tier'));
-  assert.equal(earnedTierSql(''), "COALESCE(tier_override, reward_tier, 'Bronze')");
+  assert.ok(sql.indexOf('THEN u.tier_override') < sql.indexOf("THEN 'Diamond'"));
+  assert.ok(sql.indexOf("THEN 'Diamond'") < sql.indexOf('ELSE COALESCE(u.reward_tier'));
+  // It only ever holds a player down: at the start of a month, when they are Bronze, it waits.
+  assert.match(earnedTierSql(''), /tier_override \+ 0 <= reward_tier \+ 0/);
 });
 
 test('the month ends at midnight Eastern, winter and summer', () => {

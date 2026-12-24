@@ -48,6 +48,14 @@ const config = {
       Settings: `${ROOT_URL}referrals/settings`,
       Change: (id, action) => `${ROOT_URL}referrals/${encodeURIComponent(id)}/${action}`,
     },
+    Cashback: {
+      Me: `${ROOT_URL}cashback/me`,
+      Game: `${ROOT_URL}cashback/me/game`,
+      Manage: (month) => `${ROOT_URL}cashback/manage${month ? `?month=${encodeURIComponent(month)}` : ''}`,
+      Settings: `${ROOT_URL}cashback/settings`,
+      Payments: `${ROOT_URL}cashback/payments`,
+      Undo: (id) => `${ROOT_URL}cashback/payments/${encodeURIComponent(id)}/undo`,
+    },
     Lounge: {
       Games: `${ROOT_URL}lounge/games`,
       Messages: `${ROOT_URL}lounge/messages`,

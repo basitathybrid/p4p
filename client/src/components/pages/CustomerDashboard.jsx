@@ -5,7 +5,9 @@ import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import promoGiftBox from '../../assets/more-than-just-play.png'
 import { POPULAR_GAMES } from '../../data/popularGames'
-import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
+import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText, endsWithMonth } from '../../tierWelcome'
+import { tierProgress } from '../../tierProgress'
+import { CashbackHomeCard } from './Cashback'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { CustomerMobileHome } from '../ui/CustomerMobileHome'
 import { MissionCarousel } from '../ui/MissionCarousel'
@@ -57,15 +59,15 @@ function formatWholeCurrency(value) {
 
 const TIER_LADDER_ICONS = { bronze: 'star', silver: 'star', gold: 'crown', diamond: 'spark' }
 
-// Every tier, with how much more lifetime volume the customer needs to reach it.
-function TierLadder({ tier, thresholds, lifetimeVolume, tierOverride }) {
+// Every tier, with how much more the customer has to deposit this month to reach it.
+function TierLadder({ tier, thresholds, volume, tierOverride }) {
   if (!thresholds.length) return null
   const byName = thresholds.findIndex((threshold) => threshold.name === tier)
-  const byVolume = thresholds.reduce((found, threshold, index) => (Number(threshold.minimum) <= lifetimeVolume ? index : found), 0)
+  const byVolume = thresholds.reduce((found, threshold, index) => (Number(threshold.minimum) <= volume ? index : found), 0)
   const currentIndex = byName >= 0 ? byName : byVolume
   const topTier = thresholds[thresholds.length - 1]
   const atTop = currentIndex === thresholds.length - 1
-  const toTop = Math.max(0, Number(topTier.minimum) - lifetimeVolume)
+  const toTop = Math.max(0, Number(topTier.minimum) - volume)
 
   return (
     <div className="tier-ladder">
@@ -84,13 +86,13 @@ function TierLadder({ tier, thresholds, lifetimeVolume, tierOverride }) {
           else if (state === 'current') pill = <span className="tier-ladder-pill is-current">You&apos;re here</span>
           else if (tierOverride) pill = <span className="tier-ladder-pill is-locked">Locked</span>
           else {
-            const toGo = Math.max(0, Number(threshold.minimum) - lifetimeVolume)
+            const toGo = Math.max(0, Number(threshold.minimum) - volume)
             pill = <span className={`tier-ladder-pill ${index === currentIndex + 1 ? 'is-next' : 'is-locked'}`}>{formatWholeCurrency(toGo)} to go</span>
           }
           return (
             <li key={threshold.name} className={`tier-ladder-step is-${state}`}>
               <span className={`tier-ladder-badge tier-${key}`}><Icon name={TIER_LADDER_ICONS[key] || 'star'} /></span>
-              <span className="tier-ladder-name"><b>{threshold.name}</b><small>From {formatWholeCurrency(threshold.minimum)}</small></span>
+              <span className="tier-ladder-name"><b>{threshold.name}</b><small>{index === 0 ? 'From your first deposit' : `From ${formatWholeCurrency(threshold.minimum)} a month`}</small></span>
               {pill}
             </li>
           )
@@ -107,13 +109,7 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
   const tier = usage?.reward_tier || 'Bronze'
   const welcome = welcomeFor(usage)
   const earnedTier = welcome ? welcome.earnedTier : tier
-  const lifetimeVolume = Number(usage?.lifetime_transaction_volume || 0)
-  const thresholds = usage?.tier_thresholds || []
-  const nextTier = thresholds.find((threshold) => Number(threshold.minimum) > lifetimeVolume)
-  const currentTierMinimum = Number(thresholds.find((threshold) => threshold.name === (usage?.original_reward_tier || tier))?.minimum || 0)
-  const progressPercent = nextTier
-    ? Math.min(100, Math.max(0, ((lifetimeVolume - currentTierMinimum) / (Number(nextTier.minimum) - currentTierMinimum)) * 100))
-    : 100
+  const progress = tierProgress(usage)
   const profileName = application?.name || ''
   const avatarText = profileName.split(' ').map((part) => part[0]).slice(0, 2).join('')
 
@@ -226,29 +222,29 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
             <span className="tier-welcome-pill">Diamond Welcome Month · until {welcome.endsOnLabel}</span>
             <div className="tier-welcome-row"><span>Ends {shortDate(welcome.endsOn)}</span><b>{daysLeftLabel(welcome)}</b></div>
             <div className="tier-welcome-track"><span style={{ width: `${Math.max(3, elapsedPercent(welcome))}%` }} /></div>
-            <p className="tier-welcome-earned">Your earned tier: <b>{earnedTier}</b>. On {shortDate(welcome.endsOn)} you move to the tier you&apos;ve earned.</p>
+            <p className="tier-welcome-earned">{!endsWithMonth(welcome.endsOn) && <>Your earned tier: <b>{earnedTier}</b>. </>}{afterWelcomeText(welcome)}</p>
           </div>
         ) : (
-          <p>You&apos;re on the {tier} Tier!</p>
+          <p>Your {progress.monthName} tier</p>
         )}
         {!usage?.tier_override && (
           <>
-            <div className="tier-progress"><span style={{ width: `${progressPercent}%` }} /></div>
-            {nextTier ? (
+            <div className="tier-progress"><span style={{ width: `${progress.percent}%` }} /></div>
+            {progress.next ? (
               <>
-                <div className="tier-points">{formatCurrency(lifetimeVolume)} / {formatCurrency(nextTier.minimum)}</div>
-                <small>{formatCurrency(Math.max(0, Number(nextTier.minimum) - lifetimeVolume))} more in lifetime volume to reach {nextTier.name} Tier</small>
+                <div className="tier-points">{formatCurrency(progress.volume)} / {formatCurrency(progress.next.minimum)}</div>
+                <small>{formatCurrency(progress.toGo)} more this month to reach {progress.next.name}. Tiers start again on {progress.restartsOn}.</small>
               </>
             ) : (
               <>
-                <div className="tier-points">{formatCurrency(lifetimeVolume)} lifetime volume</div>
-                <small>Top tier reached</small>
+                <div className="tier-points">{formatCurrency(progress.volume)} this month</div>
+                <small>Top tier reached. Tiers start again on {progress.restartsOn}.</small>
               </>
             )}
           </>
         )}
         {/* The desktop home row keeps the card short; the Tiers & Rewards page shows the full ladder. */}
-        {cards !== OVERVIEW_CARDS && <TierLadder tier={earnedTier} thresholds={thresholds} lifetimeVolume={lifetimeVolume} tierOverride={Boolean(usage?.tier_override)} />}
+        {cards !== OVERVIEW_CARDS && <TierLadder tier={earnedTier} thresholds={progress.tiers} volume={progress.volume} tierOverride={Boolean(usage?.tier_override)} />}
       </div>
       )}
 
@@ -569,6 +565,8 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
         <section className="top-cards-grid">
           <CustomerOverview application={application} usage={usage} profileImage={profileImage} />
         </section>
+
+        <CashbackHomeCard />
 
         <div className="feed-home-desktop"><FeedHomeSection /></div>
 
