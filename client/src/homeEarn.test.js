@@ -11,7 +11,7 @@ test('the home card shows the cashback and the points of the player\'s tier', ()
   assert.equal(card.who, 'Your Silver rewards')
   assert.deepEqual(card.tiles.map((tile) => [tile.big, tile.text, tile.note]), [
     ['2% cashback', 'on every deposit', '$12.50 earned since Jan 5'],
-    ['200 points', 'on each deposit of $100+', 'Worth $2.00 in game credit'],
+    ['200 points', 'on each $100+ deposit', 'Worth $2.00 in game credit'],
   ])
 })
 
@@ -41,4 +41,8 @@ test('Welcome Month has its own headline, with only what is switched on', () => 
 test('a later start and a reached limit are said', () => {
   assert.match(homeEarn({ ...cashback, current: { ...current, counting: false, startsOn: '2027-02-01' } }, null).tiles[0].note, /starts on February 1/)
   assert.match(homeEarn({ ...cashback, current: { ...current, limited: true, limit: 50, endsOn: '2027-02-04' } }, null).tiles[0].note, /limit of \$50/)
+  // Small screens hide the other notes, never these two.
+  assert.equal(homeEarn({ ...cashback, current: { ...current, limited: true, limit: 50, endsOn: '2027-02-04' } }, null).tiles[0].mustShow, true)
+  assert.equal(homeEarn({ ...cashback, current: { ...current, counting: false, startsOn: '2027-02-01' } }, null).tiles[0].mustShow, true)
+  assert.equal(homeEarn(cashback, null).tiles[0].mustShow, false)
 })

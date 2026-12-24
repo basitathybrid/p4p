@@ -13,18 +13,30 @@
 .earn-home-copy small { color: #d9c6f0; font-size: 11px; }
 .earn-home-waiting { color: #9ff0bf; font-size: 12px; text-decoration: none; }
 
-/* Phones: two narrow boxes, so the words get all the room. */
+/* Phones and tablets: small boxes with just the reward and when it counts. */
+@media (max-width: 1024px) {
+  .earn-home-tile { padding: 7px 10px; border-radius: 12px; }
+  .earn-home-copy { font-size: 11px; }
+  .earn-home-copy strong { font-size: 15px; white-space: nowrap; }
+  .earn-home-copy small:not(.is-must) { display: none; }
+}
+
 @media (max-width: 599px) {
   .earn-home-icon { display: none; }
-  .earn-home-tile { align-items: flex-start; }
-  .earn-home-copy strong { white-space: nowrap; }
 }
 
 @media (max-width: 359px) {
+  .earn-home-tile { padding: 6px 8px; }
+  .earn-home-copy { font-size: 10.5px; }
   .earn-home-copy strong { font-size: 14px; }
 }
 
-@media (min-width: 600px) {
+@media (min-width: 600px) and (max-width: 1024px) {
+  .earn-home-copy { font-size: 12.5px; }
+  .earn-home-copy strong { font-size: 17px; }
+}
+
+@media (min-width: 1025px) {
   .earn-home-tile { gap: 12px; padding: 11px 14px; }
   .earn-home-icon { width: 42px; height: 42px; }
   .earn-home-icon svg { width: 22px; height: 22px; }

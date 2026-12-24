@@ -25,7 +25,7 @@ export function EarnHomeCard({ usage }) {
               <span className="earn-home-copy">
                 <strong>{tile.big}</strong>
                 <span>{tile.text}</span>
-                {tile.note && <small>{tile.note}</small>}
+                {tile.note && <small className={tile.mustShow ? 'is-must' : undefined}>{tile.note}</small>}
               </span>
             </Link>
           ))}
