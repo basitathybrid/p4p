@@ -11826,3 +11826,20 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 @media (max-width: 1024px) {
   .customer-shell .sidebar-nav.mobile-nav-open .nav-item .nav-icon.has-picture { width: 34px; min-width: 34px; height: 34px; }
 }
+
+/* Phones and tablets: the logo is the lion in a golden circle, as the full logo is too small to read there. */
+.brand-badge {
+  box-sizing: border-box;
+  border: 2.5px solid #f5c542;
+  border-radius: 50%;
+  background: #fff8e1;
+  box-shadow: 0 0 12px rgba(245, 197, 66, 0.4);
+}
+
+.brand-mark .brand-badge { display: none; }
+
+@media (max-width: 1024px) {
+  .customer-shell .brand-mark .brand-logo { display: none; }
+  .customer-shell .brand-mark .brand-badge { display: block; width: 52px; height: 52px; margin: -5px 0; }
+  .supervisor-mobile-brand img.brand-badge { width: 46px; height: 46px; max-width: none; }
+}
