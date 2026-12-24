@@ -20,12 +20,9 @@ import { EarnHomeCard } from './EarnHomeCard'
 import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 
 // Phone and tablet home screen for customers: a summary card, at most one prompt,
-// tiles that scroll up and down, six main ones first, and "See all" for a tile for every customer feature.
+// tiles that scroll up and down, and "See all" for every tile at once.
 
 const PROMPT_DISMISS_KEY = 'p4p_customer_prompt_dismissed'
-
-// The tiles that come first before "See all" is tapped, in this order.
-const MAIN_TILES = ['Golden Dragon Lounge', 'Transactions', 'Birthday Freeplay', 'My Profile', 'Refer a Friend', 'Settings']
 
 function formatMoney(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
@@ -152,26 +149,24 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   }
 
   const birthdayTileBadge = birthdayBadge(birthday)
+  // Shown in this order, both when scrolling and under "See all".
   const tiles = [
-    { label: 'Popular Games', icon: 'gamepad', to: '/customer/games' },
     { label: 'Golden Dragon Lounge', picture: dragonLoungePicture, to: '/customer/games/golden-dragon' },
-    { label: 'Claim Game Credit', icon: 'coins', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
-    { label: 'Daily Missions', icon: 'spark', to: '/customer/missions', badge: missions.length ? (missionsLeft ? { text: `${missionsLeft} left`, tone: 'purple' } : { text: 'Done', tone: 'green' }) : null },
     { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
     { label: 'Birthday Freeplay', picture: birthdayPicture, pictureFit: ' is-wide', to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
-    { label: 'Chat With Us', icon: 'headset', to: '/customer/chat', badge: unreadChatCount > 0 ? { text: unreadChatCount > 99 ? '99+' : String(unreadChatCount), tone: 'red' } : null },
-    { label: 'My Profile', icon: 'user', to: '/customer/profile' },
+    { label: 'Claim Game Credit', icon: 'coins', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
+    { label: 'Daily Missions', icon: 'spark', to: '/customer/missions', badge: missions.length ? (missionsLeft ? { text: `${missionsLeft} left`, tone: 'purple' } : { text: 'Done', tone: 'green' }) : null },
     { label: 'Tiers & Rewards', icon: 'trophy', to: '/customer/tiers' },
-    { label: 'Bonus & Promos', icon: 'star', to: '/customer/promos' },
     { label: 'Cashback', icon: 'money', to: '/customer/cashback' },
+    { label: 'My Profile', icon: 'user', to: '/customer/profile' },
     { label: 'Refer a Friend', icon: 'users', to: '/customer/refer' },
     { label: 'Settings', icon: 'settings', to: '/customer/settings' },
+    { label: 'Chat With Us', icon: 'headset', to: '/customer/chat', badge: unreadChatCount > 0 ? { text: unreadChatCount > 99 ? '99+' : String(unreadChatCount), tone: 'red' } : null },
+    { label: 'Bonus & Promos', icon: 'star', to: '/customer/promos' },
+    { label: 'Popular Games', icon: 'gamepad', to: '/customer/games' },
   ].filter((tile) => isPathOn(features, tile.to))
   // Popular Games has its own row just above, so it is only under "See all".
-  const mainFirst = [
-    ...MAIN_TILES.map((label) => tiles.find((tile) => tile.label === label)).filter(Boolean),
-    ...tiles.filter((tile) => !MAIN_TILES.includes(tile.label) && tile.label !== 'Popular Games'),
-  ]
+  const scrollTiles = tiles.filter((tile) => tile.label !== 'Popular Games')
 
   const renderTile = (tile) => (
     <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}`}>
@@ -255,7 +250,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
         {showAllTiles ? (
           <nav className="cm-tiles" id="cm-tiles" aria-label="Customer features">{tiles.map(renderTile)}</nav>
         ) : (
-          <ScrollingTiles count={mainFirst.length}>{mainFirst.map(renderTile)}</ScrollingTiles>
+          <ScrollingTiles count={scrollTiles.length}>{scrollTiles.map(renderTile)}</ScrollingTiles>
         )}
       </section>
 
