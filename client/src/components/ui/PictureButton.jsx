@@ -3,7 +3,8 @@ import { Icon } from './Icon'
 import { useProfilePicture } from '../../useProfilePicture'
 import './PictureButton.css'
 
-// An avatar that opens the photo picker when tapped, and saves the chosen picture.
+// The photo in the player's "Hi" card (the welcome banner on desktop): a tap opens the photo
+// picker and saves the chosen picture. The other avatars only show it.
 export function PictureButton({ role = 'customer', hasPicture, className, children }) {
   const input = useRef(null)
   const { uploadProfilePicture, uploading, error } = useProfilePicture(role)

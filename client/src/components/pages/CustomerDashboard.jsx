@@ -166,9 +166,9 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
 
         <div className="profile-card-header">
           <div className="profile-badge-wrap">
-            <PictureButton hasPicture={Boolean(profileImage)} className="profile-avatar">
+            <div className="profile-avatar">
               {profileImage ? <img src={profileImage} alt={`${profileName}'s profile`} /> : avatarText}
-            </PictureButton>
+            </div>
             <span className="profile-online-dot" aria-label="Online" />
           </div>
           <div className="profile-header-copy">

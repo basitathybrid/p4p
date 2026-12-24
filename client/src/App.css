@@ -1547,13 +1547,6 @@ button {
   flex: none;
 }
 
-.toolbar-dropdown-error {
-  margin: 0 12px 8px;
-  color: #ff9db0;
-  font-size: 0.8rem;
-  line-height: 1.4;
-}
-
 .toolbar-dropdown-item:hover {
   background: rgba(168, 120, 255, 0.12);
 }

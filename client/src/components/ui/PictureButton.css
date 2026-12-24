@@ -12,6 +12,3 @@
 .welcome-brand .picture-button-tap .welcome-profile-upload { width: 100%; }
 .welcome-brand .picture-button-badge { right: 2px; bottom: 2px; width: 28px; height: 28px; }
 .welcome-brand .picture-button-badge svg { width: 16px; height: 16px; }
-
-/* The profile card keeps its green "online" dot at the bottom, so the camera sits at the top. */
-.profile-badge-wrap .picture-button-badge { top: -4px; bottom: auto; }
