@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing for My Profile. -->
+  <g stroke="#2a1303" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#fff0a8" d="M10 16 H90 Q96 16 96 22 V78 Q96 84 90 84 H10 Q4 84 4 78 V22 Q4 16 10 16 Z"/>
+    <path fill="#e08e08" d="M10 16 H90 Q96 16 96 22 V29 H4 V22 Q4 16 10 16 Z"/>
+    <path fill="#f3a51a" d="M14 75 Q14 57 32 57 Q50 57 50 75 Z"/>
+    <circle cx="32" cy="47" r="10" fill="#ffdfcf"/>
+    <path fill="none" d="M61 43 H85 M61 56 H85 M61 69 H76"/></g>
+</svg>
