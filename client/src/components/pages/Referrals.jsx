@@ -7,6 +7,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import './GameCredit.css'
 import './Referrals.css'
+import { PageTitle, TilePicture } from '../ui/PageTitle'
 
 const API = config.REST_API.Referrals
 
@@ -78,7 +79,7 @@ function InviteCard({ invite, rules }) {
   if (!text || (!rules.friendReward && invite.stage !== 'rewarded')) return null
   return (
     <section className="ref-card ref-invite">
-      <Coin name="gift" />
+      <TilePicture name="refer" className="is-row" />
       <div><b>{invite.inviterName} invited you</b><p>{text}</p></div>
     </section>
   )
@@ -102,7 +103,7 @@ function PlayerReferrals() {
       {rules.enabled ? (
         <>
           <section className="ref-hero">
-            <Coin name="users" />
+            <TilePicture name="rewards" className="is-row" />
             <div>
               <h2>{rewardSummary(rules)}</h2>
               <p>Rewards arrive as points you can swap for game credit.</p>
@@ -153,7 +154,7 @@ function PlayerReferrals() {
 export function CustomerReferPage() {
   return (
     <AppLayout route="customer">
-      <div className="page-header compact"><h1>Refer a Friend</h1></div>
+      <PageTitle picture="refer" title="Refer a Friend" />
       <PlayerReferrals />
     </AppLayout>
   )

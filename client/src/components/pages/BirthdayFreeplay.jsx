@@ -5,6 +5,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import { cleanThresholdInput } from '../../tierThresholds'
 import './BirthdayFreeplay.css'
+import { PageTitle, TilePicture } from '../ui/PageTitle'
 
 function formatMoney(amount) {
   return Number(amount).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
@@ -118,7 +119,7 @@ function VerificationForm({ name, rejected, onSubmitted }) {
   return (
     <form className="bday-form" onSubmit={submit} noValidate>
       <div className="bday-field">
-        <span className="bday-field-icon" aria-hidden="true">👤</span>
+        <span className="bday-field-icon" aria-hidden="true"><Icon name="user" /></span>
         <div className="bday-field-body">
           <label htmlFor="bday-name">Name on your account</label>
           <input id="bday-name" value={name} readOnly />
@@ -126,7 +127,7 @@ function VerificationForm({ name, rejected, onSubmitted }) {
       </div>
 
       <div className="bday-field">
-        <span className="bday-field-icon" aria-hidden="true">📅</span>
+        <span className="bday-field-icon" aria-hidden="true"><Icon name="calendar" /></span>
         <div className="bday-field-body">
           <label htmlFor="bday-dob">Date of birth <span aria-hidden="true">*</span></label>
           <input id="bday-dob" type="date" value={dob} max={latestAllowedDob()} min="1900-01-01" onChange={(event) => setDob(event.target.value)} required />
@@ -134,7 +135,7 @@ function VerificationForm({ name, rejected, onSubmitted }) {
       </div>
 
       <div className="bday-field">
-        <span className="bday-field-icon" aria-hidden="true">🇺🇸</span>
+        <span className="bday-field-icon" aria-hidden="true"><Icon name="card" /></span>
         <div className="bday-field-body">
           <label htmlFor="bday-type">US government ID type <span aria-hidden="true">*</span></label>
           <select id="bday-type" value={idType} onChange={(event) => { setIdType(event.target.value); setIdState('') }} required>
@@ -146,7 +147,7 @@ function VerificationForm({ name, rejected, onSubmitted }) {
 
       {selectedType?.needsState && (
         <div className="bday-field">
-          <span className="bday-field-icon" aria-hidden="true">📍</span>
+          <span className="bday-field-icon" aria-hidden="true"><Icon name="flag" /></span>
           <div className="bday-field-body">
             <label htmlFor="bday-state">Issuing state <span aria-hidden="true">*</span></label>
             <select id="bday-state" value={idState} onChange={(event) => setIdState(event.target.value)} required>
@@ -164,7 +165,7 @@ function VerificationForm({ name, rejected, onSubmitted }) {
         onDragOver={(event) => event.preventDefault()}
         onDrop={(event) => { event.preventDefault(); chooseFile(event.dataTransfer.files?.[0]) }}
       >
-        <span aria-hidden="true">🪪</span>
+        <span className="bday-field-icon" aria-hidden="true"><Icon name="camera" /></span>
         <b>{file ? file.name : rejected ? 'Upload a new photo of your ID' : 'Upload a photo of your ID'}</b>
         <small>{file ? 'Click to choose a different file' : 'United States ID only · JPG, PNG, WebP or PDF · up to 10 MB'}</small>
       </button>
@@ -203,7 +204,7 @@ function BirthdayFreeplayCard() {
 
   return (
     <section className="bday-card" aria-labelledby="bday-title">
-      <h2 id="bday-title">🎂 Birthday Freeplay <StatusPill status={state.status} /></h2>
+      <h2 id="bday-title">{['none', 'rejected'].includes(state.status) ? 'Verify your birthday' : 'Your birthday'} <StatusPill status={state.status} /></h2>
 
       {(state.status === 'none' || state.status === 'rejected') && (
         <>
@@ -230,7 +231,8 @@ function BirthdayFreeplayCard() {
         <>
           {state.isBirthdayToday ? (
             <div className="bday-big is-today">
-              <span>🎉 Happy birthday!</span>
+              <TilePicture name="birthday" className="is-row" />
+              <span>Happy birthday!</span>
               <b>{state.thisYear?.status === 'given'
                 ? (state.thisYear.amount != null ? `Your ${formatMoney(state.thisYear.amount)} freeplay has been added` : 'Your freeplay has been added')
                 : 'Your freeplay is being added today'}</b>
@@ -246,7 +248,7 @@ function BirthdayFreeplayCard() {
               </div>
             </>
           )}
-          <div className="bday-info"><span>Date of birth</span><b>{formatDay(state.dateOfBirth)}</b><em>🔒 Locked</em></div>
+          <div className="bday-info"><span>Date of birth</span><b>{formatDay(state.dateOfBirth)}</b><em><Icon name="lock" /> Locked</em></div>
           <p className="bday-note">Need to fix your birth date? Contact support. Only a supervisor can change it.</p>
         </>
       )}
@@ -257,7 +259,7 @@ function BirthdayFreeplayCard() {
 export function CustomerBirthdayPage() {
   return (
     <AppLayout route="customer">
-      <div className="page-header compact"><h1>Birthday Freeplay</h1></div>
+      <PageTitle picture="birthday" title="Birthday Freeplay" />
       <BirthdayFreeplayCard />
     </AppLayout>
   )

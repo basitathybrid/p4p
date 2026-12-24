@@ -5,6 +5,7 @@ import { DepositPointsSettings, PlayerDepositPoints } from '../ui/DepositPoints'
 import config from '../../config'
 import { compareMissions, streakCardLine } from '../../missionDisplay'
 import { MissionIcon } from '../ui/MissionIcon'
+import { PageTitle } from '../ui/PageTitle'
 
 function MissionProgress({ mission }) {
   const percent = Math.min(100, (mission.progress / mission.target) * 100)
@@ -60,13 +61,7 @@ function CustomerMissions() {
 
   return (
     <div className="missions-page">
-      <section className="missions-header">
-        <div>
-          <span className="mission-eyebrow">Play &amp; earn</span>
-          <h1>Daily Missions</h1>
-          <p>Complete today&apos;s missions and earn more points!</p>
-        </div>
-      </section>
+      <PageTitle picture="missions" title="Daily Missions" note="Complete today's missions and earn more points!" />
       {depositPoints && <PlayerDepositPoints data={depositPoints} />}
       <div className="mission-list-header"><h2>Today&apos;s missions</h2><span>Missions reset daily at 5 AM ET. Deposits usually count within a few minutes.</span></div>
       <section className="mission-card-grid">

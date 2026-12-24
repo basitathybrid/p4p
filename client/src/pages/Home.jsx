@@ -87,7 +87,6 @@ export default function Home() {
     { title: 'Games', icon: '🎮', link: '/signup' },
     { title: 'Rewards', icon: '🎁', link: '/signup' },
     { title: 'VIP Perks', icon: '👑', link: '/signup' },
-    { title: 'Promos', icon: '⚡', link: '/signup' },
   ]
 
   return (

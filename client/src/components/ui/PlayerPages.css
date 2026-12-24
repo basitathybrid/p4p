@@ -1,0 +1,178 @@
+/* Every player page: the same title, cards, icons and gaps as the home page.
+   .customer-shell is repeated so these win over each page's older styles. Staff pages are not touched. */
+
+/* Title */
+.page-title { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; }
+.page-title > div { min-width: 0; }
+.page-title h1 { margin: 0; color: #fff; font-size: 22px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
+.page-title p { margin: 2px 0 0; color: #cdb9ea; font-size: 13px; line-height: 1.4; }
+.page-title-picture.page-title-picture { width: 40px; height: 40px; border-width: 2px; }
+.stat-picture.is-row { width: 40px; height: 40px; border-width: 2px; }
+
+/* Line icons: dark brown on the cream circle with the gold ring, like the pictures. */
+.line-picture,
+.customer-shell.customer-shell.customer-shell.customer-shell :is(
+  .gc-coin, .detail-icon, .verification-heading-icon, .mini-icon, .bday-field-icon, .dashboard-mission-icon:not(.has-picture),
+  .mission-card-icon:not(.has-picture), .cm-coin:not(.has-picture)
+) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  box-sizing: border-box;
+  border: 1.5px solid #f5c542;
+  border-radius: 50%;
+  background: #fff8e1;
+  box-shadow: none;
+  color: #2a1303;
+  filter: none;
+}
+
+.line-picture,
+.customer-shell.customer-shell.customer-shell.customer-shell .verification-heading-icon { width: 32px; height: 32px; }
+.customer-shell.customer-shell.customer-shell.customer-shell .bday-field-icon { width: 36px; height: 36px; }
+
+.line-picture svg,
+.customer-shell.customer-shell.customer-shell.customer-shell :is(
+  .gc-coin, .detail-icon, .verification-heading-icon, .mini-icon, .bday-field-icon, .dashboard-mission-icon:not(.has-picture),
+  .mission-card-icon:not(.has-picture), .cm-coin:not(.has-picture)
+) svg { flex: none; width: 60%; height: 60%; color: #2a1303; stroke-width: 2.2; filter: none; }
+
+/* Cards */
+.customer-shell.customer-shell.customer-shell :is(
+  .ref-card, .ref-hero, .gc-stat, .gc-how, .gc-panel, .gc-history, .bday-card, .account-settings-card,
+  .mission-card, .cm-tx-card, .transactions-card, .game-rooms-form, .popular-games-featured, .popular-games-card
+),
+.customer-shell.customer-shell.customer-shell .customer-section-page :is(.profile-summary-card, .verification-card) {
+  border: 1.5px solid rgba(245, 197, 66, 0.8);
+  border-radius: 20px;
+  background: linear-gradient(165deg, rgba(38, 18, 68, 0.96), rgba(16, 8, 32, 0.97));
+  box-shadow: none;
+}
+
+.customer-shell :is(.ref-page, .cb-columns, .cb-column, .ref-columns, .gc-stats, .popular-games-page, .popular-games-grid) { gap: 14px; }
+.customer-shell :is(.ref-card, .ref-hero, .bday-card, .account-settings-card) { padding: 16px; }
+.customer-shell .ref-hero h2 { font-size: 18px; }
+
+/* Tier boxes on Cashback and Daily Missions: the same medals as Tiers & Rewards. */
+.customer-shell .cb-rates li { gap: 3px; padding: 10px 6px; }
+.customer-shell .cb-rates li > span:not(.tier-picture) { color: #fff; font-size: 14px; font-weight: 700; }
+.customer-shell .cb-rates .tier-picture { width: 38px; height: 38px; }
+.customer-shell .cb-rates b { color: #ffd56b; font-size: 18px; }
+
+/* Transactions: the desktop table's labels are dark green and gold, like the phone list. */
+.customer-shell .transactions-card :is(.status-badge, .type-badge) { background: rgba(28, 219, 117, 0.14); color: #6ff0a8; }
+.customer-shell .transactions-card .status-badge.orange { background: rgba(255, 196, 70, 0.14); color: #ffd36b; }
+.customer-shell .transactions-card .status-badge.red { background: rgba(255, 76, 92, 0.16); color: #ff8c95; }
+.customer-shell .transactions-card .type-badge { background: rgba(216, 168, 255, 0.14); color: #d8a8ff; }
+
+/* Phones: the room and amount on top, the date and status under them, so nothing is cut short. */
+@media (max-width: 600px) {
+  .customer-shell .cm-tx-list li { grid-template: "game amount" auto "date status" auto / minmax(0, 1fr) auto; gap: 6px 10px; padding: 10px 12px; }
+  .customer-shell .cm-tx-game { grid-area: game; }
+  .customer-shell .cm-tx-date { grid-area: date; display: flex; gap: 6px; align-items: baseline; }
+  .customer-shell .cm-tx-date b { color: #cdb9ea; font-size: 11.5px; font-weight: 500; }
+  .customer-shell .cm-tx-amount { grid-area: amount; justify-self: end; font-size: 14px; }
+  .customer-shell .cm-tx-list .status-badge { grid-area: status; justify-self: end; }
+}
+
+/* Daily Missions */
+.customer-shell .missions-page { max-width: none; padding: 0 0 24px; }
+.customer-shell .missions-page .deposit-points { margin: 0; padding: 0; }
+.customer-shell .missions-page .mission-list-header { margin: 18px 0 10px; }
+.customer-shell .missions-page .mission-list-header h2 { margin: 0; font-size: 17px; }
+
+/* Popular Games: compact, two games side by side on phones. */
+.customer-shell .popular-games-page .page-title { margin-bottom: 0; }
+.customer-shell .popular-games-featured { padding: 16px 20px; }
+.customer-shell .popular-games-featured img { max-height: 170px; }
+.customer-shell .popular-games-featured h2 { margin: 8px 0 12px; font-size: 22px; }
+
+/* Name above its button on every device, so the words never break in two. */
+.customer-shell .popular-games-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.customer-shell .popular-games-card-art { padding: 10px 10px 0; }
+.customer-shell .popular-games-card-body { flex: 1; flex-direction: column; justify-content: space-between; gap: 8px; padding: 8px 10px 12px; text-align: center; }
+.customer-shell .popular-games-card-body .popular-games-play { width: 100%; box-sizing: border-box; padding: 0 8px; font-size: 13px; white-space: nowrap; }
+
+/* My Profile and Tiers & Rewards: the page's own background shows through, like every other page. */
+.customer-shell .customer-section-page { padding-top: 0; background: none; }
+.customer-section-page .page-title { margin-bottom: 0; }
+
+/* My Profile */
+.customer-section-page .profile-detail-item { grid-template-columns: 28px minmax(0, 0.8fr) minmax(0, 1.2fr); gap: 10px; padding: 7px 0 0; }
+.customer-section-page .profile-detail-list { gap: 7px; }
+.customer-section-page .detail-label { font-size: 13px; font-weight: 500; }
+.customer-section-page .profile-detail-item strong { font-size: 13.5px; }
+.customer-shell.customer-shell.customer-shell.customer-shell .customer-section-page .detail-icon { width: 28px; height: 28px; }
+.customer-section-page :is(.profile-summary-heading, .verification-heading) { min-height: 0; margin-bottom: 12px; }
+.customer-section-page :is(.profile-summary-heading, .verification-heading) h3 { min-height: 0; font-size: 17px; }
+
+/* The verified mark: a cream and gold circle, beside its words on the profile page. */
+.customer-shell.customer-shell .verification-shield { border: 2px solid #f5c542; border-radius: 50%; background: #fff8e1; box-shadow: none; color: #2a1303; }
+.customer-shell.customer-shell .verification-shield::before,
+.customer-shell.customer-shell .verification-shield::after { display: none; }
+.customer-shell.customer-shell .verification-shield svg { width: 58%; height: 58%; }
+.customer-section-page .customer-overview > .verification-card { min-height: 0; padding: 16px; }
+.customer-shell.customer-shell .customer-section-page .verification-shield { width: 64px; height: 64px; }
+.customer-section-page .verification-card > p { font-size: 13px; }
+
+/* Add Gameroom */
+.customer-shell .game-rooms-page { gap: 14px; }
+.customer-shell .game-rooms-page .page-title { margin-bottom: 0; }
+.customer-shell .game-rooms-input svg { color: #f5c542; }
+.customer-shell .game-rooms-mine-icon { border: 1.5px solid #f5c542; border-radius: 50%; background: #1a0d30; }
+
+/* Settings */
+.customer-shell .account-settings-page { width: 100%; gap: 14px; }
+.customer-shell .account-settings-page .page-title { margin-bottom: 0; }
+.customer-shell .account-settings-card h2 { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.customer-shell .account-settings-card h2 .stat-picture { width: 32px; height: 32px; }
+.customer-shell .account-settings-avatar { border: 2px solid #f5c542; background: #1a0d30; color: #fff; font-size: 20px; font-weight: 800; }
+.customer-shell .account-settings-form input { min-height: 44px; border-radius: 12px; font-size: 16px; }
+.customer-shell .account-settings-page .edit-btn {
+  min-height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(100deg, #7b3cff, #c454ff);
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+}
+.customer-shell .account-settings-page .edit-btn:disabled { opacity: 0.55; }
+
+/* Birthday Freeplay */
+.bday-info em { display: inline-flex; align-items: center; gap: 4px; }
+.bday-info em svg { width: 14px; height: 14px; }
+.customer-shell .bday-card { max-width: 640px; }
+.customer-shell .bday-card h2 { font-size: 17px; }
+.customer-shell .bday-big .stat-picture { justify-self: center; }
+
+/* Nothing here yet */
+.player-empty.player-empty { display: grid; justify-items: center; gap: 10px; margin: auto; padding: 26px 18px; color: #cdb9ea; text-align: center; }
+.player-empty p { margin: 0; }
+
+/* Desktop home: three boxes now that Bonus & Promos is gone. */
+@media (min-width: 1025px) {
+  /* The page already has its side gap here. */
+  .customer-shell.customer-shell .customer-section-page { padding-inline: 0; }
+  /* My Profile: the details and the account status beside each other. */
+  .customer-shell .customer-overview.customer-overview-section { grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); }
+  .customer-overview:not(.customer-overview-section) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 760px) {
+  /* Points and requests side by side. */
+  .customer-shell .gc-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .customer-shell .gc-stat { gap: 8px; padding: 10px; }
+  .customer-shell .gc-stat b { font-size: 20px; }
+  .customer-shell .gc-stat small,
+  .customer-shell .gc-stat .gc-hold { font-size: 11.5px; }
+}
+
+@media (max-width: 600px) {
+  .customer-shell .popular-games-featured { gap: 10px; padding: 14px; }
+  .customer-shell .popular-games-featured img { max-height: 130px; }
+  .customer-shell .popular-games-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .customer-shell .popular-games-card-body h3 { font-size: 14px; }
+}

@@ -151,7 +151,7 @@ function App() {
       <Route path="/customer" element={<ProtectedRoute allowedRole="customer"><CustomerPage /></ProtectedRoute>} />
       <Route path="/customer/profile" element={<ProtectedRoute allowedRole="customer"><CustomerPage section="profile" /></ProtectedRoute>} />
       <Route path="/customer/tiers" element={<ProtectedRoute allowedRole="customer"><CustomerPage section="tiers" /></ProtectedRoute>} />
-      <Route path="/customer/promos" element={<ProtectedRoute allowedRole="customer"><CustomerPage section="promos" /></ProtectedRoute>} />
+      <Route path="/customer/promos" element={<Navigate to="/customer" replace />} />
       <Route path="/customer/cashback" element={<ProtectedRoute allowedRole="customer"><CustomerCashbackPage /></ProtectedRoute>} />
       <Route path="/customer/refer" element={<ProtectedRoute allowedRole="customer"><CustomerReferPage /></ProtectedRoute>} />
       <Route path="/customer/transactions" element={<ProtectedRoute allowedRole="customer"><CustomerTransactionsPage /></ProtectedRoute>} />

@@ -8,6 +8,7 @@ import { SupportAttachment } from '../ui/SupportAttachment'
 import { SupportFieldIcon } from '../ui/SupportFieldIcon'
 import './SupportChat.css'
 import { trackEvent } from '../../analytics'
+import { PageTitle, TilePicture } from '../ui/PageTitle'
 
 // The server sends ages in seconds (from the database clock); turn them into moments on this device.
 function withInboxTimes(rows) {
@@ -347,10 +348,11 @@ export function SupportChatPage({ role }) {
 
   return (
     <AppLayout route={role}>
-      <div className="page-header compact"><h1>{isCustomer ? 'Chat With Us' : 'Support Chat'}</h1></div>
+      {isCustomer ? <PageTitle picture="chat" title="Chat With Us" /> : <div className="page-header compact"><h1>Support Chat</h1></div>}
       <section className={`support-chat card-light${isCustomer ? ' support-chat-customer' : ''}${!isCustomer && phone ? ' support-thread-open' : ''}`}>
         {isCustomer && <div className="support-mobile-bar">
           <button type="button" className="support-minimize" onClick={minimize}><Icon name="chevron-down" /><span>Minimize</span></button>
+          <TilePicture name="chat" className="is-row" />
           <div className="support-mobile-title">
             <strong>P4P Support</strong>
             <small className={connection === 'Connected' ? 'online' : ''}>{connection === 'Connected' ? 'Online' : connection}</small>
@@ -396,7 +398,9 @@ export function SupportChatPage({ role }) {
                 </dl>
               </section>}
               {loading && <p role="status">Loading messages...</p>}
-              {!loading && !messages.length && !error && <p>No messages yet. Send a message to start the conversation.</p>}
+              {!loading && !messages.length && !error && (isCustomer
+                ? <div className="player-empty"><TilePicture name="chat" className="page-title-picture" /><p>No messages yet. Send a message to start the conversation.</p></div>
+                : <p>No messages yet. Send a message to start the conversation.</p>)}
               {messageMore && messages.length > 0 && <button type="button" onClick={loadOlder}>Load older messages</button>}
               <div className="support-messages" aria-label="Messages" ref={messagesBox} onScroll={onMessagesScroll}>
                 {messages.map((message) => <article key={message.id} className={`support-message ${isOwnSide(message) ? 'own' : ''}`}>

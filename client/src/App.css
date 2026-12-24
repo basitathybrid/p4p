@@ -2034,7 +2034,6 @@ button {
 .profile-summary-card,
 .verification-card,
 .tier-card,
-.promo-card,
 .dashboard-stat-card,
 .panel-card {
   position: relative;
@@ -2066,8 +2065,7 @@ button {
 
 .customer-overview > .profile-summary-card,
 .customer-overview > .verification-card,
-.customer-overview > .tier-card,
-.customer-overview > .promo-card {
+.customer-overview > .tier-card {
   height: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -2643,79 +2641,6 @@ button {
   font-size: 0.72rem;
 }
 
-.promo-card {
-  padding: 18px 16px 16px;
-  min-height: 212px;
-  align-items: center;
-  justify-content: flex-start;
-  text-align: center;
-  background:
-    radial-gradient(circle at 50% 0%, rgba(216, 90, 255, 0.24), transparent 55%),
-    linear-gradient(180deg, rgba(55, 24, 80, 0.96), rgba(16, 9, 30, 0.96));
-}
-
-.promo-chip {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  align-self: center;
-  padding: 6px 14px;
-  margin-bottom: 6px;
-  border-radius: 999px;
-  font-size: 0.62rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  color: #fff;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(245, 197, 66, 0.45);
-}
-
-.promo-art {
-  position: relative;
-  width: 100%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin: 4px 0 6px;
-}
-
-.promo-art-image {
-  display: block;
-  width: 100%;
-  max-width: 168px;
-  height: auto;
-  object-fit: contain;
-  filter: drop-shadow(0 0 22px rgba(216, 130, 255, 0.35));
-}
-
-.promo-card h3 {
-  margin: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 1.14rem;
-  line-height: 1.2;
-  letter-spacing: -0.02em;
-  font-weight: 800;
-}
-
-.promo-title-accent {
-  color: #e86cff;
-  text-shadow: 0 0 16px rgba(232, 108, 255, 0.5);
-}
-
-.promo-title-gold {
-  color: #ffd876;
-  text-shadow: 0 0 16px rgba(255, 216, 118, 0.4);
-}
-
-.promo-card p {
-  margin: 8px 0 14px;
-  color: rgba(236, 226, 255, 0.8);
-  font-size: 0.8rem;
-}
-
-.promo-button,
 .cta-action {
   display: inline-flex;
   align-items: center;
@@ -2732,16 +2657,9 @@ button {
   transition: transform 160ms ease, box-shadow 160ms ease;
 }
 
-.promo-button:hover,
 .cta-action:hover {
   transform: translateY(-1px);
   box-shadow: 0 14px 28px rgba(248, 157, 87, 0.42);
-}
-
-.promo-button {
-  border-radius: 999px;
-  align-self: center;
-  padding: 11px 22px;
 }
 
 .dashboard-stat-grid {
@@ -3129,21 +3047,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .customer-transactions-page {
   width: 100%;
   min-width: 0;
-}
-
-.customer-transactions-heading {
-  margin: 0 0 16px;
-}
-
-.customer-transactions-heading h1 {
-  margin: 0;
-  color: #fff;
-  font-size: 1.5rem;
-}
-
-.customer-transactions-heading p {
-  margin: 6px 0 0;
-  color: rgba(228, 214, 255, 0.72);
 }
 
 .customer-transactions-pagination {
@@ -6808,46 +6711,11 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   font-size: 0.76rem;
 }
 
-.promo-card {
-  padding: 16px 18px 14px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  background: linear-gradient(180deg, rgba(79, 33, 119, 0.92), rgba(27, 12, 46, 0.96));
-}
-
-.promo-emoji {
-  font-size: 2.8rem;
-  margin-bottom: 8px;
-}
-
-.promo-head {
-  color: #ffde75;
-  font-weight: 900;
-  font-size: 1.15rem;
-  line-height: 1.2;
-  letter-spacing: -0.03em;
-}
-
-.promo-copy {
-  margin-top: 12px;
-  color: rgba(255,255,255,0.9);
-  font-size: 0.82rem;
-}
-
-.promo-button,
 .cta-button {
   border: none;
   border-radius: 12px;
   font-weight: 800;
   cursor: pointer;
-}
-
-.promo-button {
-  margin-top: auto;
-  padding: 12px 16px;
-  background: linear-gradient(90deg, #f0d66c, #f6c851);
-  color: #1e1832;
 }
 
 .metrics-grid {
@@ -11636,7 +11504,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
    the cards (it used to be the page's gap plus the panel's own). */
 @media (max-width: 1024px) {
   .customer-dashboard-shell.customer-compact-home,
-  .customer-dashboard-shell.customer-tiers-page {
+  .customer-dashboard-shell.customer-section-page {
     box-sizing: border-box;
     width: 100vw;
     max-width: none;
@@ -11647,5 +11515,5 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 @media (max-width: 760px) {
   .customer-dashboard-shell.customer-compact-home,
-  .customer-dashboard-shell.customer-tiers-page { padding-inline: 12px; }
+  .customer-dashboard-shell.customer-section-page { padding-inline: 12px; }
 }

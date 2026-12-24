@@ -3,6 +3,7 @@ import { POPULAR_GAMES } from '../../data/popularGames'
 import { AppLayout } from '../layout/AppLayout'
 import './PopularGames.css'
 import { trackEvent } from '../../analytics'
+import { PageTitle } from '../ui/PageTitle'
 
 function PlayLink({ game, className }) {
   if (game.slug) {
@@ -27,12 +28,7 @@ function PopularGames() {
 
   return (
     <div className="popular-games-page">
-      <header className="popular-games-hero">
-        <Link to="/customer" className="popular-games-back">← Back to dashboard</Link>
-        <p className="popular-games-kicker">Play · Earn · Redeem</p>
-        <h1>Popular Games</h1>
-        <p className="popular-games-subtitle">Pick a game, start playing and keep earning perks.</p>
-      </header>
+      <PageTitle picture="games" title="Popular Games" note="Pick a game, start playing and keep earning perks." />
 
       {featured && (
         <article className="popular-games-featured">

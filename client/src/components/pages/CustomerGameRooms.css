@@ -37,20 +37,6 @@
   gap: 14px;
 }
 
-.game-rooms-form-icon {
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 14px;
-  background: linear-gradient(135deg, #ffd35c, #f5a400);
-  box-shadow: 0 6px 18px rgba(245, 164, 0, 0.35);
-  color: #2a0a4a;
-}
-
-.game-rooms-form-icon svg { width: 26px; height: 26px; }
-
 .game-rooms-eyebrow {
   margin: 2px 0 4px;
   color: #e0a8ff;
@@ -337,19 +323,6 @@
 .choose-room-signout:focus-visible { outline: 3px solid #e0a8ff; outline-offset: 2px; }
 .choose-room-card:disabled { cursor: wait; }
 .choose-room-card > svg { flex: none; width: 20px; height: 20px; }
-
-.choose-room-icon {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 48px;
-  height: 48px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, #ffd35c, #f5a400);
-  color: #2a0a4a;
-}
-
-.choose-room-icon svg { width: 26px; height: 26px; }
 
 .choose-room-text { display: grid; flex: 1; justify-items: start; gap: 2px; min-width: 0; }
 .choose-room-name { font-size: 1.15rem; font-weight: 800; overflow-wrap: anywhere; }

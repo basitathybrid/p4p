@@ -268,7 +268,7 @@
 
 .p4p-features {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 9px;
   margin: 12px 0 20px;
 }

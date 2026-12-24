@@ -7,6 +7,7 @@ import { ROOM_STATUS_LABELS, cleanRoomCode, linkedRoomCode, lookUpGameRoom, swit
 import { askForGameRoom, roomsToChoose } from '../../roomChoice'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import './CustomerGameRooms.css'
+import { PageTitle, TilePicture } from '../ui/PageTitle'
 
 const PLAYER_MOBILE_ID_PATTERN = /^[Mm]-\d{3}-\d{3}-\d{3}$/
 
@@ -80,7 +81,7 @@ export function ChooseGameRoomPage() {
               onClick={() => open(room)}
               disabled={busyId !== null}
             >
-              <span className="choose-room-icon" aria-hidden="true"><Icon name="gamepad" /></span>
+              <TilePicture name="games" className="is-row" />
               <span className="choose-room-text">
                 <span className="choose-room-name">{room.name}</span>
                 <span className="choose-room-id">Game room ID: {room.roomCode}</span>
@@ -166,7 +167,7 @@ export function JoinGameRoomPage() {
   return (
     <AppLayout route="customer">
       <section className="game-rooms-page">
-        <div className="page-header compact"><h1>Add Gameroom</h1></div>
+        <PageTitle picture="games" title="Add Gameroom" />
         {joined ? (
           <div className="game-rooms-done" role="status">
             <Icon name="check" />
@@ -177,7 +178,6 @@ export function JoinGameRoomPage() {
         ) : (
           <form className="game-rooms-form" onSubmit={submit} noValidate>
             <div className="game-rooms-form-head">
-              <span className="game-rooms-form-icon" aria-hidden="true"><Icon name="gamepad" /></span>
               <div>
                 <p className="game-rooms-eyebrow">One login, more rooms</p>
                 <p className="game-rooms-intro">Enter the game room ID the new room gave you, and your player mobile ID there. You keep the same login.</p>

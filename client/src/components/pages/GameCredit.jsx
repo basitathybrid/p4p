@@ -7,6 +7,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import './GameCredit.css'
 import { trackEvent } from '../../analytics'
+import { PageTitle, TilePicture } from '../ui/PageTitle'
 
 
 const API = config.REST_API.GameCredit
@@ -144,11 +145,9 @@ function PlayerGameCredit() {
 
   return (
     <div className={`gc-player ${option ? 'has-selection' : ''}`}>
-      <p className="gc-intro">Turn your points into game credit. Our team checks each request and adds the credit for you.</p>
-
       <div className="gc-stats">
         <div className="gc-stat is-gold">
-          <Coin name="coins" size="lg" />
+          <TilePicture name="points" className="is-row" />
           <div>
             <small>Available points</small>
             <b>{formatPoints(available)}</b>
@@ -192,7 +191,7 @@ function PlayerGameCredit() {
                     aria-pressed={selected === item.amount}
                     onClick={() => choose(item.amount)}
                   >
-                    <Coin name="gamepad" size="lg" />
+                    <TilePicture name="games" className="is-row" />
                     <b>${item.amount}</b>
                     <span>{formatPoints(item.points)} points</span>
                     {affordable
@@ -208,7 +207,7 @@ function PlayerGameCredit() {
         <aside className="gc-panel" aria-label="Request game credit">
           {!option ? (
             <div className="gc-panel-empty">
-              <Coin name="gamepad" size="lg" />
+              <TilePicture name="games" className="is-row" />
               <p>Choose an amount to start your request.</p>
             </div>
           ) : (
@@ -216,7 +215,7 @@ function PlayerGameCredit() {
               <button type="button" className="gc-back" onClick={() => setSelected(null)}>← Back to amounts</button>
               <h2>Request game credit</h2>
               <div className="gc-chosen">
-                <Coin name="gamepad" />
+                <TilePicture name="games" className="is-row" />
                 <div><b>${option.amount} Game Credit</b><span>{formatPoints(option.points)} points</span></div>
               </div>
               <label className="gc-field">
@@ -261,7 +260,7 @@ function PlayerGameCredit() {
           <ul className="gc-history-list">
             {history.map((request) => (
               <li key={request.id}>
-                <Coin name="gamepad" />
+                <TilePicture name="games" className="is-row" />
                 <div className="gc-history-main">
                   <b>${request.amount} Game Credit <small>#{request.code}</small></b>
                   <span>{request.game} · {request.gameUsername}</span>
@@ -312,7 +311,7 @@ function PlayerGameCredit() {
 export function CustomerGameCreditPage() {
   return (
     <AppLayout route="customer">
-      <div className="page-header compact"><h1>Game Credit</h1></div>
+      <PageTitle picture="claim" title="Claim Game Credit" note="Turn your points into game credit. Our team checks each request and adds the credit for you." />
       <PlayerGameCredit />
     </AppLayout>
   )

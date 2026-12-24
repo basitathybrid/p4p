@@ -128,7 +128,7 @@
 .tier-how summary > svg { width: 18px; height: 18px; color: #f5c542; }
 .tier-how details[open] summary > svg { transform: rotate(180deg); }
 .tier-how summary:focus-visible { outline: 2px solid #ffcf55; outline-offset: 2px; border-radius: 8px; }
-.tier-how-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: linear-gradient(145deg, #ffe27a, #e0a32a); color: #2a1303; }
+.tier-how-icon { display: grid; place-items: center; flex: none; width: 28px; height: 28px; box-sizing: border-box; border: 1.5px solid #f5c542; border-radius: 50%; background: #fff8e1; color: #2a1303; }
 .tier-how-icon svg { width: 15px; height: 15px; }
 .tier-how details p { margin: 0 0 12px 38px; color: #d9c6f0; font-size: 13.5px; line-height: 1.5; }
 

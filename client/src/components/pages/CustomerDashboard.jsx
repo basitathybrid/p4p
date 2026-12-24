@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
-import promoGiftBox from '../../assets/more-than-just-play.png'
 import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText } from '../../tierWelcome'
 import { tierProgress } from '../../tierProgress'
 import { useMyCashback } from './Cashback'
@@ -34,6 +33,7 @@ import completeProfilePicture from '../../assets/complete-profile.svg'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
 import { buildHomeStats } from '../../homeStats'
+import { PageTitle, TilePicture } from '../ui/PageTitle'
 
 // The boxes with a picture of their own; the others keep a gold icon.
 const STAT_PICTURES = { points: myPointsPicture, rewards: myRewardsPicture, period: myDepositsPicture }
@@ -69,7 +69,7 @@ function formatActivityDateParts(value) {
   }
 }
 
-const OVERVIEW_CARDS = ['profile', 'status', 'tier', 'promo']
+const OVERVIEW_CARDS = ['profile', 'status', 'tier']
 
 function TierSection({ usage, children }) {
   const { features } = useRoomFeatures('customer')
@@ -103,7 +103,7 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
       <div className="profile-summary-card panel-card">
         <div className="profile-summary-heading">
           <div className="profile-summary-heading-title">
-            <span className="profile-summary-heading-icon"><Icon name="user" /></span>
+            <TilePicture name="profile" className="heading-picture" />
             <h3>Profile Summary</h3>
           </div>
           <button type="button" className="profile-summary-view-button">View Profile <span>→</span></button>
@@ -172,7 +172,7 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
       <div className="verification-card panel-card">
         <div className="verification-heading">
           <div className="verification-heading-title">
-            <span className="verification-heading-icon"><Icon name="user" /></span>
+            <span className="verification-heading-icon"><Icon name="shield" /></span>
             <h3>Account Status</h3>
           </div>
           <button type="button" className="profile-summary-view-button">View Details <span>→</span></button>
@@ -229,21 +229,6 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
         )}
       </div>
       )}
-
-      {show('promo') && (
-      <div className="promo-card panel-card">
-        <span className="promo-chip">LIMITED TIME</span>
-        <div className="promo-art" aria-hidden="true">
-          <img src={promoGiftBox} alt="" className="promo-art-image" />
-        </div>
-        <h3>
-          <span className="promo-title-accent">EXCLUSIVE</span>
-          <span className="promo-title-gold">BONUS &amp; PROMOS</span>
-        </h3>
-        <p>More Play. More Perks.</p>
-        <button type="button" className="promo-button">Check Now <span>→</span></button>
-      </div>
-      )}
     </div>
   )
 }
@@ -252,7 +237,7 @@ function CustomerTransactionsTable({ transactions, total, showViewAll = false })
   return (
     <div className="panel-card transactions-card">
       <div className="panel-header">
-        <h3>{showViewAll ? 'Recent Transactions' : 'Transaction History'} <span className="transaction-count">({total} total)</span></h3>
+        <h3 className="has-heading-picture">{showViewAll && <TilePicture name="transactions" className="heading-picture" />}{showViewAll ? 'Recent Transactions' : 'Transaction History'} <span className="transaction-count">({total} total)</span></h3>
         {showViewAll && <Link to="/customer/transactions" className="view-link">View All →</Link>}
       </div>
       <div className="table-scroll">
@@ -299,7 +284,7 @@ function CustomerRecentTransactionsList({ transactions, title = 'Recent Transact
   return (
     <section className="panel-card cm-tx-card">
       <div className="panel-header">
-        <h3>{title}{total !== null && <> <span className="transaction-count">({total} total)</span></>}</h3>
+        <h3 className="has-heading-picture">{showViewAll && <TilePicture name="transactions" className="heading-picture" />}{title}{total !== null && <> <span className="transaction-count">({total} total)</span></>}</h3>
         {showViewAll && <Link to="/customer/transactions" className="view-link">View All →</Link>}
       </div>
       {transactions.length === 0 ? (
@@ -326,7 +311,6 @@ function CustomerRecentTransactionsList({ transactions, title = 'Recent Transact
 const SECTION_TITLES = {
   profile: 'My Profile',
   tiers: 'Tiers & Rewards',
-  promos: 'Bonus & Promos',
 }
 
 function CustomerApprovedDashboard({ application, usage, transactions, pointsBalance = null, summary = null, section = null }) {
@@ -484,12 +468,11 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
     return (
       <div className={`customer-dashboard-shell customer-section-page${section === 'tiers' ? ' customer-tiers-page' : ''}`}>
         <div className="dashboard-inner">
-          <div className="page-header compact"><h1>{SECTION_TITLES[section]}</h1></div>
+          <PageTitle picture={section} title={SECTION_TITLES[section]} />
           {section === 'profile' && <CustomerOverview application={application} usage={usage} profileImage={profileImage} cards={['profile', 'status']} />}
           {section === 'tiers' && (
             <TierSection usage={usage}>{statsSection}</TierSection>
           )}
-          {section === 'promos' && <CustomerOverview application={application} usage={usage} profileImage={profileImage} cards={['promo']} />}
         </div>
       </div>
     )
@@ -766,10 +749,7 @@ function CustomerTransactions() {
 
   return (
     <div className="customer-transactions-page">
-      <header className="customer-transactions-heading">
-        <h1>Transactions</h1>
-        <p>Review your transaction history.</p>
-      </header>
+      <PageTitle picture="transactions" title="Transactions" />
       {isCompact ? (
         <CustomerRecentTransactionsList
           transactions={state.transactions}

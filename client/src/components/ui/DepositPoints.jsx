@@ -7,6 +7,7 @@ import { TierBadge } from './Icon'
 import '../pages/GameCredit.css'
 import '../pages/Referrals.css'
 import '../pages/Cashback.css'
+import { TierPicture } from './TierPicture'
 
 // On the player's Daily Missions page: the points a big deposit gives them.
 export function PlayerDepositPoints({ data }) {
@@ -19,7 +20,7 @@ export function PlayerDepositPoints({ data }) {
         <ul className="cb-rates">
           {TIERS.map((name) => (
             <li key={name} className={name === tier ? 'is-mine' : ''}>
-              <TierBadge label={name} /><b>{formatPoints(points[name])}</b><small>points</small>
+              <TierPicture tier={name} /><span>{name}</span><b>{formatPoints(points[name])}</b><small>points</small>
             </li>
           ))}
         </ul>

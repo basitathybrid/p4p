@@ -10,6 +10,8 @@ import { TierBadge } from '../ui/Icon'
 import './GameCredit.css'
 import './Referrals.css'
 import './Cashback.css'
+import { PageTitle } from '../ui/PageTitle'
+import { TierPicture } from '../ui/TierPicture'
 
 const API = config.REST_API.Cashback
 
@@ -133,7 +135,7 @@ function PlayerCashback() {
               <h2>What each tier earns</h2>
               <ul className="cb-rates">
                 {current.steps.map((step, index) => (
-                  <li key={step.tier} className={step.tier === current.tier && current.counting ? 'is-mine' : ''}><TierBadge label={step.tier} /><b>{step.rate}%</b><small>{index === 0 ? 'From your first $1' : `From ${formatDeposits(step.minimum)}`}</small></li>
+                  <li key={step.tier} className={step.tier === current.tier && current.counting ? 'is-mine' : ''}><TierPicture tier={step.tier} /><span>{step.tier}</span><b>{step.rate}%</b><small>{index === 0 ? 'From your first $1' : `From ${formatDeposits(step.minimum)}`}</small></li>
                 ))}
               </ul>
               <p className="gc-muted gc-small">{current.welcomeUntil ? `Welcome Month: every deposit earns ${current.rateNow}% until ${dayName(current.welcomeUntil)}. After that your rate follows the tier your deposits earned.` : current.endsOn ? `Your ${current.days} days end on ${dayName(current.endsOn)}. Then deposits start again from $0.` : `Your ${current.days} days start with a deposit. After them you start again from $0.`}{' '}When a deposit takes you into a higher tier, the part above that line earns the higher rate.</p>
@@ -149,7 +151,7 @@ function PlayerCashback() {
 export function CustomerCashbackPage() {
   return (
     <AppLayout route="customer">
-      <div className="page-header compact"><h1>Cashback</h1></div>
+      <PageTitle picture="cashback" title="Cashback" />
       <PlayerCashback />
     </AppLayout>
   )

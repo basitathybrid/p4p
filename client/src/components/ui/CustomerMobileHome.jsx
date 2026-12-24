@@ -161,7 +161,6 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
 
   const birthdayTileBadge = birthdayBadge(birthday)
   // Shown in this order, both when scrolling and under "See all".
-  // Bonus & Promos (/customer/promos) is left out for now; desktop still shows its card.
   const tiles = [
     { label: 'Golden Dragon Lounge', picture: dragonLoungePicture, to: '/customer/games/golden-dragon' },
     { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },

@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import { Icon } from '../ui/Icon'
+import { PageTitle, TilePicture } from '../ui/PageTitle'
+import { initials } from '../../initials'
 
 const ACCOUNT_CONFIG = {
   customer: {
@@ -165,18 +167,22 @@ export function AccountSettings({ role, onProfileChange, displayUser }) {
 
   return (
     <section className="account-settings-page">
-      <header className="account-settings-heading">
-        <div>
-          <p className="eyebrow">Account</p>
-          <h1>Settings</h1>
-          <p>Manage your profile, picture, and password.</p>
-        </div>
-      </header>
+      {role === 'customer'
+        ? <PageTitle picture="settings" title="Settings" note="Manage your profile, picture, and password." />
+        : (
+          <header className="account-settings-heading">
+            <div>
+              <p className="eyebrow">Account</p>
+              <h1>Settings</h1>
+              <p>Manage your profile, picture, and password.</p>
+            </div>
+          </header>
+        )}
 
       <section className="account-settings-card">
         <div className="account-settings-card-heading">
           <div className="account-settings-avatar">
-            {profileImage ? <img src={profileImage} alt="Your profile" /> : <Icon name="user" />}
+            {profileImage ? <img src={profileImage} alt="Your profile" /> : (role === 'customer' && initials(form.name, '')) || <Icon name="user" />}
           </div>
           <div>
             <h2>Profile picture</h2>
@@ -205,7 +211,7 @@ export function AccountSettings({ role, onProfileChange, displayUser }) {
       {account.saveUrl && (
       <section className="account-settings-card">
         <div className="account-settings-card-title">
-          <h2>Personal information</h2>
+          <h2>{role === 'customer' && <TilePicture name="complete" />}Personal information</h2>
           <p>Update the name and email address associated with your account.</p>
         </div>
         {profileStatus.message && <div className={`status-banner ${profileStatus.type}`}>{profileStatus.message}</div>}
@@ -246,7 +252,7 @@ export function AccountSettings({ role, onProfileChange, displayUser }) {
 
       <section className="account-settings-card">
         <div className="account-settings-card-title">
-          <h2>Change password</h2>
+          <h2>{role === 'customer' && <span className="line-picture" aria-hidden="true"><Icon name="lock" /></span>}Change password</h2>
           <p>Choose a new password with at least 8 characters.</p>
         </div>
         {passwordStatus.message && <div className={`status-banner ${passwordStatus.type}`}>{passwordStatus.message}</div>}
