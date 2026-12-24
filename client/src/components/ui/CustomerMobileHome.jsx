@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
+import transactionsPicture from '../../assets/transactions.png'
 import dragonLoungePicture from '../../assets/dragon-lounge.svg'
 import myDepositsPicture from '../../assets/my-deposits.png'
 import myPointsPicture from '../../assets/my-points.png'
@@ -155,7 +156,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     { label: 'Golden Dragon Lounge', picture: dragonLoungePicture, to: '/customer/games/golden-dragon' },
     { label: 'Claim Game Credit', icon: 'coins', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
     { label: 'Daily Missions', icon: 'spark', to: '/customer/missions', badge: missions.length ? (missionsLeft ? { text: `${missionsLeft} left`, tone: 'purple' } : { text: 'Done', tone: 'green' }) : null },
-    { label: 'Transactions', icon: 'history', to: '/customer/transactions' },
+    { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
     { label: 'Birthday Freeplay', icon: 'gift', to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
     { label: 'Chat With Us', icon: 'headset', to: '/customer/chat', badge: unreadChatCount > 0 ? { text: unreadChatCount > 99 ? '99+' : String(unreadChatCount), tone: 'red' } : null },
     { label: 'My Profile', icon: 'user', to: '/customer/profile' },
