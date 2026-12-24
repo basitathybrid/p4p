@@ -21,6 +21,10 @@ test('deposits under the minimum give none, but still count for the tier', () =>
 
 test('fees do not matter: $100 sent is $100', () => {
   assert.deepEqual(pointsFor([on('2027-01-02', 96.37, { sent: 100 })]), [100]);
+  // Rounded once: $123.76 is 247.52 points as Silver.
+  assert.equal(pointsFor([on('2027-01-01', 2000), on('2027-01-02', 122.58, { sent: 123.76 })])[1], 248);
+  const welcome = { from: '2027-01-01 00:00:00', to: '2027-02-01 00:00:00', keptUntil: '2027-03-01' };
+  assert.deepEqual(pointsFor([on('2027-01-02', 494.74, { sent: 499.3 })], welcome), [2497], '2,496.5 rounds up');
   assert.deepEqual(pointsFor([on('2027-01-02', 95, { sent: 99 })]), [0]);
 });
 

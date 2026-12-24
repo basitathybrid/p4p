@@ -27,6 +27,8 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   await db.query('DELETE FROM cashback_settings');
   await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL, ended_at = NULL');
   await db.query("DELETE FROM notifications WHERE event_key LIKE 'cashback:%' OR event_key LIKE 'tier-%'");
+  await db.query('DELETE FROM deposit_points');
+  await db.query('DELETE FROM deposit_point_settings');
   for (const [tier, minimum] of [['Bronze', 300], ['Silver', 2000], ['Gold', 9000], ['Diamond', 15000]]) {
     await db.query('UPDATE tier_thresholds SET minimum_volume = ? WHERE game_room_id = 1 AND tier_name = ?', [minimum, tier]);
   }

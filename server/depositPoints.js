@@ -44,11 +44,14 @@ const parseJson = (value) => (typeof value === 'string' ? JSON.parse(value) : va
 // Pure: the points of each deposit { id, amount, sent, at, rules }, oldest first. rules.scale is
 // set when the value of a point changed after the deposit (gameCredit.js).
 function pointsFor(deposits, welcome, lengths) {
-  return workOut(deposits, welcome, lengths).map(({ cashback }, index) => {
+  return workOut(deposits, welcome, lengths).map(({ parts }, index) => {
     const { amount, sent, rules } = deposits[index];
     if (!rules || cents(sent) < cents(rules.minDeposit) || !cents(amount)) return 0;
-    // 1% of a dollar is a cent, and stands for one point.
-    return Math.round(cents(cashback) * (cents(sent) / cents(amount)) * (rules.scale || 1));
+    // From the parts, not from the cashback: that is already rounded, and rounding twice is a
+    // point off. Points per $1 have up to two decimals, so x 100
+    // is a whole number, and dividing last keeps an exact half rounding up.
+    const afterFees = parts.reduce((sum, part) => sum + cents(part.amount) * Math.round(part.rate * 100), 0);
+    return Math.round((afterFees * cents(sent) * (rules.scale || 1)) / (cents(amount) * 10000));
   });
 }
 
