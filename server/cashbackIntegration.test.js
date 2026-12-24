@@ -323,7 +323,7 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   await clear();
   const available = async () => (await getPointsSummary(ANN, 1)).available;
   const start = await available();
-  const wanted = { enabled: true, perDollar: { Bronze: 1, Silver: 2, Gold: 3, Diamond: 5 }, minDeposit: 100 };
+  const wanted = { enabled: true, points: { Bronze: 100, Silver: 200, Gold: 300, Diamond: 500 }, minDeposit: 100 };
   assert.equal((await app2('deposit-points/settings', 'GET', player)).status, 403);
   assert.equal((await app2('deposit-points/settings', 'PUT', player, wanted)).status, 403);
   assert.equal((await app2('customer/missions', 'GET', player)).body.depositPoints, null);
@@ -336,12 +336,13 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   await deposit(ANN, 50, day0);
   assert.equal(await available(), start + 100, '$100 gives 100, $50 gives none');
   const gold = await deposit(ANN, 9000, day0);
-  // $1,850 at 1, $7,000 at 2 and $150 at 3.
-  assert.equal(await available(), start + 100 + 1850 + 14000 + 450);
+  assert.equal(await available(), start + 200, 'a big one gives the same 100');
+  await deposit(ANN, 100, day0);
+  assert.equal(await available(), start + 200 + 300, 'now Gold');
   await refund(gold, ANN);
-  assert.equal(await available(), start + 100, 'a refund takes them back');
+  assert.equal(await available(), start + 200, 'a refund takes its points back, and the Gold tier it gave');
   const view = (await app2('customer/missions', 'GET', player)).body.depositPoints;
-  assert.deepEqual([view.tier, view.minDeposit, view.recent], ['Bronze', 100, [{ day: day0, deposit: 100, points: 100 }]]);
+  assert.deepEqual([view.tier, view.minDeposit, view.recent], ['Bronze', 100, Array(2).fill({ day: day0, deposit: 100, points: 100 })]);
   assert.deepEqual((await app2('deposit-points/me', 'GET', player)).body.depositPoints, view);
   assert.equal((await app2('deposit-points/me', 'GET', staff)).status, 403);
   const history = (await app2(`supervisor/customers/${ANN}/mission-rewards`, 'GET', staff)).body;

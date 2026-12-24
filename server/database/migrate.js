@@ -1343,6 +1343,22 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // The points became a fixed number per deposit instead of a number for every dollar.
+    id: '049_deposit_points_fixed',
+    async up(conn) {
+      const columns = ['bronze', 'silver', 'gold', 'diamond'];
+      await conn.query(`ALTER TABLE deposit_point_settings ${columns.map((column) => `MODIFY ${column} DECIMAL(12, 2) NOT NULL`).join(', ')}`);
+      await conn.query(`UPDATE deposit_point_settings SET ${columns.map((column) => `${column} = LEAST(100000, ROUND(${column} * min_deposit))`).join(', ')}`);
+      await conn.query(`ALTER TABLE deposit_point_settings ${columns.map((column) => `MODIFY ${column} INT UNSIGNED NOT NULL`).join(', ')}`);
+      const [rows] = await conn.query('SELECT game_room_id, transaction_id, rules FROM deposit_points');
+      for (const row of rows) {
+        const rules = typeof row.rules === 'string' ? JSON.parse(row.rules) : row.rules;
+        rules.steps = rules.steps.map((step) => ({ ...step, rate: Math.round(step.rate * rules.minDeposit) }));
+        await conn.query('UPDATE deposit_points SET rules = ? WHERE game_room_id = ? AND transaction_id = ?', [JSON.stringify(rules), row.game_room_id, row.transaction_id]);
+      }
+    },
+  },
 ];
 
 async function migrateDatabase() {

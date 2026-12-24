@@ -93,7 +93,7 @@ function TierLadder({ tier, thresholds, volume, tierOverride, rates, points, day
           return (
             <li key={threshold.name} className={`tier-ladder-step is-${state}`}>
               <span className={`tier-ladder-badge tier-${key}`}><Icon name={TIER_LADDER_ICONS[key] || 'star'} /></span>
-              <span className="tier-ladder-name"><b>{threshold.name}</b><small>{index === 0 ? 'From your first deposit' : `From ${formatWholeCurrency(threshold.minimum)} in ${days} days`}</small>{rates[threshold.name] > 0 && <small className="tier-ladder-rate">{rates[threshold.name]}% cashback</small>}{points?.perDollar[threshold.name] > 0 && <small className="tier-ladder-rate">{tierPointsText(points, threshold.name)}</small>}</span>
+              <span className="tier-ladder-name"><b>{threshold.name}</b><small>{index === 0 ? 'From your first deposit' : `From ${formatWholeCurrency(threshold.minimum)} in ${days} days`}</small>{rates[threshold.name] > 0 && <small className="tier-ladder-rate">{rates[threshold.name]}% cashback</small>}{points?.points[threshold.name] > 0 && <small className="tier-ladder-rate">{tierPointsText(points, threshold.name)}</small>}</span>
               {pill}
             </li>
           )

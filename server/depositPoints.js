@@ -1,11 +1,12 @@
-// Points on big deposits. A single deposit of at least the room's minimum ($100 unless changed)
-// gives points for every dollar, and how many depends on the player's tier. It comes on top of
-// Daily Missions, which count every deposit, and of cashback.
+// Points on big deposits. Every single deposit of at least the room's minimum ($100 unless
+// changed) gives a fixed number of points that depends on the player's tier: a $200 deposit
+// gives the same as a $100 one. It comes on top of Daily Missions, which count every deposit,
+// and of cashback.
 //
-// It uses the sums of cashback (cashbackService.workOut): the same tiers, periods and Welcome
-// Month, where N points per $1 stand for N%. As there, the rules of the moment are locked in with
-// each deposit, and a refund takes its points back. Whether a deposit is big enough and its
-// points go by the amount the player sent, before PayFe's fees; tiers count it after fees.
+// Tiers, periods and Welcome Month are those of cashback (cashbackService.workOut), with the
+// points in place of the rates. The tier is the one the player had before the deposit. As
+// there, the rules of the moment are locked in with each deposit, and a refund takes its points
+// back. Whether a deposit is big enough goes by what the player sent, before PayFe's fees.
 const express = require('express');
 const db = require('./db');
 const { requireAuth, requireCustomerAuth, requireSupervisorAuth } = require('./auth');
@@ -18,8 +19,8 @@ const { COUNTED_DEPOSIT_SQL, getWelcomeWindow, getPeriodLengths } = require('./t
 const { shownTierSql } = require('./tierWelcome');
 const { TIERS, cents, buildRules, workOut } = require('./cashbackService');
 
-const DEFAULTS = { enabled: false, perDollar: { Bronze: 1, Silver: 2, Gold: 3, Diamond: 5 }, minDeposit: 100, startsAt: null, updatedBy: null };
-const MAX_PER_DOLLAR = 1000;
+const DEFAULTS = { enabled: false, points: { Bronze: 100, Silver: 200, Gold: 300, Diamond: 500 }, minDeposit: 100, startsAt: null, updatedBy: null };
+const MAX_POINTS = 100000;
 const MAX_MIN_DEPOSIT = 100000;
 const RECENT = 5;
 
@@ -29,10 +30,10 @@ async function getSettings(conn, gameRoomId) {
      FROM deposit_point_settings WHERE game_room_id = ?`,
     [gameRoomId],
   );
-  if (!row) return { ...DEFAULTS, perDollar: { ...DEFAULTS.perDollar } };
+  if (!row) return { ...DEFAULTS, points: { ...DEFAULTS.points } };
   return {
     enabled: Boolean(Number(row.enabled)),
-    perDollar: Object.fromEntries(TIERS.map((tier) => [tier, Number(row[tier.toLowerCase()])])),
+    points: Object.fromEntries(TIERS.map((tier) => [tier, Number(row[tier.toLowerCase()])])),
     minDeposit: Number(row.min_deposit),
     startsAt: row.starts_at,
     updatedBy: row.updated_by,
@@ -45,13 +46,11 @@ const parseJson = (value) => (typeof value === 'string' ? JSON.parse(value) : va
 // set when the value of a point changed after the deposit (gameCredit.js).
 function pointsFor(deposits, welcome, lengths) {
   return workOut(deposits, welcome, lengths).map(({ parts }, index) => {
-    const { amount, sent, rules } = deposits[index];
-    if (!rules || cents(sent) < cents(rules.minDeposit) || !cents(amount)) return 0;
-    // From the parts, not from the cashback: that is already rounded, and rounding twice is a
-    // point off. Points per $1 have up to two decimals, so x 100
-    // is a whole number, and dividing last keeps an exact half rounding up.
-    const afterFees = parts.reduce((sum, part) => sum + cents(part.amount) * Math.round(part.rate * 100), 0);
-    return Math.round((afterFees * cents(sent) * (rules.scale || 1)) / (cents(amount) * 10000));
+    const { sent, rules } = deposits[index];
+    if (!rules || !parts.length || cents(sent) < cents(rules.minDeposit)) return 0;
+    // The first part is in the tier the player had before this deposit. Rounded up, as when the
+    // value of a point changes.
+    return Math.ceil(parts[0].rate * (rules.scale || 1) - 1e-6);
   });
 }
 
@@ -68,7 +67,7 @@ async function refreshDepositPoints(conn, phone, gameRoomId) {
   let rulesNow = null;
   if (running) {
     const [[usage]] = await conn.query('SELECT tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ?', [phone, gameRoomId]);
-    const rules = await buildRules(conn, gameRoomId, { rates: settings.perDollar, monthlyLimit: null }, usage?.tier_override || null);
+    const rules = await buildRules(conn, gameRoomId, { rates: settings.points, monthlyLimit: null }, usage?.tier_override || null);
     rulesNow = { ...rules, from: settings.startsAt, minDeposit: settings.minDeposit };
   }
   const [rows] = await conn.query(
@@ -114,7 +113,7 @@ async function readPlayerDepositPoints(conn, phone, gameRoomId) {
     [phone, gameRoomId],
   );
   return {
-    tier: usage?.tier || (welcome?.active ? 'Diamond' : 'Bronze'), perDollar: settings.perDollar, minDeposit: settings.minDeposit, pointsPerDollar,
+    tier: usage?.tier || (welcome?.active ? 'Diamond' : 'Bronze'), points: settings.points, minDeposit: settings.minDeposit, pointsPerDollar,
     recent: recent.map((row) => ({ day: row.day, deposit: Number(row.deposit), points: Number(row.points) })),
   };
 }
@@ -122,19 +121,19 @@ async function readPlayerDepositPoints(conn, phone, gameRoomId) {
 // Pure: the settings from the form, or what is wrong with them.
 function readSettings(body) {
   if (typeof body?.enabled !== 'boolean') return { error: 'Choose whether points on big deposits are on or off.' };
-  const perDollar = {};
+  const points = {};
   for (const tier of TIERS) {
-    const value = body.perDollar?.[tier];
-    if (typeof value !== 'number' || !(value >= 0 && value <= MAX_PER_DOLLAR) || Math.abs(value * 100 - Math.round(value * 100)) > 1e-6) {
-      return { error: `The ${tier} points must be a number from 0 to ${MAX_PER_DOLLAR}.` };
+    const value = body.points?.[tier];
+    if (!Number.isInteger(value) || value < 0 || value > MAX_POINTS) {
+      return { error: `The ${tier} points must be a whole number from 0 to ${MAX_POINTS.toLocaleString('en-US')}.` };
     }
-    perDollar[tier] = Math.round(value * 100) / 100;
+    points[tier] = value;
   }
   const { minDeposit } = body;
   if (!Number.isInteger(minDeposit) || minDeposit < 1 || minDeposit > MAX_MIN_DEPOSIT) {
     return { error: `The smallest deposit must be a whole dollar amount from $1 to $${MAX_MIN_DEPOSIT.toLocaleString('en-US')}.` };
   }
-  return { settings: { enabled: body.enabled, perDollar, minDeposit } };
+  return { settings: { enabled: body.enabled, points, minDeposit } };
 }
 
 const router = express.Router();
@@ -181,7 +180,7 @@ router.put('/settings', requireSupervisorAuth, express.json({ limit: '2kb' }), a
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), bronze = VALUES(bronze), silver = VALUES(silver), gold = VALUES(gold),
          diamond = VALUES(diamond), min_deposit = VALUES(min_deposit), starts_at = VALUES(starts_at), updated_by = VALUES(updated_by)`,
-      [gameRoomId, settings.enabled ? 1 : 0, ...TIERS.map((tier) => settings.perDollar[tier]), settings.minDeposit, starts, String(req.user.name || req.user.username || 'Supervisor').slice(0, 255)],
+      [gameRoomId, settings.enabled ? 1 : 0, ...TIERS.map((tier) => settings.points[tier]), settings.minDeposit, starts, String(req.user.name || req.user.username || 'Supervisor').slice(0, 255)],
     );
     await writeAuditLog(req.user, 'deposit_points_updated', 'settings', 'deposit_points', { before, after: settings }, conn);
     await conn.commit();

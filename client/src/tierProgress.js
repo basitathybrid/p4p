@@ -47,8 +47,9 @@ export function tierGuide(usage, { cashback = null, points = null, loungeOn = fa
     guide.push({ icon: 'money', title: 'What your tier does', text: `It sets how much cashback you get on every deposit. You're ${cashback.tier}, so you get ${cashback.rateNow}% back: ${formatCashback(cashback.rateNow)} for every $100.${names}` })
   }
 
-  if (points?.perDollar[points.tier] > 0) {
-    guide.push({ icon: 'star', title: `Points on ${formatDeposits(points.minDeposit)} deposits`, text: `One deposit of ${formatDeposits(points.minDeposit)} or more also gives you points, on top of Daily Missions. ${welcome && !usage.tier_override ? depositPointsText(points).replace(/^You're \w+:/, 'During Welcome Month everyone gets the Diamond points:') : depositPointsText(points)}` })
+  if (points?.points[points.tier] > 0) {
+    const text = depositPointsText(points)
+    guide.push({ icon: 'star', title: `Points on ${formatDeposits(points.minDeposit)}+ deposits`, text: `${welcome && !usage.tier_override ? text.replace(/^You're \w+:/, 'During Welcome Month everyone gets the Diamond points:') : text} They come on top of Daily Missions.` })
   }
 
   if (usage?.tier_override) {

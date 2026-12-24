@@ -10,25 +10,24 @@ export function pointsWorth(points, pointsPerDollar) {
 }
 
 // The line under the player's heading.
-export function depositPointsText({ tier, perDollar, minDeposit, pointsPerDollar }) {
-  const points = Math.round(perDollar[tier] * minDeposit)
-  return `You're ${tier}: ${formatDeposits(minDeposit)} gives you ${pointsWorth(points, pointsPerDollar)}, and every dollar more adds ${formatPoints(perDollar[tier])}.`
+export function depositPointsText({ tier, points, minDeposit, pointsPerDollar }) {
+  return `You're ${tier}: every deposit of ${formatDeposits(minDeposit)} or more gives you ${pointsWorth(points[tier], pointsPerDollar)}. A bigger deposit gives the same points.`
 }
 
 // Under each tier on the Tiers page.
-export const tierPointsText = ({ perDollar, minDeposit }, tier) => `${formatPoints(Math.round(perDollar[tier] * minDeposit))} points on a ${formatDeposits(minDeposit)} deposit`
+export const tierPointsText = ({ points, minDeposit }, tier) => `${formatPoints(points[tier])} points on a ${formatDeposits(minDeposit)}+ deposit`
 
 // ---------- Settings form (everything typed is text) ----------
 
 export const toDraft = (settings) => ({
   enabled: settings.enabled,
-  perDollar: Object.fromEntries(TIERS.map((tier) => [tier, String(settings.perDollar[tier])])),
+  points: Object.fromEntries(TIERS.map((tier) => [tier, String(settings.points[tier])])),
   minDeposit: String(settings.minDeposit),
 })
 
 export function draftProblem(draft) {
   for (const tier of TIERS) {
-    if (!/^\d{1,4}(\.\d{1,2})?$/.test(draft.perDollar[tier]) || Number(draft.perDollar[tier]) > 1000) return `The ${tier} points must be a number from 0 to 1,000.`
+    if (!/^\d{1,6}$/.test(draft.points[tier]) || Number(draft.points[tier]) > 100000) return `The ${tier} points must be a whole number from 0 to 100,000.`
   }
   if (!/^\d{1,6}$/.test(draft.minDeposit) || Number(draft.minDeposit) < 1 || Number(draft.minDeposit) > 100000) return 'The smallest deposit must be a whole dollar amount from $1 to $100,000.'
   return ''
@@ -36,6 +35,6 @@ export function draftProblem(draft) {
 
 export const fromDraft = (draft) => ({
   enabled: draft.enabled,
-  perDollar: Object.fromEntries(TIERS.map((tier) => [tier, Number(draft.perDollar[tier])])),
+  points: Object.fromEntries(TIERS.map((tier) => [tier, Number(draft.points[tier])])),
   minDeposit: Number(draft.minDeposit),
 })
