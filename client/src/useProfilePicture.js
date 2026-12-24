@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import config from './config'
+import { shrinkProfilePhoto } from './profilePhoto'
 
 const profiles = {
   customer: { url: config.REST_API.Customer.ProfilePicture, tokenKey: 'p4p_customer_token' },
@@ -97,10 +98,11 @@ export function useProfilePicture(role, legacyKey) {
     setUploading(true)
     setError('')
     try {
+      const photo = await shrinkProfilePhoto(file)
       const response = await fetch(url, {
         method: 'POST',
-        headers: { Authorization: `Bearer ${token}`, 'Content-Type': file.type },
-        body: file,
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': photo.type },
+        body: photo,
       })
       if (!response.ok) {
         const result = await response.json().catch(() => ({}))

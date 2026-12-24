@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 
 process.env.JWT_SECRET = 'community-feed-test-secret';
+process.env.PROFILE_IMAGE_STORAGE_DIR = require('path').join(require('os').tmpdir(), `p4p-feed-photos-${process.pid}`);
 const db = require('./db');
 require('./gameRooms').isActiveStaff = async () => true; // staff accounts here are all switched on
 // Every game room has every feature switched on in these tests.
@@ -43,6 +44,52 @@ test('only approved members and active supervisors can open the feed', async () 
     assert.equal(await status(signCustomerToken('approved-phone')), 403, 'approved members cannot open the supervisor approvals');
   } finally {
     db.query = query;
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('profile photos reach only people who can see the post, and never show a phone number', async () => {
+  const { storeProfileImage, removeProfileImage } = require('./services/profileImageStorage');
+  const photo = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.from('photo')]);
+  const key = await storeProfileImage('15550001111', 'image/png', photo, 'customers');
+  const post = (over) => ({ id: 1, author_role: 'customer', author_id: '15550001111', author_name: 'Sara K.', body: 'Hi', status: 'approved', seconds_ago: 5, ...over });
+  const posts = { 1: post(), 2: post({ id: 2, status: 'pending' }), 3: post({ id: 3, author_id: '15550002222', author_name: 'Bo L.' }) };
+  const query = db.query;
+  db.query = async (sql, params) => {
+    if (sql.includes('FROM applications WHERE phone')) return [[{ name: 'Bo Lee', status: 'approved' }]];
+    if (sql.includes('FROM customers WHERE phone IN')) return [params[0].includes('15550001111') ? [{ id: '15550001111', profile_image_key: key }] : []];
+    if (sql.includes('FROM feed_posts p WHERE p.id = ?')) return [[posts[params[0]]].filter(Boolean)];
+    if (sql.includes('FROM feed_comments WHERE id = ?')) return [params[0] === 8 ? [{ post_id: 2, author_role: 'customer', author_id: '15550001111' }] : []];
+    if (sql.includes('FROM feed_images') || sql.includes('FROM feed_likes') || sql.includes('COUNT(*) AS total FROM feed_comments')) return [[]];
+    if (sql.includes('FROM feed_posts p')) return [Object.values(posts).filter((row) => row.status === 'approved').map((row) => ({ ...row }))];
+    if (sql.includes('FROM feed_comments c')) return [[]];
+    if (sql.includes('game_room')) return [[]];
+    throw new Error(`Unexpected SQL: ${sql}`);
+  };
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const get = (url) => fetch(`http://127.0.0.1:${server.address().port}/api/feed${url}`, { headers: { Authorization: `Bearer ${signCustomerToken('15550002222')}` } });
+  try {
+    const withPhoto = await (await get('/posts/1')).json();
+    assert.equal(withPhoto.post.author.photo.path, 'post/1');
+    assert.match(withPhoto.post.author.photo.version, /^[0-9a-f]{16}$/);
+    assert.ok(!JSON.stringify(withPhoto).includes('15550001111'), 'no phone number');
+    assert.ok(!JSON.stringify(withPhoto).includes(key), 'no storage name');
+    assert.equal((await (await get('/posts/3')).json()).post.author.photo, null, 'initials when there is no photo');
+
+    const image = await get('/photos/post/1');
+    assert.equal(image.status, 200);
+    assert.equal(image.headers.get('content-type'), 'image/png');
+    assert.deepEqual(Buffer.from(await image.arrayBuffer()), photo);
+    assert.equal((await get('/photos/post/2')).status, 404, "someone else's waiting post");
+    assert.equal((await get('/photos/comment/8')).status, 404, 'a comment on a post this member cannot see');
+    assert.equal((await get('/photos/post/3')).status, 404, 'no photo');
+    assert.equal((await get('/photos/post/99')).status, 404, 'deleted or in another room');
+    assert.equal((await get('/photos/me')).status, 404);
+    assert.equal((await get('/photos/person/1')).status, 400);
+  } finally {
+    db.query = query;
+    await removeProfileImage(key);
     await new Promise((resolve) => server.close(resolve));
   }
 });

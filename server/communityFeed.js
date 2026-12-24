@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const express = require('express');
 const db = require('./db');
 const { requireAuth } = require('./auth');
@@ -6,6 +7,7 @@ const { createNotification, notifySupervisors } = require('./notificationService
 const { validateFile } = require('./supportChat');
 const { requestRoomId } = require('./gameRooms');
 const { storeFeedImage, readFeedImage, removeFeedImage } = require('./services/feedImageStorage');
+const { openProfileImage } = require('./services/profileImageStorage');
 
 // Community feed: Damian and the supervisors post news and pictures for every approved member;
 // members like, comment and report, and may share their own posts, which wait for any
@@ -96,12 +98,42 @@ function requireStaff(req, res, next) {
 
 const isMine = (row, viewer) => row.author_role === viewer.role && String(row.author_id) === viewer.id;
 
+// Profile photos in the feed. The app asks for a photo by post or comment, never by person: a
+// member's id is their phone number and must not reach other members. The version changes when
+// the photo does, so the app loads each photo once and still shows a new one.
+const PHOTO_TABLES = { supervisor: ['supervisors', 'id'], customer: ['customers', 'phone'] };
+
+async function addPhotoKeys(rows) {
+  for (const [role, [table, column]] of Object.entries(PHOTO_TABLES)) {
+    const ids = [...new Set(rows.filter((row) => row?.author_role === role).map((row) => String(row.author_id)))];
+    if (!ids.length) continue;
+    try {
+      const [accounts] = await db.query(`SELECT ${column} AS id, profile_image_key FROM ${table} WHERE ${column} IN (?) AND profile_image_key IS NOT NULL`, [ids]);
+      const keys = new Map(accounts.map((account) => [String(account.id), account.profile_image_key]));
+      for (const row of rows) if (row?.author_role === role) row.photo_key = keys.get(String(row.author_id)) || null;
+    } catch (error) {
+      // The feed still works with initials.
+      console.error('load feed profile photos failed:', error);
+    }
+  }
+  return rows;
+}
+
+function photoOf(row, path) {
+  if (!row.photo_key) return null;
+  return { path, version: crypto.createHash('sha256').update(row.photo_key).digest('hex').slice(0, 16) };
+}
+
+function mapAuthor(row, path) {
+  return { name: row.author_name, initials: initials(row.author_name), isStaff: row.author_role === 'supervisor', photo: photoOf(row, path) };
+}
+
 function mapComment(row, viewer) {
   return {
     id: Number(row.id),
     postId: Number(row.post_id),
     body: row.body,
-    author: { name: row.author_name, initials: initials(row.author_name), isStaff: row.author_role === 'supervisor' },
+    author: mapAuthor(row, `comment/${Number(row.id)}`),
     secondsAgo: Math.max(0, Number(row.seconds_ago) || 0),
     isMine: isMine(row, viewer),
     canDelete: viewer.isStaff || isMine(row, viewer),
@@ -134,6 +166,7 @@ async function hydratePosts(rows, viewer, { latestComments = false } = {}) {
       [ids],
     );
   }
+  await addPhotoKeys([...rows, ...recent]);
   const byPost = (list) => list.reduce((map, row) => map.set(Number(row.post_id), [...(map.get(Number(row.post_id)) || []), row]), new Map());
   const imageMap = byPost(images);
   const commentMap = byPost(recent);
@@ -148,7 +181,7 @@ async function hydratePosts(rows, viewer, { latestComments = false } = {}) {
       body: row.body,
       status: row.status,
       declineReason: row.decline_reason || null,
-      author: { name: row.author_name, initials: initials(row.author_name), isStaff: row.author_role === 'supervisor' },
+      author: mapAuthor(row, `post/${id}`),
       secondsAgo: Math.max(0, Number(row.seconds_ago) || 0),
       images: (imageMap.get(id) || []).map((image) => ({ id: Number(image.id), width: Number(image.width), height: Number(image.height) })),
       likeCount: Number(likeMap.get(id)?.total || 0),
@@ -261,11 +294,12 @@ router.get('/my-posts', async (req, res) => {
        ORDER BY p.id DESC LIMIT 20`,
       [req.viewer.roomId, req.viewer.role, req.viewer.id],
     );
+    const [me] = await addPhotoKeys([{ author_role: req.viewer.role, author_id: req.viewer.id }]);
     return res.json({
       success: true,
       posts: await hydratePosts(rows, req.viewer),
       maxPending: MAX_PENDING_POSTS,
-      viewer: { name: req.viewer.name, initials: initials(req.viewer.name), isStaff: req.viewer.isStaff },
+      viewer: { name: req.viewer.name, initials: initials(req.viewer.name), isStaff: req.viewer.isStaff, photo: photoOf(me, 'me') },
     });
   } catch (error) {
     console.error('load my feed posts failed:', error);
@@ -301,13 +335,46 @@ router.get('/posts/:id/comments', async (req, res) => {
     );
     return res.json({
       success: true,
-      comments: rows.slice(0, COMMENT_PAGE).map((comment) => mapComment(comment, req.viewer)),
+      comments: (await addPhotoKeys(rows.slice(0, COMMENT_PAGE))).map((comment) => mapComment(comment, req.viewer)),
       hasMore: rows.length > COMMENT_PAGE,
       nextOffset: offset + COMMENT_PAGE,
     });
   } catch (error) {
     console.error('load feed comments failed:', error);
     return fail(res, 500, 'SERVER_ERROR', 'Unable to load comments.');
+  }
+});
+
+// The profile photo of whoever wrote a post or comment this viewer can see, or the viewer's own.
+router.get('/photos/:kind{/:id}', async (req, res) => {
+  const { kind } = req.params;
+  try {
+    let row = null;
+    if (kind === 'me') row = { author_role: req.viewer.role, author_id: req.viewer.id };
+    else {
+      const id = positiveId(req.params.id);
+      if (!id || !['post', 'comment'].includes(kind)) return res.status(400).end();
+      let postId = id;
+      if (kind === 'comment') {
+        [[row]] = await db.query(
+          'SELECT post_id, author_role, author_id FROM feed_comments WHERE id = ? AND game_room_id = ? AND deleted_at IS NULL',
+          [id, req.viewer.roomId],
+        );
+        if (!row) return res.status(404).end();
+        postId = row.post_id;
+      }
+      const post = await findPost(postId, req.viewer.roomId);
+      if (!post || !canSeePost(post, req.viewer)) return res.status(404).end();
+      if (kind === 'post') row = post;
+    }
+    const [{ photo_key: key }] = await addPhotoKeys([row]);
+    const image = key && await openProfileImage(key);
+    if (!image) return res.status(404).end();
+    res.set({ 'Content-Type': image.contentType, 'Cache-Control': 'private, max-age=86400', 'X-Content-Type-Options': 'nosniff' });
+    return image.filePath ? res.sendFile(image.filePath) : res.send(Buffer.from(image.body));
+  } catch (error) {
+    console.error('load feed profile photo failed:', error);
+    return res.status(500).end();
   }
 });
 
@@ -562,6 +629,7 @@ router.post('/posts/:id/comments', express.json({ limit: '8kb' }), async (req, r
       [id, req.viewer.role, req.viewer.id, req.viewer.name, body, req.viewer.roomId],
     );
     const [[comment]] = await db.query(`SELECT ${COMMENT_COLUMNS} FROM feed_comments c WHERE c.id = ?`, [result.insertId]);
+    await addPhotoKeys([comment]);
     return res.status(201).json({ success: true, comment: mapComment(comment, req.viewer) });
   } catch (error) {
     console.error('add feed comment failed:', error);
@@ -761,6 +829,7 @@ router.get('/manage/reports', requireStaff, async (req, res) => {
           [targetId, req.viewer.roomId],
         );
         if (!row) continue;
+        await addPhotoKeys([row]);
         items.push({
           targetType: 'comment', targetId, reports: Number(group.reports), secondsAgo: Number(group.seconds_ago),
           comment: { ...mapComment(row, req.viewer), postSnippet: snippet(row.post_body, 40) },
@@ -829,6 +898,7 @@ router.get('/manage/comments', requireStaff, async (req, res) => {
        ORDER BY c.id DESC LIMIT 30`,
       [req.viewer.roomId],
     );
+    await addPhotoKeys(rows);
     return res.json({ success: true, comments: rows.map((row) => ({ ...mapComment(row, req.viewer), postSnippet: snippet(row.post_body, 40) })) });
   } catch (error) {
     console.error('load latest feed comments failed:', error);

@@ -121,6 +121,9 @@
   font-weight: 800;
 }
 
+.feed-avatar { overflow: hidden; }
+.feed-avatar img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
 .feed-avatar.is-staff { background: #7a2fd0; }
 .feed-avatar-md { width: 38px; height: 38px; font-size: 13px; }
 .feed-avatar-sm { width: 30px; height: 30px; font-size: 11px; }

@@ -5,15 +5,15 @@ import { Icon } from '../ui/Icon'
 import communityFeedPicture from '../../assets/community-feed.svg'
 import { feedRequest } from '../../feedApi'
 import { FeedEmpty, FeedPageHead, FeedPicture } from './FeedPicture'
-import { CommentComposer, FeedComment, FeedGallery, FeedPost, LoadMore, PostComposer } from './Feed'
+import { CommentComposer, FeedAvatar, FeedComment, FeedGallery, FeedPost, LoadMore, PostComposer } from './Feed'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
 
 const ROLE = 'customer'
 
-function ShareBar({ author, to = '/customer/feed/new' }) {
+function ShareBar({ role = ROLE, author, to = '/customer/feed/new' }) {
   return (
     <Link to={to} className="feed-share">
-      <span className="feed-avatar feed-avatar-sm" aria-hidden="true">{author?.initials || <Icon name="user" />}</span>
+      <FeedAvatar role={role} author={author && { ...author, isStaff: false }} size="sm" />
       <span>Share something with the community…</span>
       <FeedPicture name="photo" />
     </Link>
@@ -24,11 +24,23 @@ function BackToFeed() {
   return <Link to="/customer/feed" className="feed-back" aria-label="Back to the feed"><Icon name="chevron-left" /></Link>
 }
 
+// Goes up each time someone changes their own profile photo, so the feed on screen shows it too.
+function usePhotoChanges() {
+  const [changes, setChanges] = useState(0)
+  useEffect(() => {
+    const changed = () => setChanges((count) => count + 1)
+    window.addEventListener('p4p:profile-picture-updated', changed)
+    return () => window.removeEventListener('p4p:profile-picture-updated', changed)
+  }, [])
+  return changes
+}
+
 function useViewer(role = ROLE) {
   const [viewer, setViewer] = useState(null)
+  const photoChanges = usePhotoChanges()
   useEffect(() => {
     feedRequest(role, '/my-posts').then((data) => setViewer(data.viewer)).catch(() => {})
-  }, [role])
+  }, [role, photoChanges])
   return viewer
 }
 
@@ -44,6 +56,7 @@ function FeedHomeSectionContent({ role }) {
   const [state, setState] = useState({ loading: true, posts: [], newCount: 0, hasMore: false, error: '' })
   const [waiting, setWaiting] = useState(0)
   const viewer = useViewer(role)
+  const photoChanges = usePhotoChanges()
   const isStaff = role === 'supervisor'
   const feedLink = isStaff ? '/supervisor/community' : '/customer/feed'
 
@@ -58,7 +71,7 @@ function FeedHomeSectionContent({ role }) {
       .then((data) => { if (alive) setState({ loading: false, posts: data.posts, newCount: data.newCount, hasMore: data.hasMore, error: '' }) })
       .catch((error) => { if (alive) setState((previous) => ({ ...previous, loading: false, error: error.message })) })
     return () => { alive = false }
-  }, [role])
+  }, [role, photoChanges])
 
   if (state.error) return null
   const [latest, ...rest] = state.posts
@@ -77,7 +90,7 @@ function FeedHomeSectionContent({ role }) {
           <span className="feed-waiting-go">Review →</span>
         </Link>
       )}
-      <ShareBar author={viewer} to={isStaff ? '/supervisor/community' : undefined} />
+      <ShareBar role={role} author={viewer} to={isStaff ? '/supervisor/community' : undefined} />
       {state.loading && <div className="feed-empty">Loading posts…</div>}
       {!state.loading && !latest && <div className="feed-empty">No posts yet. Be the first to share something!</div>}
       {latest && (

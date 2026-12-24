@@ -48,6 +48,23 @@ export function loadFeedImage(role, id) {
   return imageCache.get(key)
 }
 
+// A profile photo in the feed. Kept by version, so one person's photo is loaded once however
+// many posts and comments they wrote.
+export function loadFeedPhoto(role, photo) {
+  const key = `${role}:photo:${photo.version}`
+  if (!imageCache.has(key)) {
+    const promise = fetch(`${BASE}/photos/${photo.path}?v=${photo.version}`, { headers: { Authorization: `Bearer ${feedToken(role)}` } })
+      .then((response) => {
+        if (!response.ok) throw new Error('Photo not available')
+        return response.blob()
+      })
+      .then((blob) => URL.createObjectURL(blob))
+    promise.catch(() => imageCache.delete(key))
+    imageCache.set(key, promise)
+  }
+  return imageCache.get(key)
+}
+
 export function timeAgo(seconds) {
   const s = Math.max(0, Number(seconds) || 0)
   if (s < 60) return 'Just now'

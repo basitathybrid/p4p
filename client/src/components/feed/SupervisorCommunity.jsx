@@ -4,7 +4,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { feedRequest, timeAgo } from '../../feedApi'
 import { FeedEmpty, FeedPicture } from './FeedPicture'
-import { FeedComment, FeedGallery, FeedPost, LoadMore, PostComposer } from './Feed'
+import { FeedAvatar, FeedComment, FeedGallery, FeedPost, LoadMore, PostComposer } from './Feed'
 
 // Damian and the supervisors: write posts, keep an eye on comments, and approve or decline
 // member posts and reports. Any supervisor can make these decisions; each one is logged.
@@ -135,7 +135,7 @@ function PendingPost({ post, onDone }) {
   return (
     <article className="feed-post" style={declining ? { borderColor: '#a33a4a' } : undefined}>
       <header className="feed-post-head">
-        <span className="feed-avatar feed-avatar-md" aria-hidden="true">{post.author.initials}</span>
+        <FeedAvatar role={ROLE} author={post.author} />
         <div className="feed-post-who">
           <b>{post.author.name}</b>
           <span className="feed-muted">
@@ -202,7 +202,7 @@ function ReportItem({ item, onDone }) {
         : (
           <>
             <header className="feed-post-head">
-              <span className="feed-avatar feed-avatar-md" aria-hidden="true">{item.post.author.initials}</span>
+              <FeedAvatar role={ROLE} author={item.post.author} />
               <div className="feed-post-who"><b>{item.post.author.name}</b><span className="feed-muted">{timeAgo(item.post.secondsAgo)}</span></div>
             </header>
             {item.post.body && <p className="feed-post-text">{item.post.body}</p>}

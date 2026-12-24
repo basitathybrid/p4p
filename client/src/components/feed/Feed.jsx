@@ -7,6 +7,7 @@ import {
   MAX_POST_PICTURES,
   feedRequest,
   loadFeedImage,
+  loadFeedPhoto,
   prepareFeedImage,
   timeAgo,
   uploadFeedImage,
@@ -18,8 +19,25 @@ import { trackEvent } from '../../analytics'
 // Building blocks of the community feed, used by the member pages and the supervisor page.
 // `role` is 'customer' or 'supervisor' and picks the login sent with each request.
 
-export function FeedAvatar({ author, size = 'md' }) {
-  return <span className={`feed-avatar feed-avatar-${size}${author?.isStaff ? ' is-staff' : ''}`} aria-hidden="true">{author?.initials || '?'}</span>
+// The author's own photo; their initials until it has loaded or when they have none.
+export function FeedAvatar({ role, author, size = 'md', className = '' }) {
+  const [url, setUrl] = useState('')
+  const path = author?.photo?.path
+  const version = author?.photo?.version
+
+  useEffect(() => {
+    setUrl('')
+    if (!version) return undefined
+    let alive = true
+    loadFeedPhoto(role, { path, version }).then((value) => { if (alive) setUrl(value) }).catch(() => {})
+    return () => { alive = false }
+  }, [role, path, version])
+
+  return (
+    <span className={`feed-avatar feed-avatar-${size}${author?.isStaff ? ' is-staff' : ''} ${className}`} aria-hidden="true">
+      {url ? <img src={url} alt="" draggable="false" onError={() => setUrl('')} /> : author?.initials || <Icon name="user" />}
+    </span>
+  )
 }
 
 export function FeedImage({ role, id, alt = '', className = '', onClick }) {
@@ -200,7 +218,7 @@ export function FeedComment({ role, comment, onDeleted, showPost = false }) {
   }
   return (
     <div className="feed-comment">
-      <FeedAvatar author={comment.author} size="sm" />
+      <FeedAvatar role={role} author={comment.author} size="sm" />
       <div className="feed-comment-body">
         <div className="feed-comment-head">
           <b>{comment.author.name}</b>
@@ -304,7 +322,7 @@ export function FeedPost({ role, post, isNew = false, inlineComments = false, co
   return (
     <article className="feed-post">
       <header className="feed-post-head">
-        <FeedAvatar author={current.author} />
+        <FeedAvatar role={role} author={current.author} />
         <div className="feed-post-who">
           <div><b>{current.author.name}</b>{current.author.isStaff && <span className="feed-staff-tag">Supervisor</span>}</div>
           <span className="feed-muted">{timeAgo(current.secondsAgo)}</span>
@@ -438,7 +456,7 @@ export function PostComposer({ role, author, submitLabel, note, onPosted }) {
     <form className="feed-composer" onSubmit={submit}>
       {author && (
         <div className="feed-composer-who">
-          <FeedAvatar author={author} />
+          <FeedAvatar role={role} author={author} />
           <div><b>{author.name}</b><span className="feed-muted">Posting to the Community feed</span></div>
         </div>
       )}
