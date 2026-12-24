@@ -154,11 +154,11 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   const tiles = [
     { label: 'Golden Dragon Lounge', picture: dragonLoungePicture, to: '/customer/games/golden-dragon' },
     { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
-    { label: 'Birthday Freeplay', picture: birthdayPicture, pictureFit: ' is-wide', to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
-    { label: 'Claim Game Credit', icon: 'coins', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
     { label: 'Daily Missions', icon: 'spark', to: '/customer/missions', badge: missions.length ? (missionsLeft ? { text: `${missionsLeft} left`, tone: 'purple' } : { text: 'Done', tone: 'green' }) : null },
     { label: 'Tiers & Rewards', icon: 'trophy', to: '/customer/tiers' },
     { label: 'Cashback', icon: 'money', to: '/customer/cashback' },
+    { label: 'Birthday Freeplay', picture: birthdayPicture, pictureFit: ' is-wide', to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
+    { label: 'Claim Game Credit', icon: 'coins', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
     { label: 'My Profile', icon: 'user', to: '/customer/profile' },
     { label: 'Refer a Friend', icon: 'users', to: '/customer/refer' },
     { label: 'Settings', icon: 'settings', to: '/customer/settings' },
