@@ -19,7 +19,6 @@ function MissionProgress({ mission }) {
 
 function CustomerMissions() {
   const [missions, setMissions] = useState([])
-  const [loginStreak, setLoginStreak] = useState(null)
   const [streakInfo, setStreakInfo] = useState({})
   const [loading, setLoading] = useState(true)
   const [missionError, setMissionError] = useState('')
@@ -36,7 +35,6 @@ function CustomerMissions() {
         const data = await response.json().catch(() => null)
         if (!response.ok) throw new Error(data?.message || 'Unable to load daily missions.')
         setMissions(data?.missions || [])
-        setLoginStreak(Number(data?.loginStreak) || 0)
         setStreakInfo({
           loginStreak: Number(data?.loginStreak) || 0,
           loggedInToday: Boolean(data?.loggedInToday),
@@ -64,9 +62,8 @@ function CustomerMissions() {
           <h1>Daily Missions</h1>
           <p>Complete today&apos;s missions and earn more points!</p>
         </div>
-        <div className="mission-streak-card"><span className="streak-flame">✦</span><div><strong>{loginStreak === null ? '—' : `${loginStreak} day${loginStreak === 1 ? '' : 's'} streak`}</strong><small>{loginStreak > 0 ? 'Keep it going!' : 'Log in today to start your streak!'}</small></div></div>
       </section>
-      <div className="mission-list-header"><h2>Today&apos;s missions</h2><span>Missions reset daily at 5 AM ET. Transactions are counted at the 5 AM daily update.</span></div>
+      <div className="mission-list-header"><h2>Today&apos;s missions</h2><span>Missions reset daily at 5 AM ET. Deposits usually count within a few minutes.</span></div>
       <section className="mission-card-grid">
         {loading && <p role="status">Loading daily missions...</p>}
         {missionError && <p className="mission-api-message" role="alert">{missionError}</p>}

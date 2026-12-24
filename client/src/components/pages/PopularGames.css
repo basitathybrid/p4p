@@ -107,36 +107,31 @@
   font-size: .9rem;
 }
 
-/* Featured banner */
+/* Featured banner: the whole logo beside the name (above it on phones). */
 .popular-games-featured {
-  position: relative;
-  min-height: 300px;
-  display: flex;
-  align-items: flex-end;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr);
+  align-items: center;
+  gap: 24px;
+  padding: 24px 28px;
   border: 1.5px solid #e49bff;
   border-radius: 22px;
   overflow: hidden;
+  background: linear-gradient(120deg, #2a1050, #12071f);
   box-shadow: 0 0 26px #b02cff80;
 }
 
 .popular-games-featured img {
-  position: absolute;
-  inset: 0;
+  order: 2;
+  display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
+  max-height: 260px;
+  object-fit: contain;
   transition: transform .6s ease;
 }
 
 .popular-games-featured:hover img {
-  transform: scale(1.04);
-}
-
-.popular-games-featured-copy {
-  position: relative;
-  width: 100%;
-  padding: 80px 28px 26px;
-  background: linear-gradient(180deg, transparent, #0b0316e6 70%);
+  transform: scale(1.03);
 }
 
 .popular-games-featured h2 {
@@ -184,14 +179,16 @@
 }
 
 .popular-games-card-art {
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 2 / 1;
+  padding: 14px;
   overflow: hidden;
 }
 
 .popular-games-card-art img {
+  display: block;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
   transition: transform .4s ease;
 }
 
@@ -219,11 +216,13 @@
   }
 
   .popular-games-featured {
-    min-height: 220px;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+    padding: 18px;
   }
 
-  .popular-games-featured-copy {
-    padding: 60px 18px 20px;
+  .popular-games-featured img {
+    order: 0;
   }
 
   .popular-games-featured .popular-games-play {

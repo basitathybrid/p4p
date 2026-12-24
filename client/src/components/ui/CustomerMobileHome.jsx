@@ -18,13 +18,14 @@ const PROMPT_DISMISS_KEY = 'p4p_customer_prompt_dismissed'
 // The tiles shown before "See all" is tapped, in this order.
 const MAIN_TILES = ['Golden Dragon Lounge', 'Transactions', 'Birthday Freeplay', 'My Profile', 'Refer a Friend', 'Settings']
 
-// A swipeable row of popular games: arrows and dots move one game at a time.
+// Swipeable popular games: arrows and dots move one column at a time. Phones show two rows
+// (four games in view), tablets one row; the CSS decides.
 function PopularGamesStrip() {
   const trackRef = useRef(null)
   const [first, setFirst] = useState(0)
   const [atEnd, setAtEnd] = useState(false)
-  // How many scroll stops there are: one per game, less the ones already in view.
-  const [stops, setStops] = useState(POPULAR_GAMES.length)
+  // How many scroll stops there are: one per column, less the ones already in view.
+  const [stops, setStops] = useState(1)
 
   function step() {
     const track = trackRef.current
@@ -40,7 +41,8 @@ function PopularGamesStrip() {
     if (width) {
       setFirst(Math.round(track.scrollLeft / width))
       const gap = parseFloat(getComputedStyle(track).columnGap || 0)
-      setStops(Math.max(1, POPULAR_GAMES.length - Math.floor((track.clientWidth + gap + 1) / width) + 1))
+      const columns = Math.round((track.scrollWidth + gap) / width)
+      setStops(Math.max(1, columns - Math.floor((track.clientWidth + gap + 1) / width) + 1))
     }
     setAtEnd(track.scrollLeft + track.clientWidth >= track.scrollWidth - 4)
   }
@@ -66,12 +68,14 @@ function PopularGamesStrip() {
       </div>
       <div className="cm-games-body">
         <div className="cm-games-track" ref={trackRef} onScroll={onScroll}>
-          {POPULAR_GAMES.map((game) => {
-            const inner = (<><img src={game.image} alt="" /><span>{game.name}</span></>)
+          {POPULAR_GAMES.map((game, index) => {
+            const inner = (<><span className="game-logo-art"><img src={game.image} alt="" /></span><span className="game-logo-name">{game.name}</span></>)
+            // On phones each screen of four reads left to right, then down.
+            const place = { '--game-column': Math.floor(index / 4) * 2 + (index % 2) + 1, '--game-row': Math.floor((index % 4) / 2) + 1 }
             return game.slug ? (
-              <Link key={game.name} to={`/customer/games/${game.slug}`} className="cm-game">{inner}</Link>
+              <Link key={game.name} to={`/customer/games/${game.slug}`} className="game-logo cm-game" style={place}>{inner}</Link>
             ) : (
-              <a key={game.name} href={game.url} target="_blank" rel="noopener noreferrer" className="cm-game" onClick={() => trackEvent('open_game', { game_name: game.name, where: 'external' })}>{inner}</a>
+              <a key={game.name} href={game.url} target="_blank" rel="noopener noreferrer" className="game-logo cm-game" style={place} onClick={() => trackEvent('open_game', { game_name: game.name, where: 'external' })}>{inner}</a>
             )
           })}
         </div>
@@ -88,7 +92,7 @@ function PopularGamesStrip() {
             key={index}
             type="button"
             className={index === Math.min(first, stops - 1) ? 'is-active' : ''}
-            aria-label={`Show games from ${POPULAR_GAMES[index].name}`}
+            aria-label={`Show games, position ${index + 1} of ${stops}`}
             aria-current={index === Math.min(first, stops - 1) ? 'true' : undefined}
             onClick={() => goTo(index)}
           />

@@ -947,21 +947,6 @@ html, body, #root {
   color: var(--p4p-muted);
 }
 
-.mission-streak-card {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 14px 18px;
-  border: 1px solid rgba(255, 216, 61, .45);
-  border-radius: 14px;
-  background: rgba(255, 204, 51, .1);
-}
-
-.streak-flame { color: var(--p4p-yellow); font-size: 28px; }
-.mission-streak-card strong,
-.mission-streak-card small { display: block; }
-.mission-streak-card small { color: var(--p4p-muted); margin-top: 3px; }
-
 .mission-summary-row {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1005,7 +990,6 @@ html, body, #root {
 }
 .mission-list-header { margin: 28px 0 16px; }
 .missions-header h1,
-.mission-streak-card strong,
 .mission-list-header h2 { color: var(--p4p-white); text-shadow: none; -webkit-font-smoothing: antialiased; }
 .mission-list-header h2,
 .mission-section-heading h2,

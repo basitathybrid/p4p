@@ -589,25 +589,15 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
               <Link to="/customer/games" className="view-link">View All →</Link>
             </div>
 
-            <div className="games-grid">
-              {POPULAR_GAMES.map((game, index) => (
-                game.slug ? (
-                  <Link key={game.name} to={`/customer/games/${game.slug}`} className={`game-tile tile-${index + 1}`}>
-                    <img src={game.image} alt={game.name} />
-                    <span>{game.name}</span>
-                  </Link>
-                ) : game.url ? (
-                  <a key={game.name} href={game.url} target="_blank" rel="noopener noreferrer" className={`game-tile tile-${index + 1}`}>
-                    <img src={game.image} alt={game.name} />
-                    <span>{game.name}</span>
-                  </a>
+            <div className="games-logo-grid">
+              {POPULAR_GAMES.map((game) => {
+                const inner = (<><span className="game-logo-art"><img src={game.image} alt="" /></span><span className="game-logo-name">{game.name}</span></>)
+                return game.slug ? (
+                  <Link key={game.name} to={`/customer/games/${game.slug}`} className="game-logo">{inner}</Link>
                 ) : (
-                  <div key={game.name} className={`game-tile tile-${index + 1}`}>
-                    <img src={game.image} alt={game.name} />
-                    <span>{game.name}</span>
-                  </div>
+                  <a key={game.name} href={game.url} target="_blank" rel="noopener noreferrer" className="game-logo">{inner}</a>
                 )
-              ))}
+              })}
             </div>
           </div>
         </section>

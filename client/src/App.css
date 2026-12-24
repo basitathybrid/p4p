@@ -10064,8 +10064,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .cm-games-track {
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: calc((100% - 24px) / 4);
-  column-gap: 8px;
+  grid-auto-columns: calc((100% - 20px) / 3);
+  gap: 12px 10px;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scrollbar-width: none;
@@ -10077,37 +10077,62 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 }
 
 .cm-game {
-  position: relative;
-  display: block;
-  aspect-ratio: 0.85;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  border-radius: 12px;
-  background: #1c0a36;
   scroll-snap-align: start;
+}
+
+/* A game: its whole logo on a dark card, with the name underneath. */
+.games-logo-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 12px;
+  margin-top: 8px;
+}
+
+.game-logo {
+  display: grid;
+  gap: 7px;
+  align-content: start;
+  min-width: 0;
+  color: #fff;
+  text-align: center;
   text-decoration: none;
 }
 
-.cm-game img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.game-logo-art {
   display: block;
+  aspect-ratio: 2 / 1;
+  padding: 8px;
+  border: 1px solid rgba(189, 147, 255, 0.4);
+  border-radius: 14px;
+  background: #180930;
+  transition: border-color 200ms ease, background 200ms ease;
 }
 
-.cm-game span {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  padding: 18px 2px 6px;
-  background: linear-gradient(180deg, transparent, rgba(10, 2, 24, 0.85) 60%);
-  color: #fff;
-  font-size: 9.5px;
-  font-weight: 800;
-  line-height: 1.15;
-  text-align: center;
-  text-transform: uppercase;
+.game-logo-art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.game-logo-name {
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.game-logo:hover .game-logo-art {
+  border-color: #d882ff;
+  background: #220d44;
+}
+
+.game-logo:focus-visible {
+  outline: none;
+}
+
+.game-logo:focus-visible .game-logo-art {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
 }
 
 .cm-games-arrow {
@@ -10164,14 +10189,10 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   background: #b46cff;
 }
 
-/* Narrow phones: three games in view so names stay readable. */
-@media (max-width: 399px) {
-  .cm-games-track { grid-auto-columns: calc((100% - 16px) / 3.2); }
-  .cm-game span { font-size: 10.5px; }
-}
-
-@media (min-width: 600px) and (max-width: 1024px) {
-  .cm-game span { font-size: 12px; }
+/* Phones: two rows of two games. */
+@media (max-width: 599px) {
+  .cm-games-track { grid-auto-columns: calc((100% - 10px) / 2); }
+  .cm-game { grid-column: var(--game-column); grid-row: var(--game-row); }
 }
 
 .cm-tiles-head {
