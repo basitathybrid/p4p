@@ -9,6 +9,8 @@ import { tierPointsText } from '../../depositPoints'
 import { tierGuide, tierProgress } from '../../tierProgress'
 import { useMyCashback } from './Cashback'
 import { EarnHomeCard } from '../ui/EarnHomeCard'
+import { PictureButton } from '../ui/PictureButton'
+import { initials } from '../../initials'
 import { useMyDepositPoints } from '../../useMyDepositPoints'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { CustomerMobileHome } from '../ui/CustomerMobileHome'
@@ -148,7 +150,7 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
   // During Welcome Month the text above the bar already says what happens next.
   const lastsNote = welcome ? '' : ` ${progress.periodText}`
   const profileName = application?.name || ''
-  const avatarText = profileName.split(' ').map((part) => part[0]).slice(0, 2).join('')
+  const avatarText = initials(profileName, '')
 
   return (
     <div className={`customer-overview${cards === OVERVIEW_CARDS ? '' : ' customer-overview-section'}`}>
@@ -164,9 +166,9 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
 
         <div className="profile-card-header">
           <div className="profile-badge-wrap">
-            <div className="profile-avatar">
+            <PictureButton hasPicture={Boolean(profileImage)} className="profile-avatar">
               {profileImage ? <img src={profileImage} alt={`${profileName}'s profile`} /> : avatarText}
-            </div>
+            </PictureButton>
             <span className="profile-online-dot" aria-label="Online" />
           </div>
           <div className="profile-header-copy">
@@ -582,9 +584,9 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
         <HomeBannerCarousel />
         <section className="welcome-banner">
           <div className="welcome-brand">
-            <div className="welcome-profile-upload">
+            <PictureButton hasPicture={Boolean(profileImage)} className="welcome-profile-upload">
               {profileImage ? <img src={profileImage} alt={`${accountName}'s profile`} /> : <Icon name="user" />}
-            </div>
+            </PictureButton>
             <div className="welcome-brand-tagline">Profile Picture</div>
           </div>
 

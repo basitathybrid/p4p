@@ -3,6 +3,7 @@ import { Link, Navigate, useLocation } from 'react-router-dom'
 import * as XLSX from 'xlsx'
 import roles from '../../data/roles'
 import config from '../../config'
+import { initials } from '../../initials'
 import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
@@ -481,7 +482,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
                 className="queue-item"
                 onClick={() => selectApplication(item.phone)}
               >
-                <div className="queue-avatar">{item.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}</div>
+                <div className="queue-avatar">{initials(item.name)}</div>
                 <div className="queue-copy">
                   <div className="queue-name">{item.name}</div>
                   <div className="queue-phone">{formatPhone(item.phone)}</div>
@@ -498,7 +499,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
         <div className="supervisor-details card-light">
           <div className="detail-meta">Application Details</div>
           <div className="detail-name-row">
-            <div className="detail-avatar">{form.name ? form.name.split(' ').map((part) => part[0]).slice(0, 2).join('') : '--'}</div>
+            <div className="detail-avatar">{initials(form.name, '--')}</div>
             <div>
               <h3>{form.name}</h3>
               <div>{form.phone}</div>

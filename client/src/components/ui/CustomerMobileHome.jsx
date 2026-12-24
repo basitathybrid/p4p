@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
+import { PictureButton } from './PictureButton'
+import { initials } from '../../initials'
 import { Icon } from './Icon'
 import { useAppLayout } from '../layout/AppLayout'
 import { PopularGamesCarousel } from './PopularGamesCarousel'
@@ -128,7 +130,6 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
 
   const name = application?.name || ''
   const firstName = name.split(' ')[0]
-  const initials = name.split(' ').map((part) => part[0]).slice(0, 2).join('') || '?'
   const tier = usage?.reward_tier || 'Bronze'
   const welcome = welcomeFor(usage)
   const progress = tierProgress(usage)
@@ -178,22 +179,24 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     <div className="customer-mobile-home">
       <HomeBannerCarousel />
       <section className={`cm-summary${welcome ? ' is-welcome' : ''}`} aria-label="Your membership">
-        <Link to="/customer/tiers" className="cm-summary-top" aria-label="See your tier and rewards">
-          <span className="cm-summary-photo">
-            {profileImage ? <img src={profileImage} alt="" /> : initials}
-          </span>
+        <div className="cm-summary-top">
+          <PictureButton hasPicture={Boolean(profileImage)} className="cm-summary-photo">
+            {profileImage ? <img src={profileImage} alt="" /> : initials(name)}
+          </PictureButton>
+          <Link to="/customer/tiers" className="cm-summary-who" aria-label="See your tier and rewards">
           <span className="cm-summary-name">
             <strong>{firstName ? `Hi, ${firstName}! 👋` : 'Welcome back! 👋'}</strong>
             <span className={`cm-member${welcome ? ' is-welcome' : ''}`}><Icon name="star" /> {welcome ? 'Diamond Member · Welcome Month' : `${tier} Member`}</span>
           </span>
           <Icon name="chevron" className="cm-summary-chevron" />
-        </Link>
+          </Link>
+        </div>
         <EarnHomeCard usage={usage} />
         <Link to="/customer/tiers" className="cm-summary-more">
           <span className="cm-summary-stats">
             <span className="cm-stat">
               <span className="cm-coin"><Icon name="coins" /></span>
-              <span><small>My Points</small><b className="gold">{pointsBalance === null || pointsBalance === undefined ? '—' : points.toLocaleString('en-US')}</b></span>
+              <span><small>My Points</small><b>{pointsBalance === null || pointsBalance === undefined ? '—' : points.toLocaleString('en-US')}</b></span>
             </span>
             <span className="cm-stat">
               <span className="cm-coin"><Icon name="trophy" /></span>

@@ -37,6 +37,7 @@ export function Icon({ name, className = '' }) {
     plus: (<svg {...common}><path d="M12 5v14M5 12h14" /></svg>),
     search: (<svg {...common}><circle cx="11" cy="11" r="5.5" /><path d="M16 16l4 4" /></svg>),
     calendar: (<svg {...common}><rect x="3.5" y="5.5" width="17" height="15" rx="2" /><path d="M8 3.5v4M16 3.5v4M3.5 9.5h17" /></svg>),
+    camera: (<svg {...common}><path d="M4 8h3l1.6-2.5h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" /><circle cx="12" cy="13" r="3.4" /></svg>),
     image: (<svg {...common}><rect x="3.5" y="5" width="17" height="14" rx="2" /><circle cx="9" cy="10" r="1.6" /><path d="m20.5 16-4.5-4.5L7 19" /></svg>),
     diamond: (<svg {...common}><path d="M7 4.5h10l4 5.5-9 10-9-10 4-5.5ZM3 10h18M9.5 10 12 20l2.5-10M9.5 10 12 4.5l2.5 5.5" /></svg>),
     upload: (<svg {...common}><path d="M12 15V4m0 0 4 4m-4-4-4 4M5 18.5v.5h14v-.5" /></svg>),

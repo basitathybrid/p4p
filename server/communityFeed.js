@@ -41,7 +41,8 @@ function shortName(name) {
 
 function initials(name) {
   const parts = String(name || '').replace(/[^\p{L}\s]/gu, '').trim().split(/\s+/).filter(Boolean);
-  return ((parts[0]?.[0] || '') + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toUpperCase() || '?';
+  // The first two words, as in client/src/initials.js.
+  return parts.slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
 }
 
 function snippet(text, length = 80) {

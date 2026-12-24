@@ -17,6 +17,7 @@ test('members are shown by first name and last initial only', () => {
   assert.equal(shortName(''), 'Member');
   assert.equal(initials('Sara K.'), 'SK');
   assert.equal(initials('Damian'), 'D');
+  assert.equal(initials('ZZ Test Player'), 'ZT');
 });
 
 test('only approved members and active supervisors can open the feed', async () => {

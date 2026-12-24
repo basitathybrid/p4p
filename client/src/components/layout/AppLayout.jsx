@@ -7,6 +7,7 @@ import roles from '../../data/roles'
 import { isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
+import { initials } from '../../initials'
 import { useIsMasterSupervisor } from '../../bannerAccess'
 import { AccountSettings } from '../pages/AccountSettings'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
@@ -142,7 +143,8 @@ export function AppLayout({ route, children }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [displayUser, setDisplayUser] = useState(() => customerDisplayUser(cachedSession, currentRole.user) || currentRole.user)
-  const { profileImage: toolbarProfileImage } = useProfilePicture(route)
+  const { profileImage: toolbarProfileImage, uploadProfilePicture, uploading: uploadingPicture, error: pictureError } = useProfilePicture(route)
+  const pictureInput = useRef(null)
   const [toolbarImageFailed, setToolbarImageFailed] = useState(false)
   const [showChangePassword, setShowChangePassword] = useState(false)
   const [passwordForm, setPasswordForm] = useState({ oldPassword: '', newPassword: '', confirmPassword: '' })
@@ -407,6 +409,13 @@ export function AppLayout({ route, children }) {
     keys.forEach((key) => localStorage.removeItem(key))
     localStorage.removeItem('p4p_user_role')
     navigate(route === 'supervisor' ? '/supervisorlogin' : route === 'basic' ? '/basicuserlogin' : '/login')
+  }
+
+  // The menu stays open when a picture is refused, so the reason can be read.
+  const handlePictureChosen = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (file && await uploadProfilePicture(file)) setMenuOpen(false)
   }
 
   const handleNotificationToggle = () => {
@@ -716,11 +725,12 @@ export function AppLayout({ route, children }) {
               )}
             </span>
             <div className="toolbar-user-menu" ref={menuRef}>
-              <button className="toolbar-user" onClick={() => setMenuOpen((open) => !open)}>
+              <input ref={pictureInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={handlePictureChosen} />
+              <button className="toolbar-user" aria-haspopup="true" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
                 <div className="toolbar-avatar">
                   {toolbarProfileImage && !toolbarImageFailed
                     ? <img src={toolbarProfileImage} alt="" onError={() => setToolbarImageFailed(true)} />
-                    : displayUser.name.split(' ').map((part) => part[0]).slice(0, 2).join('')}
+                    : initials(displayUser.name, '')}
                 </div>
                 <div className="toolbar-user-text">
                   <div className="toolbar-name">
@@ -733,7 +743,11 @@ export function AppLayout({ route, children }) {
               </button>
               {menuOpen && (
                 <div className="toolbar-dropdown">
-                  <button className="toolbar-dropdown-item" onClick={handleLogout}>Logout</button>
+                  <button className="toolbar-dropdown-item" disabled={uploadingPicture} onClick={() => pictureInput.current?.click()}>
+                    <Icon name="camera" /> {uploadingPicture ? 'Uploading…' : toolbarProfileImage ? 'Change picture' : 'Upload picture'}
+                  </button>
+                  {pictureError && <p className="toolbar-dropdown-error" role="alert">{pictureError}</p>}
+                  <button className="toolbar-dropdown-item" onClick={handleLogout}><Icon name="logout" /> Log out</button>
                 </div>
               )}
             </div>

@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Sora:wght@500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
 
 :root {
   --blue-900: #0c3e84;
@@ -30,7 +30,8 @@
   --diamond: #5da9ff;
   --shadow: 0 10px 24px rgba(16, 24, 40, 0.08);
   --font-ui: 'Manrope', 'Poppins', sans-serif;
-  --font-display: 'Sora', 'Poppins', sans-serif;
+  /* One font everywhere; headings differ by size and weight only. */
+  --font-display: var(--font-ui);
 }
 
 * {
@@ -242,7 +243,7 @@ button {
   letter-spacing: -0.07em;
   color: #f5edff;
   text-shadow: 0 4px 18px rgba(255,255,255,0.18), 0 0 28px rgba(155, 92, 255, 0.14);
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-ui);
 }
 
 .brand-four {
@@ -287,7 +288,7 @@ button {
   font-size: 11px;
   line-height: 1.15;
   text-decoration: none;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-ui);
   transform: translateX(0);
   min-height: 40px;
   height: 40px;
@@ -585,7 +586,7 @@ button {
   font-weight: 700;
   letter-spacing: -0.02em;
   box-shadow: 0 0 20px rgba(145, 60, 255, 0.45);
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-ui);
   white-space: nowrap;
 }
 
@@ -667,7 +668,7 @@ button {
   font-weight: 600;
   padding: 8px 12px 10px;
   text-align: center;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-ui);
   transition: opacity 0.2s ease;
   letter-spacing: -0.02em;
   width: 100%;
@@ -1532,6 +1533,25 @@ button {
   color: #f5ebff;
   cursor: pointer;
   font-weight: 500;
+}
+
+.toolbar-dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.toolbar-dropdown-item svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.toolbar-dropdown-error {
+  margin: 0 12px 8px;
+  color: #ff9db0;
+  font-size: 0.8rem;
+  line-height: 1.4;
 }
 
 .toolbar-dropdown-item:hover {
@@ -8417,7 +8437,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   align-self: flex-start;
   margin: -2px 0 16px 1px;
   color: rgba(255, 255, 255, 0.82);
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-ui);
   font-size: clamp(1.05rem, 3.8vw, 1.45rem);
   font-style: italic;
   font-weight: 400;
@@ -8443,7 +8463,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   align-self: flex-end;
   margin: 48px 12px 0 0;
   color: rgba(255, 255, 255, 0.9);
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-ui);
   font-size: clamp(1.08rem, 4vw, 1.48rem);
   font-style: italic;
   font-weight: 400;
@@ -9819,7 +9839,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   text-decoration: none;
 }
 
-.cm-summary-top,
+.cm-summary-who,
 .cm-summary-more {
   color: inherit;
   text-decoration: none;
@@ -9834,6 +9854,13 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.cm-summary-who {
+  display: flex;
+  align-items: center;
+  flex: 1;
+  min-width: 0;
 }
 
 .cm-summary-photo {
@@ -9920,7 +9947,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 .cm-stat small {
   overflow: hidden;
-  color: #cdb7e6;
+  color: #fff;
   font-size: 10.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -9931,10 +9958,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   font-size: 14px;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.cm-stat b.gold {
-  color: #ffcf55;
 }
 
 .cm-tier {
@@ -10053,7 +10076,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   gap: 8px;
   margin: 0;
   color: #fff;
-  font-size: 16px;
+  font-size: 17px;
 }
 
 .cm-games-head h2 svg {
@@ -10276,7 +10299,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   padding: 0 4px;
 }
 
-.cm-missions-head h2 { margin: 0; font-size: 19px; }
+.cm-missions-head h2 { margin: 0; font-size: 17px; }
 
 .cm-missions-head h2 a {
   display: inline-flex;

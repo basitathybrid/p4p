@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import config from '../../config'
+import { initials } from '../../initials'
 import { useProfilePicture } from '../../useProfilePicture'
 import { CUSTOMER_STATUS_UPDATED_EVENT, notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
 import { staffStats } from '../../staffSummary'
@@ -256,7 +257,7 @@ function BasicUserTable() {
                 >
                   <td>
                     <span className="customer-name-cell">
-                      <span className="customer-table-avatar">{customer.name.split(' ').map((part) => part[0]).join('')}</span>
+                      <span className="customer-table-avatar">{initials(customer.name)}</span>
                       {customer.name}
                     </span>
                   </td>

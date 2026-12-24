@@ -1,0 +1,17 @@
+.picture-button { position: relative; display: inline-grid; flex: none; justify-items: center; }
+.picture-button-tap { position: relative; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; }
+.picture-button-tap:disabled { cursor: progress; opacity: 0.6; }
+.picture-button-tap:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.picture-button-badge { position: absolute; right: -4px; bottom: -4px; z-index: 2; display: grid; place-items: center; width: 19px; height: 19px; border: 1.5px solid #1d0a33; border-radius: 50%; background: #f5c542; color: #2a1145; }
+.picture-button-badge svg { width: 11px; height: 11px; }
+.picture-button-error { position: absolute; top: calc(100% + 8px); left: 0; z-index: 5; width: max-content; max-width: 220px; padding: 7px 10px; border: 1px solid #ff6b8a; border-radius: 10px; background: #2a0d1c; color: #ffd5dd; font-size: 12px; font-weight: 600; line-height: 1.35; text-align: left; }
+
+/* The big circle in the desktop welcome banner. */
+.welcome-brand .picture-button { width: 100%; }
+.welcome-brand .picture-button-tap { width: min(100%, 112px); }
+.welcome-brand .picture-button-tap .welcome-profile-upload { width: 100%; }
+.welcome-brand .picture-button-badge { right: 2px; bottom: 2px; width: 28px; height: 28px; }
+.welcome-brand .picture-button-badge svg { width: 16px; height: 16px; }
+
+/* The profile card keeps its green "online" dot at the bottom, so the camera sits at the top. */
+.profile-badge-wrap .picture-button-badge { top: -4px; bottom: auto; }
