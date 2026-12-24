@@ -3212,13 +3212,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   }
 }
 
-.lower-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr);
-  gap: 12px;
-  width: 100%;
-}
-
 .customer-transactions-page {
   width: 100%;
   min-width: 0;
@@ -3559,7 +3552,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 }
 
 @media (max-width: 980px) {
-  .lower-grid,
   .bottom-cta-row {
     grid-template-columns: 1fr;
   }
@@ -10180,18 +10172,13 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   background: #b46cff;
 }
 
-/* Desktop: the tall card next to Recent Transactions, two rows of two games. */
-.cm-games.is-tall { grid-template-rows: auto 1fr auto; gap: 14px; padding: 18px 18px 12px; }
-.cm-games.is-tall .cm-games-body { display: grid; align-items: center; }
-.cm-games.is-tall .cm-games-track { grid-auto-columns: calc((100% - 12px) / 2); gap: 26px 12px; }
-.cm-games.is-tall .cm-game { grid-column: var(--game-column); grid-row: var(--game-row); }
-.cm-games.is-tall .cm-games-arrow.is-prev { left: -10px; }
-.cm-games.is-tall .cm-games-arrow.is-next { right: -10px; }
+/* The full-width strip on the desktop home page. */
+.cm-games.is-wide { gap: 14px; padding: 18px 18px 12px; }
+.cm-games.is-wide .cm-games-track { grid-auto-columns: calc((100% - 42px) / 4); gap: 14px; }
 
-/* Phones: two rows of two games. */
+/* Phones: two games at once. */
 @media (max-width: 599px) {
   .cm-games-track { grid-auto-columns: calc((100% - 10px) / 2); }
-  .cm-game { grid-column: var(--game-column); grid-row: var(--game-row); }
 }
 
 .cm-tiles-head {

@@ -4,14 +4,13 @@ import { Icon } from './Icon'
 import { POPULAR_GAMES } from '../../data/popularGames'
 import { trackEvent } from '../../analytics'
 
-// Swipeable popular games: arrows and dots move one column at a time. Phones show two rows
-// (four games in view), tablets one row, and the tall desktop card (`tall`) two rows again; the
-// CSS decides.
-export function PopularGamesCarousel({ tall = false }) {
+// Popular games in one row that slides: arrows and dots move one game at a time. Phones show two
+// games at once, tablets three, and the full-width strip on desktop (`wide`) four.
+export function PopularGamesCarousel({ wide = false }) {
   const trackRef = useRef(null)
   const [first, setFirst] = useState(0)
   const [atEnd, setAtEnd] = useState(false)
-  // How many scroll stops there are: one per column, less the ones already in view.
+  // How many scroll stops there are: one per game, less the ones already in view.
   const [stops, setStops] = useState(1)
 
   function step() {
@@ -48,21 +47,19 @@ export function PopularGamesCarousel({ tall = false }) {
   }
 
   return (
-    <section className={`cm-games${tall ? ' is-tall' : ''}`} aria-labelledby="cm-games-title">
+    <section className={`cm-games${wide ? ' is-wide' : ''}`} aria-labelledby="cm-games-title">
       <div className="cm-games-head">
         <h2 id="cm-games-title"><Icon name="gamepad" /> Popular Games</h2>
         <Link to="/customer/games" className="cm-games-all">View All <Icon name="arrowRight" /></Link>
       </div>
       <div className="cm-games-body">
         <div className="cm-games-track" ref={trackRef} onScroll={onScroll}>
-          {POPULAR_GAMES.map((game, index) => {
+          {POPULAR_GAMES.map((game) => {
             const inner = (<><span className="game-logo-art"><img src={game.image} alt="" /></span><span className="game-logo-name">{game.name}</span></>)
-            // With two rows, each screen of four reads left to right, then down.
-            const place = { '--game-column': Math.floor(index / 4) * 2 + (index % 2) + 1, '--game-row': Math.floor((index % 4) / 2) + 1 }
             return game.slug ? (
-              <Link key={game.name} to={`/customer/games/${game.slug}`} className="game-logo cm-game" style={place}>{inner}</Link>
+              <Link key={game.name} to={`/customer/games/${game.slug}`} className="game-logo cm-game">{inner}</Link>
             ) : (
-              <a key={game.name} href={game.url} target="_blank" rel="noopener noreferrer" className="game-logo cm-game" style={place} onClick={() => trackEvent('open_game', { game_name: game.name, where: 'external' })}>{inner}</a>
+              <a key={game.name} href={game.url} target="_blank" rel="noopener noreferrer" className="game-logo cm-game" onClick={() => trackEvent('open_game', { game_name: game.name, where: 'external' })}>{inner}</a>
             )
           })}
         </div>

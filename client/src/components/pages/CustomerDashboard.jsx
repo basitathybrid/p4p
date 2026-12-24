@@ -628,15 +628,13 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
 
         {statsSection}
 
-        <section className="lower-grid">
-          <CustomerTransactionsTable
-            transactions={transactions}
-            total={usage?.transactionTotal ?? transactions.length}
-            showViewAll
-          />
+        <PopularGamesCarousel wide />
 
-          <PopularGamesCarousel tall />
-        </section>
+        <CustomerTransactionsTable
+          transactions={transactions}
+          total={usage?.transactionTotal ?? transactions.length}
+          showViewAll
+        />
 
         {ctaSection}
       </div>
