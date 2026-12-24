@@ -33,10 +33,9 @@ test('the summary holds points, rewards, this month and the last deposit of one 
     points: 3500,
     pointsPerDollar: 500,
     rewards: { total: 35.5, thisMonth: 10 },
-    recentDeposits: { amount: 240, count: 6 },
+    periodDeposits: { amount: 240, count: 6 },
     lastDeposit: { amount: 45, status: 'Pending', at: '2026-12-22T09:14:00-05:00' },
   });
-  assert.equal(conn.queries.find((query) => query.sql.includes('AS deposits')).params.at(-1), '2026-11-23 00:00:00', 'today and the 29 days before');
   // Every query is about this game room only.
   assert.ok(conn.queries.every((query) => query.params.includes(2)));
 });

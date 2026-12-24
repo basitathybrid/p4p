@@ -3,8 +3,9 @@ const assert = require('node:assert/strict');
 
 const db = require('./db');
 const { importTransactions } = require('./transactionService');
+const { easternDateString, addDays } = require('./easternTime');
 
-test("upload recalculates reward tier from the last 30 days of deposits", async () => {
+test("upload recalculates reward tier from the player's 30 days of deposits", async () => {
   const tierUpdates = [];
   const insertedTransactions = [];
   const originalGetConnection = db.getConnection;
@@ -30,8 +31,11 @@ test("upload recalculates reward tier from the last 30 days of deposits", async 
       }
       if (sql.includes('INSERT INTO customer_usage')) return [{}];
       if (sql.includes('FROM cashback_')) return [[]];
-      if (sql.includes('AS tier_volume, reward_tier FROM customer_usage')) return [[{ tier_volume: 5600 }]];
-      if (sql.includes('UPDATE customer_usage SET reward_tier')) {
+      if (sql.includes('FROM customer_usage') && sql.includes('FOR UPDATE')) return [[{ phone: '19195550147', reward_tier: 'Bronze' }]];
+      if (sql.includes('transaction_amount AS amount')) return [[{ phone: '19195550147', amount: '5600.00', at: `${easternDateString()} 10:00:00` }]];
+      if (sql.includes('INSERT INTO notifications')) return [{ insertId: 1 }];
+      if (sql.includes('SELECT * FROM notifications')) return [[{ id: 1 }]];
+      if (sql.includes('UPDATE customer_usage SET period_volume')) {
         tierUpdates.push(params);
         return [{}];
       }
@@ -58,7 +62,8 @@ test("upload recalculates reward tier from the last 30 days of deposits", async 
 
     assert.equal(result.success, true);
     assert.equal(tierUpdates.length, 1);
-    assert.deepEqual(tierUpdates[0], ['Silver', '19195550147', 1]);
+    const today = easternDateString();
+    assert.deepEqual(tierUpdates[0], [5600, `${today} 10:00:00`, addDays(today, 29), 'Silver', today, '19195550147', 1]);
     assert.deepEqual(insertedTransactions[0].params, [
       'send-completed',
       '19195550147',
@@ -108,8 +113,9 @@ test('lifetime volume includes only completed send transactions with a GR name',
         return [{}];
       }
       if (sql.includes('FROM cashback_')) return [[]];
-      if (sql.includes('AS tier_volume, reward_tier FROM customer_usage')) return [[{ tier_volume: 0 }]];
-      if (sql.includes('UPDATE customer_usage SET reward_tier')) return [{}];
+      if (sql.includes('FROM customer_usage') && sql.includes('FOR UPDATE')) return [[{ phone: '19195550147', reward_tier: 'Bronze' }]];
+      if (sql.includes('transaction_amount AS amount')) return [[]];
+      if (sql.includes('UPDATE customer_usage SET period_volume')) return [{}];
       if (sql.includes('DATE_FORMAT(CURRENT_DATE()')) return [[{ today: '2026-09-27' }]];
       if (sql.includes('SELECT COUNT(*) AS transaction_count')) return [[{ transaction_count: 3 }]];
       if (sql.includes('FROM customer_login_days')) return [[]];
@@ -187,8 +193,9 @@ test('with PayFe rewards on, CSV rows from the start date are left out and earli
       if (sql.includes('INSERT INTO transactions')) { inserted.push(params[0]); return [{}]; }
       if (sql.includes('INSERT INTO customer_usage')) return [{}];
       if (sql.includes('FROM cashback_')) return [[]];
-      if (sql.includes('AS tier_volume, reward_tier FROM customer_usage')) return [[{ tier_volume: 10, reward_tier: 'Bronze' }]];
-      if (sql.includes('UPDATE customer_usage SET reward_tier')) return [{}];
+      if (sql.includes('FROM customer_usage') && sql.includes('FOR UPDATE')) return [[]];
+      if (sql.includes('transaction_amount AS amount')) return [[]];
+      if (sql.includes('UPDATE customer_usage SET period_volume')) return [{}];
       if (sql.includes("tier_welcome_month")) return [[]];
       if (sql.includes('SELECT COUNT(*) AS transaction_count')) return [[{ transaction_count: 0 }]];
       if (sql.includes('FROM customer_login_days') || sql.includes('FROM customer_points_ledger') || sql.includes('FROM daily_missions')) return [[]];

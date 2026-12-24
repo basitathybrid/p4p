@@ -1235,19 +1235,6 @@ const MIGRATIONS = [
     },
   },
   {
-    // Deposits made during Diamond Welcome Month, which decide the tier when it ends. Clearing
-    // month_key makes the server count every player again when it starts.
-    id: '043_welcome_volume',
-    async up(conn) {
-      const [columns] = await conn.query(
-        `SELECT 1 FROM information_schema.columns
-         WHERE table_schema = DATABASE() AND table_name = 'customer_usage' AND column_name = 'welcome_volume'`,
-      );
-      if (!columns.length) await conn.query('ALTER TABLE customer_usage ADD COLUMN welcome_volume DECIMAL(18, 2) NOT NULL DEFAULT 0 AFTER month_volume');
-      await conn.query("UPDATE customer_usage SET month_key = ''");
-    },
-  },
-  {
     // Tiers go by the last 30 days instead of the calendar month. An empty tier_day makes the
     // server count every player again when it starts.
     id: '044_rolling_tiers',
@@ -1288,6 +1275,23 @@ const MIGRATIONS = [
          WHERE table_schema = DATABASE() AND table_name = 'cashback_payments' AND column_name = 'month' LIMIT 1`,
       );
       if (columns.length) await conn.query('ALTER TABLE cashback_payments MODIFY COLUMN month CHAR(7) NULL');
+    },
+  },
+  {
+    // Each player has one 30-day period that goes back to $0 when it is over. An empty tier_day
+    // makes the server count every player once when it starts.
+    id: '046_tier_periods',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT column_name AS name FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'customer_usage' AND column_name IN ('recent_volume', 'period_from')`,
+      );
+      const names = columns.map((column) => column.name);
+      if (names.includes('recent_volume')) await conn.query('ALTER TABLE customer_usage CHANGE COLUMN recent_volume period_volume DECIMAL(18, 2) NOT NULL DEFAULT 0');
+      if (!names.includes('period_from')) {
+        await conn.query('ALTER TABLE customer_usage ADD COLUMN period_from DATETIME NULL AFTER period_volume, ADD COLUMN period_ends DATE NULL AFTER period_from');
+      }
+      await conn.query("UPDATE customer_usage SET tier_day = ''");
     },
   },
 ];

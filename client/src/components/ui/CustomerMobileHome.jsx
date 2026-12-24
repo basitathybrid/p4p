@@ -273,7 +273,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
               <b>{progress.next ? `${formatMoney(progress.toGo)} to go` : 'Top tier reached'}</b>
             </span>
             <span className="cm-tier-track"><span style={{ width: `${progress.percent}%` }} /></span>
-            <span>{progress.lastsText}</span>
+            <span>{progress.periodText}</span>
           </span>
         )}
       </Link>

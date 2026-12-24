@@ -43,7 +43,7 @@ export function buildHomeStats(summary, { points = null, features = {}, now = ne
   const missionsOn = isPathOn(features, '/customer/missions')
   const worth = Math.floor(Number(balance || 0) / (Number(summary?.pointsPerDollar) || Infinity))
   const rewards = summary?.rewards || { total: 0, thisMonth: 0 }
-  const recent = summary?.recentDeposits || { amount: 0, count: 0 }
+  const period = summary?.periodDeposits || { amount: 0, count: 0 }
   const last = summary?.lastDeposit || null
   const claim = creditOn ? { to: '/customer/game-credit', text: 'Claim credit' } : null
   const missions = missionsOn ? { to: '/customer/missions', text: 'See missions' } : null
@@ -63,10 +63,10 @@ export function buildHomeStats(summary, { points = null, features = {}, now = ne
       link: creditOn ? { to: '/customer/game-credit', text: rewards.total > 0 ? 'See my claims' : 'How it works' } : null,
     },
     {
-      key: 'recent', label: 'Deposits, Last 30 Days', icon: 'table',
-      value: loaded ? formatCents(recent.amount) : '—',
-      note: !loaded ? '' : recent.count > 0 ? `${recent.count} deposit${recent.count === 1 ? '' : 's'}` : 'Deposits count toward your tier',
-      link: recent.count > 0 ? { to: '/customer/transactions', text: 'See transactions' } : { to: '/customer/tiers', text: 'See tiers' },
+      key: 'period', label: 'Deposits, Current 30 Days', icon: 'table',
+      value: loaded ? formatCents(period.amount) : '—',
+      note: !loaded ? '' : period.count > 0 ? `${period.count} deposit${period.count === 1 ? '' : 's'}` : 'Deposits count toward your tier',
+      link: period.count > 0 ? { to: '/customer/transactions', text: 'See transactions' } : { to: '/customer/tiers', text: 'See tiers' },
     },
     {
       key: 'last', label: 'Last Deposit', icon: 'history',

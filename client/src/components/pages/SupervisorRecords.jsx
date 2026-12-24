@@ -324,7 +324,7 @@ export function SupervisorTierManagement() {
               <div className={`threshold-icon ${tierMap[name] || 'tier-default'}`}><Icon name="star" /></div>
               <div className="threshold-copy">
                 <div className="threshold-name">{name}</div>
-                <div className="threshold-meta">Game room deposits in the last 30 days</div>
+                <div className="threshold-meta">Game room deposits in the player&apos;s 30 days</div>
               </div>
               <input
                 className="threshold-amount"

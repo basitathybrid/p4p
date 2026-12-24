@@ -6,8 +6,8 @@ import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import promoGiftBox from '../../assets/more-than-just-play.png'
 import { POPULAR_GAMES } from '../../data/popularGames'
 import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText } from '../../tierWelcome'
-import { tierProgress } from '../../tierProgress'
-import { CashbackHomeCard } from './Cashback'
+import { tierGuide, tierProgress } from '../../tierProgress'
+import { CashbackHomeCard, useMyCashback } from './Cashback'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { CustomerMobileHome } from '../ui/CustomerMobileHome'
 import { MissionCarousel } from '../ui/MissionCarousel'
@@ -60,7 +60,7 @@ function formatWholeCurrency(value) {
 const TIER_LADDER_ICONS = { bronze: 'star', silver: 'star', gold: 'crown', diamond: 'spark' }
 
 // Every tier, with how much more the customer has to deposit to reach it.
-function TierLadder({ tier, thresholds, volume, tierOverride }) {
+function TierLadder({ tier, thresholds, volume, tierOverride, rates }) {
   if (!thresholds.length) return null
   const byName = thresholds.findIndex((threshold) => threshold.name === tier)
   const byVolume = thresholds.reduce((found, threshold, index) => (Number(threshold.minimum) <= volume ? index : found), 0)
@@ -92,7 +92,7 @@ function TierLadder({ tier, thresholds, volume, tierOverride }) {
           return (
             <li key={threshold.name} className={`tier-ladder-step is-${state}`}>
               <span className={`tier-ladder-badge tier-${key}`}><Icon name={TIER_LADDER_ICONS[key] || 'star'} /></span>
-              <span className="tier-ladder-name"><b>{threshold.name}</b><small>{index === 0 ? 'From your first deposit' : `From ${formatWholeCurrency(threshold.minimum)} in 30 days`}</small></span>
+              <span className="tier-ladder-name"><b>{threshold.name}</b><small>{index === 0 ? 'From your first deposit' : `From ${formatWholeCurrency(threshold.minimum)} in 30 days`}</small>{rates[threshold.name] > 0 && <small className="tier-ladder-rate">{rates[threshold.name]}% cashback</small>}</span>
               {pill}
             </li>
           )
@@ -102,16 +102,47 @@ function TierLadder({ tier, thresholds, volume, tierOverride }) {
   )
 }
 
+// What a tier is for and how it works, under the ladder on the Tiers & Rewards page.
+function TierGuide({ usage, cashback, loungeOn }) {
+  return (
+    <section className="tier-guide panel-card">
+      <h3>How tiers work</h3>
+      <ul>
+        {tierGuide(usage, { cashback, loungeOn }).map((item) => (
+          <li key={item.title}>
+            <span className="tier-guide-icon"><Icon name={item.icon} /></span>
+            <div><b>{item.title}</b><p>{item.text}</p></div>
+          </li>
+        ))}
+      </ul>
+      {cashback && <Link to="/customer/cashback" className="tier-guide-link">See my cashback →</Link>}
+    </section>
+  )
+}
+
 const OVERVIEW_CARDS = ['profile', 'status', 'tier', 'promo']
 
-function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_CARDS }) {
+function TierSection({ application, usage, profileImage }) {
+  const { features } = useRoomFeatures('customer')
+  const { data } = useMyCashback(features.cashback === true)
+  const cashback = data?.enabled ? data.current : null
+  const rates = Object.fromEntries((cashback?.steps || []).map((step) => [step.tier, step.rate]))
+  return (
+    <>
+      <CustomerOverview application={application} usage={usage} profileImage={profileImage} cards={['tier']} rates={rates} />
+      <TierGuide usage={usage} cashback={cashback} loungeOn={isOn(features, 'game_lounge')} />
+    </>
+  )
+}
+
+function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_CARDS, rates = {} }) {
   const show = (card) => cards.includes(card)
   const tier = usage?.reward_tier || 'Bronze'
   const welcome = welcomeFor(usage)
   const earnedTier = welcome ? welcome.earnedTier : tier
   const progress = tierProgress(usage)
   // During Welcome Month the text above the bar already says what happens next.
-  const lastsNote = welcome ? '' : ` ${progress.lastsText}`
+  const lastsNote = welcome ? '' : ` ${progress.periodText}`
   const profileName = application?.name || ''
   const avatarText = profileName.split(' ').map((part) => part[0]).slice(0, 2).join('')
 
@@ -227,7 +258,7 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
             <p className="tier-welcome-earned">Your earned tier: <b>{earnedTier}</b>. {afterWelcomeText(welcome)}</p>
           </div>
         ) : (
-          <p>{progress.kept ? 'From your Welcome Month deposits' : 'From your deposits in the last 30 days'}</p>
+          <p>From your deposits in these 30 days</p>
         )}
         {!usage?.tier_override && (
           <>
@@ -239,14 +270,14 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
               </>
             ) : (
               <>
-                <div className="tier-points">{formatCurrency(progress.volume)} {welcome ? 'so far' : 'in the last 30 days'}</div>
+                <div className="tier-points">{formatCurrency(progress.volume)} {welcome ? 'so far' : 'in these 30 days'}</div>
                 <small>Top tier reached.{lastsNote}</small>
               </>
             )}
           </>
         )}
         {/* The desktop home row keeps the card short; the Tiers & Rewards page shows the full ladder. */}
-        {cards !== OVERVIEW_CARDS && <TierLadder tier={earnedTier} thresholds={progress.tiers} volume={progress.volume} tierOverride={Boolean(usage?.tier_override)} />}
+        {cards !== OVERVIEW_CARDS && <TierLadder tier={earnedTier} thresholds={progress.tiers} volume={progress.volume} tierOverride={Boolean(usage?.tier_override)} rates={rates} />}
       </div>
       )}
 
@@ -505,7 +536,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           {section === 'profile' && <CustomerOverview application={application} usage={usage} profileImage={profileImage} cards={['profile', 'status']} />}
           {section === 'tiers' && (
             <>
-              <CustomerOverview application={application} usage={usage} profileImage={profileImage} cards={['tier']} />
+              <TierSection application={application} usage={usage} profileImage={profileImage} />
               {statsSection}
             </>
           )}

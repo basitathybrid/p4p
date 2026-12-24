@@ -26,9 +26,8 @@ export function formatDeposits(value) {
 
 // The sentence under the player's cashback.
 export function cashbackNote(current) {
-  if (!current.counting && current.amount > 0) return `Paused for now. Deposits earn cashback again from ${dayName(current.startsOn)}, and what you earned stays yours.`
   if (!current.counting) return `Cashback starts on ${dayName(current.startsOn)}. You will get part of every deposit back.`
-  if (current.limited) return `You reached the limit of ${formatDeposits(current.limit)} in 30 days. You earn again as older cashback passes 30 days.`
+  if (current.limited) return `You reached the limit of ${formatDeposits(current.limit)} for these 30 days. You earn again after ${dayName(current.endsOn)}.`
   return `You're ${current.tier}, so you earn ${current.rateNow}% on your next deposit.`
 }
 

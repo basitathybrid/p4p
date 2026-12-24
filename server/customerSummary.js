@@ -1,7 +1,7 @@
 // The numbers behind the four boxes on a player's home page, for one game room.
 const { getPointsSummary, loadConfig } = require('./gameCredit');
 const { easternDateString, easternIso } = require('./easternTime');
-const { recentStartWall } = require('./tierPeriod');
+const { COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
 
 // Midnight Eastern on the 1st of this month: as Eastern clock time (how transactions are
 // stored) and as UTC "YYYY-MM-DD HH:MM:SS" (for times the database stamped itself).
@@ -36,10 +36,12 @@ async function getHomeSummary(phone, gameRoomId, conn, { now = new Date() } = {}
       [month.utc, phone, gameRoomId, phone, gameRoomId],
     ),
     conn.query(
-      `SELECT COALESCE(SUM(transaction_amount), 0) AS amount, COUNT(*) AS deposits FROM transactions
-       WHERE phone = ? AND game_room_id = ? AND ${DEPOSIT_SQL}
-         AND LOWER(TRIM(transaction_status)) = 'completed' AND transaction_datetime >= ?`,
-      [phone, gameRoomId, recentStartWall(easternDateString(now))],
+      // The player's current 30 days, as for their tier.
+      `SELECT period_volume AS amount, (
+         SELECT COUNT(*) FROM transactions t WHERE t.phone = u.phone AND t.game_room_id = u.game_room_id
+           AND t.transaction_datetime >= u.period_from AND ${COUNTED_DEPOSIT_SQL}
+       ) AS deposits FROM customer_usage u WHERE u.phone = ? AND u.game_room_id = ?`,
+      [phone, gameRoomId],
     ),
     conn.query(
       `SELECT transaction_amount, transaction_status, transaction_datetime FROM transactions
@@ -53,7 +55,7 @@ async function getHomeSummary(phone, gameRoomId, conn, { now = new Date() } = {}
     points: points.available,
     pointsPerDollar: creditConfig.pointsPerDollar,
     rewards: { total: Number(rewards.total), thisMonth: Number(rewards.this_month) },
-    recentDeposits: { amount: Number(deposits.amount), count: Number(deposits.deposits) },
+    periodDeposits: { amount: Number(deposits?.amount || 0), count: Number(deposits?.deposits || 0) },
     lastDeposit: last
       ? { amount: Number(last.transaction_amount), status: String(last.transaction_status || '').trim(), at: easternIso(last.transaction_datetime) }
       : null,

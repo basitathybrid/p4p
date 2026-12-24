@@ -50,7 +50,7 @@ const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
 const { getHomeSummary } = require('./customerSummary');
 const referrals = require('./referrals');
 const { router: cashbackRouter } = require('./cashback');
-const { startTierDayJobs, readTierLastsUntil } = require('./tierPeriod');
+const { startTierDayJobs } = require('./tierPeriod');
 const { router: homeBannersRouter } = require('./homeBanners');
 const { router: communityFeedRouter, startFeedCleanup } = require('./communityFeed');
 const { router: roomFeaturesRouter, requireFeature } = require('./roomFeatures');
@@ -1312,7 +1312,7 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
 
     await refreshCustomerMissionAwards(req.customerPhone, requestRoomId(req));
     const [usageRows] = await db.query(
-      `SELECT lifetime_transaction_volume, recent_volume, welcome_volume, transaction_count, last_activity_at,
+      `SELECT lifetime_transaction_volume, period_volume, DATE_FORMAT(period_ends, '%Y-%m-%d') AS period_ends, transaction_count, last_activity_at,
               ${shownTierSql('')} AS reward_tier,
               reward_tier AS original_reward_tier,
               CASE WHEN ${overrideAppliesSql('')} THEN tier_override END AS tier_override
@@ -1338,14 +1338,6 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
     const summary = await getHomeSummary(req.customerPhone, requestRoomId(req), db);
     const tierWelcome = await customerWelcomeStatus(req.customerPhone, requestRoomId(req));
 
-    // How long they keep their tier without new deposits. Not during Welcome Month, when everyone
-    // is Diamond, or while a tier set by hand holds them down.
-    if (usageRows[0]) {
-      usageRows[0].tier_lasts_until = tierWelcome.active || usageRows[0].tier_override ? null : await readTierLastsUntil(db, req.customerPhone, requestRoomId(req), {
-        tier: usageRows[0].reward_tier, thresholds: tierThresholds, welcomeVolume: usageRows[0].welcome_volume, welcomeUntil: tierWelcome.tierUntil,
-      });
-    }
-
     // Every game room this player belongs to, for the room name and the room switcher.
     const gameRooms = await listMemberships(req.customerPhone);
 
@@ -1362,8 +1354,8 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
       summary,
       usage: usageRows[0] ? withEasternTimes(usageRows, 'last_activity_at')[0] : {
         lifetime_transaction_volume: 0,
-        recent_volume: 0,
-        welcome_volume: 0,
+        period_volume: 0,
+        period_ends: null,
         transaction_count: 0,
         last_activity_at: null,
         reward_tier: tierWelcome.active ? 'Diamond' : 'Bronze',
@@ -1515,7 +1507,7 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
               ${shownTierSql('u')} AS rewardTier,
               COALESCE(u.reward_tier, 'Bronze') AS originalTier,
               COALESCE(u.lifetime_transaction_volume, 0) AS lifetimeVolume,
-              COALESCE(u.recent_volume, 0) AS recentVolume,
+              COALESCE(u.period_volume, 0) AS periodVolume,
               COALESCE(u.transaction_count, 0) AS transactionCount,
             u.last_activity_at AS lastActivityAt,
             COALESCE(u.buy_total, 0) AS buyTotal,
@@ -1697,8 +1689,8 @@ app.get('/api/internal/customers/:phone/profile', requireAuth(), requirePlayerIn
     const [usageRows] = await db.query(
       `SELECT ${shownTierSql('')} AS rewardTier,
               COALESCE(lifetime_transaction_volume, 0) AS lifetimeVolume,
-              COALESCE(recent_volume, 0) AS recentVolume,
-              COALESCE(welcome_volume, 0) AS welcomeVolume,
+              COALESCE(period_volume, 0) AS periodVolume,
+              DATE_FORMAT(period_ends, '%Y-%m-%d') AS periodEnds,
               COALESCE(transaction_count, 0) AS transactionCount,
               last_activity_at AS lastActivityAt,
               COALESCE(buy_total, 0) AS buyTotal,
@@ -1709,7 +1701,7 @@ app.get('/api/internal/customers/:phone/profile', requireAuth(), requirePlayerIn
       [phone, requestRoomId(req)]
     );
     const usage = usageRows[0] || {
-      rewardTier: 'Bronze', lifetimeVolume: 0, recentVolume: 0, welcomeVolume: 0, transactionCount: 0, lastActivityAt: null,
+      rewardTier: 'Bronze', lifetimeVolume: 0, periodVolume: 0, periodEnds: null, transactionCount: 0, lastActivityAt: null,
       buyTotal: 0, sendTotal: 0, receiveTotal: 0, sellTotal: 0,
     };
     const [[{ total }]] = await db.query(
@@ -1825,7 +1817,7 @@ app.put('/api/tier-thresholds', requireAuth(), async (req, res) => {
     }
     // Only this room's players move: other rooms keep their own thresholds.
     const [usageRows] = await conn.query(
-      `SELECT u.phone, GREATEST(u.recent_volume, u.welcome_volume) AS tier_volume, u.reward_tier
+      `SELECT u.phone, u.period_volume AS tier_volume, u.reward_tier
        FROM customer_usage u
        WHERE u.game_room_id = ?`,
       [roomId],
@@ -1867,7 +1859,7 @@ app.get('/api/review/customers/manual-tiers', requireSupervisorAuth, async (req,
             `SELECT a.name, a.phone, u.tier_override AS rewardTier,
               u.reward_tier AS originalTier,
               u.lifetime_transaction_volume AS lifetimeVolume,
-              u.recent_volume AS recentVolume,
+              u.period_volume AS periodVolume,
               u.transaction_count AS transactionCount,
               u.last_activity_at AS lastActivityAt,
               u.tier_override_by AS changedBy
@@ -1894,7 +1886,7 @@ app.post('/api/review/customers/:phone/tier', requireSupervisorAuth, requirePlay
     const conn = await db.getConnection();
     try {
       const [usageRows] = await conn.query(
-        'SELECT GREATEST(recent_volume, welcome_volume) AS tier_volume, reward_tier, tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ?',
+        'SELECT period_volume AS tier_volume, reward_tier, tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ?',
         [normalizePhone(req.params.phone), requestRoomId(req)],
       );
       if (!usageRows[0]) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Customer usage not found.' });
@@ -1936,7 +1928,7 @@ app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requ
   try {
     await conn.beginTransaction();
     const [usageRows] = await conn.query(
-      'SELECT GREATEST(recent_volume, welcome_volume) AS tier_volume, reward_tier, tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ? AND tier_override IS NOT NULL',
+      'SELECT period_volume AS tier_volume, reward_tier, tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ? AND tier_override IS NOT NULL',
       [phone, requestRoomId(req)]
     );
     if (!usageRows[0]) {

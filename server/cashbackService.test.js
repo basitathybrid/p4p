@@ -10,7 +10,7 @@ let nextId = 0;
 const on = (day, amount, rules = RULES) => { nextId += 1; return { id: String(nextId), amount, at: `${day} 12:00:00`, rules }; };
 const cashback = (...deposits) => workOut(deposits).map((row) => row.cashback);
 
-test('a deposit is stacked on the last 30 days, and each part earns the rate of its tier', () => {
+test('a deposit is stacked on their 30 days, and each part earns the rate of its tier', () => {
   assert.deepEqual(cashback(on('2027-01-20', 15000), on('2027-02-01', 1000), on('2027-02-25', 1000)), [340, 50, 10]);
   assert.deepEqual(cashback(on('2027-01-02', 2500)), [30]);
   assert.deepEqual(cashback(on('2027-01-02', 30000)), [1090]);
@@ -22,14 +22,14 @@ test('a deposit is stacked on the last 30 days, and each part earns the rate of 
   assert.equal(many.reduce((sum, value) => sum + Math.round(value * 100), 0), 19000);
 });
 
-test('the rate follows the 30 days, not the calendar month', () => {
-  // The 1st of a month changes nothing for a player whose deposits still count.
+test('the rate starts again when the 30 days are over, not with the calendar month', () => {
+  // The 1st of a month changes nothing inside the 30 days.
   assert.deepEqual(cashback(on('2027-01-31', 15000), on('2027-02-01', 1000)), [340, 50]);
-  // Day 30 still counts, day 31 does not.
+  // Day 30 still counts; day 31 starts from Bronze.
   assert.deepEqual(cashback(on('2027-01-10', 15000), on('2027-02-08', 100)), [340, 5]);
   assert.deepEqual(cashback(on('2027-01-10', 15000), on('2027-02-09', 100)), [340, 1]);
-  // Someone who keeps depositing keeps the rate.
-  assert.deepEqual(cashback(on('2027-01-01', 15000), on('2027-01-25', 15000), on('2027-02-10', 1000), on('2027-02-23', 1000), on('2027-02-24', 1000)), [340, 750, 50, 50, 20]);
+  // Everything resets together: the $6,000 of January 25 is gone on January 31 too.
+  assert.deepEqual(cashback(on('2027-01-01', 9000), on('2027-01-25', 6000), on('2027-02-01', 1000)), [160, 180, 10]);
 });
 
 test('cents never drift and part rates work', () => {
@@ -38,11 +38,10 @@ test('cents never drift and part rates work', () => {
   assert.deepEqual(cashback(on('2027-01-02', 0.1), on('2027-01-02', 1999.9), on('2027-01-02', 50)), [0, 20, 1]);
 });
 
-test('the limit covers any 30 days', () => {
+test('the limit covers the 30 days of the player', () => {
   const rules = { ...RULES, limit: 100 };
   const rows = workOut([on('2027-01-02', 5000, rules), on('2027-01-03', 5000, rules), on('2027-01-31', 100, rules), on('2027-02-01', 100, rules)]);
-  // Jan 2 earned $80, so $20 is left until it is 30 days old.
-  assert.deepEqual(rows.map((row) => [row.cashback, row.limited]), [[80, false], [20, true], [0, true], [2, false]]);
+  assert.deepEqual(rows.map((row) => [row.cashback, row.limited]), [[80, false], [20, true], [0, true], [1, false]]);
 });
 
 test('deposits before the start earn nothing but still set the tier', () => {
@@ -51,15 +50,21 @@ test('deposits before the start earn nothing but still set the tier', () => {
 });
 
 test('Welcome Month earns nothing, and the tier it earned sets the rate while it is kept', () => {
-  const rules = { ...RULES, welcome: { from: '2027-01-01 00:00:00', to: '2027-02-01 00:00:00', keptUntil: '2027-03-01' } };
-  assert.deepEqual(cashback(
-    on('2027-01-01', 9000, rules), on('2027-02-20', 1000, rules), // Gold is kept, whatever the last 30 days say
-    on('2027-02-20', 9000, rules), // up to $9,000 it is Gold anyway, then Gold by itself
-    on('2027-03-02', 1000, rules), // no longer kept: $10,000 in the last 30 days is Gold
-    on('2027-04-10', 1000, rules),
-  ), [0, 30, 270, 30, 10]);
-  // Above the kept tier the player climbs as always.
-  assert.deepEqual(cashback(on('2027-01-05', 9000, rules), on('2027-02-20', 16000, rules)), [0, 9000 * 0.03 + 6000 * 0.03 + 1000 * 0.05]);
+  const welcome = { from: '2027-01-01 00:00:00', to: '2027-02-01 00:00:00', keptUntil: '2027-03-01' };
+  const rules = { ...RULES, welcome };
+  const deposits = [
+    on('2026-12-30', 15000), // before it: starts nobody off as Diamond
+    on('2027-01-05', 9000, rules),
+    on('2027-02-20', 1000, rules), // Gold is kept
+    on('2027-03-01', 6000, rules), // $5,000 more to Diamond, then $1,000 at 5%
+    on('2027-03-02', 1000, rules), // over: from Bronze again
+  ];
+  const amounts = (list, now) => workOut(list, now).map((row) => row.cashback);
+  assert.deepEqual(amounts(deposits, welcome), [0, 0, 30, 200, 10]);
+  // The same after a newer Welcome Month took its place: the locked rules know the old one.
+  assert.deepEqual(amounts(deposits, { from: '2027-06-01 00:00:00', to: '2027-07-01 00:00:00', keptUntil: '2027-07-30' }), [0, 0, 30, 200, 10]);
+  // Ended early, after deposits were already counted with the planned end.
+  assert.deepEqual(amounts([on('2027-01-05', 9000, rules), on('2027-02-10', 100, rules)], { ...welcome, to: '2027-01-08 10:00:00', keptUntil: '2027-02-06' }), [0, 1]);
 });
 
 test('a tier set by hand holds the rate down, like the tier on the screen', () => {

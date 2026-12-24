@@ -91,7 +91,7 @@ function BasicTierThresholds() {
           <div key={tier.name} className="threshold-item basic-threshold-item">
             <div className="threshold-copy">
               <div className="threshold-name">{tier.name}</div>
-              <div className="threshold-meta">Game room deposits in the last 30 days</div>
+              <div className="threshold-meta">Game room deposits in the player&apos;s 30 days</div>
             </div>
             <div className="threshold-amount basic-threshold-amount is-read-only">{formatCurrency(tier.minimum)}</div>
           </div>

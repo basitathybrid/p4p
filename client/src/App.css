@@ -10578,6 +10578,20 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .tier-card .tier-ladder-name { flex: 1; min-width: 0; display: flex; flex-direction: column; }
 .tier-card .tier-ladder-name b { color: #fff; font-size: 0.9rem; }
 .tier-card .tier-ladder-name small { margin: 1px 0 0; font-size: 0.72rem; color: rgba(200, 184, 230, 0.7); }
+.tier-card .tier-ladder-name .tier-ladder-rate { color: #ffd56b; font-weight: 700; }
+.tier-guide { margin: 16px 0; padding: 18px 20px; text-align: left; }
+.tier-guide h3 { margin: 0 0 14px; color: #fff; font-size: 1.05rem; }
+.tier-guide ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px 24px; margin: 0; padding: 0; list-style: none; }
+.tier-guide li { display: flex; gap: 12px; align-items: flex-start; }
+.tier-guide-icon {
+  display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 50%;
+  background: linear-gradient(135deg, #ffe08a, #e0a52e); color: #3a2400;
+}
+.tier-guide-icon svg { width: 18px; height: 18px; }
+.tier-guide b { color: #fff; font-size: 0.95rem; }
+.tier-guide p { margin: 3px 0 0; color: #d9c6f0; font-size: 0.88rem; line-height: 1.5; }
+.tier-guide-link { display: inline-block; margin-top: 12px; padding: 8px 0; color: #ffd56b; font-weight: 700; text-decoration: none; }
+@media (max-width: 700px) { .tier-guide ul { grid-template-columns: minmax(0, 1fr); } }
 .tier-card .tier-ladder-pill {
   flex: none; display: inline-flex; align-items: center; gap: 4px;
   padding: 4px 9px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; white-space: nowrap;

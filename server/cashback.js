@@ -8,7 +8,7 @@ const { createNotification } = require('./notificationService');
 const { requestRoomId } = require('./gameRooms');
 const { GAMES } = require('./gameCredit');
 const { easternDateString, toEasternWallTime } = require('./easternTime');
-const { COUNTED_DEPOSIT_SQL, recentStartWall } = require('./tierPeriod');
+const { COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
 const { TIER_RANK } = require('./tierService');
 const service = require('./cashbackService');
 
@@ -60,23 +60,23 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
     const phone = req.customerPhone;
     const settings = await service.getSettings(db, gameRoomId);
     const player = await readPlayer(db, phone, gameRoomId);
-    const recentFrom = recentStartWall(easternDateString()).slice(0, 10);
-    const recent = player.deposits.filter((row) => row.day >= recentFrom);
     let current = null;
     if (settings.enabled) {
       const rules = await service.buildRules(db, gameRoomId, settings);
       const welcome = await service.getWelcomeWindow(db, gameRoomId);
       const [[usage]] = await db.query(
-        'SELECT reward_tier, tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ?',
+        `SELECT reward_tier, tier_override, DATE_FORMAT(period_from, '%Y-%m-%d %H:%i:%s') AS period_from, DATE_FORMAT(period_ends, '%Y-%m-%d') AS period_ends
+         FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
         [phone, gameRoomId],
       );
       // The tier on the player's own screens: a tier set by hand can only hold it down.
       const earned = usage?.reward_tier || 'Bronze';
       const tier = usage?.tier_override && TIER_RANK[usage.tier_override] < TIER_RANK[earned] ? usage.tier_override : earned;
       const counting = service.countsAt(nowWall(), rules);
-      const amount = sum(recent, 'cashback');
+      // What they earned in the 30 days they are in.
+      const amount = usage?.period_from ? sum(player.deposits.filter((row) => row.at >= usage.period_from), 'cashback') : 0;
       current = {
-        amount, tier, counting, steps: rules.steps, limit: rules.limit,
+        amount, tier, counting, endsOn: usage?.period_ends || null, steps: rules.steps, limit: rules.limit,
         rateNow: rules.steps.find((step) => step.tier === tier).rate,
         limited: rules.limit !== null && amount >= rules.limit,
         startsOn: counting ? null : service.firstEarningDay(settings, welcome),

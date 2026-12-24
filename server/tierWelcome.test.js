@@ -2,13 +2,13 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { shownTierSql, earnedTierSql, easternMidnightUtc, oneMonthAfter, validateEndDate } = require('./tierWelcome');
 const { easternDateString, addDays } = require('./easternTime');
-const { recentStartWall, tierLastsUntil } = require('./tierPeriod');
+const { currentPeriod, assignPeriods } = require('./tierPeriod');
 
 test('a hand-set tier wins, then the welcome month, then the earned tier', () => {
   const sql = shownTierSql('u');
   assert.ok(sql.indexOf('THEN u.tier_override') < sql.indexOf("THEN 'Diamond'"));
   assert.ok(sql.indexOf("THEN 'Diamond'") < sql.indexOf('ELSE COALESCE(u.reward_tier'));
-  // It only ever holds a player down: when older deposits drop off and they earn less, it waits.
+  // It only ever holds a player down: when their 30 days are over and they earn less, it waits.
   assert.match(earnedTierSql(''), /tier_override \+ 0 <= reward_tier \+ 0/);
 });
 
@@ -30,24 +30,36 @@ test('end date must be a real date after today and at most 92 days away', () => 
   assert.match(validateEndDate(addDays(today, 93)), /at most 92 days/);
 });
 
-const thresholds = [['Bronze', 300], ['Silver', 2000], ['Gold', 9000], ['Diamond', 15000]].map(([name, minimum]) => ({ name, minimum }));
+const on = (day, amount) => ({ at: `${day} 12:00:00`, amount });
 
-test('a deposit counts for 30 days: made on day 1, gone on day 31', () => {
-  // $15,000 on January 20 and nothing else: Diamond through February 18, down on February 19.
-  assert.equal(recentStartWall('2027-02-18'), '2027-01-20 00:00:00');
-  assert.equal(recentStartWall('2027-02-19'), '2027-01-21 00:00:00');
-  const deposits = [{ day: '2027-01-20', amount: '15000.00' }];
-  assert.equal(tierLastsUntil({ tier: 'Diamond', today: '2027-01-20', deposits, thresholds }), '2027-02-18');
-  assert.equal(tierLastsUntil({ tier: 'Diamond', today: '2027-02-18', deposits, thresholds }), '2027-02-18');
+test('30 days from the first deposit, then everything is back to zero', () => {
+  const deposits = [on('2027-01-01', '9000.00'), on('2027-01-25', '6000.00')];
+  assert.deepEqual(currentPeriod(deposits, null, '2027-01-25'), { volume: 15000, from: '2027-01-01 12:00:00', ends: '2027-01-30' });
+  assert.equal(currentPeriod(deposits, null, '2027-01-30').volume, 15000, 'day 30');
+  assert.deepEqual(currentPeriod(deposits, null, '2027-01-31'), { volume: 0, from: null, ends: null }, 'day 31: also the newer deposit');
+  assert.equal(currentPeriod([], null, '2027-01-31').volume, 0);
 });
 
-test('how long a tier lasts follows the deposit that holds it up', () => {
-  const deposits = [{ day: '2027-01-05', amount: 6000 }, { day: '2027-01-20', amount: 4000 }];
-  assert.equal(tierLastsUntil({ tier: 'Gold', today: '2027-01-25', deposits, thresholds }), '2027-02-03');
-  assert.equal(tierLastsUntil({ tier: 'Silver', today: '2027-02-10', deposits: deposits.slice(1), thresholds }), '2027-02-18');
-  assert.equal(tierLastsUntil({ tier: 'Bronze', today: '2027-01-25', deposits, thresholds }), null);
-  // Kept from Welcome Month, unless newer deposits hold it longer.
-  const welcome = { welcomeVolume: 10000, welcomeUntil: '2027-03-01', thresholds };
-  assert.equal(tierLastsUntil({ tier: 'Gold', today: '2027-02-05', deposits: [], ...welcome }), '2027-03-01');
-  assert.equal(tierLastsUntil({ tier: 'Gold', today: '2027-02-05', deposits: [{ day: '2027-02-05', amount: 9000 }], ...welcome }), '2027-03-06');
+test('the next 30 days start with the next deposit', () => {
+  const deposits = [on('2027-01-01', 15000), on('2027-01-31', 100), on('2027-02-10', 200), on('2027-05-05', 0.1), on('2027-05-06', 0.2)];
+  assert.deepEqual(currentPeriod(deposits.slice(0, 3), null, '2027-02-10'), { volume: 300, from: '2027-01-31 12:00:00', ends: '2027-03-01' });
+  assert.deepEqual(currentPeriod(deposits, null, '2027-05-06'), { volume: 0.3, from: '2027-05-05 12:00:00', ends: '2027-06-03' });
+  // Over New Year and the clock change alike.
+  assert.equal(currentPeriod([on('2026-12-15', 1)], null, '2026-12-15').ends, '2027-01-13');
+  assert.equal(currentPeriod([on('2027-03-01', 1)], null, '2027-03-01').ends, '2027-03-30');
+});
+
+test('Welcome Month starts everyone from zero, and its deposits count until 29 days after it', () => {
+  const welcome = { from: '2027-01-05 09:00:00', to: '2027-02-01 00:00:00', keptUntil: '2027-03-01' };
+  const before = on('2027-01-02', 15000);
+  assert.equal(currentPeriod([before], welcome, '2027-01-05').volume, 0, 'earlier deposits stop counting');
+  const during = [before, on('2027-01-06', 4000), on('2027-01-31', 6000)];
+  const period = { from: welcome.from, ends: '2027-03-01' };
+  assert.deepEqual(currentPeriod(during, welcome, '2027-02-20'), { volume: 10000, ...period });
+  assert.deepEqual(currentPeriod([...during, on('2027-02-15', 5000)], welcome, '2027-03-01'), { volume: 15000, ...period }, 'new deposits add to it');
+  assert.equal(currentPeriod(during, welcome, '2027-03-02').volume, 0);
+  // Without a deposit during it, their own 30 days start with the first one after it.
+  assert.deepEqual(currentPeriod([before, on('2027-02-02', 50)], welcome, '2027-02-02'), { volume: 50, from: '2027-02-02 12:00:00', ends: '2027-03-03' });
+  const periods = assignPeriods([...during, on('2027-03-02', 1)], () => welcome);
+  assert.deepEqual(periods.map((item) => item.ends), ['2027-01-31', '2027-03-01', '2027-03-01', '2027-03-31']);
 });

@@ -6,7 +6,7 @@ const now = new Date('2026-12-22T17:00:00Z')
 const summary = {
   points: 12400, pointsPerDollar: 1000,
   rewards: { total: 35, thisMonth: 10 },
-  recentDeposits: { amount: 240, count: 6 },
+  periodDeposits: { amount: 240, count: 6 },
   lastDeposit: { amount: 45, status: 'COMPLETED', at: '2026-12-22T09:14:00-05:00' },
 }
 const byKey = (stats) => Object.fromEntries(stats.map((stat) => [stat.key, stat]))
@@ -15,7 +15,7 @@ test('an active player sees real numbers and where each one leads', () => {
   const stats = byKey(buildHomeStats(summary, { now }))
   assert.deepEqual([stats.points.value, stats.points.note, stats.points.link.to], ['12,400', 'Worth $12 game credit', '/customer/game-credit'])
   assert.deepEqual([stats.rewards.value, stats.rewards.note], ['$35', '$10 this month'])
-  assert.deepEqual([stats.recent.value, stats.recent.note, stats.recent.link.to], ['$240.00', '6 deposits', '/customer/transactions'])
+  assert.deepEqual([stats.period.value, stats.period.note, stats.period.link.to], ['$240.00', '6 deposits', '/customer/transactions'])
   assert.deepEqual([stats.last.value, stats.last.note, stats.last.status], ['$45.00', 'Today, 9:14 AM', { text: 'Completed', tone: 'good' }])
 })
 
@@ -24,7 +24,7 @@ test('the newest points balance wins, even when it is 0', () => {
 })
 
 test('a new player gets hints, not dead zeros', () => {
-  const stats = byKey(buildHomeStats({ points: 0, pointsPerDollar: 1000, rewards: { total: 0, thisMonth: 0 }, recentDeposits: { amount: 0, count: 0 }, lastDeposit: null }))
+  const stats = byKey(buildHomeStats({ points: 0, pointsPerDollar: 1000, rewards: { total: 0, thisMonth: 0 }, periodDeposits: { amount: 0, count: 0 }, lastDeposit: null }))
   assert.deepEqual([stats.points.note, stats.points.link.to], ['Missions earn you points', '/customer/missions'])
   assert.equal(stats.rewards.note, 'Swap points for game credit')
   assert.deepEqual([stats.last.value, stats.last.status], ['None yet', null])

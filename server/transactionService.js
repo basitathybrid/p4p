@@ -1,12 +1,12 @@
 const db = require('./db');
 const { writeAuditLog } = require('./auditLog');
 const { creditTransactionMissions, hasAppLogin, revokeTransactionMissions } = require('./missionService');
-const { recentStartWall, getWelcomeWindow, welcomeCounts, COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
+const { recountPlayers } = require('./tierPeriod');
 const { refreshPlayerCashback } = require('./cashbackService');
 const { DEFAULT_THRESHOLDS, getTierThresholds, tierForVolume: calculateTier } = require('./tierService');
 const { createTierChangeNotification } = require('./notificationService');
 const { isWelcomeMonthActive } = require('./tierWelcome');
-const { easternDateString, toEasternWallTime } = require('./easternTime');
+const { toEasternWallTime } = require('./easternTime');
 
 const TRANSACTION_TYPES = new Set(['buy', 'send', 'receive', 'sell']);
 const REQUIRED_HEADERS = [
@@ -123,38 +123,29 @@ function mapRow(headers, values, rowNumber) {
 // player's history but not in the totals.
 const COMPLETED_SQL = "LOWER(TRIM(transaction_status)) = 'completed'";
 
-// Works out a player's totals, tier (from the last 30 days of deposits, or Welcome Month's) and cashback from their stored transactions, tells them when the tier
-// changes, and credits transaction missions for the days given. Used by the CSV upload and by
+// Works out a player's totals, tier (from their current 30 days, see tierPeriod.js) and cashback
+// from their stored transactions, tells them when the tier changes, and credits transaction missions for the days given. Used by the CSV upload and by
 // PayFe rewards, so both count the same way.
 async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, transactionDates = [], lostTransactions = [] } = {}) {
   const tiers = thresholds || await getTierThresholds(conn, gameRoomId);
-  const today = easternDateString();
-  const recentStart = recentStartWall(today);
-  const welcome = await getWelcomeWindow(conn, gameRoomId);
-  // Outside Welcome Month and the time its tier is kept, an empty window counts nothing.
-  const welcomeWindow = welcomeCounts(welcome, today) ? welcome.window : [recentStart, recentStart];
   await conn.query(
-    `INSERT INTO customer_usage (phone, game_room_id, lifetime_transaction_volume, recent_volume, welcome_volume, transaction_count, last_activity_at, buy_total, send_total, receive_total, sell_total, reward_tier, tier_day)
+    `INSERT INTO customer_usage (phone, game_room_id, lifetime_transaction_volume, transaction_count, last_activity_at, buy_total, send_total, receive_total, sell_total, reward_tier)
      SELECT phone, game_room_id,
        COALESCE(SUM(CASE WHEN transaction_type = 'send' AND ${COMPLETED_SQL} AND NULLIF(TRIM(gr_name), '') IS NOT NULL THEN transaction_amount ELSE 0 END), 0),
-       COALESCE(SUM(CASE WHEN transaction_datetime >= ? AND ${COUNTED_DEPOSIT_SQL} THEN transaction_amount ELSE 0 END), 0),
-       COALESCE(SUM(CASE WHEN transaction_datetime >= ? AND transaction_datetime < ? AND ${COUNTED_DEPOSIT_SQL} THEN transaction_amount ELSE 0 END), 0),
        COUNT(CASE WHEN ${COMPLETED_SQL} THEN 1 END), MAX(transaction_datetime),
        COALESCE(SUM(CASE WHEN transaction_type = 'buy' AND ${COMPLETED_SQL} THEN transaction_amount ELSE 0 END), 0),
        COALESCE(SUM(CASE WHEN transaction_type = 'send' AND ${COMPLETED_SQL} THEN transaction_amount ELSE 0 END), 0),
        COALESCE(SUM(CASE WHEN transaction_type = 'receive' AND ${COMPLETED_SQL} THEN transaction_amount ELSE 0 END), 0),
        COALESCE(SUM(CASE WHEN transaction_type = 'sell' AND ${COMPLETED_SQL} THEN transaction_amount ELSE 0 END), 0),
-       'Bronze', ?
+       'Bronze'
      FROM transactions WHERE phone = ? AND game_room_id = ?
      GROUP BY phone, game_room_id
      ON DUPLICATE KEY UPDATE
        lifetime_transaction_volume = VALUES(lifetime_transaction_volume),
-       recent_volume = VALUES(recent_volume), welcome_volume = VALUES(welcome_volume),
-       tier_day = VALUES(tier_day),
        transaction_count = VALUES(transaction_count), last_activity_at = VALUES(last_activity_at),
        buy_total = VALUES(buy_total), send_total = VALUES(send_total),
        receive_total = VALUES(receive_total), sell_total = VALUES(sell_total)`,
-    [recentStart, ...welcomeWindow, today, phone, gameRoomId]
+    [phone, gameRoomId]
   );
 
   // With no transactions left (all removed), the totals above have nothing to rebuild from:
@@ -165,35 +156,18 @@ async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, trans
   );
   if (!Number(left)) {
     await conn.query(
-      `UPDATE customer_usage SET lifetime_transaction_volume = 0, recent_volume = 0, welcome_volume = 0, transaction_count = 0, buy_total = 0,
+      `UPDATE customer_usage SET lifetime_transaction_volume = 0, transaction_count = 0, buy_total = 0,
          send_total = 0, receive_total = 0, sell_total = 0
        WHERE phone = ? AND game_room_id = ?`,
       [phone, gameRoomId],
     );
   }
 
-  const [usageRows] = await conn.query(
-    'SELECT GREATEST(recent_volume, welcome_volume) AS tier_volume, reward_tier FROM customer_usage WHERE phone = ? AND game_room_id = ?',
-    [phone, gameRoomId]
-  );
-  if (usageRows[0]) {
-    const previousTier = usageRows[0].reward_tier;
-    const nextTier = calculateTier(usageRows[0].tier_volume, tiers);
-    await conn.query(
-      'UPDATE customer_usage SET reward_tier = ? WHERE phone = ? AND game_room_id = ?',
-      [nextTier, phone, gameRoomId]
-    );
-    // During the Diamond Welcome Month everyone is shown as Diamond, so a change to the
-    // earned tier is not news yet: the end-of-month notification tells each player.
-    if (!(await isWelcomeMonthActive(conn, gameRoomId))) {
-      await createTierChangeNotification({
-        connection: conn,
-        phone,
-        gameRoomId,
-        previousTier,
-        newTier: nextTier,
-      });
-    }
+  const [change] = await recountPlayers(conn, gameRoomId, { phone, thresholds: tiers });
+  // During the Diamond Welcome Month everyone is shown as Diamond, so a change to the earned
+  // tier is not news yet: the end-of-month notification tells each player.
+  if (change && !(await isWelcomeMonthActive(conn, gameRoomId))) {
+    await createTierChangeNotification({ connection: conn, phone, gameRoomId, previousTier: change.previousTier, newTier: change.tier });
   }
 
   await refreshPlayerCashback(conn, phone, gameRoomId);

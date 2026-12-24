@@ -32,7 +32,7 @@ const shortDay = (value) => new Date(value).toLocaleDateString('en-US', { timeZo
 
 // ===================== Player =====================
 
-function useMyCashback(enabled = true) {
+export function useMyCashback(enabled = true) {
   const [data, setData] = useState(() => (enabled ? recallCustomerData('cashback') : null))
   const [error, setError] = useState('')
   useEffect(() => {
@@ -55,7 +55,7 @@ export function CashbackHomeCard() {
   if (!data.enabled && !waiting) return null
   return (
     <Link to="/customer/cashback" className="cb-home">
-      <span className="cb-home-head"><b>{data.enabled ? 'Cashback, last 30 days' : 'Cashback'}</b><span>See details →</span></span>
+      <span className="cb-home-head"><b>{data.enabled ? 'Cashback, current 30 days' : 'Cashback'}</b><span>See details →</span></span>
       {data.enabled && <strong>{formatCashback(data.current.amount)}</strong>}
       {data.enabled && <span className="cb-home-note">{cashbackNote(data.current)}</span>}
       {waiting && <span className="cb-home-note cb-waiting">{waiting}</span>}
@@ -117,7 +117,7 @@ function PlayerCashback() {
       <section className="ref-hero cb-hero">
         {current ? (
           <div>
-            <h2>{formatCashback(current.amount)} in the last 30 days</h2>
+            <h2>{formatCashback(current.amount)} in these 30 days</h2>
             <p>{cashbackNote(current)}</p>
             {waiting && <p className="cb-waiting">{waiting}</p>}
           </div>
@@ -154,7 +154,7 @@ function PlayerCashback() {
                   <li key={step.tier} className={step.tier === current.tier && current.counting ? 'is-mine' : ''}><TierBadge label={step.tier} /><b>{step.rate}%</b><small>{index === 0 ? 'From your first $1' : `From ${formatDeposits(step.minimum)}`}</small></li>
                 ))}
               </ul>
-              <p className="gc-muted gc-small">Your rate follows your tier, which counts your deposits from the last 30 days. When a deposit takes you into a higher tier, the part above that line earns the higher rate.</p>
+              <p className="gc-muted gc-small">{current.counting && current.endsOn ? `Your 30 days end on ${dayName(current.endsOn)}. Then deposits start again from $0.` : 'Your 30 days start with your first deposit, then start again from $0.'} When a deposit takes you into a higher tier, the part above that line earns the higher rate.</p>
             </section>
           )}
           <GameChoice data={data} onSaved={(game) => setData((now) => { const next = { ...now, game }; rememberCustomerData('cashback', next); return next })} />
@@ -302,9 +302,9 @@ function CashbackSettings({ data, onSaved }) {
           </li>
         ))}
       </ul>
-      <p className="gc-muted gc-small">Every deposit earns the rate of the player&apos;s tier, which counts their last 30 days. When a deposit takes them into a higher tier, the part above that line earns the higher rate. The tier amounts are set in Tier Configuration. A change here only counts for new deposits.</p>
+      <p className="gc-muted gc-small">Every deposit earns the rate of the player&apos;s tier, which counts their deposits in their own 30 days. After that they start again from $0. When a deposit takes them into a higher tier, the part above that line earns the higher rate. The tier amounts are set in Tier Configuration. A change here only counts for new deposits.</p>
       <div className="cb-setting">
-        <label htmlFor="cb-limit"><b>Limit per player</b><small>The most one player can earn in any 30 days. Leave empty for no limit.</small></label>
+        <label htmlFor="cb-limit"><b>Limit per player</b><small>The most one player can earn in their 30 days. Leave empty for no limit.</small></label>
         <span className="gc-money"><span>$</span><input id="cb-limit" inputMode="numeric" placeholder="No limit" value={draft.monthlyLimit} onChange={(event) => change({ monthlyLimit: event.target.value.replace(/\D/g, '').slice(0, 7) })} /></span>
       </div>
       {draft.enabled && (

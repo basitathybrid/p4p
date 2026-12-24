@@ -5,7 +5,7 @@ const { writeAuditLog } = require('./auditLog');
 const { notifySupervisors } = require('./notificationService');
 const { easternDateString, addDays } = require('./easternTime');
 const { requestRoomId } = require('./gameRooms');
-const { startTierDay, recountRoomTiers, getWelcomeWindow, welcomeCounts } = require('./tierPeriod');
+const { startTierDay, recountPlayers, getWelcomeWindow } = require('./tierPeriod');
 
 // Diamond Welcome Month: while a supervisor has it switched on, every player is shown as
 // Diamond until the end date. Deposits are counted underneath, so when it ends each player
@@ -28,7 +28,7 @@ function welcomeActiveSql(roomSql) {
 }
 
 // A tier set by hand is always lower than what the player had earned. It holds them down, never
-// up: when older deposits drop off and they earn less, it waits until they earn more again. `highSql`
+// up: when their 30 days are over and they earn less, it waits until they earn more again. `highSql`
 // is SQL for "the player would otherwise be Diamond because of the welcome month".
 function overrideSql(column, highSql) {
   // Tiers are an ENUM from Bronze to Diamond, so + 0 compares their order.
@@ -130,12 +130,12 @@ async function isWelcomeMonthActive(conn, gameRoomId) {
 }
 
 // What a customer's screens need in the room they are signed in to: whether it is on,
-// when it ends and their earned tier. tierUntil is the last day a Welcome Month tier is kept.
+// when it ends and their earned tier. tierUntil is the last day that tier is kept.
 async function customerWelcomeStatus(phone, gameRoomId, conn = db) {
   if (!gameRoomId) return { active: false };
   const settings = await readSettings(conn, gameRoomId);
+  if (!settings.active) return { active: false };
   const welcome = await getWelcomeWindow(conn, gameRoomId);
-  if (!settings.active) return welcomeCounts(welcome, easternDateString()) ? { active: false, tierUntil: welcome.keptUntil } : { active: false };
   const [[usage]] = await conn.query(
     `SELECT ${earnedTierSql('')} AS earnedTier FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
     [phone, gameRoomId],
@@ -339,8 +339,8 @@ router.post('/start', requireSupervisorAuth, express.json({ limit: '1kb' }), asy
        WHERE game_room_id = ?`,
       [startedBy, endsOn, utcSql(endsAt), gameRoomId],
     );
-    // Its deposits count from now: a tier kept from an earlier Welcome Month stops here.
-    await recountRoomTiers(conn, gameRoomId);
+    // Everyone starts from $0: only its own deposits decide the tier when it ends.
+    await recountPlayers(conn, gameRoomId);
     const stamp = Date.now();
     await notifyAllPlayers(conn, {
       gameRoomId,
@@ -396,6 +396,8 @@ router.put('/', requireSupervisorAuth, express.json({ limit: '1kb' }), async (re
       `UPDATE tier_welcome_month SET ends_on = ?, ends_at = ?${resetReminder ? ', reminder_sent_at = NULL' : ''} WHERE game_room_id = ?`,
       [endsOn, utcSql(endsAt), gameRoomId],
     );
+    // The earned tiers are kept for 29 days after the new last day.
+    await recountPlayers(conn, gameRoomId);
     await notifySupervisors({
       connection: conn,
       gameRoomId,
@@ -428,6 +430,7 @@ router.post('/stop', requireSupervisorAuth, async (req, res) => {
       return res.status(409).json({ success: false, code: 'NOT_ON', message: 'Diamond Welcome Month is not on.' });
     }
     await conn.query('UPDATE tier_welcome_month SET enabled = 0, ended_at = UTC_TIMESTAMP() WHERE game_room_id = ?', [gameRoomId]);
+    await recountPlayers(conn, gameRoomId);
     const stamp = Date.now();
     await sendEndNotifications(conn, gameRoomId, stamp);
     await notifySupervisors({
