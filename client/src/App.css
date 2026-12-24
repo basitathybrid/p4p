@@ -9819,6 +9819,17 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   text-decoration: none;
 }
 
+.cm-summary-top,
+.cm-summary-more {
+  color: inherit;
+  text-decoration: none;
+}
+
+.cm-summary-more {
+  display: grid;
+  gap: 9px;
+}
+
 .cm-summary-top {
   display: flex;
   align-items: center;

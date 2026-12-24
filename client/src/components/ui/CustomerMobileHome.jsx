@@ -177,8 +177,8 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   return (
     <div className="customer-mobile-home">
       <HomeBannerCarousel />
-      <Link to="/customer/tiers" className={`cm-summary${welcome ? ' is-welcome' : ''}`} aria-label="See your tier and rewards">
-        <div className="cm-summary-top">
+      <section className={`cm-summary${welcome ? ' is-welcome' : ''}`} aria-label="Your membership">
+        <Link to="/customer/tiers" className="cm-summary-top" aria-label="See your tier and rewards">
           <span className="cm-summary-photo">
             {profileImage ? <img src={profileImage} alt="" /> : initials}
           </span>
@@ -187,47 +187,48 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
             <span className={`cm-member${welcome ? ' is-welcome' : ''}`}><Icon name="star" /> {welcome ? 'Diamond Member · Welcome Month' : `${tier} Member`}</span>
           </span>
           <Icon name="chevron" className="cm-summary-chevron" />
-        </div>
-        <div className="cm-summary-stats">
-          <span className="cm-stat">
-            <span className="cm-coin"><Icon name="coins" /></span>
-            <span><small>My Points</small><b className="gold">{pointsBalance === null || pointsBalance === undefined ? '—' : points.toLocaleString('en-US')}</b></span>
-          </span>
-          <span className="cm-stat">
-            <span className="cm-coin"><Icon name="trophy" /></span>
-            <span><small>Rewards</small><b>{rewardsEarned === undefined ? '—' : formatMoney(rewardsEarned)}</b></span>
-          </span>
-          <span className="cm-stat">
-            <span className="cm-coin"><Icon name="table" /></span>
-            <span><small>Deposits</small><b>{formatMoney(progress.volume)}</b></span>
-          </span>
-        </div>
-        {welcome && (
-          <span className="cm-tier cm-welcome">
-            <span className="cm-tier-row">
-              <span>Welcome Month ends {shortDate(welcome.endsOn)}</span>
-              <b>{daysLeftLabel(welcome)}</b>
+        </Link>
+        <EarnHomeCard usage={usage} />
+        <Link to="/customer/tiers" className="cm-summary-more">
+          <span className="cm-summary-stats">
+            <span className="cm-stat">
+              <span className="cm-coin"><Icon name="coins" /></span>
+              <span><small>My Points</small><b className="gold">{pointsBalance === null || pointsBalance === undefined ? '—' : points.toLocaleString('en-US')}</b></span>
             </span>
-            <span className="cm-tier-track"><span style={{ width: `${Math.max(3, elapsedPercent(welcome))}%` }} /></span>
-            <span className="cm-welcome-earned">
-              Your earned tier: <b>{welcome.earnedTier}</b>
-              {progress.next ? ` · ${formatMoney(progress.toGo)} to ${progress.next.name}` : ' · top tier'}
+            <span className="cm-stat">
+              <span className="cm-coin"><Icon name="trophy" /></span>
+              <span><small>Rewards</small><b>{rewardsEarned === undefined ? '—' : formatMoney(rewardsEarned)}</b></span>
+            </span>
+            <span className="cm-stat">
+              <span className="cm-coin"><Icon name="table" /></span>
+              <span><small>Deposits</small><b>{formatMoney(progress.volume)}</b></span>
             </span>
           </span>
-        )}
-        {!usage?.tier_override && !welcome && (
-          <span className="cm-tier">
-            <span className="cm-tier-row">
-              <span>{progress.next ? `${tier} → ${progress.next.name}` : `${tier} · top tier`}</span>
-              <b>{progress.next ? `${formatMoney(progress.toGo)} to go` : 'Top tier reached'}</b>
+          {welcome && (
+            <span className="cm-tier cm-welcome">
+              <span className="cm-tier-row">
+                <span>Welcome Month ends {shortDate(welcome.endsOn)}</span>
+                <b>{daysLeftLabel(welcome)}</b>
+              </span>
+              <span className="cm-tier-track"><span style={{ width: `${Math.max(3, elapsedPercent(welcome))}%` }} /></span>
+              <span className="cm-welcome-earned">
+                Your earned tier: <b>{welcome.earnedTier}</b>
+                {progress.next ? ` · ${formatMoney(progress.toGo)} to ${progress.next.name}` : ' · top tier'}
+              </span>
             </span>
-            <span className="cm-tier-track"><span style={{ width: `${progress.percent}%` }} /></span>
-            <span>{progress.periodText}</span>
-          </span>
-        )}
-      </Link>
-
-      <EarnHomeCard usage={usage} />
+          )}
+          {!usage?.tier_override && !welcome && (
+            <span className="cm-tier">
+              <span className="cm-tier-row">
+                <span>{progress.next ? `${tier} → ${progress.next.name}` : `${tier} · top tier`}</span>
+                <b>{progress.next ? `${formatMoney(progress.toGo)} to go` : 'Top tier reached'}</b>
+              </span>
+              <span className="cm-tier-track"><span style={{ width: `${progress.percent}%` }} /></span>
+              <span>{progress.periodText}</span>
+            </span>
+          )}
+        </Link>
+      </section>
 
       <FeedHomeSection />
 

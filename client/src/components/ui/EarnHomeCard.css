@@ -1,21 +1,39 @@
-.earn-home { display: grid; gap: 10px; padding: 14px; border: 1px solid #ffcf5588; border-radius: 18px; background: linear-gradient(135deg, #2a1145, #1a0b2d); color: #fff; }
-.earn-home-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 12px; }
-.earn-home-head h2 { margin: 0; color: #fff; font-size: 1.05rem; }
-.earn-home-head span { color: #e3b8ff; font-size: .8rem; font-weight: 700; }
-.earn-home-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 10px; }
-.earn-home-tile { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 10px 12px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 14px; background: #180930; color: #fff; text-decoration: none; }
+/* Sits inside the member card (phones, tablets) or the welcome banner (desktop). */
+.earn-home { display: grid; gap: 7px; min-width: 0; color: #fff; }
+.earn-home-tiles { display: grid; gap: 8px; }
+.earn-home-tiles.has-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.earn-home-tile { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 9px 10px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 14px; background: #180930; color: #fff; text-decoration: none; }
+.earn-home.is-welcome .earn-home-tile { border-color: #ffcf55; background: linear-gradient(135deg, #5b21b6, #2a1145 75%); }
 .earn-home-tile:hover { border-color: #ffcf55; }
 .earn-home-tile:focus-visible, .earn-home-waiting:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.earn-home-icon { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border-radius: 50%; background: linear-gradient(145deg, #ffe08a, #c98a1b); color: #2a1145; }
-.earn-home-icon svg { width: 22px; height: 22px; }
-.earn-home-copy { display: grid; flex: 1; gap: 1px; min-width: 0; font-size: .86rem; line-height: 1.35; }
-.earn-home-copy strong { color: #ffcf55; font-size: 1.3rem; font-weight: 900; line-height: 1.2; }
-.earn-home-copy small { color: #d9c6f0; font-size: .78rem; }
-.earn-home-go { flex: none; width: 18px; height: 18px; color: #e3b8ff; }
-.earn-home-waiting { color: #9ff0bf; font-size: .82rem; text-decoration: none; }
+.earn-home-icon { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(145deg, #ffe08a, #c98a1b); color: #2a1145; }
+.earn-home-icon svg { width: 17px; height: 17px; }
+.earn-home-copy { display: grid; flex: 1; gap: 1px; min-width: 0; font-size: 11.5px; line-height: 1.3; }
+.earn-home-copy strong { color: #ffcf55; font-size: 16px; font-weight: 900; line-height: 1.2; }
+.earn-home-copy small { color: #d9c6f0; font-size: 11px; }
+.earn-home-waiting { color: #9ff0bf; font-size: 12px; text-decoration: none; }
 
-/* Welcome Month: the rewards themselves are the headline. */
-.earn-home.is-welcome { border-color: #ffcf55; background: linear-gradient(135deg, #5b21b6, #2a1145 60%, #1a0b2d); box-shadow: 0 0 22px rgba(180, 108, 255, .35); }
-.is-welcome .earn-home-head { flex-direction: column-reverse; align-items: flex-start; gap: 4px; }
-.is-welcome .earn-home-head h2 { color: #ffcf55; font-size: clamp(1.25rem, 2.2vw, 1.6rem); font-weight: 900; line-height: 1.25; }
-.is-welcome .earn-home-head span { color: #fff; }
+/* Phones: two narrow boxes, so the words get all the room. */
+@media (max-width: 599px) {
+  .earn-home-icon { display: none; }
+  .earn-home-tile { align-items: flex-start; }
+  .earn-home-copy strong { white-space: nowrap; }
+}
+
+@media (max-width: 359px) {
+  .earn-home-copy strong { font-size: 14px; }
+}
+
+@media (min-width: 600px) {
+  .earn-home-tile { gap: 12px; padding: 11px 14px; }
+  .earn-home-icon { width: 42px; height: 42px; }
+  .earn-home-icon svg { width: 22px; height: 22px; }
+  .earn-home-copy { font-size: 13.5px; }
+  .earn-home-copy strong { font-size: 20px; }
+  .earn-home-copy small { font-size: 12.5px; }
+}
+
+/* Desktop: the member badge and the rewards in a row of their own along the welcome banner. */
+.welcome-copy .welcome-member { padding: 4px 12px; margin-bottom: 8px; font-size: 13px; }
+.welcome-copy .welcome-member svg { width: 14px; height: 14px; }
+.welcome-banner > .earn-home { position: relative; z-index: 3; grid-column: 1 / -1; }

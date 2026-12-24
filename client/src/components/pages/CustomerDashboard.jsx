@@ -386,6 +386,7 @@ const SECTION_TITLES = {
 
 function CustomerApprovedDashboard({ application, usage, transactions, pointsBalance = null, summary = null, section = null }) {
   const isCompact = useIsCompactLayout()
+  const welcome = welcomeFor(usage)
   const accountName = application?.name || ''
   const profileImageKey = `p4p_customer_profile_image_${application?.phone || 'demo'}`
   const { profileImage } = useProfilePicture('customer', profileImageKey)
@@ -579,7 +580,6 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
     <div className="customer-dashboard-shell">
       <div className="dashboard-inner">
         <HomeBannerCarousel />
-        <EarnHomeCard usage={usage} />
         <section className="welcome-banner">
           <div className="welcome-brand">
             <div className="welcome-profile-upload">
@@ -589,6 +589,11 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           </div>
 
           <div className="welcome-copy">
+            {usage && (
+              <Link to="/customer/tiers" className={`cm-member welcome-member${welcome ? ' is-welcome' : ''}`}>
+                <Icon name="star" /> {welcome ? 'Diamond Member · Welcome Month' : `${usage.reward_tier || 'Bronze'} Member`}
+              </Link>
+            )}
             <h1>
               {accountName ? <>Welcome back, <span className="gold-name">{accountName}</span>! 👋</> : 'Welcome back! 👋'}
             </h1>
@@ -598,6 +603,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           <div className="welcome-art" aria-hidden="true">
             <img src={welcomeBannerArt} alt="" className="welcome-game-art" />
           </div>
+          <EarnHomeCard usage={usage} />
         </section>
 
         <section className="top-cards-grid">
