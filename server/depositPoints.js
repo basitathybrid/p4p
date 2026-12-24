@@ -8,7 +8,7 @@
 // points go by the amount the player sent, before PayFe's fees; tiers count it after fees.
 const express = require('express');
 const db = require('./db');
-const { requireAuth, requireSupervisorAuth } = require('./auth');
+const { requireAuth, requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { requestRoomId } = require('./gameRooms');
 const { loadConfig } = require('./gameCredit');
@@ -144,6 +144,15 @@ const forForm = async (conn, gameRoomId) => {
   const { startsAt, ...settings } = await getSettings(conn, gameRoomId);
   return { success: true, settings, pointsPerDollar: (await loadConfig(conn, gameRoomId)).pointsPerDollar };
 };
+
+// For the player's Tiers page.
+router.get('/me', requireCustomerAuth, async (req, res) => {
+  try {
+    return res.json({ success: true, depositPoints: await readPlayerDepositPoints(db, req.customerPhone, requestRoomId(req)) });
+  } catch (error) {
+    return serverError(res, 'load deposit points', error);
+  }
+});
 
 router.get('/settings', requireAuth(), async (req, res) => {
   if (!['supervisor', 'basic'].includes(req.user.role)) return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied.' });

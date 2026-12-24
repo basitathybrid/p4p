@@ -4,12 +4,13 @@ import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import promoGiftBox from '../../assets/more-than-just-play.png'
-import { POPULAR_GAMES } from '../../data/popularGames'
 import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText } from '../../tierWelcome'
+import { tierPointsText } from '../../depositPoints'
 import { tierGuide, tierProgress } from '../../tierProgress'
 import { CashbackHomeCard, useMyCashback } from './Cashback'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { CustomerMobileHome } from '../ui/CustomerMobileHome'
+import { PopularGamesCarousel } from '../ui/PopularGamesCarousel'
 import { MissionCarousel } from '../ui/MissionCarousel'
 import { HomeBannerCarousel } from '../ui/HomeBannerCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
@@ -60,7 +61,7 @@ function formatWholeCurrency(value) {
 const TIER_LADDER_ICONS = { bronze: 'star', silver: 'star', gold: 'crown', diamond: 'spark' }
 
 // Every tier, with how much more the customer has to deposit to reach it.
-function TierLadder({ tier, thresholds, volume, tierOverride, rates, days }) {
+function TierLadder({ tier, thresholds, volume, tierOverride, rates, points, days }) {
   if (!thresholds.length) return null
   const byName = thresholds.findIndex((threshold) => threshold.name === tier)
   const byVolume = thresholds.reduce((found, threshold, index) => (Number(threshold.minimum) <= volume ? index : found), 0)
@@ -92,7 +93,7 @@ function TierLadder({ tier, thresholds, volume, tierOverride, rates, days }) {
           return (
             <li key={threshold.name} className={`tier-ladder-step is-${state}`}>
               <span className={`tier-ladder-badge tier-${key}`}><Icon name={TIER_LADDER_ICONS[key] || 'star'} /></span>
-              <span className="tier-ladder-name"><b>{threshold.name}</b><small>{index === 0 ? 'From your first deposit' : `From ${formatWholeCurrency(threshold.minimum)} in ${days} days`}</small>{rates[threshold.name] > 0 && <small className="tier-ladder-rate">{rates[threshold.name]}% cashback</small>}</span>
+              <span className="tier-ladder-name"><b>{threshold.name}</b><small>{index === 0 ? 'From your first deposit' : `From ${formatWholeCurrency(threshold.minimum)} in ${days} days`}</small>{rates[threshold.name] > 0 && <small className="tier-ladder-rate">{rates[threshold.name]}% cashback</small>}{points?.perDollar[threshold.name] > 0 && <small className="tier-ladder-rate">{tierPointsText(points, threshold.name)}</small>}</span>
               {pill}
             </li>
           )
@@ -103,12 +104,12 @@ function TierLadder({ tier, thresholds, volume, tierOverride, rates, days }) {
 }
 
 // What a tier is for and how it works, under the ladder on the Tiers & Rewards page.
-function TierGuide({ usage, cashback, loungeOn }) {
+function TierGuide({ usage, cashback, points, loungeOn }) {
   return (
     <section className="tier-guide panel-card">
       <h3>How tiers work</h3>
       <ul>
-        {tierGuide(usage, { cashback, loungeOn }).map((item) => (
+        {tierGuide(usage, { cashback, points, loungeOn }).map((item) => (
           <li key={item.title}>
             <span className="tier-guide-icon"><Icon name={item.icon} /></span>
             <div><b>{item.title}</b><p>{item.text}</p></div>
@@ -122,20 +123,40 @@ function TierGuide({ usage, cashback, loungeOn }) {
 
 const OVERVIEW_CARDS = ['profile', 'status', 'tier', 'promo']
 
+// The player's points on big deposits, or null while loading and when they are off.
+function useMyDepositPoints(enabled) {
+  const [points, setPoints] = useState(() => recallCustomerData('depositPoints'))
+  useEffect(() => {
+    if (!enabled) return undefined
+    const controller = new AbortController()
+    fetch(config.REST_API.Customer.DepositPoints, { headers: { Authorization: `Bearer ${localStorage.getItem('p4p_customer_token')}` }, cache: 'no-store', signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => {
+        if (!data) return
+        rememberCustomerData('depositPoints', data.depositPoints)
+        setPoints(data.depositPoints)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [enabled])
+  return enabled ? points : null
+}
+
 function TierSection({ application, usage, profileImage }) {
   const { features } = useRoomFeatures('customer')
+  const points = useMyDepositPoints(features.daily_missions === true)
   const { data } = useMyCashback(features.cashback === true)
   const cashback = data?.enabled ? data.current : null
   const rates = Object.fromEntries((cashback?.steps || []).map((step) => [step.tier, step.rate]))
   return (
     <>
-      <CustomerOverview application={application} usage={usage} profileImage={profileImage} cards={['tier']} rates={rates} />
-      <TierGuide usage={usage} cashback={cashback} loungeOn={isOn(features, 'game_lounge')} />
+      <CustomerOverview application={application} usage={usage} profileImage={profileImage} cards={['tier']} rates={rates} points={points} />
+      <TierGuide usage={usage} cashback={cashback} points={points} loungeOn={isOn(features, 'game_lounge')} />
     </>
   )
 }
 
-function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_CARDS, rates = {} }) {
+function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_CARDS, rates = {}, points = null }) {
   const show = (card) => cards.includes(card)
   const tier = usage?.reward_tier || 'Bronze'
   const welcome = welcomeFor(usage)
@@ -277,7 +298,7 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
           </>
         )}
         {/* The desktop home row keeps the card short; the Tiers & Rewards page shows the full ladder. */}
-        {cards !== OVERVIEW_CARDS && <TierLadder tier={earnedTier} thresholds={progress.tiers} volume={progress.volume} tierOverride={Boolean(usage?.tier_override)} rates={rates} days={progress.days} />}
+        {cards !== OVERVIEW_CARDS && <TierLadder tier={earnedTier} thresholds={progress.tiers} volume={progress.volume} tierOverride={Boolean(usage?.tier_override)} rates={rates} points={points} days={progress.days} />}
       </div>
       )}
 
@@ -614,23 +635,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
             showViewAll
           />
 
-          <div className="panel-card games-card">
-            <div className="panel-header">
-              <h3>Popular Games</h3>
-              <Link to="/customer/games" className="view-link">View All →</Link>
-            </div>
-
-            <div className="games-logo-grid">
-              {POPULAR_GAMES.map((game) => {
-                const inner = (<><span className="game-logo-art"><img src={game.image} alt="" /></span><span className="game-logo-name">{game.name}</span></>)
-                return game.slug ? (
-                  <Link key={game.name} to={`/customer/games/${game.slug}`} className="game-logo">{inner}</Link>
-                ) : (
-                  <a key={game.name} href={game.url} target="_blank" rel="noopener noreferrer" className="game-logo">{inner}</a>
-                )
-              })}
-            </div>
-          </div>
+          <PopularGamesCarousel tall />
         </section>
 
         {ctaSection}

@@ -15,6 +15,9 @@ export function depositPointsText({ tier, perDollar, minDeposit, pointsPerDollar
   return `You're ${tier}: ${formatDeposits(minDeposit)} gives you ${pointsWorth(points, pointsPerDollar)}, and every dollar more adds ${formatPoints(perDollar[tier])}.`
 }
 
+// Under each tier on the Tiers page.
+export const tierPointsText = ({ perDollar, minDeposit }, tier) => `${formatPoints(Math.round(perDollar[tier] * minDeposit))} points on a ${formatDeposits(minDeposit)} deposit`
+
 // ---------- Settings form (everything typed is text) ----------
 
 export const toDraft = (settings) => ({

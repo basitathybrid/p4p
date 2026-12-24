@@ -3262,8 +3262,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   opacity: 0.5;
 }
 
-.transactions-card,
-.games-card {
+.transactions-card {
   padding: 16px 18px 12px;
 }
 
@@ -6998,7 +6997,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 .wallet-card { background: linear-gradient(180deg, rgba(28, 60, 120, 0.88), rgba(9, 16, 38, 0.96)); }
 .reward-card { background: linear-gradient(180deg, rgba(90, 35, 120, 0.88), rgba(19, 11, 42, 0.96)); }
-.games-card { background: linear-gradient(180deg, rgba(18, 74, 107, 0.88), rgba(10, 22, 39, 0.96)); }
 .volume-card { background: linear-gradient(180deg, rgba(21, 70, 106, 0.88), rgba(13, 21, 44, 0.96)); }
 
 .bottom-grid {
@@ -10008,7 +10006,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   height: 15px;
 }
 
-/* Popular Games strip on the phone home. */
+/* Popular Games carousel on the home page. */
 .cm-games {
   display: grid;
   gap: 10px;
@@ -10081,13 +10079,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 }
 
 /* A game: its whole logo on a dark card, with the name underneath. */
-.games-logo-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 12px;
-  margin-top: 8px;
-}
-
 .game-logo {
   display: grid;
   gap: 7px;
@@ -10188,6 +10179,14 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   width: 20px;
   background: #b46cff;
 }
+
+/* Desktop: the tall card next to Recent Transactions, two rows of two games. */
+.cm-games.is-tall { grid-template-rows: auto 1fr auto; gap: 14px; padding: 18px 18px 12px; }
+.cm-games.is-tall .cm-games-body { display: grid; align-items: center; }
+.cm-games.is-tall .cm-games-track { grid-auto-columns: calc((100% - 12px) / 2); gap: 26px 12px; }
+.cm-games.is-tall .cm-game { grid-column: var(--game-column); grid-row: var(--game-row); }
+.cm-games.is-tall .cm-games-arrow.is-prev { left: -10px; }
+.cm-games.is-tall .cm-games-arrow.is-next { right: -10px; }
 
 /* Phones: two rows of two games. */
 @media (max-width: 599px) {

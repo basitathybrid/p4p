@@ -340,6 +340,8 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   assert.equal(await available(), start + 100, 'a refund takes them back');
   const view = (await app2('customer/missions', 'GET', player)).body.depositPoints;
   assert.deepEqual([view.tier, view.minDeposit, view.recent], ['Bronze', 100, [{ day: day0, deposit: 100, points: 100 }]]);
+  assert.deepEqual((await app2('deposit-points/me', 'GET', player)).body.depositPoints, view);
+  assert.equal((await app2('deposit-points/me', 'GET', staff)).status, 403);
   const history = (await app2(`supervisor/customers/${ANN}/mission-rewards`, 'GET', staff)).body;
   assert.ok(history.rewards.some((row) => row.description === 'Points on a deposit of $100' && row.points === 100));
 

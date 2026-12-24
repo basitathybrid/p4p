@@ -70,6 +70,7 @@ const config = {
       Profile: `${ROOT_URL}customer/profile`,
       ProfilePicture: `${ROOT_URL}customer/profile-picture`,
       Missions: `${ROOT_URL}customer/missions`,
+      DepositPoints: `${ROOT_URL}deposit-points/me`,
     },
     Basic: {
       Profile: `${ROOT_URL}basic/profile`,
