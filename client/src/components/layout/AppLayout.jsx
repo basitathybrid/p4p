@@ -16,6 +16,11 @@ import { useCashbackWaiting } from '../../cashbackWaiting'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import moreThanJustPlay from '../../assets/more-than-just-play.png'
+import homePicture from '../../assets/home-house.svg'
+import popularGamesPicture from '../../assets/popular-games.svg'
+import claimCreditPicture from '../../assets/claim-credit.png'
+import chatPicture from '../../assets/chat-with-us.svg'
+import myProfilePicture from '../../assets/my-profile.svg'
 
 // Phones and tablets held upright get the supervisor tile home instead of the sidebar.
 // Matches the `@media (max-width: 1024px)` supervisor rules in App.css.
@@ -76,12 +81,13 @@ export function AppLayout({ route, children }) {
     { label: 'Chat With Us', icon: 'headset', to: '/customer/chat' },
   ]
   // Phones and tablets: always-visible quick links at the bottom of customer pages.
+  // Same pictures as the Quick Actions tiles on the home page.
   const customerBottomBar = [
-    { label: 'Home', icon: 'home', to: '/customer', match: (path) => path === '/customer' },
-    { label: 'Games', icon: 'gamepad', to: '/customer/games', match: (path) => path.startsWith('/customer/games') },
-    { label: 'Claim', icon: 'coins', to: '/customer/game-credit', match: (path) => path.startsWith('/customer/game-credit') },
-    { label: 'Chat', icon: 'headset', to: '/customer/chat', match: (path) => path.startsWith('/customer/chat') },
-    { label: 'Profile', icon: 'user', to: '/customer/profile', match: (path) => path.startsWith('/customer/profile') },
+    { label: 'Home', picture: homePicture, to: '/customer', match: (path) => path === '/customer' },
+    { label: 'Games', picture: popularGamesPicture, to: '/customer/games', match: (path) => path.startsWith('/customer/games') },
+    { label: 'Claim', picture: claimCreditPicture, to: '/customer/game-credit', match: (path) => path.startsWith('/customer/game-credit') },
+    { label: 'Chat', picture: chatPicture, to: '/customer/chat', match: (path) => path.startsWith('/customer/chat') },
+    { label: 'Profile', picture: myProfilePicture, to: '/customer/profile', match: (path) => path.startsWith('/customer/profile') },
   ]
   const supervisorSidebar = {
     Dashboard: 'dashboard',
@@ -785,7 +791,7 @@ export function AppLayout({ route, children }) {
                   onClick={item.label === 'Chat' && active ? (event) => { event.preventDefault(); leaveSupportChat(navigate) } : undefined}
                 >
                   <span className="customer-bottom-icon">
-                    <Icon name={item.icon} />
+                    <span className="stat-picture"><img src={item.picture} alt="" /></span>
                     {item.label === 'Chat' && unreadChatCount > 0 && (
                       <span className="customer-bottom-badge" aria-label={`${unreadChatCount} unread chat messages`}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>
                     )}

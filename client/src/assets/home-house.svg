@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <!-- Our own drawing for Home: a gold house. -->
+  <g stroke="#2a1303" stroke-width="4" stroke-linejoin="round" stroke-linecap="round">
+    <path fill="#e08e08" d="M69 12 H81 V36 L69 25 Z"/>
+    <path fill="#ffe27a" d="M17 46 L50 18 L83 46 V88 Q83 92 79 92 H21 Q17 92 17 88 Z"/>
+    <path fill="#f3a51a" d="M46 9 Q50 5.500 54 9 L95 45 Q98 49 94 52 Q91 55 87 52 L50 21 L13 52 Q9 55 6 52 Q2 49 5 45 Z"/>
+    <path fill="#e08e08" d="M39 92 V66 Q39 56 50 56 Q61 56 61 66 V92 Z"/>
+    <circle cx="54" cy="76" r="1.500" fill="#2a1303"/>
+  </g>
+</svg>

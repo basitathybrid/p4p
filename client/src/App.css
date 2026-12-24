@@ -9740,8 +9740,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .customer-bottom-tab {
     display: grid;
     justify-items: center;
-    gap: 3px;
-    padding: 7px 2px;
+    gap: 2px;
+    padding: 4px 2px;
     border-radius: 16px;
     color: #f7d683;
     font-size: 11.5px;
@@ -9755,10 +9755,10 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
     display: grid;
   }
 
-  .customer-bottom-icon svg {
-    width: 23px;
-    height: 23px;
-  }
+  .customer-bottom-icon .stat-picture { width: 30px; height: 30px; }
+
+  /* The open page's tab is gold, so its picture gets a dark ring to stand out. */
+  .customer-bottom-tab.is-active .stat-picture { border-color: #3a2200; }
 
   .customer-bottom-tab.is-active {
     background: linear-gradient(180deg, #ffe08a, #e9a923);
