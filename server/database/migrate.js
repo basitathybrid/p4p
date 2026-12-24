@@ -1201,29 +1201,10 @@ const MIGRATIONS = [
         updated_by VARCHAR(255) NULL,
         CONSTRAINT fk_cashback_settings_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
       )`);
-      await conn.query(`CREATE TABLE IF NOT EXISTS cashback_closed_months (
-        game_room_id INT UNSIGNED NOT NULL,
-        month CHAR(7) NOT NULL,
-        rules JSON NOT NULL,
-        closed_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        PRIMARY KEY (game_room_id, month),
-        CONSTRAINT fk_cashback_closed_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
-      )`);
-      await conn.query(`CREATE TABLE IF NOT EXISTS cashback_months (
-        game_room_id INT UNSIGNED NOT NULL,
-        phone VARCHAR(20) NOT NULL,
-        month CHAR(7) NOT NULL,
-        deposits DECIMAL(18, 2) NOT NULL,
-        amount DECIMAL(12, 2) NOT NULL,
-        PRIMARY KEY (game_room_id, phone, month),
-        CONSTRAINT fk_cashback_month_customer FOREIGN KEY (phone) REFERENCES customers(phone) ON DELETE CASCADE,
-        CONSTRAINT fk_cashback_month_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
-      )`);
       await conn.query(`CREATE TABLE IF NOT EXISTS cashback_payments (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
         game_room_id INT UNSIGNED NOT NULL,
         phone VARCHAR(20) NOT NULL,
-        month CHAR(7) NOT NULL,
         amount DECIMAL(12, 2) NOT NULL,
         game_name VARCHAR(100) NULL,
         game_username VARCHAR(100) NULL,
@@ -1245,7 +1226,7 @@ const MIGRATIONS = [
         CONSTRAINT fk_cashback_game_customer FOREIGN KEY (phone) REFERENCES customers(phone) ON DELETE CASCADE,
         CONSTRAINT fk_cashback_game_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
       )`);
-      // For reading one room's deposits of one month.
+      // For reading one room's deposits by date.
       const [indexes] = await conn.query(
         `SELECT 1 FROM information_schema.statistics
          WHERE table_schema = DATABASE() AND table_name = 'transactions' AND index_name = 'idx_transactions_room_date' LIMIT 1`,
@@ -1279,6 +1260,34 @@ const MIGRATIONS = [
       if (names.includes('month_volume')) await conn.query('ALTER TABLE customer_usage CHANGE COLUMN month_volume recent_volume DECIMAL(18, 2) NOT NULL DEFAULT 0');
       if (names.includes('month_key')) await conn.query("ALTER TABLE customer_usage CHANGE COLUMN month_key tier_day CHAR(10) NOT NULL DEFAULT ''");
       await conn.query("UPDATE customer_usage SET tier_day = ''");
+    },
+  },
+  {
+    // Cashback of each deposit, with the rules that applied when it was made.
+    id: '045_cashback_deposits',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS cashback_deposits (
+        game_room_id INT UNSIGNED NOT NULL,
+        transaction_id VARCHAR(100) NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        deposited_at DATETIME NOT NULL,
+        deposit DECIMAL(18, 2) NOT NULL,
+        amount DECIMAL(12, 2) NOT NULL,
+        limited TINYINT(1) NOT NULL DEFAULT 0,
+        parts JSON NOT NULL,
+        rules JSON NOT NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (game_room_id, transaction_id),
+        INDEX idx_cashback_deposit_player (game_room_id, phone, deposited_at),
+        CONSTRAINT fk_cashback_deposit_customer FOREIGN KEY (phone) REFERENCES customers(phone) ON DELETE CASCADE,
+        CONSTRAINT fk_cashback_deposit_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      // Only on computers that ran the first version, which paid by the month.
+      const [columns] = await conn.query(
+        `SELECT 1 FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'cashback_payments' AND column_name = 'month' LIMIT 1`,
+      );
+      if (columns.length) await conn.query('ALTER TABLE cashback_payments MODIFY COLUMN month CHAR(7) NULL');
     },
   },
 ];

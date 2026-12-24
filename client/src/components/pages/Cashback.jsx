@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
-import { TIERS, cashbackNote, dayName, draftProblem, formatCashback, formatDeposits, fromDraft, isRunning, monthName, monthStatus, suggestStart, toDraft, waitingText } from '../../cashback'
+import { TIERS, cashbackNote, dayName, depositStatus, draftProblem, formatCashback, formatDeposits, fromDraft, isRunning, rateText, shortDate, suggestStart, toDraft, waitingText } from '../../cashback'
+import { CASHBACK_CHANGED_EVENT } from '../../cashbackWaiting'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { useRoomFeatures } from '../../roomFeatures'
 import { AppLayout } from '../layout/AppLayout'
@@ -50,11 +51,11 @@ export function CashbackHomeCard() {
   const { features } = useRoomFeatures('customer')
   const { data } = useMyCashback(features.cashback === true)
   if (!data) return null
-  const waiting = waitingText(data.months)
+  const waiting = waitingText(data.due)
   if (!data.enabled && !waiting) return null
   return (
     <Link to="/customer/cashback" className="cb-home">
-      <span className="cb-home-head"><b>{data.enabled ? 'Cashback this month' : 'Cashback'}</b><span>See details →</span></span>
+      <span className="cb-home-head"><b>{data.enabled ? 'Cashback, last 30 days' : 'Cashback'}</b><span>See details →</span></span>
       {data.enabled && <strong>{formatCashback(data.current.amount)}</strong>}
       {data.enabled && <span className="cb-home-note">{cashbackNote(data.current)}</span>}
       {waiting && <span className="cb-home-note cb-waiting">{waiting}</span>}
@@ -108,77 +109,55 @@ function GameChoice({ data, onSaved }) {
 function PlayerCashback() {
   const { data, error, setData } = useMyCashback()
   if (!data) return error ? <div className="status-banner error" role="alert">{error}</div> : <p className="gc-muted">Loading…</p>
-  const { current, months } = data
-  const month = current && monthName(current.month)
-  const parts = current?.parts.filter((part) => part.amount > 0) || []
-  const waiting = waitingText(months)
+  const { current, deposits } = data
+  const waiting = waitingText(data.due)
 
   return (
     <div className="ref-page">
       <section className="ref-hero cb-hero">
         {current ? (
           <div>
-            <h2>{formatCashback(current.amount)} so far in {month}</h2>
+            <h2>{formatCashback(current.amount)} in the last 30 days</h2>
             <p>{cashbackNote(current)}</p>
-            {current.ownTier && <p>Your {current.ownTier} tier counts your last 30 days. Cashback is worked out only from {month}&apos;s deposits, starting at Bronze.</p>}
             {waiting && <p className="cb-waiting">{waiting}</p>}
           </div>
         ) : <div><h2>Cashback is not running right now</h2>{waiting && <p className="cb-waiting">{waiting}</p>}</div>}
       </section>
-      {data.takenBack > 0 && <p className="ref-card cb-taken">A deposit was refunded after its cashback was paid. {formatCashback(data.takenBack)} will come off your next cashback.</p>}
+      {data.takenBack > 0 && <p className="ref-card cb-taken">A deposit was refunded after its cashback was loaded. {formatCashback(data.takenBack)} will come off your next cashback.</p>}
 
       <div className="cb-columns">
         <div className="cb-column">
-          {current && (
-            <section className="ref-card">
-              <h2>How it adds up</h2>
-              {parts.length === 0 ? <p className="gc-muted">{current.counting ? `Your ${month} deposits show here.` : 'Nothing yet.'}</p> : (
-                <table className="cb-table">
-                  <thead><tr><th>Tier</th><th>Deposits</th><th>Rate</th><th>Cashback</th></tr></thead>
-                  <tbody>
-                    {parts.map((part) => (
-                      <tr key={part.tier}><td><TierBadge label={part.tier} /></td><td>{formatDeposits(part.amount)}</td><td>{part.rate}%</td><td>{formatCashback(part.cashback)}</td></tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    {current.limited && <tr><td colSpan="3">Monthly limit</td><td>{formatCashback(current.amount)}</td></tr>}
-                    {!current.limited && <tr><td>Total</td><td>{formatDeposits(current.counted)}</td><td /><td>{formatCashback(current.amount)}</td></tr>}
-                  </tfoot>
-                </table>
-              )}
-              <p className="gc-muted gc-small">Deposits count after fees.{current.deposits > current.counted ? ` ${formatDeposits(current.deposits - current.counted)} was deposited before cashback started.` : ''}</p>
-            </section>
-          )}
-          <GameChoice data={data} onSaved={(game) => setData((now) => { const next = { ...now, game }; rememberCustomerData('cashback', next); return next })} />
+          <section className="ref-card">
+            <h2>Your cashback</h2>
+            {deposits.length === 0 ? <p className="gc-muted">Each deposit and its cashback show here.</p> : (
+              <ul className="ref-list">
+                {deposits.map((row, index) => {
+                  const status = depositStatus(row)
+                  return (
+                    <li key={index}>
+                      <div><b>{formatDeposits(row.deposit)} deposit</b><small>{shortDate(row.day, deposits[0].day)} · {rateText(row)}</small></div>
+                      <div className="cb-row-right"><b>{formatCashback(row.cashback)}</b><small className={`is-${status.tone}`}>{status.text}</small></div>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+            <p className="gc-muted gc-small">Deposits count after fees.</p>
+          </section>
         </div>
         <div className="cb-column">
           {current && (
             <section className="ref-card">
               <h2>What each tier earns</h2>
               <ul className="cb-rates">
-                {current.parts.map((part, index) => (
-                  <li key={part.tier}><TierBadge label={part.tier} /><b>{part.rate}%</b><small>{index === 0 ? 'From your first $1' : `After ${formatDeposits(part.minimum)}`}</small></li>
+                {current.steps.map((step, index) => (
+                  <li key={step.tier} className={step.tier === current.tier && current.counting ? 'is-mine' : ''}><TierBadge label={step.tier} /><b>{step.rate}%</b><small>{index === 0 ? 'From your first $1' : `From ${formatDeposits(step.minimum)}`}</small></li>
                 ))}
               </ul>
-              <p className="gc-muted gc-small">Cashback starts again on the 1st of every month (US Eastern).</p>
+              <p className="gc-muted gc-small">Your rate follows your tier, which counts your deposits from the last 30 days. When a deposit takes you into a higher tier, the part above that line earns the higher rate.</p>
             </section>
           )}
-          <section className="ref-card">
-            <h2>Month by month</h2>
-            {months.length === 0 ? <p className="gc-muted">Finished months show here.</p> : (
-              <ul className="ref-list">
-                {months.map((row) => {
-                  const status = monthStatus(row)
-                  return (
-                    <li key={row.month}>
-                      <div><b>{monthName(row.month, new Date())}</b><small>{formatDeposits(row.deposits)} deposited</small></div>
-                      <div className="cb-month-right"><b>{formatCashback(row.amount)}</b><small className={`is-${status.tone}`}>{status.text}{row.due <= 0 && row.paidAt ? ` ${shortDay(row.paidAt)}` : ''}</small></div>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </section>
+          <GameChoice data={data} onSaved={(game) => setData((now) => { const next = { ...now, game }; rememberCustomerData('cashback', next); return next })} />
         </div>
       </div>
     </div>
@@ -196,76 +175,82 @@ export function CustomerCashbackPage() {
 
 // ===================== Supervisor =====================
 
-function PayoutRow({ row, month, busy, onPay, onUndo }) {
-  const [confirming, setConfirming] = useState('')
-  const last = row.payments.at(-1)
-  const act = (action) => { setConfirming(''); action() }
+// A second press to confirm, so a slip of the finger changes nothing.
+function ConfirmButton({ className, label, confirmLabel, confirmClass, busy, onConfirm }) {
+  const [asking, setAsking] = useState(false)
+  if (!asking) return <button type="button" className={className} disabled={busy} onClick={() => setAsking(true)}>{label}</button>
   return (
-    <tr>
-      <td data-label="Player"><b>{row.name}</b><small>{row.phone}</small></td>
-      <td data-label="Load into">{row.game ? <>{row.game}<small>{row.gameUsername}</small></> : <span className="ref-flag">Not chosen yet</span>}</td>
-      <td data-label={`${monthName(month.month)} deposits`}>{formatDeposits(row.deposits)}</td>
-      <td data-label="Tier by deposits"><TierBadge label={row.tier} /></td>
-      <td data-label="Cashback"><b className="cb-amount">{formatCashback(row.amount)}</b>{month.closed && row.due > 0 && row.paid > 0 && <small>{formatCashback(row.paid)} already paid</small>}</td>
-      {month.closed && (
-        <td className="gc-view-cell cb-actions">
-          {row.due > 0 && (confirming === 'pay' ? (
-            <span className="ref-confirm">
-              <button type="button" className="gc-btn is-ok" disabled={busy} onClick={() => act(() => onPay(row))}>Yes, {formatCashback(row.due)} is loaded</button>
-              <button type="button" className="gc-btn" disabled={busy} onClick={() => setConfirming('')}>Cancel</button>
-            </span>
-          ) : <button type="button" className="gc-primary cb-pay" disabled={busy} onClick={() => setConfirming('pay')}>Mark {row.paid > 0 ? formatCashback(row.due) : ''} as paid</button>)}
-          {row.due <= 0 && !last && <span className="cb-paid">Covered by an earlier payment</span>}
-          {row.due <= 0 && last && (confirming === 'undo' ? (
-            <span className="ref-confirm">
-              <button type="button" className="gc-btn is-no" disabled={busy} onClick={() => act(() => onUndo(last.id))}>Yes, not paid</button>
-              <button type="button" className="gc-btn" disabled={busy} onClick={() => setConfirming('')}>Cancel</button>
-            </span>
-          ) : (
-            <span className="cb-paid-line">
-              <span className="cb-paid">Paid {shortDay(last.paidAt)}<small>by {last.paidBy}</small></span>
-              <button type="button" className="gc-link" disabled={busy} onClick={() => setConfirming('undo')}>Undo</button>
-            </span>
-          ))}
-        </td>
-      )}
-    </tr>
+    <span className="ref-confirm">
+      <button type="button" className={`gc-btn ${confirmClass}`} disabled={busy} onClick={() => { setAsking(false); onConfirm() }}>{confirmLabel}</button>
+      <button type="button" className="gc-btn" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
+    </span>
   )
 }
 
-function Payouts({ data, busy, onMonth, onPay, onUndo }) {
-  const { selected, months, players, totals } = data
-  if (!selected) return <p className="gc-muted">Cashback is off. Switch it on under Settings, and each month&apos;s payouts will show here.</p>
-  const name = monthName(selected.month, new Date())
+const LoadInto = ({ row }) => (row.game ? <>{row.game}<small>{row.gameUsername}</small></> : <span className="ref-flag">Not chosen yet</span>)
+
+function ToLoad({ data, busy, onPay, onRefresh }) {
+  const { players, settings, earnsFrom, today } = data
   return (
     <>
       <div className="ref-head">
-        <h2 className="ref-title">{selected.closed ? `${name} payouts` : `${name} so far`}</h2>
-        {months.length > 1 && (
-          <label className="cb-month-pick"><span>Month</span>
-            <select value={selected.month} onChange={(event) => onMonth(event.target.value)}>
-              {months.map((row) => <option key={row.month} value={row.month}>{monthName(row.month, new Date())}{row.closed ? row.due > 0 ? ` (${formatCashback(row.due)} to pay)` : '' : ' (in progress)'}</option>)}
-            </select>
-          </label>
-        )}
+        <p className="gc-muted cb-lead">Load each amount into the player&apos;s game account, then mark it as loaded. The player gets a message.</p>
+        {/* Not by itself: an amount must not change between loading it and marking it. */}
+        <button type="button" className="gc-btn" disabled={busy} onClick={onRefresh}>Refresh</button>
       </div>
-      <p className="gc-muted cb-lead">{selected.closed
-        ? "Load each amount into the player's game account, then mark it as paid. The player gets a message."
-        : `This month is still building up. You can pay it from ${dayName(data.nextMonth)}.`}</p>
       <dl className="cb-totals">
-        <div><dt>Total cashback</dt><dd>{formatCashback(totals.amount)}</dd></div>
-        {selected.closed && <div className="is-due"><dt>Still to pay</dt><dd>{formatCashback(totals.due)}</dd></div>}
-        {selected.closed && <div className="is-paid"><dt>Paid</dt><dd>{formatCashback(totals.paid)}</dd></div>}
-        {!selected.closed && <div><dt>Players earning</dt><dd>{players.length}</dd></div>}
+        <div className="is-due"><dt>To load</dt><dd>{formatCashback(data.due)}</dd></div>
+        <div><dt>Players</dt><dd>{players.length}</dd></div>
       </dl>
-      {players.length === 0 ? <p className="gc-muted">{selected.closed ? 'No one earned cashback this month.' : data.earnsFrom > data.today ? `Cashback starts on ${dayName(data.earnsFrom)}.` : 'No one has earned cashback yet this month.'}</p> : (
+      {players.length === 0 ? (
+        <p className="gc-muted">{!settings.enabled ? 'Cashback is off. Switch it on under Settings.' : earnsFrom > today ? `Cashback starts on ${dayName(earnsFrom)}.` : 'Nothing to load right now.'}</p>
+      ) : (
         <table className="data-table gc-table cb-payouts">
-          <thead><tr><th>Player</th><th>Load into</th><th>{monthName(selected.month)} deposits</th><th>Tier by deposits</th><th>Cashback</th>{selected.closed && <th />}</tr></thead>
+          <thead><tr><th>Player</th><th>Load into</th><th>From deposits</th><th>Cashback</th><th /></tr></thead>
           <tbody>
-            {players.map((row) => <PayoutRow key={`${selected.month}:${row.phone}`} row={row} month={selected} busy={busy} onPay={onPay} onUndo={onUndo} />)}
+            {players.map((row) => {
+              const [oldest, newest] = [row.deposits[0], row.deposits.at(-1)]
+              const total = row.deposits.reduce((sum, deposit) => sum + Math.round(deposit.deposit * 100), 0) / 100
+              return (
+                <tr key={`${row.phone}:${row.paid}`}>
+                  <td data-label="Player"><b>{row.name}</b><small>{row.phone}</small></td>
+                  <td data-label="Load into"><LoadInto row={row} /></td>
+                  <td data-label="From deposits">{formatDeposits(total)}<small>{row.deposits.length === 1 ? `${shortDate(oldest.day, today)} · ${rateText(oldest)}` : `${row.deposits.length} deposits, ${oldest.day === newest.day ? shortDate(oldest.day, today) : `${shortDate(oldest.day, today)} to ${shortDate(newest.day, today)}`}`}</small></td>
+                  <td data-label="Cashback"><b className="cb-amount">{formatCashback(row.due)}</b></td>
+                  <td className="gc-view-cell cb-actions">
+                    <ConfirmButton className="gc-primary cb-pay" label="Mark as loaded" confirmLabel={`Yes, ${formatCashback(row.due)} is loaded`} confirmClass="is-ok" busy={busy} onConfirm={() => onPay(row)} />
+                  </td>
+                </tr>
+              )
+            })}
           </tbody>
         </table>
       )}
+    </>
+  )
+}
+
+function Loaded({ data, busy, onUndo }) {
+  if (!data.loaded.length) return <p className="gc-muted">Cashback you mark as loaded shows here.</p>
+  return (
+    <>
+      <p className="gc-muted cb-lead">The latest cashback marked as loaded. Undo one that was marked by mistake, and it goes back to the list.</p>
+      <table className="data-table gc-table cb-payouts">
+        <thead><tr><th>Player</th><th>Loaded into</th><th>Cashback</th><th>Loaded</th><th /></tr></thead>
+        <tbody>
+          {data.loaded.map((row) => (
+            <tr key={row.id}>
+              <td data-label="Player"><b>{row.name}</b><small>{row.phone}</small></td>
+              <td data-label="Loaded into"><LoadInto row={row} /></td>
+              <td data-label="Cashback"><b className="cb-amount">{formatCashback(row.amount)}</b></td>
+              <td data-label="Loaded">{shortDay(row.paidAt)}<small>by {row.paidBy}</small></td>
+              <td className="gc-view-cell cb-actions">
+                <ConfirmButton className="gc-link" label="Undo" confirmLabel="Yes, not loaded" confirmClass="is-no" busy={busy} onConfirm={() => onUndo(row.id)} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </>
   )
 }
@@ -277,24 +262,20 @@ function CashbackSettings({ data, onSaved }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
-  const [confirmingOff, setConfirmingOff] = useState(false)
   const running = isRunning(settings, today)
   const problem = draftProblem(draft, { today, running })
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved)
-  const change = (changes) => { setStatus(''); setError(''); setConfirmingOff(false); setDraft((current) => ({ ...current, ...changes })) }
+  const change = (changes) => { setStatus(''); setError(''); setDraft((current) => ({ ...current, ...changes })) }
 
   const save = async (event) => {
     event.preventDefault()
     if (problem || !dirty) return
-    // Switching off a running month throws away what players have built up in it.
-    if (running && !draft.enabled && !confirmingOff) { setConfirmingOff(true); return }
     setSaving(true)
     setError('')
     try {
       await requestJson(API.Settings, 'supervisor', { method: 'PUT', body: JSON.stringify(fromDraft(draft)) })
       notifyAuditLogUpdated()
-      setConfirmingOff(false)
-      setStatus(draft.enabled ? 'Saved. Players see the new rates now.' : 'Saved. Cashback is off.')
+      setStatus(draft.enabled ? 'Saved. New deposits use these settings.' : 'Saved. Cashback is off. What players already earned can still be loaded.')
       const next = await onSaved()
       if (next) setDraft(toDraft(next.settings, suggestStart(next)))
     } catch (problem_) {
@@ -317,13 +298,13 @@ function CashbackSettings({ data, onSaved }) {
           <li key={tier}>
             <TierBadge label={tier} />
             <span className="cb-rate-input"><input aria-label={`${tier} cashback rate in percent`} inputMode="decimal" value={draft.rates[tier]} onChange={(event) => change({ rates: { ...draft.rates, [tier]: event.target.value.replace(/[^\d.]/g, '').slice(0, 5) } })} />%</span>
-            <small>From {formatDeposits(data.minimums[tier])} a month</small>
+            <small>From {formatDeposits(data.minimums[tier])}</small>
           </li>
         ))}
       </ul>
-      <p className="gc-muted gc-small">Each part of a player&apos;s monthly deposits earns the rate of the tier it falls in. The tier amounts are set in Tier Configuration.{running ? ' A change here counts for the whole current month; finished months keep their rates.' : ''}</p>
+      <p className="gc-muted gc-small">Every deposit earns the rate of the player&apos;s tier, which counts their last 30 days. When a deposit takes them into a higher tier, the part above that line earns the higher rate. The tier amounts are set in Tier Configuration. A change here only counts for new deposits.</p>
       <div className="cb-setting">
-        <label htmlFor="cb-limit"><b>Monthly limit per player</b><small>The most one player can earn in a month. Leave empty for no limit.</small></label>
+        <label htmlFor="cb-limit"><b>Limit per player</b><small>The most one player can earn in any 30 days. Leave empty for no limit.</small></label>
         <span className="gc-money"><span>$</span><input id="cb-limit" inputMode="numeric" placeholder="No limit" value={draft.monthlyLimit} onChange={(event) => change({ monthlyLimit: event.target.value.replace(/\D/g, '').slice(0, 7) })} /></span>
       </div>
       {draft.enabled && (
@@ -333,11 +314,10 @@ function CashbackSettings({ data, onSaved }) {
         </div>
       )}
       {(problem || error) && <p className="gc-error" role="alert">{problem || error}</p>}
-      {confirmingOff && <p className="gc-error" role="alert">Players will lose the cashback they built up this month. Finished months can still be paid. Press the button again to switch it off.</p>}
       {status && <div className="status-banner success" role="status">{status}</div>}
       <div className="ref-save">
         <span className="gc-muted gc-small">{settings.updatedBy ? `Last changed by ${settings.updatedBy}` : ''}</span>
-        <button type="submit" className="gc-primary" disabled={!dirty || saving || Boolean(problem)}>{saving ? 'Saving…' : confirmingOff ? 'Yes, switch off' : 'Save changes'}</button>
+        <button type="submit" className="gc-primary" disabled={!dirty || saving || Boolean(problem)}>{saving ? 'Saving…' : 'Save changes'}</button>
       </div>
     </form>
   )
@@ -349,13 +329,12 @@ function SupervisorCashback() {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
 
-  const load = useCallback((month) => requestJson(API.Manage(month), 'supervisor')
+  const load = useCallback(() => requestJson(API.Manage, 'supervisor')
     .then((result) => { setData(result); return result })
     .catch((problem) => { setError(problem.message); return null }), [])
   // A room that has not started yet opens on its settings, and stays there when it is saved.
   const [firstTab, setFirstTab] = useState('')
-  useEffect(() => { load().then((result) => { if (result) setFirstTab(result.selected ? 'payouts' : 'settings') }) }, [load])
-
+  useEffect(() => { load().then((result) => { if (result) setFirstTab(result.settings.enabled || result.players.length ? 'load' : 'settings') }) }, [load])
   const act = async (request) => {
     setBusy(true)
     setError('')
@@ -365,11 +344,12 @@ function SupervisorCashback() {
     } catch (problem) {
       setError(problem.message)
     }
-    // Also after a refusal, so the list shows why (paid by someone else, or a new amount).
-    await load(data.selected.month)
+    // Also after a refusal, so the list shows why (marked by someone else, or a new amount).
+    await load()
+    window.dispatchEvent(new Event(CASHBACK_CHANGED_EVENT))
     setBusy(false)
   }
-  const pay = (row) => act(() => requestJson(API.Payments, 'supervisor', { method: 'POST', body: JSON.stringify({ phone: row.phone, month: data.selected.month, amount: row.due }) }))
+  const pay = (row) => act(() => requestJson(API.Payments, 'supervisor', { method: 'POST', body: JSON.stringify({ phone: row.phone, amount: row.due, paid: row.paid }) }))
   const undo = (id) => act(() => requestJson(API.Undo(id), 'supervisor', { method: 'POST' }))
 
   const tab = searchParams.get('tab') || firstTab
@@ -377,15 +357,15 @@ function SupervisorCashback() {
 
   return (
     <section className="supervisor-audit-panel card-light gc-supervisor">
-      <div className="gc-tabs" role="tablist">
-        {[['payouts', 'Payouts'], ['settings', 'Settings']].map(([value, label]) => (
+      <div className="gc-tabs cb-tabs" role="tablist">
+        {[['load', `To load${data.players.length ? ` (${data.players.length})` : ''}`], ['loaded', 'Loaded'], ['settings', 'Settings']].map(([value, label]) => (
           <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'is-on' : ''} onClick={() => setSearchParams({ tab: value })}>{label}</button>
         ))}
       </div>
       {error && <div className="status-banner error" role="alert">{error}</div>}
-      {tab === 'settings'
-        ? <CashbackSettings data={data} onSaved={() => load(data.selected?.month)} />
-        : <Payouts data={data} busy={busy} onMonth={(month) => { setError(''); load(month) }} onPay={pay} onUndo={undo} />}
+      {tab === 'settings' && <CashbackSettings data={data} onSaved={load} />}
+      {tab === 'loaded' && <Loaded data={data} busy={busy} onUndo={undo} />}
+      {tab !== 'settings' && tab !== 'loaded' && <ToLoad data={data} busy={busy} onPay={pay} onRefresh={() => { setError(''); load() }} />}
     </section>
   )
 }
@@ -394,7 +374,7 @@ export function SupervisorCashbackPage() {
   return (
     <AppLayout route="supervisor">
       <div className="page-header compact"><h1>Cashback</h1></div>
-      <p className="gc-intro">Players get part of their monthly deposits back. When a month ends, you load each player&apos;s cashback into their game account.</p>
+      <p className="gc-intro">Players get part of every deposit back, at the rate of their tier. Load it into their game account as the deposits come in.</p>
       <SupervisorCashback />
     </AppLayout>
   )

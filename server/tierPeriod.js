@@ -7,25 +7,12 @@
 // (welcome_volume) counts as if made on its last day, so it decides their tier when it ends
 // and for the 29 days after.
 //
-// Cashback is separate and goes by calendar month; its month helpers live here too.
+// Cashback follows the same 30 days: see cashbackService.js.
 const db = require('./db');
 const { easternDateString, addDays, toEasternWallTime } = require('./easternTime');
 
 const CHECK_SECONDS = 60;
 const TIER_DAYS = 30;
-
-const monthKey = (now = new Date()) => easternDateString(now).slice(0, 7);
-
-function addMonths(key, count) {
-  const [year, month] = key.split('-').map(Number);
-  return new Date(Date.UTC(year, month - 1 + count, 1)).toISOString().slice(0, 7);
-}
-
-// Midnight Eastern on the 1st, as Eastern clock time: how transactions are stored.
-const monthStartWall = (key) => `${key}-01 00:00:00`;
-
-// "2027-02" -> "February"
-const monthName = (key) => new Date(`${key}-01T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', timeZone: 'UTC' });
 
 // A deposit that counts for tiers and cashback: completed, and sent to the game room.
 const COUNTED_DEPOSIT_SQL = "transaction_type = 'send' AND LOWER(TRIM(transaction_status)) = 'completed' AND NULLIF(TRIM(gr_name), '') IS NOT NULL";
@@ -176,7 +163,6 @@ async function startTierDayJobs() {
 }
 
 module.exports = {
-  monthKey, addMonths, monthStartWall, monthName, COUNTED_DEPOSIT_SQL,
-  recentStartWall, getWelcomeWindow, welcomeCounts, tierLastsUntil, readTierLastsUntil,
+  COUNTED_DEPOSIT_SQL, recentStartWall, getWelcomeWindow, welcomeCounts, tierLastsUntil, readTierLastsUntil,
   recountRoomTiers, startTierDay, startTierDayJobs,
 };

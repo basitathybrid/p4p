@@ -11,6 +11,7 @@ import { useIsMasterSupervisor } from '../../bannerAccess'
 import { AccountSettings } from '../pages/AccountSettings'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
+import { useCashbackWaiting } from '../../cashbackWaiting'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import moreThanJustPlay from '../../assets/more-than-just-play.png'
@@ -37,7 +38,7 @@ export function useIsCompactLayout() {
   return isCompact
 }
 
-const AppLayoutContext = createContext({ unreadChatCount: 0 })
+const AppLayoutContext = createContext({ unreadChatCount: 0, cashbackWaiting: 0 })
 
 export function useAppLayout() {
   return useContext(AppLayoutContext)
@@ -155,6 +156,7 @@ export function AppLayout({ route, children }) {
   const [notificationsLoading, setNotificationsLoading] = useState(false)
   const [notificationError, setNotificationError] = useState('')
   const [unreadChatCount, setUnreadChatCount] = useState(0)
+  const cashbackWaiting = useCashbackWaiting(route === 'supervisor' && roomFeatures?.cashback === true, location.pathname)
   const [unreadChatError, setUnreadChatError] = useState('')
   const menuRef = useRef(null)
   const notificationRef = useRef(null)
@@ -582,6 +584,9 @@ export function AppLayout({ route, children }) {
                 {(item.label === 'Support Chat' || item.label === 'Chat With Us') && unreadChatCount > 0 && (
                   <span className="chat-unread-badge" aria-label={`${unreadChatCount} unread chat messages`}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>
                 )}
+                {item.label === 'Cashback' && cashbackWaiting > 0 && (
+                  <span className="chat-unread-badge" aria-label={`${cashbackWaiting} players with cashback to load`}>{cashbackWaiting > 99 ? '99+' : cashbackWaiting}</span>
+                )}
               </NavLink>
             )
           })}
@@ -731,7 +736,7 @@ export function AppLayout({ route, children }) {
               <span>Home</span>
             </Link>
           )}
-          <AppLayoutContext.Provider value={{ unreadChatCount }}>
+          <AppLayoutContext.Provider value={{ unreadChatCount, cashbackWaiting }}>
           {location.pathname.endsWith('/settings') && ['customer', 'supervisor', 'basic'].includes(route)
             ? (
               <AccountSettings

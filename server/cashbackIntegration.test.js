@@ -5,15 +5,14 @@ const assert = require('node:assert/strict');
 
 const ready = process.env.CASHBACK_IT === '1' && process.env.NODE_ENV === 'test' && String(process.env.DB_NAME || '').endsWith('_test');
 
-test('30-day tiers and monthly cashback, from deposits to payment and refund', { skip: !ready && 'needs CASHBACK_IT=1 and a *_test database' }, async (t) => {
+test('30-day tiers and cashback, from deposits to payment and refund', { skip: !ready && 'needs CASHBACK_IT=1 and a *_test database' }, async (t) => {
   process.env.JWT_SECRET ||= 'cashback-integration-secret';
   const db = require('./db');
   const { app } = require('./index');
   const { signCustomerToken, signSupervisorToken } = require('./auth');
   const { createSignupSession, verifySignupOtp, resetSignupState } = require('./signupService');
   const { refreshPlayerRewards } = require('./transactionService');
-  const { startTierDay, recountRoomTiers, monthKey, addMonths } = require('./tierPeriod');
-  const { closeRoomMonths } = require('./cashback');
+  const { startTierDay, recountRoomTiers } = require('./tierPeriod');
   const { earnedTierSql } = require('./tierWelcome');
   const { getPointsSummary } = require('./gameCredit');
 
@@ -25,7 +24,6 @@ test('30-day tiers and monthly cashback, from deposits to payment and refund', {
   const supervisor = await one("SELECT id FROM supervisors WHERE username = 'it-cashback'");
   const staff = signSupervisorToken({ id: supervisor.id, username: 'it-cashback', name: 'IT Super', gameRoomId: 1 });
   const room = await one('SELECT room_code FROM game_rooms WHERE id = 1');
-  await db.query('DELETE FROM cashback_closed_months');
   await db.query('DELETE FROM cashback_settings');
   await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL, ended_at = NULL');
   await db.query("DELETE FROM notifications WHERE event_key LIKE 'cashback:%' OR event_key LIKE 'tier-%'");
@@ -62,13 +60,12 @@ test('30-day tiers and monthly cashback, from deposits to payment and refund', {
     } finally { conn.release(); }
   };
   let nextId = 0;
-  // `at` is a month (with a day) or a whole date.
-  const deposit = async (phone, amount, at, day = '01') => {
+  const deposit = async (phone, amount, date) => {
     nextId += 1;
     await db.query(
       `INSERT INTO transactions (transaction_id, phone, transaction_type, transaction_datetime, transaction_amount, transaction_status, gr_name, game_room_id)
        VALUES (?, ?, 'send', ?, ?, 'Completed', '6326749', 1)`,
-      [`it-cash-${nextId}`, phone, `${at.length === 7 ? `${at}-${day}` : at} 00:00:00`, amount],
+      [`it-cash-${nextId}`, phone, `${date} 00:00:00`, amount],
     );
     await refresh(phone);
     return `it-cash-${nextId}`;
@@ -79,93 +76,115 @@ test('30-day tiers and monthly cashback, from deposits to payment and refund', {
   };
   const usage = (phone) => one(`SELECT recent_volume, welcome_volume, tier_day, reward_tier, tier_override, ${earnedTierSql('')} AS shown FROM customer_usage WHERE phone = ? AND game_room_id = 1`, [phone]);
 
-  const now = monthKey();
-  const last = addMonths(now, -1);
-  const next = addMonths(now, 1);
-  const inMonth = (month) => new Date(`${month}-02T12:00:00Z`);
-
-  await deposit(ANN, 20000, last);
-  await deposit(ANN, 9500, now);
-
-  // ----- Settings -----
-  const player = signCustomerToken(ANN, 1);
-  assert.equal((await call('GET', '/me', player)).body.enabled, false);
-  assert.equal((await call('GET', '/manage', player)).status, 403);
-  assert.equal((await call('PUT', '/settings', player, {})).status, 403);
-  const rates = { Bronze: 1, Silver: 2, Gold: 3, Diamond: 5 };
-  const today = (await call('GET', '/manage', staff)).body.today;
-  const settings = { enabled: true, rates, monthlyLimit: null, startDate: today };
-  assert.equal((await call('PUT', '/settings', staff, { ...settings, startDate: `${last}-01` })).status, 400);
-  assert.equal((await call('PUT', '/settings', staff, settings)).status, 200);
-  // Pretend it started on the 1st of last month.
-  await db.query('UPDATE cashback_settings SET start_date = ? WHERE game_room_id = 1', [`${last}-01`]);
-
-  // ----- The player's page -----
-  const mine = (await call('GET', '/me', player)).body;
-  assert.deepEqual([mine.current.amount, mine.current.tier, mine.current.rateNow, mine.current.counting], [175, 'Gold', 3, true]);
-  assert.deepEqual(mine.months, []);
-  assert.equal((await call('PUT', '/me/game', player, { game: 'Chess', username: 'ann' })).status, 400);
-  assert.equal((await call('PUT', '/me/game', player, { game: 'Golden Dragon', username: ' ann  77 ' })).body.game.username, 'ann 77');
-
-  // ----- The month ends -----
-  const benOld = await deposit(BEN, 500, last);
-  assert.deepEqual((await closeRoomMonths(1)).map((row) => [row.month, row.players, row.amount]), [[last, 2, 595]]);
-  assert.deepEqual(await closeRoomMonths(1), [], 'only once');
-  // New rates do not change a finished month.
-  await call('PUT', '/settings', staff, { ...settings, rates: { ...rates, Bronze: 10 } });
-  let list = (await call('GET', `/manage?month=${last}`, staff)).body;
-  assert.deepEqual(list.players.map((row) => [row.name, row.tier, row.due]), [['Ann Test', 'Diamond', 590], ['Ben Test', 'Bronze', 5]]);
-  assert.deepEqual(list.totals, { amount: 595, due: 595, paid: 0 });
-  await call('PUT', '/settings', staff, settings);
-  assert.equal(list.settings.startDate, `${last}-01`, 'the start date stays once running');
-
-  // ----- Paying -----
-  const pay = (phone, month, amount) => call('POST', '/payments', staff, { phone, month, amount });
-  assert.equal((await call('POST', '/payments', player, { phone: ANN, month: last, amount: 590 })).status, 403);
-  assert.equal((await pay(ANN, last, 580)).body.code, 'AMOUNT_CHANGED');
-  assert.equal((await pay(ANN, now, 175)).status, 404, 'not before the month ends');
-  const twice = await Promise.all([pay(ANN, last, 590), pay(ANN, last, 590)]);
-  assert.deepEqual(twice.map((row) => row.status).sort(), [200, 409], 'two staff at once pay once');
-  const paid = (await call('GET', '/me', player)).body.months[0];
-  assert.deepEqual([paid.paid, paid.due, paid.game], [590, 0, 'Golden Dragon']);
-  assert.equal(Number((await getPointsSummary(ANN, 1)).available), 0, 'cashback gives no points');
-
-  // Undo, then pay again.
-  list = (await call('GET', `/manage?month=${last}`, staff)).body;
-  const paymentId = list.players.find((row) => row.phone === ANN).payments[0].id;
-  assert.equal((await call('POST', `/payments/${paymentId}/undo`, staff)).status, 200);
-  assert.equal((await call('POST', `/payments/${paymentId}/undo`, staff)).status, 404);
-  assert.equal((await pay(ANN, last, 590)).status, 200);
-
-  // ----- Refunds and late deposits -----
-  await refund(benOld, BEN);
-  list = (await call('GET', `/manage?month=${last}`, staff)).body;
-  assert.equal(list.players.some((row) => row.phone === BEN), false, 'refunded before payment: nothing to pay');
-  await deposit(ANN, 100, last, '20');
-  list = (await call('GET', '/manage', staff)).body;
-  assert.equal(list.selected.month, last, 'opens on the month still to pay');
-  assert.equal(list.players[0].due, 5, 'only the difference');
-  // Everything from last month refunded after it was paid: it comes off this month's.
-  await db.query("UPDATE transactions SET transaction_status = 'Refunded' WHERE phone = ? AND transaction_datetime < ?", [ANN, `${now}-01`]);
-  await refresh(ANN);
-  assert.equal((await call('GET', '/me', player)).body.takenBack, 590);
-  await closeRoomMonths(1, { now: inMonth(next) });
-  const covered = (await call('GET', '/me', player)).body;
-  assert.deepEqual([covered.months[0].amount, covered.months[0].due, covered.takenBack], [175, 0, 415]);
-
-  // ----- Welcome Month earns nothing -----
-  await db.query("UPDATE tier_welcome_month SET enabled = 1, started_at = UTC_TIMESTAMP() - INTERVAL 40 DAY, ends_on = CURDATE() + INTERVAL 20 DAY, ends_at = UTC_TIMESTAMP() + INTERVAL 20 DAY, ended_at = NULL WHERE game_room_id = 1");
-  const during = (await call('GET', '/me', player)).body.current;
-  assert.deepEqual([during.amount, during.counting, during.deposits], [0, false, 9500]);
-  assert.ok(during.startsOn > today);
-
-  await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL WHERE game_room_id = 1');
-
-  // ----- Tiers: a deposit counts for 30 days -----
-  const { easternMidnightUtc, runWelcomeMonthJobs, customerWelcomeStatus } = require('./tierWelcome');
   const { easternDateString, addDays } = require('./easternTime');
   const day0 = easternDateString();
   const day = (offset) => addDays(day0, offset);
+
+  // ----- Settings -----
+  const player = signCustomerToken(ANN, 1);
+  await deposit(ANN, 14000, day(-3));
+  await deposit(BEN, 500, day0);
+  assert.equal((await call('GET', '/me', player)).body.enabled, false);
+  for (const [method, path] of [['GET', '/manage'], ['GET', '/summary'], ['PUT', '/settings'], ['POST', '/payments']]) {
+    assert.equal((await call(method, path, player, method === 'GET' ? undefined : {})).status, 403, path);
+  }
+  const rates = { Bronze: 1, Silver: 2, Gold: 3, Diamond: 5 };
+  const settings = { enabled: true, rates, monthlyLimit: null, startDate: day0 };
+  assert.equal((await call('PUT', '/settings', staff, { ...settings, startDate: day(-1) })).status, 400);
+  assert.equal((await call('PUT', '/settings', staff, settings)).status, 200);
+  const manage = async () => (await call('GET', '/manage', staff)).body;
+  const waiting = async () => (await call('GET', '/summary', staff)).body.waiting;
+  let list = await manage();
+  assert.deepEqual(list.players.map((row) => [row.name, row.due]), [['Ben Test', 5]], 'deposits from earlier today count, older ones do not');
+  // Pretend it started a while ago.
+  await db.query('UPDATE cashback_settings SET start_date = ? WHERE game_room_id = 1', [day(-60)]);
+  await refresh(ANN);
+  assert.equal((await manage()).players.find((row) => row.phone === ANN).due, 310);
+
+  // ----- Each deposit, at the rate of the player's tier -----
+  await deposit(ANN, 2000, day(-1)); // Gold to Diamond
+  const mine = (await call('GET', '/me', player)).body;
+  assert.deepEqual([mine.current.tier, mine.current.rateNow, mine.current.counting, mine.current.amount, mine.due], ['Diamond', 5, true, 390, 390]);
+  assert.deepEqual(mine.deposits.map((row) => [row.deposit, row.cashback, row.due]), [[2000, 80, 80], [14000, 310, 310]]);
+  assert.deepEqual(mine.deposits[0].parts, [{ tier: 'Gold', rate: 3, amount: 1000 }, { tier: 'Diamond', rate: 5, amount: 1000 }]);
+  assert.equal((await call('PUT', '/me/game', player, { game: 'Chess', username: 'ann' })).status, 400);
+  assert.equal((await call('PUT', '/me/game', player, { game: 'Golden Dragon', username: ' ann  77 ' })).body.game.username, 'ann 77');
+  // New rates only count for new deposits.
+  await call('PUT', '/settings', staff, { ...settings, rates: { ...rates, Diamond: 10 } });
+  await deposit(ANN, 100, day0);
+  assert.equal((await call('GET', '/me', player)).body.due, 400);
+  list = await manage();
+  assert.equal(list.settings.startDate, day(-60), 'the start date stays once running');
+  await call('PUT', '/settings', staff, settings);
+
+  // ----- Marking as loaded -----
+  const pay = (phone, amount, paid = 0) => call('POST', '/payments', staff, { phone, amount, paid });
+  assert.equal(await waiting(), 2);
+  assert.equal((await pay(ANN, 401)).body.code, 'AMOUNT_CHANGED');
+  assert.equal((await pay(ANN, -5)).status, 400);
+  assert.equal((await pay(ANN, undefined)).status, 400);
+  await deposit(ANN, 200, day0); // arrives while staff are loading the $400 they saw
+  const twice = await Promise.all([pay(ANN, 400), pay(ANN, 400)]);
+  assert.deepEqual(twice.map((row) => row.status).sort(), [200, 409], 'two staff at once pay once');
+  assert.equal((await pay(ANN, 10)).body.code, 'ALREADY_PAID', 'an old page is noticed');
+  let after = (await call('GET', '/me', player)).body;
+  assert.deepEqual([after.due, after.deposits.map((row) => row.due)], [10, [10, 0, 0, 0]], 'the new deposit stays on the list');
+  assert.equal(Number((await getPointsSummary(ANN, 1)).available), 0, 'cashback gives no points');
+  const [told1] = await db.query("SELECT message FROM notifications WHERE recipient_id = ? AND event_key LIKE 'cashback:%'", [ANN]);
+  assert.deepEqual(told1.map((row) => row.message), ['$400.00 cashback was loaded into Golden Dragon.']);
+  // Undo, then load again.
+  const paymentId = (await manage()).loaded[0].id;
+  assert.equal((await call('POST', `/payments/${paymentId}/undo`, staff)).status, 200);
+  assert.equal((await call('POST', `/payments/${paymentId}/undo`, staff)).status, 404);
+  assert.equal((await call('GET', '/me', player)).body.due, 410);
+  assert.equal((await pay(ANN, 410)).status, 200);
+  assert.equal(await waiting(), 1);
+
+  // ----- Refunds and late deposits -----
+  const extra0 = await deposit(ANN, 1000, day0);
+  await refund(extra0, ANN);
+  assert.equal((await call('GET', '/me', player)).body.due, 0, 'refunded before loading: nothing to load');
+  await db.query("UPDATE transactions SET transaction_status = 'Completed' WHERE transaction_id = ?", [extra0]);
+  await refresh(ANN);
+  assert.equal((await call('GET', '/me', player)).body.due, 50, 'completed again: it counts again');
+  await refund(extra0, ANN);
+  // The $14,000 is refunded after loading: the later deposits were not Diamond after all.
+  await db.query("UPDATE transactions SET transaction_status = 'Refunded' WHERE phone = ? AND transaction_amount = 14000", [ANN]);
+  await refresh(ANN);
+  after = (await call('GET', '/me', player)).body;
+  // 2,000 at 1% = 20, 100 at Silver's 2% = 2, 200 at 2% = 4.
+  assert.deepEqual([after.current.tier, after.deposits.map((row) => row.cashback), after.due, after.takenBack], ['Silver', [4, 2, 20], 0, 384]);
+  await deposit(ANN, 1000, day0);
+  after = (await call('GET', '/me', player)).body;
+  assert.deepEqual([after.due, after.takenBack], [0, 364], 'it comes off the next cashback');
+
+  // ----- A tier set by hand, and switching off -----
+  await db.query("UPDATE customer_usage SET tier_override = 'Bronze' WHERE phone = ?", [ANN]);
+  await deposit(ANN, 1000, day0);
+  after = (await call('GET', '/me', player)).body;
+  assert.deepEqual([after.current.tier, after.current.rateNow, after.takenBack], ['Bronze', 1, 354]);
+  await db.query('UPDATE customer_usage SET tier_override = NULL WHERE phone = ?', [ANN]);
+  await call('PUT', '/settings', staff, { ...settings, enabled: false });
+  await deposit(BEN, 500, day0);
+  list = await manage();
+  assert.deepEqual(list.players.map((row) => [row.name, row.due]), [['Ben Test', 5]], 'switched off: what was earned can still be loaded');
+  await db.query('UPDATE cashback_settings SET enabled = 1, start_date = ? WHERE game_room_id = 1', [day(-60)]);
+
+  // ----- Welcome Month earns nothing -----
+  await db.query('DELETE FROM cashback_deposits');
+  await db.query('UPDATE cashback_payments SET undone_at_utc = UTC_TIMESTAMP()');
+  await db.query('DELETE FROM transactions WHERE phone IN (?, ?)', [ANN, BEN]);
+  await db.query("UPDATE tier_welcome_month SET enabled = 1, started_at = UTC_TIMESTAMP() - INTERVAL 40 DAY, ends_on = CURDATE() + INTERVAL 20 DAY, ends_at = UTC_TIMESTAMP() + INTERVAL 20 DAY, ended_at = NULL WHERE game_room_id = 1");
+  await deposit(ANN, 9500, day0);
+  const during = (await call('GET', '/me', player)).body;
+  assert.deepEqual([during.current.amount, during.current.counting, during.due], [0, false, 0]);
+  assert.ok(during.current.startsOn > day0);
+  await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL WHERE game_room_id = 1');
+  await refresh(ANN);
+  assert.equal((await call('GET', '/me', player)).body.due, 0, 'and still nothing afterwards');
+
+  // ----- Tiers: a deposit counts for 30 days -----
+  const { easternMidnightUtc, runWelcomeMonthJobs, customerWelcomeStatus } = require('./tierWelcome');
   const onDay = (offset) => ({ now: new Date(`${day(offset)}T17:00:00Z`) });
   const clear = async () => {
     await db.query('DELETE FROM transactions WHERE phone IN (?, ?)', [ANN, BEN]);
@@ -223,8 +242,11 @@ test('30-day tiers and monthly cashback, from deposits to payment and refund', {
   assert.match(told[0][0].message, /^You are now Gold, the tier your deposits earned\. You keep it until /);
   assert.deepEqual(await customerWelcomeStatus(ANN, 1), { active: false, tierUntil: day(19) });
   assert.equal((await session()).tier_lasts_until, day(19));
-  const cashbackNow = (await call('GET', '/me', player)).body.current;
-  assert.deepEqual([cashbackNow.amount, cashbackNow.ownTier], [0, 'Gold'], 'cashback goes by the month alone');
+  // The tier it earned is the cashback rate too.
+  const small = await deposit(ANN, 100, day0);
+  const cashbackNow = (await call('GET', '/me', player)).body;
+  assert.deepEqual([cashbackNow.current.tier, cashbackNow.current.rateNow, cashbackNow.due], ['Gold', 3, 3]);
+  await refund(small, ANN);
 
   // New deposits can overtake it. A refund of a Welcome Month deposit lowers it.
   await deposit(ANN, 8000, day0);

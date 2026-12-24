@@ -1,17 +1,17 @@
-// Monthly cashback on deposits. A month's deposits fill the tiers from the bottom up, and each
-// part earns the rate of the tier it falls in, like tax bands: with Silver from $2,000,
-// $2,500 earns the Bronze rate on $2,000 and the Silver rate on $500.
+// Cashback on deposits. Each deposit earns the rate of the player's tier at that moment. It is
+// stacked on top of their last 30 days, like tax bands: with Silver from $2,000, a first
+// deposit of $2,500 earns the Bronze rate on $2,000 and the Silver rate on $500.
 //
-// The month in progress is always worked out live. When a month ends its rules (rates, tier
-// amounts, limit, dates that count) are locked in cashback_closed_months, and every player's
-// cashback is kept in cashback_months. A later refund or late deposit works that player's
-// months out again with the locked rules. Payments are separate rows, so what is still owed is
-// always "earned less paid", and a refund after payment comes off another month.
+// When a deposit is first counted, the rules of that moment (rates, tier amounts, limit, dates
+// that count) are locked in with it in cashback_deposits, so new settings only touch new
+// deposits. A refund or a late deposit works the player's deposits out again with those rules.
+// Payments are separate rows that cover the oldest cashback first, so what is still owed is
+// always "earned less paid", and a refund after payment comes off the next cashback.
 //
 // Cashback never touches points, missions or tiers.
 const { addDays, easternDateString } = require('./easternTime');
-const { getTierThresholds, tierForVolume } = require('./tierService');
-const { monthKey, addMonths, monthStartWall, getWelcomeWindow, COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
+const { getTierThresholds } = require('./tierService');
+const { getWelcomeWindow, recentStartWall, COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
 
 const TIERS = ['Bronze', 'Silver', 'Gold', 'Diamond'];
 const DEFAULT_RATES = { Bronze: 1, Silver: 2, Gold: 3, Diamond: 5 };
@@ -36,8 +36,8 @@ async function getSettings(conn, gameRoomId) {
   };
 }
 
-// Everything needed to work out a month, in one plain object that can be locked in.
-async function buildRules(conn, gameRoomId, settings) {
+// Everything needed to work out a deposit, in one plain object that can be locked in with it.
+async function buildRules(conn, gameRoomId, settings, tierCap = null) {
   const [thresholds, welcome] = [await getTierThresholds(conn, gameRoomId), await getWelcomeWindow(conn, gameRoomId)];
   return {
     steps: TIERS.map((tier, index) => ({
@@ -48,140 +48,145 @@ async function buildRules(conn, gameRoomId, settings) {
     })),
     limit: settings.monthlyLimit,
     from: `${settings.startDate} 00:00:00`,
-    skip: welcome ? welcome.window : null,
+    welcome: welcome ? { from: welcome.window[0], to: welcome.window[1], keptUntil: welcome.keptUntil } : null,
+    // A tier set by hand holds the player down, here as on their screen.
+    cap: tierCap,
   };
 }
 
-const countsAt = (at, rules) => at >= rules.from && !(rules.skip && at >= rules.skip[0] && at < rules.skip[1]);
+// Deposits before the start or during Welcome Month earn nothing.
+const countsAt = (at, { from, welcome }) => at >= from && !(welcome && at >= welcome.from && at < welcome.to);
 
-// Pure: one player's month. `deposits` are { amount, at }, oldest first, all from that month.
-// Deposits that earn nothing (before the start, or during Welcome Month) still fill the tiers,
-// so the rate matches the tier those deposits reach. (The tier a player is shown counts the last 30 days instead.)
-function workOut(deposits, rules) {
-  const parts = rules.steps.map((step, index) => ({
-    ...step, start: cents(step.minimum), end: index + 1 < rules.steps.length ? cents(rules.steps[index + 1].minimum) : Infinity, amount: 0,
-  }));
-  let running = 0;
-  for (const deposit of deposits) {
-    const next = running + cents(deposit.amount);
-    if (countsAt(deposit.at, rules)) {
-      for (const part of parts) part.amount += Math.max(0, Math.min(next, part.end) - Math.max(running, part.start));
+// Pure: the cashback of each deposit. `deposits` are all of one player's counted deposits,
+// { id, amount, at, rules }, oldest first; without rules they earn nothing, but like every
+// deposit they still build up the 30 days that set the rate.
+function workOut(deposits) {
+  const results = [];
+  const welcomeTotals = new Map();
+  const welcomeTotal = ({ from, to }) => {
+    const key = `${from}|${to}`;
+    if (!welcomeTotals.has(key)) {
+      welcomeTotals.set(key, deposits.reduce((sum, deposit) => (deposit.at >= from && deposit.at < to ? sum + cents(deposit.amount) : sum), 0));
     }
-    running = next;
+    return welcomeTotals.get(key);
+  };
+  let first = 0; // the oldest deposit still inside the 30 days
+  let recent = 0;
+  let recentCashback = 0;
+  for (const { id, amount, at, rules } of deposits) {
+    const start = recentStartWall(at.slice(0, 10));
+    for (; deposits[first].at < start; first += 1) {
+      recent -= cents(deposits[first].amount);
+      recentCashback -= cents(results[first].cashback);
+    }
+    const before = recent;
+    recent += cents(amount);
+    const result = { id, cashback: 0, limited: false, parts: [] };
+    if (rules && countsAt(at, rules)) {
+      const { steps, welcome } = rules;
+      const cap = rules.cap ? steps.findIndex((step) => step.tier === rules.cap) : steps.length - 1;
+      const amounts = steps.map(() => 0);
+      const add = (index, value) => { amounts[Math.min(index, cap)] += value; };
+      // The tier Welcome Month earned is a floor while it is kept.
+      const floor = welcome && at >= welcome.to && at.slice(0, 10) <= welcome.keptUntil ? welcomeTotal(welcome) : 0;
+      const climbFrom = Math.min(Math.max(before, floor), recent);
+      if (climbFrom > before) add(steps.findLastIndex((step) => floor >= cents(step.minimum)), climbFrom - before);
+      steps.forEach((step, index) => {
+        const end = index + 1 < steps.length ? cents(steps[index + 1].minimum) : Infinity;
+        add(index, Math.max(0, Math.min(recent, end) - Math.max(climbFrom, cents(step.minimum))));
+      });
+      result.parts = steps.map((step, index) => ({ tier: step.tier, rate: step.rate, amount: dollars(amounts[index]) })).filter((part) => part.amount > 0);
+      // Rates have up to two decimals, so rate x 100 is a whole number.
+      const earned = Math.round(steps.reduce((sum, step, index) => sum + amounts[index] * Math.round(step.rate * 100), 0) / 10000);
+      const allowed = rules.limit === null ? earned : Math.min(earned, Math.max(0, cents(rules.limit) - recentCashback));
+      result.cashback = dollars(allowed);
+      result.limited = allowed < earned;
+    }
+    recentCashback += cents(result.cashback);
+    results.push(result);
   }
-  // Rates have up to two decimals, so rate x 100 is a whole number.
-  for (const part of parts) part.cashback = Math.round((part.amount * Math.round(part.rate * 100)) / 10000);
-  const earned = parts.reduce((sum, part) => sum + part.cashback, 0);
-  const amount = rules.limit === null || rules.limit === undefined ? earned : Math.min(earned, cents(rules.limit));
-  return {
-    deposits: dollars(running),
-    counted: dollars(parts.reduce((sum, part) => sum + part.amount, 0)),
-    parts: parts.map((part) => ({ tier: part.tier, rate: part.rate, minimum: part.minimum, amount: dollars(part.amount), cashback: dollars(part.cashback) })),
-    earned: dollars(earned),
-    amount: dollars(amount),
-    limited: amount < earned,
-  };
+  return results;
 }
 
-const tierOf = (deposits, rules) => tierForVolume(deposits, rules.steps.map((step) => ({ name: step.tier, minimum: step.minimum })));
-
-// Pure: what one player is still owed for each month. Money paid for a month covers that month
-// first; anything over (its cashback went down after a refund) covers other months, oldest first.
-// Returns { byMonth: Map(month -> { paid, due }), over } with `over` not covered by any month yet.
-function settle(months, payments) {
-  const byMonth = new Map([...months].sort((a, b) => a.month.localeCompare(b.month)).map(({ month, amount }) => [month, { left: cents(amount), paid: 0 }]));
-  let over = 0;
-  const paidFor = new Map();
-  for (const payment of payments) paidFor.set(payment.month, (paidFor.get(payment.month) || 0) + cents(payment.amount));
-  const cover = (entry, amount) => {
-    const used = Math.min(entry.left, amount);
-    entry.left -= used;
-    entry.paid += used;
-    return amount - used;
-  };
-  for (const [month, amount] of paidFor) over += byMonth.has(month) ? cover(byMonth.get(month), amount) : amount;
-  for (const entry of byMonth.values()) over = cover(entry, over);
-  return {
-    byMonth: new Map([...byMonth].map(([month, { left, paid }]) => [month, { paid: dollars(paid), due: dollars(left) }])),
-    over: dollars(over),
-  };
+// Pure: payments cover the oldest cashback first. Returns { due, over, deposits } with what is
+// left to pay for each deposit; `over` was paid and later lost to a refund.
+function settle(deposits, paid) {
+  let left = cents(paid);
+  let due = 0;
+  const rows = deposits.map((deposit) => {
+    const used = Math.min(left, cents(deposit.cashback));
+    left -= used;
+    due += cents(deposit.cashback) - used;
+    return { ...deposit, due: dollars(cents(deposit.cashback) - used) };
+  });
+  return { due: dollars(due), over: dollars(left), deposits: rows };
 }
 
-// The deposits that count, oldest first: Map(phone -> Map(month -> [{ amount, at }])).
-async function readDeposits(conn, gameRoomId, { fromMonth, toMonth, phone = null }) {
+const parseJson = (value) => (typeof value === 'string' ? JSON.parse(value) : value);
+
+// Called whenever a player's transactions changed, inside the caller's database transaction
+// and after it locked the player's customer_usage row. New deposits get the rules of now, and
+// every deposit is worked out again.
+async function refreshPlayerCashback(conn, phone, gameRoomId) {
+  const settings = await getSettings(conn, gameRoomId);
+  const [storedRows] = await conn.query(
+    'SELECT transaction_id, deposit, amount, limited, parts, rules FROM cashback_deposits WHERE game_room_id = ? AND phone = ?',
+    [gameRoomId, phone],
+  );
+  const running = settings.enabled && settings.startDate;
+  if (!running && !storedRows.length) return;
+  const stored = new Map(storedRows.map((row) => [row.transaction_id, row]));
+  let rulesNow = null;
+  if (running) {
+    const [[usage]] = await conn.query('SELECT tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ?', [phone, gameRoomId]);
+    rulesNow = await buildRules(conn, gameRoomId, settings, usage?.tier_override || null);
+  }
   const [rows] = await conn.query(
-    `SELECT phone, transaction_amount AS amount, DATE_FORMAT(transaction_datetime, '%Y-%m-%d %H:%i:%s') AS paid_at
-     FROM transactions
-     WHERE game_room_id = ? AND transaction_datetime >= ? AND transaction_datetime < ? AND ${COUNTED_DEPOSIT_SQL}${phone ? ' AND phone = ?' : ''}
+    `SELECT transaction_id AS id, transaction_amount AS amount, DATE_FORMAT(transaction_datetime, '%Y-%m-%d %H:%i:%s') AS at
+     FROM transactions WHERE phone = ? AND game_room_id = ? AND ${COUNTED_DEPOSIT_SQL}
      ORDER BY transaction_datetime, transaction_id`,
-    [gameRoomId, monthStartWall(fromMonth), monthStartWall(addMonths(toMonth, 1)), ...(phone ? [phone] : [])],
+    [phone, gameRoomId],
+  );
+  const deposits = rows.map((row) => {
+    const old = stored.get(row.id);
+    return { ...row, rules: old ? parseJson(old.rules) : rulesNow && row.at >= rulesNow.from ? rulesNow : null };
+  });
+  const results = workOut(deposits);
+  for (const [index, { id, amount, at, rules }] of deposits.entries()) {
+    if (!rules) continue;
+    const { cashback, limited, parts } = results[index];
+    const old = stored.get(id);
+    stored.delete(id);
+    if (old && cents(old.amount) === cents(cashback) && cents(old.deposit) === cents(amount)
+      && Boolean(Number(old.limited)) === limited && JSON.stringify(parseJson(old.parts).map((part) => [part.tier, part.amount])) === JSON.stringify(parts.map((part) => [part.tier, part.amount]))) continue;
+    await conn.query(
+      `INSERT INTO cashback_deposits (game_room_id, transaction_id, phone, deposited_at, deposit, amount, limited, parts, rules)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE phone = VALUES(phone), deposited_at = VALUES(deposited_at), deposit = VALUES(deposit),
+         amount = VALUES(amount), limited = VALUES(limited), parts = VALUES(parts)`,
+      [gameRoomId, id, phone, at, amount, cashback, limited ? 1 : 0, JSON.stringify(parts), JSON.stringify(rules)],
+    );
+  }
+  // What is left was refunded or removed. The row keeps its rules, in case it is completed again.
+  const gone = [...stored.values()].filter((row) => cents(row.amount) > 0).map((row) => row.transaction_id);
+  if (gone.length) {
+    await conn.query("UPDATE cashback_deposits SET amount = 0, limited = 0, parts = '[]' WHERE game_room_id = ? AND phone = ? AND transaction_id IN (?)", [gameRoomId, phone, gone]);
+  }
+}
+
+// Each player's deposits that earned cashback, oldest first: Map(phone -> rows).
+async function readEarned(conn, gameRoomId, phone = null) {
+  const [rows] = await conn.query(
+    `SELECT phone, DATE_FORMAT(deposited_at, '%Y-%m-%d') AS day, deposit, amount, limited, parts FROM cashback_deposits
+     WHERE game_room_id = ? AND amount > 0${phone ? ' AND phone = ?' : ''} ORDER BY deposited_at, transaction_id`,
+    [gameRoomId, ...(phone ? [phone] : [])],
   );
   const players = new Map();
   for (const row of rows) {
-    if (!players.has(row.phone)) players.set(row.phone, new Map());
-    const months = players.get(row.phone);
-    const month = row.paid_at.slice(0, 7);
-    if (!months.has(month)) months.set(month, []);
-    months.get(month).push({ amount: row.amount, at: row.paid_at });
+    if (!players.has(row.phone)) players.set(row.phone, []);
+    players.get(row.phone).push({ day: row.day, deposit: Number(row.deposit), cashback: Number(row.amount), limited: Boolean(Number(row.limited)), parts: parseJson(row.parts) });
   }
   return players;
-}
-
-const parseRules = (value) => (typeof value === 'string' ? JSON.parse(value) : value);
-
-// Locks in every month that has ended since cashback started, and works out what each player
-// earned. Returns the months closed now, as { month, players, amount }.
-async function closeMonths(conn, gameRoomId, { now = new Date() } = {}) {
-  const settings = await getSettings(conn, gameRoomId);
-  const closed = [];
-  if (!settings.enabled || !settings.startDate) return closed;
-  const current = monthKey(now);
-  for (let month = settings.startDate.slice(0, 7); month < current; month = addMonths(month, 1)) {
-    const [[done]] = await conn.query('SELECT month FROM cashback_closed_months WHERE game_room_id = ? AND month = ?', [gameRoomId, month]);
-    if (done) continue;
-    const rules = await buildRules(conn, gameRoomId, settings);
-    await conn.beginTransaction();
-    try {
-      // First thing in the transaction: it waits for any player being updated right now (see
-      // refreshPlayerCashback), so the deposits read below include theirs.
-      const [added] = await conn.query('INSERT IGNORE INTO cashback_closed_months (game_room_id, month, rules) VALUES (?, ?, ?)', [gameRoomId, month, JSON.stringify(rules)]);
-      if (added.affectedRows) {
-        const rows = [];
-        for (const [phone, months] of await readDeposits(conn, gameRoomId, { fromMonth: month, toMonth: month })) {
-          const result = workOut(months.get(month) || [], rules);
-          if (result.amount > 0) rows.push([gameRoomId, phone, month, result.deposits, result.amount]);
-        }
-        if (rows.length) await conn.query('INSERT INTO cashback_months (game_room_id, phone, month, deposits, amount) VALUES ?', [rows]);
-        closed.push({ month, players: rows.length, amount: dollars(rows.reduce((sum, row) => sum + cents(row[4]), 0)) });
-      }
-      await conn.commit();
-    } catch (error) {
-      await conn.rollback().catch(() => {});
-      throw error;
-    }
-  }
-  return closed;
-}
-
-// Called whenever a player's transactions changed: their finished months are worked out again
-// with the rules locked in at the time. Runs inside the caller's database transaction.
-async function refreshPlayerCashback(conn, phone, gameRoomId) {
-  // A locking read sees a month closed a moment ago, and makes one being closed wait for us.
-  const [closed] = await conn.query('SELECT month, rules FROM cashback_closed_months WHERE game_room_id = ? ORDER BY month LOCK IN SHARE MODE', [gameRoomId]);
-  if (!closed.length) return;
-  const months = (await readDeposits(conn, gameRoomId, { fromMonth: closed[0].month, toMonth: closed[closed.length - 1].month, phone })).get(phone) || new Map();
-  for (const { month, rules } of closed) {
-    const result = workOut(months.get(month) || [], parseRules(rules));
-    if (result.amount > 0) {
-      await conn.query(
-        `INSERT INTO cashback_months (game_room_id, phone, month, deposits, amount) VALUES (?, ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE deposits = VALUES(deposits), amount = VALUES(amount)`,
-        [gameRoomId, phone, month, result.deposits, result.amount],
-      );
-    } else {
-      await conn.query('DELETE FROM cashback_months WHERE game_room_id = ? AND phone = ? AND month = ?', [gameRoomId, phone, month]);
-    }
-  }
 }
 
 // The first day that earns cashback: the start date, or the day after a Welcome Month that is
@@ -206,7 +211,7 @@ function readSettings(body, current, today = easternDateString()) {
   }
   const limit = body.monthlyLimit ?? null;
   if (limit !== null && (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000000)) {
-    return { error: 'The monthly limit must be a whole number from 1 to 1,000,000, or empty for no limit.' };
+    return { error: 'The limit must be a whole number from 1 to 1,000,000, or empty for no limit.' };
   }
   const settings = { enabled: body.enabled, rates, monthlyLimit: limit, startDate: null };
   if (!body.enabled) return { settings };
@@ -221,6 +226,6 @@ function readSettings(body, current, today = easternDateString()) {
 }
 
 module.exports = {
-  TIERS, cents, getSettings, getWelcomeWindow, buildRules, countsAt, workOut, tierOf, settle, readDeposits, parseRules,
-  closeMonths, refreshPlayerCashback, firstEarningDay, readSettings,
+  TIERS, cents, dollars, getSettings, getWelcomeWindow, buildRules, countsAt, workOut, settle,
+  refreshPlayerCashback, readEarned, firstEarningDay, readSettings,
 };

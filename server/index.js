@@ -49,7 +49,7 @@ const { router: birthdayRouter, startBirthdayJobs } = require('./birthdayFreepla
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
 const { getHomeSummary } = require('./customerSummary');
 const referrals = require('./referrals');
-const { router: cashbackRouter, startCashbackJobs } = require('./cashback');
+const { router: cashbackRouter } = require('./cashback');
 const { startTierDayJobs, readTierLastsUntil } = require('./tierPeriod');
 const { router: homeBannersRouter } = require('./homeBanners');
 const { router: communityFeedRouter, startFeedCleanup } = require('./communityFeed');
@@ -2160,7 +2160,6 @@ async function startServer() {
   startWelcomeMonthJobs();
   startPayfeSync();
   referrals.startReferralJobs();
-  startCashbackJobs();
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });
