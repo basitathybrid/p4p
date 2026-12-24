@@ -1,10 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
 import { Icon } from './Icon'
 import { useAppLayout } from '../layout/AppLayout'
 import { PopularGamesCarousel } from './PopularGamesCarousel'
-import { SlidingRow } from './SlidingRow'
 import { HomeBannerCarousel } from './HomeBannerCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
@@ -13,11 +12,11 @@ import { EarnHomeCard } from './EarnHomeCard'
 import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 
 // Phone and tablet home screen for customers: a summary card, at most one prompt,
-// six main tiles in a row that slides, and "See all" for a tile for every customer feature.
+// tiles that scroll up and down, six main ones first, and "See all" for a tile for every customer feature.
 
 const PROMPT_DISMISS_KEY = 'p4p_customer_prompt_dismissed'
 
-// The tiles shown before "See all" is tapped, in this order.
+// The tiles that come first before "See all" is tapped, in this order.
 const MAIN_TILES = ['Golden Dragon Lounge', 'Transactions', 'Birthday Freeplay', 'My Profile', 'Refer a Friend', 'Settings']
 
 function formatMoney(value) {
@@ -94,6 +93,27 @@ function choosePrompt({ birthday, profileImage }) {
   return null
 }
 
+// Two rows of tiles and the top of the third; the rest scroll up inside. The bottom fades while
+// there is more below.
+function ScrollingTiles({ count, children }) {
+  const ref = useRef(null)
+  const [more, setMore] = useState(false)
+  const check = useCallback(() => {
+    const box = ref.current
+    if (box) setMore(box.scrollTop + box.clientHeight < box.scrollHeight - 4)
+  }, [])
+
+  useEffect(() => {
+    check()
+    window.addEventListener('resize', check)
+    return () => window.removeEventListener('resize', check)
+  }, [check, count])
+
+  return (
+    <nav className={`cm-tiles is-scroll${more ? ' has-more' : ''}`} id="cm-tiles" aria-label="Customer features" ref={ref} onScroll={check}>{children}</nav>
+  )
+}
+
 export function CustomerMobileHome({ application, usage, profileImage, pointsBalance, rewardsEarned, missions, children }) {
   const { unreadChatCount } = useAppLayout()
   const { features } = useRoomFeatures('customer')
@@ -135,11 +155,10 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     { label: 'Refer a Friend', icon: 'users', to: '/customer/refer' },
     { label: 'Settings', icon: 'settings', to: '/customer/settings' },
   ].filter((tile) => isPathOn(features, tile.to))
-  // The six main tiles; when the room has one of them switched off, the next tile fills in.
-  const mainTiles = [
+  const mainFirst = [
     ...MAIN_TILES.map((label) => tiles.find((tile) => tile.label === label)).filter(Boolean),
     ...tiles.filter((tile) => !MAIN_TILES.includes(tile.label)),
-  ].slice(0, MAIN_TILES.length)
+  ]
 
   const renderTile = (tile) => (
     <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}`}>
@@ -217,9 +236,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
       {showAllTiles ? (
         <nav className="cm-tiles" id="cm-tiles" aria-label="Customer features">{tiles.map(renderTile)}</nav>
       ) : (
-        <div className="cm-tiles-row">
-          <SlidingRow as="nav" id="cm-tiles" className="cm-tiles-track" label="quick actions" aria-label="Customer features">{mainTiles.map(renderTile)}</SlidingRow>
-        </div>
+        <ScrollingTiles count={mainFirst.length}>{mainFirst.map(renderTile)}</ScrollingTiles>
       )}
 
       <div className="cm-below">{children}</div>

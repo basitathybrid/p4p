@@ -10434,10 +10434,29 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   gap: 8px;
 }
 
-/* Quick Actions slide in one row, like the games: three at once on phones, four on tablets. */
-.cm-tiles-row { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
-.cm-tiles-track { grid-auto-columns: calc((100% - 16px) / 3); gap: 8px; }
-.cm-tiles-track .cm-tile { scroll-snap-align: start; }
+/* Quick Actions: two rows and the top of the third, and the rest scroll up inside. */
+.cm-tiles.is-scroll {
+  --row: 96px;
+  --gap: 8px;
+  grid-auto-rows: var(--row);
+  max-height: calc(var(--row) * 2.45 + var(--gap) * 2);
+  overflow-y: auto;
+  scroll-snap-type: y proximity;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.cm-tiles.is-scroll::-webkit-scrollbar { display: none; }
+.cm-tiles.is-scroll .cm-tile { scroll-snap-align: start; }
+
+.cm-tiles.is-scroll.has-more {
+  -webkit-mask-image: linear-gradient(#000 calc(100% - 52px), transparent);
+  mask-image: linear-gradient(#000 calc(100% - 52px), transparent);
+}
+
+@media (max-width: 359px) {
+  .cm-tiles.is-scroll { --row: 108px; }
+}
 
 .cm-tile {
   position: relative;
@@ -10519,7 +10538,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .cm-stat b { font-size: 17px; }
   .cm-coin.cm-tile-coin { width: 52px; height: 52px; }
   .cm-tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-  .cm-tiles-track { grid-auto-columns: calc((100% - 36px) / 4); gap: 12px; }
+  .cm-tiles.is-scroll { --row: 112px; --gap: 12px; }
   .cm-tile { min-height: 112px; }
   .cm-tile-label { font-size: 13px; }
   .customer-shell .customer-bottom-bar { padding-right: 18%; padding-left: 18%; }
