@@ -48,3 +48,6 @@
 @media (max-width: 1024px) {
   .supervisor-mobile-home + .room-link-box { margin-top: 14px; }
 }
+
+/* The signed-in person's own photo in the middle of the top bar on phones and tablets. */
+.supervisor-mobile-identity-photo { flex: none; width: 30px; height: 30px; box-sizing: border-box; border: 1.5px solid #f5c542; border-radius: 50%; object-fit: cover; }

@@ -685,7 +685,9 @@ export function AppLayout({ route, children }) {
           <div className="topbar-actions">
             {isStaffPortal && (
               <div className="supervisor-mobile-identity" aria-label={`Signed in as ${displayUser.name}`}>
-                <TilePicture name="staff" className="supervisor-mobile-identity-picture" />
+                {toolbarProfileImage && !toolbarImageFailed
+                  ? <img className="supervisor-mobile-identity-photo" src={toolbarProfileImage} alt="" onError={() => setToolbarImageFailed(true)} />
+                  : <TilePicture name="staff" className="supervisor-mobile-identity-picture" />}
                 <span className="supervisor-mobile-identity-copy">
                   <span className="supervisor-mobile-identity-tags">
                     <span className="supervisor-mobile-identity-tag">{route !== 'supervisor' ? 'PayFe Operations' : platformOwner ? 'Platform Owner' : 'CK Manager'}</span>
