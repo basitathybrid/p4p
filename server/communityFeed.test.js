@@ -17,7 +17,12 @@ test('members are shown by first name and last initial only', () => {
   assert.equal(shortName(''), 'Member');
   assert.equal(initials('Sara K.'), 'SK');
   assert.equal(initials('Damian'), 'D');
-  assert.equal(initials('ZZ Test Player'), 'ZT');
+  assert.equal(initials('ZZ Test Player'), 'ZP');
+  assert.equal(initials(''), '?');
+  // The feed only knows the short name; its avatar must match the one made from the full name.
+  for (const name of ['Sara Khan', 'ZZ Test Customer', '  Jason   de la Cruz ', 'Priya', 'Test Player 65', 'Ana (VIP)']) {
+    assert.equal(initials(shortName(name)), initials(name), name);
+  }
 });
 
 test('only approved members and active supervisors can open the feed', async () => {

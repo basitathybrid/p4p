@@ -40,9 +40,11 @@ function shortName(name) {
 }
 
 function initials(name) {
-  const parts = String(name || '').replace(/[^\p{L}\s]/gu, '').trim().split(/\s+/).filter(Boolean);
-  // The first two words, as in client/src/initials.js.
-  return parts.slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
+  // The first and the last word, as in client/src/initials.js.
+  const words = String(name || '').trim().split(/\s+/);
+  const first = words[0].match(/\p{L}/u)?.[0] || '';
+  const last = words.length > 1 ? words[words.length - 1].match(/^\p{L}/u)?.[0] || '' : '';
+  return (first + last).toUpperCase() || '?';
 }
 
 function snippet(text, length = 80) {
