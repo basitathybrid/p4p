@@ -32,27 +32,7 @@
   white-space: nowrap;
 }
 
-.game-room-switcher-menu {
-  position: absolute;
-  top: calc(100% + 8px);
-  right: 0;
-  z-index: 25;
-  width: min(300px, calc(100vw - 24px));
-  padding: 8px;
-  border: 1px solid rgba(245, 197, 66, 0.45);
-  border-radius: 18px;
-  background: linear-gradient(180deg, #210f3b, #140826);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
-}
-
-.game-room-switcher-title {
-  margin: 4px 8px 8px;
-  color: rgba(255, 255, 255, 0.65);
-  font-size: 0.78rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
+.game-room-switcher-list { padding: 8px 8px 0; }
 
 .game-room-switcher-item,
 .game-room-switcher-join {
@@ -115,9 +95,10 @@
 .game-room-switcher-join {
   display: flex;
   gap: 8px;
-  margin-top: 6px;
-  border-top: 1px solid rgba(245, 197, 66, 0.2);
-  border-radius: 0 0 10px 10px;
+  margin-top: 8px;
+  padding: 8px 18px;
+  border-top: 1px solid rgba(245, 197, 66, 0.25);
+  border-radius: 0 0 16px 16px;
   color: #d9b8ff;
   font-weight: 700;
 }
@@ -143,24 +124,8 @@
     font-size: 0.86rem;
   }
 
-  /* A small panel under the top bar, the same size and place as the ☰ menu. */
-  .game-room-switcher-menu {
-    position: fixed;
-    top: 94px;
-    right: 12px;
-    width: min(250px, calc(100vw - 24px));
-    max-height: calc(100dvh - 180px);
-    overflow-y: auto;
-  }
-
-  .game-room-switcher-title { margin: 4px 8px 6px; font-size: 11px; }
   .game-room-switcher-item { gap: 1px 8px; padding: 7px 10px; font-size: 14px; }
   .game-room-switcher-item-id,
   .game-room-switcher-item-note { font-size: 12px; }
   .game-room-switcher-join { min-height: 44px; font-size: 14px; }
-}
-
-/* Tablets: the list opens under the top bar too, not on top of it. */
-@media (min-width: 641px) and (max-width: 1024px) {
-  .game-room-switcher-menu { top: calc(100% + 31px); }
 }

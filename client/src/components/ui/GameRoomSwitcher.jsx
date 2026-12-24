@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
 import { Icon } from './Icon'
+import { TopbarPanel } from './TopbarPanel'
 import { ROOM_STATUS_LABELS, switchGameRoom } from '../../gameRooms'
 import './GameRoomSwitcher.css'
 
@@ -75,8 +76,9 @@ export function GameRoomSwitcher() {
         <Icon name="chevron-down" />
       </button>
       {open && (
-        <div className="game-room-switcher-menu" role="menu" aria-label="Your game rooms">
-          <p className="game-room-switcher-title">Your game rooms</p>
+        <TopbarPanel className="game-room-switcher-menu" role="menu" aria-label="Your game rooms">
+          <div className="topbar-panel-head">Your game rooms</div>
+          <div className="topbar-panel-list game-room-switcher-list">
           {rooms.filter((room) => room.status !== 'rejected').map((room) => (
             <button
               type="button"
@@ -94,11 +96,12 @@ export function GameRoomSwitcher() {
               {room.gameRoomId === currentId && <Icon name="check" />}
             </button>
           ))}
+          </div>
           {error && <p className="game-room-switcher-error" role="alert">{error}</p>}
           <Link to="/customer/join-room" role="menuitem" className="game-room-switcher-join" onClick={() => setOpen(false)}>
             <Icon name="plus" /> Add Gameroom
           </Link>
-        </div>
+        </TopbarPanel>
       )}
     </div>
   )

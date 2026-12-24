@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { GameRoomSwitcher } from '../ui/GameRoomSwitcher'
 import { Icon } from '../ui/Icon'
+import { TopbarPanel } from '../ui/TopbarPanel'
 import roles from '../../data/roles'
 import { isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
 import config from '../../config'
@@ -628,6 +629,7 @@ export function AppLayout({ route, children }) {
           })}
           {unreadChatError && <p className="chat-unread-error" role="status">{unreadChatError}</p>}
         </nav>
+        {mobileNavOpen && route === 'customer' && <span className="topbar-panel-arrow for-menu" aria-hidden="true" />}
 
         {route === 'supervisor' ? (
           <div className="p4p-sidebar-promo p4p-sidebar-promo-image-only">
@@ -698,12 +700,12 @@ export function AppLayout({ route, children }) {
                 {unreadNotificationCount > 0 && <span className="notification-badge" aria-hidden="true">{unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</span>}
               </span>
               {notificationsOpen && (
-                <div className="notifications-dropdown" role="dialog" aria-label="Notifications">
-                  <div className="notifications-header">
+                <TopbarPanel className="notifications-dropdown" role="dialog" aria-label="Notifications">
+                  <div className="topbar-panel-head notifications-header">
                     <strong>Notifications</strong>
                     <button type="button" onClick={handleMarkAllNotificationsRead} disabled={unreadNotificationCount === 0}>Mark all read</button>
                   </div>
-                  <div className="notifications-list">
+                  <div className="topbar-panel-list notifications-list">
                     {notificationError && <div className="notifications-empty" role="alert">{notificationError}</div>}
                     {notificationsLoading && <div className="notifications-empty">Loading notifications...</div>}
                     {!notificationsLoading && notifications.length === 0 && <div className="notifications-empty">You’re all caught up.</div>}
@@ -731,7 +733,7 @@ export function AppLayout({ route, children }) {
                       </button>
                     ))}
                   </div>
-                </div>
+                </TopbarPanel>
               )}
             </span>
             <div className="toolbar-user-menu" ref={menuRef}>
@@ -751,9 +753,10 @@ export function AppLayout({ route, children }) {
                 <span className="toolbar-chevron"><Icon name="chevron" /></span>
               </button>
               {menuOpen && (
-                <div className="toolbar-dropdown">
+                <TopbarPanel className="toolbar-dropdown">
+                  <div className="topbar-panel-head"><span>{displayUser.name}</span></div>
                   <button className="toolbar-dropdown-item" onClick={handleLogout}><Icon name="logout" /> Log out</button>
-                </div>
+                </TopbarPanel>
               )}
             </div>
           </div>

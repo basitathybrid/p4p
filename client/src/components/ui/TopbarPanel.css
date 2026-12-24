@@ -1,0 +1,108 @@
+/* The boxes that open from the top bar: one width, one place and one look on every device. */
+.topbar .topbar-panel {
+  --panel-gold: rgba(245, 197, 66, 0.8);
+  position: absolute;
+  top: calc(100% + 14px);
+  right: 0;
+  left: auto;
+  z-index: 25;
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 24px));
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  padding: 0;
+  overflow: visible;
+  border: 1.5px solid var(--panel-gold);
+  border-radius: 18px;
+  background: #210f3b;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
+}
+
+.topbar-panel-arrow {
+  position: absolute;
+  top: -9px;
+  left: var(--point, 50%);
+  width: 15px;
+  height: 15px;
+  margin-left: -8px;
+  border: solid var(--panel-gold);
+  border-width: 1.5px 0 0 1.5px;
+  border-radius: 4px 0 0 0;
+  background: #210f3b;
+  transform: rotate(45deg);
+}
+
+/* Phones and tablets: every box starts right under the top bar. On phones they share one
+   place; on tablets each lines up with its button. */
+@media (max-width: 1024px) {
+  .topbar .topbar-panel { position: fixed; top: 92px; right: 12px; }
+
+  /* The player's ☰ menu is the same box. Its list scrolls, so its arrow sits beside it. */
+  .customer-shell .sidebar-nav.mobile-nav-open {
+    top: 92px;
+    box-sizing: border-box;
+    width: min(320px, calc(100vw - 24px));
+    border: 1.5px solid rgba(245, 197, 66, 0.8);
+    background: #210f3b;
+  }
+
+  .customer-shell .mobile-nav-toggle[aria-expanded='true'] {
+    border-color: #ffd95a;
+    background: #6a28c4;
+    box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.45);
+  }
+
+  .topbar-panel-arrow.for-menu {
+    --panel-gold: rgba(245, 197, 66, 0.8);
+    top: 83px;
+    right: 24px;
+    left: auto;
+    margin: 0;
+  }
+}
+
+@media (min-width: 641px) and (max-width: 1024px) {
+  .topbar .topbar-panel { right: var(--right, 12px); }
+}
+
+@media (min-width: 761px) and (max-width: 1024px) {
+  .topbar-panel-arrow.for-menu { right: 34px; }
+}
+
+@media (min-width: 1025px) {
+  .topbar-panel-arrow.for-menu { display: none; }
+}
+
+/* The heading and the list inside a box. */
+.topbar-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 0 16px;
+  border-bottom: 1px solid rgba(245, 197, 66, 0.25);
+  color: #fff;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.topbar-panel-head > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.topbar .toolbar-dropdown .toolbar-dropdown-item { min-height: 48px; margin: 8px; width: calc(100% - 16px); }
+
+.topbar-panel-list {
+  max-height: min(360px, calc(100dvh - 260px));
+  overflow-y: auto;
+  border-radius: 0 0 16px 16px;
+}
+
+/* The button whose box is open stays lit, so the two belong together. */
+.topbar .game-room-switcher-button[aria-expanded='true'],
+.topbar .notification-wrap .header-icon[aria-expanded='true'],
+.topbar .toolbar-user[aria-expanded='true'] {
+  border-color: #ffd95a;
+  background: #6a28c4;
+  box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.45);
+}

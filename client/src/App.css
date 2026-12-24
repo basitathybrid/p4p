@@ -792,27 +792,6 @@ button {
   z-index: 2;
 }
 
-.notifications-dropdown {
-  position: absolute;
-  top: calc(100% + 12px);
-  right: -12px;
-  width: min(360px, calc(100vw - 32px));
-  overflow: hidden;
-  border: 1px solid rgba(245, 197, 66, 0.32);
-  border-radius: 14px;
-  background: #1b1030;
-  box-shadow: 0 18px 45px rgba(0, 0, 0, 0.45);
-  z-index: 20;
-}
-
-.notifications-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 16px;
-  border-bottom: 1px solid rgba(245, 197, 66, 0.2);
-}
-
 .notifications-header strong {
   color: #fff;
 }
@@ -830,11 +809,7 @@ button {
   opacity: 0.45;
 }
 
-.notifications-list {
-  max-height: 360px;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
-}
+.notifications-list { scrollbar-gutter: stable; }
 
 .notification-item {
   display: flex;
@@ -9242,17 +9217,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
     white-space: nowrap;
   }
 
-  /* The bell is no longer at the right edge, so pin the dropdown under the whole top bar. */
-  :is(.supervisor-shell, .basic-shell) .notifications-dropdown {
-    position: fixed;
-    top: 66px;
-    right: 12px;
-    left: 12px;
-    width: auto;
-    max-width: 420px;
-    margin-left: auto;
-  }
-
   :is(.supervisor-shell, .basic-shell) .toolbar-user {
     padding: 0;
     border: none;
@@ -9619,37 +9583,29 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .customer-shell .user-mini-profile { display: none; }
 }
 
-/* Customer menu on phones and tablets: a small panel under the ☰ button. The rest of the page
-   is dimmed, and a tap on it closes the menu. The theme styles .nav-item with !important, so
+/* Customer menu on phones and tablets: a small panel under the ☰ button. A tap
+   on the rest of the page closes it (the clear layer behind it catches that tap). The theme styles .nav-item with !important, so
    these rules need it too. */
 @media (max-width: 1024px) {
   .customer-shell .mobile-nav-scrim {
     position: fixed;
     inset: 0;
     z-index: -1;
-    background: rgba(6, 1, 14, 0.55);
-    animation: mobile-nav-fade 0.16s ease-out;
   }
 
   .customer-shell .sidebar-nav.mobile-nav-open {
     position: absolute;
-    top: calc(100% + 8px);
     right: 12px;
     left: auto;
     display: flex;
     flex-direction: column;
     gap: 2px;
-    width: 226px;
     max-height: calc(100dvh - 160px);
     margin: 0;
     padding: 8px;
     overflow-y: auto;
-    border: 1px solid rgba(245, 197, 66, 0.45);
     border-radius: 18px;
-    background: linear-gradient(180deg, #210f3b, #140826);
     box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
-    transform-origin: top right;
-    animation: mobile-nav-in 0.16s ease-out;
   }
 
   .customer-shell .sidebar-nav.mobile-nav-open .nav-item {
@@ -9680,21 +9636,9 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 }
 
 @media (min-width: 761px) and (max-width: 1024px) {
-  .customer-shell .sidebar-nav.mobile-nav-open { right: 22px; width: 250px; }
+  .customer-shell .sidebar-nav.mobile-nav-open { right: 22px; }
 }
 
-@keyframes mobile-nav-in {
-  from { opacity: 0; transform: translateY(-6px) scale(0.97); }
-}
-
-@keyframes mobile-nav-fade {
-  from { opacity: 0; }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .customer-shell .mobile-nav-scrim,
-  .customer-shell .sidebar-nav.mobile-nav-open { animation: none; }
-}
 
 @media (max-width: 1024px) {
   .customer-shell .content-area {
@@ -10747,17 +10691,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .tier-card .tier-ladder-pill.is-next { background: rgba(163, 91, 255, 0.22); color: #d9b8ff; }
 .tier-card .tier-ladder-pill.is-locked { background: rgba(255, 255, 255, 0.06); color: rgba(200, 184, 230, 0.8); }
 
-/* Customer phones and tablets: the bell sits mid-bar, so hang the notifications panel
-   from the whole top bar instead of the bell, or it runs off the left edge. */
 @media (max-width: 1024px) {
-  .customer-shell .notification-wrap { position: static; }
-  .customer-shell .notifications-dropdown {
-    top: calc(100% + 4px);
-    right: 12px;
-    left: auto;
-    width: min(400px, calc(100% - 24px));
-  }
-  .customer-shell .notifications-list { max-height: min(360px, calc(100dvh - 260px)); }
   /* A full-size bell on phones, as big as a fingertip and the points card beside it. */
   .customer-shell .notification-wrap .header-icon { width: 46px; height: 46px; }
   .customer-shell .notification-wrap .header-icon svg { width: 22px; height: 22px; }
@@ -11586,25 +11520,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   }
 }
 
-/* With the header buttons in the logo row, open their lists across the screen width. */
-@media (max-width: 1024px) {
-  .customer-shell .main-panel > .topbar .notifications-dropdown {
-    position: fixed;
-    top: 66px;
-    left: 12px;
-    right: 12px;
-    width: auto;
-    max-width: 420px;
-    margin-left: auto;
-  }
-  .customer-shell .main-panel > .topbar .toolbar-dropdown {
-    position: fixed;
-    top: 66px;
-    right: 12px;
-    left: auto;
-  }
-}
-
 /* "Master" badge next to the master supervisor's name. */
 .master-badge {
   display: inline-flex;
@@ -11835,10 +11750,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
   .supervisor-mobile-brand img.brand-badge { width: 76px; height: 76px; max-width: none; margin: -5px 0; }
 
-  /* The lists open under the taller bar. */
-  .customer-shell .main-panel > .topbar .notifications-dropdown,
-  .customer-shell .main-panel > .topbar .toolbar-dropdown,
-  :is(.supervisor-shell, .basic-shell) .notifications-dropdown { top: 90px; }
 }
 
 /* Phones: trim the empty space around the player's initials, so the round logo has room. */
