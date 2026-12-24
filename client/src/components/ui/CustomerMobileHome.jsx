@@ -150,6 +150,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
 
   const birthdayTileBadge = birthdayBadge(birthday)
   // Shown in this order, both when scrolling and under "See all".
+  // Bonus & Promos (/customer/promos) is left out for now; desktop still shows its card.
   const tiles = [
     { label: 'Golden Dragon Lounge', picture: dragonLoungePicture, to: '/customer/games/golden-dragon' },
     { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
@@ -162,7 +163,6 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     { label: 'Refer a Friend', icon: 'users', to: '/customer/refer' },
     { label: 'Settings', icon: 'settings', to: '/customer/settings' },
     { label: 'Chat With Us', icon: 'headset', to: '/customer/chat', badge: unreadChatCount > 0 ? { text: unreadChatCount > 99 ? '99+' : String(unreadChatCount), tone: 'red' } : null },
-    { label: 'Bonus & Promos', icon: 'star', to: '/customer/promos' },
     { label: 'Popular Games', icon: 'gamepad', to: '/customer/games' },
   ].filter((tile) => isPathOn(features, tile.to))
   // Popular Games has its own row just above, so it is only under "See all".
