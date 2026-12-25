@@ -75,8 +75,8 @@ function NumberField({ label, hint, money, value, onChange, max = 6, placeholder
 }
 
 const ABOUT = {
-  first_players: 'The first players who deposit enough get points. The time from PayFe decides who was first.',
-  happy_hour: 'Players who deposit enough between two hours get points. All times are US Eastern.',
+  first_players: 'Give bonus points to the first players who make the minimum deposit. The earliest deposits get the places.',
+  happy_hour: 'Give bonus points for deposits made during the hours you choose. Times are US Eastern.',
 }
 
 function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWinners }) {
@@ -85,6 +85,8 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
+  // Messages show beside the button that was pressed: under the switch, or below the settings.
+  const [place, setPlace] = useState('switch')
   const problem = draftProblem(kind, draft, today)
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(promo))
   const change = (changes) => { setStatus(''); setError(''); setDraft((current) => ({ ...current, ...changes })) }
@@ -96,12 +98,13 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
     if (problem || !dirty || saving) return
     setSaving(true)
     setError('')
+    setPlace(switching ? 'switch' : 'settings')
     try {
       const { promo: saved } = await request(API.Save(kind), { method: 'PUT', body: JSON.stringify(fromDraft(kind, draft)) })
-      setDraft(toDraft(saved))
-      setStatus(!switching ? 'Saved. New deposits follow the new settings.' : saved.enabled ? 'It is on. Players see it now.' : 'It is off. Players keep the points they won.')
-      notifyAuditLogUpdated()
       await onSaved()
+      setDraft(toDraft(saved))
+      setStatus(!switching ? 'Saved. New deposits follow the new settings.' : saved.enabled ? 'Switched on. Players can see it now.' : 'Switched off. Players no longer see it.')
+      notifyAuditLogUpdated()
     } catch (problem_) {
       setError(problem_.message)
     } finally {
@@ -109,23 +112,41 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
     }
   }
 
-  let live = 'Off. Players do not see it.'
-  if (promo.enabled && kind === 'first_players') live = `On now: ${formatPoints(promo.taken)} of ${formatPoints(promo.rules.players)} places taken`
-  if (promo.enabled && kind === 'happy_hour') live = promo.next?.live ? `Happy hour is running: ${formatPoints(promo.taken)} ${promo.taken === 1 ? 'player' : 'players'} so far` : promo.next ? `On. Next: ${formatShort(promo.next.startsAt)}` : 'On, but its last day is over'
+  const messages = (
+    <>
+      {status && <div className="status-banner success" role="status">{status}</div>}
+      {error && <p className="gc-error" role="alert">{error}</p>}
+    </>
+  )
+  let live = 'Switched off. Hidden from players.'
+  if (promo.enabled && kind === 'first_players') live = `Live now: ${formatPoints(promo.taken)} of ${formatPoints(promo.rules.players)} places taken`
+  if (promo.enabled && kind === 'happy_hour') live = promo.next?.live ? `Live now: ${formatPoints(promo.taken)} ${promo.taken === 1 ? 'player' : 'players'} so far` : promo.next ? `Switched on. Next happy hour: ${formatShort(promo.next.startsAt)}` : 'Switched on, but its last day is over'
+  if (switching) live = draft.enabled ? 'Not live yet. Press Switch on to start it.' : 'Still live. Press Switch off to stop it.'
 
   return (
     <section className="supervisor-audit-panel card-light gc-supervisor pm-card">
       <div className="pm-head">
         <TilePicture name={PROMO_PICTURES[kind]} className="is-row" />
-        <div><h2>{PROMO_NAMES[kind]}</h2><p className={promo.enabled ? 'is-on' : undefined}>{live}</p></div>
+        <div><h2>{PROMO_NAMES[kind]}</h2><p className={switching ? 'is-waiting' : promo.enabled ? 'is-on' : undefined}>{live}</p></div>
       </div>
       <p className="pm-about">{ABOUT[kind]}</p>
       <form onSubmit={save} noValidate>
         <label className="gc-toggle">
           <input type="checkbox" checked={draft.enabled} onChange={(event) => change({ enabled: event.target.checked })} />
           <span aria-hidden="true" />
-          <em>{draft.enabled ? 'On' : 'Off'}{switching && ' (press the button below to confirm)'}</em>
+          <em>{draft.enabled ? 'On' : 'Off'}</em>
         </label>
+        {switching && (
+          <div className="pm-confirm">
+            <p>{draft.enabled ? 'Check the settings below first. Players will see it as soon as you switch it on.' : 'Players will stop seeing it. They keep the points they already won.'}</p>
+            {problem && <p className="gc-error" role="alert">{problem}</p>}
+            <div>
+              <button type="submit" className="gc-primary" disabled={saving || Boolean(problem)}>{saving ? 'Saving…' : draft.enabled ? 'Switch on' : 'Switch off'}</button>
+              <button type="button" className="gc-secondary" disabled={saving} onClick={() => change({ enabled: promo.enabled })}>Cancel</button>
+            </div>
+          </div>
+        )}
+        {place === 'switch' && messages}
         <div className="pm-fields">
           {kind === 'first_players' && <NumberField label="How many players" value={draft.players} onChange={(players) => change({ players })} />}
           {kind === 'happy_hour' && ['fromHour', 'toHour'].map((key) => (
@@ -155,10 +176,10 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
         <Choice label={kind === 'happy_hour' ? 'Each player gets it, per day' : 'Each player gets it'} options={TIMES} value={draft.times} onChange={(times) => change({ times })} />
         <Choice label="Give the points" options={[{ value: false, label: 'Automatically' }, { value: true, label: 'After approval' }]} value={draft.approval} onChange={(approval) => change({ approval })} />
         {!problem && <p className="pm-cost">{costText(kind, draft, pointsPerDollar)}</p>}
-        {(problem || error) && <p className="gc-error" role="alert">{problem || error}</p>}
-        {status && <div className="status-banner success" role="status">{status}</div>}
+        {!switching && problem && <p className="gc-error" role="alert">{problem}</p>}
+        {place === 'settings' && messages}
         <div className="pm-actions">
-          <button type="submit" className="gc-primary" disabled={!dirty || saving || Boolean(problem)}>{saving ? 'Saving…' : switching ? (draft.enabled ? 'Switch on' : 'Switch off') : 'Save changes'}</button>
+          {!switching && <button type="submit" className="gc-primary" disabled={!dirty || saving || Boolean(problem)}>{saving ? 'Saving…' : 'Save changes'}</button>}
           {latestRun && <button type="button" className="gc-secondary" onClick={() => onWinners(latestRun.id)}>See winners{latestRun.waiting ? ` (${latestRun.waiting} to approve)` : ''}</button>}
         </div>
         {promo.updatedBy && <p className="gc-muted gc-small">Last changed by {promo.updatedBy}</p>}

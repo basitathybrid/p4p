@@ -5,6 +5,11 @@
 .pm-head h2 { margin: 0; color: #fff; font-size: 1.15rem; line-height: 1.25; }
 .pm-head p { margin: 2px 0 0; color: #cdb7e6; font-size: .85rem; }
 .pm-head p.is-on { color: #6fe39a; font-weight: 700; }
+.pm-head p.is-waiting { color: #ffcf78; font-weight: 700; }
+.pm-confirm { margin-top: 12px; padding: 12px; border: 1.5px solid #ffc83d; border-radius: 14px; background: rgba(123, 60, 255, 0.14); }
+.pm-confirm p { margin: 0 0 10px; color: #f0e4ff; font-size: .88rem; line-height: 1.45; }
+.pm-confirm .gc-error { color: #ffb3c4; }
+.pm-confirm div { display: flex; flex-wrap: wrap; gap: 10px; }
 .pm-about { margin: 10px 0 14px; color: #cdb7e6; font-size: .85rem; line-height: 1.45; }
 
 .pm-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 14px; margin-top: 14px; }
