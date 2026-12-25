@@ -15,7 +15,6 @@ import { EarnHomeCard } from '../ui/EarnHomeCard'
 import { PromoHomeCards } from '../ui/PromoCard'
 import { PictureButton } from '../ui/PictureButton'
 import { initials } from '../../initials'
-import { useMyDepositPoints } from '../../useMyDepositPoints'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { CustomerMobileHome } from '../ui/CustomerMobileHome'
 import { PopularGamesCarousel } from '../ui/PopularGamesCarousel'
@@ -76,15 +75,14 @@ const OVERVIEW_CARDS = ['profile', 'status', 'tier']
 
 function TierSection({ usage, children }) {
   const { features } = useRoomFeatures('customer')
-  const points = useMyDepositPoints(features.daily_missions === true)
   const { data } = useMyCashback(features.cashback === true)
   const cashback = data?.enabled ? data.current : null
   const rates = Object.fromEntries((cashback?.steps || []).map((step) => [step.tier, step.rate]))
   return (
     <>
-      <TierOverview usage={usage} rates={rates} points={points} />
+      <TierOverview usage={usage} rates={rates} />
       {children}
-      <TierGuide usage={usage} cashback={cashback} points={points} loungeOn={isOn(features, 'game_lounge')} />
+      <TierGuide usage={usage} cashback={cashback} loungeOn={isOn(features, 'game_lounge')} />
     </>
   )
 }

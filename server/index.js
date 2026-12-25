@@ -47,7 +47,6 @@ const { router: supportChatRouter, startChatRetention } = require('./supportChat
 const { router: gameLoungeRouter } = require('./gameLounge');
 const { router: birthdayRouter, startBirthdayJobs } = require('./birthdayFreeplay');
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
-const { router: depositPointsRouter, readPlayerDepositPoints } = require('./depositPoints');
 const { getHomeSummary } = require('./customerSummary');
 const referrals = require('./referrals');
 const promos = require('./promos');
@@ -92,7 +91,6 @@ app.use('/api/supervisor/tier-welcome', requireFeature('welcome_month'), tierWel
 app.get('/api/referrals/code/:code', referrals.lookUpCode);
 app.use('/api/referrals', requireFeature('referrals'), referrals.router);
 app.use('/api/promos', requireFeature('promos'), promos.router);
-app.use('/api/deposit-points', requireFeature('daily_missions'), depositPointsRouter);
 app.use('/api/cashback', requireFeature('cashback'), cashbackRouter);
 app.use('/api/banners', homeBannersRouter);
 app.use('/api/feed', requireFeature('community_feed'), communityFeedRouter);
@@ -1253,7 +1251,6 @@ app.get('/api/customer/missions', requireCustomerAuth, requireFeature('daily_mis
       loggedInToday: activity.loginDates.includes(activity.today),
       hasLoginHistory: activity.loginDates.length > 0,
       pointsBalance: points.available,
-      depositPoints: await readPlayerDepositPoints(db, req.customerPhone, requestRoomId(req)),
     });
   } catch (error) {
     console.error('load customer daily missions failed:', error);

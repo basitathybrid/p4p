@@ -1,7 +1,6 @@
 /* Sits inside the member card (phones, tablets) or the welcome banner (desktop). */
 .earn-home { display: grid; gap: 7px; min-width: 0; color: #fff; }
 .earn-home-tiles { display: grid; gap: 8px; }
-.earn-home-tiles.has-two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .earn-home-tile { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 9px 10px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 14px; background: #180930; color: #fff; text-decoration: none; }
 .earn-home.is-welcome .earn-home-tile { border-color: #ffcf55; background: linear-gradient(135deg, #5b21b6, #2a1145 75%); }
 .earn-home-tile:hover { border-color: #ffcf55; }

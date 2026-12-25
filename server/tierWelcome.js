@@ -207,15 +207,11 @@ async function notifyAllPlayers(conn, {
 // What a deposit earns during the month: only what is running in the room on `onDate`. Empty when
 // nothing is.
 async function welcomeOffers(conn, gameRoomId, onDate = easternDateString()) {
-  // Loaded here, not at the top: depositPoints.js uses this file too.
+  // Loaded here, not at the top: cashbackService.js uses this file too.
   const cashback = await require('./cashbackService').getSettings(conn, gameRoomId);
-  const points = await require('./depositPoints').getSettings(conn, gameRoomId);
   const offers = [];
   if (cashback.enabled && cashback.startDate <= onDate && cashback.rates.Diamond > 0 && await isFeatureOn(gameRoomId, 'cashback', conn)) {
     offers.push(`${cashback.rates.Diamond}% cashback on every deposit`);
-  }
-  if (points.enabled && points.points.Diamond > 0 && await isFeatureOn(gameRoomId, 'daily_missions', conn)) {
-    offers.push(`${points.points.Diamond.toLocaleString('en-US')} points on every deposit of $${points.minDeposit.toLocaleString('en-US')} or more`);
   }
   return offers;
 }

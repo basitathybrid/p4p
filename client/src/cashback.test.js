@@ -61,9 +61,6 @@ test('the Tiers page explains only what is true for this player', () => {
   assert.match(on, /add up until Feb 18/)
   assert.match(on, /goes back to \$0 and you start again at Bronze.*points and the cashback you earned stay yours/)
   assert.doesNotMatch(on, /Points on/)
-  const points = { tier: 'Silver', points: { Bronze: 100, Silver: 200, Gold: 300, Diamond: 500 }, minDeposit: 100, pointsPerDollar: 100 }
-  assert.match(text(usage, { points }), /Points on \$100\+ deposits: You're Silver: every deposit of \$100 or more gives you 200 points \(\$2\.00\)/)
-  assert.match(text({ ...usage, tier_welcome: { active: true, endsOn: '2027-01-31', tierUntil: '2027-03-01' } }, { points: { ...points, tier: 'Diamond' } }), /everyone gets the Diamond points: every deposit of \$100 or more gives you 500 points/)
   // No cashback in this room: it is not mentioned.
   assert.doesNotMatch(text(usage), /cashback|Lounge/)
   assert.match(text({ original_reward_tier: 'Bronze' }), /start with your next deposit/)

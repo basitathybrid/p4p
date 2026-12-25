@@ -2,7 +2,7 @@ const db = require('./db');
 const { writeAuditLog } = require('./auditLog');
 const { creditTransactionMissions, hasAppLogin, revokeTransactionMissions } = require('./missionService');
 const { recountPlayers } = require('./tierPeriod');
-const { refreshDepositPoints } = require('./depositPoints');
+const { takeBackDepositPoints } = require('./depositPoints');
 const { refreshPlayerCashback } = require('./cashbackService');
 const { DEFAULT_THRESHOLDS, getTierThresholds, tierForVolume: calculateTier } = require('./tierService');
 const { createTierChangeNotification } = require('./notificationService');
@@ -175,7 +175,7 @@ async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, trans
   const hasLogin = await hasAppLogin(conn, phone);
   if (hasLogin) {
     await refreshPlayerCashback(conn, phone, gameRoomId);
-    await refreshDepositPoints(conn, phone, gameRoomId);
+    await takeBackDepositPoints(conn, phone, gameRoomId);
   }
 
   // Daily missions: first take back awards that deposits which no longer count had earned,

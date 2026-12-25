@@ -1,5 +1,4 @@
-import { formatCashback, formatDeposits } from './cashback.js'
-import { depositPointsText } from './depositPoints.js'
+import { formatCashback } from './cashback.js'
 import { shortDate } from './tierWelcome.js'
 
 // Where a player stands in their current period (30 days unless the game room
@@ -28,8 +27,8 @@ export function tierProgress(usage) {
 
 // "How tiers work" on the player's Tiers page: [{ icon, title, text }], in plain words and only
 // what is true for this player and game room. `cashback` is the player's current cashback, if
-// it is on, and `points` their points on big deposits.
-export function tierGuide(usage, { cashback = null, points = null, loungeOn = false } = {}) {
+// it is on.
+export function tierGuide(usage, { cashback = null, loungeOn = false } = {}) {
   const tier = usage?.original_reward_tier || 'Bronze'
   const welcome = usage?.tier_welcome?.active ? usage.tier_welcome : null
   const names = loungeOn ? ' Your tier also shows next to your name in the Game Lounge.' : ''
@@ -45,11 +44,6 @@ export function tierGuide(usage, { cashback = null, points = null, loungeOn = fa
     guide.push({ icon: 'money', title: 'What your tier does', text: `It sets how much cashback you get on every deposit. During Welcome Month that is ${cashback.rateNow}%: ${formatCashback(cashback.rateNow)} for every $100. After it, the tier your deposits earned decides.${names}` })
   } else {
     guide.push({ icon: 'money', title: 'What your tier does', text: `It sets how much cashback you get on every deposit. You're ${cashback.tier}, so you get ${cashback.rateNow}% back: ${formatCashback(cashback.rateNow)} for every $100.${names}` })
-  }
-
-  if (points?.points[points.tier] > 0) {
-    const text = depositPointsText(points)
-    guide.push({ icon: 'star', title: `Points on ${formatDeposits(points.minDeposit)}+ deposits`, text: `${welcome && !usage.tier_override ? text.replace(/^You're \w+:/, 'During Welcome Month everyone gets the Diamond points:') : text} They come on top of Daily Missions.` })
   }
 
   if (usage?.tier_override) {

@@ -28,7 +28,6 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL, ended_at = NULL');
   await db.query("DELETE FROM notifications WHERE event_key LIKE 'cashback:%' OR event_key LIKE 'tier-%'");
   await db.query('DELETE FROM deposit_points');
-  await db.query('DELETE FROM deposit_point_settings');
   for (const [tier, minimum] of [['Bronze', 300], ['Silver', 2000], ['Gold', 9000], ['Diamond', 15000]]) {
     await db.query('UPDATE tier_thresholds SET minimum_volume = ? WHERE game_room_id = 1 AND tier_name = ?', [minimum, tier]);
   }
@@ -282,11 +281,9 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   await deposit(ANN, 15000, day(-1));
   const welcomeApp = (path, method, body) => fetch(`http://127.0.0.1:${server.address().port}/api/${path}`, { method, headers: { Authorization: `Bearer ${staff}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
   await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL WHERE game_room_id = 1');
-  await db.query('INSERT INTO deposit_point_settings (game_room_id, enabled, bronze, silver, gold, diamond, min_deposit, starts_at) VALUES (1, 1, 100, 200, 300, 500, 100, UTC_TIMESTAMP() + INTERVAL 1 YEAR)');
   assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { endsOn: day(20) })).status, 200);
   const hello = await one("SELECT message FROM notifications WHERE recipient_id = ? AND event_key LIKE 'tier-welcome:start:%' ORDER BY id DESC LIMIT 1", [ANN]);
-  assert.match(hello.message, /\. You get 5% cashback on every deposit and 500 points on every deposit of \$100 or more\. Keep playing/);
-  await db.query('UPDATE deposit_point_settings SET enabled = 0 WHERE game_room_id = 1');
+  assert.match(hello.message, /\. You get 5% cashback on every deposit\. Keep playing/);
   assert.deepEqual([Number((await usage(ANN)).period_volume), (await usage(ANN)).reward_tier], [0, 'Bronze'], 'everyone starts from zero');
   await db.query('UPDATE tier_welcome_month SET started_at = UTC_TIMESTAMP() - INTERVAL 2 DAY WHERE game_room_id = 1');
   await deposit(ANN, 2500, day0);
@@ -384,33 +381,16 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   assert.match((await toldOn(25)).join(), /Your next deposit starts a new 60 days/);
   await db.query('DELETE FROM tier_period_lengths');
 
-  // ----- Points on big deposits -----
+  // ----- The old points on big deposits: kept, but no new ones -----
   const app2 = (path, method, token, body) => fetch(`http://127.0.0.1:${server.address().port}/api/${path}`, { method, headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) }).then(async (response) => ({ status: response.status, body: await response.json() }));
   await clear();
   const available = async () => (await getPointsSummary(ANN, 1)).available;
   const start = await available();
-  const wanted = { enabled: true, points: { Bronze: 100, Silver: 200, Gold: 300, Diamond: 500 }, minDeposit: 100 };
-  assert.equal((await app2('deposit-points/settings', 'GET', player)).status, 403);
-  assert.equal((await app2('deposit-points/settings', 'PUT', player, wanted)).status, 403);
-  assert.equal((await app2('customer/missions', 'GET', player)).body.depositPoints, null);
-  await deposit(ANN, 100, day0);
-  assert.equal((await app2('deposit-points/settings', 'PUT', staff, wanted)).status, 200);
-  await refresh(ANN);
-  assert.equal(await available(), start, 'only deposits made after it was switched on');
-  await db.query("UPDATE deposit_point_settings SET starts_at = '2020-01-01'");
-  await refresh(ANN);
-  await deposit(ANN, 50, day0);
-  assert.equal(await available(), start + 100, '$100 gives 100, $50 gives none');
-  const gold = await deposit(ANN, 9000, day0);
-  assert.equal(await available(), start + 200, 'a big one gives the same 100');
-  await deposit(ANN, 100, day0);
-  assert.equal(await available(), start + 200 + 300, 'now Gold');
-  await refund(gold, ANN);
-  assert.equal(await available(), start + 200, 'a refund takes its points back, and the Gold tier it gave');
-  const view = (await app2('customer/missions', 'GET', player)).body.depositPoints;
-  assert.deepEqual([view.tier, view.minDeposit, view.recent], ['Bronze', 100, Array(2).fill({ day: day0, deposit: 100, points: 100 })]);
-  assert.deepEqual((await app2('deposit-points/me', 'GET', player)).body.depositPoints, view);
-  assert.equal((await app2('deposit-points/me', 'GET', staff)).status, 403);
+  const old = await deposit(ANN, 100, day0);
+  assert.equal(await available(), start, 'a deposit of $100 gives no points any more');
+  await db.query("INSERT INTO deposit_points (game_room_id, transaction_id, phone, deposited_at, deposit, points, rules) VALUES (1, ?, ?, ?, 100, 100, '{}')", [old, ANN, `${day0} 12:00:00`]);
+  await deposit(ANN, 9000, day0);
+  assert.equal(await available(), start + 100, 'what was earned stays');
   const history = (await app2(`supervisor/customers/${ANN}/mission-rewards`, 'GET', staff)).body;
   assert.ok(history.rewards.some((row) => row.description === 'Points on a deposit of $100' && row.points === 100));
 
@@ -425,6 +405,7 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   assert.equal((await rateTo(credit.pointsPerDollar)).status, 200);
   await refresh(ANN);
   assert.equal(await available(), had);
+  await refund(old, ANN);
+  assert.equal(await available(), start, 'a refund takes them back');
   await db.query('DELETE FROM deposit_points');
-  await db.query('DELETE FROM deposit_point_settings');
 });

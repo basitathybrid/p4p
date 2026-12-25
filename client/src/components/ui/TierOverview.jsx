@@ -1,6 +1,4 @@
 import { Link } from 'react-router-dom'
-import { formatDeposits } from '../../cashback'
-import { formatPoints } from '../../depositPoints'
 import { formatDollars } from '../../homeStats'
 import { tierGuide, tierProgress } from '../../tierProgress'
 import { afterWelcomeText, daysLeftLabel, shortDate, welcomeFor } from '../../tierWelcome'
@@ -9,7 +7,7 @@ import { TierPicture } from './TierPicture'
 import './TierOverview.css'
 
 // The top of the player's Tiers & Rewards page: where they are now, and all four tiers.
-export function TierOverview({ usage, rates = {}, points = null }) {
+export function TierOverview({ usage, rates = {} }) {
   const tier = usage?.reward_tier || 'Bronze'
   const welcome = welcomeFor(usage)
   const earned = welcome ? welcome.earnedTier : tier
@@ -61,7 +59,6 @@ export function TierOverview({ usage, rates = {}, points = null }) {
                   </div>
                   <div className="tier-all-perks">
                     {rates[item.name] > 0 && <span>{rates[item.name]}% cashback</span>}
-                    {points?.points[item.name] > 0 && <span>{formatPoints(points.points[item.name])} points</span>}
                   </div>
                   <span className={`tier-all-state is-${state}`}>
                     {state === 'reached' ? <><Icon name="check" /> Reached</>
@@ -72,7 +69,6 @@ export function TierOverview({ usage, rates = {}, points = null }) {
               )
             })}
           </ol>
-          {points && Object.values(points.points).some((value) => value > 0) && <p className="tier-now-note">Points are for each deposit of {formatDeposits(points.minDeposit)} or more.</p>}
         </section>
       )}
     </>
@@ -80,14 +76,14 @@ export function TierOverview({ usage, rates = {}, points = null }) {
 }
 
 // "How tiers work": one line each, a tap opens the explanation.
-export function TierGuide({ usage, cashback, points, loungeOn }) {
+export function TierGuide({ usage, cashback, loungeOn }) {
   return (
     <section className="tier-how panel-card" aria-labelledby="tier-how-title">
       <div className="tier-how-head">
         <h2 id="tier-how-title">How tiers work</h2>
         {cashback && <Link to="/customer/cashback">See my cashback →</Link>}
       </div>
-      {tierGuide(usage, { cashback, points, loungeOn }).map((item) => (
+      {tierGuide(usage, { cashback, loungeOn }).map((item) => (
         <details key={item.title}>
           <summary><span className="tier-how-icon"><Icon name={item.icon} /></span><b>{item.title}</b><Icon name="chevron-down" /></summary>
           <p>{item.text}</p>

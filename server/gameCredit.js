@@ -66,18 +66,14 @@ async function getPointsSummary(phone, gameRoomId, executor = db) {
 
 // $1 now equals another number of points: every stored number of points in the room is converted,
 // so what players have keeps its value in dollars. Earned points round up, in their favor.
-// What missions and deposits give from now on is set by the supervisors.
+// What missions and promos give from now on is set by the supervisors.
 async function convertPoints(conn, gameRoomId, from, to) {
   await conn.query('UPDATE customer_points_ledger SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
   await conn.query(
     'UPDATE referrals SET inviter_points = CEIL(inviter_points * ? / ?), friend_points = CEIL(friend_points * ? / ?) WHERE game_room_id = ?',
     [to, from, to, from, gameRoomId],
   );
-  await conn.query(
-    `UPDATE deposit_points SET points = CEIL(points * ? / ?),
-       rules = JSON_SET(rules, '$.scale', COALESCE(JSON_EXTRACT(rules, '$.scale'), 1) * ? / ?) WHERE game_room_id = ?`,
-    [to, from, to, from, gameRoomId],
-  );
+  await conn.query('UPDATE deposit_points SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
   await conn.query('UPDATE promo_awards SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
   await conn.query(
     `UPDATE game_credit_requests SET points = ROUND(points * ? / ?), points_per_dollar = GREATEST(1, ROUND(points_per_dollar * ? / ?))

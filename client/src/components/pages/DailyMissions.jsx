@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
-import { DepositPointsSettings, PlayerDepositPoints } from '../ui/DepositPoints'
 import config from '../../config'
 import { compareMissions, streakCardLine } from '../../missionDisplay'
 import { MissionIcon } from '../ui/MissionIcon'
@@ -23,7 +22,6 @@ function MissionProgress({ mission }) {
 function CustomerMissions() {
   const [missions, setMissions] = useState([])
   const [streakInfo, setStreakInfo] = useState({})
-  const [depositPoints, setDepositPoints] = useState(null)
   const [loading, setLoading] = useState(true)
   const [missionError, setMissionError] = useState('')
 
@@ -39,7 +37,6 @@ function CustomerMissions() {
         const data = await response.json().catch(() => null)
         if (!response.ok) throw new Error(data?.message || 'Unable to load daily missions.')
         setMissions(data?.missions || [])
-        setDepositPoints(data?.depositPoints || null)
         setStreakInfo({
           loginStreak: Number(data?.loginStreak) || 0,
           loggedInToday: Boolean(data?.loggedInToday),
@@ -62,7 +59,6 @@ function CustomerMissions() {
   return (
     <div className="missions-page">
       <PageTitle picture="missions" title="Daily Missions" note="Complete today's missions and earn more points!" />
-      {depositPoints && <PlayerDepositPoints data={depositPoints} />}
       <div className="mission-list-header"><h2>Today&apos;s missions</h2><span>Missions reset daily at 5 AM ET. Deposits usually count within a few minutes.</span></div>
       <section className="mission-card-grid">
         {loading && <p role="status">Loading daily missions...</p>}
@@ -266,7 +262,6 @@ function SupervisorMissions({ readOnly = false }) {
         {!readOnly && <button type="button" className="mission-primary-button" onClick={() => openMissionForm()}><Icon name="plus" /> Add New Mission</button>}
       </section>
       {readOnly && <p className="staff-view-only-note"><Icon name="lock" /> View only. Only supervisors can change daily missions.</p>}
-      <DepositPointsSettings readOnly={readOnly} />
       {missionError && <p className="mission-api-message" role="alert">{missionError}</p>}
       {missionNotice && <p className="mission-api-message mission-api-notice" role="status">{missionNotice}</p>}
       <div className="mission-list-header"><div className="mission-filter"><Icon name="search" /><input aria-label="Search missions" placeholder="Search missions" value={missionSearch} onChange={(event) => setMissionSearch(event.target.value)} /></div></div>
