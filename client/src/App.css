@@ -11470,9 +11470,17 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 .brand-mark .brand-badge { display: none; }
 
+/* Players: the golden square emblem. On a computer the words stand under it in the side menu;
+   on phones and tablets the emblem with the words inside sits in the top bar. */
+.brand-emblem { display: grid; justify-items: center; gap: 9px; }
+.brand-emblem img { display: block; height: auto; }
+.brand-emblem img:first-child { width: 96px; filter: drop-shadow(0 0 12px rgba(245, 197, 66, 0.3)); }
+.brand-emblem img:last-child { width: 118px; }
+.brand-emblem-small { display: none; filter: drop-shadow(0 0 7px rgba(245, 197, 66, 0.35)); }
+
 @media (max-width: 1024px) {
-  .customer-shell .brand-mark .brand-logo { display: none; }
-  .customer-shell .brand-mark .brand-badge { display: block; width: 76px; height: 76px; margin: -5px 0; }
+  .customer-shell .brand-mark .brand-emblem { display: none; }
+  .customer-shell .brand-mark .brand-emblem-small { display: block; width: 72px; height: 72px; margin: -3px 0; }
   .customer-shell .main-panel > .topbar { height: 86px; }
 
   .supervisor-mobile-brand img.brand-badge { width: 76px; height: 76px; max-width: none; margin: -5px 0; }
@@ -11481,12 +11489,12 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 /* Phones: trim the empty space around the player's initials, so the round logo has room. */
 @media (max-width: 599px) {
-  .customer-shell .brand-mark .brand-badge { margin-left: -4px; }
+  .customer-shell .brand-mark .brand-emblem-small { margin-left: -4px; }
   .customer-shell .main-panel > .topbar .toolbar-user { gap: 0; padding: 5px; }
 }
 
 @media (max-width: 359px) {
-  .customer-shell .brand-mark .brand-badge { width: 70px; height: 70px; margin: -2px 0 -2px -6px; }
+  .customer-shell .brand-mark .brand-emblem-small { width: 68px; height: 68px; margin: -1px 0 -1px -6px; }
 }
 
 /* Very small phones: the staff top bar stays on one line. */
