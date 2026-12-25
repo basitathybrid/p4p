@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
-import { PROMO_PICTURES, mineText, offerText, promoState } from '../../promos'
+import { PROMO_PICTURES, endedText, mineText, offerText, promoState } from '../../promos'
 import { useRoomFeatures } from '../../roomFeatures'
 import { Icon } from './Icon'
 import { TilePicture } from './PageTitle'
@@ -66,10 +66,21 @@ export function PromoCard({ promo, onOver, detailed = false }) {
     : <Link to="/customer/promos" className="promo-card">{content}<Icon name="chevron" className="promo-go" /></Link>
 }
 
-// On the player's home page: one card for each promo that is on, nothing when both are off.
+// For a day after a promo has ended.
+function EndedPromoCard({ promo }) {
+  const { title, text } = endedText(promo)
+  return (
+    <section className="promo-card is-ended" aria-label={title}>
+      <TilePicture name={PROMO_PICTURES[promo.kind]} className="promo-picture" />
+      <span className="promo-copy"><strong>{title}</strong><span>{text}</span></span>
+    </section>
+  )
+}
+
+// On the player's home page: one card for each promo that is on or has just ended, else nothing.
 export function PromoHomeCards() {
   const { features } = useRoomFeatures('customer')
-  const { promos, reload } = useMyPromos(features.promos === true)
+  const { promos, reload } = useMyPromos(features.promos === true || features.promo_ended === true)
   if (!promos?.length) return null
-  return <div className="promo-home">{promos.map((promo) => <PromoCard key={promo.kind} promo={promo} onOver={reload} />)}</div>
+  return <div className="promo-home">{promos.map((promo) => (promo.ended ? <EndedPromoCard key={promo.kind} promo={promo} /> : <PromoCard key={promo.kind} promo={promo} onOver={reload} />))}</div>
 }

@@ -26,7 +26,8 @@ async function request(url, options = {}) {
 // ===================== Player =====================
 
 export function CustomerPromosPage() {
-  const { promos, reload } = useMyPromos(true)
+  const { promos: all, reload } = useMyPromos(true)
+  const promos = all && all.filter((promo) => !promo.ended)
   // Nothing is on (an old link or bookmark): there is no page to show.
   if (promos && promos.length === 0) return <Navigate to="/customer" replace />
   return (
@@ -121,6 +122,7 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
   let live = 'Switched off. Hidden from players.'
   if (promo.enabled && kind === 'first_players') live = `Live now: ${formatPoints(promo.taken)} of ${formatPoints(promo.rules.players)} places taken`
   if (promo.enabled && kind === 'happy_hour') live = promo.next?.live ? `Live now: ${formatPoints(promo.taken)} ${promo.taken === 1 ? 'player' : 'players'} so far` : promo.next ? `Switched on. Next happy hour: ${formatShort(promo.next.startsAt)}` : 'Switched on, but its last day is over'
+  if (promo.endedUntil) live = `Finished. Players see a thank-you message until ${formatShort(promo.endedUntil)}.`
   if (switching) live = draft.enabled ? 'Not live yet. Press Switch on to start it.' : 'Still live. Press Switch off to stop it.'
 
   return (

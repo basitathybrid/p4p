@@ -81,6 +81,23 @@ export function mineText(promo) {
   return null
 }
 
+// What a player reads for a day after a promo has ended: { title, text }.
+export function endedText({ kind, players, mine, today }) {
+  const sum = (status) => mine.filter((item) => item.status === status).reduce((total, item) => total + item.points, 0)
+  const [given, waiting] = [sum('given'), sum('waiting')]
+  const thanks = 'Thank you for playing with us.'
+  if (kind === 'first_players') {
+    const winner = players === 1 ? 'You were the first player' : `You were one of the first ${number(players)} players`
+    if (given) return { title: 'You made it! 🎉', text: `${winner} and got ${number(given)} points. ${thanks}` }
+    if (waiting) return { title: 'You made it! 🎉', text: `${winner}. Our team is approving your ${number(waiting)} points.` }
+    return { title: "That's a wrap!", text: `${players === 1 ? 'The only place is taken' : `All ${number(players)} places are taken`}. Thank you for playing. Watch this space for the next promo.` }
+  }
+  if (given) return { title: 'Happy hour has ended 🎉', text: `You got ${number(given)} points ${today ? 'today' : 'yesterday'}. ${thanks}` }
+  if (waiting) return { title: 'Happy hour has ended 🎉', text: `Our team is approving your ${number(waiting)} points. ${thanks}` }
+  if (mine.length) return { title: 'Happy hour has ended', text: `We are checking your deposit. This takes about 10 minutes.` }
+  return { title: 'Happy hour has ended', text: 'Thank you for playing. Watch this space for the next one.' }
+}
+
 // ---------- Supervisor form ----------
 
 export const toDraft = ({ enabled, rules }) => ({

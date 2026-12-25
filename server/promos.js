@@ -34,6 +34,9 @@ const LATE_HOURS = 26;
 const TAKE_BACK_DAYS = 90;
 const MISSED_BEFORE_MINUTES = 60;
 const LIST_LIMIT = 500;
+// How long players see that a promo has ended.
+const ENDED_HOURS = 24;
+const ENDED_FULL = 'All places taken';
 // Why a player got nothing, the closest miss first.
 const REASON_ORDER = ['new', 'full', 'other_promo', 'refunded', 'removed', 'not_completed', 'too_late', 'too_early', 'too_small', 'outside_hours'];
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
@@ -91,6 +94,16 @@ function nextHappyHour(rules, now) {
     const time = (hour) => (hour === 24 ? `${addDays(day, 1)} 00:00:00` : `${day} ${String(hour).padStart(2, '0')}:00:00`);
     const [start, end] = [time(rules.fromHour), time(rules.toHour)];
     if (at < end) return { live: at >= start, startsAt: easternIso(start), endsAt: easternIso(end) };
+  }
+  return null;
+}
+
+// When the last happy hour of all ends: { day, end } (Eastern), or null without a last day.
+function lastHappyHour(rules) {
+  if (!rules.lastDay) return null;
+  for (let back = 0; back < 7; back += 1) {
+    const day = addDays(rules.lastDay, -back);
+    if (isOpenDay(rules, day)) return { day, end: rules.toHour === 24 ? `${addDays(day, 1)} 00:00:00` : `${day} ${String(rules.toHour).padStart(2, '0')}:00:00` };
   }
   return null;
 }
@@ -256,6 +269,38 @@ async function endRun(conn, gameRoomId, promo, at, by) {
   await conn.query('UPDATE promo_settings SET enabled = 0 WHERE game_room_id = ? AND kind = ?', [gameRoomId, promo.kind]);
 }
 
+// A promo that came to its own end less than a day ago: { run, rules, day, until }, or null. One
+// that a supervisor stopped early just disappears.
+async function endedPromo(conn, gameRoomId, promo, now) {
+  if (!promo.runId) return null;
+  const [[row]] = await conn.query(`${RUN_SQL} WHERE id = ? AND game_room_id = ?`, [promo.runId, gameRoomId]);
+  if (!row) return null;
+  const run = readRun(row);
+  const rules = rulesNow(run);
+  let end = run.to;
+  let day = null;
+  if (promo.kind === 'happy_hour') {
+    const last = lastHappyHour(rules);
+    // Not over yet, stopped before its end, or switched on after it.
+    if (!last || wall(now) < last.end || (run.to && run.to < last.end) || run.from >= last.end) return null;
+    ({ day, end } = last);
+  } else {
+    if (!run.to) return null;
+    if (run.endedBy !== ENDED_FULL) {
+      const [[{ taken }]] = await conn.query("SELECT COUNT(DISTINCT phone) AS taken FROM promo_awards WHERE run_id = ? AND status IN ('given', 'waiting')", [run.id]);
+      if (Number(taken) < rules.players) return null;
+    }
+  }
+  const until = new Date(new Date(easternIso(end)).getTime() + ENDED_HOURS * 3600000);
+  return now < until ? { run, rules, day, until: until.toISOString() } : null;
+}
+
+// Whether players of the room still see that a promo has ended.
+async function hasEndedPromo(conn, gameRoomId, now = new Date()) {
+  for (const promo of await getPromos(conn, gameRoomId)) if (await endedPromo(conn, gameRoomId, promo, now)) return true;
+  return false;
+}
+
 // Points of deposits that were refunded or removed since.
 async function takeBackRefunds(conn, gameRoomId, now) {
   const [rows] = await conn.query(
@@ -277,7 +322,13 @@ async function processRoom(conn, gameRoomId, now) {
   const today = easternDateString(now);
   for (const promo of (await getPromos(conn, gameRoomId)).filter((item) => item.enabled)) {
     if (!featureOn) await endRun(conn, gameRoomId, promo, wall(now), 'Promos switched off for this game room');
-    else if (promo.rules.lastDay && promo.rules.lastDay < today) await endRun(conn, gameRoomId, promo, `${addDays(promo.rules.lastDay, 1)} 00:00:00`, 'Last day reached');
+    else if (promo.rules.lastDay && promo.rules.lastDay < today) {
+      await endRun(conn, gameRoomId, promo, `${addDays(promo.rules.lastDay, 1)} 00:00:00`, 'Last day reached');
+      await tellSupervisorsOnce(conn, gameRoomId, {
+        title: 'Happy hour is finished', message: 'Its last day is over, so it switched itself off.',
+        eventKey: `promo-done:${promo.runId}`, actionUrl: `/supervisor/promos?winners=${promo.runId}`, metadata: { kind: 'promo', actionLabel: 'See winners' },
+      });
+    }
   }
 
   const lateFrom = wall(minutesBefore(now, LATE_HOURS * 60));
@@ -329,9 +380,15 @@ async function processRoom(conn, gameRoomId, now) {
     const limit = rulesNow(run).players;
     const [[{ taken }]] = await conn.query("SELECT COUNT(DISTINCT phone) AS taken FROM promo_awards WHERE run_id = ? AND status IN ('given', 'waiting')", [run.id]);
     if (Number(taken) >= limit) {
+      // When a player can win once, nothing more can happen: it switches itself off. Otherwise the
+      // winners can still earn more.
+      const finished = rulesNow(run).times === 1;
+      if (finished) await endRun(conn, gameRoomId, { kind: run.kind, runId: run.id }, wall(now), ENDED_FULL);
+      const places = limit === 1 ? 'The only place is taken' : `All ${limit.toLocaleString('en-US')} places are taken`;
       await tellSupervisorsOnce(conn, gameRoomId, {
-        title: `All ${limit.toLocaleString('en-US')} places are taken`, message: `${NAMES.first_players} is full. Switch it off when you are done with it.`,
-        eventKey: `promo-full:${run.id}:${limit}`, actionUrl: `/supervisor/promos?winners=${run.id}`, metadata: { kind: 'promo', actionLabel: 'See winners' },
+        title: finished ? `${NAMES.first_players} is finished` : places,
+        message: finished ? `${places}, so it switched itself off.` : `${NAMES.first_players} is full. It stays on, because winners can earn more. Switch it off when you are done with it.`,
+        eventKey: finished ? `promo-done:${run.id}` : `promo-full:${run.id}:${limit}`, actionUrl: `/supervisor/promos?winners=${run.id}`, metadata: { kind: 'promo', actionLabel: 'See winners' },
       });
     }
   }
@@ -391,21 +448,27 @@ async function placesTaken(conn, gameRoomId, promo, today) {
   return Number(row.taken);
 }
 
-// The promos that are on, for the player's home page and Promos page. Nothing while all are off.
+// The promos that are on, for the player's home page and Promos page, and for a day the ones that
+// have ended (`ended`). Nothing while all are off.
 router.get('/me', requireCustomerAuth, async (req, res) => {
   try {
     const gameRoomId = requestRoomId(req);
     const now = new Date();
     const today = easternDateString(now);
     const promos = [];
-    for (const promo of (await getPromos(db, gameRoomId)).filter((item) => item.enabled)) {
+    for (const promo of await getPromos(db, gameRoomId)) {
       const { rules, kind } = promo;
-      const next = kind === 'happy_hour' ? nextHappyHour(rules, now) : null;
-      if (kind === 'happy_hour' && !next) continue;
+      const next = promo.enabled && kind === 'happy_hour' ? nextHappyHour(rules, now) : null;
+      const ended = next || (promo.enabled && kind === 'first_players') ? null : await endedPromo(db, gameRoomId, promo, now);
+      if (!ended && (!promo.enabled || (kind === 'happy_hour' && !next))) continue;
       const [mine] = await db.query(
         `${AWARD_SQL} WHERE game_room_id = ? AND phone = ? AND ${groupSql(kind)} AND status IN ('given', 'waiting', 'checking') ORDER BY deposited_at, id`,
-        [gameRoomId, req.customerPhone, kind === 'happy_hour' ? today : promo.runId],
+        [gameRoomId, req.customerPhone, kind === 'happy_hour' ? ended?.day || today : promo.runId],
       );
+      if (ended) {
+        promos.push({ kind, ended: true, today: ended.day === today, players: ended.rules.players, mine: mine.map((award) => ({ status: award.status, points: Number(award.points) })) });
+        continue;
+      }
       promos.push({
         kind, players: rules.players, minDeposit: rules.minDeposit, points: rules.points, times: rules.times,
         placesLeft: rules.players ? Math.max(0, rules.players - await placesTaken(db, gameRoomId, promo, today)) : null,
@@ -442,6 +505,7 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
     for (const promo of promos) {
       promo.taken = promo.enabled ? await placesTaken(db, gameRoomId, promo, today) : 0;
       if (promo.enabled && promo.kind === 'happy_hour') promo.next = nextHappyHour(promo.rules, new Date());
+      if (!promo.enabled || (promo.kind === 'happy_hour' && !promo.next)) promo.endedUntil = (await endedPromo(db, gameRoomId, promo, new Date()))?.until || null;
     }
     return res.json({ success: true, promos, runs, pointsPerDollar, today });
   } catch (error) {
@@ -616,4 +680,4 @@ router.post('/awards/:id/:action', requireSupervisorAuth, async (req, res, next)
   }
 });
 
-module.exports = { router, KINDS, NAMES, DEFAULTS, readSettings, nextHappyHour, decide, processPromos, startPromoJobs };
+module.exports = { router, KINDS, NAMES, DEFAULTS, readSettings, nextHappyHour, lastHappyHour, hasEndedPromo, decide, processPromos, startPromoJobs };

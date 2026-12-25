@@ -101,7 +101,16 @@ test('Promos, from switching on to points, refunds and removal', { skip: !ready 
   await Promise.all([check(760), check(760)]);
   assert.equal(await points(ben), 1000, 'never twice');
   assert.equal(await count("notifications WHERE recipient_id = ? AND event_key LIKE 'promo:%'", [ben]), 1);
-  assert.equal(await count("notifications WHERE event_key LIKE 'promo-full:%' AND recipient_id = ?", [String(supervisor.id)]), 1);
+  // All places given: it switched itself off, and players read that it ended.
+  assert.equal(await count("promo_settings WHERE enabled = 1"), 0);
+  assert.equal((await one('SELECT ended_by FROM promo_runs')).ended_by, 'All places taken');
+  const seen = async (phone) => (await call('GET', 'promos/me', signCustomerToken(phone, 1))).body.promos;
+  assert.deepEqual(await seen(ben), [{ kind: 'first_players', ended: true, today: false, players: 2, mine: [{ status: 'given', points: 1000 }] }]);
+  assert.deepEqual((await seen(ana))[0].mine, []);
+  const { features } = (await call('GET', 'features', player)).body;
+  assert.deepEqual([features.promos, features.promo_ended], [false, true]);
+  assert.ok((await call('GET', 'promos/manage', staff)).body.promos[0].endedUntil);
+  assert.equal(await count("notifications WHERE event_key LIKE 'promo-done:%' AND recipient_id = ?", [String(supervisor.id)]), 1);
 
   // The list says who won and why others did not.
   const { runs } = (await call('GET', 'promos/manage', staff)).body;
@@ -124,7 +133,7 @@ test('Promos, from switching on to points, refunds and removal', { skip: !ready 
   await check(860);
   assert.deepEqual([await points(eva), await points(dan)], [0, 1000]);
   assert.equal((await call('POST', `promos/awards/${evaAward.id}/restore`, staff)).body.code, 'FULL');
-  assert.equal((await call('PUT', 'promos/first_players', staff, { ...first, players: 3 })).status, 200);
+  await db.query("UPDATE promo_runs SET versions = JSON_ARRAY_APPEND(versions, '$', JSON_SET(JSON_EXTRACT(versions, '$[0]'), '$.players', 3))");
   assert.equal((await call('POST', `promos/awards/${evaAward.id}/restore`, staff)).status, 200);
   assert.equal(await points(eva), 1000);
 
@@ -132,12 +141,14 @@ test('Promos, from switching on to points, refunds and removal', { skip: !ready 
   const history = (await call('GET', `supervisor/customers/${eva}/mission-rewards`, staff)).body;
   assert.match(JSON.stringify(history), /First players bonus on a deposit of \$100/);
 
-  // Switched off: points stay, a deposit from before still counts when it arrives late, later ones do not.
+  // Ended: points stay, a deposit from before still counts when it arrives late, later ones do not.
   // (The run is moved an hour back, so Fay's deposit of a minute ago was made while it was on.)
   const hourAgo = toEasternWallTime(at(-3600).toISOString());
   await db.query("UPDATE promo_runs SET started_at = ?, versions = JSON_SET(versions, '$[0].at', ?, '$[1].players', 5) WHERE id = ?", [hourAgo, hourAgo, runs[0].id]);
-  assert.equal((await call('PUT', 'promos/first_players', staff, { ...first, enabled: false })).status, 200);
-  assert.deepEqual((await call('GET', 'promos/me', player)).body.promos, []);
+  // A day later the message is gone.
+  await db.query('UPDATE promo_runs SET ended_at = ended_at - INTERVAL 25 HOUR, started_at = started_at - INTERVAL 25 HOUR');
+  assert.deepEqual(await seen(ben), []);
+  await db.query('UPDATE promo_runs SET ended_at = ended_at + INTERVAL 25 HOUR, started_at = started_at + INTERVAL 25 HOUR');
   await deposit(ana, 100, 900);
   await check(2000);
   assert.deepEqual([await points(cara), await points(eva), await points(fay), await points(ana)], [1000, 1000, 1000, 0]);
@@ -167,6 +178,30 @@ test('Promos, from switching on to points, refunds and removal', { skip: !ready 
   await check(2700);
   assert.equal(await points(ben), benBefore + 3000);
   assert.equal(await count("promo_awards WHERE phone = ? AND status = 'given'", [ben]), 1);
+
+  // Stopped early by a supervisor: no message.
+  assert.equal((await call('PUT', 'promos/first_players', staff, { ...first, enabled: false })).status, 200);
+  assert.deepEqual((await seen(ben)).map((promo) => promo.kind), ['happy_hour']);
+  // Twice each: full, but it stays on, because the winner can earn again.
+  assert.equal((await call('PUT', 'promos/first_players', staff, { ...first, players: 1, times: 2, points: 5000 })).status, 200);
+  await deposit(dan, 100, 2800);
+  await check(3500);
+  assert.equal((await seen(ben)).find((promo) => promo.kind === 'first_players').placesLeft, 0);
+  assert.equal(await count("notifications WHERE event_key LIKE 'promo-full:%' AND recipient_id = ?", [String(supervisor.id)]), 1);
+  assert.equal((await call('PUT', 'promos/first_players', staff, { ...first, players: 1, times: 2, points: 5000, enabled: false })).status, 200);
+  assert.deepEqual((await seen(dan)).find((promo) => promo.ended).mine, [{ status: 'given', points: 5000 }]);
+
+  // The last happy hour is over: players read it at once, and at midnight it switches itself off.
+  const yesterday = easternDateString(at(-86400));
+  const happyId = (await one("SELECT run_id FROM promo_settings WHERE kind = 'happy_hour'")).run_id;
+  await db.query("UPDATE promo_runs SET started_at = started_at - INTERVAL 3 DAY, versions = JSON_SET(versions, CONCAT('$[', JSON_LENGTH(versions) - 1, '].lastDay'), ?) WHERE id = ?", [yesterday, happyId]);
+  await db.query("UPDATE promo_settings SET rules = JSON_SET(rules, '$.lastDay', ?) WHERE kind = 'happy_hour'", [yesterday]);
+  assert.deepEqual((await seen(fay)).find((promo) => promo.kind === 'happy_hour'), { kind: 'happy_hour', ended: true, today: false, players: 0, mine: [] });
+  await check(3560);
+  assert.equal(await count("promo_settings WHERE enabled = 1"), 0);
+  assert.equal(await count('notifications WHERE event_key = ? AND recipient_id = ?', [`promo-done:${happyId}`, String(supervisor.id)]), 1);
+  assert.equal((await seen(fay)).filter((promo) => promo.ended).length, 2);
+  assert.equal((await call('PUT', 'promos/happy_hour', staff, happy)).status, 200);
 
   // The platform owner switches Promos off for the room: running promos end.
   await db.query("INSERT INTO game_room_features (game_room_id, feature_key, enabled) VALUES (1, 'promos', 0) ON DUPLICATE KEY UPDATE enabled = 0");

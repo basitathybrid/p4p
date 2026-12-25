@@ -23,6 +23,11 @@ a.promo-card:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .promo-copy .promo-mine.is-ok { color: #6fe39a; }
 .promo-mine svg { flex: none; width: 14px; height: 14px; }
 .promo-go { flex: none; width: 18px; height: 18px; color: #ffc83d; }
+/* It has ended: calm, with one gold line on top. */
+.promo-card.is-ended { position: relative; overflow: hidden; border-color: rgba(255, 200, 61, 0.55); background: radial-gradient(80% 120% at 0% 0%, rgba(255, 200, 61, 0.14), transparent 60%), linear-gradient(140deg, #2c1150, #170829); }
+.promo-card.is-ended::before { content: ''; position: absolute; top: 0; left: 18%; right: 18%; height: 2px; background: linear-gradient(90deg, transparent, #ffe08a, transparent); }
+.promo-card.is-ended strong { color: #ffd97a; }
+.promo-card.is-ended .promo-copy > span { color: #f0e4ff; line-height: 1.45; }
 
 @media (min-width: 640px) {
   .promo-home, .promo-list { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }

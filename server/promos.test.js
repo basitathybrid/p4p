@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { decide, nextHappyHour, readSettings, DEFAULTS } = require('./promos');
+const { decide, nextHappyHour, lastHappyHour, readSettings, DEFAULTS } = require('./promos');
 
 const first = (over = {}, run = {}) => ({ id: 1, kind: 'first_players', from: '2027-01-05 20:00:00', to: null, versions: [{ at: '2027-01-05 20:00:00', ...DEFAULTS.first_players, players: 3, ...over }], ...run });
 const happy = (over = {}, run = {}) => ({ id: 2, kind: 'happy_hour', from: '2027-01-01 00:00:00', to: null, versions: [{ at: '2027-01-01 00:00:00', ...DEFAULTS.happy_hour, ...over }], ...run });
@@ -116,6 +116,14 @@ test('the countdown to the next happy hour, in Eastern time', () => {
   assert.equal(nextHappyHour({ ...rules, days: [2] }, new Date('2027-01-06T02:00:00Z')).startsAt, '2027-01-12T20:00:00-05:00');
   assert.equal(nextHappyHour({ ...rules, lastDay: '2027-01-05' }, new Date('2027-01-06T02:00:00Z')), null);
   assert.equal(nextHappyHour({ ...rules, fromHour: 23, toHour: 24 }, new Date('2027-07-01T03:30:00Z')).endsAt, '2027-07-01T00:00:00-04:00');
+});
+
+test('the end of the very last happy hour', () => {
+  const rules = { ...DEFAULTS.happy_hour };
+  assert.equal(lastHappyHour(rules), null, 'without a last day it never ends');
+  assert.deepEqual(lastHappyHour({ ...rules, lastDay: '2027-01-05' }), { day: '2027-01-05', end: '2027-01-05 21:00:00' });
+  // The last day is a Tuesday, but only Sundays are happy; and an hour that runs to midnight.
+  assert.deepEqual(lastHappyHour({ ...rules, lastDay: '2027-01-05', days: [0], toHour: 24 }), { day: '2027-01-03', end: '2027-01-04 00:00:00' });
 });
 
 test('settings are checked', () => {

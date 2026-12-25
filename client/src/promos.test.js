@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { costText, daysText, draftProblem, fromDraft, groupWinners, matchesSearch, mineText, offerText, promoState, reasonText, shortTime, toDraft } from './promos.js'
+import { costText, daysText, draftProblem, endedText, fromDraft, groupWinners, matchesSearch, mineText, offerText, promoState, reasonText, shortTime, toDraft } from './promos.js'
 
 const first = { kind: 'first_players', players: 300, minDeposit: 100, points: 1000, times: 1, placesLeft: 213, mine: [] }
 const happy = { kind: 'happy_hour', players: 0, minDeposit: 50, points: 3000, times: 1, fromHour: 20, toHour: 21, days: [0, 1, 2, 3, 4, 5, 6], lastDay: null, placesLeft: null, startsAt: '2027-01-05T20:00:00-05:00', endsAt: '2027-01-05T21:00:00-05:00', mine: [] }
@@ -30,6 +30,19 @@ test('what the player already has', () => {
   assert.equal(mineText(first), null)
   assert.match(mineText({ ...first, mine: [{ status: 'checking', points: 1000 }] }).text, /10 minutes/)
   assert.equal(mineText({ ...happy, mine: [{ status: 'given', points: 3000 }, { status: 'checking', points: 3000 }] }).text, 'You got 3,000 points today')
+})
+
+test('the message after a promo has ended', () => {
+  const ended = (kind, mine = [], more = {}) => Object.values(endedText({ kind, ended: true, players: 300, today: true, mine, ...more })).join(' | ')
+  const won = (status, points = 1000) => ({ status, points })
+  assert.equal(ended('first_players', [won('given')]), 'You made it! 🎉 | You were one of the first 300 players and got 1,000 points. Thank you for playing with us.')
+  assert.equal(ended('first_players', [won('waiting')]), 'You made it! 🎉 | You were one of the first 300 players. Our team is approving your 1,000 points.')
+  assert.equal(ended('first_players'), "That's a wrap! | All 300 places are taken. Thank you for playing. Watch this space for the next promo.")
+  assert.match(ended('first_players', [], { players: 1 }), /The only place is taken/)
+  assert.equal(ended('happy_hour', [won('given', 3000)]), 'Happy hour has ended 🎉 | You got 3,000 points today. Thank you for playing with us.')
+  assert.match(ended('happy_hour', [won('given', 3000)], { today: false }), /3,000 points yesterday/)
+  assert.match(ended('happy_hour', [won('checking', 3000)]), /We are checking your deposit/)
+  assert.equal(ended('happy_hour'), 'Happy hour has ended | Thank you for playing. Watch this space for the next one.')
 })
 
 test('days', () => {

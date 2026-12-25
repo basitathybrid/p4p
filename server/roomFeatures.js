@@ -143,8 +143,11 @@ router.get('/', async (req, res) => {
       const [[running]] = await db.query('SELECT enabled FROM referral_settings WHERE game_room_id = ?', [gameRoomId]);
       features.referrals = Boolean(Number(running?.enabled));
     }
-    // Promos: only while one is on, so nobody opens an empty page.
+    // Promos: only while one is on, so nobody opens an empty page. `promo_ended`: the home page
+    // still says for a day that one has ended.
     if (!isStaff && features.promos) {
+      // Loaded here, not at the top: promos.js uses this file too.
+      features.promo_ended = await require('./promos').hasEndedPromo(db, gameRoomId);
       const [[running]] = await db.query('SELECT EXISTS (SELECT 1 FROM promo_settings WHERE game_room_id = ? AND enabled = 1) AS shown', [gameRoomId]);
       features.promos = Boolean(Number(running?.shown));
     }
