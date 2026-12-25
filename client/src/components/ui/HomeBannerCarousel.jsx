@@ -7,6 +7,30 @@ import config from '../../config'
 
 const SLIDE_MS = 5000
 
+const wantsStill = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+
+// The moving version of a known banner, laid over its still picture. Only the banner on show
+// moves, and the code for it is loaded when it is first needed. Players whose phone asks for
+// less motion keep the still picture.
+function BannerMotion({ src }) {
+  const canvasRef = useRef(null)
+  const [on, setOn] = useState(false)
+
+  useEffect(() => {
+    if (wantsStill()) return undefined
+    let stop = null
+    let gone = false
+    import('../../bannerMotion/play')
+      .then(({ animateBanner }) => {
+        if (!gone && canvasRef.current) stop = animateBanner(canvasRef.current, src, () => setOn(true))
+      })
+      .catch(() => {})
+    return () => { gone = true; stop?.() }
+  }, [src])
+
+  return <canvas ref={canvasRef} className={`cm-banner-motion${on ? ' is-on' : ''}`} aria-hidden="true" />
+}
+
 export function HomeBannerCarousel() {
   const [banners, setBanners] = useState([])
   const [communityName, setCommunityName] = useState('')
@@ -51,12 +75,14 @@ export function HomeBannerCarousel() {
   // Slide on by itself; after the last banner it goes back to the first.
   useEffect(() => {
     if (banners.length < 2) return undefined
-    window.clearTimeout(timerRef.current)
-    timerRef.current = window.setTimeout(() => {
-      if (document.hidden) return
-      goTo((current + 1) % banners.length)
-    }, SLIDE_MS)
-    return () => window.clearTimeout(timerRef.current)
+    const wait = () => {
+      window.clearTimeout(timerRef.current)
+      if (!document.hidden) timerRef.current = window.setTimeout(() => goTo((current + 1) % banners.length), SLIDE_MS)
+    }
+    wait()
+    // Pauses while the app is in the background and carries on when the player comes back.
+    document.addEventListener('visibilitychange', wait)
+    return () => { window.clearTimeout(timerRef.current); document.removeEventListener('visibilitychange', wait) }
   }, [current, banners.length])
 
   const nameBlock = communityName ? (
@@ -75,6 +101,7 @@ export function HomeBannerCarousel() {
         {banners.map((banner, index) => (
           <div className="cm-banner" key={banner.id} aria-roledescription="slide" aria-label={`${index + 1} of ${banners.length}`}>
             <img src={config.REST_API.Banners.Image(banner.id, banner.version)} alt="" loading={index === 0 ? 'eager' : 'lazy'} draggable="false" />
+            {index === current && <BannerMotion src={config.REST_API.Banners.Image(banner.id, banner.version)} />}
           </div>
         ))}
       </div>
