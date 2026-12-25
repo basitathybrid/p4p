@@ -29,6 +29,8 @@ import { useBirthdayStatus } from '../../useBirthdayStatus'
 import { DiamondCountdown } from './DiamondCountdown'
 import { tierProgress } from '../../tierProgress'
 import { EarnHomeCard } from './EarnHomeCard'
+import { PICTURES } from './PageTitle'
+import { PromoHomeCards } from './PromoCard'
 import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 
 // Phone and tablet home screen for customers: a summary card, at most one prompt,
@@ -150,6 +152,8 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
     { label: 'Daily Missions', picture: dailyMissionsPicture, to: '/customer/missions', badge: missions.length ? (missionsLeft ? { text: `${missionsLeft} left`, tone: 'purple' } : { text: 'Done', tone: 'green' }) : null },
     { label: 'Tiers & Rewards', picture: tiersPicture, to: '/customer/tiers' },
+    // Only while a promo is on.
+    ...(features.promos === true ? [{ label: 'Promos', picture: PICTURES.promos, to: '/customer/promos' }] : []),
     { label: 'Cashback', picture: cashbackPicture, to: '/customer/cashback' },
     { label: 'Birthday Freeplay', picture: birthdayPicture, to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
     { label: 'Claim Game Credit', picture: claimCreditPicture, to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
@@ -176,6 +180,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     <div className="customer-mobile-home">
       <HomeBannerCarousel />
       {countdown && <DiamondCountdown planned={countdown} title="You'll be Diamond in" steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />}
+      <PromoHomeCards />
       <section className={`cm-summary${welcome ? ' is-welcome' : ''}`} aria-label="Your membership">
         <div className="cm-summary-top">
           <PictureButton hasPicture={Boolean(profileImage)} className="cm-summary-photo">

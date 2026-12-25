@@ -1,0 +1,358 @@
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import config from '../../config'
+import { notifyAuditLogUpdated } from '../../auditEvents'
+import { DAY_NAMES, PROMO_NAMES, PROMO_PICTURES, TIMES, costText, daysText, draftProblem, formatMoney, formatPoints, fromDraft, groupWinners, hourLabel, matchesSearch, reasonText, toDraft } from '../../promos'
+import { AppLayout } from '../layout/AppLayout'
+import { PageTitle, StaffTitle, TilePicture } from '../ui/PageTitle'
+import { PromoCard, useMyPromos } from '../ui/PromoCard'
+import './GameCredit.css'
+import './Promos.css'
+
+const API = config.REST_API.Promos
+const SHOWN = 100
+
+async function request(url, options = {}) {
+  const response = await fetch(url, {
+    cache: 'no-store',
+    ...options,
+    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${localStorage.getItem('p4p_supervisor_token')}` },
+  })
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(data?.message || 'Something went wrong. Please try again.')
+  return data
+}
+
+// ===================== Player =====================
+
+export function CustomerPromosPage() {
+  const { promos, reload } = useMyPromos(true)
+  // Nothing is on (an old link or bookmark): there is no page to show.
+  if (promos && promos.length === 0) return <Navigate to="/customer" replace />
+  return (
+    <AppLayout route="customer">
+      <PageTitle picture="promos" title="Promos" />
+      {!promos ? <p className="gc-muted">Loading…</p> : (
+        <div className="promo-page">
+          <div className="promo-list">{promos.map((promo) => <PromoCard key={promo.kind} promo={promo} onOver={reload} detailed />)}</div>
+          <p className="promo-note">
+            <b>How it works.</b> Points come by themselves after we check your deposit, usually within 15 minutes. The time PayFe received your deposit decides who was first.
+            {promos.length > 1 && ' A deposit that fits two promos gets the bigger one.'} A refunded deposit does not count. <Link to="/customer/game-credit">Claim game credit →</Link>
+          </p>
+        </div>
+      )}
+    </AppLayout>
+  )
+}
+
+// ===================== Supervisor: settings =====================
+
+const formatTime = (value) => new Date(value).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })
+const formatShort = (value) => new Date(value).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+const formatDay = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' })
+
+function Choice({ label, options, value, onChange }) {
+  return (
+    <fieldset className="pm-choice">
+      <legend>{label}</legend>
+      <div>
+        {options.map((option) => (
+          <button key={String(option.value)} type="button" className={option.value === value ? 'is-on' : undefined} aria-pressed={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+function NumberField({ label, hint, money, value, onChange, max = 6, placeholder }) {
+  return (
+    <label className="pm-field">
+      <b>{label}</b>
+      <span className="gc-money">{money && <span>$</span>}<input inputMode="numeric" value={value} placeholder={placeholder} onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, max))} /></span>
+      {hint && <small>{hint}</small>}
+    </label>
+  )
+}
+
+const ABOUT = {
+  first_players: 'The first players who deposit enough get points. The time from PayFe decides who was first.',
+  happy_hour: 'Players who deposit enough between two hours get points. All times are US Eastern.',
+}
+
+function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWinners }) {
+  const { kind } = promo
+  const [draft, setDraft] = useState(() => toDraft(promo))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
+  const problem = draftProblem(kind, draft, today)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(promo))
+  const change = (changes) => { setStatus(''); setError(''); setDraft((current) => ({ ...current, ...changes })) }
+  const toggleDay = (day) => change({ days: draft.days.includes(day) ? draft.days.filter((item) => item !== day) : [...draft.days, day].sort() })
+  const switching = draft.enabled !== promo.enabled
+
+  const save = async (event) => {
+    event.preventDefault()
+    if (problem || !dirty || saving) return
+    setSaving(true)
+    setError('')
+    try {
+      const { promo: saved } = await request(API.Save(kind), { method: 'PUT', body: JSON.stringify(fromDraft(kind, draft)) })
+      setDraft(toDraft(saved))
+      setStatus(!switching ? 'Saved. New deposits follow the new settings.' : saved.enabled ? 'It is on. Players see it now.' : 'It is off. Players keep the points they won.')
+      notifyAuditLogUpdated()
+      await onSaved()
+    } catch (problem_) {
+      setError(problem_.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  let live = 'Off. Players do not see it.'
+  if (promo.enabled && kind === 'first_players') live = `On now: ${formatPoints(promo.taken)} of ${formatPoints(promo.rules.players)} places taken`
+  if (promo.enabled && kind === 'happy_hour') live = promo.next?.live ? `Happy hour is running: ${formatPoints(promo.taken)} ${promo.taken === 1 ? 'player' : 'players'} so far` : promo.next ? `On. Next: ${formatShort(promo.next.startsAt)}` : 'On, but its last day is over'
+
+  return (
+    <section className="supervisor-audit-panel card-light gc-supervisor pm-card">
+      <div className="pm-head">
+        <TilePicture name={PROMO_PICTURES[kind]} className="is-row" />
+        <div><h2>{PROMO_NAMES[kind]}</h2><p className={promo.enabled ? 'is-on' : undefined}>{live}</p></div>
+      </div>
+      <p className="pm-about">{ABOUT[kind]}</p>
+      <form onSubmit={save} noValidate>
+        <label className="gc-toggle">
+          <input type="checkbox" checked={draft.enabled} onChange={(event) => change({ enabled: event.target.checked })} />
+          <span aria-hidden="true" />
+          <em>{draft.enabled ? 'On' : 'Off'}{switching && ' (press the button below to confirm)'}</em>
+        </label>
+        <div className="pm-fields">
+          {kind === 'first_players' && <NumberField label="How many players" value={draft.players} onChange={(players) => change({ players })} />}
+          {kind === 'happy_hour' && ['fromHour', 'toHour'].map((key) => (
+            <label className="pm-field" key={key}>
+              <b>{key === 'fromHour' ? 'From' : 'Until'}</b>
+              <select value={draft[key]} onChange={(event) => change({ [key]: Number(event.target.value) })}>
+                {Array.from({ length: 24 }, (_, index) => index + (key === 'toHour' ? 1 : 0)).map((hour) => <option key={hour} value={hour}>{hour === 24 ? 'Midnight' : hourLabel(hour)}</option>)}
+              </select>
+            </label>
+          ))}
+          <NumberField label="Smallest deposit" money value={draft.minDeposit} onChange={(minDeposit) => change({ minDeposit })} />
+          <NumberField label="Points" hint={Number(draft.points) ? `Worth ${formatMoney(Math.round((Number(draft.points) / pointsPerDollar) * 100) / 100)}` : ''} max={7} value={draft.points} onChange={(points) => change({ points })} />
+          {kind === 'happy_hour' && <NumberField label="Most players a day" hint="Empty means no limit" placeholder="No limit" value={draft.players} onChange={(players) => change({ players })} />}
+        </div>
+        {kind === 'happy_hour' && (
+          <fieldset className="pm-choice pm-days">
+            <legend>Days</legend>
+            <div>{[1, 2, 3, 4, 5, 6, 0].map((day) => <button key={day} type="button" className={draft.days.includes(day) ? 'is-on' : undefined} aria-pressed={draft.days.includes(day)} onClick={() => toggleDay(day)}>{DAY_NAMES[day]}</button>)}</div>
+            <label className="pm-last">Last day <input type="date" min={today} value={draft.lastDay} onChange={(event) => change({ lastDay: event.target.value })} />
+              {draft.lastDay
+                ? <button type="button" className="gc-link" onClick={() => change({ lastDay: '' })}>Clear</button>
+                : <button type="button" className="gc-link" onClick={() => change({ lastDay: today, days: [0, 1, 2, 3, 4, 5, 6] })}>Today only</button>}
+            </label>
+            <small>{draft.days.length ? `${daysText(draft, today)}${draft.lastDay ? '' : ', until you switch it off'}` : ''}</small>
+          </fieldset>
+        )}
+        <Choice label={kind === 'happy_hour' ? 'Each player gets it, per day' : 'Each player gets it'} options={TIMES} value={draft.times} onChange={(times) => change({ times })} />
+        <Choice label="Give the points" options={[{ value: false, label: 'Automatically' }, { value: true, label: 'After approval' }]} value={draft.approval} onChange={(approval) => change({ approval })} />
+        {!problem && <p className="pm-cost">{costText(kind, draft, pointsPerDollar)}</p>}
+        {(problem || error) && <p className="gc-error" role="alert">{problem || error}</p>}
+        {status && <div className="status-banner success" role="status">{status}</div>}
+        <div className="pm-actions">
+          <button type="submit" className="gc-primary" disabled={!dirty || saving || Boolean(problem)}>{saving ? 'Saving…' : switching ? (draft.enabled ? 'Switch on' : 'Switch off') : 'Save changes'}</button>
+          {latestRun && <button type="button" className="gc-secondary" onClick={() => onWinners(latestRun.id)}>See winners{latestRun.waiting ? ` (${latestRun.waiting} to approve)` : ''}</button>}
+        </div>
+        {promo.updatedBy && <p className="gc-muted gc-small">Last changed by {promo.updatedBy}</p>}
+      </form>
+    </section>
+  )
+}
+
+// ===================== Supervisor: winners =====================
+
+const STATUS = {
+  checking: { label: 'Checking place', tone: 'pending' },
+  waiting: { label: 'To approve', tone: 'pending' },
+}
+const Pill = ({ status, points }) => <span className={`gc-pill is-${STATUS[status]?.tone || 'completed'}`}>{STATUS[status]?.label || `+${formatPoints(points)} points`}</span>
+
+function AwardActions({ award, busy, confirming, setConfirming, act }) {
+  if (award.status === 'checking') return null
+  if (confirming === award.id) {
+    return (
+      <span className="pm-row-actions">
+        <button type="button" className="gc-btn is-no" disabled={busy} onClick={() => act(award.id, 'remove')}>{award.status === 'given' ? `Take back ${formatPoints(award.points)}` : 'Yes, remove'}</button>
+        <button type="button" className="gc-btn" disabled={busy} onClick={() => setConfirming(null)}>Cancel</button>
+      </span>
+    )
+  }
+  return (
+    <span className="pm-row-actions">
+      {award.status === 'waiting' && <button type="button" className="gc-btn is-ok" disabled={busy} onClick={() => act(award.id, 'approve')}>Approve</button>}
+      <button type="button" className="gc-btn" disabled={busy} onClick={() => setConfirming(award.id)}>Remove</button>
+    </span>
+  )
+}
+
+function Winners({ runId, runs, onChoose, onChanged }) {
+  const [day, setDay] = useState('')
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const [tab, setTab] = useState('winners')
+  const [search, setSearch] = useState('')
+  const [open, setOpen] = useState(null)
+  const [limit, setLimit] = useState(SHOWN)
+  const [confirming, setConfirming] = useState(null)
+  const [busy, setBusy] = useState(false)
+
+  const load = useCallback(() => request(API.Run(runId, day))
+    .then((result) => { setData(result); setError('') })
+    .catch((problem) => setError(problem.message)), [runId, day])
+  useEffect(() => {
+    load()
+    const timer = setInterval(() => { if (!document.hidden) load() }, 30000)
+    return () => clearInterval(timer)
+  }, [load])
+
+  const change = async (work) => {
+    setBusy(true)
+    try {
+      await work()
+      notifyAuditLogUpdated()
+      await Promise.all([load(), onChanged()])
+    } catch (problem) {
+      setError(problem.message)
+    } finally {
+      setBusy(false)
+      setConfirming(null)
+    }
+  }
+  const act = (id, action) => change(() => request(API.Award(id, action), { method: 'POST' }))
+  const players = useMemo(() => groupWinners(data?.winners || []), [data])
+
+  if (!data) return error ? <div className="status-banner error" role="alert">{error}</div> : <p className="gc-muted">Loading…</p>
+  const { run } = data
+  const daily = run.kind === 'happy_hour'
+  const places = !daily || run.rules.players > 0
+  const given = players.reduce((sum, player) => sum + player.points, 0)
+  const waiting = data.winners.filter((award) => award.status === 'waiting')
+  const missed = [...data.missed, ...data.removed.map((award) => ({ ...award, reason: 'removed' }))]
+  const winnersShown = players.filter((player) => matchesSearch(player, search))
+  const missedShown = missed.filter((row) => matchesSearch(row, search))
+  const list = tab === 'winners' ? winnersShown : missedShown
+  const sameKind = runs.filter((item) => item.kind === run.kind)
+
+  return (
+    <section className="supervisor-audit-panel card-light gc-supervisor">
+      <button type="button" className="gc-link pm-back" onClick={() => onChoose(null)}>← Back to promos</button>
+      <div className="pm-head">
+        <TilePicture name={PROMO_PICTURES[run.kind]} className="is-row" />
+        <div>
+          <h2>{PROMO_NAMES[run.kind]}</h2>
+          <p>{formatShort(run.startedAt)} to {run.endedAt ? formatShort(run.endedAt) : 'now (still on)'}</p>
+        </div>
+      </div>
+      <div className="pm-pickers">
+        {sameKind.length > 1 && (
+          <label>Promo<select value={run.id} onChange={(event) => { setDay(''); setData(null); onChoose(Number(event.target.value)) }}>
+            {sameKind.map((item) => <option key={item.id} value={item.id}>{formatShort(item.startedAt)}{item.endedAt ? '' : ' (on now)'}</option>)}
+          </select></label>
+        )}
+        {daily && <label>Day<select value={run.day} onChange={(event) => setDay(event.target.value)}>{run.days.map((item) => <option key={item} value={item}>{formatDay(item)}</option>)}</select></label>}
+      </div>
+      <div className="pm-sum">
+        <span>{places ? <><b>{formatPoints(players.length)}</b> of {formatPoints(run.rules.players)} places taken</> : <><b>{formatPoints(players.length)}</b> {players.length === 1 ? 'player' : 'players'}</>}</span>
+        <span>Given: <b>{formatPoints(given)}</b> points ({formatMoney(Math.round((given / data.pointsPerDollar) * 100) / 100)})</span>
+        {waiting.length > 0 && <button type="button" className="gc-btn is-ok" disabled={busy} onClick={() => change(() => request(API.ApproveAll(run.id), { method: 'POST', body: JSON.stringify({ day: run.day }) }))}>Approve all {waiting.length}</button>}
+      </div>
+      {error && <div className="status-banner error" role="alert">{error}</div>}
+      <div className="gc-tabs pm-tabs" role="tablist">
+        {[['winners', 'Winners', players.length], ['missed', 'Did not get it', data.missedTotal + data.removed.length]].map(([key, label, amount]) => (
+          <button key={key} type="button" role="tab" aria-selected={tab === key} className={tab === key ? 'is-on' : undefined} onClick={() => { setTab(key); setLimit(SHOWN) }}>{label} ({formatPoints(amount)})</button>
+        ))}
+      </div>
+      <input type="search" className="pm-search" placeholder="Search name or phone" aria-label="Search name or phone" value={search} onChange={(event) => { setSearch(event.target.value); setLimit(SHOWN) }} />
+      {list.length === 0 ? <p className="gc-muted">{search ? 'Nobody found.' : tab === 'winners' ? 'No winners yet. A new deposit shows here a few minutes after it is sent.' : 'Nobody missed it.'}</p> : (
+        <table className="data-table gc-table pm-table">
+          <thead><tr>{tab === 'winners' && places && <th>Place</th>}<th>Player</th><th>Deposit</th><th>Sent (US Eastern)</th><th>Result</th><th /></tr></thead>
+          {tab === 'winners' ? (
+            <tbody>
+              {winnersShown.slice(0, limit).map((player) => {
+                const [award] = player.awards
+                const many = player.awards.length > 1
+                const actions = { busy, confirming, setConfirming, act }
+                return [
+                  <tr key={player.phone}>
+                    {places && <td data-label="Place" className="pm-place"><b>{player.place ?? '–'}</b></td>}
+                    <td data-label="Player"><b>{player.name}</b><small>{player.phone}</small></td>
+                    <td data-label="Deposit">{many ? `${player.awards.length} deposits` : formatMoney(award.deposit)}</td>
+                    <td data-label="Sent (US Eastern)">{many ? `First ${formatTime(award.at)}` : formatTime(award.at)}</td>
+                    <td data-label="Result"><Pill status={player.status} points={player.points} />{!many && award.decidedBy && <small>By {award.decidedBy}</small>}</td>
+                    <td className="gc-view-cell">{many
+                      ? <button type="button" className="gc-btn" aria-expanded={open === player.phone} onClick={() => setOpen(open === player.phone ? null : player.phone)}>{open === player.phone ? 'Hide deposits' : 'See deposits'}</button>
+                      : <AwardActions award={award} {...actions} />}</td>
+                  </tr>,
+                  ...(many && open === player.phone ? player.awards.map((item) => (
+                    <tr key={item.id} className="pm-sub">
+                      {places && <td className="pm-empty" />}
+                      <td className="pm-empty" />
+                      <td data-label="Deposit">{formatMoney(item.deposit)}</td>
+                      <td data-label="Sent (US Eastern)">{formatTime(item.at)}</td>
+                      <td data-label="Result"><Pill status={item.status} points={item.points} /></td>
+                      <td className="gc-view-cell"><AwardActions award={item} {...actions} /></td>
+                    </tr>
+                  )) : []),
+                ]
+              })}
+            </tbody>
+          ) : (
+            <tbody>
+              {missedShown.slice(0, limit).map((row, index) => (
+                <tr key={`${row.phone}-${row.at}-${index}`}>
+                  <td data-label="Player"><b>{row.name}</b><small>{row.phone}</small></td>
+                  <td data-label="Deposit">{formatMoney(row.deposit)}</td>
+                  <td data-label="Sent (US Eastern)">{formatTime(row.at)}</td>
+                  <td data-label="Result">{reasonText(row)}{row.decidedBy && <small>By {row.decidedBy}</small>}</td>
+                  <td className="gc-view-cell">{row.id && <button type="button" className="gc-btn" disabled={busy} onClick={() => act(row.id, 'restore')}>Give back</button>}</td>
+                </tr>
+              ))}
+            </tbody>
+          )}
+        </table>
+      )}
+      {list.length > limit && <button type="button" className="gc-secondary is-wide" onClick={() => setLimit(limit + SHOWN)}>Show more ({formatPoints(list.length - limit)} left)</button>}
+    </section>
+  )
+}
+
+function SupervisorPromos() {
+  const [params, setParams] = useSearchParams()
+  const [data, setData] = useState(null)
+  const [error, setError] = useState('')
+  const runId = Number(params.get('winners')) || null
+  const load = useCallback(() => request(API.Manage).then((result) => { setData(result); setError('') }).catch((problem) => setError(problem.message)), [])
+  useEffect(() => { load() }, [load])
+  const choose = (id) => { setParams(id ? { winners: String(id) } : {}); window.scrollTo(0, 0) }
+
+  if (!data) return error ? <div className="status-banner error" role="alert">{error}</div> : <p className="gc-muted">Loading…</p>
+  if (runId) return <Winners key={runId} runId={runId} runs={data.runs} onChoose={choose} onChanged={load} />
+  return (
+    <>
+      {error && <div className="status-banner error" role="alert">{error}</div>}
+      <div className="pm-grid">
+        {data.promos.map((promo) => (
+          <PromoSettings key={promo.kind} promo={promo} pointsPerDollar={data.pointsPerDollar} today={data.today} latestRun={data.runs.find((run) => run.kind === promo.kind)} onSaved={load} onWinners={choose} />
+        ))}
+      </div>
+      <p className="gc-muted gc-small">Only deposits sent while a promo is on count, before fees, from players who signed up. A deposit is checked for about 10 minutes before the points are given. A refund takes the points back. A deposit that fits both promos gets the bigger one.</p>
+    </>
+  )
+}
+
+export function SupervisorPromosPage() {
+  return (
+    <AppLayout route="supervisor">
+      <div className="page-header compact"><StaffTitle picture="promos">Promos</StaffTitle></div>
+      <SupervisorPromos />
+    </AppLayout>
+  )
+}

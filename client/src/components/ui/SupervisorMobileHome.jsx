@@ -19,6 +19,7 @@ export const SUPERVISOR_HOME_TILES = [
   { label: 'Daily Missions', picture: 'missions', to: '/supervisor/missions', tone: 'gold' },
   { label: 'Game Credit Requests', picture: 'claim', to: '/supervisor/game-credit?tab=requests', tone: 'green' },
   { label: 'Game Credit Configuration', picture: 'creditSettings', to: '/supervisor/game-credit?tab=configuration', tone: 'gold' },
+  { label: 'Promos', picture: 'promos', to: '/supervisor/promos', tone: 'gold' },
   { label: 'Cashback', picture: 'cashback', to: '/supervisor/cashback', tone: 'green', badge: 'cashback' },
   { label: 'Audit Logs', picture: 'audit', to: '/supervisor/audit-logs', tone: 'orange' },
   { label: 'Support Chat', picture: 'chat', to: '/supervisor/chat', tone: 'cyan', badge: 'chat' },

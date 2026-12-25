@@ -1,0 +1,147 @@
+// Promos: the words, sums and form checks for the player and supervisor pages.
+
+export const PROMO_NAMES = { first_players: 'First players bonus', happy_hour: 'Happy hour' }
+export const PROMO_PICTURES = { first_players: 'firstPlayers', happy_hour: 'happyHour' }
+export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+export const TIMES = [{ value: 1, label: 'Once' }, { value: 2, label: 'Twice' }, { value: 0, label: 'Every deposit' }]
+
+const number = (value) => Number(value || 0).toLocaleString('en-US')
+export const formatPoints = number
+export const formatMoney = (value) => {
+  const amount = Number(value || 0)
+  return `$${amount.toLocaleString('en-US', Number.isInteger(amount) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
+export const hourLabel = (hour) => `${hour % 12 || 12} ${hour % 24 < 12 ? 'AM' : 'PM'}`
+
+const shortDay = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })
+
+// "Every day", "Fri, Sat, Sun", "Jan 5 only", "Every day until Jan 5"
+export function daysText({ days, lastDay }, today) {
+  if (lastDay && lastDay === today) return 'Today only'
+  // Weeks are read from Monday, so a weekend stays together.
+  const names = days.length === 7 ? 'Every day' : [1, 2, 3, 4, 5, 6, 0].filter((day) => days.includes(day)).map((day) => DAY_NAMES[day]).join(', ')
+  return lastDay ? `${names} until ${shortDay(lastDay)}` : names
+}
+
+const oftenText = (kind, times) => {
+  const daily = kind === 'happy_hour' ? ' a day' : ''
+  if (times === 0) return 'You get it on every deposit'
+  return times === 2 ? `Up to 2 times${daily} for each player` : `Once${daily} for each player`
+}
+
+// What a player reads about a promo that is on.
+export function offerText(promo) {
+  const { kind, points, minDeposit, players, times } = promo
+  const send = `Send ${formatMoney(minDeposit)} or more in one deposit`
+  if (kind === 'first_players') {
+    return { title: `${number(points)} points for the first ${number(players)} ${players === 1 ? 'player' : 'players'}`, text: send, often: oftenText(kind, times) }
+  }
+  return {
+    title: `Happy hour: ${number(points)} points`,
+    text: `${send}, ${hourLabel(promo.fromHour)} to ${hourLabel(promo.toHour)} US Eastern`,
+    often: oftenText(kind, times),
+  }
+}
+
+// "2 days 3 h", "3 h 05 min", "4 min 09 s"
+export function shortTime(milliseconds) {
+  const seconds = Math.max(0, Math.ceil(milliseconds / 1000))
+  const [days, hours, minutes] = [Math.floor(seconds / 86400), Math.floor(seconds / 3600) % 24, Math.floor(seconds / 60) % 60]
+  const two = (value) => String(value).padStart(2, '0')
+  if (days) return `${days} ${days === 1 ? 'day' : 'days'} ${hours} h`
+  if (hours) return `${hours} h ${two(minutes)} min`
+  return `${minutes} min ${two(seconds % 60)} s`
+}
+
+// The state of a promo for a player: { label, tone: 'on' | 'soon' | 'full', percent, over }.
+// `over` means the hour that was shown has ended, so the page should load the next one.
+export function promoState(promo, now = Date.now()) {
+  const full = promo.placesLeft === 0
+  if (promo.kind === 'first_players') {
+    const taken = promo.players - promo.placesLeft
+    return {
+      label: full ? `All ${number(promo.players)} places are taken` : `${number(promo.placesLeft)} of ${number(promo.players)} places left`,
+      tone: full ? 'full' : 'on', percent: Math.min(100, Math.round((taken / promo.players) * 1000) / 10), over: false,
+    }
+  }
+  const [starts, ends] = [Date.parse(promo.startsAt), Date.parse(promo.endsAt)]
+  if (now >= ends) return { label: 'This happy hour is over', tone: 'full', percent: null, over: true }
+  if (now < starts) return { label: `Starts in ${shortTime(starts - now)}`, tone: 'soon', percent: null, over: false }
+  if (full) return { label: 'All places for today are taken', tone: 'full', percent: null, over: false }
+  const left = promo.placesLeft === null ? '' : ` · ${number(promo.placesLeft)} ${promo.placesLeft === 1 ? 'place' : 'places'} left`
+  return { label: `On now, ends in ${shortTime(ends - now)}${left}`, tone: 'on', percent: null, over: false }
+}
+
+// What the player already has from a promo, or null.
+export function mineText(promo) {
+  const given = promo.mine.filter((item) => item.status === 'given').reduce((sum, item) => sum + item.points, 0)
+  if (given) return { text: `You got ${number(given)} points${promo.kind === 'happy_hour' ? ' today' : ''}`, tone: 'ok' }
+  if (promo.mine.some((item) => item.status === 'waiting')) return { text: 'You got a place. Our team is approving your points.', tone: 'wait' }
+  if (promo.mine.length) return { text: 'We are checking your deposit. This takes about 10 minutes.', tone: 'wait' }
+  return null
+}
+
+// ---------- Supervisor form ----------
+
+export const toDraft = ({ enabled, rules }) => ({
+  enabled, ...rules, minDeposit: String(rules.minDeposit), points: String(rules.points),
+  players: rules.players ? String(rules.players) : '', lastDay: rules.lastDay || '',
+})
+
+export function fromDraft(kind, draft) {
+  const body = { enabled: draft.enabled, players: Number(draft.players || 0), minDeposit: Number(draft.minDeposit), points: Number(draft.points), times: draft.times, approval: draft.approval }
+  return kind === 'happy_hour' ? { ...body, fromHour: draft.fromHour, toHour: draft.toHour, days: draft.days, lastDay: draft.lastDay || null } : body
+}
+
+export function draftProblem(kind, draft, today) {
+  if (kind === 'first_players' && !(Number(draft.players) >= 1 && Number(draft.players) <= 100000)) return 'Fill in how many players can get it.'
+  if (!(Number(draft.minDeposit) >= 1 && Number(draft.minDeposit) <= 100000)) return 'The smallest deposit must be from $1 to $100,000.'
+  if (!(Number(draft.points) >= 1 && Number(draft.points) <= 1000000)) return 'The points must be from 1 to 1,000,000.'
+  if (kind === 'happy_hour') {
+    if (draft.toHour <= draft.fromHour) return 'The end must be after the start.'
+    if (!draft.days.length) return 'Choose at least one day.'
+    if (draft.enabled && draft.lastDay && draft.lastDay < today) return 'The last day is already over. Choose a later day, or clear it.'
+  }
+  return ''
+}
+
+// What it can cost, in one line.
+export function costText(kind, draft, pointsPerDollar) {
+  const rules = fromDraft(kind, draft)
+  const dollars = (points) => formatMoney(Math.round((points / pointsPerDollar) * 100) / 100)
+  const each = rules.points * (rules.times || 1)
+  const daily = kind === 'happy_hour' ? ' a day' : ''
+  if (rules.times === 0) return `No fixed top cost: each deposit costs ${dollars(rules.points)} (${number(rules.points)} points).`
+  if (!rules.players) return `No fixed top cost: each player can cost ${dollars(each)}${daily} (${number(each)} points).`
+  return `Most it can cost${daily}: ${number(rules.players)} × ${number(each)} points = ${dollars(rules.players * each)}.`
+}
+
+// ---------- Winners ----------
+
+const REASONS = {
+  too_early: 'Before the promo started', full: 'All places were taken', refunded: 'Refunded', not_completed: 'Payment not completed',
+  removed: 'Removed by staff', other_promo: 'Got the other promo, which gives more', outside_hours: 'Outside the happy hour',
+  new: 'Just arrived, being checked', too_late: 'Arrived too late from PayFe',
+}
+export const reasonText = ({ reason, minDeposit }) => (reason === 'too_small' ? `Under ${formatMoney(minDeposit)}` : REASONS[reason] || 'Did not fit the promo')
+
+// One line per player, in the order of their places, with every deposit that won.
+export function groupWinners(winners) {
+  const players = new Map()
+  for (const award of winners) {
+    if (!players.has(award.phone)) players.set(award.phone, { phone: award.phone, name: award.name, place: award.place, awards: [], points: 0 })
+    const player = players.get(award.phone)
+    player.awards.push(award)
+    if (award.status === 'given') player.points += award.points
+  }
+  return [...players.values()].map((player) => ({
+    ...player,
+    status: ['checking', 'waiting'].find((status) => player.awards.some((award) => award.status === status)) || 'given',
+  }))
+}
+
+export function matchesSearch(row, search) {
+  const text = search.trim().toLowerCase()
+  const digits = text.replace(/\D/g, '')
+  return !text || row.name.toLowerCase().includes(text) || (digits.length >= 3 && row.phone.includes(digits))
+}

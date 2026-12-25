@@ -1,0 +1,619 @@
+// Deposit promos that supervisors switch on and off:
+//   first_players  the first N players who deposit at least $X get points
+//   happy_hour     deposits of at least $X between two hours (US Eastern) get points
+//
+// Each time a promo is switched on it starts a new run (promo_runs). A run keeps every version of
+// its rules with the time it was saved, so a change only counts for deposits made after it.
+//
+// decide() is the only place that says who gets what. It goes through the deposits in the order
+// PayFe says they were sent. A deposit is "checking" for the first minutes, because one that was
+// sent earlier can still arrive; after that it is given (or waits for a supervisor). A deposit
+// that fits both promos gets the bigger one. What was given stays given: a deposit that shows up
+// late never takes a place away from someone.
+//
+// promo_awards holds one row per deposit at most, so no deposit is ever paid twice. The points
+// count toward a player's balance only while the row is 'given' (see getPointsSummary).
+const express = require('express');
+const db = require('./db');
+const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
+const { writeAuditLog } = require('./auditLog');
+const { createNotification, notifySupervisors } = require('./notificationService');
+const { requestRoomId } = require('./gameRooms');
+const { loadConfig } = require('./gameCredit');
+const { addDays, easternDateString, easternIso, toEasternWallTime } = require('./easternTime');
+const { isFeatureOn } = require('./roomFeatures');
+
+const KINDS = ['first_players', 'happy_hour'];
+const NAMES = { first_players: 'First players bonus', happy_hour: 'Happy hour' };
+const JOB_SECONDS = 60;
+const SETTLE_MINUTES = 10;
+// How long after a run ends, or after a happy hour, a deposit may still arrive and count. PayFe is
+// read again for the last 25 hours.
+const LATE_HOURS = 26;
+// Refunds take points back for this long, as for Refer a Friend.
+const TAKE_BACK_DAYS = 90;
+const MISSED_BEFORE_MINUTES = 60;
+const LIST_LIMIT = 500;
+// Why a player got nothing, the closest miss first.
+const REASON_ORDER = ['new', 'full', 'other_promo', 'refunded', 'removed', 'not_completed', 'too_late', 'too_early', 'too_small', 'outside_hours'];
+const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
+
+const DEFAULTS = {
+  first_players: { players: 300, minDeposit: 100, points: 1000, times: 1, approval: false },
+  happy_hour: { players: 0, minDeposit: 50, points: 3000, times: 1, approval: false, fromHour: 20, toHour: 21, days: ALL_DAYS, lastDay: null },
+};
+
+const wall = (date) => toEasternWallTime(date.toISOString());
+const minutesBefore = (date, minutes) => new Date(date.getTime() - minutes * 60000);
+const parseJson = (value) => (typeof value === 'string' ? JSON.parse(value) : value);
+const cents = (value) => Math.round(Number(value || 0) * 100);
+const isCompleted = (status) => String(status || '').trim().toLowerCase() === 'completed';
+const weekday = (day) => new Date(`${day}T00:00:00Z`).getUTCDay();
+const whole = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
+
+// ---------- Rules (pure) ----------
+
+// The settings from the form, or what is wrong with them.
+function readSettings(kind, body, today = easternDateString()) {
+  if (typeof body?.enabled !== 'boolean') return { error: 'Choose whether the promo is on or off.' };
+  const rules = { players: body.players, minDeposit: body.minDeposit, points: body.points, times: body.times, approval: body.approval };
+  if (kind === 'first_players' && !whole(rules.players, 1, 100000)) return { error: 'The number of players must be a whole number from 1 to 100,000.' };
+  if (kind === 'happy_hour' && !whole(rules.players, 0, 100000)) return { error: 'The most players a day must be a whole number up to 100,000, or empty for no limit.' };
+  if (!whole(rules.minDeposit, 1, 100000)) return { error: 'The smallest deposit must be a whole dollar amount from $1 to $100,000.' };
+  if (!whole(rules.points, 1, 1000000)) return { error: 'The points must be a whole number from 1 to 1,000,000.' };
+  if (![0, 1, 2].includes(rules.times)) return { error: 'Choose how often each player gets it.' };
+  if (typeof rules.approval !== 'boolean') return { error: 'Choose how the points are given.' };
+  if (kind === 'happy_hour') {
+    if (!whole(body.fromHour, 0, 23) || !whole(body.toHour, 1, 24) || body.toHour <= body.fromHour) return { error: 'The end of the happy hour must be after its start.' };
+    const days = Array.isArray(body.days) ? ALL_DAYS.filter((day) => body.days.includes(day)) : [];
+    if (!days.length) return { error: 'Choose at least one day of the week.' };
+    const lastDay = body.lastDay || null;
+    if (lastDay !== null && (!/^\d{4}-\d{2}-\d{2}$/.test(lastDay) || Number.isNaN(Date.parse(`${lastDay}T00:00:00Z`)) || addDays(lastDay, 0) !== lastDay)) return { error: 'Choose a real date for the last day.' };
+    if (lastDay && body.enabled && lastDay < today) return { error: 'The last day is already over. Choose a later day, or leave it empty.' };
+    Object.assign(rules, { fromHour: body.fromHour, toHour: body.toHour, days, lastDay });
+  }
+  return { enabled: body.enabled, rules };
+}
+
+const isOpenDay = (rules, day) => rules.days.includes(weekday(day)) && (!rules.lastDay || day <= rules.lastDay);
+const inHours = (rules, at) => {
+  const hour = Number(at.slice(11, 13));
+  return hour >= rules.fromHour && hour < rules.toHour;
+};
+
+// The happy hour that is running, or else the next one: { live, startsAt, endsAt } or null.
+function nextHappyHour(rules, now) {
+  const today = easternDateString(now);
+  const at = wall(now);
+  for (let ahead = 0; ahead <= 7; ahead += 1) {
+    const day = addDays(today, ahead);
+    if (!isOpenDay(rules, day)) continue;
+    const time = (hour) => (hour === 24 ? `${addDays(day, 1)} 00:00:00` : `${day} ${String(hour).padStart(2, '0')}:00:00`);
+    const [start, end] = [time(rules.fromHour), time(rules.toHour)];
+    if (at < end) return { live: at >= start, startsAt: easternIso(start), endsAt: easternIso(end) };
+  }
+  return null;
+}
+
+const rulesAt = (run, at) => run.versions.findLast((version) => version.at <= at) || null;
+const rulesNow = (run) => run.versions.at(-1);
+const inRun = (run, at) => at >= run.from && (!run.to || at < run.to);
+
+// The places of the first players bonus belong to a run; those of the happy hour to a day, also
+// when it was switched off and on again that day.
+const groupKey = (kind, runId, day) => (kind === 'happy_hour' ? `day:${day}` : `run:${runId}`);
+
+// Who gets what. `deposits` are { id, phone, sent, at, status }, oldest first. `awards` are the
+// stored rows; only given, waiting and removed ones matter here, they are never decided again.
+// Returns `won` (new or still being checked) and `missed` (with a reason per run).
+function decide({ runs, deposits, awards, settledUntil }) {
+  const groups = new Map();
+  const group = (key) => {
+    if (!groups.has(key)) groups.set(key, { players: new Map(), places: new Set(), removed: new Set() });
+    return groups.get(key);
+  };
+  const seat = (state, phone, place) => {
+    const player = state.players.get(phone) || { count: 0, place };
+    player.count += 1;
+    state.players.set(phone, player);
+    if (player.place) state.places.add(player.place);
+    return player.place;
+  };
+  const fixed = new Set();
+  for (const award of awards) {
+    if (!['given', 'waiting', 'removed'].includes(award.status)) continue;
+    fixed.add(award.transactionId);
+    const state = group(groupKey(award.kind, award.runId, award.day));
+    if (award.status === 'removed') state.removed.add(award.phone);
+    else seat(state, award.phone, award.place);
+  }
+  const won = [];
+  const missed = [];
+  for (const deposit of deposits) {
+    if (fixed.has(deposit.id)) continue;
+    const day = deposit.at.slice(0, 10);
+    const fits = [];
+    for (const run of runs) {
+      if (!inRun(run, deposit.at)) continue;
+      const rules = rulesAt(run, deposit.at);
+      if (!rules) continue;
+      const state = group(groupKey(run.kind, run.id, day));
+      const player = state.players.get(deposit.phone);
+      const limit = rulesNow(run).players;
+      const reason = run.kind === 'happy_hour' && !(isOpenDay(rules, day) && inHours(rules, deposit.at)) ? 'outside_hours'
+        : cents(deposit.sent) < cents(rules.minDeposit) ? 'too_small'
+          : !isCompleted(deposit.status) ? (/refund/i.test(deposit.status) ? 'refunded' : 'not_completed')
+            : state.removed.has(deposit.phone) ? 'removed'
+              : player && rules.times && player.count >= rules.times ? 'had_it'
+                : !player && limit && state.players.size >= limit ? 'full'
+                  : null;
+      if (reason) missed.push({ runId: run.id, deposit, reason, minDeposit: rules.minDeposit });
+      else fits.push({ run, rules, state });
+    }
+    // The bigger one; when they give the same, the one without a clock.
+    fits.sort((a, b) => b.rules.points - a.rules.points || KINDS.indexOf(a.run.kind) - KINDS.indexOf(b.run.kind));
+    const [best, ...others] = fits;
+    for (const { run, rules } of others) missed.push({ runId: run.id, deposit, reason: 'other_promo', minDeposit: rules.minDeposit });
+    if (!best) continue;
+    let free = 1;
+    while (best.state.places.has(free)) free += 1;
+    const place = seat(best.state, deposit.phone, free);
+    won.push({
+      runId: best.run.id, kind: best.run.kind, day, transactionId: deposit.id, phone: deposit.phone, at: deposit.at,
+      sent: deposit.sent, points: best.rules.points, place,
+      status: deposit.at > settledUntil ? 'checking' : best.rules.approval ? 'waiting' : 'given',
+    });
+  }
+  return { won, missed };
+}
+
+// ---------- Reading ----------
+
+const readRun = (row) => ({ id: Number(row.id), kind: row.kind, from: row.started_at, to: row.ended_at || null, versions: parseJson(row.versions), startedBy: row.started_by || '', endedBy: row.ended_by || '' });
+const RUN_SQL = `SELECT id, kind, versions, started_by, ended_by, DATE_FORMAT(started_at, '%Y-%m-%d %H:%i:%s') AS started_at,
+  DATE_FORMAT(ended_at, '%Y-%m-%d %H:%i:%s') AS ended_at FROM promo_runs`;
+const AWARD_SQL = `SELECT id, run_id AS runId, kind, DATE_FORMAT(promo_day, '%Y-%m-%d') AS day, transaction_id AS transactionId, phone,
+  DATE_FORMAT(deposited_at, '%Y-%m-%d %H:%i:%s') AS at, deposit, points, place, status, decided_by AS decidedBy FROM promo_awards`;
+
+async function getPromo(conn, gameRoomId, kind) {
+  const [[row]] = await conn.query('SELECT enabled, rules, run_id, updated_by FROM promo_settings WHERE game_room_id = ? AND kind = ?', [gameRoomId, kind]);
+  return {
+    kind,
+    enabled: Boolean(Number(row?.enabled)),
+    rules: { ...DEFAULTS[kind], ...(row ? parseJson(row.rules) : {}) },
+    runId: row?.run_id ? Number(row.run_id) : null,
+    updatedBy: row?.updated_by || '',
+  };
+}
+
+const getPromos = (conn, gameRoomId) => Promise.all(KINDS.map((kind) => getPromo(conn, gameRoomId, kind)));
+
+// Deposits of approved players with an app login, sent to the room from `from` on (Eastern).
+async function readDeposits(conn, gameRoomId, from, to = null) {
+  const [rows] = await conn.query(
+    `SELECT t.transaction_id AS id, t.phone, a.name, COALESCE(t.amount_before_fees, t.transaction_amount) AS sent, t.transaction_status AS status,
+            DATE_FORMAT(t.transaction_datetime, '%Y-%m-%d %H:%i:%s') AS at
+     FROM transactions t
+     JOIN applications a ON a.phone = t.phone AND a.game_room_id = t.game_room_id AND a.status = 'approved'
+     JOIN customers c ON c.phone = t.phone
+     WHERE t.game_room_id = ? AND t.transaction_type = 'send' AND NULLIF(TRIM(t.gr_name), '') IS NOT NULL
+       AND t.transaction_datetime >= ?${to ? ' AND t.transaction_datetime < ?' : ''}
+     ORDER BY t.transaction_datetime, t.transaction_id`,
+    to ? [gameRoomId, from, to] : [gameRoomId, from],
+  );
+  return rows.map((row) => ({ ...row, id: String(row.id), sent: Number(row.sent) }));
+}
+
+// ---------- The timed check ----------
+
+async function notifyPlayer(conn, gameRoomId, phone, { title, message, type, key }) {
+  await createNotification({
+    connection: conn, gameRoomId, recipientRole: 'customer', recipientId: phone, title, message, type,
+    eventKey: key, actionUrl: '/customer/game-credit', metadata: { kind: 'promo', actionLabel: 'Claim game credit' },
+  });
+}
+
+const tellWinner = (conn, gameRoomId, award, now) => notifyPlayer(conn, gameRoomId, award.phone, {
+  title: `You got ${Number(award.points).toLocaleString('en-US')} points 🎉`, type: 'success', key: `promo:${award.id}:given:${now.getTime()}`,
+  message: `${NAMES[award.kind]}: your deposit of $${Number(award.deposit).toLocaleString('en-US')} earned ${Number(award.points).toLocaleString('en-US')} points.`,
+});
+
+const tellTakenBack = (conn, gameRoomId, award, now, why) => notifyPlayer(conn, gameRoomId, award.phone, {
+  title: 'Promo points taken back', type: 'warning', key: `promo:${award.id}:back:${now.getTime()}`,
+  message: `${NAMES[award.kind]}: ${why}, so ${Number(award.points).toLocaleString('en-US')} points were taken back.`,
+});
+
+// Supervisors hear each thing once (the event key may exist only once per supervisor).
+async function tellSupervisorsOnce(conn, gameRoomId, notice) {
+  const [[told]] = await conn.query("SELECT 1 AS found FROM notifications WHERE game_room_id = ? AND recipient_role = 'supervisor' AND event_key = ? LIMIT 1", [gameRoomId, notice.eventKey]);
+  if (!told) await notifySupervisors({ connection: conn, gameRoomId, ...notice });
+}
+
+// One room at a time, whoever asks: the timed check and the supervisors' buttons share this lock.
+async function withRoomLock(gameRoomId, seconds, work) {
+  const conn = await db.getConnection();
+  const lockName = `${process.env.DB_NAME || 'p4p'}:promos:${gameRoomId}`.slice(-64);
+  let locked = false;
+  try {
+    const [[lock]] = await conn.query('SELECT GET_LOCK(?, ?) AS acquired', [lockName, seconds]);
+    locked = Boolean(Number(lock?.acquired));
+    if (!locked) return undefined;
+    await conn.beginTransaction();
+    const result = await work(conn);
+    await conn.commit();
+    return result;
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    throw error;
+  } finally {
+    if (locked) await conn.query('SELECT RELEASE_LOCK(?)', [lockName]).catch(() => {});
+    conn.release();
+  }
+}
+
+async function endRun(conn, gameRoomId, promo, at, by) {
+  await conn.query('UPDATE promo_runs SET ended_at = GREATEST(started_at, ?), ended_by = ? WHERE id = ? AND game_room_id = ? AND ended_at IS NULL', [at, by, promo.runId, gameRoomId]);
+  await conn.query('UPDATE promo_settings SET enabled = 0 WHERE game_room_id = ? AND kind = ?', [gameRoomId, promo.kind]);
+}
+
+// Points of deposits that were refunded or removed since.
+async function takeBackRefunds(conn, gameRoomId, now) {
+  const [rows] = await conn.query(
+    `${AWARD_SQL} WHERE game_room_id = ? AND status IN ('given', 'waiting') AND deposited_at >= ?
+       AND NOT EXISTS (SELECT 1 FROM transactions t WHERE t.game_room_id = promo_awards.game_room_id AND t.transaction_id = promo_awards.transaction_id
+         AND t.phone = promo_awards.phone AND LOWER(TRIM(t.transaction_status)) = 'completed')`,
+    [gameRoomId, wall(minutesBefore(now, TAKE_BACK_DAYS * 1440))],
+  );
+  for (const award of rows) {
+    await conn.query("UPDATE promo_awards SET status = 'lost', place = NULL WHERE id = ?", [award.id]);
+    if (award.status === 'given') await tellTakenBack(conn, gameRoomId, award, now, 'your deposit was refunded');
+  }
+  return rows.length;
+}
+
+async function processRoom(conn, gameRoomId, now) {
+  const totals = { given: 0, waiting: 0, checking: 0, takenBack: await takeBackRefunds(conn, gameRoomId, now) };
+  const featureOn = await isFeatureOn(gameRoomId, 'promos', conn);
+  const today = easternDateString(now);
+  for (const promo of (await getPromos(conn, gameRoomId)).filter((item) => item.enabled)) {
+    if (!featureOn) await endRun(conn, gameRoomId, promo, wall(now), 'Promos switched off for this game room');
+    else if (promo.rules.lastDay && promo.rules.lastDay < today) await endRun(conn, gameRoomId, promo, `${addDays(promo.rules.lastDay, 1)} 00:00:00`, 'Last day reached');
+  }
+
+  const lateFrom = wall(minutesBefore(now, LATE_HOURS * 60));
+  const [runRows] = await conn.query(`${RUN_SQL} WHERE game_room_id = ? AND (ended_at IS NULL OR ended_at >= ?) ORDER BY id`, [gameRoomId, lateFrom]);
+  const runs = runRows.map(readRun);
+  // The first players bonus looks at its whole run, so a place that comes free goes to the next
+  // in line. The happy hour is decided within the day.
+  const from = runs.map((run) => (run.kind === 'first_players' || run.from > lateFrom ? run.from : lateFrom)).sort()[0] || wall(now);
+  // Everything already decided for the deposits below, by either promo, so none is paid twice.
+  const [stored] = await conn.query(
+    `${AWARD_SQL} WHERE game_room_id = ? AND (status = 'checking' OR deposited_at >= ? OR (kind = 'happy_hour' AND promo_day >= ?))`,
+    [gameRoomId, from, lateFrom.slice(0, 10)],
+  );
+  if (!runs.length && !stored.length) return totals;
+  const deposits = runs.length ? await readDeposits(conn, gameRoomId, from) : [];
+  const { won } = decide({
+    runs: runs.map((run) => (run.kind === 'happy_hour' && run.from < lateFrom ? { ...run, from: lateFrom } : run)),
+    deposits, awards: stored, settledUntil: wall(minutesBefore(now, SETTLE_MINUTES)),
+  });
+
+  const storedById = new Map(stored.map((award) => [award.transactionId, award]));
+  const askFor = new Map();
+  for (const award of won) {
+    totals[award.status] += 1;
+    const old = storedById.get(award.transactionId);
+    storedById.delete(award.transactionId);
+    if (old && old.status === award.status && Number(old.runId) === award.runId && old.place === award.place && Number(old.points) === award.points && cents(old.deposit) === cents(award.sent)) continue;
+    const [saved] = await conn.query(
+      `INSERT INTO promo_awards (game_room_id, run_id, kind, promo_day, transaction_id, phone, deposited_at, deposit, points, place, status)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), run_id = VALUES(run_id), kind = VALUES(kind), promo_day = VALUES(promo_day), phone = VALUES(phone),
+         deposited_at = VALUES(deposited_at), deposit = VALUES(deposit), points = VALUES(points), place = VALUES(place), status = VALUES(status), decided_by = NULL`,
+      [gameRoomId, award.runId, award.kind, award.day, award.transactionId, award.phone, award.at, award.sent, award.points, award.place, award.status],
+    );
+    if (award.status === 'given') await tellWinner(conn, gameRoomId, { ...award, id: saved.insertId, deposit: award.sent }, now);
+    if (award.status === 'waiting') askFor.set(award.runId, award.kind);
+  }
+  const gone = [...storedById.values()].filter((award) => award.status === 'checking').map((award) => award.id);
+  if (gone.length) await conn.query("DELETE FROM promo_awards WHERE id IN (?) AND status = 'checking'", [gone]);
+
+  // At most one reminder per promo and day: a list of 300 must not send 300 notices.
+  for (const [runId, kind] of askFor) {
+    await tellSupervisorsOnce(conn, gameRoomId, {
+      title: 'Promo points need approval', message: `${NAMES[kind]}: players are waiting for their points.`,
+      eventKey: `promo-approve:${runId}:${today}`, actionUrl: `/supervisor/promos?winners=${runId}`, metadata: { kind: 'promo', actionLabel: 'See winners' },
+    });
+  }
+  for (const run of runs.filter((item) => item.kind === 'first_players' && !item.to)) {
+    const limit = rulesNow(run).players;
+    const [[{ taken }]] = await conn.query("SELECT COUNT(DISTINCT phone) AS taken FROM promo_awards WHERE run_id = ? AND status IN ('given', 'waiting')", [run.id]);
+    if (Number(taken) >= limit) {
+      await tellSupervisorsOnce(conn, gameRoomId, {
+        title: `All ${limit.toLocaleString('en-US')} places are taken`, message: `${NAMES.first_players} is full. Switch it off when you are done with it.`,
+        eventKey: `promo-full:${run.id}:${limit}`, actionUrl: `/supervisor/promos?winners=${run.id}`, metadata: { kind: 'promo', actionLabel: 'See winners' },
+      });
+    }
+  }
+  return totals;
+}
+
+async function processPromos({ now = new Date() } = {}) {
+  const [rooms] = await db.query('SELECT DISTINCT game_room_id AS id FROM promo_runs');
+  const totals = { given: 0, waiting: 0, checking: 0, takenBack: 0 };
+  for (const room of rooms) {
+    try {
+      const done = await withRoomLock(room.id, 0, (conn) => processRoom(conn, room.id, now));
+      for (const key of Object.keys(done || {})) totals[key] += done[key];
+    } catch (error) {
+      // One room's problem must not hold up the others.
+      console.error(`promos of room ${room.id} failed:`, error);
+    }
+  }
+  return totals;
+}
+
+function startPromoJobs() {
+  let running = false;
+  const run = async () => {
+    if (running) return;
+    running = true;
+    await processPromos().catch((error) => console.error('promo job failed:', error));
+    running = false;
+  };
+  run();
+  setInterval(run, JOB_SECONDS * 1000).unref();
+}
+
+// ---------- What people see ----------
+
+const router = express.Router();
+router.use((req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
+
+const actorName = (req) => String(req.user.name || req.user.username || 'Supervisor').slice(0, 255);
+const serverError = (res, what, error) => {
+  console.error(`${what} failed:`, error);
+  return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Something went wrong. Please try again.' });
+};
+const refuse = (res, status, code, message) => res.status(status).json({ success: false, code, message });
+const busy = (res) => refuse(res, 503, 'BUSY', 'The winners are being checked right now. Please try again in a moment.');
+
+const groupSql = (kind) => (kind === 'happy_hour' ? "kind = 'happy_hour' AND promo_day = ?" : 'run_id = ?');
+
+async function placesTaken(conn, gameRoomId, promo, today) {
+  const [[row]] = await conn.query(
+    `SELECT COUNT(DISTINCT phone) AS taken FROM promo_awards WHERE game_room_id = ? AND ${groupSql(promo.kind)} AND status IN ('given', 'waiting', 'checking')`,
+    [gameRoomId, promo.kind === 'happy_hour' ? today : promo.runId],
+  );
+  return Number(row.taken);
+}
+
+// The promos that are on, for the player's home page and Promos page. Nothing while all are off.
+router.get('/me', requireCustomerAuth, async (req, res) => {
+  try {
+    const gameRoomId = requestRoomId(req);
+    const now = new Date();
+    const today = easternDateString(now);
+    const promos = [];
+    for (const promo of (await getPromos(db, gameRoomId)).filter((item) => item.enabled)) {
+      const { rules, kind } = promo;
+      const next = kind === 'happy_hour' ? nextHappyHour(rules, now) : null;
+      if (kind === 'happy_hour' && !next) continue;
+      const [mine] = await db.query(
+        `${AWARD_SQL} WHERE game_room_id = ? AND phone = ? AND ${groupSql(kind)} AND status IN ('given', 'waiting', 'checking') ORDER BY deposited_at, id`,
+        [gameRoomId, req.customerPhone, kind === 'happy_hour' ? today : promo.runId],
+      );
+      promos.push({
+        kind, players: rules.players, minDeposit: rules.minDeposit, points: rules.points, times: rules.times,
+        placesLeft: rules.players ? Math.max(0, rules.players - await placesTaken(db, gameRoomId, promo, today)) : null,
+        ...(next ? { fromHour: rules.fromHour, toHour: rules.toHour, days: rules.days, lastDay: rules.lastDay, ...next } : {}),
+        mine: mine.map((award) => ({ status: award.status, points: Number(award.points), deposit: Number(award.deposit), at: easternIso(award.at) })),
+      });
+    }
+    return res.json({ success: true, promos, pointsPerDollar: (await loadConfig(db, gameRoomId)).pointsPerDollar });
+  } catch (error) {
+    return serverError(res, 'load promos', error);
+  }
+});
+
+router.get('/manage', requireSupervisorAuth, async (req, res) => {
+  try {
+    const gameRoomId = requestRoomId(req);
+    const today = easternDateString();
+    const [[runRows], [totals], { pointsPerDollar }, promos] = await Promise.all([
+      db.query(`${RUN_SQL} WHERE game_room_id = ? ORDER BY id DESC LIMIT 40`, [gameRoomId]),
+      db.query(
+        `SELECT run_id, COUNT(DISTINCT CASE WHEN status IN ('given', 'waiting', 'checking') THEN phone END) AS players,
+                COALESCE(SUM(CASE WHEN status = 'given' THEN points ELSE 0 END), 0) AS points, COALESCE(SUM(status = 'waiting'), 0) AS waiting
+         FROM promo_awards WHERE game_room_id = ? GROUP BY run_id`,
+        [gameRoomId],
+      ),
+      loadConfig(db, gameRoomId),
+      getPromos(db, gameRoomId),
+    ]);
+    const totalOf = new Map(totals.map((row) => [Number(row.run_id), row]));
+    const runs = runRows.map(readRun).map((run) => ({
+      id: run.id, kind: run.kind, startedAt: easternIso(run.from), endedAt: easternIso(run.to), startedBy: run.startedBy, endedBy: run.endedBy,
+      players: Number(totalOf.get(run.id)?.players || 0), points: Number(totalOf.get(run.id)?.points || 0), waiting: Number(totalOf.get(run.id)?.waiting || 0),
+    }));
+    for (const promo of promos) {
+      promo.taken = promo.enabled ? await placesTaken(db, gameRoomId, promo, today) : 0;
+      if (promo.enabled && promo.kind === 'happy_hour') promo.next = nextHappyHour(promo.rules, new Date());
+    }
+    return res.json({ success: true, promos, runs, pointsPerDollar, today });
+  } catch (error) {
+    return serverError(res, 'load promo settings', error);
+  }
+});
+
+router.put('/:kind', requireSupervisorAuth, express.json({ limit: '4kb' }), async (req, res, next) => {
+  const { kind } = req.params;
+  if (!KINDS.includes(kind)) return next();
+  const { enabled, rules, error: problem } = readSettings(kind, req.body);
+  if (problem) return refuse(res, 400, 'VALIDATION_ERROR', problem);
+  const gameRoomId = requestRoomId(req);
+  const actor = actorName(req);
+  try {
+    const saved = await withRoomLock(gameRoomId, 5, async (conn) => {
+      const before = await getPromo(conn, gameRoomId, kind);
+      const at = wall(new Date());
+      let { runId } = before;
+      if (enabled && !before.enabled) {
+        const [run] = await conn.query('INSERT INTO promo_runs (game_room_id, kind, started_at, started_by, versions) VALUES (?, ?, ?, ?, ?)', [gameRoomId, kind, at, actor, JSON.stringify([{ at, ...rules }])]);
+        runId = run.insertId;
+      } else if (enabled && JSON.stringify(before.rules) !== JSON.stringify(rules)) {
+        const [[row]] = await conn.query('SELECT versions FROM promo_runs WHERE id = ? FOR UPDATE', [runId]);
+        await conn.query('UPDATE promo_runs SET versions = ? WHERE id = ?', [JSON.stringify([...parseJson(row.versions), { at, ...rules }]), runId]);
+      }
+      await conn.query(
+        `INSERT INTO promo_settings (game_room_id, kind, enabled, rules, run_id, updated_by) VALUES (?, ?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), rules = VALUES(rules), run_id = VALUES(run_id), updated_by = VALUES(updated_by)`,
+        [gameRoomId, kind, enabled ? 1 : 0, JSON.stringify(rules), runId, actor],
+      );
+      if (before.enabled && !enabled) await endRun(conn, gameRoomId, before, at, actor);
+      await writeAuditLog(req.user, before.enabled === enabled ? 'promo_updated' : enabled ? 'promo_started' : 'promo_stopped', 'settings', kind, {
+        promo: NAMES[kind], before: { enabled: before.enabled, ...before.rules }, after: { enabled, ...rules },
+      }, conn);
+      return getPromo(conn, gameRoomId, kind);
+    });
+    return saved ? res.json({ success: true, promo: saved }) : busy(res);
+  } catch (error) {
+    return serverError(res, 'save promo', error);
+  }
+});
+
+// Who won in one run (for a happy hour: on one day), and who did not and why.
+router.get('/runs/:id', requireSupervisorAuth, async (req, res) => {
+  try {
+    const gameRoomId = requestRoomId(req);
+    const [[row]] = await db.query(`${RUN_SQL} WHERE id = ? AND game_room_id = ?`, [Number(req.params.id) || 0, gameRoomId]);
+    if (!row) return refuse(res, 404, 'NOT_FOUND', 'Promo not found.');
+    const run = readRun(row);
+    const now = new Date();
+    const daily = run.kind === 'happy_hour';
+    let day = null;
+    let days = [];
+    if (daily) {
+      const lastDay = run.to && run.to < wall(now) ? wall(new Date(new Date(easternIso(run.to)).getTime() - 1000)).slice(0, 10) : easternDateString(now);
+      for (let date = lastDay; date >= run.from.slice(0, 10) && days.length < 60; date = addDays(date, -1)) {
+        if (run.versions.some((version) => version.at.slice(0, 10) <= date && isOpenDay(version, date))) days.push(date);
+      }
+      if (!days.length) days = [lastDay];
+      day = days.includes(req.query.day) ? req.query.day : days[0];
+    }
+    // Also the hour before it started, for a player who was just too early.
+    const from = day ? `${day} 00:00:00` : wall(minutesBefore(new Date(easternIso(run.from)), MISSED_BEFORE_MINUTES));
+    const to = day ? `${addDays(day, 1)} 00:00:00` : run.to;
+    const [awards] = await db.query(
+      `SELECT list.*, a.name FROM (${AWARD_SQL} WHERE game_room_id = ? AND deposited_at >= ?${to ? ' AND deposited_at < ?' : ''}) list
+       LEFT JOIN applications a ON a.phone = list.phone AND a.game_room_id = ?
+       ORDER BY list.place IS NULL, list.place, list.at, list.id`,
+      to ? [gameRoomId, from, to, gameRoomId] : [gameRoomId, from, gameRoomId],
+    );
+    const own = awards.filter((award) => Number(award.runId) === run.id);
+    const deposits = await readDeposits(db, gameRoomId, from, to);
+    const { missed, won } = decide({ runs: [run], deposits, awards: own, settledUntil: wall(minutesBefore(now, SETTLE_MINUTES)) });
+    const otherPromo = new Set(awards.filter((award) => Number(award.runId) !== run.id && award.status !== 'lost').map((award) => award.transactionId));
+    const settled = new Set(own.map((award) => award.transactionId));
+    const holders = new Set(own.filter((award) => ['given', 'waiting', 'checking'].includes(award.status)).map((award) => award.phone));
+    const reasons = new Map(missed.map((item) => [item.deposit.id, item]));
+    const early = deposits.filter((deposit) => deposit.at < run.from).map((deposit) => ({ deposit, reason: 'too_early' }));
+    const notYet = won.filter((award) => !settled.has(award.transactionId)).map((award) => ({ deposit: deposits.find((item) => item.id === award.transactionId), reason: now - new Date(easternIso(award.at)) > LATE_HOURS * 3600000 ? 'too_late' : 'new' }));
+    // One line per player who got nothing: the deposit that came closest.
+    const closest = new Map();
+    for (const { deposit, reason, minDeposit } of [...early, ...reasons.values(), ...notYet]) {
+      if (reason === 'had_it' || holders.has(deposit.phone) || own.some((award) => award.transactionId === deposit.id && award.status === 'removed')) continue;
+      const row = { name: deposit.name || 'Player', phone: deposit.phone, deposit: deposit.sent, at: easternIso(deposit.at), minDeposit, reason: otherPromo.has(deposit.id) ? 'other_promo' : reason };
+      const old = closest.get(deposit.phone);
+      const rank = REASON_ORDER.indexOf(row.reason) - REASON_ORDER.indexOf(old?.reason);
+      if (!old || rank < 0 || (rank === 0 && row.reason === 'too_small' && row.deposit > old.deposit)) closest.set(deposit.phone, row);
+    }
+    const missedPlayers = [...closest.values()].sort((a, b) => REASON_ORDER.indexOf(a.reason) - REASON_ORDER.indexOf(b.reason) || Date.parse(a.at) - Date.parse(b.at));
+    const list = (award) => ({
+      id: Number(award.id), place: daily && !rulesNow(run).players ? null : award.place, name: award.name || 'Player', phone: award.phone, deposit: Number(award.deposit), at: easternIso(award.at),
+      points: Number(award.points), status: award.status, decidedBy: award.decidedBy || '',
+    });
+    return res.json({
+      success: true,
+      run: { id: run.id, kind: run.kind, startedAt: easternIso(run.from), endedAt: easternIso(run.to), rules: rulesNow(run), day, days },
+      pointsPerDollar: (await loadConfig(db, gameRoomId)).pointsPerDollar,
+      winners: own.filter((award) => ['given', 'waiting', 'checking'].includes(award.status)).slice(0, 5000).map(list),
+      removed: own.filter((award) => award.status === 'removed').map(list),
+      missedTotal: missedPlayers.length,
+      missed: missedPlayers.slice(0, LIST_LIMIT),
+    });
+  } catch (error) {
+    return serverError(res, 'load promo winners', error);
+  }
+});
+
+// Approve everyone who is waiting in a run (for a happy hour: on that day).
+router.post('/runs/:id/approve', requireSupervisorAuth, express.json({ limit: '1kb' }), async (req, res) => {
+  const gameRoomId = requestRoomId(req);
+  const now = new Date();
+  try {
+    const approved = await withRoomLock(gameRoomId, 5, async (conn) => {
+      const day = /^\d{4}-\d{2}-\d{2}$/.test(req.body?.day || '') ? req.body.day : null;
+      const [rows] = await conn.query(
+        `${AWARD_SQL} WHERE run_id = ? AND game_room_id = ? AND status = 'waiting'${day ? ' AND promo_day = ?' : ''} FOR UPDATE`,
+        day ? [Number(req.params.id) || 0, gameRoomId, day] : [Number(req.params.id) || 0, gameRoomId],
+      );
+      if (!rows.length) return 0;
+      await conn.query("UPDATE promo_awards SET status = 'given', decided_by = ? WHERE id IN (?) AND status = 'waiting'", [actorName(req), rows.map((award) => award.id)]);
+      for (const award of rows) await tellWinner(conn, gameRoomId, award, now);
+      await writeAuditLog(req.user, 'promo_points_approved', 'settings', rows[0].kind, { promo: NAMES[rows[0].kind], players: new Set(rows.map((award) => award.phone)).size, points: rows.reduce((sum, award) => sum + Number(award.points), 0) }, conn);
+      return rows.length;
+    });
+    return approved === undefined ? busy(res) : res.json({ success: true, approved });
+  } catch (error) {
+    return serverError(res, 'approve promo points', error);
+  }
+});
+
+// approve: a waiting one is given. remove: the points go, and the place comes free. restore:
+// undoes a removal while there is still a place.
+router.post('/awards/:id/:action', requireSupervisorAuth, async (req, res, next) => {
+  const { action } = req.params;
+  if (!['approve', 'remove', 'restore'].includes(action)) return next();
+  const gameRoomId = requestRoomId(req);
+  const now = new Date();
+  try {
+    const problem = await withRoomLock(gameRoomId, 5, async (conn) => {
+      const [[award]] = await conn.query(`${AWARD_SQL} WHERE id = ? AND game_room_id = ? FOR UPDATE`, [Number(req.params.id) || 0, gameRoomId]);
+      if (!award) return [404, 'NOT_FOUND', 'Winner not found.'];
+      const from = { approve: ['waiting'], remove: ['given', 'waiting'], restore: ['removed'] }[action];
+      if (!from.includes(award.status)) return [409, 'ALREADY_CHANGED', 'This was already changed. Reload the page.'];
+      let { place } = award;
+      if (action === 'remove') place = null;
+      if (action === 'restore') {
+        const [[deposit]] = await conn.query('SELECT transaction_status AS status FROM transactions WHERE game_room_id = ? AND transaction_id = ? AND phone = ?', [gameRoomId, award.transactionId, award.phone]);
+        if (!isCompleted(deposit?.status)) return [409, 'REFUNDED', 'This deposit was refunded, so its points cannot be given back.'];
+        const [holders] = await conn.query(
+          `SELECT phone, place FROM promo_awards WHERE game_room_id = ? AND ${groupSql(award.kind)} AND status IN ('given', 'waiting', 'checking')`,
+          [gameRoomId, award.kind === 'happy_hour' ? award.day : award.runId],
+        );
+        const [[runRow]] = await conn.query(`${RUN_SQL} WHERE id = ?`, [award.runId]);
+        const limit = rulesNow(readRun(runRow)).players;
+        const mine = holders.find((holder) => holder.phone === award.phone);
+        if (!mine && limit && new Set(holders.map((holder) => holder.phone)).size >= limit) return [409, 'FULL', 'All places are taken now, so this one cannot be given back.'];
+        const used = new Set(holders.map((holder) => holder.place));
+        place = mine?.place || 1;
+        while (!mine && used.has(place)) place += 1;
+      }
+      await conn.query('UPDATE promo_awards SET status = ?, place = ?, decided_by = ? WHERE id = ?', [action === 'remove' ? 'removed' : 'given', place, actorName(req), award.id]);
+      if (action !== 'remove') await tellWinner(conn, gameRoomId, award, now);
+      else if (award.status === 'given') await tellTakenBack(conn, gameRoomId, award, now, 'our team checked this deposit');
+      await writeAuditLog(req.user, `promo_winner_${{ approve: 'approved', remove: 'removed', restore: 'restored' }[action]}`, 'customer', award.phone, { promo: NAMES[award.kind], points: Number(award.points) }, conn);
+      return null;
+    });
+    if (problem === undefined) return busy(res);
+    return problem ? refuse(res, ...problem) : res.json({ success: true });
+  } catch (error) {
+    return serverError(res, `${action} promo winner`, error);
+  }
+});
+
+module.exports = { router, KINDS, NAMES, DEFAULTS, readSettings, nextHappyHour, decide, processPromos, startPromoJobs };

@@ -1,0 +1,67 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { costText, daysText, draftProblem, fromDraft, groupWinners, matchesSearch, mineText, offerText, promoState, reasonText, shortTime, toDraft } from './promos.js'
+
+const first = { kind: 'first_players', players: 300, minDeposit: 100, points: 1000, times: 1, placesLeft: 213, mine: [] }
+const happy = { kind: 'happy_hour', players: 0, minDeposit: 50, points: 3000, times: 1, fromHour: 20, toHour: 21, days: [0, 1, 2, 3, 4, 5, 6], lastDay: null, placesLeft: null, startsAt: '2027-01-05T20:00:00-05:00', endsAt: '2027-01-05T21:00:00-05:00', mine: [] }
+const at = (time) => Date.parse(`2027-01-05T${time}-05:00`)
+
+test('what players read', () => {
+  assert.equal(offerText(first).title, '1,000 points for the first 300 players')
+  assert.equal(offerText(first).often, 'Once for each player')
+  assert.equal(offerText(happy).text, 'Send $50 or more in one deposit, 8 PM to 9 PM US Eastern')
+  assert.equal(offerText({ ...happy, times: 2, fromHour: 0, toHour: 24 }).text, 'Send $50 or more in one deposit, 12 AM to 12 AM US Eastern')
+  assert.equal(offerText({ ...happy, times: 2 }).often, 'Up to 2 times a day for each player')
+  assert.equal(offerText({ ...first, times: 0 }).often, 'You get it on every deposit')
+})
+
+test('places left and the happy hour clock', () => {
+  assert.deepEqual(promoState(first), { label: '213 of 300 places left', tone: 'on', percent: 29, over: false })
+  assert.equal(promoState({ ...first, placesLeft: 0 }).label, 'All 300 places are taken')
+  assert.equal(promoState(happy, at('17:55:00')).label, 'Starts in 2 h 05 min')
+  assert.equal(promoState(happy, at('20:55:51')).label, 'On now, ends in 4 min 09 s')
+  assert.equal(promoState({ ...happy, placesLeft: 1 }, at('20:00:00')).label, 'On now, ends in 1 h 00 min · 1 place left')
+  assert.equal(promoState({ ...happy, placesLeft: 0 }, at('20:10:00')).tone, 'full')
+  assert.equal(promoState(happy, at('21:00:00')).over, true)
+  assert.equal(shortTime(90000 * 1000), '1 day 1 h')
+})
+
+test('what the player already has', () => {
+  assert.equal(mineText(first), null)
+  assert.match(mineText({ ...first, mine: [{ status: 'checking', points: 1000 }] }).text, /10 minutes/)
+  assert.equal(mineText({ ...happy, mine: [{ status: 'given', points: 3000 }, { status: 'checking', points: 3000 }] }).text, 'You got 3,000 points today')
+})
+
+test('days', () => {
+  assert.equal(daysText({ days: [0, 1, 2, 3, 4, 5, 6] }), 'Every day')
+  assert.equal(daysText({ days: [0, 5, 6], lastDay: '2027-01-31' }, '2027-01-05'), 'Fri, Sat, Sun until Jan 31')
+  assert.equal(daysText({ days: [2], lastDay: '2027-01-05' }, '2027-01-05'), 'Today only')
+})
+
+test('the settings form', () => {
+  const draft = toDraft({ enabled: true, rules: { players: 300, minDeposit: 100, points: 1000, times: 1, approval: false } })
+  assert.deepEqual(fromDraft('first_players', draft), { enabled: true, players: 300, minDeposit: 100, points: 1000, times: 1, approval: false })
+  assert.equal(draftProblem('first_players', draft), '')
+  assert.ok(draftProblem('first_players', { ...draft, players: '' }))
+  const hours = toDraft({ enabled: true, rules: { players: 0, minDeposit: 50, points: 3000, times: 1, approval: false, fromHour: 20, toHour: 21, days: [1], lastDay: null } })
+  assert.equal(draftProblem('happy_hour', hours, '2027-01-05'), '')
+  assert.equal(fromDraft('happy_hour', hours).lastDay, null)
+  assert.ok(draftProblem('happy_hour', { ...hours, toHour: 20 }, '2027-01-05'))
+  assert.ok(draftProblem('happy_hour', { ...hours, lastDay: '2027-01-04' }, '2027-01-05'))
+  assert.equal(costText('first_players', draft, 100), 'Most it can cost: 300 × 1,000 points = $3,000.')
+  assert.equal(costText('first_players', { ...draft, times: 2 }, 100), 'Most it can cost: 300 × 2,000 points = $6,000.')
+  assert.equal(costText('first_players', { ...draft, times: 0 }, 100), 'No fixed top cost: each deposit costs $10 (1,000 points).')
+  assert.equal(costText('happy_hour', hours, 100), 'No fixed top cost: each player can cost $30 a day (3,000 points).')
+  assert.equal(costText('happy_hour', { ...hours, players: '200' }, 100), 'Most it can cost a day: 200 × 3,000 points = $6,000.')
+})
+
+test('winners', () => {
+  const rows = groupWinners([
+    { phone: '12125550101', name: 'Ana A', place: 1, status: 'given', points: 1000 }, { phone: '12125550102', name: 'Ben B', place: 2, status: 'waiting', points: 1000 },
+    { phone: '12125550101', name: 'Ana A', place: 1, status: 'given', points: 1000 },
+  ])
+  assert.deepEqual(rows.map((row) => [row.name, row.awards.length, row.points, row.status]), [['Ana A', 2, 2000, 'given'], ['Ben B', 1, 0, 'waiting']])
+  assert.ok(matchesSearch(rows[0], ' ana') && matchesSearch(rows[0], '(212) 555-0101') && !matchesSearch(rows[0], 'ben'))
+  assert.equal(reasonText({ reason: 'too_small', minDeposit: 100 }), 'Under $100')
+  assert.equal(reasonText({ reason: 'full' }), 'All places were taken')
+})

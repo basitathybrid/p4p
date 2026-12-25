@@ -41,6 +41,14 @@ const config = {
       Reject: (id) => `${ROOT_URL}game-credit/requests/${encodeURIComponent(id)}/reject`,
       Config: `${ROOT_URL}game-credit/config`,
     },
+    Promos: {
+      Me: `${ROOT_URL}promos/me`,
+      Manage: `${ROOT_URL}promos/manage`,
+      Save: (kind) => `${ROOT_URL}promos/${kind}`,
+      Run: (id, day) => `${ROOT_URL}promos/runs/${id}${day ? `?day=${day}` : ''}`,
+      ApproveAll: (id) => `${ROOT_URL}promos/runs/${id}/approve`,
+      Award: (id, action) => `${ROOT_URL}promos/awards/${id}/${action}`,
+    },
     Referrals: {
       Code: (code) => `${ROOT_URL}referrals/code/${encodeURIComponent(code)}`,
       Me: `${ROOT_URL}referrals/me`,

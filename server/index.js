@@ -50,6 +50,7 @@ const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
 const { router: depositPointsRouter, readPlayerDepositPoints } = require('./depositPoints');
 const { getHomeSummary } = require('./customerSummary');
 const referrals = require('./referrals');
+const promos = require('./promos');
 const { router: cashbackRouter } = require('./cashback');
 const { startTierDayJobs, getPeriodLengths, lengthAt, getPeriodDays, validPeriodDays, setPeriodDays, MIN_DAYS, MAX_DAYS } = require('./tierPeriod');
 const { router: homeBannersRouter } = require('./homeBanners');
@@ -90,6 +91,7 @@ app.use('/api/supervisor/tier-welcome', requireFeature('welcome_month'), tierWel
 // The code lookup is public and checks the code's own room, so it sits before the room's switch.
 app.get('/api/referrals/code/:code', referrals.lookUpCode);
 app.use('/api/referrals', requireFeature('referrals'), referrals.router);
+app.use('/api/promos', requireFeature('promos'), promos.router);
 app.use('/api/deposit-points', requireFeature('daily_missions'), depositPointsRouter);
 app.use('/api/cashback', requireFeature('cashback'), cashbackRouter);
 app.use('/api/banners', homeBannersRouter);
@@ -1639,8 +1641,9 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
 
     const [[{ total }]] = await db.query(
       `SELECT (SELECT COUNT(*) FROM customer_points_ledger WHERE phone = ? AND game_room_id = ?)
-            + (SELECT COUNT(*) FROM deposit_points WHERE phone = ? AND game_room_id = ? AND points > 0) AS total`,
-      [phone, roomId, phone, roomId],
+            + (SELECT COUNT(*) FROM deposit_points WHERE phone = ? AND game_room_id = ? AND points > 0)
+            + (SELECT COUNT(*) FROM promo_awards WHERE phone = ? AND game_room_id = ? AND status = 'given') AS total`,
+      [phone, roomId, phone, roomId, phone, roomId],
     );
     const pageCount = Math.max(1, Math.ceil(Number(total) / pageSize));
     const page = Math.min(Math.max(requestedPage, 1), pageCount);
@@ -1649,16 +1652,19 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
               DATE_FORMAT(ledger.activity_date, '%Y-%m-%d') AS activityDate,
               ledger.created_at AS awardedAt,
               COALESCE(ledger.mission_title, mission.title) AS missionTitle,
-              ledger.mission_title IS NULL AS usesCurrentMissionTitle, NULL AS deposit
+              ledger.mission_title IS NULL AS usesCurrentMissionTitle, NULL AS deposit, NULL AS promo
        FROM customer_points_ledger ledger
        JOIN daily_missions mission ON mission.id = ledger.mission_id
        WHERE ledger.phone = ? AND ledger.game_room_id = ?
        UNION ALL
-       SELECT CONCAT('deposit-', transaction_id), points, DATE_FORMAT(deposited_at, '%Y-%m-%d'), created_at, NULL, 0, deposit
+       SELECT CONCAT('deposit-', transaction_id), points, DATE_FORMAT(deposited_at, '%Y-%m-%d'), created_at, NULL, 0, deposit, NULL
        FROM deposit_points WHERE phone = ? AND game_room_id = ? AND points > 0
+       UNION ALL
+       SELECT CONCAT('promo-', id), points, DATE_FORMAT(deposited_at, '%Y-%m-%d'), created_at, NULL, 0, deposit, kind
+       FROM promo_awards WHERE phone = ? AND game_room_id = ? AND status = 'given'
        ORDER BY activityDate DESC, awardedAt DESC, id DESC
        LIMIT ? OFFSET ?`,
-      [phone, roomId, phone, roomId, pageSize, (page - 1) * pageSize],
+      [phone, roomId, phone, roomId, phone, roomId, pageSize, (page - 1) * pageSize],
     );
     return res.status(200).json({
       success: true,
@@ -1667,7 +1673,7 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
         points: Number(reward.points),
         activityDate: reward.activityDate,
         awardedAt: reward.awardedAt,
-        description: reward.deposit == null ? `Daily Mission Reward - ${reward.missionTitle}` : `Points on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}`,
+        description: reward.promo ? `${promos.NAMES[reward.promo]} on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}` : reward.deposit == null ? `Daily Mission Reward - ${reward.missionTitle}` : `Points on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}`,
         usesCurrentMissionTitle: Boolean(reward.usesCurrentMissionTitle),
       })),
       pagination: { page, pageSize, pageCount, total: Number(total) },
@@ -2193,6 +2199,7 @@ async function startServer() {
   await startWelcomeMonthJobs();
   startPayfeSync();
   referrals.startReferralJobs();
+  promos.startPromoJobs();
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });

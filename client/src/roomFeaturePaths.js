@@ -7,6 +7,8 @@ const FEATURE_PATHS = [
   ['game_credit', ['/customer/game-credit', '/supervisor/game-credit', '/basic-user/game-credit-configuration']],
   ['birthday_freeplay', ['/customer/birthday', '/supervisor/birthday-freeplay', '/supervisor/id-verifications', '/basic-user/birthday-freeplay', '/basic-user/id-verifications']],
   ['referrals', ['/customer/refer', '/supervisor/referrals']],
+  // The player's page is not listed: it goes back home by itself while no promo is on.
+  ['promos', ['/supervisor/promos']],
   ['cashback', ['/customer/cashback', '/supervisor/cashback']],
   ['game_lounge', ['/supervisor/lounge-reports']],
   ['community_feed', ['/customer/feed', '/supervisor/community']],

@@ -78,6 +78,9 @@ export function AppLayout({ route, children }) {
   const cachedSession = route === 'customer' ? recallCustomerData('session') : null
   const location = useLocation()
   const navigate = useNavigate()
+  // Features the platform owner switched off for this game room are left out of the menus;
+  // Game Room Features itself is only for the platform owner.
+  const { features: roomFeatures, platformOwner } = useRoomFeatures(route)
   // The same pictures as the Quick Actions tiles.
   const customerSidebar = [
     { label: 'Home', picture: homePicture, to: '/customer' },
@@ -85,6 +88,8 @@ export function AppLayout({ route, children }) {
     { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
     { label: 'Daily Missions', picture: dailyMissionsPicture, to: '/customer/missions' },
     { label: 'Claim Game Credit', picture: claimCreditPicture, to: '/customer/game-credit' },
+    // Only while a promo is on.
+    ...(roomFeatures.promos === true ? [{ label: 'Promos', picture: PICTURES.promos, to: '/customer/promos' }] : []),
     { label: 'Cashback', picture: cashbackPicture, to: '/customer/cashback' },
     { label: 'Birthday Freeplay', picture: birthdayPicture, to: '/customer/birthday' },
     { label: 'Refer a Friend', picture: referFriendPicture, to: '/customer/refer' },
@@ -117,6 +122,7 @@ export function AppLayout({ route, children }) {
     'Lounge Reports': PICTURES.reports,
     'ID Verifications': PICTURES.ids,
     'Birthday Freeplay': PICTURES.birthday,
+    Promos: PICTURES.promos,
     Cashback: PICTURES.cashback,
     'Refer a Friend': PICTURES.refer,
     Staff: PICTURES.staff,
@@ -135,6 +141,7 @@ export function AppLayout({ route, children }) {
     'Lounge Reports': '/supervisor/lounge-reports',
     'ID Verifications': '/supervisor/id-verifications',
     'Birthday Freeplay': '/supervisor/birthday-freeplay',
+    Promos: '/supervisor/promos',
     Cashback: '/supervisor/cashback',
     'Refer a Friend': '/supervisor/referrals',
     'Game Credit': '/supervisor/game-credit',
@@ -151,9 +158,6 @@ export function AppLayout({ route, children }) {
   }
   // Home Banners and Staff are only for the room's master supervisor account.
   const isMasterSupervisor = useIsMasterSupervisor(route === 'supervisor')
-  // Features the platform owner switched off for this game room are left out of the menus;
-  // Game Room Features itself is only for the platform owner.
-  const { features: roomFeatures, platformOwner } = useRoomFeatures(route)
   const supportChatOn = isOn(roomFeatures, 'support_chat')
   // Supervisors and staff (basic users) share the same phone header, tiles and Home link.
   const isStaffPortal = route === 'supervisor' || route === 'basic'

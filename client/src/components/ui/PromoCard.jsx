@@ -1,0 +1,75 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import config from '../../config'
+import { PROMO_PICTURES, mineText, offerText, promoState } from '../../promos'
+import { useRoomFeatures } from '../../roomFeatures'
+import { Icon } from './Icon'
+import { TilePicture } from './PageTitle'
+import './PromoCard.css'
+
+const RELOAD_MS = 60000
+
+// The promos that are on, for the player: { promos: null until loaded, reload }. Places and the
+// player's own result are read again every minute while the page is open.
+export function useMyPromos(enabled) {
+  const [promos, setPromos] = useState(null)
+  const reload = useCallback(() => fetch(config.REST_API.Promos.Me, { cache: 'no-store', headers: { Authorization: `Bearer ${localStorage.getItem('p4p_customer_token')}` } })
+    .then(async (response) => {
+      if (response.ok) setPromos((await response.json()).promos)
+      // 403: Promos is switched off for this game room.
+      else if (response.status === 403) setPromos([])
+      else throw new Error('Unable to load promos.')
+    })
+    // Shown as "none" the first time; later a failed check keeps what is on screen.
+    .catch(() => setPromos((current) => current || [])), [])
+  useEffect(() => {
+    if (!enabled) return undefined
+    reload()
+    const timer = setInterval(() => { if (!document.hidden) reload() }, RELOAD_MS)
+    return () => clearInterval(timer)
+  }, [enabled, reload])
+  return { promos: enabled ? promos : null, reload }
+}
+
+export function PromoCard({ promo, onOver, detailed = false }) {
+  const [now, setNow] = useState(() => Date.now())
+  const over = useRef(onOver)
+  over.current = onOver
+  const timed = promo.kind === 'happy_hour'
+  const state = promoState(promo, now)
+  const offer = offerText(promo)
+  const mine = mineText(promo)
+
+  useEffect(() => {
+    if (!timed) return undefined
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [timed])
+  // The hour is over: ask for the next one.
+  useEffect(() => { if (state.over) over.current?.() }, [state.over])
+
+  const content = (
+    <>
+      <TilePicture name={PROMO_PICTURES[promo.kind]} className="promo-picture" />
+      <span className="promo-copy">
+        <strong>{offer.title}</strong>
+        <span>{offer.text}</span>
+        {detailed && <span>{offer.often}</span>}
+        <b className={`promo-state is-${state.tone}`}>{state.label}</b>
+        {state.percent !== null && <span className="promo-bar" aria-hidden="true"><i style={{ width: `${state.percent}%` }} /></span>}
+        {mine && <span className={`promo-mine is-${mine.tone}`}>{mine.tone === 'ok' && <Icon name="check" />}{mine.text}</span>}
+      </span>
+    </>
+  )
+  return detailed
+    ? <section className="promo-card is-detailed" aria-label={offer.title}>{content}</section>
+    : <Link to="/customer/promos" className="promo-card">{content}<Icon name="chevron" className="promo-go" /></Link>
+}
+
+// On the player's home page: one card for each promo that is on, nothing when both are off.
+export function PromoHomeCards() {
+  const { features } = useRoomFeatures('customer')
+  const { promos, reload } = useMyPromos(features.promos === true)
+  if (!promos?.length) return null
+  return <div className="promo-home">{promos.map((promo) => <PromoCard key={promo.kind} promo={promo} onOver={reload} />)}</div>
+}

@@ -1,0 +1,179 @@
+// End to end on a real, empty database: only runs with PROMOS_IT=1, NODE_ENV=test and a
+// database named *_test that has been migrated.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const ready = process.env.PROMOS_IT === '1' && process.env.NODE_ENV === 'test' && String(process.env.DB_NAME || '').endsWith('_test');
+
+test('Promos, from switching on to points, refunds and removal', { skip: !ready && 'needs PROMOS_IT=1 and a *_test database' }, async (t) => {
+  process.env.JWT_SECRET ||= 'promos-integration-secret';
+  const db = require('./db');
+  const { app } = require('./index');
+  const { signCustomerToken, signSupervisorToken } = require('./auth');
+  const { createSignupSession, verifySignupOtp, resetSignupState } = require('./signupService');
+  const { processPromos, DEFAULTS } = require('./promos');
+  const { getPointsSummary } = require('./gameCredit');
+  const { easternDateString, toEasternWallTime } = require('./easternTime');
+
+  const one = async (sql, params) => (await db.query(sql, params))[0][0];
+  const points = async (phone) => (await getPointsSummary(phone, 1)).available;
+  const count = async (sql, params) => Number((await one(`SELECT COUNT(*) AS n FROM ${sql}`, params)).n);
+  await resetSignupState();
+  // A clean start when the test ran before on this database.
+  await db.query("UPDATE promo_settings SET enabled = 0, run_id = NULL");
+  await db.query('DELETE FROM promo_awards');
+  await db.query('DELETE FROM promo_runs');
+  await db.query("DELETE FROM transactions WHERE transaction_id LIKE 'it-promo-%'");
+  await db.query("DELETE FROM notifications WHERE event_key LIKE 'promo%'");
+  await db.query("INSERT INTO supervisors (username, email, password_hash, full_name, game_room_id, is_active) VALUES ('it-promos', 'it-promos@example.test', 'x', 'IT Super', 1, 1) ON DUPLICATE KEY UPDATE is_active = 1");
+  const supervisor = await one("SELECT id FROM supervisors WHERE username = 'it-promos'");
+  const staff = signSupervisorToken({ id: supervisor.id, username: 'it-promos', name: 'IT Super', gameRoomId: 1 });
+  const room = await one('SELECT room_code FROM game_rooms WHERE id = 1');
+
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  t.after(async () => {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    await resetSignupState();
+    await db.end();
+  });
+  const call = async (method, path, token, body) => {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/${path}`, {
+      method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' }, body: body && JSON.stringify(body),
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  const names = ['Ana', 'Ben', 'Cara', 'Dan', 'Eva', 'Fay'];
+  const [ana, ben, cara, dan, eva, fay] = names.map((name, index) => `1212555020${index}`);
+  for (const [index, name] of names.entries()) {
+    const phone = `1212555020${index}`;
+    if (await one('SELECT phone FROM applications WHERE phone = ?', [phone])) continue;
+    const created = await createSignupSession({ roomCode: room.room_code, name: `${name} Promo`, phone, email: `p${phone}@example.test`, password: 'TestOnly123', playerMobileId: `M-${phone.slice(-9)}` });
+    assert.equal((await verifySignupOtp(phone, created.otpCode)).success, true);
+    await db.query("UPDATE applications SET status = 'approved' WHERE phone = ?", [phone]);
+  }
+  const player = signCustomerToken(ana, 1);
+
+  const start = Date.now();
+  const at = (seconds) => new Date(start + seconds * 1000);
+  let nextId = 0;
+  const deposit = async (phone, amount, seconds, { fees = 0, status = 'Completed' } = {}) => {
+    const id = `it-promo-${nextId += 1}`;
+    await db.query(
+      `INSERT INTO transactions (transaction_id, phone, transaction_type, transaction_datetime, transaction_amount, amount_before_fees, transaction_status, gr_name, game_room_id)
+       VALUES (?, ?, 'send', ?, ?, ?, ?, '6326749', 1)`,
+      [id, phone, toEasternWallTime(at(seconds).toISOString()), amount - fees, amount, status],
+    );
+    return id;
+  };
+  const check = (seconds) => processPromos({ now: at(seconds) });
+  const first = { enabled: true, ...DEFAULTS.first_players, players: 2 };
+  const happy = { enabled: true, ...DEFAULTS.happy_hour, fromHour: 0, toHour: 24 };
+
+  // Both off: players see nothing.
+  assert.deepEqual((await call('GET', 'promos/me', player)).body.promos, []);
+  assert.equal((await call('GET', 'features', player)).body.features.promos, false);
+  assert.equal((await call('GET', 'features', staff)).body.features.promos, true);
+  await deposit(fay, 100, -60);
+  assert.deepEqual(await check(700), { given: 0, waiting: 0, checking: 0, takenBack: 0 });
+
+  // Only supervisors, and only good settings.
+  assert.equal((await call('PUT', 'promos/first_players', player, first)).status, 403);
+  assert.equal((await call('PUT', 'promos/first_players', staff, { ...first, points: 0 })).status, 400);
+  assert.equal((await call('PUT', 'promos/first_players', staff, first)).status, 200);
+  assert.equal((await call('GET', 'features', player)).body.features.promos, true);
+
+  // $100 before fees counts; the first check only marks the places.
+  await deposit(cara, 100, 30);
+  const benFirst = await deposit(ben, 100, 20, { fees: 3 });
+  await deposit(ana, 99, 10);
+  await deposit(dan, 100, 40);
+  assert.equal((await check(60)).checking, 2);
+  assert.equal(await points(ben), 0);
+  // Eva sent it before Cara, but it arrives later, still in time.
+  await deposit(eva, 100, 25);
+  await check(120);
+  assert.equal((await call('GET', 'promos/me', player)).body.promos[0].placesLeft, 0);
+  const done = await check(700);
+  assert.equal(done.given, 2);
+  assert.deepEqual([await points(ben), await points(eva), await points(cara), await points(dan), await points(ana), await points(fay)], [1000, 1000, 0, 0, 0, 0]);
+  await Promise.all([check(760), check(760)]);
+  assert.equal(await points(ben), 1000, 'never twice');
+  assert.equal(await count("notifications WHERE recipient_id = ? AND event_key LIKE 'promo:%'", [ben]), 1);
+  assert.equal(await count("notifications WHERE event_key LIKE 'promo-full:%' AND recipient_id = ?", [String(supervisor.id)]), 1);
+
+  // The list says who won and why others did not.
+  const { runs } = (await call('GET', 'promos/manage', staff)).body;
+  const winners = async (runId = runs[0].id) => (await call('GET', `promos/runs/${runId}`, staff)).body;
+  let list = await winners();
+  assert.deepEqual(list.winners.map((row) => `${row.place} ${row.name} ${row.deposit}`), ['1 Ben Promo 100', '2 Eva Promo 100']);
+  assert.deepEqual(Object.fromEntries(list.missed.map((row) => [row.name.split(' ')[0], row.reason])), { Ana: 'too_small', Cara: 'full', Dan: 'full', Fay: 'too_early' });
+  assert.equal((await call('GET', `promos/runs/${runs[0].id}`, player)).status, 403);
+
+  // A refund takes the points back and the next in line gets the place.
+  await db.query("UPDATE transactions SET transaction_status = 'Refunded' WHERE transaction_id = ?", [benFirst]);
+  assert.equal((await check(800)).takenBack, 1);
+  assert.deepEqual([await points(ben), await points(cara), await points(dan)], [0, 1000, 0]);
+  assert.equal((await winners()).missed.find((row) => row.name === 'Ben Promo').reason, 'refunded');
+
+  // Removing a winner does the same, and giving it back needs a free place.
+  const evaAward = (await winners()).winners.find((row) => row.name === 'Eva Promo');
+  assert.equal((await call('POST', `promos/awards/${evaAward.id}/remove`, staff)).status, 200);
+  assert.equal((await call('POST', `promos/awards/${evaAward.id}/remove`, staff)).status, 409);
+  await check(860);
+  assert.deepEqual([await points(eva), await points(dan)], [0, 1000]);
+  assert.equal((await call('POST', `promos/awards/${evaAward.id}/restore`, staff)).body.code, 'FULL');
+  assert.equal((await call('PUT', 'promos/first_players', staff, { ...first, players: 3 })).status, 200);
+  assert.equal((await call('POST', `promos/awards/${evaAward.id}/restore`, staff)).status, 200);
+  assert.equal(await points(eva), 1000);
+
+  // Staff see them among the player's points.
+  const history = (await call('GET', `supervisor/customers/${eva}/mission-rewards`, staff)).body;
+  assert.match(JSON.stringify(history), /First players bonus on a deposit of \$100/);
+
+  // Switched off: points stay, a deposit from before still counts when it arrives late, later ones do not.
+  // (The run is moved an hour back, so Fay's deposit of a minute ago was made while it was on.)
+  const hourAgo = toEasternWallTime(at(-3600).toISOString());
+  await db.query("UPDATE promo_runs SET started_at = ?, versions = JSON_SET(versions, '$[0].at', ?, '$[1].players', 5) WHERE id = ?", [hourAgo, hourAgo, runs[0].id]);
+  assert.equal((await call('PUT', 'promos/first_players', staff, { ...first, enabled: false })).status, 200);
+  assert.deepEqual((await call('GET', 'promos/me', player)).body.promos, []);
+  await deposit(ana, 100, 900);
+  await check(2000);
+  assert.deepEqual([await points(cara), await points(eva), await points(fay), await points(ana)], [1000, 1000, 1000, 0]);
+
+  // Happy hour with approval: the points wait, one press gives them all.
+  assert.equal((await call('PUT', 'promos/happy_hour', staff, { ...happy, approval: true })).status, 200);
+  // The promo started a moment ago; the test's deposits are sent a little later.
+  const day = easternDateString(at(1000));
+  await deposit(ana, 50, 1000);
+  await deposit(ben, 49, 1001);
+  await deposit(ana, 50, 1002);
+  const waiting = await check(1700);
+  assert.equal(waiting.waiting >= 1, true);
+  assert.equal(await points(ana), 0);
+  const happyRun = (await call('GET', 'promos/manage', staff)).body.runs.find((run) => run.kind === 'happy_hour').id;
+  assert.equal((await call('POST', `promos/runs/${happyRun}/approve`, staff, { day })).status, 200);
+  assert.equal(await points(ana), 3000);
+  assert.equal((await call('POST', `promos/runs/${happyRun}/approve`, staff, { day })).body.approved, 0);
+  await check(1800);
+  assert.equal(await points(ana), 3000, 'once a day');
+
+  // Both on: a deposit that fits both gets the bigger one only.
+  assert.equal((await call('PUT', 'promos/happy_hour', staff, happy)).status, 200);
+  assert.equal((await call('PUT', 'promos/first_players', staff, first)).status, 200);
+  const benBefore = await points(ben);
+  await deposit(ben, 100, 2000);
+  await check(2700);
+  assert.equal(await points(ben), benBefore + 3000);
+  assert.equal(await count("promo_awards WHERE phone = ? AND status = 'given'", [ben]), 1);
+
+  // The platform owner switches Promos off for the room: running promos end.
+  await db.query("INSERT INTO game_room_features (game_room_id, feature_key, enabled) VALUES (1, 'promos', 0) ON DUPLICATE KEY UPDATE enabled = 0");
+  assert.equal((await call('GET', 'promos/me', player)).status, 403);
+  await check(2760);
+  assert.equal(await count('promo_settings WHERE enabled = 1'), 0);
+  assert.equal(await count('promo_runs WHERE ended_at IS NULL'), 0);
+  await db.query("UPDATE game_room_features SET enabled = 1 WHERE feature_key = 'promos'");
+  assert.ok(await count("audit_logs WHERE action LIKE 'promo%'") >= 8);
+});

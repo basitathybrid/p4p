@@ -25,6 +25,9 @@ import idVerificationsPicture from '../../assets/gold/ids.png'
 import staffPicture from '../../assets/gold/staff.png'
 import roomFeaturesPicture from '../../assets/gold/features.png'
 import payfeSyncPicture from '../../assets/gold/sync.png'
+import promosPicture from '../../assets/gold/promos.png'
+import happyHourPicture from '../../assets/gold/happy-hour.png'
+import firstPlayersPicture from '../../assets/gold/active-player.png'
 import waitingPicture from '../../assets/gold/waiting.png'
 import approvedPicture from '../../assets/gold/approved.png'
 import './PlayerPages.css'
@@ -59,6 +62,9 @@ export const PICTURES = {
   staff: staffPicture,
   features: roomFeaturesPicture,
   sync: payfeSyncPicture,
+  promos: promosPicture,
+  happyHour: happyHourPicture,
+  firstPlayers: firstPlayersPicture,
   waiting: waitingPicture,
   approved: approvedPicture,
 }

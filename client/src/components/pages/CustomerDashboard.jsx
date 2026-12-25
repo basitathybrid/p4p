@@ -12,6 +12,7 @@ import myDepositsPicture from '../../assets/gold/deposits.png'
 import myPointsPicture from '../../assets/gold/points.png'
 import myRewardsPicture from '../../assets/gold/rewards.png'
 import { EarnHomeCard } from '../ui/EarnHomeCard'
+import { PromoHomeCards } from '../ui/PromoCard'
 import { PictureButton } from '../ui/PictureButton'
 import { initials } from '../../initials'
 import { useMyDepositPoints } from '../../useMyDepositPoints'
@@ -518,6 +519,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
       <div className="dashboard-inner">
         <HomeBannerCarousel />
         {countdown && <DesktopCountdown planned={countdown} profileImage={profileImage} onReload={onReload} />}
+        <PromoHomeCards />
         <section className="welcome-banner">
           <div className="welcome-brand">
             <PictureButton hasPicture={Boolean(profileImage)} className="welcome-profile-upload">

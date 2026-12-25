@@ -1370,6 +1370,60 @@ const MIGRATIONS = [
       await conn.query('ALTER TABLE tier_welcome_month ADD COLUMN planned_starts_on DATE NULL, ADD COLUMN planned_ends_on DATE NULL, ADD COLUMN planned_by VARCHAR(120) NULL');
     },
   },
+  {
+    // Deposit promos: see promos.js.
+    id: '051_promos',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS promo_runs (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        game_room_id INT UNSIGNED NOT NULL,
+        kind VARCHAR(32) NOT NULL,
+        started_at DATETIME NOT NULL,
+        ended_at DATETIME NULL,
+        started_by VARCHAR(255) NULL,
+        ended_by VARCHAR(255) NULL,
+        versions JSON NOT NULL,
+        INDEX idx_promo_runs_room (game_room_id, ended_at),
+        CONSTRAINT fk_promo_runs_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS promo_settings (
+        game_room_id INT UNSIGNED NOT NULL,
+        kind VARCHAR(32) NOT NULL,
+        enabled TINYINT(1) NOT NULL DEFAULT 0,
+        rules JSON NOT NULL,
+        run_id INT UNSIGNED NULL,
+        updated_by VARCHAR(255) NULL,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (game_room_id, kind),
+        CONSTRAINT fk_promo_settings_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id),
+        CONSTRAINT fk_promo_settings_run FOREIGN KEY (run_id) REFERENCES promo_runs(id)
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS promo_awards (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        game_room_id INT UNSIGNED NOT NULL,
+        run_id INT UNSIGNED NOT NULL,
+        kind VARCHAR(32) NOT NULL,
+        promo_day DATE NOT NULL,
+        transaction_id VARCHAR(100) NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        deposited_at DATETIME NOT NULL,
+        deposit DECIMAL(18, 2) NOT NULL,
+        points INT UNSIGNED NOT NULL,
+        place INT UNSIGNED NULL,
+        status VARCHAR(16) NOT NULL,
+        decided_by VARCHAR(255) NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_promo_awards_deposit (game_room_id, transaction_id),
+        INDEX idx_promo_awards_player (phone, game_room_id, status),
+        INDEX idx_promo_awards_run (run_id, status),
+        INDEX idx_promo_awards_day (game_room_id, kind, promo_day),
+        CONSTRAINT fk_promo_awards_customer FOREIGN KEY (phone) REFERENCES customers(phone) ON DELETE CASCADE,
+        CONSTRAINT fk_promo_awards_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id),
+        CONSTRAINT fk_promo_awards_run FOREIGN KEY (run_id) REFERENCES promo_runs(id)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

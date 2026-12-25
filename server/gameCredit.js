@@ -43,7 +43,7 @@ function cleanText(value, maxLength) {
   return text.length > maxLength ? null : text;
 }
 
-// My Points in one game room = points earned there from missions and referrals, minus points held by
+// My Points in one game room = points earned there from missions, deposits, promos and referrals, minus points held by
 // pending requests and used by completed ones there. Each room's points are separate.
 async function getPointsSummary(phone, gameRoomId, executor = db) {
   if (!gameRoomId) throw new Error('getPointsSummary needs the game room.');
@@ -52,10 +52,11 @@ async function getPointsSummary(phone, gameRoomId, executor = db) {
        (SELECT COALESCE(SUM(points), 0) FROM customer_points_ledger WHERE phone = ? AND game_room_id = ?)
          + (SELECT COALESCE(SUM(inviter_points), 0) FROM referrals WHERE inviter_phone = ? AND game_room_id = ? AND status = 'rewarded')
          + (SELECT COALESCE(SUM(friend_points), 0) FROM referrals WHERE friend_phone = ? AND game_room_id = ? AND status = 'rewarded')
-         + (SELECT COALESCE(SUM(points), 0) FROM deposit_points WHERE phone = ? AND game_room_id = ?) AS earned,
+         + (SELECT COALESCE(SUM(points), 0) FROM deposit_points WHERE phone = ? AND game_room_id = ?)
+         + (SELECT COALESCE(SUM(points), 0) FROM promo_awards WHERE phone = ? AND game_room_id = ? AND status = 'given') AS earned,
        (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'pending') AS held,
        (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'completed') AS used`,
-    [phone, gameRoomId, phone, gameRoomId, phone, gameRoomId, phone, gameRoomId, phone, gameRoomId, phone, gameRoomId],
+    Array(7).fill([phone, gameRoomId]).flat(),
   );
   const earned = Number(row.earned) || 0;
   const held = Number(row.held) || 0;
@@ -77,6 +78,7 @@ async function convertPoints(conn, gameRoomId, from, to) {
        rules = JSON_SET(rules, '$.scale', COALESCE(JSON_EXTRACT(rules, '$.scale'), 1) * ? / ?) WHERE game_room_id = ?`,
     [to, from, to, from, gameRoomId],
   );
+  await conn.query('UPDATE promo_awards SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
   await conn.query(
     `UPDATE game_credit_requests SET points = ROUND(points * ? / ?), points_per_dollar = GREATEST(1, ROUND(points_per_dollar * ? / ?))
      WHERE game_room_id = ?`,
