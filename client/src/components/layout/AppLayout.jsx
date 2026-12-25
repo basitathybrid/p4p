@@ -16,6 +16,7 @@ import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
 import { useCashbackWaiting } from '../../cashbackWaiting'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
+import { useBellRing, useLogoShine } from '../../liveliness'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import play4PerksRoundLogo from '../../assets/play4perks-logo-round.png'
 import play4PerksIcon from '../../assets/play4perks-icon.png'
@@ -54,6 +55,14 @@ export function useIsCompactLayout() {
   }, [])
 
   return isCompact
+}
+
+function ShiningPicture({ src, alt = '', className = '', shining, onShone }) {
+  return (
+    <span className={`logo-shine${shining ? ' is-shining' : ''} ${className}`} style={{ '--picture': `url("${src}")` }} onAnimationEnd={onShone}>
+      <img src={src} alt={alt} />
+    </span>
+  )
 }
 
 const AppLayoutContext = createContext({ unreadChatCount: 0, cashbackWaiting: 0 })
@@ -176,6 +185,8 @@ export function AppLayout({ route, children }) {
   const [showPasswords, setShowPasswords] = useState({ oldPassword: false, newPassword: false, confirmPassword: false })
   const [notifications, setNotifications] = useState([])
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0)
+  const { shining, onShone } = useLogoShine(route === 'customer')
+  const { ringing, onRung, ringFor } = useBellRing(route === 'customer')
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [notificationsLoading, setNotificationsLoading] = useState(false)
   const [notificationError, setNotificationError] = useState('')
@@ -289,8 +300,10 @@ export function AppLayout({ route, children }) {
           return
         }
         if (!response.ok) throw new Error(data?.message || 'Unable to load notifications.')
-        setNotifications(Array.isArray(data.notifications) ? data.notifications : [])
+        const latest = Array.isArray(data.notifications) ? data.notifications : []
+        setNotifications(latest)
         setUnreadNotificationCount(Number(data.unreadCount) || 0)
+        ringFor(latest)
         setNotificationError('')
       })
       .catch((error) => {
@@ -558,10 +571,10 @@ export function AppLayout({ route, children }) {
               {route === 'customer' ? (
                 <>
                   <span className="brand-emblem">
-                    <img src={play4PerksIcon} alt="" />
-                    <img src={play4PerksWord} alt="Play4Perks" />
+                    <ShiningPicture src={play4PerksIcon} shining={shining} onShone={onShone} />
+                    <ShiningPicture src={play4PerksWord} alt="Play4Perks" shining={shining} />
                   </span>
-                  <img className="brand-emblem-small" src={play4PerksIcon} alt="Play4Perks" />
+                  <ShiningPicture className="brand-emblem-small" src={play4PerksIcon} alt="Play4Perks" shining={shining} onShone={onShone} />
                 </>
               ) : (
                 <>
@@ -717,7 +730,7 @@ export function AppLayout({ route, children }) {
             )}
             {route === 'customer' && <GameRoomSwitcher />}
             <span className="notification-wrap" ref={notificationRef}>
-              <span className="notification-bell">
+              <span className={`notification-bell${ringing ? ' is-ringing' : ''}`} onAnimationEnd={(event) => { if (event.animationName === 'bell-swing') onRung() }}>
                 <button type="button" className="header-icon" aria-label={unreadNotificationCount > 0 ? `Notifications, ${unreadNotificationCount} unread` : 'Notifications'} aria-expanded={notificationsOpen} onClick={handleNotificationToggle}><Icon name="bell" /></button>
                 {unreadNotificationCount > 0 && <span className="notification-badge" aria-hidden="true">{unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}</span>}
               </span>

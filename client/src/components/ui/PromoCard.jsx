@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
 import { PROMO_PICTURES, endedText, mineText, offerText, promoState } from '../../promos'
+import { useBefore } from '../../liveliness'
 import { useRoomFeatures } from '../../roomFeatures'
 import { Icon } from './Icon'
 import { TilePicture } from './PageTitle'
@@ -39,6 +40,7 @@ export function PromoCard({ promo, onOver, detailed = false }) {
   const state = promoState(promo, now)
   const offer = offerText(promo)
   const mine = mineText(promo)
+  const spotsChanged = useBefore(timed ? null : state.label) !== null
 
   useEffect(() => {
     if (!timed) return undefined
@@ -50,13 +52,13 @@ export function PromoCard({ promo, onOver, detailed = false }) {
 
   const content = (
     <>
-      <TilePicture name={PROMO_PICTURES[promo.kind]} className="promo-picture" />
+      <TilePicture name={PROMO_PICTURES[promo.kind]} className={`promo-picture${timed ? '' : ' is-megaphone'}`} />
       <span className="promo-copy">
         <small className="promo-alert">Promo Alert!</small>
         <strong>{offer.title}</strong>
         <span>{offer.text}</span>
         {detailed && <span>{offer.often}</span>}
-        <b className={`promo-state is-${state.tone}`}>{state.label}</b>
+        <b key={timed ? undefined : state.label} className={`promo-state is-${state.tone}${spotsChanged ? ' is-changed' : ''}`}>{state.label}</b>
         {state.percent !== null && <span className="promo-bar" aria-hidden="true"><i style={{ width: `${state.percent}%` }} /></span>}
         {mine && <span className={`promo-mine is-${mine.tone}`}>{mine.tone === 'ok' && <Icon name="check" />}{mine.text}</span>}
       </span>

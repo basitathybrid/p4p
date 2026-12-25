@@ -1,0 +1,73 @@
+/* The players' small animations. All of them stay still for someone who asked for less motion. */
+
+/* Lion logo: one gold shine when the app opens, only over the picture itself. */
+.logo-shine { position: relative; display: block; }
+.logo-shine img { display: block; width: 100%; height: auto; }
+.logo-shine.is-shining::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  -webkit-mask: var(--picture) center / 100% 100% no-repeat; mask: var(--picture) center / 100% 100% no-repeat;
+  background: linear-gradient(105deg, transparent 38%, rgba(255, 205, 80, 0.35) 44%, rgba(255, 228, 140, 0.88) 50%, rgba(255, 205, 80, 0.35) 56%, transparent 62%) 130% 0 / 300% 100% no-repeat;
+  animation: logo-shine 1.25s 0.5s cubic-bezier(0.45, 0.05, 0.3, 1) both;
+}
+@keyframes logo-shine { from { background-position: 130% 0; } to { background-position: -30% 0; } }
+
+/* Diamond Member label: three sparkles every five seconds. */
+.cm-member.has-sparkles { position: relative; }
+.member-sparkles i {
+  position: absolute; width: 13px; height: 13px; margin: -6.5px; opacity: 0; background: #fff6cf; pointer-events: none;
+  clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
+  animation: member-sparkle 5s ease-in-out infinite;
+}
+.member-sparkles i:nth-child(1) { left: 4%; top: 0; }
+.member-sparkles i:nth-child(2) { left: 98%; top: 18%; width: 16px; height: 16px; margin: -8px; animation-delay: 0.35s; }
+.member-sparkles i:nth-child(3) { left: 63%; top: 100%; width: 11px; height: 11px; margin: -5.5px; animation-delay: 0.7s; }
+@keyframes member-sparkle { 0%, 16%, 100% { opacity: 0; transform: scale(0.2); } 7% { opacity: 1; transform: scale(1) rotate(45deg); } }
+
+/* Welcome Month countdown: a number turns over like a flip clock. */
+.dc-time .flip-number { position: relative; display: block; width: 100%; text-align: center; perspective: 220px; }
+.flip-number i { font-style: normal; }
+.flip-number .is-new-top, .flip-number .is-old-bottom, .flip-number .is-old-top, .flip-number .is-new-bottom { position: absolute; inset: 0; background: #1a0a2e; }
+.flip-number .is-size { visibility: hidden; }
+.flip-number .is-new-top, .flip-number .is-old-top { clip-path: inset(0 0 50% 0); }
+.flip-number .is-old-bottom, .flip-number .is-new-bottom { clip-path: inset(50% 0 0 0); }
+.flip-number .is-old-top { animation: flip-away 0.22s ease-in both; }
+.flip-number .is-new-bottom { animation: flip-in 0.24s 0.22s ease-out both; }
+@keyframes flip-away { to { transform: rotateX(-90deg); filter: brightness(0.5); } }
+@keyframes flip-in { from { transform: rotateX(90deg); filter: brightness(1.5); } to { transform: none; } }
+
+/* Promo Alert on the home page: the megaphone calls, the bar follows the spots. */
+.promo-home a.promo-card .is-megaphone { transform-origin: 35% 75%; animation: megaphone-call 6s 1s ease-in-out infinite; }
+@keyframes megaphone-call {
+  0%, 14%, 100% { transform: none; }
+  2% { transform: rotate(-11deg) scale(1.06); }
+  4% { transform: rotate(9deg) scale(1.06); }
+  6% { transform: rotate(-8deg) scale(1.05); }
+  8% { transform: rotate(6deg); }
+  10% { transform: rotate(-3deg); }
+  12% { transform: rotate(1.5deg); }
+}
+.promo-bar i { transition: width 0.8s cubic-bezier(0.2, 0.8, 0.3, 1); }
+.promo-state.is-changed { justify-self: start; animation: spots-pop 0.45s ease-out; }
+@keyframes spots-pop { 35% { transform: scale(1.13); color: #fff3c4; } }
+
+/* Notification bell: swings when a new message has come in. */
+.notification-bell.is-ringing .header-icon svg { overflow: visible; transform-origin: 50% 18%; animation: bell-swing 1.5s ease-in-out; }
+.notification-bell.is-ringing .notification-badge { animation: badge-in 0.5s cubic-bezier(0.3, 1.7, 0.5, 1); }
+@keyframes bell-swing {
+  10% { transform: rotate(20deg); }
+  25% { transform: rotate(-17deg); }
+  40% { transform: rotate(13deg); }
+  55% { transform: rotate(-9deg); }
+  70% { transform: rotate(5deg); }
+  85% { transform: rotate(-2deg); }
+}
+@keyframes badge-in { from { transform: scale(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .logo-shine.is-shining::after, .member-sparkles, .flip-number .is-old-top, .flip-number .is-old-bottom { display: none; }
+  .flip-number .is-new-top { clip-path: none; }
+  .flip-number .is-new-bottom,
+  .promo-home a.promo-card .is-megaphone, .promo-state.is-changed,
+  .notification-bell.is-ringing .header-icon svg, .notification-bell.is-ringing .notification-badge { animation: none; }
+  .promo-bar i { transition: none; }
+}

@@ -11473,10 +11473,9 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 /* Players: the golden square emblem. On a computer the words stand under it in the side menu;
    on phones and tablets the emblem alone sits in the top bar. */
 .brand-emblem { display: grid; justify-items: center; gap: 9px; }
-.brand-emblem img { display: block; height: auto; }
-.brand-emblem img:first-child { width: 96px; filter: drop-shadow(0 0 12px rgba(245, 197, 66, 0.3)); }
-.brand-emblem img:last-child { width: 118px; }
-.brand-emblem-small { display: none; filter: drop-shadow(0 0 7px rgba(245, 197, 66, 0.35)); }
+.brand-emblem .logo-shine:first-child { width: 96px; filter: drop-shadow(0 0 12px rgba(245, 197, 66, 0.3)); }
+.brand-emblem .logo-shine:last-child { width: 118px; }
+.brand-mark .brand-emblem-small { display: none; filter: drop-shadow(0 0 7px rgba(245, 197, 66, 0.35)); }
 
 @media (max-width: 1024px) {
   .customer-shell .brand-mark .brand-emblem { display: none; }

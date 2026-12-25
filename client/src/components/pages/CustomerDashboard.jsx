@@ -6,6 +6,7 @@ import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import { welcomeFor, countdownFor, setupSteps, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText } from '../../tierWelcome'
 import { useBirthdayStatus } from '../../useBirthdayStatus'
 import { DiamondCountdown } from '../ui/DiamondCountdown'
+import { MemberLabel, memberClass } from '../ui/MemberLabel'
 import { tierProgress } from '../../tierProgress'
 import { useMyCashback } from './Cashback'
 import myDepositsPicture from '../../assets/gold/deposits.png'
@@ -528,8 +529,8 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
 
           <div className="welcome-copy">
             {usage && (
-              <Link to="/customer/tiers" className={`cm-member welcome-member${welcome ? ' is-welcome' : ''}`}>
-                <Icon name="star" /> {welcome ? 'Diamond Member · Welcome Month' : `${usage.reward_tier || 'Bronze'} Member`}
+              <Link to="/customer/tiers" className={`${memberClass({ tier: usage.reward_tier, welcome })} welcome-member`}>
+                <MemberLabel tier={usage.reward_tier || 'Bronze'} welcome={welcome} />
               </Link>
             )}
             <h1>

@@ -26,6 +26,7 @@ import { HomeBannerCarousel } from './HomeBannerCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { welcomeFor, countdownFor, setupSteps, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
 import { useBirthdayStatus } from '../../useBirthdayStatus'
+import { MemberLabel, memberClass } from './MemberLabel'
 import { DiamondCountdown } from './DiamondCountdown'
 import { tierProgress } from '../../tierProgress'
 import { EarnHomeCard } from './EarnHomeCard'
@@ -189,7 +190,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
           <Link to="/customer/tiers" className="cm-summary-who" aria-label="See your tier and rewards">
           <span className="cm-summary-name">
             <strong>{firstName ? `Hi, ${firstName}! 👋` : 'Welcome back! 👋'}</strong>
-            <span className={`cm-member${welcome ? ' is-welcome' : ''}`}><Icon name="star" /> {welcome ? 'Diamond Member · Welcome Month' : `${tier} Member`}</span>
+            <span className={memberClass({ tier, welcome })}><MemberLabel tier={tier} welcome={welcome} /></span>
           </span>
           <Icon name="chevron" className="cm-summary-chevron" />
           </Link>

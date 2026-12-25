@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation, useNavigationType, useParams } from 'react-router-dom'
 import './App.css'
+import './liveliness.css'
 import config from './config'
 import { rememberRoomLink } from './gameRooms'
 import { mustChooseGameRoom } from './roomChoice'

@@ -3,9 +3,26 @@ import { Link } from 'react-router-dom'
 import diamondPicture from '../../assets/gold/tier-diamond.png'
 import { Icon } from './Icon'
 import { shortDate, timeUntil } from '../../tierWelcome'
+import { useBefore } from '../../liveliness'
 import './DiamondCountdown.css'
 
 const CHECK_AGAIN_MS = 20000
+
+// Turns over like a flip clock when it changes: the old top half falls away over the new one,
+// then the new bottom half comes down over the old one.
+function FlipNumber({ value }) {
+  const before = useBefore(value)
+  if (before === null) return <b className="flip-number">{value}</b>
+  return (
+    <b className="flip-number" key={value}>
+      <i className="is-size">{value}</i>
+      <i className="is-new-top">{value}</i>
+      <i className="is-old-bottom">{before}</i>
+      <i className="is-old-top">{before}</i>
+      <i className="is-new-bottom">{value}</i>
+    </b>
+  )
+}
 
 // Counts down to a planned Diamond Welcome Month. `steps` is what an approved player can still
 // set up; `onStart` is called when the time comes, and again until the month is on.
@@ -43,7 +60,7 @@ export function DiamondCountdown({ planned, title, note = '', steps = null, onSt
       </div>
       {left && (
         <div className="dc-time" role="timer" aria-label={`${left.days} days and ${left.hours} hours left`}>
-          {parts.map(([unit, value]) => <span key={unit} aria-hidden="true"><b>{value}</b>{unit}</span>)}
+          {parts.map(([unit, value]) => <span key={unit} aria-hidden="true"><FlipNumber value={value} />{unit}</span>)}
         </div>
       )}
       {planned.offers?.length > 0 && (
