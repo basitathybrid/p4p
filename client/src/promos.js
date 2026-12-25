@@ -32,13 +32,13 @@ const oftenText = (kind, times) => {
 // What a player reads about a promo that is on.
 export function offerText(promo) {
   const { kind, points, minDeposit, players, times } = promo
-  const send = `Send ${formatMoney(minDeposit)} or more in one deposit`
+  const send = `Deposit ${formatMoney(minDeposit)} or more at once`
   if (kind === 'first_players') {
-    return { title: `${number(points)} points for the first ${number(players)} ${players === 1 ? 'player' : 'players'}`, text: send, often: oftenText(kind, times) }
+    return { title: players === 1 ? `The first player gets ${number(points)} points` : `First ${number(players)} players get ${number(points)} points each`, text: promo.placesLeft === 0 ? `${send}.` : `${send} to claim your spot.`, often: oftenText(kind, times) }
   }
   return {
-    title: `Happy hour: ${number(points)} points`,
-    text: `${send}, ${hourLabel(promo.fromHour)} to ${hourLabel(promo.toHour)} US Eastern`,
+    title: `Get ${number(points)} points this happy hour`,
+    text: `${send}, ${hourLabel(promo.fromHour)} to ${hourLabel(promo.toHour)} US Eastern.`,
     often: oftenText(kind, times),
   }
 }
@@ -60,15 +60,15 @@ export function promoState(promo, now = Date.now()) {
   if (promo.kind === 'first_players') {
     const taken = promo.players - promo.placesLeft
     return {
-      label: full ? `All ${number(promo.players)} places are taken` : `${number(promo.placesLeft)} of ${number(promo.players)} places left`,
+      label: full ? `All ${number(promo.players)} spots are taken` : `${number(promo.placesLeft)} of ${number(promo.players)} spots left`,
       tone: full ? 'full' : 'on', percent: Math.min(100, Math.round((taken / promo.players) * 1000) / 10), over: false,
     }
   }
   const [starts, ends] = [Date.parse(promo.startsAt), Date.parse(promo.endsAt)]
   if (now >= ends) return { label: 'This happy hour is over', tone: 'full', percent: null, over: true }
   if (now < starts) return { label: `Starts in ${shortTime(starts - now)}`, tone: 'soon', percent: null, over: false }
-  if (full) return { label: 'All places for today are taken', tone: 'full', percent: null, over: false }
-  const left = promo.placesLeft === null ? '' : ` · ${number(promo.placesLeft)} ${promo.placesLeft === 1 ? 'place' : 'places'} left`
+  if (full) return { label: 'All spots for today are taken', tone: 'full', percent: null, over: false }
+  const left = promo.placesLeft === null ? '' : ` · ${number(promo.placesLeft)} ${promo.placesLeft === 1 ? 'spot' : 'spots'} left`
   return { label: `On now, ends in ${shortTime(ends - now)}${left}`, tone: 'on', percent: null, over: false }
 }
 
@@ -76,7 +76,7 @@ export function promoState(promo, now = Date.now()) {
 export function mineText(promo) {
   const given = promo.mine.filter((item) => item.status === 'given').reduce((sum, item) => sum + item.points, 0)
   if (given) return { text: `You got ${number(given)} points${promo.kind === 'happy_hour' ? ' today' : ''}`, tone: 'ok' }
-  if (promo.mine.some((item) => item.status === 'waiting')) return { text: 'You got a place. Our team is approving your points.', tone: 'wait' }
+  if (promo.mine.some((item) => item.status === 'waiting')) return { text: 'You got a spot. Our team is approving your points.', tone: 'wait' }
   if (promo.mine.length) return { text: 'We are checking your deposit. This takes about 10 minutes.', tone: 'wait' }
   return null
 }
@@ -90,7 +90,7 @@ export function endedText({ kind, players, mine, today }) {
     const winner = players === 1 ? 'You were the first player' : `You were one of the first ${number(players)} players`
     if (given) return { title: 'You made it! 🎉', text: `${winner} and got ${number(given)} points. ${thanks}` }
     if (waiting) return { title: 'You made it! 🎉', text: `${winner}. Our team is approving your ${number(waiting)} points.` }
-    return { title: "That's a wrap!", text: `${players === 1 ? 'The only place is taken' : `All ${number(players)} places are taken`}. Thank you for playing. Watch this space for the next promo.` }
+    return { title: "That's a wrap!", text: `${players === 1 ? 'The only spot is taken' : `All ${number(players)} spots are taken`}. Thank you for playing. Watch this space for the next promo.` }
   }
   if (given) return { title: 'Happy hour has ended 🎉', text: `You got ${number(given)} points ${today ? 'today' : 'yesterday'}. ${thanks}` }
   if (waiting) return { title: 'Happy hour has ended 🎉', text: `Our team is approving your ${number(waiting)} points. ${thanks}` }
@@ -136,7 +136,7 @@ export function costText(kind, draft, pointsPerDollar) {
 // ---------- Winners ----------
 
 const REASONS = {
-  too_early: 'Before the promo started', full: 'All places were taken', refunded: 'Refunded', not_completed: 'Payment not completed',
+  too_early: 'Before the promo started', full: 'All spots were taken', refunded: 'Refunded', not_completed: 'Payment not completed',
   removed: 'Removed by staff', other_promo: 'Got the other promo, which gives more', outside_hours: 'Outside the happy hour',
   new: 'Just arrived, being checked', too_late: 'Arrived too late from PayFe',
 }

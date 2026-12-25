@@ -384,7 +384,7 @@ async function processRoom(conn, gameRoomId, now) {
       // winners can still earn more.
       const finished = rulesNow(run).times === 1;
       if (finished) await endRun(conn, gameRoomId, { kind: run.kind, runId: run.id }, wall(now), ENDED_FULL);
-      const places = limit === 1 ? 'The only place is taken' : `All ${limit.toLocaleString('en-US')} places are taken`;
+      const places = limit === 1 ? 'The only spot is taken' : `All ${limit.toLocaleString('en-US')} spots are taken`;
       await tellSupervisorsOnce(conn, gameRoomId, {
         title: finished ? `${NAMES.first_players} is finished` : places,
         message: finished ? `${places}, so it switched itself off.` : `${NAMES.first_players} is full. It stays on, because winners can earn more. Switch it off when you are done with it.`,
@@ -662,7 +662,7 @@ router.post('/awards/:id/:action', requireSupervisorAuth, async (req, res, next)
         const [[runRow]] = await conn.query(`${RUN_SQL} WHERE id = ?`, [award.runId]);
         const limit = rulesNow(readRun(runRow)).players;
         const mine = holders.find((holder) => holder.phone === award.phone);
-        if (!mine && limit && new Set(holders.map((holder) => holder.phone)).size >= limit) return [409, 'FULL', 'All places are taken now, so this one cannot be given back.'];
+        if (!mine && limit && new Set(holders.map((holder) => holder.phone)).size >= limit) return [409, 'FULL', 'All spots are taken now, so this one cannot be given back.'];
         const used = new Set(holders.map((holder) => holder.place));
         place = mine?.place || 1;
         while (!mine && used.has(place)) place += 1;

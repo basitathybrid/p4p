@@ -76,7 +76,7 @@ function NumberField({ label, hint, money, value, onChange, max = 6, placeholder
 }
 
 const ABOUT = {
-  first_players: 'Give bonus points to the first players who make the minimum deposit. The earliest deposits get the places.',
+  first_players: 'Give bonus points to the first players who make the minimum deposit. The earliest deposits get the spots.',
   happy_hour: 'Give bonus points for deposits made during the hours you choose. Times are US Eastern.',
 }
 
@@ -120,7 +120,7 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
     </>
   )
   let live = 'Switched off. Hidden from players.'
-  if (promo.enabled && kind === 'first_players') live = `Live now: ${formatPoints(promo.taken)} of ${formatPoints(promo.rules.players)} places taken`
+  if (promo.enabled && kind === 'first_players') live = `Live now: ${formatPoints(promo.taken)} of ${formatPoints(promo.rules.players)} spots taken`
   if (promo.enabled && kind === 'happy_hour') live = promo.next?.live ? `Live now: ${formatPoints(promo.taken)} ${promo.taken === 1 ? 'player' : 'players'} so far` : promo.next ? `Switched on. Next happy hour: ${formatShort(promo.next.startsAt)}` : 'Switched on, but its last day is over'
   if (promo.endedUntil) live = `Finished. Players see a thank-you message until ${formatShort(promo.endedUntil)}.`
   if (switching) live = draft.enabled ? 'Not live yet. Press Switch on to start it.' : 'Still live. Press Switch off to stop it.'
@@ -193,7 +193,7 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
 // ===================== Supervisor: winners =====================
 
 const STATUS = {
-  checking: { label: 'Checking place', tone: 'pending' },
+  checking: { label: 'Checking spot', tone: 'pending' },
   waiting: { label: 'To approve', tone: 'pending' },
 }
 const Pill = ({ status, points }) => <span className={`gc-pill is-${STATUS[status]?.tone || 'completed'}`}>{STATUS[status]?.label || `+${formatPoints(points)} points`}</span>
@@ -283,7 +283,7 @@ function Winners({ runId, runs, onChoose, onChanged }) {
         {daily && <label>Day<select value={run.day} onChange={(event) => setDay(event.target.value)}>{run.days.map((item) => <option key={item} value={item}>{formatDay(item)}</option>)}</select></label>}
       </div>
       <div className="pm-sum">
-        <span>{places ? <><b>{formatPoints(players.length)}</b> of {formatPoints(run.rules.players)} places taken</> : <><b>{formatPoints(players.length)}</b> {players.length === 1 ? 'player' : 'players'}</>}</span>
+        <span>{places ? <><b>{formatPoints(players.length)}</b> of {formatPoints(run.rules.players)} spots taken</> : <><b>{formatPoints(players.length)}</b> {players.length === 1 ? 'player' : 'players'}</>}</span>
         <span>Given: <b>{formatPoints(given)}</b> points ({formatMoney(Math.round((given / data.pointsPerDollar) * 100) / 100)})</span>
         {waiting.length > 0 && <button type="button" className="gc-btn is-ok" disabled={busy} onClick={() => change(() => request(API.ApproveAll(run.id), { method: 'POST', body: JSON.stringify({ day: run.day }) }))}>Approve all {waiting.length}</button>}
       </div>

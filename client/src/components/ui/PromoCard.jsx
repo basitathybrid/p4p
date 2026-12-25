@@ -52,6 +52,7 @@ export function PromoCard({ promo, onOver, detailed = false }) {
     <>
       <TilePicture name={PROMO_PICTURES[promo.kind]} className="promo-picture" />
       <span className="promo-copy">
+        <small className="promo-alert">Promo Alert!</small>
         <strong>{offer.title}</strong>
         <span>{offer.text}</span>
         {detailed && <span>{offer.often}</span>}
