@@ -1,7 +1,7 @@
 // Promos: the words, sums and form checks for the player and supervisor pages.
 
 export const PROMO_NAMES = { first_players: 'First players bonus', happy_hour: 'Happy hour' }
-export const PROMO_PICTURES = { first_players: 'firstPlayers', happy_hour: 'happyHour' }
+export const PROMO_PICTURES = { first_players: 'promos', happy_hour: 'happyHour' }
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export const TIMES = [{ value: 1, label: 'Once' }, { value: 2, label: 'Twice' }, { value: 0, label: 'Every deposit' }]
 
