@@ -342,7 +342,7 @@ function SupervisorCashback() {
   return (
     <section className="supervisor-audit-panel card-light gc-supervisor">
       <div className="gc-tabs cb-tabs" role="tablist">
-        {[['load', `To load${data.players.length ? ` (${data.players.length})` : ''}`], ['loaded', 'Loaded'], ['settings', 'Settings']].map(([value, label]) => (
+        {[['settings', 'Settings'], ['load', `To load${data.players.length ? ` (${data.players.length})` : ''}`], ['loaded', 'Loaded']].map(([value, label]) => (
           <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'is-on' : ''} onClick={() => setSearchParams({ tab: value })}>{label}</button>
         ))}
       </div>
