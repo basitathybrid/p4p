@@ -37,8 +37,8 @@
 }
 
 /* The feed's icons */
-.feed-picture { width: 32px; height: 32px; }
-.feed-picture.is-title { width: 40px; height: 40px; border-width: 2px; }
+.feed-picture { width: 36px; height: 36px; }
+.feed-picture.is-title { width: 46px; height: 46px; }
 .feed-staff-title { display: flex; align-items: center; gap: 10px; }
 
 .feed-back {

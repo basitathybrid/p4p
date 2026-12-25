@@ -1,12 +1,12 @@
-import communityPicture from '../../assets/community-feed.svg'
-import commentPicture from '../../assets/chat-with-us.svg'
-import likePicture from '../../assets/feed-like.svg'
-import likedPicture from '../../assets/feed-liked.svg'
-import photoPicture from '../../assets/feed-photo.svg'
+import communityPicture from '../../assets/gold/community.webp'
+import commentPicture from '../../assets/gold/chat.webp'
+import likePicture from '../../assets/gold/like.webp'
+import likedPicture from '../../assets/gold/liked.webp'
+import photoPicture from '../../assets/gold/photo.webp'
 
 const PICTURES = { community: communityPicture, comment: commentPicture, like: likePicture, liked: likedPicture, photo: photoPicture }
 
-// The feed's icons: the same cream and gold pictures as the home page's tiles and headings.
+// The feed's icons: the same gold and purple pictures as the home page's tiles and headings.
 export function FeedPicture({ name, className = '' }) {
   return <span className={`stat-picture feed-picture ${className}`} aria-hidden="true"><img src={PICTURES[name]} alt="" /></span>
 }

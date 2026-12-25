@@ -1,23 +1,23 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
-import quickActionsPicture from '../../assets/quick-actions.svg'
-import completeProfilePicture from '../../assets/complete-profile.svg'
-import settingsPicture from '../../assets/settings-gear.svg'
-import chatPicture from '../../assets/chat-with-us.svg'
-import popularGamesPicture from '../../assets/popular-games.svg'
-import referFriendPicture from '../../assets/refer-friend.svg'
-import myProfilePicture from '../../assets/my-profile.svg'
-import claimCreditPicture from '../../assets/claim-credit.png'
-import cashbackPicture from '../../assets/cashback.png'
-import tiersPicture from '../../assets/tiers-rewards.svg'
-import dailyMissionsPicture from '../../assets/daily-missions.png'
-import birthdayPicture from '../../assets/birthday.png'
-import transactionsPicture from '../../assets/transactions.png'
-import dragonLoungePicture from '../../assets/dragon-lounge.svg'
-import myDepositsPicture from '../../assets/my-deposits.png'
-import myPointsPicture from '../../assets/my-points.png'
-import myRewardsPicture from '../../assets/my-rewards.png'
+import quickActionsPicture from '../../assets/gold/quick.webp'
+import completeProfilePicture from '../../assets/gold/complete-profile.webp'
+import settingsPicture from '../../assets/gold/settings.webp'
+import chatPicture from '../../assets/gold/chat.webp'
+import popularGamesPicture from '../../assets/gold/games.webp'
+import referFriendPicture from '../../assets/gold/refer.webp'
+import myProfilePicture from '../../assets/gold/profile.webp'
+import claimCreditPicture from '../../assets/gold/claim.webp'
+import cashbackPicture from '../../assets/gold/cashback.webp'
+import tiersPicture from '../../assets/gold/tiers.webp'
+import dailyMissionsPicture from '../../assets/gold/missions.webp'
+import birthdayPicture from '../../assets/gold/birthday.webp'
+import transactionsPicture from '../../assets/gold/transactions.webp'
+import dragonLoungePicture from '../../assets/gold/dragon.webp'
+import myDepositsPicture from '../../assets/gold/deposits.webp'
+import myPointsPicture from '../../assets/gold/points.webp'
+import myRewardsPicture from '../../assets/gold/rewards.webp'
 import { PictureButton } from './PictureButton'
 import { initials } from '../../initials'
 import { Icon } from './Icon'
@@ -164,16 +164,16 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   const tiles = [
     { label: 'Golden Dragon Lounge', picture: dragonLoungePicture, to: '/customer/games/golden-dragon' },
     { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
-    { label: 'Daily Missions', picture: dailyMissionsPicture, pictureFit: ' is-wide', to: '/customer/missions', badge: missions.length ? (missionsLeft ? { text: `${missionsLeft} left`, tone: 'purple' } : { text: 'Done', tone: 'green' }) : null },
-    { label: 'Tiers & Rewards', picture: tiersPicture, pictureFit: ' is-wide', to: '/customer/tiers' },
-    { label: 'Cashback', picture: cashbackPicture, pictureFit: ' is-wide', to: '/customer/cashback' },
-    { label: 'Birthday Freeplay', picture: birthdayPicture, pictureFit: ' is-wide', to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
-    { label: 'Claim Game Credit', picture: claimCreditPicture, pictureFit: ' is-wide', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
-    { label: 'My Profile', picture: myProfilePicture, pictureFit: ' is-wide', to: '/customer/profile' },
-    { label: 'Refer a Friend', picture: referFriendPicture, pictureFit: ' is-wide', to: '/customer/refer' },
-    { label: 'Settings', picture: settingsPicture, pictureFit: ' is-wide', to: '/customer/settings' },
-    { label: 'Chat With Us', picture: chatPicture, pictureFit: ' is-wide', to: '/customer/chat', badge: unreadChatCount > 0 ? { text: unreadChatCount > 99 ? '99+' : String(unreadChatCount), tone: 'red' } : null },
-    { label: 'Popular Games', picture: popularGamesPicture, pictureFit: ' is-wide', to: '/customer/games' },
+    { label: 'Daily Missions', picture: dailyMissionsPicture, to: '/customer/missions', badge: missions.length ? (missionsLeft ? { text: `${missionsLeft} left`, tone: 'purple' } : { text: 'Done', tone: 'green' }) : null },
+    { label: 'Tiers & Rewards', picture: tiersPicture, to: '/customer/tiers' },
+    { label: 'Cashback', picture: cashbackPicture, to: '/customer/cashback' },
+    { label: 'Birthday Freeplay', picture: birthdayPicture, to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
+    { label: 'Claim Game Credit', picture: claimCreditPicture, to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
+    { label: 'My Profile', picture: myProfilePicture, to: '/customer/profile' },
+    { label: 'Refer a Friend', picture: referFriendPicture, to: '/customer/refer' },
+    { label: 'Settings', picture: settingsPicture, to: '/customer/settings' },
+    { label: 'Chat With Us', picture: chatPicture, to: '/customer/chat', badge: unreadChatCount > 0 ? { text: unreadChatCount > 99 ? '99+' : String(unreadChatCount), tone: 'red' } : null },
+    { label: 'Popular Games', picture: popularGamesPicture, to: '/customer/games' },
   ].filter((tile) => isPathOn(features, tile.to))
   // Popular Games has its own row just above, so it is only under "See all".
   const scrollTiles = tiles.filter((tile) => tile.label !== 'Popular Games')
@@ -182,7 +182,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}`}>
       {tile.badge && <span className={`cm-tile-badge tone-${tile.badge.tone}`}>{tile.badge.text}</span>}
       {tile.picture
-        ? <span className={`stat-picture is-tile${tile.pictureFit || ''}`}><img src={tile.picture} alt="" /></span>
+        ? <span className="stat-picture is-tile"><img src={tile.picture} alt="" /></span>
         : <span className="cm-coin cm-tile-coin"><Icon name={tile.icon} /></span>}
       <span className="cm-tile-label">{tile.label}</span>
     </Link>
@@ -212,7 +212,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
               <span><small>My Points</small><b>{pointsBalance === null || pointsBalance === undefined ? '—' : points.toLocaleString('en-US')}</b></span>
             </span>
             <span className="cm-stat">
-              <span className="stat-picture is-gift"><img src={myRewardsPicture} alt="" /></span>
+              <span className="stat-picture"><img src={myRewardsPicture} alt="" /></span>
               <span><small>Rewards</small><b>{rewardsEarned === undefined ? '—' : formatMoney(rewardsEarned)}</b></span>
             </span>
             <span className="cm-stat">

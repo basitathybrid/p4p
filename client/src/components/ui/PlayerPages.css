@@ -6,10 +6,10 @@
 .page-title > div { min-width: 0; }
 .page-title h1 { margin: 0; color: #fff; font-size: 22px; font-weight: 800; line-height: 1.2; letter-spacing: -0.02em; }
 .page-title p { margin: 2px 0 0; color: #cdb9ea; font-size: 13px; line-height: 1.4; }
-.page-title-picture.page-title-picture { width: 40px; height: 40px; border-width: 2px; }
-.stat-picture.is-row { width: 40px; height: 40px; border-width: 2px; }
+.page-title-picture.page-title-picture { width: 46px; height: 46px; }
+.stat-picture.is-row { width: 44px; height: 44px; }
 
-/* Line icons: dark brown on the cream circle with the gold ring, like the pictures. */
+/* Line icons: gold on a dark circle with the gold ring, to go with the pictures. */
 .line-picture,
 .customer-shell.customer-shell.customer-shell.customer-shell :is(
   .gc-coin, .detail-icon, .verification-heading-icon, .mini-icon, .bday-field-icon, .dashboard-mission-icon:not(.has-picture),
@@ -22,9 +22,9 @@
   box-sizing: border-box;
   border: 1.5px solid #f5c542;
   border-radius: 50%;
-  background: #fff8e1;
+  background: #1a0a2e;
   box-shadow: none;
-  color: #2a1303;
+  color: #ffc83d;
   filter: none;
 }
 
@@ -36,7 +36,7 @@
 .customer-shell.customer-shell.customer-shell.customer-shell :is(
   .gc-coin, .detail-icon, .verification-heading-icon, .mini-icon, .bday-field-icon, .dashboard-mission-icon:not(.has-picture),
   .mission-card-icon:not(.has-picture), .cm-coin:not(.has-picture)
-) svg { flex: none; width: 60%; height: 60%; color: #2a1303; stroke-width: 2.2; filter: none; }
+) svg { flex: none; width: 60%; height: 60%; color: #ffc83d; stroke-width: 2.2; filter: none; }
 
 /* Cards */
 .customer-shell.customer-shell.customer-shell :is(
@@ -107,8 +107,8 @@
 .customer-section-page :is(.profile-summary-heading, .verification-heading) { min-height: 0; margin-bottom: 12px; }
 .customer-section-page :is(.profile-summary-heading, .verification-heading) h3 { min-height: 0; font-size: 17px; }
 
-/* The verified mark: a cream and gold circle, beside its words on the profile page. */
-.customer-shell.customer-shell .verification-shield { border: 2px solid #f5c542; border-radius: 50%; background: #fff8e1; box-shadow: none; color: #2a1303; }
+/* The verified mark: a dark circle with a gold ring, beside its words on the profile page. */
+.customer-shell.customer-shell .verification-shield { border: 2px solid #f5c542; border-radius: 50%; background: #1a0a2e; box-shadow: none; color: #ffc83d; }
 .customer-shell.customer-shell .verification-shield::before,
 .customer-shell.customer-shell .verification-shield::after { display: none; }
 .customer-shell.customer-shell .verification-shield svg { width: 58%; height: 58%; }
@@ -175,4 +175,10 @@
   .customer-shell .popular-games-featured img { max-height: 130px; }
   .customer-shell .popular-games-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .customer-shell .popular-games-card-body h3 { font-size: 14px; }
+}
+
+/* Mission medals have no coin around them, so they can be larger. */
+.has-picture.has-picture.has-picture.has-picture:is(.mission-card-icon, .cm-mission-coin, .dashboard-mission-icon) { width: 58px; min-width: 58px; height: 58px; }
+@media (max-width: 359px) {
+  .has-picture.has-picture.has-picture.has-picture:is(.mission-card-icon, .cm-mission-coin) { width: 48px; min-width: 48px; height: 48px; }
 }

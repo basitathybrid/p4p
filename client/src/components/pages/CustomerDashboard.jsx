@@ -6,9 +6,9 @@ import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText } from '../../tierWelcome'
 import { tierProgress } from '../../tierProgress'
 import { useMyCashback } from './Cashback'
-import myDepositsPicture from '../../assets/my-deposits.png'
-import myPointsPicture from '../../assets/my-points.png'
-import myRewardsPicture from '../../assets/my-rewards.png'
+import myDepositsPicture from '../../assets/gold/deposits.webp'
+import myPointsPicture from '../../assets/gold/points.webp'
+import myRewardsPicture from '../../assets/gold/rewards.webp'
 import { EarnHomeCard } from '../ui/EarnHomeCard'
 import { PictureButton } from '../ui/PictureButton'
 import { initials } from '../../initials'
@@ -27,9 +27,9 @@ import { compareMissions } from '../../missionDisplay'
 import { TierGuide, TierOverview } from '../ui/TierOverview'
 import { TierPicture } from '../ui/TierPicture'
 import { MissionIcon } from '../ui/MissionIcon'
-import dailyMissionsPicture from '../../assets/daily-missions.png'
-import referFriendPicture from '../../assets/refer-friend.svg'
-import completeProfilePicture from '../../assets/complete-profile.svg'
+import dailyMissionsPicture from '../../assets/gold/missions.webp'
+import referFriendPicture from '../../assets/gold/refer.webp'
+import completeProfilePicture from '../../assets/gold/complete-profile.webp'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
 import { buildHomeStats } from '../../homeStats'
@@ -419,7 +419,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
             <span className="stat-head">
               <span>{stat.label}</span>
               {STAT_PICTURES[stat.key]
-                ? <span className={`stat-picture is-large${stat.key === 'rewards' ? ' is-gift' : ''}`}><img src={STAT_PICTURES[stat.key]} alt="" /></span>
+                ? <span className="stat-picture is-large"><img src={STAT_PICTURES[stat.key]} alt="" /></span>
                 : <span className="mini-icon"><Icon name={stat.icon} /></span>}
             </span>
             <span className="stat-value">{stat.value}</span>

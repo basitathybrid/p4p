@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from './Icon'
 import { MissionIcon } from './MissionIcon'
-import dailyMissionsPicture from '../../assets/daily-missions.png'
+import dailyMissionsPicture from '../../assets/gold/target.webp'
 
 // Phones and tablets: today's missions one at a time. Players swipe between them
 // (or tap the dots), like the Popular Games row.

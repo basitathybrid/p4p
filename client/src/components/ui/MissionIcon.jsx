@@ -1,8 +1,8 @@
 import { Icon } from './Icon'
 import { missionIcon, missionPicture } from '../../missionDisplay'
-import activePlayerPicture from '../../assets/active-player.svg'
-import powerPlayerPicture from '../../assets/power-player.svg'
-import legendaryPlayerPicture from '../../assets/legendary-player.svg'
+import activePlayerPicture from '../../assets/gold/active-player.webp'
+import powerPlayerPicture from '../../assets/gold/power-player.webp'
+import legendaryPlayerPicture from '../../assets/gold/legendary-player.webp'
 
 const PICTURES = { active: activePlayerPicture, power: powerPlayerPicture, legendary: legendaryPlayerPicture }
 
