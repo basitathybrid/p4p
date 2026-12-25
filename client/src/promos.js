@@ -95,7 +95,7 @@ export function fromDraft(kind, draft) {
 
 export function draftProblem(kind, draft, today) {
   if (kind === 'first_players' && !(Number(draft.players) >= 1 && Number(draft.players) <= 100000)) return 'Fill in how many players can get it.'
-  if (!(Number(draft.minDeposit) >= 1 && Number(draft.minDeposit) <= 100000)) return 'The smallest deposit must be from $1 to $100,000.'
+  if (!(Number(draft.minDeposit) >= 1 && Number(draft.minDeposit) <= 100000)) return 'The minimum deposit must be from $1 to $100,000.'
   if (!(Number(draft.points) >= 1 && Number(draft.points) <= 1000000)) return 'The points must be from 1 to 1,000,000.'
   if (kind === 'happy_hour') {
     if (draft.toHour <= draft.fromHour) return 'The end must be after the start.'

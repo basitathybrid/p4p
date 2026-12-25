@@ -28,7 +28,7 @@ test('once, twice or every deposit', () => {
   }
 });
 
-test('the smallest deposit counts to the cent, and refunded or unfinished deposits do not count', () => {
+test('the minimum deposit counts to the cent, and refunded or unfinished deposits do not count', () => {
   const result = go([first({ players: 10 })], [
     dep('a', 'a', 99.99, '20:01:00'), dep('b', 'b', 100, '20:02:00'), dep('c', 'c', 100, '20:03:00', 'Refunded'), dep('d', 'd', 100, '20:04:00', 'Pending'), dep('e', 'e', 5000, '20:05:00'),
   ]);

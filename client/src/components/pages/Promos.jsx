@@ -136,7 +136,7 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
               </select>
             </label>
           ))}
-          <NumberField label="Smallest deposit" money value={draft.minDeposit} onChange={(minDeposit) => change({ minDeposit })} />
+          <NumberField label="Minimum deposit" money value={draft.minDeposit} onChange={(minDeposit) => change({ minDeposit })} />
           <NumberField label="Points" hint={Number(draft.points) ? `Worth ${formatMoney(Math.round((Number(draft.points) / pointsPerDollar) * 100) / 100)}` : ''} max={7} value={draft.points} onChange={(points) => change({ points })} />
           {kind === 'happy_hour' && <NumberField label="Most players a day" hint="Empty means no limit" placeholder="No limit" value={draft.players} onChange={(players) => change({ players })} />}
         </div>

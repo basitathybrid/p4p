@@ -59,7 +59,7 @@ function readSettings(kind, body, today = easternDateString()) {
   const rules = { players: body.players, minDeposit: body.minDeposit, points: body.points, times: body.times, approval: body.approval };
   if (kind === 'first_players' && !whole(rules.players, 1, 100000)) return { error: 'The number of players must be a whole number from 1 to 100,000.' };
   if (kind === 'happy_hour' && !whole(rules.players, 0, 100000)) return { error: 'The most players a day must be a whole number up to 100,000, or empty for no limit.' };
-  if (!whole(rules.minDeposit, 1, 100000)) return { error: 'The smallest deposit must be a whole dollar amount from $1 to $100,000.' };
+  if (!whole(rules.minDeposit, 1, 100000)) return { error: 'The minimum deposit must be a whole dollar amount from $1 to $100,000.' };
   if (!whole(rules.points, 1, 1000000)) return { error: 'The points must be a whole number from 1 to 1,000,000.' };
   if (![0, 1, 2].includes(rules.times)) return { error: 'Choose how often each player gets it.' };
   if (typeof rules.approval !== 'boolean') return { error: 'Choose how the points are given.' };
