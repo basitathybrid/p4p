@@ -316,9 +316,7 @@ function SupervisorCashback() {
   const load = useCallback(() => requestJson(API.Manage, 'supervisor')
     .then((result) => { setData(result); return result })
     .catch((problem) => { setError(problem.message); return null }), [])
-  // A room that has not started yet opens on its settings, and stays there when it is saved.
-  const [firstTab, setFirstTab] = useState('')
-  useEffect(() => { load().then((result) => { if (result) setFirstTab(result.settings.enabled || result.players.length ? 'load' : 'settings') }) }, [load])
+  useEffect(() => { load() }, [load])
   const act = async (request) => {
     setBusy(true)
     setError('')
@@ -336,8 +334,8 @@ function SupervisorCashback() {
   const pay = (row) => act(() => requestJson(API.Payments, 'supervisor', { method: 'POST', body: JSON.stringify({ phone: row.phone, amount: row.due, paid: row.paid }) }))
   const undo = (id) => act(() => requestJson(API.Undo(id), 'supervisor', { method: 'POST' }))
 
-  const tab = searchParams.get('tab') || firstTab
-  if (!data || !tab) return error ? <div className="status-banner error" role="alert">{error}</div> : <p className="gc-muted">Loading…</p>
+  const tab = searchParams.get('tab') || 'settings'
+  if (!data) return error ? <div className="status-banner error" role="alert">{error}</div> : <p className="gc-muted">Loading…</p>
 
   return (
     <section className="supervisor-audit-panel card-light gc-supervisor">
