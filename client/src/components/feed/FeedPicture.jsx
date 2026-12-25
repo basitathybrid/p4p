@@ -1,8 +1,8 @@
-import communityPicture from '../../assets/gold/community.webp'
-import commentPicture from '../../assets/gold/chat.webp'
-import likePicture from '../../assets/gold/like.webp'
-import likedPicture from '../../assets/gold/liked.webp'
-import photoPicture from '../../assets/gold/photo.webp'
+import communityPicture from '../../assets/gold/community.png'
+import commentPicture from '../../assets/gold/chat.png'
+import likePicture from '../../assets/gold/like.png'
+import likedPicture from '../../assets/gold/liked.png'
+import photoPicture from '../../assets/gold/photo.png'
 
 const PICTURES = { community: communityPicture, comment: commentPicture, like: likePicture, liked: likedPicture, photo: photoPicture }
 

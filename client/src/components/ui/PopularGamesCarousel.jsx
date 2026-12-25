@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import popularGamesPicture from '../../assets/gold/games.webp'
+import popularGamesPicture from '../../assets/gold/games.png'
 import { Icon } from './Icon'
 import { POPULAR_GAMES } from '../../data/popularGames'
 import { trackEvent } from '../../analytics'

@@ -1,7 +1,7 @@
-import bronzePicture from '../../assets/gold/tier-bronze.webp'
-import silverPicture from '../../assets/gold/tier-silver.webp'
-import goldPicture from '../../assets/gold/tier-gold.webp'
-import diamondPicture from '../../assets/gold/tier-diamond.webp'
+import bronzePicture from '../../assets/gold/tier-bronze.png'
+import silverPicture from '../../assets/gold/tier-silver.png'
+import goldPicture from '../../assets/gold/tier-gold.png'
+import diamondPicture from '../../assets/gold/tier-diamond.png'
 import './TierPicture.css'
 
 // Our own drawings for the four tiers: medals for Bronze, Silver and Gold, and a cut diamond
