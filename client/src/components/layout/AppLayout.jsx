@@ -19,7 +19,6 @@ import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCredi
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import play4PerksRoundLogo from '../../assets/play4perks-logo-round.png'
 import play4PerksIcon from '../../assets/play4perks-icon.png'
-import play4PerksIconWords from '../../assets/play4perks-icon-words.png'
 import play4PerksWord from '../../assets/play4perks-word.png'
 import moreThanJustPlay from '../../assets/more-than-just-play.png'
 import homePicture from '../../assets/gold/home.png'
@@ -562,7 +561,7 @@ export function AppLayout({ route, children }) {
                     <img src={play4PerksIcon} alt="" />
                     <img src={play4PerksWord} alt="Play4Perks" />
                   </span>
-                  <img className="brand-emblem-small" src={play4PerksIconWords} alt="Play4Perks" />
+                  <img className="brand-emblem-small" src={play4PerksIcon} alt="Play4Perks" />
                 </>
               ) : (
                 <>

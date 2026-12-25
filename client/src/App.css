@@ -11471,7 +11471,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .brand-mark .brand-badge { display: none; }
 
 /* Players: the golden square emblem. On a computer the words stand under it in the side menu;
-   on phones and tablets the emblem with the words inside sits in the top bar. */
+   on phones and tablets the emblem alone sits in the top bar. */
 .brand-emblem { display: grid; justify-items: center; gap: 9px; }
 .brand-emblem img { display: block; height: auto; }
 .brand-emblem img:first-child { width: 96px; filter: drop-shadow(0 0 12px rgba(245, 197, 66, 0.3)); }
