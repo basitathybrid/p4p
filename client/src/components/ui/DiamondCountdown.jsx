@@ -1,0 +1,71 @@
+import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import diamondPicture from '../../assets/gold/tier-diamond.png'
+import { Icon } from './Icon'
+import { shortDate, timeUntil } from '../../tierWelcome'
+import './DiamondCountdown.css'
+
+const CHECK_AGAIN_MS = 20000
+
+// Counts down to a planned Diamond Welcome Month. `steps` is what an approved player can still
+// set up; `onStart` is called when the time comes, and again until the month is on.
+export function DiamondCountdown({ planned, title, note = '', steps = null, onStart }) {
+  const [now, setNow] = useState(() => Date.now())
+  const left = timeUntil(planned.startsAt, now)
+  const started = !left
+  const start = useRef(onStart)
+  start.current = onStart
+
+  useEffect(() => {
+    if (started) return undefined
+    const timer = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(timer)
+  }, [started, planned.startsAt])
+
+  useEffect(() => {
+    if (!started || !start.current) return undefined
+    const timer = setInterval(() => start.current?.(), CHECK_AGAIN_MS)
+    return () => clearInterval(timer)
+  }, [started])
+
+  if (started && !onStart) return null
+  const parts = left ? [['days', left.days], ['hours', left.hours], ['min', left.minutes], ['sec', left.seconds]] : []
+  const todo = steps ? steps.filter((step) => !step.done) : []
+
+  return (
+    <section className="diamond-countdown" aria-label="Countdown to Diamond Welcome Month">
+      <div className="dc-head">
+        <img src={diamondPicture} alt="" />
+        <div>
+          <h2>{started ? 'Diamond Welcome Month is starting' : title}</h2>
+          <p>{started ? 'One moment…' : <>Diamond Welcome Month · <span className="dc-dates">{shortDate(planned.startsOn)} to {shortDate(planned.endsOn)}</span></>}</p>
+        </div>
+      </div>
+      {left && (
+        <div className="dc-time" role="timer" aria-label={`${left.days} days and ${left.hours} hours left`}>
+          {parts.map(([unit, value]) => <span key={unit} aria-hidden="true"><b>{value}</b>{unit}</span>)}
+        </div>
+      )}
+      {planned.offers?.length > 0 && (
+        <ul className="dc-offers">{planned.offers.map((offer) => <li key={offer}><Icon name="star" /> {offer}</li>)}</ul>
+      )}
+      {note && <p className="dc-note">{note}</p>}
+      {steps && (todo.length === 0 ? (
+        <p className="dc-ready"><Icon name="check" /> Your account is ready</p>
+      ) : (
+        <div className="dc-setup">
+          <div className="dc-setup-head"><span>Get your account ready</span><b>{steps.length - todo.length} of {steps.length}</b></div>
+          <ul>
+            {steps.map((step) => (
+              <li key={step.key} className={step.done ? 'is-done' : undefined}>
+                {step.done
+                  ? <span><i><Icon name="check" /></i>{step.label}</span>
+                  : <Link to={step.to}><i />{step.label}<Icon name="chevron" className="dc-go" /></Link>}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </section>
+  )
+}

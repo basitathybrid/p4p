@@ -17,9 +17,11 @@ const { startTierDay, recountPlayers, getWelcomeWindow } = require('./tierPeriod
 // the month runs to the end of that day in Eastern time.
 //
 // It starts at once, or on a later day: the planned_ columns hold that plan, and a timed check
-// starts the month at midnight Eastern. A plan changes nothing for players until then.
+// starts the month at midnight Eastern. Until then players and the sign-up page see a countdown;
+// tiers and rewards stay as they are.
 
 const REMINDER_DAYS = 3;
+const DAY_MS = 86400000;
 const MAX_LENGTH_DAYS = 92;
 const MAX_PLAN_DAYS = 365;
 const PLAN_CHECK_SECONDS = 15;
@@ -144,12 +146,30 @@ async function isWelcomeMonthActive(conn, gameRoomId) {
   return Boolean(Number(row?.active));
 }
 
+// The countdown to a planned month: when it starts and ends, and what deposits will earn then.
+// Null when no month is planned.
+async function plannedMonth(gameRoomId, conn = db) {
+  const { planned } = await readSettings(conn, gameRoomId);
+  if (!planned) return null;
+  return {
+    startsOn: planned.startsOn,
+    endsOn: planned.endsOn,
+    startsAt: easternMidnightUtc(planned.startsOn).toISOString(),
+    offers: await welcomeOffers(conn, gameRoomId, planned.startsOn),
+  };
+}
+
 // What a customer's screens need in the room they are signed in to: whether it is on,
 // when it ends and their earned tier. tierUntil is the last day that tier is kept.
 async function customerWelcomeStatus(phone, gameRoomId, conn = db) {
   if (!gameRoomId) return { active: false };
   const settings = await readSettings(conn, gameRoomId);
-  if (!settings.active) return { active: false };
+  if (!settings.active) {
+    if (!settings.planned) return { active: false };
+    // A tier set by hand still wins during the month, so that player gets no countdown.
+    const [[held]] = await conn.query('SELECT tier_override AS tier FROM customer_usage WHERE phone = ? AND game_room_id = ?', [phone, gameRoomId]);
+    return held?.tier ? { active: false } : { active: false, planned: await plannedMonth(gameRoomId, conn) };
+  }
   const welcome = await getWelcomeWindow(conn, gameRoomId);
   const [[usage]] = await conn.query(
     `SELECT ${earnedTierSql('')} AS earnedTier FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
@@ -168,34 +188,36 @@ async function customerWelcomeStatus(phone, gameRoomId, conn = db) {
 }
 
 // Sends one notification to every approved player of one game room. `messageSql` may use
-// u (customer_usage).
-async function notifyAllPlayers(conn, { gameRoomId, title, messageSql, params = [], keyPrefix, type = 'info' }) {
+// u (customer_usage); `whereSql` narrows it to some players and may also use a (applications).
+async function notifyAllPlayers(conn, {
+  gameRoomId, title, messageSql, params = [], keyPrefix, type = 'info', whereSql = 'TRUE', actionUrl = '/customer/tiers', actionLabel = 'View my tier',
+}) {
   await conn.query(
     `INSERT INTO notifications
        (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata, game_room_id)
-     SELECT 'customer', a.phone, ?, ${messageSql}, ?, LEFT(CONCAT(?, a.phone), 128), '/customer/tiers', ?, a.game_room_id
+     SELECT 'customer', a.phone, ?, ${messageSql}, ?, LEFT(CONCAT(?, a.phone), 128), ?, ?, a.game_room_id
      FROM applications a
      LEFT JOIN customer_usage u ON u.phone = a.phone AND u.game_room_id = a.game_room_id
-     WHERE a.status = 'approved' AND a.game_room_id = ?
+     WHERE a.status = 'approved' AND a.game_room_id = ? AND (${whereSql})
      ON DUPLICATE KEY UPDATE id = id`,
-    [title, ...params, type, keyPrefix, JSON.stringify({ kind: 'tier_welcome', actionLabel: 'View my tier' }), gameRoomId],
+    [title, ...params, type, keyPrefix, actionUrl, JSON.stringify({ kind: 'tier_welcome', actionLabel }), gameRoomId],
   );
 }
 
-// What a deposit earns during the month, for the message when it starts: only what is running in
-// the room. Empty when nothing is.
-async function welcomeOffers(conn, gameRoomId) {
+// What a deposit earns during the month: only what is running in the room on `onDate`. Empty when
+// nothing is.
+async function welcomeOffers(conn, gameRoomId, onDate = easternDateString()) {
   // Loaded here, not at the top: depositPoints.js uses this file too.
   const cashback = await require('./cashbackService').getSettings(conn, gameRoomId);
   const points = await require('./depositPoints').getSettings(conn, gameRoomId);
   const offers = [];
-  if (cashback.enabled && cashback.startDate <= easternDateString() && cashback.rates.Diamond > 0 && await isFeatureOn(gameRoomId, 'cashback', conn)) {
+  if (cashback.enabled && cashback.startDate <= onDate && cashback.rates.Diamond > 0 && await isFeatureOn(gameRoomId, 'cashback', conn)) {
     offers.push(`${cashback.rates.Diamond}% cashback on every deposit`);
   }
   if (points.enabled && points.points.Diamond > 0 && await isFeatureOn(gameRoomId, 'daily_missions', conn)) {
     offers.push(`${points.points.Diamond.toLocaleString('en-US')} points on every deposit of $${points.minDeposit.toLocaleString('en-US')} or more`);
   }
-  return offers.length ? ` You get ${offers.join(' and ')}.` : '';
+  return offers;
 }
 
 async function sendEndNotifications(conn, gameRoomId, stamp) {
@@ -294,12 +316,13 @@ async function startMonth(conn, { gameRoomId, startedAt, endsOn, startedBy }) {
   // Everyone starts from $0: only its own deposits decide the tier when it ends.
   await recountPlayers(conn, gameRoomId);
   const stamp = Date.now();
+  const offers = await welcomeOffers(conn, gameRoomId);
   await notifyAllPlayers(conn, {
     gameRoomId,
     title: 'Welcome to Diamond!',
     // A player whose tier is held down by hand does not get the Diamond rewards.
     messageSql: "CONCAT('Everyone is Diamond for our Diamond Welcome Month, until ', ?, '.', IF(u.tier_override IS NULL, ?, ''), ' Keep playing to earn your own tier.')",
-    params: [dateLabel(endsOn), await welcomeOffers(conn, gameRoomId)],
+    params: [dateLabel(endsOn), offers.length ? ` You get ${offers.join(' and ')}.` : ''],
     keyPrefix: `tier-welcome:start:${stamp}:`,
     type: 'success',
   });
@@ -342,13 +365,48 @@ async function startPlannedMonths({ now = new Date() } = {}) {
   }
 }
 
+// Up to 3 days before a planned month, and again on the last day: tells the players whose account
+// is not set up yet what is left to do. One message each, however often this runs.
+const NO_PHOTO = "NOT EXISTS (SELECT 1 FROM customers c WHERE c.phone = a.phone AND c.profile_image_key IS NOT NULL AND c.profile_image_key <> '')";
+const NO_BIRTHDAY = `(NOT EXISTS (SELECT 1 FROM customer_birthdays b WHERE b.customer_phone = a.phone AND b.game_room_id = a.game_room_id)
+  AND NOT EXISTS (SELECT 1 FROM birthday_verifications v WHERE v.customer_phone = a.phone AND v.game_room_id = a.game_room_id AND v.status = 'pending'))`;
+
+async function remindBeforePlannedMonths({ now = new Date() } = {}) {
+  const today = easternDateString(now);
+  const [rooms] = await db.query(
+    `SELECT game_room_id AS id, DATE_FORMAT(planned_starts_on, '%Y-%m-%d') AS startsOn FROM tier_welcome_month
+     WHERE planned_starts_on > ? AND planned_starts_on <= ?`,
+    [today, addDays(today, REMINDER_DAYS)],
+  );
+  for (const room of rooms) {
+    const days = Math.round((Date.parse(room.startsOn) - Date.parse(today)) / DAY_MS);
+    const noBirthday = await isFeatureOn(room.id, 'birthday_freeplay') ? NO_BIRTHDAY : 'FALSE';
+    await notifyAllPlayers(db, {
+      gameRoomId: room.id,
+      title: days === 1 ? 'Diamond starts tomorrow' : `${days} days until you are Diamond`,
+      messageSql: `CONCAT('Get your account ready for Diamond Welcome Month: ',
+        CASE WHEN ${NO_PHOTO} AND ${noBirthday} THEN 'add your photo and set up your birthday freeplay.'
+             WHEN ${NO_PHOTO} THEN 'add your photo.'
+             ELSE 'set up your birthday freeplay.' END)`,
+      whereSql: `u.tier_override IS NULL AND (${NO_PHOTO} OR ${noBirthday})`,
+      keyPrefix: `tier-welcome:soon${days === 1 ? 1 : REMINDER_DAYS}:${room.startsOn}:`,
+      actionUrl: '/customer',
+      actionLabel: 'Finish setup',
+    });
+  }
+}
+
 // Awaited before the server takes requests, so a month that began while it was off is on.
 async function startWelcomeMonthJobs() {
   const startPlanned = () => startPlannedMonths().catch((error) => console.error('planned Diamond Welcome Month check failed:', error));
   await startPlanned();
   setInterval(startPlanned, PLAN_CHECK_SECONDS * 1000).unref();
-  runWelcomeMonthJobs();
-  const timer = setInterval(runWelcomeMonthJobs, 5 * 60 * 1000);
+  const runJobs = () => {
+    runWelcomeMonthJobs();
+    remindBeforePlannedMonths().catch((error) => console.error('Diamond Welcome Month reminder failed:', error));
+  };
+  runJobs();
+  const timer = setInterval(runJobs, 5 * 60 * 1000);
   timer.unref();
 }
 
@@ -572,6 +630,8 @@ module.exports = {
   startWelcomeMonthJobs,
   runWelcomeMonthJobs,
   startPlannedMonths,
+  plannedMonth,
+  remindBeforePlannedMonths,
   easternMidnightUtc,
   oneMonthAfter,
   validateEndDate,

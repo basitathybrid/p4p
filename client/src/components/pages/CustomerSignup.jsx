@@ -4,6 +4,7 @@ import config from '../../config'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import { Icon } from '../ui/Icon'
 import { UsFlag } from '../ui/UsFlag'
+import { DiamondCountdown } from '../ui/DiamondCountdown'
 import { trackEvent } from '../../analytics'
 import { cleanReferralCode, forgetReferralCode, isFullReferralCode, linkedReferralCode } from '../../referrals'
 import { cleanRoomCode, linkedRoomCode, lookUpGameRoom } from '../../gameRooms'
@@ -291,6 +292,13 @@ export function CustomerSignupPage() {
         <img className="customer-signup-logo" src={play4PerksLogo} alt="Play4Perks" />
         <p className="signup-tagline">PLAY MORE <span>EARN MORE</span></p>
         <p className="login-reward-copy">Real Players<br />Real Rewards</p>
+        {room?.welcomePlanned && ['form', 'success'].includes(step) && (
+          <DiamondCountdown
+            planned={room.welcomePlanned}
+            title={step === 'success' ? 'Diamond starts in' : 'Join now, be Diamond in'}
+            note={step === 'success' ? 'You will be Diamond as soon as it starts and your account is approved.' : 'Every approved player becomes Diamond. Sign up now, so your account is ready.'}
+          />
+        )}
         <section className="customer-signup-card">
         <div className="signup-header customer-signup-header">
           <div>

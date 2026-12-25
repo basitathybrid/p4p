@@ -31,3 +31,32 @@ export function daysLeftLabel(welcome) {
   const days = Number(welcome?.daysLeft || 0)
   return `${days} ${days === 1 ? 'day' : 'days'} left`
 }
+
+// The planned Welcome Month this player is waiting for, or null.
+export function countdownFor(usage) {
+  const welcome = usage?.tier_welcome
+  return !welcome?.active && welcome?.planned ? welcome.planned : null
+}
+
+// Days, hours, minutes and seconds until `startsAt`; null once it has come.
+export function timeUntil(startsAt, now = Date.now()) {
+  const seconds = Math.ceil((Date.parse(startsAt || '') - now) / 1000)
+  if (!(seconds > 0)) return null
+  return {
+    days: Math.floor(seconds / 86400),
+    hours: Math.floor(seconds / 3600) % 24,
+    minutes: Math.floor(seconds / 60) % 60,
+    seconds: seconds % 60,
+  }
+}
+
+// What an approved player can still set up before it starts. `birthday` is their birthday status,
+// or null when that is off or not loaded.
+export function setupSteps({ hasPhoto, birthday }) {
+  const steps = [
+    { key: 'account', label: 'Account approved', done: true },
+    { key: 'photo', label: 'Add your photo', done: Boolean(hasPhoto), to: '/customer/settings' },
+  ]
+  if (birthday) steps.push({ key: 'birthday', label: 'Set up birthday freeplay', done: ['pending', 'verified'].includes(birthday.status), to: '/customer/birthday' })
+  return steps
+}

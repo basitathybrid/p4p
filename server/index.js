@@ -56,7 +56,7 @@ const { router: homeBannersRouter } = require('./homeBanners');
 const { router: communityFeedRouter, startFeedCleanup } = require('./communityFeed');
 const { router: roomFeaturesRouter, requireFeature } = require('./roomFeatures');
 const { router: payfeSyncRouter, startPayfeSync } = require('./payfeSync');
-const { router: tierWelcomeRouter, shownTierSql, overrideAppliesSql, isWelcomeMonthActive, customerWelcomeStatus, startWelcomeMonthJobs } = require('./tierWelcome');
+const { router: tierWelcomeRouter, shownTierSql, overrideAppliesSql, isWelcomeMonthActive, customerWelcomeStatus, plannedMonth, startWelcomeMonthJobs } = require('./tierWelcome');
 const {
   createSignupSession,
   verifySignupOtp,
@@ -525,12 +525,12 @@ async function rememberCustomerRoom(phone, gameRoomId, { clearChoice = false } =
 }
 
 // Public: the name of the game room behind a room link or a typed game room ID, so the
-// sign-up form can say which room the player is joining.
+// sign-up form can say which room the player is joining, and count down to its Welcome Month.
 app.get('/api/game-rooms/:code', async (req, res) => {
   try {
     const room = await findRoomByCode(req.params.code);
     if (!room) return res.status(404).json({ success: false, code: 'INVALID_GAME_ROOM', message: 'We could not find that game room ID.' });
-    return res.json({ success: true, gameRoom: { name: room.name, roomCode: room.roomCode } });
+    return res.json({ success: true, gameRoom: { name: room.name, roomCode: room.roomCode, welcomePlanned: await plannedMonth(room.id) } });
   } catch (error) {
     console.error('look up game room failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to look up the game room.' });

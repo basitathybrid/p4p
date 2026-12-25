@@ -372,7 +372,7 @@ test('the public list of registered phone numbers is gone, and room links name t
     await withServer(async (base) => {
       assert.equal((await fetch(`${base}/api/signup/registered-phones`)).status, 404);
       const found = await fetch(`${base}/api/game-rooms/7000001`);
-      assert.deepEqual((await found.json()).gameRoom, { name: 'Room Two', roomCode: '7000001' });
+      assert.deepEqual((await found.json()).gameRoom, { name: 'Room Two', roomCode: '7000001', welcomePlanned: null });
       assert.equal((await fetch(`${base}/api/game-rooms/4040404`)).status, 404);
 
       // A visitor's chat from a room link goes to that room.

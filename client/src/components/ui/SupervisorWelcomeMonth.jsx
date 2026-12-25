@@ -151,7 +151,7 @@ function WelcomeMonthPanel() {
             {active
               ? `Switched on ${dayLabel(settings.startedAt)}${settings.startedBy ? ` by ${settings.startedBy}` : ''}. Every player is shown as Diamond until ${settings.endsOnLabel}.`
               : planned
-                ? `It starts by itself on ${planned.startsOnLabel} and runs until the end of ${planned.endsOnLabel} (US Eastern)${planned.by ? `. Set by ${planned.by}` : ''}. Until then nothing changes for players.`
+                ? `It starts by itself on ${planned.startsOnLabel} and runs until the end of ${planned.endsOnLabel} (US Eastern)${planned.by ? `. Set by ${planned.by}` : ''}. Until then tiers and rewards stay as they are.`
                 : "Players see the tier they've earned. Switch this on to show everyone as Diamond for a month."}
           </p>
         </div>
@@ -232,7 +232,7 @@ function WelcomeMonthPanel() {
           </div>
           {confirming === 'cancel' ? (
             <div className="welcome-month-confirm" role="alertdialog" aria-labelledby="welcome-month-cancel-title">
-              <p id="welcome-month-cancel-title"><b>Cancel this plan?</b> Diamond Welcome Month will not start on {planned.startsOnLabel}. Players are not told anything.</p>
+              <p id="welcome-month-cancel-title"><b>Cancel this plan?</b> Diamond Welcome Month will not start on {planned.startsOnLabel}. The countdown disappears, and players get no message.</p>
               <div>
                 <button type="button" className="welcome-month-btn is-danger" disabled={busy}
                   onClick={() => send(config.REST_API.Tiers.WelcomeStop, 'POST', null, 'Plan cancelled.')}>
@@ -243,7 +243,7 @@ function WelcomeMonthPanel() {
             </div>
           ) : (
             <div className="welcome-month-actions">
-              <span>{planChanged && !startsLater ? 'With today as the start date, it starts as soon as you save.' : 'Players are notified when it starts, and 3 days before it ends.'}</span>
+              <span>{planChanged && !startsLater ? 'With today as the start date, it starts as soon as you save.' : 'Players and the sign-up page see a countdown now. Players are notified when it starts, and 3 days before it ends.'}</span>
               <div className="welcome-month-buttons">
                 {planChanged && (
                   <button type="button" className="welcome-month-btn is-gold" disabled={busy} onClick={saveDates}>

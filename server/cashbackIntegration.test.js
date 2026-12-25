@@ -315,10 +315,38 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   assert.deepEqual([(await usage(ANN)).shown, Number((await usage(ANN)).period_volume), await hellos()], ['Silver', 2500, beforePlan], 'a plan changes nothing yet');
   const shownPlan = await (await fetch(`http://127.0.0.1:${server.address().port}/api/supervisor/tier-welcome`, { headers: { Authorization: `Bearer ${staff}` } })).json();
   assert.deepEqual([shownPlan.settings.active, shownPlan.settings.planned.startsOn, shownPlan.settings.planned.endsOn], [false, day(5), day(35)]);
+  // Players and the sign-up page get the countdown; a player whose tier is held by hand does not.
+  const countdown = { startsOn: day(5), endsOn: day(35), startsAt: easternMidnightUtc(day(5)).toISOString() };
+  const { offers, ...dates } = (await customerWelcomeStatus(ANN, 1)).planned;
+  assert.deepEqual(dates, countdown);
+  assert.ok(Array.isArray(offers));
+  const signUpRoom = async () => (await (await fetch(`http://127.0.0.1:${server.address().port}/api/game-rooms/${room.room_code}`)).json()).gameRoom.welcomePlanned;
+  assert.deepEqual(await signUpRoom(), { ...countdown, offers });
+  await db.query("UPDATE customer_usage SET tier_override = 'Bronze' WHERE phone = ?", [ANN]);
+  assert.deepEqual(await customerWelcomeStatus(ANN, 1), { active: false });
+  await db.query('UPDATE customer_usage SET tier_override = NULL WHERE phone = ?', [ANN]);
+  // Reminders: 3 days before and the day before, once each, only while something is left to set up.
+  const { remindBeforePlannedMonths } = require('./tierWelcome');
+  const soon = async (phone) => (await db.query("SELECT title, message FROM notifications WHERE recipient_id = ? AND event_key LIKE 'tier-welcome:soon%' ORDER BY id", [phone]))[0].map((row) => `${row.title}: ${row.message}`);
+  const remind = (offset) => remindBeforePlannedMonths({ now: new Date(`${day(offset)}T17:00:00Z`) });
+  await remind(1);
+  assert.deepEqual(await soon(ANN), [], '4 days before: nothing yet');
+  await db.query("UPDATE customers SET profile_image_key = 'it-photo' WHERE phone = ?", [BEN]);
+  await db.query('INSERT INTO customer_birthdays (customer_phone, game_room_id, date_of_birth, verified_by) VALUES (?, 1, ?, ?)', [BEN, '1990-01-01', 'IT Super']);
+  for (const offset of [2, 2, 3]) await remind(offset);
+  assert.deepEqual(await soon(ANN), ['3 days until you are Diamond: Get your account ready for Diamond Welcome Month: add your photo and set up your birthday freeplay.']);
+  await db.query("UPDATE customers SET profile_image_key = 'it-photo' WHERE phone = ?", [ANN]);
+  for (const offset of [4, 4, 5]) await remind(offset);
+  assert.equal((await soon(ANN)).length, 2);
+  assert.equal((await soon(ANN))[1], 'Diamond starts tomorrow: Get your account ready for Diamond Welcome Month: set up your birthday freeplay.');
+  assert.deepEqual(await soon(BEN), [], 'an account that is set up gets no reminder');
+  await db.query('UPDATE customers SET profile_image_key = NULL WHERE phone IN (?, ?)', [ANN, BEN]);
+  await db.query('DELETE FROM customer_birthdays WHERE customer_phone = ?', [BEN]);
   // The dates can be changed, and the plan cancelled.
   assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { startsOn: day(6), endsOn: day(30) })).status, 200);
   assert.deepEqual([(await plan()).starts, (await plan()).ends], [day(6), day(30)]);
   assert.equal((await welcomeApp('supervisor/tier-welcome/stop', 'POST')).status, 200);
+  assert.equal(await signUpRoom(), null);
   await startPlannedMonths({ now: new Date(easternMidnightUtc(day(7))) });
   assert.deepEqual({ ...(await plan()) }, { enabled: 0, starts: null, ends: null, started: null }, 'a cancelled plan never starts');
   // Its day comes: not a second before midnight, once, and counted from midnight.

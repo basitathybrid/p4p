@@ -9,6 +9,7 @@ import './EarnHomeCard.css'
 
 // Part of the player's member card on the home page (the welcome banner on desktop): the cashback
 // and the points a deposit gives them now. Shows only what is switched on in their room.
+// Give it the tier as its key, so it loads the new rates when the tier changes on screen.
 export function EarnHomeCard({ usage }) {
   const { features } = useRoomFeatures('customer')
   const { data: cashback } = useMyCashback(features.cashback === true)

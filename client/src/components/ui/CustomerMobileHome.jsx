@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import config from '../../config'
 import quickActionsPicture from '../../assets/gold/quick.png'
 import completeProfilePicture from '../../assets/gold/complete-profile.png'
 import settingsPicture from '../../assets/gold/settings.png'
@@ -25,7 +24,9 @@ import { useAppLayout } from '../layout/AppLayout'
 import { PopularGamesCarousel } from './PopularGamesCarousel'
 import { HomeBannerCarousel } from './HomeBannerCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
-import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
+import { welcomeFor, countdownFor, setupSteps, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
+import { useBirthdayStatus } from '../../useBirthdayStatus'
+import { DiamondCountdown } from './DiamondCountdown'
 import { tierProgress } from '../../tierProgress'
 import { EarnHomeCard } from './EarnHomeCard'
 import { isPathOn, useRoomFeatures } from '../../roomFeatures'
@@ -45,26 +46,6 @@ function formatShortPoints(points) {
   return `${points} pts`
 }
 
-function useBirthdayStatus(enabled) {
-  const [birthday, setBirthday] = useState(null)
-
-  useEffect(() => {
-    if (!enabled) {
-      setBirthday(null)
-      return undefined
-    }
-    const controller = new AbortController()
-    const token = window.localStorage.getItem('p4p_customer_token')
-    fetch(config.REST_API.Birthday.Me, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => { if (data) setBirthday(data) })
-      .catch(() => {})
-    return () => controller.abort()
-  }, [enabled])
-
-  return birthday
-}
-
 function birthdayBadge(birthday) {
   if (!birthday) return null
   if (birthday.status === 'verified' && birthday.isBirthdayToday) {
@@ -75,7 +56,8 @@ function birthdayBadge(birthday) {
   return null
 }
 
-function choosePrompt({ birthday, profileImage }) {
+// `counting`: the Welcome Month countdown already lists the photo and the birthday.
+function choosePrompt({ birthday, profileImage, counting }) {
   if (birthday?.status === 'verified' && birthday.isBirthdayToday) {
     return {
       id: 'birthday-today',
@@ -86,6 +68,7 @@ function choosePrompt({ birthday, profileImage }) {
       to: '/customer/birthday',
     }
   }
+  if (counting) return null
   if (!profileImage) {
     return {
       id: 'profile-photo',
@@ -135,7 +118,7 @@ function ScrollingTiles({ count, children }) {
   )
 }
 
-export function CustomerMobileHome({ application, usage, profileImage, pointsBalance, rewardsEarned, missions, children }) {
+export function CustomerMobileHome({ application, usage, profileImage, pointsBalance, rewardsEarned, missions, onReload, children }) {
   const { unreadChatCount } = useAppLayout()
   const { features } = useRoomFeatures('customer')
   const birthday = useBirthdayStatus(features.birthday_freeplay !== false)
@@ -146,11 +129,12 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   const firstName = name.split(' ')[0]
   const tier = usage?.reward_tier || 'Bronze'
   const welcome = welcomeFor(usage)
+  const countdown = countdownFor(usage)
   const progress = tierProgress(usage)
   const points = Number(pointsBalance || 0)
   const missionsLeft = missions.filter((mission) => !mission.completed).length
 
-  const choice = choosePrompt({ birthday, profileImage })
+  const choice = choosePrompt({ birthday, profileImage, counting: Boolean(countdown) })
   const prompt = choice && isPathOn(features, choice.to) ? choice : null
   const showPrompt = prompt && dismissedPrompt !== prompt.id
 
@@ -191,6 +175,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   return (
     <div className="customer-mobile-home">
       <HomeBannerCarousel />
+      {countdown && <DiamondCountdown planned={countdown} title="You'll be Diamond in" steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />}
       <section className={`cm-summary${welcome ? ' is-welcome' : ''}`} aria-label="Your membership">
         <div className="cm-summary-top">
           <PictureButton hasPicture={Boolean(profileImage)} className="cm-summary-photo">
@@ -204,7 +189,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
           <Icon name="chevron" className="cm-summary-chevron" />
           </Link>
         </div>
-        <EarnHomeCard usage={usage} />
+        <EarnHomeCard key={usage?.reward_tier} usage={usage} />
         <Link to="/customer/tiers" className="cm-summary-more">
           <span className="cm-summary-stats">
             <span className="cm-stat">

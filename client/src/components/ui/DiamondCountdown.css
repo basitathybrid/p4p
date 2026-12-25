@@ -1,0 +1,48 @@
+/* Countdown to Diamond Welcome Month: player home, waiting-for-approval page and sign-up. */
+.diamond-countdown {
+  display: grid; gap: 10px; min-width: 0; padding: 12px; color: #fff; text-align: left;
+  border: 1.5px solid #ffc83d; border-radius: 22px;
+  background: radial-gradient(70% 90% at 100% 0%, rgba(162, 60, 255, 0.3), transparent 70%), linear-gradient(140deg, #3a1468, #1a0a2e);
+}
+.dc-head { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.dc-head img { flex: none; width: 44px; height: 44px; object-fit: contain; }
+.diamond-countdown h2 { margin: 0; color: #fff; font-size: 17px; font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; }
+.dc-head p, .dc-note { margin: 2px 0 0; color: #d9c6f0; font-size: 12px; line-height: 1.35; }
+.dc-note { margin: 0; }
+.dc-dates { white-space: nowrap; }
+.dc-time { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.dc-time span { display: grid; justify-items: center; padding: 7px 2px; border: 1px solid rgba(255, 200, 61, 0.45); border-radius: 13px; background: #1a0a2e; color: #d9c6f0; font-size: 11px; line-height: 1.2; }
+.dc-time b { color: #ffc83d; font-size: 23px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.diamond-countdown ul { display: grid; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.dc-offers li { display: flex; align-items: center; gap: 7px; font-size: 12.5px; line-height: 1.35; }
+.dc-offers svg { flex: none; width: 14px; height: 14px; color: #ffc83d; }
+.dc-setup { display: grid; gap: 7px; padding-top: 10px; border-top: 1px solid rgba(255, 200, 61, 0.28); }
+.dc-setup-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 700; }
+.dc-setup-head b { color: #ffc83d; }
+.dc-setup li > * { display: flex; align-items: center; gap: 9px; min-height: 38px; padding: 0 11px; border: 1px solid rgba(255, 200, 61, 0.45); border-radius: 12px; background: #1a0a2e; color: #fff; font-size: 13px; font-weight: 600; line-height: 1.25; text-decoration: none; }
+.dc-setup li a:hover { border-color: #ffc83d; }
+.dc-setup li a:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.dc-setup li.is-done > * { min-height: 26px; padding: 0 11px; border-color: transparent; background: none; color: #d9c6f0; font-weight: 500; }
+.dc-setup i { display: grid; flex: none; place-items: center; width: 18px; height: 18px; border: 1.5px solid #ffc83d; border-radius: 50%; }
+.dc-setup .is-done i { border-color: #6fe39a; color: #6fe39a; }
+.dc-setup i svg { width: 11px; height: 11px; }
+.dc-go { width: 15px; height: 15px; margin-left: auto; color: #ffc83d; }
+.dc-ready { display: flex; align-items: center; gap: 7px; margin: 0; color: #6fe39a; font-size: 13px; font-weight: 700; }
+.dc-ready svg { width: 16px; height: 16px; }
+
+@media (min-width: 640px) {
+  .diamond-countdown { grid-template-columns: minmax(0, 1fr) minmax(250px, 300px); align-items: center; gap: 12px 20px; padding: 16px 18px; }
+  .dc-head img { width: 54px; height: 54px; }
+  .diamond-countdown h2 { font-size: 20px; }
+  .dc-head p, .dc-note { font-size: 13px; }
+  .dc-offers, .dc-note, .dc-setup, .dc-ready { grid-column: 1 / -1; }
+  .diamond-countdown .dc-offers { display: flex; flex-wrap: wrap; gap: 5px 22px; }
+  .dc-offers li { font-size: 13.5px; }
+  .diamond-countdown .dc-setup ul { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 9px; }
+  .dc-setup li.is-done > * { min-height: 38px; }
+}
+
+.customer-dashboard-shell .dashboard-inner > .diamond-countdown { margin-bottom: 16px; }
+
+/* Sign-up: as wide as the form below it, always in one column. */
+.customer-signup-content > .diamond-countdown { grid-template-columns: minmax(0, 1fr); width: 100%; margin-bottom: 14px; padding: 14px 16px; }

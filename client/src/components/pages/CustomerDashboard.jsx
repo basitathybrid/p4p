@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
-import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText } from '../../tierWelcome'
+import { welcomeFor, countdownFor, setupSteps, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText } from '../../tierWelcome'
+import { useBirthdayStatus } from '../../useBirthdayStatus'
+import { DiamondCountdown } from '../ui/DiamondCountdown'
 import { tierProgress } from '../../tierProgress'
 import { useMyCashback } from './Cashback'
 import myDepositsPicture from '../../assets/gold/deposits.png'
@@ -313,9 +315,16 @@ const SECTION_TITLES = {
   tiers: 'Tiers & Rewards',
 }
 
-function CustomerApprovedDashboard({ application, usage, transactions, pointsBalance = null, summary = null, section = null }) {
+function DesktopCountdown({ planned, profileImage, onReload }) {
+  const { features } = useRoomFeatures('customer')
+  const birthday = useBirthdayStatus(features.birthday_freeplay === true)
+  return <DiamondCountdown planned={planned} title="You'll be Diamond in" steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />
+}
+
+function CustomerApprovedDashboard({ application, usage, transactions, pointsBalance = null, summary = null, section = null, onReload }) {
   const isCompact = useIsCompactLayout()
   const welcome = welcomeFor(usage)
+  const countdown = countdownFor(usage)
   const accountName = application?.name || ''
   const profileImageKey = `p4p_customer_profile_image_${application?.phone || 'demo'}`
   const { profileImage } = useProfilePicture('customer', profileImageKey)
@@ -488,6 +497,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           pointsBalance={pointsNow}
           rewardsEarned={summary?.rewards?.total}
           missions={missionState.missions}
+          onReload={onReload}
         >
           {missionsOn && <MissionCarousel
             missions={sortedMissions}
@@ -507,6 +517,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
     <div className="customer-dashboard-shell">
       <div className="dashboard-inner">
         <HomeBannerCarousel />
+        {countdown && <DesktopCountdown planned={countdown} profileImage={profileImage} onReload={onReload} />}
         <section className="welcome-banner">
           <div className="welcome-brand">
             <PictureButton hasPicture={Boolean(profileImage)} className="welcome-profile-upload">
@@ -530,7 +541,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           <div className="welcome-art" aria-hidden="true">
             <img src={welcomeBannerArt} alt="" className="welcome-game-art" />
           </div>
-          <EarnHomeCard usage={usage} />
+          <EarnHomeCard key={usage?.reward_tier} usage={usage} />
         </section>
 
         <section className="top-cards-grid">
@@ -572,7 +583,8 @@ const STATUS_COPY = {
   },
 }
 
-function CustomerStatusCard({ status, application }) {
+function CustomerStatusCard({ status, application, usage = null, onReload }) {
+  const countdown = status === 'pending_review' ? countdownFor(usage) : null
   const copy = STATUS_COPY[status] || STATUS_COPY.pending_review
   const isRejected = status === 'rejected'
 
@@ -592,6 +604,8 @@ function CustomerStatusCard({ status, application }) {
             <img src={welcomeBannerArt} alt="" className="welcome-game-art" />
           </div>
         </section>
+
+        {countdown && <DiamondCountdown planned={countdown} title="Diamond starts in" note="Your account is being checked. Once it is approved, you will be Diamond too." onStart={onReload} />}
 
         <section className="application-status-layout">
           <div className="application-status-panel panel-card">
@@ -647,6 +661,10 @@ export function CustomerDashboard({ section = null }) {
     return cached ? dashboardStateFromSession(cached) : { loading: true, error: null, status: null, application: null, usage: null, transactions: [] }
   })
 
+  // Bumped when the Welcome Month countdown runs out, to load the account again.
+  const [reloads, setReloads] = useState(0)
+  const reload = () => setReloads((count) => count + 1)
+
   useEffect(() => {
     const token = localStorage.getItem('p4p_customer_token')
 
@@ -678,7 +696,7 @@ export function CustomerDashboard({ section = null }) {
       .catch(() => {
         setState((current) => (current.loading ? { loading: false, error: 'Unable to load account status.', status: null, application: null, usage: null, transactions: [] } : current))
       })
-  }, [navigate])
+  }, [navigate, reloads])
 
   if (state.loading) {
     return <GlobalLoader message="Loading your account..." />
@@ -689,10 +707,10 @@ export function CustomerDashboard({ section = null }) {
   }
 
   if (state.status !== 'approved') {
-    return <CustomerStatusCard status={state.status} application={state.application} />
+    return <CustomerStatusCard status={state.status} application={state.application} usage={state.usage} onReload={reload} />
   }
 
-  return <CustomerApprovedDashboard application={state.application} usage={state.usage} transactions={state.transactions} pointsBalance={state.pointsBalance} summary={state.summary} section={section} />
+  return <CustomerApprovedDashboard application={state.application} usage={state.usage} transactions={state.transactions} pointsBalance={state.pointsBalance} summary={state.summary} section={section} onReload={reload} />
 }
 
 export function CustomerPage({ section = null }) {
