@@ -7,6 +7,14 @@ import config from '../../config'
 
 const SLIDE_MS = 5000
 
+// The pictures are asked for in the way that lets the animation read them. Should a server not
+// allow that, the picture is loaded the plain way and simply stays still.
+function loadPlain({ currentTarget: image }) {
+  if (!image.crossOrigin) return
+  image.removeAttribute('crossorigin')
+  image.setAttribute('src', image.src)
+}
+
 const wantsStill = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
 // The moving version of a known banner, laid over its still picture. Only the banner on show
@@ -22,7 +30,9 @@ function BannerMotion({ src }) {
     let gone = false
     import('../../bannerMotion/play')
       .then(({ animateBanner }) => {
-        if (!gone && canvasRef.current) stop = animateBanner(canvasRef.current, src, () => setOn(true))
+        const canvas = canvasRef.current
+        const image = canvas?.parentElement.querySelector('img')
+        if (!gone && image) stop = animateBanner(canvas, image, () => setOn(true))
       })
       .catch(() => {})
     return () => { gone = true; stop?.() }
@@ -100,7 +110,7 @@ export function HomeBannerCarousel() {
       <div className="cm-banners-track" ref={trackRef}>
         {banners.map((banner, index) => (
           <div className="cm-banner" key={banner.id} aria-roledescription="slide" aria-label={`${index + 1} of ${banners.length}`}>
-            <img src={config.REST_API.Banners.Image(banner.id, banner.version)} alt="" loading={index === 0 ? 'eager' : 'lazy'} draggable="false" />
+            <img crossOrigin="anonymous" onError={loadPlain} src={config.REST_API.Banners.Image(banner.id, banner.version)} alt="" loading={index === 0 ? 'eager' : 'lazy'} draggable="false" />
             {index === current && <BannerMotion src={config.REST_API.Banners.Image(banner.id, banner.version)} />}
           </div>
         ))}

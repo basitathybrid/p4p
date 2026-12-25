@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { GRID, difference, greys, matchScene, toHex } from './bannerMotion/match.js'
+import { GRID, averaged, difference, greys, matchScene, toHex } from './bannerMotion/match.js'
 import { SCENE_NAMES, sceneShader } from './bannerMotion/scenes.js'
 import SIGNATURES from './bannerMotion/signatures.js'
 
@@ -24,7 +24,7 @@ test('any other picture stays still', () => {
   assert.equal(matchScene(values(SIGNATURES.ring).reverse()), null)
   assert.equal(matchScene([1, 2, 3]), null)
   const names = Object.keys(SIGNATURES)
-  for (const a of names) for (const b of names) if (a !== b) assert.ok(difference(values(SIGNATURES[a]), SIGNATURES[b]) > 40)
+  for (const a of names) for (const b of names) if (a !== b) assert.ok(difference(values(SIGNATURES[a]), SIGNATURES[b]) > 20)
 })
 
 test('greys and hex', () => {
@@ -40,4 +40,10 @@ test('each scene makes a complete drawing program', () => {
     assert.ok(!source.includes('undefined'))
   }
   assert.equal(sceneShader('nothing'), '')
+})
+
+test('the tiny copy is an exact average of each block, so every browser makes the same one', () => {
+  // 4 by 2 pixels in blocks of 2: the left block is 0, 100, 0, 100 and the right one all 40.
+  const row = [[0, 0, 0, 255], [100, 100, 100, 255], [40, 40, 40, 255], [40, 40, 40, 255]].flat()
+  assert.deepEqual(greys(averaged([...row, ...row], 4, 2)), [50, 40])
 })

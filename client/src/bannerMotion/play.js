@@ -1,38 +1,39 @@
-import { GRID, greys, matchScene } from './match.js'
+import { GRID, averaged, greys, matchScene } from './match.js'
 import { LOOP_SECONDS, sceneShader } from './scenes.js'
 
 const VERTEX = 'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}'
 const MAX_WIDTH = 1500
 const FRAME_MS = 1000 / 31
 
-function shrunk(image, width, height) {
+function drawn(source, width, height, options) {
   const canvas = document.createElement('canvas')
   canvas.width = width
   canvas.height = height
-  const context = canvas.getContext('2d', { willReadFrequently: width <= GRID[0] })
+  const context = canvas.getContext('2d', options)
   context.imageSmoothingQuality = 'high'
-  context.drawImage(image, 0, 0, width, height)
+  context.drawImage(source, 0, 0, width, height)
   return canvas
 }
 
-// Shrunk in two steps, so the tiny copy is an even average however large the picture is.
-export function signatureOf(image) {
-  const tiny = shrunk(shrunk(image, GRID[0] * 8, GRID[1] * 8), ...GRID)
-  return greys(tiny.getContext('2d').getImageData(0, 0, ...GRID).data)
+// Never more than halves the picture in one go: Safari skips pixels in a bigger step, which
+// gives a rough picture that is quite unlike the one Chrome makes.
+function shrunk(image, width, height) {
+  let source = image
+  let w = image.naturalWidth || image.width
+  let h = image.naturalHeight || image.height
+  while (w > width * 2 || h > height * 2) {
+    w = Math.max(width, Math.ceil(w / 2))
+    h = Math.max(height, Math.ceil(h / 2))
+    source = drawn(source, w, h)
+  }
+  return drawn(source, width, height)
 }
 
-async function loadPicture(src, signal) {
-  const response = await fetch(src, { signal })
-  if (!response.ok) throw new Error('no picture')
-  const url = URL.createObjectURL(await response.blob())
-  try {
-    const image = new Image()
-    image.src = url
-    await image.decode()
-    return image
-  } finally {
-    URL.revokeObjectURL(url)
-  }
+// The tiny copy is averaged here rather than by the browser, so it is the same in all of them.
+export function signatureOf(image) {
+  const [width, height] = [GRID[0] * 8, GRID[1] * 8]
+  const small = drawn(shrunk(image, width, height), width, height, { willReadFrequently: true })
+  return greys(averaged(small.getContext('2d').getImageData(0, 0, width, height).data, width, 8))
 }
 
 export function startScene(canvas, image, scene, onFirstFrame) {
@@ -93,15 +94,16 @@ export function startScene(canvas, image, scene, onFirstFrame) {
 
 // Plays the banner's animation in the canvas, only while it is on the screen. Whatever goes
 // wrong, the canvas stays hidden and the still picture under it is what the player sees.
+// It draws from the picture already on the page, so nothing is downloaded twice.
 // Returns what to call to stop it.
-export function animateBanner(canvas, src, onFirstFrame) {
-  const abort = new AbortController()
+export function animateBanner(canvas, image, onFirstFrame) {
+  let stopped = false
   let player = null
   let observer = null
   const lost = (event) => { event.preventDefault(); canvas.style.visibility = 'hidden'; player?.pause() }
   canvas.addEventListener('webglcontextlost', lost)
-  loadPicture(src, abort.signal).then((image) => {
-    if (abort.signal.aborted) return
+  image.decode().then(() => {
+    if (stopped) return
     const scene = Math.abs(image.naturalWidth / image.naturalHeight - 3) < 0.12 ? matchScene(signatureOf(image)) : null
     if (!scene) return
     player = startScene(canvas, image, scene, onFirstFrame)
@@ -110,7 +112,7 @@ export function animateBanner(canvas, src, onFirstFrame) {
     observer.observe(canvas)
   }).catch(() => {})
   return () => {
-    abort.abort()
+    stopped = true
     observer?.disconnect()
     canvas.removeEventListener('webglcontextlost', lost)
     player?.stop()

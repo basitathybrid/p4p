@@ -5,7 +5,20 @@ import SIGNATURES from './signatures.js'
 // in another game room, still moves, and any other picture simply stays still.
 
 export const GRID = [24, 8]
-const MAX_DIFFERENCE = 16
+const MAX_DIFFERENCE = 10
+
+// Averages every block of size by size pixels into one.
+export function averaged(pixels, width, size) {
+  const across = width / size
+  const out = new Array((pixels.length / size / size)).fill(0)
+  for (let i = 0; i < pixels.length; i += 1) {
+    const pixel = i >> 2
+    const x = Math.floor((pixel % width) / size)
+    const y = Math.floor(pixel / width / size)
+    out[(y * across + x) * 4 + (i & 3)] += pixels[i]
+  }
+  return out.map((sum) => sum / size / size)
+}
 
 export function greys(pixels) {
   const out = []
