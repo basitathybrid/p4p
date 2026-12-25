@@ -1,0 +1,60 @@
+/* Popular Games on the players' home page. It moves only while it is on the screen (.is-moving). */
+
+/* Room for a card that lifts under the mouse. */
+.cm-games-track { padding: 5px 0 3px; margin: -5px 0 -3px; }
+.cm-game .game-logo-art { position: relative; overflow: hidden; transition: transform 180ms ease, border-color 200ms ease, background 200ms ease, box-shadow 200ms ease; }
+.cm-game { -webkit-tap-highlight-color: transparent; }
+@media (hover: hover) {
+  .cm-game:hover .game-logo-art { transform: translateY(-3px); border-color: #ffd45e; box-shadow: 0 5px 16px rgba(176, 92, 255, 0.45); }
+}
+.cm-game:active .game-logo-art { transform: scale(0.95); border-color: #ffe08a; box-shadow: 0 0 0 2px rgba(255, 212, 94, 0.5), 0 0 26px rgba(255, 200, 61, 0.55); }
+
+/* The logo breathes, and a gold shine runs from one game to the next. */
+.game-logo-live { position: absolute; inset: 8px; display: block; }
+.game-logo-live::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none;
+  -webkit-mask: var(--picture) center / contain no-repeat; mask: var(--picture) center / contain no-repeat;
+  background: linear-gradient(105deg, transparent 40%, rgba(255, 225, 130, 0.3) 45%, rgba(255, 246, 205, 0.8) 50%, rgba(255, 225, 130, 0.3) 55%, transparent 60%) 130% 0 / 300% 100% no-repeat;
+}
+.is-moving .game-logo-live { animation: game-breathe 5s calc(var(--place) * -1.1s) ease-in-out infinite; }
+.is-moving .game-logo-live::after { animation: game-shine 7s calc(1s + var(--place) * 0.45s) ease-in-out infinite; }
+@keyframes game-breathe { 50% { transform: translateY(-1.5%) scale(1.035); } }
+@keyframes game-shine { 0% { background-position: 130% 0; } 17%, 100% { background-position: -30% 0; } }
+
+/* The first time it comes into view the games pop in one by one. */
+.is-waiting .cm-game { opacity: 0; }
+.is-entering .cm-game { animation: game-enter 0.55s calc(var(--place) * 0.1s) cubic-bezier(0.2, 1.2, 0.4, 1) both; }
+@keyframes game-enter { from { opacity: 0; transform: translateY(18px) scale(0.92); } }
+
+.cm-games-dots button::before { transition: width 250ms ease, background 250ms ease; }
+
+/* Each game's own effect. */
+.game-effect { position: absolute; inset: 0; pointer-events: none; }
+.cm-games:not(.is-moving) .game-effect { display: none; }
+.game-effect i { position: absolute; font-style: normal; }
+.ge-glow { width: 22%; aspect-ratio: 1; margin: -11% 0 0 -11%; border-radius: 50%; mix-blend-mode: screen; }
+.ge-glow.is-fire { background: radial-gradient(circle, rgba(255, 190, 70, 0.95), rgba(255, 80, 20, 0.45) 40%, transparent 70%); }
+.ge-glow.is-blue { background: radial-gradient(circle, rgba(150, 220, 255, 0.9), rgba(110, 80, 255, 0.45) 42%, transparent 70%); }
+.ge-glow.is-gold { background: radial-gradient(circle, rgba(255, 225, 130, 0.75), rgba(255, 170, 30, 0.3) 42%, transparent 70%); }
+.ge-ember { width: 4px; height: 4px; border-radius: 50%; background: #ffb13b; box-shadow: 0 0 6px 2px rgba(255, 90, 20, 0.75); }
+.ge-star { width: 14px; height: 14px; margin: -7px; background: #eaf6ff; clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%); }
+.ge-star.is-gold { background: #fff3b8; }
+.ge-leaf { width: 9px; height: 5px; border-radius: 100% 0; background: linear-gradient(120deg, #7bea4e, #1f9a3c); }
+.ge-suit { color: #ffd36a; font: 700 13px/1 serif; text-shadow: 0 0 6px rgba(255, 180, 40, 0.8); }
+.ge-neon { inset: 0; border-radius: 13px; box-shadow: inset 0 0 14px 2px rgba(255, 64, 210, 0.75); }
+
+@keyframes ge-pulse { 0%, 100% { opacity: 0.25; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.25); } }
+@keyframes ge-pulse-light { 0%, 100% { opacity: 0.15; } 50% { opacity: 1; } }
+@keyframes ge-twinkle { 0%, 30%, 100% { opacity: 0; transform: scale(0.2); } 15% { opacity: 1; transform: scale(1.15) rotate(45deg); } }
+@keyframes ge-rise { 0% { opacity: 0; transform: none; } 15% { opacity: 1; } 70% { opacity: 0.8; } 100% { opacity: 0; transform: translate(var(--dx), calc(-1 * var(--dy))) scale(0.3); } }
+@keyframes ge-fall {
+  0% { opacity: 0; transform: none; }
+  12%, 80% { opacity: 1; }
+  50% { transform: translate(calc(-1 * var(--dx)), calc(0.5 * var(--dy))) rotate(200deg); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(420deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cm-game .game-logo-art, .cm-games-dots button::before { transition: none; }
+  .cm-game:hover .game-logo-art, .cm-game:active .game-logo-art { transform: none; }
+}
