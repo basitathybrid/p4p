@@ -42,7 +42,7 @@
 .is-over .spin-bulb:nth-of-type(even) { animation-delay: -.4s; }
 @keyframes spin-bulb { 0% { fill: #fff6cf; } 50% { fill: #b06a1c; } }
 .spin-lion { position: absolute; top: 50%; left: 50%; width: 24%; height: 24%; overflow: hidden; border-radius: 50%; transform: translate(-50%, -50%); }
-.spin-lion img { display: block; width: 128%; max-width: none; height: 128%; margin: -14%; }
+.spin-lion img { display: block; width: 100%; height: 100%; }
 .spin-pointer { position: absolute; top: -5.5%; left: 50%; width: 13%; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .55)); transform: translateX(-50%); transform-origin: 50% 30%; }
 .is-spinning .spin-pointer { animation: spin-tick .14s ease-in-out 30 alternate; }
 @keyframes spin-tick { from { transform: translateX(-50%) rotate(0); } to { transform: translateX(-50%) rotate(-11deg); } }
