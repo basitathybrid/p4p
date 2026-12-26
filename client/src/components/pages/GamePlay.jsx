@@ -50,7 +50,7 @@ export function CustomerGamePlayPage() {
   // Games like Golden Dragon are played with the phone on its side. Many players keep
   // rotation lock on, so the screen stays upright: then we turn the whole game screen
   // (game, top bar and chat) sideways together, so everything faces the same way.
-  // "Upright" switches this off and is remembered.
+  // "Rotate" switches this off and on, and is remembered.
   const [upright, setUpright] = useState(() => readFlag(UPRIGHT_KEY))
   const canTurn = isMobile && portrait && touch
   const sideways = canTurn && !upright
@@ -128,8 +128,8 @@ export function CustomerGamePlayPage() {
         <span className="game-play-live"><i aria-hidden="true" />Live</span>
         <span className="game-play-spacer" />
         {canTurn && (
-          <button type="button" className="game-play-tool" onClick={toggleUpright} aria-label={sideways ? 'Show the game upright' : 'Turn the game sideways'}>
-            ⟳<span>{sideways ? ' Upright' : ' Sideways'}</span>
+          <button type="button" className="game-play-tool" onClick={toggleUpright} aria-label={sideways ? 'Rotate the game upright' : 'Rotate the game sideways'}>
+            ⟳<span> Rotate</span>
           </button>
         )}
         <button type="button" className="game-play-tool" onClick={maximize} aria-label="Maximize the game">
