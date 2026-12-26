@@ -6,6 +6,7 @@ const VERTEX = 'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-
 const MAX_WIDTH = 1500
 const FRAME_MS = 1000 / 31
 const TRIES = 12
+const EASE_SECONDS = 2
 const TRY_AGAIN_MS = 250
 
 function drawn(source, width, height, options) {
@@ -86,11 +87,14 @@ export function startScene(canvas, image, { scene, look }, onFirstFrame) {
   gl.viewport(0, 0, canvas.width, canvas.height)
 
   const time = gl.getUniformLocation(program, 't')
+  const ease = gl.getUniformLocation(program, 'E')
   let frame = 0
   let last = -Infinity
   let started = null
   let shown = false
   const draw = (seconds) => {
+    const begun = Math.min(1, seconds / EASE_SECONDS)
+    gl.uniform1f(ease, begun * begun * (3 - 2 * begun))
     gl.uniform1f(time, seconds % LOOP_SECONDS)
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }

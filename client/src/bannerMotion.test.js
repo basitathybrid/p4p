@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GRID, averaged, difference, greys, matchScene, toHex } from './bannerMotion/match.js'
 import { isEmpty, lookOf } from './bannerMotion/look.js'
-import { ANY, SCENE_NAMES, sceneShader } from './bannerMotion/scenes.js'
+import { ANY, SAMPLED, SCENE_NAMES, sceneShader } from './bannerMotion/scenes.js'
 import SIGNATURES from './bannerMotion/signatures.js'
 
 const values = (hex) => hex.match(/../g).map((pair) => parseInt(pair, 16))
@@ -39,6 +39,9 @@ test('each scene makes a complete drawing program', () => {
     assert.match(source, /#define W vec2\(\d+\.0,\d+\.0\)/)
     assert.equal(source.split('{').length, source.split('}').length)
     assert.ok(!source.includes('undefined'))
+    // It starts as exactly the still picture and eases into its movement.
+    assert.ok(source.includes(`q=mix(p,q,E);${SAMPLED}still=c;`), name)
+    assert.ok(source.includes('c=mix(still,c,E);gl_FragColor'), name)
   }
   assert.equal(sceneShader('nothing'), '')
 })

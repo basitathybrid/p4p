@@ -7,6 +7,8 @@ import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 // Under them, in bold, the community name the master account set (if any).
 
 const SLIDE_MS = 5000
+// No scrolling for this long means a slide has finished.
+const SETTLED_MS = 140
 
 // The pictures are asked for in the way that lets the animation read them. Should a server not
 // allow that, the picture is loaded the plain way and simply stays still.
@@ -51,6 +53,9 @@ export function HomeBannerCarousel({ onPage = false }) {
   const [banners, setBanners] = useState(remembered?.banners || [])
   const [communityName, setCommunityName] = useState(remembered?.communityName || '')
   const [current, setCurrent] = useState(() => (lastShown < (remembered?.banners?.length || 0) ? lastShown : 0))
+  // The banner that moves. It changes only after a slide has finished: the one leaving keeps moving
+  // until it is out of sight, and the new one starts when the slide no longer needs the phone.
+  const [moving, setMoving] = useState(current)
   const trackRef = useRef(null)
   const timerRef = useRef(null)
 
@@ -85,14 +90,17 @@ export function HomeBannerCarousel({ onPage = false }) {
     const track = trackRef.current
     if (!track) return undefined
     let frame = 0
+    let settle = 0
     const onScroll = () => {
+      window.clearTimeout(settle)
+      settle = window.setTimeout(() => { if (track.clientWidth) setMoving(Math.round(track.scrollLeft / track.clientWidth)) }, SETTLED_MS)
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
         if (track.clientWidth) setCurrent(Math.round(track.scrollLeft / track.clientWidth))
       })
     }
     track.addEventListener('scroll', onScroll, { passive: true })
-    return () => { track.removeEventListener('scroll', onScroll); cancelAnimationFrame(frame) }
+    return () => { track.removeEventListener('scroll', onScroll); window.clearTimeout(settle); cancelAnimationFrame(frame) }
   }, [banners.length])
 
   // Slide on by itself; after the last banner it goes back to the first.
@@ -124,7 +132,7 @@ export function HomeBannerCarousel({ onPage = false }) {
         {banners.map((banner, index) => (
           <div className="cm-banner" key={banner.id} aria-roledescription="slide" aria-label={`${index + 1} of ${banners.length}`}>
             <img crossOrigin="anonymous" onError={loadPlain} src={config.REST_API.Banners.Image(banner.id, banner.version)} alt="" loading={index === 0 ? 'eager' : 'lazy'} draggable="false" />
-            {index === current && <BannerMotion src={config.REST_API.Banners.Image(banner.id, banner.version)} />}
+            {index === moving && <BannerMotion src={config.REST_API.Banners.Image(banner.id, banner.version)} />}
           </div>
         ))}
       </div>

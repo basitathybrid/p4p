@@ -2,7 +2,7 @@
 // chip. Every movement repeats after 8 seconds, so the loop has no visible jump. Positions are in
 // pixels of the picture at the scene's size.
 
-const COMMON = String.raw`precision highp float;uniform sampler2D T;uniform float t;varying vec2 v;
+const COMMON = String.raw`precision highp float;uniform sampler2D T;uniform float t;uniform float E;varying vec2 v;
 #define P 6.2831853
 float h(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float n(vec2 p,float py){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mod(i.y,py),b=mod(i.y+1.,py);
@@ -216,10 +216,16 @@ export const LOOP_SECONDS = 8
 
 const vec = (values) => `vec${values.length}(${values.map((value) => value.toFixed(1)).join(',')})`
 
+// Where every scene reads the picture, after all its bending and before its lights.
+export const SAMPLED = 'c=texture2D(T,q/W).rgb;'
+
 export function sceneShader(name) {
   const scene = name === ANY ? ANY_SCENE : SCENES[name]
   if (!scene) return ''
   const common = COMMON.replace('#define P 6.2831853', `#define P 6.2831853\n#define W ${vec(scene.size)}\nuniform vec3 K;uniform vec3 U;`)
   const sparks = scene.keep ? `\n c+=embers(p,${vec(scene.keep)});` : ''
-  return `${common}void main(){vec2 p=v*W,q=p;vec3 c;\n${scene.body}${sparks}gl_FragColor=vec4(c,1.);}`
+  // E goes from 0 to 1 when the banner starts moving: at 0 it is exactly the still picture under it,
+  // so nothing jumps or shows double while one takes over from the other.
+  const body = scene.body.replace(SAMPLED, `q=mix(p,q,E);${SAMPLED}still=c;`)
+  return `${common}void main(){vec2 p=v*W,q=p;vec3 c,still;\n${body}${sparks}\n c=mix(still,c,E);gl_FragColor=vec4(c,1.);}`
 }
