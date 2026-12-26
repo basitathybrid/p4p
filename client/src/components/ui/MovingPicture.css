@@ -1,0 +1,172 @@
+/* The Quick Actions pictures: each one moves for about a second, once every 10 seconds.
+   Only movement and see-through change, which phones draw without extra work. */
+.stat-picture.is-moving { position: relative; isolation: isolate; }
+.is-moving .is-part { position: absolute; inset: 0; }
+
+.is-moving [class*='moves-'],
+.is-moving > u,
+.is-moving > em {
+  animation-duration: 10s;
+  animation-timing-function: ease-in-out;
+  animation-delay: var(--turn-at, 0s);
+  animation-iteration-count: infinite;
+}
+
+/* Transactions: each arrow pushes outward twice. */
+.is-moving .moves-arrow-left { clip-path: polygon(4% 27%, 48% 27%, 48% 56%, 4% 56%); transform-origin: 47% 42%; animation-name: tile-arrow; }
+.is-moving .moves-arrow-right { clip-path: polygon(47% 47%, 96% 47%, 96% 78%, 47% 78%); transform-origin: 49% 62%; animation-name: tile-arrow; }
+@keyframes tile-arrow {
+  0%, 5%, 10.5%, 100% { transform: none; }
+  2.5%, 7.5% { transform: scaleX(1.17); }
+}
+
+/* Daily Missions: the tick pops. */
+.is-moving .moves-tick { clip-path: circle(18.5% at 71.8% 69.4%); transform-origin: 72% 69%; animation-name: tile-tick; }
+@keyframes tile-tick {
+  0% { transform: none; }
+  3% { transform: scale(1.28) rotate(-10deg); }
+  6% { transform: scale(0.96); }
+  8.5%, 100% { transform: none; }
+}
+
+/* Refer a Friend: the plus pops and turns. */
+.is-moving .moves-plus { clip-path: circle(18.5% at 71.3% 66.7%); transform-origin: 71% 67%; animation-name: tile-plus; }
+@keyframes tile-plus {
+  0% { transform: none; }
+  4% { transform: scale(1.25) rotate(60deg); }
+  8% { transform: scale(1) rotate(96deg); }
+  10%, 100% { transform: rotate(90deg); }
+}
+
+/* Tiers & Rewards: the crown lifts. */
+.is-moving .without-crown { clip-path: inset(50.9% 0 0); }
+.is-moving .moves-crown { clip-path: inset(0 0 49.1%); transform-origin: 50% 48%; animation-name: tile-crown; }
+@keyframes tile-crown {
+  0% { transform: none; }
+  3.5% { transform: translateY(-9%) rotate(-6deg); }
+  6.5% { transform: translateY(-5%) rotate(5deg); }
+  9% { transform: translateY(1%); }
+  11%, 100% { transform: none; }
+}
+
+/* Promos: the megaphone shakes. */
+.is-moving .moves-horn { transform-origin: 35% 70%; animation-name: tile-horn; }
+@keyframes tile-horn {
+  0%, 11%, 100% { transform: none; }
+  2%, 6% { transform: rotate(-9deg) scale(1.05); }
+  4%, 8% { transform: rotate(6deg) scale(1.05); }
+}
+
+/* Cashback: the coin comes out of the wallet and spins. */
+.is-moving .moves-coin { transform-origin: 61% 28%; animation-name: tile-coin; }
+@keyframes tile-coin {
+  0%, 11%, 100% { transform: none; }
+  3%, 8% { transform: translateY(-9%); }
+  5.5% { transform: translateY(-9%) scaleX(0.15); }
+}
+
+/* Birthday Freeplay: the candles burn all the time. */
+.is-moving .without-flames {
+  clip-path: polygon(0 0, 20.8% 0, 20.8% 24.5%, 38.4% 24.5%, 38.4% 0, 41.2% 0, 41.2% 20.8%, 58.8% 20.8%, 58.8% 0, 61.1% 0, 61.1% 24.5%, 78.7% 24.5%, 78.7% 0, 100% 0, 100% 100%, 0 100%);
+}
+.is-moving .moves-flame { animation-name: tile-flame; animation-duration: 1.25s; animation-delay: 0s; }
+.is-moving .moves-flame.is-1 { clip-path: inset(0 61.6% 75.5% 20.8%); transform-origin: 30% 25%; }
+.is-moving .moves-flame.is-2 { clip-path: inset(0 41.2% 79.2% 41.2%); transform-origin: 50% 21%; animation-delay: -0.4s; }
+.is-moving .moves-flame.is-3 { clip-path: inset(0 21.3% 75.5% 61.1%); transform-origin: 70% 25%; animation-delay: -0.8s; }
+@keyframes tile-flame {
+  0%, 100% { transform: none; }
+  25% { transform: scaleY(1.22) skewX(-9deg); }
+  50% { transform: scaleY(0.9) skewX(5deg); }
+  75% { transform: scaleY(1.14) skewX(8deg); }
+}
+
+/* Claim Game Credit: a coin drops on the stack, which gives a little. */
+.is-moving > em {
+  position: absolute;
+  top: -9%;
+  left: 12%;
+  box-sizing: border-box;
+  width: 44%;
+  height: 20%;
+  border: 3px solid #f6bb35;
+  border-radius: 50%;
+  background: #2a0f4e;
+  box-shadow: 0 2px 0 #b5710c, 0 0 5px rgba(255, 170, 40, 0.6);
+  opacity: 0;
+  animation-name: tile-drop;
+  animation-timing-function: ease-in;
+}
+@keyframes tile-drop {
+  0% { opacity: 0; transform: translateY(-75%); }
+  1.5% { opacity: 1; }
+  5% { opacity: 1; transform: translateY(165%); }
+  7% { opacity: 1; transform: translateY(150%); }
+  8.5%, 100% { opacity: 0; transform: translateY(165%); }
+}
+.is-moving .moves-stack { transform-origin: 50% 95%; animation-name: tile-stack; }
+@keyframes tile-stack {
+  0%, 4.8% { transform: none; }
+  6% { transform: scale(1.05, 0.92); }
+  8% { transform: scale(0.98, 1.04); }
+  10%, 100% { transform: none; }
+}
+
+/* My Profile: the head tilts. */
+.is-moving .without-head { clip-path: inset(48.1% 0 0); }
+.is-moving .moves-head { clip-path: inset(0 0 51.9%); transform-origin: 50% 45%; animation-name: tile-head; }
+@keyframes tile-head {
+  0% { transform: none; }
+  2.5% { transform: translateX(-5%) rotate(-9deg); }
+  6% { transform: translateX(5%) rotate(9deg); }
+  9%, 100% { transform: none; }
+}
+
+/* Settings: the gear turns by two teeth, so it ends as it began. */
+.is-moving .moves-gear { animation-name: tile-gear; }
+@keyframes tile-gear {
+  0% { transform: none; }
+  12%, 100% { transform: rotate(90deg); }
+}
+
+/* Chat With Us: someone is typing. */
+.is-moving .moves-dot { animation-name: tile-dot; }
+.is-moving .moves-dot.is-1 { clip-path: inset(0 65% 0 0); }
+.is-moving .moves-dot.is-2 { clip-path: inset(0 53% 0 35%); animation-delay: calc(var(--turn-at, 0s) + 0.16s); }
+.is-moving .moves-dot.is-3 { clip-path: inset(0 0 0 47%); animation-delay: calc(var(--turn-at, 0s) + 0.32s); }
+@keyframes tile-dot {
+  0%, 4%, 5.5%, 9.5%, 100% { transform: none; }
+  2%, 7.5% { transform: translateY(-9%); }
+}
+
+/* Popular Games: the controller tilts. */
+.is-moving .moves-pad { animation-name: tile-pad; }
+@keyframes tile-pad {
+  0% { transform: none; }
+  2% { transform: rotate(-10deg); }
+  4.5% { transform: rotate(10deg); }
+  7% { transform: rotate(-6deg); }
+  9%, 100% { transform: none; }
+}
+
+/* The small sparkle beside the tick, the crown and the plus. */
+.is-moving > u {
+  position: absolute;
+  width: 15px;
+  height: 15px;
+  margin: -7px;
+  background: #fff3bd;
+  clip-path: polygon(50% 0, 58% 42%, 100% 50%, 58% 58%, 50% 100%, 42% 58%, 0 50%, 42% 42%);
+  opacity: 0;
+  animation-name: tile-star;
+}
+@keyframes tile-star {
+  0%, 2% { opacity: 0; transform: scale(0.2); }
+  5% { opacity: 1; transform: rotate(45deg); }
+  9%, 100% { opacity: 0; transform: scale(0.3) rotate(90deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-moving [class*='moves-'],
+  .is-moving > u,
+  .is-moving > em { animation: none; }
+}

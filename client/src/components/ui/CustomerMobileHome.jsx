@@ -14,7 +14,8 @@ import dailyMissionsPicture from '../../assets/gold/missions.png'
 import birthdayPicture from '../../assets/gold/birthday.png'
 import transactionsPicture from '../../assets/gold/transactions.png'
 import dragonLoungePicture from '../../assets/gold/dragon.png'
-import { DragonFire } from './DragonFire'
+import { MovingPicture } from './MovingPicture'
+import { tileTurn } from '../../tileMotion'
 import myDepositsPicture from '../../assets/gold/deposits.png'
 import myPointsPicture from '../../assets/gold/points.png'
 import myRewardsPicture from '../../assets/gold/rewards.png'
@@ -151,29 +152,29 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   const birthdayTileBadge = birthdayBadge(birthday)
   // Shown in this order, both when scrolling and under "See all".
   const tiles = [
-    { label: 'Golden Dragon Lounge', picture: dragonLoungePicture, to: '/customer/games/golden-dragon', fire: true },
-    { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
-    { label: 'Daily Missions', picture: dailyMissionsPicture, to: '/customer/missions', badge: missions.length ? (missionsLeft ? { text: `${missionsLeft} left`, tone: 'purple' } : { text: 'Done', tone: 'green' }) : null },
-    { label: 'Tiers & Rewards', picture: tiersPicture, to: '/customer/tiers' },
+    { label: 'Golden Dragon Lounge', picture: dragonLoungePicture, motion: 'dragon', to: '/customer/games/golden-dragon' },
+    { label: 'Transactions', picture: transactionsPicture, motion: 'transactions', to: '/customer/transactions' },
+    { label: 'Daily Missions', picture: dailyMissionsPicture, motion: 'missions', to: '/customer/missions', badge: missions.length ? (missionsLeft ? { text: `${missionsLeft} left`, tone: 'purple' } : { text: 'Done', tone: 'green' }) : null },
+    { label: 'Tiers & Rewards', picture: tiersPicture, motion: 'tiers', to: '/customer/tiers' },
     // Only while a promo is on.
-    ...(features.promos === true ? [{ label: 'Promos', picture: PICTURES.promos, to: '/customer/promos' }] : []),
-    { label: 'Cashback', picture: cashbackPicture, to: '/customer/cashback' },
-    { label: 'Birthday Freeplay', picture: birthdayPicture, to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
-    { label: 'Claim Game Credit', picture: claimCreditPicture, to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
-    { label: 'My Profile', picture: myProfilePicture, to: '/customer/profile' },
-    { label: 'Refer a Friend', picture: referFriendPicture, to: '/customer/refer' },
-    { label: 'Settings', picture: settingsPicture, to: '/customer/settings' },
-    { label: 'Chat With Us', picture: chatPicture, to: '/customer/chat', badge: unreadChatCount > 0 ? { text: unreadChatCount > 99 ? '99+' : String(unreadChatCount), tone: 'red' } : null },
-    { label: 'Popular Games', picture: popularGamesPicture, to: '/customer/games' },
+    ...(features.promos === true ? [{ label: 'Promos', picture: PICTURES.promos, motion: 'promos', to: '/customer/promos' }] : []),
+    { label: 'Cashback', picture: cashbackPicture, motion: 'cashback', to: '/customer/cashback' },
+    { label: 'Birthday Freeplay', picture: birthdayPicture, motion: 'birthday', to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
+    { label: 'Claim Game Credit', picture: claimCreditPicture, motion: 'claim', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
+    { label: 'My Profile', picture: myProfilePicture, motion: 'profile', to: '/customer/profile' },
+    { label: 'Refer a Friend', picture: referFriendPicture, motion: 'refer', to: '/customer/refer' },
+    { label: 'Settings', picture: settingsPicture, motion: 'settings', to: '/customer/settings' },
+    { label: 'Chat With Us', picture: chatPicture, motion: 'chat', to: '/customer/chat', badge: unreadChatCount > 0 ? { text: unreadChatCount > 99 ? '99+' : String(unreadChatCount), tone: 'red' } : null },
+    { label: 'Popular Games', picture: popularGamesPicture, motion: 'games', to: '/customer/games' },
   ].filter((tile) => isPathOn(features, tile.to))
   // Popular Games has its own row just above, so it is only under "See all".
   const scrollTiles = tiles.filter((tile) => tile.label !== 'Popular Games')
 
-  const renderTile = (tile) => (
-    <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}${tile.fire ? ' has-dragon' : ''}`}>
+  const renderTile = (tile, index, shown) => (
+    <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}${tile.motion === 'dragon' ? ' has-dragon' : ''}`}>
       {tile.badge && <span className={`cm-tile-badge tone-${tile.badge.tone}`}>{tile.badge.text}</span>}
       {tile.picture
-        ? <span className="stat-picture is-tile"><img src={tile.picture} alt="" />{tile.fire && <DragonFire />}</span>
+        ? <MovingPicture motion={tile.motion} picture={tile.picture} turn={tileTurn(index, shown.length, showAllTiles)} />
         : <span className="cm-coin cm-tile-coin"><Icon name={tile.icon} /></span>}
       <span className="cm-tile-label">{tile.label}</span>
     </Link>
