@@ -6,6 +6,7 @@ import { notifyAuditLogUpdated } from '../../auditEvents'
 import { BANNER_TYPES, makeCover, openBannerImage } from '../../bannerImage'
 import { CoverPhotoEditor } from '../ui/CoverPhotoEditor'
 import { StaffTitle } from '../ui/PageTitle'
+import { RoomLogoEditor } from '../ui/RoomLogoEditor'
 
 // Master account only: the banners that slide across the top of the customer home screen.
 
@@ -181,6 +182,7 @@ function SupervisorBanners() {
 
   return (
     <>
+    <RoomLogoEditor />
     <section className="banner-admin card-light" aria-labelledby="banner-admin-title">
       <div className="banner-admin-head">
         <div>

@@ -55,6 +55,7 @@ const { router: cashbackRouter } = require('./cashback');
 const { startTierDayJobs, getPeriodLengths, lengthAt, getPeriodDays, validPeriodDays, setPeriodDays, MIN_DAYS, MAX_DAYS } = require('./tierPeriod');
 const { router: homeBannersRouter } = require('./homeBanners');
 const { router: gameOrderRouter } = require('./gameOrder');
+const { router: roomLogoRouter, withLogos } = require('./roomLogo');
 const { router: communityFeedRouter, startFeedCleanup } = require('./communityFeed');
 const { router: roomFeaturesRouter, requireFeature } = require('./roomFeatures');
 const { router: payfeSyncRouter, startPayfeSync } = require('./payfeSync');
@@ -97,6 +98,7 @@ app.use('/api/spin', requireFeature('daily_spin'), dailySpin.router);
 app.use('/api/cashback', requireFeature('cashback'), cashbackRouter);
 app.use('/api/banners', homeBannersRouter);
 app.use('/api/games', gameOrderRouter);
+app.use('/api/room-logo', roomLogoRouter);
 app.use('/api/feed', requireFeature('community_feed'), communityFeedRouter);
 // P3M files can be far bigger than the usual 100 KB limit. Only signed-in supervisors may send one.
 app.use('/api/uploads/transactions', requireSupervisorAuth, express.text({ type: ['text/csv', 'application/csv'], limit: '10mb' }));
@@ -543,7 +545,7 @@ app.get('/api/game-rooms/:code', async (req, res) => {
 
 app.get('/api/customer/game-rooms', requireCustomerAuth, async (req, res) => {
   try {
-    const gameRooms = await listMemberships(req.customerPhone);
+    const gameRooms = await withLogos(await listMemberships(req.customerPhone));
     return res.json({ success: true, gameRoomId: requestRoomId(req), gameRooms });
   } catch (error) {
     console.error('list player game rooms failed:', error);
@@ -593,7 +595,7 @@ app.post('/api/customer/game-rooms/join', requireCustomerAuth, async (req, res) 
       { role: 'customer', name: 'Player (joined from the app)', gameRoomId: result.gameRoom.gameRoomId },
       'game_room_join_requested', 'customer', req.customerPhone, { gameRoom: result.gameRoom.name },
     );
-    return res.status(201).json({ success: true, gameRoom: result.gameRoom, gameRooms: await listMemberships(req.customerPhone) });
+    return res.status(201).json({ success: true, gameRoom: result.gameRoom, gameRooms: await withLogos(await listMemberships(req.customerPhone)) });
   } catch (error) {
     console.error('join game room failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to join this game room.' });

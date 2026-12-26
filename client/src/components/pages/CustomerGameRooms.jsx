@@ -8,6 +8,7 @@ import { askForGameRoom, roomsToChoose } from '../../roomChoice'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import './CustomerGameRooms.css'
 import { PageTitle, TilePicture } from '../ui/PageTitle'
+import { RoomLogo } from '../ui/RoomLogo'
 
 const PLAYER_MOBILE_ID_PATTERN = /^[Mm]-\d{3}-\d{3}-\d{3}$/
 
@@ -81,7 +82,7 @@ export function ChooseGameRoomPage() {
               onClick={() => open(room)}
               disabled={busyId !== null}
             >
-              <TilePicture name="games" className="is-row" />
+              <RoomLogo gameRoomId={room.gameRoomId} version={room.logo}><TilePicture name="games" className="is-row" /></RoomLogo>
               <span className="choose-room-text">
                 <span className="choose-room-name">{room.name}</span>
                 <span className="choose-room-id">Game room ID: {room.roomCode}</span>
@@ -213,7 +214,9 @@ export function JoinGameRoomPage() {
             <ul>
               {rooms.map((mine) => (
                 <li key={mine.gameRoomId}>
-                  <span className="game-rooms-mine-icon" aria-hidden="true">{String(mine.name || '?').trim().charAt(0).toUpperCase()}</span>
+                  <RoomLogo gameRoomId={mine.gameRoomId} version={mine.logo} className="is-small">
+                    <span className="game-rooms-mine-icon" aria-hidden="true">{String(mine.name || '?').trim().charAt(0).toUpperCase()}</span>
+                  </RoomLogo>
                   <span className="game-rooms-mine-name">{mine.name}</span>
                   <span className={`game-rooms-status is-${mine.status || 'approved'}`}>{ROOM_STATUS_LABELS[mine.status] || 'Member'}</span>
                 </li>

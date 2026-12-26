@@ -161,6 +161,10 @@ const config = {
       Order: `${ROOT_URL}games/order`,
       ManageOrder: `${ROOT_URL}games/manage/order`,
     },
+    RoomLogo: {
+      Manage: `${ROOT_URL}room-logo/manage`,
+      Image: (roomId, version) => `${ROOT_URL}room-logo/${encodeURIComponent(roomId)}/image?v=${encodeURIComponent(version)}`,
+    },
     Banners: {
       List: `${ROOT_URL}banners`,
       Image: (id, version) => `${ROOT_URL}banners/${encodeURIComponent(id)}/image?v=${encodeURIComponent(version)}`,

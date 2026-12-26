@@ -122,3 +122,51 @@ export async function makeCover({ file, image, width, height }, view) {
   if (!blob || blob.size > MAX_UPLOAD_BYTES) throw new Error('That photo could not be saved. Please pick a different one.')
   return { blob, type: 'image/jpeg' }
 }
+
+export const LOGO_SIZE = 320
+
+// A logo's size after shrinking: its longest side is at most LOGO_SIZE, its shape stays.
+export function fitLogo(width, height) {
+  const scale = Math.min(1, LOGO_SIZE / Math.max(width, height))
+  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) }
+}
+
+// The part of a picture that is not see-through, from its pixels (4 numbers each, the last one
+// says how solid it is). An empty picture gives back the whole of it.
+export function solidArea(data, width, height) {
+  let [left, top, right, bottom] = [width, height, -1, -1]
+  for (let y = 0; y < height; y += 1) {
+    for (let x = 0; x < width; x += 1) {
+      if (data[(y * width + x) * 4 + 3] <= 16) continue
+      left = Math.min(left, x)
+      right = Math.max(right, x)
+      top = Math.min(top, y)
+      bottom = y
+    }
+  }
+  return right < 0 ? { x: 0, y: 0, width, height } : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 }
+}
+
+function drawPart(image, part, size) {
+  const canvas = document.createElement('canvas')
+  Object.assign(canvas, size)
+  const context = canvas.getContext('2d')
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(image, part.x, part.y, part.width, part.height, 0, 0, size.width, size.height)
+  return canvas
+}
+
+// Returns { blob, type } of a game room logo: empty edges cut off so it fills its place, shrunk,
+// and saved as PNG so see-through parts stay.
+export async function makeLogo(file) {
+  const { image, width, height } = await openBannerImage(file)
+  const whole = { x: 0, y: 0, width, height }
+  const preview = drawPart(image, whole, fitLogo(width, height))
+  const solid = solidArea(preview.getContext('2d').getImageData(0, 0, preview.width, preview.height).data, preview.width, preview.height)
+  const scale = { x: width / preview.width, y: height / preview.height }
+  const part = { x: solid.x * scale.x, y: solid.y * scale.y, width: solid.width * scale.x, height: solid.height * scale.y }
+  const canvas = drawPart(image, part, fitLogo(part.width, part.height))
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
+  if (!blob) throw new Error('That logo could not be saved. Please pick a different one.')
+  return { blob, type: 'image/png' }
+}

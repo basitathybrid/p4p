@@ -37,3 +37,19 @@ test('big pictures shrink to 2400 wide and keep their shape', () => {
   assert.deepEqual(fitWidth(6000, 2000), { width: 2400, height: 800 })
   assert.deepEqual(fitWidth(1200, 400), { width: 1200, height: 400 })
 })
+
+test('a logo is shrunk but keeps its shape, and a small one is not made bigger', async () => {
+  const { fitLogo, LOGO_SIZE } = await import('./bannerImage.js')
+  assert.deepEqual(fitLogo(1600, 800), { width: LOGO_SIZE, height: LOGO_SIZE / 2 })
+  assert.deepEqual(fitLogo(500, 1000), { width: LOGO_SIZE / 2, height: LOGO_SIZE })
+  assert.deepEqual(fitLogo(100, 60), { width: 100, height: 60 })
+  assert.deepEqual(fitLogo(5000, 2), { width: LOGO_SIZE, height: 1 })
+})
+
+test('the empty see-through edges of a logo are found', async () => {
+  const { solidArea } = await import('./bannerImage.js')
+  const pixels = new Uint8ClampedArray(5 * 4 * 4)
+  assert.deepEqual(solidArea(pixels, 5, 4), { x: 0, y: 0, width: 5, height: 4 }, 'all empty: keep the whole picture')
+  for (const [x, y] of [[1, 1], [3, 2]]) pixels[(y * 5 + x) * 4 + 3] = 255
+  assert.deepEqual(solidArea(pixels, 5, 4), { x: 1, y: 1, width: 3, height: 2 })
+})

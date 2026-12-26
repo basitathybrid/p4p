@@ -1462,6 +1462,21 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Each game room's own logo, chosen by its master account and shown at sign-in.
+    id: '054_game_room_logos',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS game_room_logos (
+        game_room_id INT UNSIGNED PRIMARY KEY,
+        image_type VARCHAR(20) NOT NULL,
+        image_data MEDIUMBLOB NOT NULL,
+        version CHAR(16) NOT NULL,
+        updated_by VARCHAR(120) NULL,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        CONSTRAINT fk_game_room_logos_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

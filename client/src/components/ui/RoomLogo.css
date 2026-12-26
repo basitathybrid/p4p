@@ -1,0 +1,51 @@
+/* The whole logo always shows, whatever its shape. */
+.room-logo {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  padding: 3px;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(245, 197, 66, 0.6);
+  border-radius: 14px;
+  background: #140b26;
+  overflow: hidden;
+}
+
+.room-logo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  border-radius: 9px;
+  object-fit: contain;
+}
+
+.room-logo.is-small { width: 38px; height: 38px; padding: 2px; border-width: 1px; border-radius: 11px; }
+.room-logo.is-small img { border-radius: 8px; }
+
+/* Rooms without a logo take the same width, so the names line up. */
+.choose-room-card > .stat-picture { margin: 0 8px; }
+
+/* The owner's card on the Home Banners page: the way players see it, and its buttons. */
+.room-logo-admin { margin-bottom: 18px; }
+.room-logo-row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+
+.room-logo-preview {
+  display: flex;
+  flex: 1 1 240px;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  max-width: 420px;
+  padding: 12px 14px;
+  border: 1.5px solid rgba(245, 197, 66, 0.6);
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(60, 22, 110, 0.85), rgba(28, 10, 54, 0.92));
+}
+
+.room-logo-preview > span:last-child { display: grid; min-width: 0; }
+.room-logo-preview strong { color: #fff; overflow-wrap: anywhere; }
+.room-logo-preview small { color: #d9ccf5; font-size: 0.82rem; }
