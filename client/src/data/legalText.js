@@ -58,16 +58,16 @@ export const LEGAL_PARTS = [
     label: 'Disclaimer',
     sections: [
       { title: 'About Play4Perks', text: [
-        'Play4Perks is a rewards program run by [company’s legal name and address]. [To be confirmed: who runs the games.]',
+        'Play4Perks is a rewards program run by FPK. [To be confirmed: who runs the games.]',
       ] },
       { title: 'Payments', text: [
-        'Payments are handled by PayFe, not inside this app. For a payment problem, contact [who to contact].',
+        'Payments are handled by PayFe, not inside this app. For a payment problem, contact PayFe support.',
       ] },
       { title: 'No guarantee', text: [
         'Joining does not guarantee any winnings or rewards. Offers can change or run out. The app may sometimes be unavailable or show information late.',
       ] },
       { title: 'Playing responsibly', text: [
-        'Only spend what you can afford. If playing stops being fun, take a break. For free, private help in the US, call 1-800-GAMBLER. [Helpline to be confirmed.]',
+        'Only spend what you can afford. If playing stops being fun, take a break.',
       ] },
       { title: 'Where it is allowed', text: [
         'You are responsible for checking that taking part is legal where you live.',
