@@ -4,6 +4,7 @@ const { randomUUID } = require('crypto');
 const db = require('./db');
 const { requireAuth, signAnonymousSupportToken } = require('./auth');
 const { DEFAULT_GAME_ROOM_ID, requestRoomId, findRoomByCode, roomIdFromPayload } = require('./gameRooms');
+const { router: savedRepliesRouter } = require('./savedReplies');
 const { storeChatAttachment, readChatAttachment, removeChatAttachment } = require('./services/chatAttachmentStorage');
 
 const router = express.Router();
@@ -221,6 +222,8 @@ router.use(async (req, res, next) => {
     return res.status(500).json({ success: false, message: 'Unable to verify account access.' });
   }
 });
+
+router.use('/saved-replies', savedRepliesRouter);
 
 router.post('/anonymous/session/end', (req, res) => {
   if (req.user.role !== 'anonymous') return res.status(403).json({ success: false, message: 'Access denied.' });

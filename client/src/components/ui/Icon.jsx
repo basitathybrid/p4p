@@ -33,6 +33,7 @@ export function Icon({ name, className = '' }) {
     pending: (<svg {...common}><path d="M12 7v5l3 2" /><circle cx="12" cy="12" r="8" /><path d="M7 5.5A8.5 8.5 0 0 1 12 3.5" /></svg>),
     headset: (<svg {...common}><path d="M5 12a7 7 0 0 1 14 0v5.5a2.5 2.5 0 0 1-2.5 2.5H15v-7h2" /><path d="M5 12v5.5A2.5 2.5 0 0 0 7.5 20H9v-7H7" /><path d="M9 17v-3M15 17v-3" /></svg>),
     question: (<svg {...common}><circle cx="12" cy="12" r="8" /><path d="M9.3 9.6A2.8 2.8 0 0 1 12 7.5a2.7 2.7 0 0 1 2 4.7c-.8.7-1.5 1.1-1.8 2.2" /><circle cx="12" cy="16.8" r=".7" fill="currentColor" stroke="none" /></svg>),
+    'saved-reply': (<svg {...common}><path d="M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H12l-4.5 4v-4h-2a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" /><path d="M7.5 8.7h9M7.5 12.2h5.5" /></svg>),
     x: (<svg {...common}><path d="M6 6l12 12M18 6 6 18" /></svg>),
     plus: (<svg {...common}><path d="M12 5v14M5 12h14" /></svg>),
     search: (<svg {...common}><circle cx="11" cy="11" r="5.5" /><path d="M16 16l4 4" /></svg>),

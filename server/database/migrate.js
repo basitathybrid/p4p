@@ -1514,6 +1514,27 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // The staff's saved replies in the support chat (see savedReplies.js).
+    id: '056_support_saved_replies',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS support_saved_replies (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        game_room_id INT UNSIGNED NOT NULL,
+        title VARCHAR(60) NOT NULL,
+        shortcut VARCHAR(25) NULL,
+        body TEXT NOT NULL,
+        image_type VARCHAR(20) NULL,
+        image_data MEDIUMBLOB NULL,
+        created_by VARCHAR(255) NULL,
+        updated_by VARCHAR(255) NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_support_saved_replies_shortcut (game_room_id, shortcut),
+        CONSTRAINT fk_support_saved_replies_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      ) CHARACTER SET utf8mb4`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

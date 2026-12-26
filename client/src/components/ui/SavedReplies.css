@@ -1,0 +1,91 @@
+/* Saved replies in the staff chat: the button, the "/" list and the window (SavedReplies.jsx). */
+.app-shell .support-chat .support-saved-button {
+  display: inline-flex; align-items: center; justify-content: center; justify-self: start; gap: 8px; width: auto; min-height: 40px; margin: 0; padding: 0 14px;
+  border: 1px solid rgba(245, 197, 66, .8); border-radius: 99px; background: #2a1145; color: #ffd95a; font-size: .88rem; font-weight: 700;
+}
+.support-saved-button svg { flex: none; width: 18px; height: 18px; }
+.support-inbox .support-saved-button { align-self: flex-start; }
+.app-shell .support-chat .support-inbox .support-saved-button { margin-bottom: 12px; }
+
+.support-compose { position: relative; }
+.support-slash {
+  position: absolute; z-index: 2; right: 12px; bottom: calc(100% - 8px); left: 12px; max-height: min(290px, 40dvh); overflow: auto; overscroll-behavior: contain; box-sizing: border-box;
+  margin: 0; padding: 6px; list-style: none; border: 1.5px solid #f5c542; border-radius: 14px; background: #1a0b2d; box-shadow: 0 -6px 26px rgba(0, 0, 0, .6);
+}
+.support-slash li { padding: 9px 11px; border-radius: 9px; color: #fff; cursor: pointer; }
+.support-slash li[aria-selected='true'] { background: #4a1b86; }
+
+.sr-name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sr-name b { overflow: hidden; font-size: 15px; text-overflow: ellipsis; white-space: nowrap; }
+.sr-name em { flex: none; color: #ffd95a; font-size: 12.5px; font-style: normal; font-weight: 700; }
+.sr-name svg { flex: none; width: 16px; height: 16px; color: #ffd95a; }
+.sr-text { display: -webkit-box; overflow: hidden; margin-top: 2px; color: #d9c6f0; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.support-slash .sr-text { -webkit-line-clamp: 1; }
+
+.popup.sr-popup { width: min(560px, calc(100vw - 24px)); }
+.sr-popup .popup-card { padding: 20px 20px 18px; text-align: left; }
+.sr-popup h2 { margin: 2px 50px 16px 0; font-size: 20px; font-weight: 800; line-height: 1.3; }
+.sr-popup :is(input:not([type='file']), textarea) {
+  width: 100%; min-height: 44px; box-sizing: border-box; padding: 9px 12px; border: 1.5px solid rgba(245, 197, 66, .8); border-radius: 12px; background: #170a28; color: #fff; font: inherit; font-size: 16px;
+}
+.sr-popup :is(input, textarea)::placeholder { color: #a993c4; }
+.sr-popup :is(input, textarea):focus { outline: 2px solid #ffe08a; outline-offset: 1px; }
+.sr-popup button { font: inherit; cursor: pointer; }
+.sr-popup button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.sr-popup button:disabled { opacity: .55; cursor: default; }
+.sr-popup :is(.sr-gold, .sr-plain, .sr-danger) { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px; padding: 0 18px; border-radius: 99px; font-size: 14.5px; font-weight: 800; white-space: nowrap; }
+.sr-gold { border: 0; background: linear-gradient(180deg, #ffe169, #f9a825); color: #2a0c55; }
+.sr-plain { border: 1px solid rgba(245, 197, 66, .6); background: none; color: #fff; }
+.sr-danger { border: 1px solid #ff7d97; background: #6b1230; color: #fff; }
+.sr-popup :is(.sr-gold, .sr-plain) svg { width: 18px; height: 18px; }
+
+.sr-top { display: flex; gap: 10px; }
+.sr-search { position: relative; flex: 1; min-width: 0; }
+.sr-search svg { position: absolute; top: 12px; left: 12px; width: 20px; height: 20px; color: #ffd95a; pointer-events: none; }
+.sr-popup .sr-search input { padding-left: 40px; }
+.sr-list { display: grid; gap: 8px; max-height: min(430px, calc(100dvh - 240px)); margin: 14px 0 0; padding: 0; overflow: auto; overscroll-behavior: contain; list-style: none; }
+.sr-list li { display: flex; align-items: stretch; min-width: 0; border: 1px solid rgba(245, 197, 66, .5); border-radius: 14px; background: rgba(123, 60, 255, .14); }
+.sr-list li:hover { border-color: #ffd95a; }
+.sr-choose { flex: 1; min-width: 0; padding: 10px 4px 10px 13px; border: 0; border-radius: 13px; background: none; color: #fff; text-align: left; }
+.sr-edit { display: grid; flex: none; place-items: center; width: 48px; border: 0; border-radius: 13px; background: none; color: #ffd95a; }
+.sr-edit svg { width: 20px; height: 20px; }
+.sr-list button:focus-visible { outline-offset: -3px; }
+.sr-note { margin: 14px 0 0; color: #d9c6f0; font-size: 13px; line-height: 1.45; }
+.sr-error { margin: 12px 0 0; color: #ffb3c4; font-size: 14px; font-weight: 700; line-height: 1.4; }
+
+.sr-form { display: grid; }
+.sr-form label { margin: 14px 0 6px; font-size: 14px; font-weight: 700; }
+.sr-form label:first-child { margin-top: 0; }
+.sr-form label small, .sr-hint { color: #bfa8da; font-size: 12.5px; font-weight: 500; }
+.sr-hint { margin: 6px 0 14px; overflow-wrap: anywhere; }
+.sr-form textarea { min-height: 120px; line-height: 1.45; resize: vertical; }
+.sr-tokens { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 8px; }
+.sr-tokens button { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px 0 8px; border: 1px solid rgba(245, 197, 66, .5); border-radius: 99px; background: rgba(123, 60, 255, .2); color: #f0e4ff; font-size: 12.5px; font-weight: 700; }
+.sr-tokens svg { width: 14px; height: 14px; color: #ffd95a; }
+.sr-shortcut { position: relative; }
+.sr-shortcut > span { position: absolute; top: 11px; left: 14px; color: #ffd95a; font-size: 16px; font-weight: 800; }
+.sr-popup .sr-shortcut input { padding-left: 25px; }
+.sr-form > .sr-plain { justify-self: start; }
+.sr-picture { display: flex; align-items: center; gap: 12px; }
+.sr-picture img { width: 84px; height: 64px; border: 1px solid rgba(245, 197, 66, .5); border-radius: 10px; object-fit: cover; }
+.sr-picture button { min-height: 44px; padding: 0; border: 0; background: none; color: #ffd95a; font-size: 14px; font-weight: 700; }
+.sr-actions { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+.sr-popup .sr-actions .is-delete { margin-left: auto; padding: 0 12px; border: 0; color: #ff9db2; }
+.sr-confirm { margin-top: 14px; padding: 12px; border: 1px solid #ff7d97; border-radius: 14px; }
+.sr-confirm p { margin: 0; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.sr-confirm .sr-actions { margin-top: 12px; }
+
+@media (max-width: 420px) {
+  .sr-popup .popup-card { padding: 16px 14px 14px; }
+  .sr-popup .sr-actions .sr-gold, .sr-popup .sr-actions .sr-plain { padding: 0 14px; }
+}
+/* Phone chat screen: the button on its own short line above the message box. */
+@media (max-width: 700px) {
+  .app-shell .support-thread-open .support-compose .support-saved-button { grid-column: 1 / -1; min-height: 36px; }
+}
+
+/* A saved reply's picture is not in the file box, so its name shows here. */
+.support-chat:not(.support-chat-customer) .support-file-chip.is-saved { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.support-chat:not(.support-chat-customer) .is-saved .support-file-name { display: block; overflow: hidden; min-width: 0; font-size: .88rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.support-file-chip.is-saved > svg { flex: none; width: 20px; height: 20px; color: #ffd95a; }
+.support-file-chip.is-saved button { flex: none; }

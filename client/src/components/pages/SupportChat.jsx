@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import config from '../../config'
 import { formatSupportTime, leaveSupportChat, formatSupportWaiting, getSupportAttachmentError, getSupportSenderName, getSupportWaitLevel, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED, supportMessageTime, withSupportMessageTimes } from '../../supportChat'
 import { useNavigate } from 'react-router-dom'
@@ -6,6 +6,8 @@ import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import { SupportAttachment } from '../ui/SupportAttachment'
 import { SupportFieldIcon } from '../ui/SupportFieldIcon'
+import { SavedRepliesPopup } from '../ui/SavedReplies'
+import { fillReply, slashMatches, slashSearch, withReply } from '../../savedReplies'
 import './SupportChat.css'
 import { trackEvent } from '../../analytics'
 import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
@@ -71,7 +73,10 @@ export function SupportChatPage({ role }) {
   const [inboxLoading, setInboxLoading] = useState(!isCustomer)
   const [error, setError] = useState('')
   const [connection, setConnection] = useState('Connecting')
-  const [text, setText] = useState('')
+  // Each chat keeps its own unsent text, so a reply for one player never ends up in another's chat.
+  const [drafts, setDrafts] = useState({})
+  const text = drafts[phone] || ''
+  const setText = (value) => setDrafts((all) => ({ ...all, [phone]: value }))
   const [file, setFile] = useState(null)
   const fileError = getSupportAttachmentError(file)
   const [sending, setSending] = useState(false)
@@ -79,6 +84,14 @@ export function SupportChatPage({ role }) {
   const [conversationActive, setConversationActive] = useState(null)
   const [prechatDetails, setPrechatDetails] = useState(null)
   const fileInput = useRef(null)
+  const messageBox = useRef(null)
+  const openPhone = useRef(phone)
+  openPhone.current = phone
+  // Staff: the team's saved replies, the window with them, and the "/" list over the message box.
+  const [saved, setSaved] = useState({ replies: null, myName: '', gameRoom: '' })
+  const [savedOpen, setSavedOpen] = useState(false)
+  const [slashAt, setSlashAt] = useState(0)
+  const [slashClosed, setSlashClosed] = useState(false)
   const messagesRef = useRef([])
   const messagesBox = useRef(null)
   // Stay pinned to the newest message unless the reader has scrolled up to read older ones.
@@ -103,6 +116,19 @@ export function SupportChatPage({ role }) {
     }
     return response
   }, [token])
+
+  const savedApi = useMemo(() => {
+    const url = `${base}/saved-replies`
+    const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+    return {
+      load: () => request(url).then((response) => response.json()).then(({ replies, myName, gameRoom }) => setSaved({ replies, myName, gameRoom })),
+      save: (id, body) => request(id ? `${url}/${id}` : url, json(id ? 'PUT' : 'POST', body)),
+      remove: (id) => request(`${url}/${id}`, { method: 'DELETE' }),
+      picture: (reply) => request(`${url}/${reply.id}/image`).then((response) => response.blob()),
+    }
+  }, [base, request])
+  // Ready before the first "/"; the window reads them again each time it opens.
+  useEffect(() => { if (!isCustomer) savedApi.load().catch(() => {}) }, [isCustomer, savedApi])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -167,6 +193,8 @@ export function SupportChatPage({ role }) {
     setConversationActive(null)
     setPrechatDetails(null)
     setLoading(Boolean(phone))
+    setFile(null)
+    if (fileInput.current) fileInput.current.value = ''
     pinnedToBottom.current = true
   }, [phone])
 
@@ -323,6 +351,50 @@ export function SupportChatPage({ role }) {
     } finally { setSending(false) }
   }
 
+  // Puts a saved reply in the message box, to be read, changed and sent like any other message.
+  async function chooseReply(reply) {
+    setSavedOpen(false)
+    setSlashAt(0)
+    setError('')
+    const playerName = prechatDetails?.facebookName || (phone.startsWith('anon:') ? '' : selectedConversation?.name) || ''
+    setText(withReply(text, fillReply(reply.body, { ...saved, playerName })))
+    requestAnimationFrame(() => {
+      const box = messageBox.current
+      if (!box) return
+      box.focus()
+      box.setSelectionRange(box.value.length, box.value.length)
+      box.scrollTop = box.scrollHeight
+    })
+    if (!reply.hasImage) return
+    if (file) { setError('A file is already attached, so the picture of this saved reply was not added.'); return }
+    try {
+      const blob = await savedApi.picture(reply)
+      if (openPhone.current !== phone) return
+      const name = `${reply.title.replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'picture'}.${blob.type.split('/')[1].replace('jpeg', 'jpg')}`
+      setFile(Object.assign(new File([blob], name, { type: blob.type }), { fromSavedReply: true }))
+    } catch (err) { setError(err.message) }
+  }
+
+  const slashTyped = isCustomer || slashClosed ? null : slashSearch(text)
+  const slashList = slashTyped === null ? [] : slashMatches(saved.replies || [], slashTyped)
+  const slashIndex = Math.min(slashAt, slashList.length - 1)
+
+  function onMessageKey(event) {
+    if (slashList.length && !event.nativeEvent.isComposing) {
+      const step = { ArrowDown: 1, ArrowUp: -1 }[event.key]
+      if (step) { event.preventDefault(); setSlashAt((slashIndex + step + slashList.length) % slashList.length); return }
+      if (event.key === 'Escape') { event.preventDefault(); setSlashClosed(true); return }
+      if ((event.key === 'Enter' && !event.shiftKey) || (event.key === 'Tab' && !event.shiftKey)) { event.preventDefault(); chooseReply(slashList[slashIndex]); return }
+    }
+    sendOnEnter(event)
+  }
+
+  function onMessageChange(event) {
+    setText(event.target.value)
+    setSlashAt(0)
+    if (slashSearch(event.target.value) === null) setSlashClosed(false)
+  }
+
   // Enter sends, like other chat apps; Shift+Enter starts a new line. Enter while an
   // input method is still composing a word (for example Urdu or Chinese) is left alone.
   function sendOnEnter(event) {
@@ -345,6 +417,8 @@ export function SupportChatPage({ role }) {
   }
 
   const selectedConversation = conversations.find((item) => item.phone === phone)
+  const repliesOff = !isCustomer && phone.startsWith('anon:') && conversationActive !== true
+  const savedButton = !isCustomer && <button type="button" className="support-saved-button" disabled={Boolean(phone) && repliesOff} onClick={() => setSavedOpen(true)}><Icon name="saved-reply" />Saved replies</button>
 
   return (
     <AppLayout route={role}>
@@ -363,6 +437,7 @@ export function SupportChatPage({ role }) {
         <div className="support-chat-layout">
           {!isCustomer && <aside aria-label="Support conversations" className="support-inbox">
             <h2>Conversations</h2>
+            {!phone && savedButton}
             <WaitingSummary conversations={conversations} />
             {inboxLoading && <p role="status">Loading conversations...</p>}
             {!inboxLoading && !conversations.length && !error && <p>No conversations yet.</p>}
@@ -419,17 +494,29 @@ export function SupportChatPage({ role }) {
               <form className="support-compose" onSubmit={send}>
                 <label htmlFor="support-message">Message</label>
                 {isCustomer && <label htmlFor="support-file" className="support-attach-button" title="Attach a photo, video or PDF"><Icon name="paperclip" /><span className="support-sr-only">Attach a file</span></label>}
-                <textarea id="support-message" value={text} onChange={(event) => setText(event.target.value)} onKeyDown={sendOnEnter} enterKeyHint="send" maxLength={4000} rows={3} placeholder={isCustomer ? 'Type a message' : undefined} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
+                {savedButton}
+                {slashList.length > 0 && !repliesOff && (
+                  <ul className="support-slash" id="support-slash" role="listbox" aria-label="Saved replies">
+                    {slashList.map((reply, index) => (
+                      <li key={reply.id} id={`support-slash-${reply.id}`} role="option" aria-selected={index === slashIndex} ref={index === slashIndex ? (item) => item?.scrollIntoView({ block: 'nearest' }) : undefined} onMouseDown={(event) => event.preventDefault()} onClick={() => chooseReply(reply)}>
+                        <span className="sr-name"><b>{reply.title}</b>{reply.shortcut && <em>/{reply.shortcut}</em>}{reply.hasImage && <Icon name="image" />}</span>
+                        <span className="sr-text">{reply.body}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <textarea id="support-message" ref={messageBox} value={text} onChange={onMessageChange} onKeyDown={onMessageKey} aria-controls={slashList.length ? 'support-slash' : undefined} aria-activedescendant={slashList.length ? `support-slash-${slashList[slashIndex].id}` : undefined} enterKeyHint="send" maxLength={4000} rows={3} placeholder={isCustomer ? 'Type a message' : 'Type a message, or / for a saved reply'} disabled={repliesOff} />
                 <label htmlFor="support-file">Attachment (images, PDF, MP4, MOV, 3GP or WebM, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</label>
-                <input ref={fileInput} id="support-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v" onChange={(event) => setFile(event.target.files[0] || null)} aria-invalid={Boolean(fileError)} aria-describedby={fileError ? 'support-file-error' : undefined} disabled={!isCustomer && phone.startsWith('anon:') && conversationActive !== true} />
+                <input ref={fileInput} id="support-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v" onChange={(event) => setFile(event.target.files[0] || null)} aria-invalid={Boolean(fileError)} aria-describedby={fileError ? 'support-file-error' : undefined} disabled={repliesOff} />
                 {fileError && <div id="support-file-error" className="status-banner error" role="alert">{fileError}</div>}
-                {file && <div className="support-file-chip"><span className="support-file-name">{file.name}</span><button type="button" disabled={sending} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = '' }}>Remove attachment</button></div>}
-                <button type="submit" disabled={sending || Boolean(fileError) || (!isCustomer && phone.startsWith('anon:') && conversationActive !== true) || (!text.trim() && !file)}>{isCustomer && <Icon name="send" className="support-send-icon" />}<span className="support-send-label">{sending ? 'Sending...' : 'Send'}</span></button>
+                {file && <div className={`support-file-chip${file.fromSavedReply ? ' is-saved' : ''}`}>{file.fromSavedReply && <Icon name="image" />}<span className="support-file-name">{file.name}</span><button type="button" disabled={sending} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = '' }}>Remove attachment</button></div>}
+                <button type="submit" disabled={sending || Boolean(fileError) || repliesOff || (!text.trim() && !file)}>{isCustomer && <Icon name="send" className="support-send-icon" />}<span className="support-send-label">{sending ? 'Sending...' : 'Send'}</span></button>
               </form>
             </>}
           </div>
         </div>
       </section>
+      {savedOpen && <SavedRepliesPopup replies={saved.replies} api={savedApi} typed={slashSearch(text) === null ? text : ''} onChoose={phone ? chooseReply : undefined} onClose={() => setSavedOpen(false)} />}
     </AppLayout>
   )
 }
