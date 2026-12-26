@@ -2,6 +2,7 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../assets/homepage.css'
+import '../assets/homeExtras.css'
 
 import dragon from '../assets/play4perks-extracted/dragon-carousel.jpg'
 import queen from '../assets/play4perks-extracted/egyptian-queen-carousel.jpg'
@@ -15,6 +16,10 @@ import gift from '../assets/play4perks-extracted/gift-box-artwork.jpg'
 import AnonymousSupportWidget from '../components/ui/AnonymousSupportWidget'
 import { HOME_PATH } from '../routes'
 import rulesPicture from '../assets/gold/rules.svg'
+import { HOME_INFO, LAUNCH_AT } from '../data/homeInfo'
+import { timeUntil } from '../tierWelcome'
+import { HomeInfoPopup } from '../components/ui/HomeInfoPopup'
+import { LaunchCountdown } from '../components/ui/LaunchCountdown'
 
 // Slider pictures, in order. `focus` keeps the character in view when the
 // wide picture is cropped to fit the card.
@@ -31,6 +36,8 @@ export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false)
   // Start on a random picture so each visit to the homepage looks different.
   const [activeGame, setActiveGame] = useState(() => Math.floor(Math.random() * games.length))
+  const [launching, setLaunching] = useState(() => Boolean(timeUntil(LAUNCH_AT)))
+  const [info, setInfo] = useState(null)
   const stageRef = useRef(null)
   const frameRef = useRef(null)
 
@@ -84,12 +91,6 @@ export default function Home() {
     setActiveGame((current) => (current + 1) % games.length)
   }
 
-  const features = [
-    { title: 'Games', icon: '🎮', link: '/signup' },
-    { title: 'Rewards', icon: '🎁', link: '/signup' },
-    { title: 'VIP Perks', icon: '👑', link: '/signup' },
-  ]
-
   return (
     <main className="p4p-home">
       <div className="p4p-stage" ref={stageRef}>
@@ -124,7 +125,7 @@ export default function Home() {
           <Link to="/signup" className="p4p-signup">Sign Up</Link>
         </div>
 
-        <section className="p4p-showcase" aria-label="Featured games and rewards">
+        <section className={`p4p-showcase${launching ? ' has-countdown' : ''}`} aria-label="Featured games and rewards">
         <svg className="p4p-lightning-art" viewBox="0 0 768 465" preserveAspectRatio="none" aria-hidden="true" focusable="false">
           <defs>
             <filter id="lightning-glow" x="-30%" y="-30%" width="160%" height="160%">
@@ -175,7 +176,7 @@ export default function Home() {
               style={{ objectPosition: games[(activeGame + 1) % games.length].focus }}
             />
 
-            <svg className="p4p-controller" viewBox="0 16 360 194" aria-hidden="true" focusable="false">
+            {!launching && <svg className="p4p-controller" viewBox="0 16 360 194" aria-hidden="true" focusable="false">
               <defs>
                 <linearGradient id="ctl-body" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="0" stopColor="#3a0d78" />
@@ -282,7 +283,7 @@ export default function Home() {
                 <circle cx="224" cy="120" r="14" fill="url(#ctl-stick)" stroke="#e07bff" strokeWidth="2" />
                 <circle cx="224" cy="120" r="8" fill="none" stroke="#ffffff" strokeOpacity=".18" strokeWidth="2" />
               </g>
-            </svg>
+            </svg>}
 
             <button
               className="p4p-carousel-arrow p4p-arrow-right"
@@ -297,6 +298,8 @@ export default function Home() {
 
         </section>
 
+        {launching && <LaunchCountdown at={LAUNCH_AT} onEnd={() => setLaunching(false)} />}
+
         <section className="p4p-support-art" aria-hidden="true">
           <img src={city} alt="" />
           <img src={diamond} alt="" />
@@ -308,16 +311,19 @@ export default function Home() {
           <p>PLAY <span>★</span> EARN <span>★</span> REDEEM</p>
         </section>
 
-        <section className="p4p-features">
-          {features.map((feature) => (
-            <Link
-              to={feature.link}
-              className="p4p-feature-card"
-              key={feature.title}
-            >
-              <span>{feature.icon}</span>
-              <strong>{feature.title}</strong>
-            </Link>
+        <div className="p4p-room-id">
+          <svg viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+            <rect x="4" y="10" width="32" height="25" rx="4" /><path d="M16 13V6h8v7h-8" /><circle cx="14" cy="20" r="3" /><path d="M9 29c0-3 2-4.5 5-4.5s5 1.5 5 4.5M24 20h7M24 26h7" />
+          </svg>
+          <p>Reach out to your Gameroom Owners for their <b>Gameroom ID.</b></p>
+        </div>
+
+        <section className="p4p-features" aria-label="About Play4Perks">
+          {HOME_INFO.map((item) => (
+            <button type="button" className="p4p-feature-card" key={item.title} aria-haspopup="dialog" onClick={() => setInfo(item)}>
+              <span aria-hidden="true">{item.icon}</span>
+              <strong>{item.title}</strong>
+            </button>
           ))}
         </section>
 
@@ -332,6 +338,7 @@ export default function Home() {
 
       </div>
       </div>
+      {info && <HomeInfoPopup info={info} onClose={() => setInfo(null)} />}
       <AnonymousSupportWidget />
     </main>
   )

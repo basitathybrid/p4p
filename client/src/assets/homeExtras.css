@@ -1,0 +1,163 @@
+/* Home page: the launch countdown, the Gameroom ID box and the pop-ups. Loaded after homepage.css. */
+
+/* The options open a pop-up, so they are buttons. */
+.p4p-feature-card { font-family: inherit; cursor: pointer; transition: transform .15s, border-color .15s; }
+.p4p-feature-card:hover { border-color: #ffd95a; }
+.p4p-feature-card:active { transform: scale(.97); }
+.p4p-feature-card:focus-visible { outline: 3px solid #ffd95a; outline-offset: 2px; }
+
+/* While the countdown is on it takes the controller's place, and the pictures move up. */
+.p4p-showcase.has-countdown .p4p-main-game { height: 60%; }
+.p4p-showcase.has-countdown .p4p-side-art { bottom: 36%; height: 48%; }
+.p4p-showcase.has-countdown .p4p-carousel-arrow { top: 50%; }
+
+.launch-countdown {
+  position: absolute;
+  z-index: 5;
+  right: 9%;
+  bottom: 0;
+  left: 9%;
+  padding: 12px 24px 16px;
+  border: 3px solid #d558ff;
+  border-radius: 44px;
+  background: linear-gradient(180deg, #3b0a63, #1b0433 70%);
+  box-shadow: 0 0 22px rgba(213, 60, 255, .75), inset 0 0 22px rgba(176, 40, 255, .45);
+}
+
+.launch-head { display: flex; align-items: center; justify-content: center; gap: 16px; }
+.launch-head h2 { margin: 0; color: #fff; font-size: 34px; font-weight: 800; line-height: 1; text-align: center; text-transform: uppercase; }
+.launch-head small { display: flex; align-items: center; gap: 8px; margin-top: 4px; color: #ffc53d; font-size: 18px; font-weight: 800; }
+.launch-head small::before, .launch-head small::after { content: ''; flex: 1; min-width: 14px; height: 2px; background: #ffc53d; }
+.launch-firework { width: 54px; height: 54px; flex: none; fill: #ffc53d; stroke: #ff7ad9; stroke-width: 1.6; stroke-linecap: round; }
+.launch-firework circle { stroke: none; }
+
+.launch-time { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-top: 10px; }
+.launch-time span {
+  display: grid;
+  justify-items: center;
+  padding: 7px 2px 8px;
+  border: 1.5px solid rgba(213, 88, 255, .65);
+  border-radius: 16px;
+  background: #16032b;
+  color: #e9d5ff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-transform: uppercase;
+}
+.launch-time b { color: #fff; font-size: 38px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+
+.p4p-room-id {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0 0 16px;
+  padding: 12px 24px;
+  border: 1.5px solid rgba(245, 197, 66, .8);
+  border-radius: 20px;
+  background: linear-gradient(145deg, rgba(49, 0, 75, .92), rgba(17, 0, 30, .94));
+  color: #efe3ff;
+  font-size: 19px;
+  line-height: 1.35;
+}
+.p4p-room-id svg { width: 46px; height: 46px; flex: none; fill: none; stroke: #ffc53d; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.p4p-room-id p { flex: 1; margin: 0; padding-left: 18px; border-left: 1px solid rgba(245, 197, 66, .5); }
+.p4p-room-id b { color: #ffd95a; }
+
+@media (max-width: 600px) {
+  .p4p-showcase.has-countdown .p4p-main-game { height: 53%; }
+  .p4p-showcase.has-countdown .p4p-side-art { bottom: 44%; height: 42%; }
+  .p4p-showcase.has-countdown .p4p-carousel-arrow { top: 45%; }
+  .launch-countdown { right: 5%; left: 5%; padding: 7px 14px 10px; border-width: 2px; border-radius: 30px; }
+  .launch-head { gap: 10px; }
+  .launch-head h2 { font-size: 21px; }
+  .launch-head small { gap: 5px; margin-top: 2px; font-size: 12px; }
+  .launch-head small::before, .launch-head small::after { min-width: 8px; height: 1.5px; }
+  .launch-firework { width: 34px; height: 34px; }
+  .launch-time { gap: 7px; margin-top: 6px; }
+  .launch-time span { padding: 4px 2px 5px; border-radius: 11px; font-size: 10px; }
+  .launch-time b { font-size: 24px; }
+  .p4p-room-id { gap: 12px; margin-bottom: 8px; padding: 8px 14px; border-radius: 16px; font-size: 13px; }
+  .p4p-room-id svg { width: 32px; height: 32px; }
+  .p4p-room-id p { padding-left: 12px; }
+  .p4p-feature-card { min-height: 70px; padding: 8px 3px; gap: 5px; }
+  .p4p-features { margin-bottom: 9px; }
+  .p4p-gift-banner { min-height: 90px; }
+}
+
+@media (max-width: 360px) {
+  .launch-countdown { right: 2%; left: 2%; }
+  .launch-head { gap: 6px; }
+  .launch-head small { white-space: nowrap; }
+  .p4p-gift-banner h2 { font-size: 17px; }
+}
+
+@media (orientation: landscape) and (max-height: 560px) {
+  .p4p-frame { grid-template-areas: 'showcase header' 'showcase actions' 'showcase brand' 'showcase roomid' 'showcase features' 'showcase banner'; }
+  .p4p-room-id { grid-area: roomid; gap: 10px; margin-bottom: 8px; padding: 7px 12px; border-radius: 14px; font-size: 13px; }
+  .p4p-room-id svg { width: 28px; height: 28px; }
+  .p4p-room-id p { padding-left: 10px; }
+  .p4p-feature-card { min-height: 64px; padding: 6px 3px; gap: 4px; }
+  .launch-countdown { right: 3%; left: 3%; padding: 8px 14px 12px; border-radius: 32px; }
+  .launch-head h2 { font-size: 24px; }
+  .launch-head small { font-size: 14px; }
+  .launch-firework { width: 40px; height: 40px; }
+  .launch-time b { font-size: 28px; }
+}
+
+/* Pop-ups */
+.home-info {
+  position: fixed;
+  z-index: 1100; /* above the chat button, where there are no real dialogs */
+  inset: 0;
+  display: block;
+  height: fit-content;
+  width: min(400px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  margin: auto;
+  padding: 0;
+  overflow: auto;
+  border: 2px solid #f5c542;
+  border-radius: 26px;
+  background: linear-gradient(165deg, #42107a, #1a0532 60%, #0d0119);
+  box-shadow: 0 0 34px rgba(176, 40, 255, .55);
+  color: #fff;
+  font-family: 'Manrope', Arial, sans-serif;
+  animation: home-info-in .26s cubic-bezier(.2, .9, .3, 1.15) both;
+}
+.home-info::backdrop { background: rgba(5, 0, 12, .74); animation: home-info-dim .26s ease both; }
+.home-info.is-closing { animation: home-info-out .2s ease-in both; }
+.home-info.is-closing::backdrop { animation: home-info-undim .2s ease-in both; }
+
+.home-info-card { position: relative; box-sizing: border-box; padding: 28px 24px 26px; text-align: center; }
+.home-info-icon { display: block; font-size: 58px; line-height: 1.1; filter: drop-shadow(0 0 14px rgba(245, 197, 66, .45)); }
+.home-info h2 { margin: 10px 0 8px; color: #ffd95a; font-size: 24px; font-weight: 800; line-height: 1.2; }
+.home-info p { margin: 0; color: #efe3ff; font-size: 16px; line-height: 1.55; }
+.home-info-close {
+  position: absolute;
+  z-index: 1; /* the icon's glow would lie over it */
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid rgba(245, 197, 66, .55);
+  border-radius: 50%;
+  background: rgba(13, 1, 25, .6);
+  color: #ffd95a;
+  cursor: pointer;
+}
+.home-info-close:focus { outline: none; }
+.home-info-close:focus-visible { outline: 2px solid #ffd95a; outline-offset: 2px; }
+.home-info-close svg { width: 20px; height: 20px; }
+
+@keyframes home-info-in { from { opacity: 0; transform: translateY(18px) scale(.92); } }
+@keyframes home-info-out { to { opacity: 0; transform: translateY(12px) scale(.95); } }
+@keyframes home-info-dim { from { opacity: 0; } }
+@keyframes home-info-undim { to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .home-info, .home-info::backdrop, .home-info.is-closing, .home-info.is-closing::backdrop { animation: none; }
+}
