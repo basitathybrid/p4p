@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { SLICE, pointsText, prizeList, sliceLabel, stopAngle, topPrize } from '../../dailySpin'
 import { useRoomFeatures } from '../../roomFeatures'
+import lionPicture from '../../assets/play4perks-icon.png'
 import { Icon } from './Icon'
 import { TilePicture } from './PageTitle'
 import { Popup } from './Popup'
@@ -9,6 +10,7 @@ import './DailySpin.css'
 
 const API = config.REST_API.DailySpin
 const SPIN_MS = 5000 // as long as the turn in DailySpin.css
+const BULBS = Array.from({ length: 24 }, (_, i) => i * 15)
 const CONFETTI = Array.from({ length: 18 }, (_, i) => i)
 
 async function request(url, options = {}) {
@@ -20,26 +22,46 @@ async function request(url, options = {}) {
 
 const corner = (degrees) => {
   const angle = (degrees * Math.PI) / 180
-  return `${(92 * Math.sin(angle)).toFixed(2)} ${(-92 * Math.cos(angle)).toFixed(2)}`
+  return `${(87 * Math.sin(angle)).toFixed(2)} ${(-87 * Math.cos(angle)).toFixed(2)}`
 }
-const WEDGE = `M0 0L${corner(-SLICE / 2)}A92 92 0 0 1 ${corner(SLICE / 2)}Z`
+const WEDGE = `M0 0L${corner(-SLICE / 2)}A87 87 0 0 1 ${corner(SLICE / 2)}Z`
+// Deep and bright purple in turns, with a pink one between; the biggest prize is gold.
+const COLORS = ['violet', 'night', 'pink', 'night']
+const GRADIENTS = { violet: ['#3a0d80', '#a946ff'], night: ['#160433', '#4a1a96'], pink: ['#5a0a78', '#ee3fd6'], gold: ['#d97a06', '#ffe27a'] }
 
+// Only the slices turn; the gold rim with its lights, the pointer and the lion stand still.
 function Wheel({ prizes, angle, spinning, won }) {
   const best = topPrize(prizes)
   return (
-    <div className="spin-wheel" aria-hidden="true">
-      <svg viewBox="-100 -100 200 200" className={spinning ? 'is-spinning' : undefined} style={{ transform: `rotate(${angle}deg)` }} focusable="false">
-        <circle r="98" className="spin-rim" />
+    <div className={`spin-wheel${spinning ? ' is-spinning' : ''}${won !== null ? ' is-over' : ''}`} aria-hidden="true">
+      <i className="spin-rays" />
+      <svg viewBox="-100 -100 200 200" className="spin-rotor" style={{ transform: `rotate(${angle}deg)` }} focusable="false">
+        <defs>
+          {Object.entries(GRADIENTS).map(([name, [inside, outside]]) => (
+            <radialGradient key={name} id={`spin-${name}`} gradientUnits="userSpaceOnUse" cx="0" cy="0" r="90"><stop offset=".25" stopColor={inside} /><stop offset="1" stopColor={outside} /></radialGradient>
+          ))}
+        </defs>
         {prizes.map((prize, index) => (
-          <g key={index} transform={`rotate(${index * SLICE})`} className={`spin-slice${prize.points === best ? ' is-best' : index % 2 ? ' is-odd' : ''}${won === index ? ' is-won' : ''}`}>
-            <path d={WEDGE} />
-            <text y="-62" textAnchor="middle">{sliceLabel(prize.points)}</text>
+          <g key={index} transform={`rotate(${index * SLICE})`} className={`spin-slice${prize.points === best ? ' is-best' : ''}${won === index ? ' is-won' : ''}`}>
+            <path d={WEDGE} fill={`url(#spin-${prize.points === best ? 'gold' : COLORS[index % COLORS.length]})`} />
+            <text y="-58" textAnchor="middle">{sliceLabel(prize.points)}</text>
           </g>
         ))}
-        {prizes.map((_, index) => <circle key={index} r="2.6" cy="-95" transform={`rotate(${(index + 0.5) * SLICE})`} className="spin-light" />)}
-        <circle r="17" className="spin-hub" />
       </svg>
-      <i className="spin-pointer" />
+      <svg viewBox="-100 -100 200 200" className="spin-frame" focusable="false">
+        <defs>
+          <linearGradient id="spin-rim" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#fff2b0" /><stop offset=".3" stopColor="#f5b52a" /><stop offset=".55" stopColor="#a8620a" /><stop offset=".8" stopColor="#ffd95a" /><stop offset="1" stopColor="#c97d12" /></linearGradient>
+        </defs>
+        <circle r="93" fill="none" stroke="url(#spin-rim)" strokeWidth="13" />
+        <circle r="93" fill="none" stroke="#2a0c55" strokeWidth="7" />
+        {BULBS.map((degrees) => <circle key={degrees} r="2.3" cy="-93" transform={`rotate(${degrees})`} className="spin-bulb" />)}
+        <circle r="26" fill="#1a0533" stroke="url(#spin-rim)" strokeWidth="5" />
+      </svg>
+      <span className="spin-lion"><img src={lionPicture} alt="" /></span>
+      <svg viewBox="0 0 40 48" className="spin-pointer" focusable="false">
+        <path d="M20 46 5 18a16.5 16.5 0 1 1 30 0z" fill="url(#spin-rim)" stroke="#4a1a04" strokeWidth="1.5" strokeLinejoin="round" />
+        <circle cx="20" cy="15" r="7" fill="#c02bff" stroke="#fff2b0" strokeWidth="1.5" /><circle cx="17.5" cy="12.5" r="2" fill="#ffd9ff" />
+      </svg>
     </div>
   )
 }
@@ -81,14 +103,14 @@ function SpinPopup({ spin, onResult, onClose }) {
   const worth = points ? points / spin.pointsPerDollar : 0
   return (
     <Popup className="spin-popup" labelledBy="spin-title" describedBy="spin-text" onClose={onClose}>
-      <h2 id="spin-title">Daily Spin</h2>
+      <h2 id="spin-title"><span>Daily Spin</span></h2>
       <Wheel prizes={prizes} angle={angle} spinning={phase === 'spinning'} won={phase === 'won' ? result.slice : null} />
       {phase === 'won' && <div className="spin-confetti" aria-hidden="true">{CONFETTI.map((i) => <i key={i} style={{ '--i': i }} />)}</div>}
       <div id="spin-text" className="spin-text" aria-live="polite">
-        {phase === 'ready' && <p>One free spin a day. Win up to <b>{pointsText(topPrize(prizes))}</b>!</p>}
+        {phase === 'ready' && <p>One free spin a day<b className="spin-upto">Win up to {pointsText(topPrize(prizes))}</b></p>}
         {phase === 'spinning' && <p>Good luck…</p>}
-        {phase === 'won' && <p className="spin-won"><strong>You won {pointsText(points)}! 🎉</strong>{worth >= 0.01 && `Worth $${worth.toFixed(2)} in game credit. `}Come back tomorrow for your next spin.</p>}
-        {phase === 'done' && <p className="spin-won"><strong>You won {pointsText(points)} today</strong>Come back tomorrow for your next spin.</p>}
+        {phase === 'won' && <p className="spin-won is-new"><small>You won</small><strong>{pointsText(points)}</strong>{worth >= 0.01 && `Worth $${worth.toFixed(2)}. `}Next spin tomorrow.</p>}
+        {phase === 'done' && <p className="spin-won"><small>You won today</small><strong>{pointsText(points)}</strong>Next spin tomorrow.</p>}
         {phase === 'soldOut' && <p>Today&apos;s points are all gone. Come back tomorrow!</p>}
         {error && <p className="spin-error" role="alert">{error}</p>}
       </div>
@@ -150,8 +172,8 @@ export function DailySpinHome({ phone = '', onWon }) {
   const text = spin.mine ? `You won ${pointsText(spin.mine.points)} today. Next spin tomorrow.` : spin.soldOut ? "Today's points are all gone. Come back tomorrow!" : `One free spin a day. Win up to ${pointsText(topPrize(spin.prizes))}.`
   return (
     <div className="promo-home spin-home">
-      <button type="button" className="promo-card spin-card" aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <TilePicture name="spin" className={`promo-picture${ready ? ' is-ready' : ''}`} />
+      <button type="button" className={`promo-card spin-card${ready ? ' is-ready' : ''}`} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+        <TilePicture name="spin" className="promo-picture" />
         <span className="promo-copy"><strong>Daily Spin</strong><span>{text}</span></span>
         {ready ? <b className="spin-go">Spin now</b> : <Icon name="chevron" className="promo-go" />}
       </button>
