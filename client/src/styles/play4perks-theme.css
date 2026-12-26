@@ -22,6 +22,10 @@ html, body, #root {
   font-family: 'Manrope', 'Poppins', sans-serif;
 }
 
+/* Under the picture-like background, one solid colour: without it iPhones show white behind the
+   clock and when the page is pulled down past its top. */
+html:root, html:root body { background-color: #12051f; }
+
 .app-shell {
   background:
     radial-gradient(circle at 50% 0%, rgba(94, 20, 160, .22), transparent 35%),

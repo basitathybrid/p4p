@@ -27,7 +27,8 @@
     padding-top: 0;
     padding-bottom: 0;
     overflow: visible;
-    /* A solid colour of its own: Safari on iPhone paints the strip behind the clock with it. */
+    /* Safari on iPhone paints the strip behind the clock with the solid colour of the bar it finds
+       4px under the middle of the top edge, if that bar is about as wide as the screen. */
     background-color: #12051f;
     transition: height 0.2s ease, border-color 0.2s ease;
   }
@@ -45,10 +46,15 @@
 
   .customer-shell .main-panel > .topbar {
     position: fixed;
+    /* Starts 8px down and its middle stays where it was: this bar is narrower than the screen, and
+       if Safari finds it at the top edge instead of the header, the page shows behind the clock. */
+    top: 8px;
     z-index: 51;
-    height: calc(var(--header) - 1px);
+    height: calc(var(--header) - 17px);
     transition: height 0.2s ease;
   }
+
+  .customer-shell .main-panel > .topbar .topbar-actions { align-items: center; height: 40px; }
 
   .customer-shell .brand-block { height: 100%; align-items: center; }
 

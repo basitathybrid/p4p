@@ -441,7 +441,8 @@
     padding: 0;
     border: 0;
     border-radius: 0;
-    background: #10091e;
+    /* Its solid colour is the title bar's: iPhones paint the strip behind the clock with it. */
+    background: linear-gradient(#10091e, #10091e) #1c0f33;
   }
   .support-chat-customer .support-mobile-bar {
     display: flex;
