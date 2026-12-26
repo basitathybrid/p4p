@@ -13,6 +13,7 @@ import {
   uploadFeedImage,
 } from '../../feedApi'
 import { FeedPicture } from './FeedPicture'
+import { TierPicture } from '../ui/TierPicture'
 import './Feed.css'
 import { trackEvent } from '../../analytics'
 
@@ -37,6 +38,20 @@ export function FeedAvatar({ role, author, size = 'md', className = '' }) {
     <span className={`feed-avatar feed-avatar-${size}${author?.isStaff ? ' is-staff' : ''} ${className}`} aria-hidden="true">
       {url ? <img src={url} alt="" draggable="false" onError={() => setUrl('')} /> : author?.initials || <Icon name="user" />}
     </span>
+  )
+}
+
+export function TierTag({ tier }) {
+  return <span className="feed-tier-tag"><TierPicture tier={tier} />{tier} Tier</span>
+}
+
+// The author's name with what they are: "Supervisor", or a player's tier while they show it.
+export function AuthorName({ author }) {
+  return (
+    <>
+      <b>{author.name}</b>
+      {author.isStaff ? <span className="feed-staff-tag">Supervisor</span> : author.tier && <TierTag tier={author.tier} />}
+    </>
   )
 }
 
@@ -221,8 +236,7 @@ export function FeedComment({ role, comment, onDeleted, showPost = false }) {
       <FeedAvatar role={role} author={comment.author} size="sm" />
       <div className="feed-comment-body">
         <div className="feed-comment-head">
-          <b>{comment.author.name}</b>
-          {comment.author.isStaff && <span className="feed-staff-tag">Supervisor</span>}
+          <AuthorName author={comment.author} />
           <span className="feed-muted">{timeAgo(comment.secondsAgo)}</span>
         </div>
         {showPost && comment.postSnippet && <div className="feed-muted feed-comment-post">on “{comment.postSnippet}”</div>}
@@ -324,7 +338,7 @@ export function FeedPost({ role, post, isNew = false, inlineComments = false, co
       <header className="feed-post-head">
         <FeedAvatar role={role} author={current.author} />
         <div className="feed-post-who">
-          <div><b>{current.author.name}</b>{current.author.isStaff && <span className="feed-staff-tag">Supervisor</span>}</div>
+          <div className="feed-author"><AuthorName author={current.author} /></div>
           <span className="feed-muted">{timeAgo(current.secondsAgo)}</span>
         </div>
         {isNew && <span className="feed-new">New</span>}
@@ -471,7 +485,7 @@ export function PostComposer({ role, author, submitLabel, note, onPosted }) {
       {author && (
         <div className="feed-composer-who">
           <FeedAvatar role={role} author={author} />
-          <div><b>{author.name}</b><span className="feed-muted">Posting to the Community feed</span></div>
+          <div><div className="feed-author"><AuthorName author={author} /></div><span className="feed-muted">Posting to the Community feed</span></div>
         </div>
       )}
       <label className="sr-only" htmlFor={`composer-${role}`}>What do you want to share?</label>

@@ -1424,6 +1424,17 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Whether a player's tier is shown next to their name in the Community Feed of that game room.
+    id: '052_feed_show_tier',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT COUNT(*) AS count FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'applications' AND column_name = 'show_tier'`,
+      );
+      if (!columns[0].count) await conn.query('ALTER TABLE applications ADD COLUMN show_tier TINYINT(1) NOT NULL DEFAULT 1');
+    },
+  },
 ];
 
 async function migrateDatabase() {

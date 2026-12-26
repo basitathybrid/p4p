@@ -129,7 +129,6 @@
 .feed-avatar-sm { width: 30px; height: 30px; font-size: 11px; }
 
 .feed-staff-tag {
-  margin-left: 6px;
   padding: 2px 6px;
   border-radius: 999px;
   background: #3d2a0a;
@@ -140,6 +139,39 @@
   text-transform: uppercase;
   vertical-align: 1px;
 }
+
+/* A player's tier next to their name. */
+.feed-tier-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 8px 1px 4px;
+  border: 1px solid rgba(245, 197, 66, 0.8);
+  border-radius: 999px;
+  background: #2b1a06;
+  color: #ffcf55;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.feed-tier-tag .tier-picture { width: 16px; height: 16px; }
+.feed-author { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 7px; }
+.feed-author b { overflow-wrap: anywhere; }
+
+/* Settings: the player's switch for it. */
+.feed-tier-switch { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 15px; font-weight: 700; cursor: pointer; }
+.feed-tier-switch > span { flex: 1; color: #fff; }
+.feed-tier-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.feed-tier-switch i { position: relative; width: 44px; height: 24px; flex: none; border-radius: 999px; background: #4a3a5c; transition: background .15s; }
+.feed-tier-switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.feed-tier-switch input:checked + i { background: #3ee07a; }
+.feed-tier-switch input:checked + i::after { transform: translateX(20px); }
+.feed-tier-switch input:focus-visible + i { outline: 2px solid #f5c542; outline-offset: 2px; }
+.feed-tier-switch em { width: 24px; color: #d9c8ee; font-size: 13px; font-style: normal; }
+.feed-tier-preview { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 10px 12px; border-radius: 12px; background: #1a0d30; color: #fff; font-size: 14px; }
+.feed-tier-preview small { width: 100%; color: #b9aedb; font-size: 12px; }
 
 .feed-new {
   padding: 3px 8px;
@@ -165,7 +197,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 8px 12px 12px;
+  padding: 10px 8px 8px 12px;
 }
 
 .feed-post-who { flex: 1; min-width: 0; }
@@ -174,7 +206,7 @@
 
 .feed-post-text {
   margin: 0;
-  padding: 0 12px 12px;
+  padding: 0 12px 8px;
   color: #efe9ff;
   font-size: 14px;
   line-height: 1.5;
@@ -185,7 +217,7 @@
 .feed-post-stats {
   display: flex;
   justify-content: space-between;
-  padding: 10px 12px;
+  padding: 2px 12px 8px;
   color: #b9aedb;
   font-size: 12px;
 }
@@ -199,7 +231,7 @@
 
 .feed-post-actions > * {
   flex: 1;
-  min-height: 44px;
+  min-height: 40px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -214,7 +246,8 @@
 }
 
 /* Smaller than the row, so a post stays compact. */
-.feed-post-actions .feed-picture { width: 28px; height: 28px; }
+.feed-post-actions .feed-picture { width: 24px; height: 24px; }
+.feed-gallery + .feed-post-stats { padding-top: 8px; }
 .feed-post-actions svg { width: 18px; height: 18px; }
 .feed-post-actions .is-liked { color: #ff6b7f; }
 .feed-post-actions .is-danger { color: #ff8a98; }
@@ -395,26 +428,25 @@ span.feed-image { cursor: default; }
 .feed-inline-comments {
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  padding: 10px 12px 12px;
+  gap: 8px;
+  padding: 8px 10px 10px;
   border-top: 1px solid rgba(245, 197, 66, 0.35);
 }
 
 .feed-comment { display: flex; gap: 10px; align-items: flex-start; }
 .feed-comment-body { flex: 1; min-width: 0; }
 .feed-comment-head { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
-.feed-comment-head .feed-staff-tag { margin-left: 0; }
 .feed-comment-body p { margin: 2px 0 0; color: #efe9ff; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-wrap; }
 .feed-comment-post { margin-top: 1px; }
 .feed-comment-actions { display: flex; gap: 14px; margin-top: 4px; font-size: 12px; }
 .feed-view-all { color: #ffcf55; font-size: 13px; font-weight: 600; }
 
 .feed-comment-form { position: relative; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.feed-comment-form input { flex: 1; min-width: 0; height: 42px; padding: 0 14px; border-radius: 21px; }
+.feed-comment-form input { flex: 1; min-width: 0; height: 40px; padding: 0 14px; border-radius: 20px; }
 
 .feed-send {
-  width: 42px;
-  height: 42px;
+  width: 40px;
+  height: 40px;
   flex: none;
   display: grid;
   place-items: center;

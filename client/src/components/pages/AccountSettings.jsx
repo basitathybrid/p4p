@@ -4,6 +4,7 @@ import { useProfilePicture } from '../../useProfilePicture'
 import { Icon } from '../ui/Icon'
 import { PageTitle, StaffTitle, TilePicture } from '../ui/PageTitle'
 import { initials } from '../../initials'
+import { FeedTierSwitch } from '../feed/FeedTierSwitch'
 
 const ACCOUNT_CONFIG = {
   customer: {
@@ -249,6 +250,8 @@ export function AccountSettings({ role, onProfileChange, displayUser }) {
         </form>
       </section>
       )}
+
+      {role === 'customer' && <FeedTierSwitch name={form.name} photo={profileImage} />}
 
       <section className="account-settings-card">
         <div className="account-settings-card-title">

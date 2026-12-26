@@ -8,6 +8,7 @@ const { validateFile } = require('./supportChat');
 const { requestRoomId } = require('./gameRooms');
 const { storeFeedImage, readFeedImage, removeFeedImage } = require('./services/feedImageStorage');
 const { openProfileImage } = require('./services/profileImageStorage');
+const { shownTierSql } = require('./tierWelcome');
 
 // Community feed: Damian and the supervisors post news and pictures for every approved member;
 // members like, comment and report, and may share their own posts, which wait for any
@@ -119,13 +120,43 @@ async function addPhotoKeys(rows) {
   return rows;
 }
 
+// The tier shown next to a player's name: their current one in this game room, the same as on
+// their own pages. A player can switch it off in Settings (applications.show_tier).
+async function readTiers(phones, roomId) {
+  const [players] = await db.query(
+    `SELECT a.phone, a.show_tier, ${shownTierSql('u')} AS tier
+     FROM applications a
+     LEFT JOIN customer_usage u ON u.phone = a.phone AND u.game_room_id = a.game_room_id
+     WHERE a.phone IN (?) AND a.game_room_id = ? AND a.status = 'approved'`,
+    [phones, roomId],
+  );
+  return new Map(players.map((player) => [String(player.phone), { tier: player.tier, show: Number(player.show_tier) === 1 }]));
+}
+
+async function addAuthors(rows, roomId) {
+  await addPhotoKeys(rows);
+  const members = rows.filter((row) => row?.author_role === 'customer');
+  if (!members.length) return rows;
+  try {
+    const tiers = await readTiers([...new Set(members.map((row) => String(row.author_id)))], roomId);
+    for (const row of members) {
+      const player = tiers.get(String(row.author_id));
+      row.author_tier = player?.show ? player.tier : null;
+    }
+  } catch (error) {
+    // The feed still works without tiers.
+    console.error('load feed tiers failed:', error);
+  }
+  return rows;
+}
+
 function photoOf(row, path) {
   if (!row.photo_key) return null;
   return { path, version: crypto.createHash('sha256').update(row.photo_key).digest('hex').slice(0, 16) };
 }
 
 function mapAuthor(row, path) {
-  return { name: row.author_name, initials: initials(row.author_name), isStaff: row.author_role === 'supervisor', photo: photoOf(row, path) };
+  return { name: row.author_name, initials: initials(row.author_name), isStaff: row.author_role === 'supervisor', tier: row.author_tier || null, photo: photoOf(row, path) };
 }
 
 function mapComment(row, viewer) {
@@ -166,7 +197,7 @@ async function hydratePosts(rows, viewer, { latestComments = false } = {}) {
       [ids],
     );
   }
-  await addPhotoKeys([...rows, ...recent]);
+  await addAuthors([...rows, ...recent], viewer.roomId);
   const byPost = (list) => list.reduce((map, row) => map.set(Number(row.post_id), [...(map.get(Number(row.post_id)) || []), row]), new Map());
   const imageMap = byPost(images);
   const commentMap = byPost(recent);
@@ -269,6 +300,37 @@ router.get('/posts', async (req, res) => {
   }
 });
 
+// A player's own switch, for the game room they are in: show my tier next to my name.
+async function sendTierSetting(req, res) {
+  const player = (await readTiers([req.viewer.id], req.viewer.roomId)).get(req.viewer.id);
+  return res.json({ success: true, tier: player?.tier || 'Bronze', showTier: player?.show !== false });
+}
+
+function requirePlayer(req, res, next) {
+  if (req.viewer.role === 'customer') return next();
+  return fail(res, 403, 'FORBIDDEN', 'Only players have a tier to show.');
+}
+
+router.get('/my-tier', requirePlayer, async (req, res) => {
+  try {
+    return await sendTierSetting(req, res);
+  } catch (error) {
+    console.error('load tier setting failed:', error);
+    return fail(res, 500, 'SERVER_ERROR', 'Unable to load this setting.');
+  }
+});
+
+router.put('/my-tier', requirePlayer, express.json({ limit: '1kb' }), async (req, res) => {
+  if (typeof req.body?.showTier !== 'boolean') return fail(res, 400, 'VALIDATION_ERROR', 'Choose on or off.');
+  try {
+    await db.query('UPDATE applications SET show_tier = ? WHERE phone = ? AND game_room_id = ?', [req.body.showTier ? 1 : 0, req.viewer.id, req.viewer.roomId]);
+    return await sendTierSetting(req, res);
+  } catch (error) {
+    console.error('save tier setting failed:', error);
+    return fail(res, 500, 'SERVER_ERROR', 'Unable to save this setting.');
+  }
+});
+
 // The member has looked at the feed: the NEW tag goes away.
 router.post('/seen', async (req, res) => {
   try {
@@ -294,12 +356,12 @@ router.get('/my-posts', async (req, res) => {
        ORDER BY p.id DESC LIMIT 20`,
       [req.viewer.roomId, req.viewer.role, req.viewer.id],
     );
-    const [me] = await addPhotoKeys([{ author_role: req.viewer.role, author_id: req.viewer.id }]);
+    const [me] = await addAuthors([{ author_role: req.viewer.role, author_id: req.viewer.id }], req.viewer.roomId);
     return res.json({
       success: true,
       posts: await hydratePosts(rows, req.viewer),
       maxPending: MAX_PENDING_POSTS,
-      viewer: { name: req.viewer.name, initials: initials(req.viewer.name), isStaff: req.viewer.isStaff, photo: photoOf(me, 'me') },
+      viewer: { name: req.viewer.name, initials: initials(req.viewer.name), isStaff: req.viewer.isStaff, tier: me.author_tier || null, photo: photoOf(me, 'me') },
     });
   } catch (error) {
     console.error('load my feed posts failed:', error);
@@ -335,7 +397,7 @@ router.get('/posts/:id/comments', async (req, res) => {
     );
     return res.json({
       success: true,
-      comments: (await addPhotoKeys(rows.slice(0, COMMENT_PAGE))).map((comment) => mapComment(comment, req.viewer)),
+      comments: (await addAuthors(rows.slice(0, COMMENT_PAGE), req.viewer.roomId)).map((comment) => mapComment(comment, req.viewer)),
       hasMore: rows.length > COMMENT_PAGE,
       nextOffset: offset + COMMENT_PAGE,
     });
@@ -629,7 +691,7 @@ router.post('/posts/:id/comments', express.json({ limit: '8kb' }), async (req, r
       [id, req.viewer.role, req.viewer.id, req.viewer.name, body, req.viewer.roomId],
     );
     const [[comment]] = await db.query(`SELECT ${COMMENT_COLUMNS} FROM feed_comments c WHERE c.id = ?`, [result.insertId]);
-    await addPhotoKeys([comment]);
+    await addAuthors([comment], req.viewer.roomId);
     return res.status(201).json({ success: true, comment: mapComment(comment, req.viewer) });
   } catch (error) {
     console.error('add feed comment failed:', error);
@@ -829,7 +891,7 @@ router.get('/manage/reports', requireStaff, async (req, res) => {
           [targetId, req.viewer.roomId],
         );
         if (!row) continue;
-        await addPhotoKeys([row]);
+        await addAuthors([row], req.viewer.roomId);
         items.push({
           targetType: 'comment', targetId, reports: Number(group.reports), secondsAgo: Number(group.seconds_ago),
           comment: { ...mapComment(row, req.viewer), postSnippet: snippet(row.post_body, 40) },
@@ -898,7 +960,7 @@ router.get('/manage/comments', requireStaff, async (req, res) => {
        ORDER BY c.id DESC LIMIT 30`,
       [req.viewer.roomId],
     );
-    await addPhotoKeys(rows);
+    await addAuthors(rows, req.viewer.roomId);
     return res.json({ success: true, comments: rows.map((row) => ({ ...mapComment(row, req.viewer), postSnippet: snippet(row.post_body, 40) })) });
   } catch (error) {
     console.error('load latest feed comments failed:', error);

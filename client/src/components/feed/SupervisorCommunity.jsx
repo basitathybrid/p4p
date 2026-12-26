@@ -4,7 +4,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { feedRequest, timeAgo } from '../../feedApi'
 import { FeedEmpty, FeedPicture } from './FeedPicture'
-import { FeedAvatar, FeedComment, FeedGallery, FeedPost, LoadMore, PostComposer } from './Feed'
+import { AuthorName, FeedAvatar, FeedComment, FeedGallery, FeedPost, LoadMore, PostComposer } from './Feed'
 
 // Damian and the supervisors: write posts, keep an eye on comments, and approve or decline
 // member posts and reports. Any supervisor can make these decisions; each one is logged.
@@ -137,7 +137,7 @@ function PendingPost({ post, onDone }) {
       <header className="feed-post-head">
         <FeedAvatar role={ROLE} author={post.author} />
         <div className="feed-post-who">
-          <b>{post.author.name}</b>
+          <div className="feed-author"><AuthorName author={post.author} /></div>
           <span className="feed-muted">
             {timeAgo(post.secondsAgo)} · {post.images.length ? `${post.images.length} picture${post.images.length === 1 ? '' : 's'}` : 'text only'}
           </span>
