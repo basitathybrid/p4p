@@ -14,7 +14,7 @@
 
 .feed-page {
   --feed-line: rgba(245, 197, 66, 0.8);
-  --feed-card: linear-gradient(165deg, rgba(38, 18, 68, 0.96), rgba(16, 8, 32, 0.97));
+  --feed-card: var(--player-card, linear-gradient(165deg, rgba(38, 18, 68, 0.96), rgba(16, 8, 32, 0.97)));
   width: 100%;
   display: flex;
   flex-direction: column;

@@ -40,7 +40,7 @@ a.promo-card:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 }
 .promo-list { display: grid; gap: 12px; }
 .promo-card.is-detailed { align-items: flex-start; }
-.promo-note { margin: 0; padding: 14px 16px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 18px; background: linear-gradient(135deg, #2a1145, #1a0b2d); color: #d9c6f0; font-size: 13.5px; line-height: 1.5; }
+.promo-note { margin: 0; padding: 14px 16px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 18px; background: var(--player-card, linear-gradient(135deg, #2a1145, #1a0b2d)); color: #d9c6f0; font-size: 13.5px; line-height: 1.5; }
 .promo-note b { color: #fff; }
 .promo-note a { color: #ffcf55; font-weight: 700; text-decoration: none; }
 .customer-dashboard-shell .dashboard-inner > .promo-home { margin-bottom: 16px; }

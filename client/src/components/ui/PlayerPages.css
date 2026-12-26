@@ -41,12 +41,13 @@
 /* Cards */
 .customer-shell.customer-shell.customer-shell :is(
   .ref-card, .ref-hero, .gc-stat, .gc-how, .gc-panel, .gc-history, .bday-card, .account-settings-card,
-  .mission-card, .cm-tx-card, .transactions-card, .game-rooms-form, .popular-games-featured, .popular-games-card
+  .mission-card, .cm-tx-card, .transactions-card, .game-rooms-form, .popular-games-featured, .popular-games-card,
+  .tier-now, .tier-all, .tier-how
 ),
 .customer-shell.customer-shell.customer-shell .customer-section-page :is(.profile-summary-card, .verification-card) {
   border: 1.5px solid rgba(245, 197, 66, 0.8);
   border-radius: 20px;
-  background: linear-gradient(165deg, rgba(38, 18, 68, 0.96), rgba(16, 8, 32, 0.97));
+  background: var(--player-card);
   box-shadow: none;
 }
 
@@ -94,7 +95,7 @@
 .customer-shell .popular-games-card-body .popular-games-play { width: 100%; box-sizing: border-box; padding: 0 8px; font-size: 13px; white-space: nowrap; }
 
 /* My Profile and Tiers & Rewards: the page's own background shows through, like every other page. */
-.customer-shell .customer-section-page { padding-top: 0; background: none; }
+.customer-shell .customer-section-page { padding-top: 0; }
 .customer-section-page .page-title { margin-bottom: 0; }
 
 /* My Profile */

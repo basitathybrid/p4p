@@ -1,0 +1,25 @@
+/* One look for every players' page, taken from Home: the purple glow behind the page and the colour of
+   the cards. The glow has fixed sizes, not percentages: with percentages it grew with the page, so
+   long Home was purple and short pages were almost black. */
+.customer-shell {
+  --player-glow:
+    radial-gradient(circle at 14% 87px, rgba(180, 90, 255, 0.14), transparent 810px),
+    radial-gradient(circle at 88% 390px, rgba(214, 100, 255, 0.1), transparent 620px),
+    radial-gradient(circle at 16% 80px, rgba(141, 68, 255, 0.4), transparent 20rem),
+    radial-gradient(circle at 90% 210px, rgba(224, 67, 255, 0.22), transparent 18rem);
+  --player-card: linear-gradient(160deg, #3f1c70, #1e0b39);
+}
+
+/* Computers: the page starts to the right of the menu. */
+@media (min-width: 1025px) {
+  .customer-shell {
+    --player-glow:
+      radial-gradient(circle at calc(14% + 178px) 78px, rgba(180, 90, 255, 0.14), transparent 1230px),
+      radial-gradient(circle at calc(88% + 25px) 520px, rgba(214, 100, 255, 0.1), transparent 960px),
+      radial-gradient(circle at 16% 80px, rgba(141, 68, 255, 0.4), transparent 20rem),
+      radial-gradient(circle at 90% 210px, rgba(224, 67, 255, 0.22), transparent 18rem);
+  }
+}
+
+.customer-shell.app-shell { background: var(--player-glow), linear-gradient(#0b001d, #120624 700px); }
+.customer-shell .customer-dashboard-shell { background: none; }

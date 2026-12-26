@@ -41,6 +41,7 @@ import settingsPicture from '../../assets/gold/settings.png'
 import { useScrolled } from './useScrolled'
 import { useHoldPageStill } from './holdPageStill'
 import './PlayerHeader.css'
+import './PlayerTheme.css'
 
 // Phones and tablets held upright get the supervisor tile home instead of the sidebar.
 // Matches the `@media (max-width: 1024px)` supervisor rules in App.css.
