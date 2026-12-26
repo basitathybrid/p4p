@@ -58,7 +58,7 @@ export const LEGAL_PARTS = [
     label: 'Disclaimer',
     sections: [
       { title: 'About Play4Perks', text: [
-        'Play4Perks is a rewards program run by FPK. [To be confirmed: who runs the games.]',
+        'Play4Perks is a rewards program run by FPK. FPK also runs the games.',
       ] },
       { title: 'Payments', text: [
         'Payments are handled by PayFe, not inside this app. For a payment problem, contact PayFe support.',
