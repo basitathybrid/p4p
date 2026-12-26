@@ -40,7 +40,7 @@
 }
 
 .support-chat button:hover:not(:disabled) { background: #57317e; }
-.support-chat button:focus-visible, .support-conversation-list:focus-visible, .support-compose textarea:focus-visible, .support-compose input:focus-visible {
+.support-chat button:focus-visible, .support-conversation-list:focus-visible {
   outline: 2px solid #e5c4ff;
   outline-offset: 2px;
 }
@@ -71,45 +71,14 @@
 .support-prechat-details dt { font-weight: 600; }
 .support-prechat-details dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
-.support-messages { display: flex; flex-direction: column; gap: 10px; max-height: 55vh; overflow-y: auto; margin: 12px 0; }
-.support-message { background: #302047; border: 1px solid rgba(245, 197, 66, 0.32); border-radius: 8px; padding: 12px; color: #f5efff; overflow-wrap: anywhere; }
-.support-message.own { background: #4a2673; border-color: rgba(245, 197, 66, 0.6); }
-.support-message time { display: block; margin-top: 4px; font-size: .8rem; color: #d3c4e8; }
-.support-message p { white-space: pre-wrap; margin: 8px 0; }
-
-.support-compose { display: grid; gap: 8px; }
-.support-compose label { color: #f5efff; font-weight: 600; }
-.support-compose textarea {
-  width: 100%;
-  resize: vertical;
-  padding: 10px;
-  border: 1px solid rgba(245, 197, 66, 0.6);
-  border-radius: 8px;
-  background: #160c28;
-  color: #fff;
-  font: inherit;
-}
-.support-compose input { max-width: 100%; color: #e2d4f1; font: inherit; }
-.support-compose input::file-selector-button {
-  margin-right: 10px;
-  padding: 8px 12px;
-  border: 1px solid rgba(245, 197, 66, 0.6);
-  border-radius: 8px;
-  background: #392155;
-  color: #f5efff;
-  font: inherit;
-  cursor: pointer;
-}
-.support-compose button[type='submit'] { justify-self: start; background: linear-gradient(100deg, #8f43ff, #b436e6); color: #fff; font-weight: 700; }
-
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 500px) {
   .app-shell .support-chat { padding: 16px; }
   .support-chat-layout { grid-template-columns: minmax(0, 1fr); }
   .support-inbox { border-right: 0; border-bottom: 1px solid rgba(245, 197, 66, 0.45); padding: 0 0 12px; }
   .support-conversation-list { max-height: 40vh; }
 }
 
-@media (min-width: 701px) {
+@media (min-width: 701px) and (min-height: 501px) {
   .support-chat-layout:has(.support-inbox) {
     height: clamp(500px, 70vh, 800px);
     grid-template-rows: minmax(0, 1fr);
@@ -215,160 +184,142 @@
 
 .support-inbox-unread { box-shadow: 0 0 8px #d72e55aa; }
 
-/* Visitor details: one neon card per field, with a gold icon tab. */
-.support-prechat-details {
-  padding: 0;
-  border: 0;
-  background: none;
-}
-
-.support-prechat-details dl {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
-  gap: 12px;
-}
-
+/* Visitor details: small cards side by side, or one line each on phones. */
+.support-prechat-details { padding: 0; border: 0; background: none; }
+.support-prechat-details h2 { margin-bottom: 6px; }
+.support-prechat-details dl { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 6px; }
 .support-detail-card {
   position: relative;
   min-width: 0;
-  padding: 10px 12px 12px 66px;
-  border: 1.5px solid rgba(245, 197, 66, 0.8);
-  border-radius: 16px;
+  padding: 5px 10px 6px 38px;
+  border: 1px solid rgba(245, 197, 66, 0.6);
+  border-radius: 12px;
   background: linear-gradient(180deg, #1c0a30, #12071f);
-  box-shadow: 0 0 10px #b02cff59, inset 0 0 14px #8a2be22e;
 }
+.support-detail-icon { position: absolute; top: 9px; left: 10px; color: #ffb72b; }
+.support-detail-icon svg { display: block; width: 19px; height: 19px; }
+.support-prechat-details dt { color: #cdb7e6; font-size: 11px; font-weight: 700; }
+.support-prechat-details dd { color: #f0e4ff; font-size: 14px; line-height: 1.35; }
 
-.support-detail-icon {
-  position: absolute;
-  top: -1.5px;
-  left: -1.5px;
-  display: grid;
-  place-items: center;
-  width: 52px;
-  height: 42px;
-  border-right: 2px solid #f6b73c;
-  border-bottom: 2px solid #f6b73c;
-  border-radius: 16px 0 20px 0;
-  background: linear-gradient(135deg, #3b1563, #1e0b33);
-  box-shadow: 2px 2px 8px #f6b73c40;
-  color: #ffb72b;
-}
-
-.support-detail-icon svg {
-  width: 23px;
-  height: 23px;
-  filter: drop-shadow(0 0 4px #ffb72b66);
-}
-
-.support-prechat-details dt {
-  min-height: 22px;
+/* Message bubbles: name and time on one line, then the text. */
+.support-messages {
   display: flex;
-  align-items: center;
-  margin-bottom: 6px;
-  color: #fff;
-  font-size: .78rem;
-  font-weight: 800;
-  letter-spacing: .06em;
-  text-transform: uppercase;
+  flex-direction: column;
+  gap: 8px;
+  max-height: 55vh;
+  overflow-y: auto;
+  margin: 8px 0;
+  padding: 4px 2px;
+  scrollbar-width: thin;
+  scrollbar-color: #8052a5 transparent;
 }
-
-.support-prechat-details dd { color: #f0e4ff; }
-
-/* Message bubbles. */
-.support-messages { padding: 4px 2px; scrollbar-width: thin; scrollbar-color: #8052a5 transparent; }
+/* The newest message sits right above the message box, also when there are only a few. */
+.support-messages > :first-child { margin-top: auto; }
 
 .support-message {
-  max-width: 82%;
+  flex-shrink: 0;
   align-self: flex-start;
-  border: 1.5px solid rgba(245, 197, 66, 0.6);
+  max-width: 82%;
+  box-sizing: border-box;
+  padding: 6px 11px 7px;
+  border: 1px solid rgba(245, 197, 66, 0.45);
   border-radius: 14px 14px 14px 4px;
   background: linear-gradient(180deg, #24103d, #1a0b2d);
-  box-shadow: inset 0 0 10px #7d2cd026;
+  color: #f5efff;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .support-message.own {
   align-self: flex-end;
-  border-color: rgba(245, 197, 66, 0.8);
+  border-color: rgba(245, 197, 66, 0.7);
   border-radius: 14px 14px 4px 14px;
   background: linear-gradient(135deg, #5b2490, #3a1563);
-  box-shadow: 0 0 12px #b02cff59;
 }
 
-.support-message strong { color: #fff; font-size: .85rem; }
-/* Staff only: who on the team answered this reply. */
-.support-answered-by { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(245, 197, 66, 0.2); color: #e6d6ff; font-size: .78rem; font-weight: 700; }
-.support-answered-by.is-you { color: #a8f5c4; }
-.support-message time { color: #cdb7e6; }
+.support-message.follows { margin-top: -5px; }
+.support-message header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.support-message strong { color: #ffd95a; font-size: 12px; font-weight: 700; }
+/* Staff only: a reply you sent yourself. */
+.support-message strong.is-you { color: #a8f5c4; }
+.support-message time { color: #cdb7e6; font-size: 11px; white-space: nowrap; }
+.support-message p { margin: 1px 0 0; font-size: 15px; white-space: pre-wrap; }
+.support-message button { margin-top: 2px; border-color: #f6b73c99; background: #2a1145; }
 
-.support-message button {
-  margin-top: 4px;
-  border-color: #f6b73c99;
-  background: #2a1145;
-}
-
-/* Reply box as a neon card. */
+/* The message box, the same for players and staff on every screen: one line with a paperclip,
+   the saved replies (staff) and a round send button. It grows with the text. */
 .support-compose {
-  /* minmax(0, 1fr) keeps the textarea and buttons inside the card on narrow screens. */
-  grid-template-columns: minmax(0, 1fr);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 6px;
   min-width: 0;
   box-sizing: border-box;
-  padding: 14px;
-  border: 1.5px solid rgba(245, 197, 66, 0.8);
-  border-radius: 16px;
-  background: linear-gradient(180deg, #1c0a30, #12071f);
-  box-shadow: 0 0 10px #b02cff59, inset 0 0 14px #8a2be22e;
-}
-
-.support-compose label {
-  font-size: .78rem;
-  font-weight: 800;
-  letter-spacing: .06em;
-  text-transform: uppercase;
+  padding: 7px;
+  border: 1px solid rgba(245, 197, 66, 0.7);
+  border-radius: 28px;
+  background: #1c0f33;
 }
 
 .support-compose textarea {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 40px;
+  max-height: 120px;
   box-sizing: border-box;
-  border: 1.5px solid rgba(245, 197, 66, 0.8);
-  border-radius: 12px;
-  background: linear-gradient(180deg, #170a28, #2a0f48);
-  box-shadow: inset 0 0 10px #7d2cd040;
+  margin: 0;
+  padding: 8px 14px;
+  border: 1px solid rgba(245, 197, 66, 0.7);
+  border-radius: 20px;
+  background: #160c28;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  line-height: 22px;
+  resize: none;
+  scrollbar-width: none;
 }
-
-.support-compose textarea:focus {
-  border-color: rgba(245, 197, 66, 0.8);
-  box-shadow: 0 0 12px #c94dff80, inset 0 0 10px #7d2cd040;
-  outline: none;
-}
-
+.support-compose textarea:focus { border-color: #f5c542; box-shadow: 0 0 10px #c94dff66; outline: none; }
 .support-compose textarea:disabled { opacity: .55; }
+.support-compose textarea::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.support-compose input::file-selector-button {
-  border-color: rgba(245, 197, 66, 0.8);
-  border-radius: 10px;
-  background: #2a1145;
+.app-shell .support-chat .support-round-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-height: 0;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 1px solid rgba(245, 197, 66, 0.6);
+  border-radius: 50%;
+  background: #392155;
+  color: #ffd95a;
+  cursor: pointer;
 }
+.app-shell .support-chat .support-round-button[type='submit'] { border: 0; background: linear-gradient(100deg, #8f43ff, #c936e6); color: #fff; }
+.support-round-button svg { display: block; width: 20px; height: 20px; }
+.support-compose:has(input[type='file']:focus-visible) .support-attach-button { outline: 2px solid #e5c4ff; outline-offset: 2px; }
+.support-compose:has(input[type='file']:disabled) .support-attach-button { opacity: .55; cursor: not-allowed; }
 
-.support-compose button[type='submit'] {
-  min-height: 44px;
-  padding: 0 26px;
-  border: 0;
-  border-radius: 12px;
-  background: linear-gradient(100deg, #8f43ff, #c936e6);
-  box-shadow: 0 0 16px #b436e680;
-  letter-spacing: .05em;
-  text-transform: uppercase;
-}
+/* A chosen file and its error go on their own line above the message box. */
+.support-compose .support-file-chip,
+.support-compose .status-banner { flex: 1 0 100%; order: -1; box-sizing: border-box; margin: 0; }
+.support-file-chip { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 6px; }
+.support-file-chip > svg { flex: none; width: 18px; height: 18px; color: #ffd95a; }
+.support-file-name { flex: 1; min-width: 0; overflow: hidden; color: #e2d4f1; font-size: .85rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.support-chat .support-file-chip button { flex: none; padding: 5px 10px; font-size: .82rem; }
 
-.support-compose button[type='submit']:hover:not(:disabled) {
-  background: linear-gradient(100deg, #9d55ff, #d548f0);
-  box-shadow: 0 0 24px #c936e6b3;
-}
-
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 500px) {
   .support-inbox { border-bottom-color: rgba(245, 197, 66, 0.45); }
-  .support-prechat-details dl { grid-template-columns: minmax(0, 1fr); }
-  .support-message { max-width: 92%; }
-  .support-compose button[type='submit'] { justify-self: stretch; }
+  .support-prechat-details dl { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .support-prechat-details h2 { display: none; }
+  .support-detail-card { display: flex; gap: 8px; align-items: baseline; padding-block: 4px; }
+  .support-detail-card dt { flex: none; }
+  .support-detail-icon { top: 5px; }
 }
 
 /* ---------- Inbox reply-time tracking ---------- */
@@ -412,13 +363,9 @@
 .support-inbox .support-inbox-summary.all-replied { color: #a7f3d0; font-weight: 600; }
 
 /* Customer chat on phones and tablets: a messenger-style screen. The top bar with
-   "Minimize" stays put, only the messages scroll, and the message box is one line
-   with a paperclip and a send button. Wider screens keep the page layout above. */
-.support-mobile-bar,
-.support-attach-button,
-.support-send-icon,
-.support-file-name { display: none; }
-.support-sr-only {
+   "Minimize" stays put and only the messages scroll. Wider screens keep the page layout above. */
+.support-mobile-bar { display: none; }
+.support-chat .support-sr-only {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -433,7 +380,7 @@
     top: 0;
     right: 0;
     left: 0;
-    bottom: calc(68px + env(safe-area-inset-bottom));
+    bottom: calc(79px + env(safe-area-inset-bottom)); /* the bottom menu */
     z-index: 55;
     display: flex;
     flex-direction: column;
@@ -448,7 +395,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+    padding: calc(6px + env(safe-area-inset-top)) 10px 6px;
     border-bottom: 1px solid rgba(245, 197, 66, 0.45);
     background: #1c0f33;
   }
@@ -456,8 +403,8 @@
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    min-height: 40px;
-    padding: 6px 12px 6px 8px;
+    min-height: 36px;
+    padding: 4px 12px 4px 8px;
     border-radius: 999px;
     font-weight: 700;
   }
@@ -486,85 +433,7 @@
     padding: 12px;
     overscroll-behavior: contain;
   }
-  .support-chat-customer .support-message { max-width: 85%; align-self: flex-start; }
-  .support-chat-customer .support-message.own { align-self: flex-end; }
-  .support-chat-customer .support-compose {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: 'attach text send' 'file file file' 'error error error';
-    align-items: end;
-    gap: 8px;
-    padding: 8px 10px;
-    border-top: 1px solid rgba(245, 197, 66, 0.45);
-    background: #1c0f33;
-  }
-  .support-chat-customer .support-compose > label:not(.support-attach-button),
-  .support-chat-customer .support-compose input[type='file'] {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-  .support-chat-customer .support-compose textarea {
-    grid-area: text;
-    min-height: 44px;
-    max-height: 120px;
-    padding: 11px 14px;
-    border-radius: 22px;
-    resize: none;
-    font-size: 16px;
-    line-height: 1.3;
-    field-sizing: content;
-  }
-  .support-chat-customer .support-attach-button,
-  .support-chat-customer .support-compose button[type='submit'] {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border-radius: 50%;
-  }
-  .support-chat-customer .support-attach-button {
-    grid-area: attach;
-    border: 1px solid rgba(245, 197, 66, 0.6);
-    background: #392155;
-    color: #f5efff;
-    cursor: pointer;
-  }
-  .support-chat-customer .support-compose:has(input[type='file']:focus-visible) .support-attach-button { outline: 2px solid #e5c4ff; outline-offset: 2px; }
-  .support-chat-customer .support-compose button[type='submit'] { grid-area: send; justify-self: end; }
-  .support-chat-customer .support-attach-button svg,
-  .support-chat-customer .support-send-icon { display: block; width: 22px; height: 22px; }
-  .support-chat-customer .support-send-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-  .support-chat-customer .support-file-chip {
-    grid-area: file;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-  }
-  .support-chat-customer .support-file-name {
-    display: block;
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    color: #e2d4f1;
-    font-size: .85rem;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-  .support-chat-customer .support-file-chip button { padding: 6px 10px; font-size: .85rem; }
-  .support-chat-customer #support-file-error { grid-area: error; margin: 0; }
+  .support-chat-customer .support-compose { padding: 7px 10px; border-width: 1px 0 0; border-radius: 0; }
 }
 
 /* Supervisor and staff chat on phones: the list fills the screen, and picking a
@@ -573,7 +442,7 @@
    Before, the chat opened below the list, off screen, so it looked like nothing
    happened and the page had to be scrolled to find it. */
 .support-thread-bar { display: none; }
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 500px) {
   .app-shell .support-chat.support-thread-open {
     position: fixed;
     inset: 0;
@@ -600,7 +469,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    padding: calc(10px + env(safe-area-inset-top)) 12px 10px;
+    padding: calc(6px + env(safe-area-inset-top)) 10px 6px;
     border-bottom: 1px solid rgba(245, 197, 66, 0.45);
     background: #1c0f33;
   }
@@ -608,59 +477,45 @@
     display: inline-flex;
     flex-shrink: 0;
     align-items: center;
-    gap: 2px;
-    min-height: 40px;
-    padding: 6px 12px 6px 6px;
-    border-radius: 999px;
-    font-weight: 700;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border-radius: 50%;
   }
   .support-thread-open .support-thread-back svg { width: 20px; height: 20px; }
   .support-thread-open .support-mobile-title strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .support-thread-open .support-thread > p,
   .support-thread-open .support-thread > button { margin: 10px 12px 0; }
   .support-thread-open .support-thread > button { align-self: center; }
-  .support-thread-open .support-prechat-details {
-    flex-shrink: 0;
-    max-height: 30vh;
-    overflow-y: auto;
-    margin: 10px 12px 0;
-  }
+  .support-thread-open .support-prechat-details { flex-shrink: 0; max-height: 30vh; overflow-y: auto; margin: 6px 10px 0; }
   .support-thread-open .support-messages {
     flex: 1 1 0;
     min-height: 0;
     max-height: none;
     margin: 0;
-    padding: 12px;
+    padding: 10px 12px;
+    overscroll-behavior: contain;
   }
   .support-thread-open .support-compose {
     flex-shrink: 0;
-    gap: 8px;
     margin: 0;
-    padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
-    border-width: 1.5px 0 0;
+    padding: 7px 10px calc(7px + env(safe-area-inset-bottom));
+    border-width: 1px 0 0;
     border-radius: 0;
   }
-  .support-thread-open .support-compose {
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-  }
-  .support-thread-open .support-compose label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-  .support-thread-open .support-compose textarea {
-    grid-column: 1 / -1;
-    min-height: 44px;
-    max-height: 120px;
-    field-sizing: content;
-    resize: none;
-  }
-  .support-thread-open .support-compose input[type='file'] { min-width: 0; font-size: .8rem; }
-  .support-thread-open .support-compose .status-banner,
-  .support-thread-open .support-compose .support-file-chip { grid-column: 1 / -1; }
-  .support-thread-open .support-compose button[type='submit'] { grid-column: 2; padding: 0 20px; }
+}
+
+/* With the keyboard open (chatFit.js) the full-screen chat takes exactly the part that is still
+   visible, so its top bar stays and the messages get all the room in between. */
+@media (max-width: 1024px) {
+  .app-shell .support-chat.support-chat-customer.is-typing { top: var(--chat-top); bottom: auto; height: var(--chat-height); }
+  .support-chat-customer.is-typing .player-empty .page-title-picture,
+  .support-chat-customer.is-tight .support-mobile-bar { display: none; }
+}
+@media (max-width: 700px), (max-height: 500px) {
+  .app-shell .support-chat.support-thread-open.is-typing { top: var(--chat-top); bottom: auto; height: var(--chat-height); }
+  .support-thread-open.is-typing .support-prechat-details,
+  .support-thread-open.is-tight .support-thread-bar { display: none; }
+  .support-thread-open.is-typing .support-compose { padding-bottom: 7px; }
 }

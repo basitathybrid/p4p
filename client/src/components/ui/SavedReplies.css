@@ -1,4 +1,4 @@
-/* Saved replies in the staff chat: the button, the "/" list and the window (SavedReplies.jsx). */
+/* Saved replies in the staff chat: the button over the conversations, the "/" list and the window (SavedReplies.jsx). */
 .app-shell .support-chat .support-saved-button {
   display: inline-flex; align-items: center; justify-content: center; justify-self: start; gap: 8px; width: auto; min-height: 40px; margin: 0; padding: 0 14px;
   border: 1px solid rgba(245, 197, 66, .8); border-radius: 99px; background: #2a1145; color: #ffd95a; font-size: .88rem; font-weight: 700;
@@ -79,13 +79,3 @@
   .sr-popup .popup-card { padding: 16px 14px 14px; }
   .sr-popup .sr-actions .sr-gold, .sr-popup .sr-actions .sr-plain { padding: 0 14px; }
 }
-/* Phone chat screen: the button on its own short line above the message box. */
-@media (max-width: 700px) {
-  .app-shell .support-thread-open .support-compose .support-saved-button { grid-column: 1 / -1; min-height: 36px; }
-}
-
-/* A saved reply's picture is not in the file box, so its name shows here. */
-.support-chat:not(.support-chat-customer) .support-file-chip.is-saved { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.support-chat:not(.support-chat-customer) .is-saved .support-file-name { display: block; overflow: hidden; min-width: 0; font-size: .88rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.support-file-chip.is-saved > svg { flex: none; width: 20px; height: 20px; color: #ffd95a; }
-.support-file-chip.is-saved button { flex: none; }

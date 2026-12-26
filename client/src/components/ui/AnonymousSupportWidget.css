@@ -172,9 +172,9 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   overflow-y: auto;
-  padding: 14px;
+  padding: 10px 12px;
   scrollbar-width: thin;
   scrollbar-color: #8052a5 transparent;
 }
@@ -188,37 +188,30 @@
 }
 
 .anonymous-support-message {
-  max-width: 88%;
+  flex-shrink: 0;
+  align-self: flex-start;
+  max-width: 85%;
   box-sizing: border-box;
-  padding: 10px 12px;
-  border: 1px solid rgba(245, 197, 66, 0.2);
-  border-radius: 12px 12px 12px 3px;
+  padding: 6px 11px 7px;
+  border: 1px solid rgba(245, 197, 66, 0.35);
+  border-radius: 14px 14px 14px 4px;
   background: #302047;
+  line-height: 1.35;
   overflow-wrap: anywhere;
 }
 
 .anonymous-support-message.own {
   align-self: flex-end;
-  border-color: rgba(245, 197, 66, 0.8);
-  border-radius: 12px 12px 3px 12px;
+  border-color: rgba(245, 197, 66, 0.7);
+  border-radius: 14px 14px 4px 14px;
   background: #54247b;
 }
 
-.anonymous-support-message strong {
-  display: block;
-  font-size: .8rem;
-}
-
-.anonymous-support-message p {
-  margin: 6px 0;
-  white-space: pre-wrap;
-}
-
-.anonymous-support-message time {
-  display: block;
-  color: #d3c4e8;
-  font-size: .68rem;
-}
+.anonymous-support-messages > .anonymous-support-message:first-child { margin-top: auto; }
+.anonymous-support-message header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.anonymous-support-message strong { color: #ffd95a; font-size: 12px; }
+.anonymous-support-message time { color: #d3c4e8; font-size: 11px; white-space: nowrap; }
+.anonymous-support-message p { margin: 1px 0 0; font-size: 15px; white-space: pre-wrap; }
 
 .anonymous-support-error {
   margin: 0;
@@ -228,35 +221,24 @@
   font-size: .82rem;
 }
 
+/* One line: paperclip, message, send. The message box grows with the text. */
 .anonymous-support-compose {
-  display: grid;
-  gap: 8px;
-  max-height: 55%;
-  overflow-y: auto;
-  padding: 12px;
-  border-top: 1px solid rgba(245, 197, 66, 0.2);
-}
-
-.anonymous-support-compose-message,
-.anonymous-support-compose-attachment {
   display: flex;
-  align-items: end;
-  gap: 8px;
-  min-width: 0;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  align-items: flex-end;
+  gap: 6px;
+  padding: 7px 10px;
+  border-top: 1px solid rgba(245, 197, 66, 0.35);
 }
 
-.anonymous-support-compose-attachment {
-  align-items: center;
-}
-
-.anonymous-support-compose textarea,
 .anonymous-support-prechat input,
-.anonymous-support-prechat textarea {
-  flex: 1;
+.anonymous-support-prechat textarea,
+.anonymous-support-compose textarea {
   min-width: 0;
   resize: none;
   padding: 10px 12px;
-  border: 1px solid rgba(245, 197, 66, 0.35);
+  border: 1px solid rgba(245, 197, 66, 0.5);
   border-radius: 9px;
   background: #0e0716;
   color: #fff;
@@ -265,30 +247,42 @@
   font-size: 16px;
 }
 
-.anonymous-support-compose input[type='file'] {
+.anonymous-support-compose textarea {
   flex: 1 1 0;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: #e2d4f1;
-  font: .78rem Arial, sans-serif;
+  min-height: 40px;
+  max-height: 120px;
+  box-sizing: border-box;
+  padding: 8px 14px;
+  border-radius: 20px;
+  line-height: 22px;
+  scrollbar-width: none;
 }
 
-.anonymous-support-compose input[type='file']::file-selector-button {
-  margin-right: 8px;
-  padding: 7px 10px;
-  border: 1px solid rgba(245, 197, 66, 0.8);
-  border-radius: 8px;
+.anonymous-support .anonymous-support-round {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  min-height: 0;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid rgba(245, 197, 66, 0.6);
+  border-radius: 50%;
   background: #392155;
-  color: #fff;
-  font: inherit;
+  color: #ffd95a;
   cursor: pointer;
 }
+.anonymous-support button.anonymous-support-round { border: 0; background: linear-gradient(100deg, #8f43ff, #c936e6); color: #fff; }
+.anonymous-support-round svg { display: block; width: 20px; height: 20px; }
+.anonymous-support-compose input[type='file']:focus-visible + .anonymous-support-round { outline: 2px solid #f5c542; outline-offset: 2px; }
+.anonymous-support-compose input[type='file']:disabled + .anonymous-support-round { opacity: .5; cursor: not-allowed; }
 
-.anonymous-support-compose input[type='file']:disabled::file-selector-button {
-  opacity: .5;
-  cursor: not-allowed;
-}
+.anonymous-support-compose .anonymous-support-error { flex: 1 0 100%; box-sizing: border-box; border-radius: 8px; }
+.anonymous-support-file { display: flex; flex: 1 0 100%; align-items: center; gap: 8px; min-width: 0; }
+.anonymous-support-file svg { flex: none; width: 18px; height: 18px; color: #ffd95a; }
+.anonymous-support-file span { flex: 1; min-width: 0; overflow: hidden; font-size: .82rem; text-overflow: ellipsis; white-space: nowrap; }
 
 .anonymous-support-message button {
   display: block;
@@ -314,11 +308,11 @@
   font-weight: 700;
 }
 
-.anonymous-support-compose .anonymous-support-remove-file {
-  flex: 0 0 auto;
-  min-height: 32px;
-  padding: 0 9px;
-  border: 1px solid rgba(245, 197, 66, 0.8);
+.anonymous-support-compose .anonymous-support-file button {
+  flex: none;
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid rgba(245, 197, 66, 0.6);
   background: #392155;
   font-size: .78rem;
 }
@@ -536,3 +530,16 @@
     height: 40px;
   }
 }
+
+/* The chat itself needs the room for messages: a small logo with the status next to it. */
+.is-chat .anonymous-support-header { justify-content: flex-start; padding: 7px 52px 8px 12px; text-align: left; }
+.is-chat .anonymous-support-header div { display: flex; align-items: center; gap: 10px; }
+.is-chat .anonymous-support-logo { height: 34px; }
+.is-chat .anonymous-support-header button { top: 9px; right: 10px; }
+
+/* With the keyboard open (chatFit.js) the window takes the part of the screen that is still visible. */
+.anonymous-support.is-open.is-typing { top: calc(var(--chat-top) + 6px); bottom: auto; height: calc(var(--chat-height) - 12px); }
+.anonymous-support.is-typing .anonymous-support-launcher { display: none; }
+.anonymous-support.is-typing .anonymous-support-panel { max-height: 100%; margin-bottom: 0; }
+.anonymous-support.is-typing .anonymous-support-panel.is-chat { height: 100%; }
+.anonymous-support.is-tight .anonymous-support-header { display: none; }

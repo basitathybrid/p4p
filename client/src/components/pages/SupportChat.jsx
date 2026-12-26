@@ -7,6 +7,7 @@ import { Icon } from '../ui/Icon'
 import { SupportAttachment } from '../ui/SupportAttachment'
 import { SupportFieldIcon } from '../ui/SupportFieldIcon'
 import { SavedRepliesPopup } from '../ui/SavedReplies'
+import { useGrowingBox, useKeyboardFit } from '../ui/chatFit'
 import { fillReply, slashMatches, slashSearch, withReply } from '../../savedReplies'
 import './SupportChat.css'
 import { trackEvent } from '../../analytics'
@@ -94,6 +95,7 @@ export function SupportChatPage({ role }) {
   const [slashClosed, setSlashClosed] = useState(false)
   const messagesRef = useRef([])
   const messagesBox = useRef(null)
+  const chatBox = useRef(null)
   // Stay pinned to the newest message unless the reader has scrolled up to read older ones.
   const pinnedToBottom = useRef(true)
   const olderAnchor = useRef(null)
@@ -214,6 +216,17 @@ export function SupportChatPage({ role }) {
     }
     scrollToNewest()
   }, [messages, scrollToNewest])
+
+  // Opening the keyboard or typing more lines makes the message list shorter: keep the newest in view.
+  useEffect(() => {
+    const box = messagesBox.current
+    if (!box) return undefined
+    const watcher = new ResizeObserver(scrollToNewest)
+    watcher.observe(box)
+    return () => watcher.disconnect()
+  }, [phone, scrollToNewest])
+  useKeyboardFit(chatBox, phone)
+  useGrowingBox(messageBox, text, scrollToNewest, phone)
 
   function onMessagesScroll() {
     const box = messagesBox.current
@@ -418,12 +431,24 @@ export function SupportChatPage({ role }) {
 
   const selectedConversation = conversations.find((item) => item.phone === phone)
   const repliesOff = !isCustomer && phone.startsWith('anon:') && conversationActive !== true
-  const savedButton = !isCustomer && <button type="button" className="support-saved-button" disabled={Boolean(phone) && repliesOff} onClick={() => setSavedOpen(true)}><Icon name="saved-reply" />Saved replies</button>
+  // One name and time over messages that one person sent in the same minute.
+  const shown = messages.map((message, index) => {
+    const time = formatSupportTime(new Date(supportMessageTime(message)))
+    const before = messages[index - 1]
+    const follows = Boolean(before) && before.senderRole === message.senderRole && before.senderName === message.senderName
+      && formatSupportTime(new Date(supportMessageTime(before))) === time
+    return { message, time, follows }
+  })
+  const senderLabel = (message) => {
+    if (isCustomer && isOwnSide(message)) return 'You'
+    const name = getSupportSenderName(message, prechatDetails)
+    return !isCustomer && isStaffReply(message) && message.answeredByYou ? `You (${name})` : name
+  }
 
   return (
     <AppLayout route={role}>
       {isCustomer ? <PageTitle picture="chat" title="Chat With Us" /> : <div className="page-header compact"><StaffTitle picture="chat">Support Chat</StaffTitle></div>}
-      <section className={`support-chat card-light${isCustomer ? ' support-chat-customer' : ''}${!isCustomer && phone ? ' support-thread-open' : ''}`}>
+      <section ref={chatBox} className={`support-chat card-light${isCustomer ? ' support-chat-customer' : ''}${!isCustomer && phone ? ' support-thread-open' : ''}`}>
         {isCustomer && <div className="support-mobile-bar">
           <button type="button" className="support-minimize" onClick={minimize}><Icon name="chevron-down" /><span>Minimize</span></button>
           <TilePicture name="chat" className="is-row" />
@@ -437,7 +462,7 @@ export function SupportChatPage({ role }) {
         <div className="support-chat-layout">
           {!isCustomer && <aside aria-label="Support conversations" className="support-inbox">
             <h2>Conversations</h2>
-            {!phone && savedButton}
+            {!phone && <button type="button" className="support-saved-button" onClick={() => setSavedOpen(true)}><Icon name="saved-reply" />Saved replies</button>}
             <WaitingSummary conversations={conversations} />
             {inboxLoading && <p role="status">Loading conversations...</p>}
             {!inboxLoading && !conversations.length && !error && <p>No conversations yet.</p>}
@@ -449,7 +474,7 @@ export function SupportChatPage({ role }) {
           <div className="support-thread">
             {!phone ? <p>Select a conversation to reply. Customers start conversations.</p> : <>
               {!isCustomer && <div className="support-thread-bar">
-                <button type="button" className="support-thread-back" onClick={() => setPhone('')}><Icon name="chevron-left" /><span>Conversations</span></button>
+                <button type="button" className="support-thread-back" onClick={() => setPhone('')}><Icon name="chevron-left" /><span className="support-sr-only">Conversations</span></button>
                 <div className="support-mobile-title">
                   <strong>{selectedConversation?.name || (phone.startsWith('anon:') ? 'Anonymous visitor' : phone)}</strong>
                   <small>{selectedConversation?.isAnonymous ? `Anonymous visitor · ${selectedConversation.isActive ? 'Active' : 'Inactive'}` : (selectedConversation?.phone || '')}</small>
@@ -478,23 +503,21 @@ export function SupportChatPage({ role }) {
                 : <p>No messages yet. Send a message to start the conversation.</p>)}
               {messageMore && messages.length > 0 && <button type="button" onClick={loadOlder}>Load older messages</button>}
               <div className="support-messages" aria-label="Messages" ref={messagesBox} onScroll={onMessagesScroll}>
-                {messages.map((message) => <article key={message.id} className={`support-message ${isOwnSide(message) ? 'own' : ''}`}>
-                  <strong>{getSupportSenderName(message, prechatDetails)} ({message.senderRole === 'anonymous' ? 'anonymous visitor' : message.senderRole})</strong>
-                  <time dateTime={new Date(supportMessageTime(message)).toISOString()}>{formatSupportTime(new Date(supportMessageTime(message)))}</time>
+                {shown.map(({ message, time, follows }) => <article key={message.id} className={`support-message ${isOwnSide(message) ? 'own' : ''}${follows ? ' follows' : ''}`}>
+                  <header className={follows ? 'support-sr-only' : undefined}>
+                    <strong className={message.answeredByYou ? 'is-you' : undefined}>{senderLabel(message)}</strong>
+                    <time dateTime={new Date(supportMessageTime(message)).toISOString()}>{time}</time>
+                  </header>
                   {message.body && <p>{message.body}</p>}
                   {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} onDownload={download} onResize={scrollToNewest} />}
-                  {!isCustomer && isStaffReply(message) && (
-                    <small className={`support-answered-by${message.answeredByYou ? ' is-you' : ''}`}>
-                      {message.answeredByYou ? `Answered by you (${message.senderName})` : `Answered by ${message.senderName}`}
-                    </small>
-                  )}
                 </article>)}
               </div>
               {!isCustomer && phone.startsWith('anon:') && conversationActive === false && <p role="status">This visitor is no longer connected. Replies are disabled.</p>}
               <form className="support-compose" onSubmit={send}>
-                <label htmlFor="support-message">Message</label>
-                {isCustomer && <label htmlFor="support-file" className="support-attach-button" title="Attach a photo, video or PDF"><Icon name="paperclip" /><span className="support-sr-only">Attach a file</span></label>}
-                {savedButton}
+                <label htmlFor="support-message" className="support-sr-only">Message</label>
+                <input ref={fileInput} id="support-file" className="support-sr-only" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v" onChange={(event) => setFile(event.target.files[0] || null)} aria-invalid={Boolean(fileError)} aria-describedby={fileError ? 'support-file-error' : undefined} disabled={repliesOff} />
+                <label htmlFor="support-file" className="support-round-button support-attach-button" title={`Attach a photo, video or PDF, up to ${SUPPORT_MAX_ATTACHMENT_LABEL}`}><Icon name="paperclip" /><span className="support-sr-only">Attachment (images, PDF, MP4, MOV, 3GP or WebM, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</span></label>
+                {!isCustomer && <button type="button" className="support-round-button" title="Saved replies" aria-label="Saved replies" disabled={repliesOff} onClick={() => setSavedOpen(true)}><Icon name="saved-reply" /></button>}
                 {slashList.length > 0 && !repliesOff && (
                   <ul className="support-slash" id="support-slash" role="listbox" aria-label="Saved replies">
                     {slashList.map((reply, index) => (
@@ -505,12 +528,10 @@ export function SupportChatPage({ role }) {
                     ))}
                   </ul>
                 )}
-                <textarea id="support-message" ref={messageBox} value={text} onChange={onMessageChange} onKeyDown={onMessageKey} aria-controls={slashList.length ? 'support-slash' : undefined} aria-activedescendant={slashList.length ? `support-slash-${slashList[slashIndex].id}` : undefined} enterKeyHint="send" maxLength={4000} rows={3} placeholder={isCustomer ? 'Type a message' : 'Type a message, or / for a saved reply'} disabled={repliesOff} />
-                <label htmlFor="support-file">Attachment (images, PDF, MP4, MOV, 3GP or WebM, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</label>
-                <input ref={fileInput} id="support-file" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v" onChange={(event) => setFile(event.target.files[0] || null)} aria-invalid={Boolean(fileError)} aria-describedby={fileError ? 'support-file-error' : undefined} disabled={repliesOff} />
+                <textarea id="support-message" ref={messageBox} value={text} onChange={onMessageChange} onKeyDown={onMessageKey} aria-controls={slashList.length ? 'support-slash' : undefined} aria-activedescendant={slashList.length ? `support-slash-${slashList[slashIndex].id}` : undefined} enterKeyHint="send" maxLength={4000} rows={1} placeholder={isCustomer ? 'Type a message' : 'Message or /'} title={isCustomer ? undefined : 'Type / for a saved reply'} disabled={repliesOff} />
                 {fileError && <div id="support-file-error" className="status-banner error" role="alert">{fileError}</div>}
-                {file && <div className={`support-file-chip${file.fromSavedReply ? ' is-saved' : ''}`}>{file.fromSavedReply && <Icon name="image" />}<span className="support-file-name">{file.name}</span><button type="button" disabled={sending} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = '' }}>Remove attachment</button></div>}
-                <button type="submit" disabled={sending || Boolean(fileError) || repliesOff || (!text.trim() && !file)}>{isCustomer && <Icon name="send" className="support-send-icon" />}<span className="support-send-label">{sending ? 'Sending...' : 'Send'}</span></button>
+                {file && <div className="support-file-chip"><Icon name={file.fromSavedReply ? 'image' : 'paperclip'} /><span className="support-file-name">{file.name}</span><button type="button" disabled={sending} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = '' }}>Remove</button></div>}
+                <button type="submit" className="support-round-button" title="Send" aria-label={sending ? 'Sending' : 'Send'} disabled={sending || Boolean(fileError) || repliesOff || (!text.trim() && !file)}><Icon name="send" /></button>
               </form>
             </>}
           </div>

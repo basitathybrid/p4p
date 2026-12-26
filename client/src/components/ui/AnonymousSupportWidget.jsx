@@ -6,6 +6,7 @@ import { SupportAttachment } from './SupportAttachment'
 import { SupportFieldIcon } from './SupportFieldIcon'
 import { clearAnonymousSupportSession, SESSION_DETAILS_KEY, SESSION_ID_KEY, SESSION_TOKEN_KEY } from '../../anonymousSupportSession'
 import { formatSupportTime, getSupportAttachmentError, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, supportMessageTime, withSupportMessageTimes } from '../../supportChat'
+import { useGrowingBox, useKeyboardFit } from './chatFit'
 import './AnonymousSupportWidget.css'
 import { linkedRoomCode } from '../../gameRooms'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
@@ -57,6 +58,8 @@ function SupportWidget({ role, boxed, slot }) {
   const [error, setError] = useState('')
   const [connection, setConnection] = useState('Connecting')
   const [sending, setSending] = useState(false)
+  const widgetBox = useRef(null)
+  const messageBox = useRef(null)
   const [starting, setStarting] = useState(false)
   const [details, setDetails] = useState(readDetails)
   const [revision, setRevision] = useState(0)
@@ -279,7 +282,20 @@ function SupportWidget({ role, boxed, slot }) {
     messagesEnd.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
-  const scrollToNewest = useCallback(() => messagesEnd.current?.scrollIntoView(), [])
+  const scrollToNewest = useCallback(() => {
+    const box = messagesEnd.current?.parentElement
+    if (box) box.scrollTop = box.scrollHeight
+  }, [])
+  // Opening the keyboard makes the message list shorter: keep the newest message in view.
+  useEffect(() => {
+    const box = messagesEnd.current?.parentElement
+    if (!open || !box) return undefined
+    const watcher = new ResizeObserver(scrollToNewest)
+    watcher.observe(box)
+    return () => watcher.disconnect()
+  }, [open, scrollToNewest, session.token])
+  useKeyboardFit(widgetBox, open)
+  useGrowingBox(messageBox, text, scrollToNewest, open)
   const loadAttachment = useCallback(async (message) => (
     (await request(`${conversationUrl}/attachments/${message.id}`)).blob()
   ), [conversationUrl, request])
@@ -382,7 +398,7 @@ function SupportWidget({ role, boxed, slot }) {
   )
 
   return (
-    <div className={`anonymous-support${open ? ' is-open' : ''}`}>
+    <div ref={widgetBox} className={`anonymous-support${open ? ' is-open' : ''}`}>
       {open && (
         <section
           className={`anonymous-support-panel ${session.token ? 'is-chat' : 'is-prechat'}`}
@@ -407,46 +423,44 @@ function SupportWidget({ role, boxed, slot }) {
                 key={message.id}
                 className={`anonymous-support-message ${message.senderRole === (isCustomer ? 'customer' : 'anonymous') ? 'own' : ''}`}
               >
-                <strong>{message.senderRole === (isCustomer ? 'customer' : 'anonymous') ? 'You' : message.senderName}</strong>
+                <header>
+                  <strong>{message.senderRole === (isCustomer ? 'customer' : 'anonymous') ? 'You' : message.senderName}</strong>
+                  <time dateTime={new Date(supportMessageTime(message)).toISOString()}>{formatSupportTime(new Date(supportMessageTime(message)))}</time>
+                </header>
                 {message.body && <p>{message.body}</p>}
                 {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} onDownload={download} onResize={scrollToNewest} />}
-                <time dateTime={new Date(supportMessageTime(message)).toISOString()}>{formatSupportTime(new Date(supportMessageTime(message)))}</time>
               </article>
             ))}
             <div ref={messagesEnd} />
           </div>
           {error && <p className="anonymous-support-error" role="alert">{error}</p>}
           <form className="anonymous-support-compose" onSubmit={send}>
-            <div className="anonymous-support-compose-message">
-              <label className="visually-hidden" htmlFor="anonymous-support-message">Message</label>
-              <textarea
-                id="anonymous-support-message"
-                value={text}
-                onChange={(event) => setText(event.target.value)}
-                placeholder="Type your message..."
-                maxLength={4000}
-                rows={2}
-                disabled={connection !== 'Connected'}
-              />
-              <button type="submit" disabled={connection !== 'Connected' || sending || Boolean(fileError) || (!text.trim() && !file)}>
-                {sending ? 'Sending...' : 'Send'}
-              </button>
-            </div>
-            <div className="anonymous-support-compose-attachment">
-              <label className="visually-hidden" htmlFor="anonymous-support-file">Attachment (images, PDF, MP4, MOV, 3GP or WebM, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</label>
-              <input
-                ref={fileInput}
-                id="anonymous-support-file"
-                type="file"
-                accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v"
-                onChange={(event) => setFile(event.target.files[0] || null)}
-                aria-invalid={Boolean(fileError)}
-                aria-describedby={fileError ? 'anonymous-support-file-error' : undefined}
-                disabled={connection !== 'Connected' || sending}
-              />
-              {file && <button className="anonymous-support-remove-file" type="button" disabled={sending} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = '' }}>Remove</button>}
-            </div>
             {fileError && <p id="anonymous-support-file-error" className="anonymous-support-error" role="alert">{fileError}</p>}
+            {file && <div className="anonymous-support-file"><Icon name="paperclip" /><span>{file.name}</span><button type="button" disabled={sending} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = '' }}>Remove</button></div>}
+            <input
+              ref={fileInput}
+              id="anonymous-support-file"
+              className="visually-hidden"
+              type="file"
+              accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v"
+              onChange={(event) => setFile(event.target.files[0] || null)}
+              aria-invalid={Boolean(fileError)}
+              aria-describedby={fileError ? 'anonymous-support-file-error' : undefined}
+              disabled={connection !== 'Connected' || sending}
+            />
+            <label htmlFor="anonymous-support-file" className="anonymous-support-round" title={`Attach a photo, video or PDF, up to ${SUPPORT_MAX_ATTACHMENT_LABEL}`}><Icon name="paperclip" /><span className="visually-hidden">Attachment (images, PDF, MP4, MOV, 3GP or WebM, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</span></label>
+            <label className="visually-hidden" htmlFor="anonymous-support-message">Message</label>
+            <textarea
+              id="anonymous-support-message"
+              ref={messageBox}
+              value={text}
+              onChange={(event) => setText(event.target.value)}
+              placeholder="Type a message"
+              maxLength={4000}
+              rows={1}
+              disabled={connection !== 'Connected'}
+            />
+            <button type="submit" className="anonymous-support-round" title="Send" aria-label={sending ? 'Sending' : 'Send'} disabled={connection !== 'Connected' || sending || Boolean(fileError) || (!text.trim() && !file)}><Icon name="send" /></button>
           </form>
           </> : <>
             <form className="anonymous-support-prechat" onSubmit={startChat}>
