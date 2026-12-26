@@ -12,7 +12,7 @@ export const LEGAL_PARTS = [
     label: 'Rules',
     sections: [
       { title: 'Who can join', text: [
-        'You must be at least [minimum age] years old and live in [states or countries]. Our team approves every new account. We may ask for proof of your age or identity.',
+        'You must be 18 or older. Our team approves every new account. We may ask for proof of your age or identity.',
       ] },
       { title: 'One account per player', text: [
         'Each person may have one account, with their own name, phone number and Player Mobile ID. Keep your password private.',
@@ -23,7 +23,7 @@ export const LEGAL_PARTS = [
         'Today, 100 points equal $1 of game credit. The app always shows the current value.',
         'Only completed deposits made after you signed up count.',
         'If a deposit is refunded or fails, the points, cashback or tier progress it earned can be taken back.',
-        'Points can’t be sold or given to another player. [To be confirmed: points have no cash value.]',
+        'Points have no cash value. They can’t be sold or given to another player.',
       ]] },
       { title: 'Tiers and cashback', text: [[
         'Your tier depends on your deposits during your own 30-day period. The period starts with a deposit. When it ends, your tier and deposit total start again.',
@@ -44,8 +44,9 @@ export const LEGAL_PARTS = [
         'Be respectful. Don’t post threats, hate, spam, sexual content or other people’s private details. We may remove posts or stop someone from posting.',
       ] },
       { title: 'Closing an account', text: [
-        'We may pause or close an account for cheating, false details, more than one account or breaking these rules. [To be confirmed: what happens to unused points.]',
+        'We may pause or close an account for cheating, false details, more than one account or breaking these rules.',
         'To close your own account, contact us in Chat With Us.',
+        'When an account is closed, any unused points are forfeited.',
       ] },
       { title: 'Changes', text: [
         'We may change or end rewards, promos and these rules. The date at the bottom shows the last update.',
