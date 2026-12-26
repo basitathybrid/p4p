@@ -812,15 +812,24 @@ button {
 .notifications-list { scrollbar-gutter: stable; }
 
 .notification-item {
+  overflow: hidden;
+  border-bottom: 1px solid rgba(245, 197, 66, 0.2);
+}
+
+.notification-item.unread {
+  background: rgba(151, 77, 255, 0.12);
+}
+
+.notification-item-toggle {
   display: flex;
   width: 100%;
   flex-direction: column;
   gap: 4px;
-  padding: 13px 16px;
+  padding: 11px 16px;
   border: 0;
-  border-bottom: 1px solid rgba(245, 197, 66, 0.2);
   background: transparent;
   color: inherit;
+  font: inherit;
   cursor: pointer;
   text-align: left;
 }
@@ -829,8 +838,25 @@ button {
   background: rgba(255, 255, 255, 0.06);
 }
 
-.notification-item.unread {
-  background: rgba(151, 77, 255, 0.12);
+.notification-item-toggle:focus-visible,
+.notification-item-action:focus-visible {
+  outline: 2px solid #ffd95a;
+  outline-offset: -2px;
+}
+
+/* A text with "See more" or "See less" at the end of its line. */
+.notification-item-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.notification-item-more {
+  flex: none;
+  color: #d3a9ff;
+  font-size: 0.73rem;
+  font-weight: 700;
 }
 
 .notification-item-title {
@@ -843,6 +869,15 @@ button {
   color: #d4c8e4;
   font-size: 0.78rem;
   line-height: 1.35;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.notification-item.is-expanded .notification-item-message {
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .notification-item-date,
@@ -854,8 +889,16 @@ button {
 .notification-item-action {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  color: #d3a9ff;
+  gap: 5px;
+  min-height: 36px;
+  margin: 0 16px 12px;
+  padding: 0 12px;
+  border: 1px solid rgba(245, 197, 66, 0.6);
+  border-radius: 10px;
+  background: rgba(123, 32, 255, 0.22);
+  color: #fff;
+  font-family: inherit;
+  cursor: pointer;
   font-size: 0.73rem;
   font-weight: 700;
 }

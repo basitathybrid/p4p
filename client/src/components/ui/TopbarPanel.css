@@ -83,7 +83,7 @@
 .topbar .toolbar-dropdown .toolbar-dropdown-item { min-height: 48px; margin: 8px; width: calc(100% - 16px); }
 
 .topbar-panel-list {
-  max-height: min(360px, calc(100dvh - 260px));
+  max-height: min(360px, calc(100dvh - 228px));
   overflow-y: auto;
   border-radius: 0 0 16px 16px;
 }

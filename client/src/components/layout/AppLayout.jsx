@@ -6,6 +6,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { GameRoomSwitcher } from '../ui/GameRoomSwitcher'
 import { Icon } from '../ui/Icon'
 import { PICTURES, TilePicture } from '../ui/PageTitle'
+import { NotificationItem } from '../ui/NotificationItem'
 import { TopbarPanel } from '../ui/TopbarPanel'
 import roles from '../../data/roles'
 import { isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
@@ -198,6 +199,7 @@ export function AppLayout({ route, children }) {
   const { ringing, onRung, ringFor } = useBellRing(route === 'customer')
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [notificationsLoading, setNotificationsLoading] = useState(false)
+  const [expandedNotification, setExpandedNotification] = useState(null)
   const [notificationError, setNotificationError] = useState('')
   const [unreadChatCount, setUnreadChatCount] = useState(0)
   const cashbackWaiting = useCashbackWaiting(route === 'supervisor' && roomFeatures?.cashback === true, location.pathname)
@@ -487,6 +489,7 @@ export function AppLayout({ route, children }) {
 
   const handleNotificationToggle = () => {
     setNotificationsOpen((open) => !open)
+    setExpandedNotification(null)
   }
 
   const handleNotificationRead = async (notification) => {
@@ -506,14 +509,12 @@ export function AppLayout({ route, children }) {
         setNotificationError(error.message)
       }
     }
+  }
 
-    if (notification.actionUrl) {
-      const target = notification.metadata?.approvalStatus === 'superseded'
-        ? '/supervisor#pending-applications'
-        : notification.actionUrl
-      setNotificationsOpen(false)
-      navigate(target)
-    }
+  const handleNotificationOpen = async (notification) => {
+    await handleNotificationRead(notification)
+    setNotificationsOpen(false)
+    navigate(notification.metadata?.approvalStatus === 'superseded' ? '/supervisor#pending-applications' : notification.actionUrl)
   }
 
   const handleMarkAllNotificationsRead = async () => {
@@ -794,27 +795,15 @@ export function AppLayout({ route, children }) {
                     {notificationsLoading && <div className="notifications-empty">Loading notifications...</div>}
                     {!notificationsLoading && notifications.length === 0 && <div className="notifications-empty">You’re all caught up.</div>}
                     {!notificationsLoading && notifications.map((notification) => (
-                      <button
-                        type="button"
-                        className={`notification-item ${notification.readAt ? 'read' : 'unread'}`}
+                      <NotificationItem
                         key={notification.id}
-                        onClick={() => handleNotificationRead(notification)}
-                      >
-                        <span className="notification-item-title">{notification.title}</span>
-                        <span className="notification-item-message">{notification.metadata?.approvalStatus && notification.metadata.approvalStatus !== 'pending_review' ? 'This sign-up is no longer pending approval.' : notification.message}</span>
-                        {notification.metadata?.approvalStatus && (
-                          <span className="notification-item-date">{
-                            { pending_review: 'Pending approval', approved: 'Approved', rejected: 'Rejected', superseded: 'Superseded by a later sign-up', unavailable: 'Application unavailable' }[notification.metadata.approvalStatus]
-                          }</span>
-                        )}
-                        {notification.metadata?.actionLabel && (
-                          <span className="notification-item-action">{notification.metadata.actionLabel} <Icon name="arrowRight" /></span>
-                        )}
-                        {notification.metadata?.effectiveDateLabel && (
-                          <span className="notification-item-date">Effective {notification.metadata.effectiveDateLabel}</span>
-                        )}
-                        <span className="notification-item-date">{new Date(notification.createdAt).toLocaleString()}</span>
-                      </button>
+                        notification={notification}
+                        staff={isStaffPortal}
+                        expanded={expandedNotification === notification.id}
+                        onToggle={() => setExpandedNotification((id) => id === notification.id ? null : notification.id)}
+                        onRead={handleNotificationRead}
+                        onOpen={handleNotificationOpen}
+                      />
                     ))}
                   </div>
                 </TopbarPanel>
