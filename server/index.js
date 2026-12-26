@@ -502,13 +502,13 @@ app.post('/api/auth/forgot-password', async (req, res) => {
       return res.status(200).json(genericResponse);
     }
 
-    // persist the new password before emailing it so a failed send never leaves a stale hash
-    await updateCustomerPassword(reset.phone, reset.temporaryPassword);
+    // Email first, save after: if the email cannot be sent, the player's old password still works.
     await sendTemporaryPasswordEmail(reset);
+    await updateCustomerPassword(reset.phone, reset.temporaryPassword);
     return res.status(200).json(genericResponse);
   } catch (error) {
     console.error('password reset failed:', error);
-    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to process the password reset request. Please try again later.' });
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'We could not reset your password, so your password has not changed. Please try again later or contact support.' });
   }
 });
 
