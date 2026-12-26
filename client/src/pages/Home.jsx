@@ -1,5 +1,5 @@
 
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import '../assets/homepage.css'
 import '../assets/homeExtras.css'
@@ -40,6 +40,29 @@ export default function Home() {
   const [info, setInfo] = useState(null)
   const stageRef = useRef(null)
   const frameRef = useRef(null)
+  const menuRef = useRef(null)
+  const menuButtonRef = useRef(null)
+
+  // The menu goes away on a tap anywhere else on the page, or with Esc. The button itself is
+  // left out: its own click closes the menu.
+  useEffect(() => {
+    if (!menuOpen) return undefined
+    const onPress = (event) => {
+      if (menuRef.current?.contains(event.target) || menuButtonRef.current?.contains(event.target)) return
+      setMenuOpen(false)
+    }
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return
+      setMenuOpen(false)
+      menuButtonRef.current?.focus()
+    }
+    document.addEventListener('pointerdown', onPress)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPress)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [menuOpen])
 
   // Scale the whole frame down so the complete design always fits the
   // visible window (desktop, small/minimized windows, tablets and phones).
@@ -98,6 +121,7 @@ export default function Home() {
 
         <header className="p4p-header">
           <button
+            ref={menuButtonRef}
             className="p4p-menu-button"
             onClick={() => setMenuOpen(!menuOpen)}
             aria-label="Toggle menu"
@@ -113,7 +137,7 @@ export default function Home() {
           <Link to="/rules" className="p4p-rules"><img src={rulesPicture} alt="" />Rules</Link>
 
           {menuOpen && (
-            <nav className="p4p-menu">
+            <nav className="p4p-menu" ref={menuRef}>
               <Link to="/signup">Create Account</Link>
               <Link to="/login">Sign In</Link>
             </nav>

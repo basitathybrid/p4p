@@ -1,5 +1,8 @@
 /* Home page: the launch countdown, the Gameroom ID box and the pop-ups. Loaded after homepage.css. */
 
+/* The logo picture is wider than it looks and lay over the menu button, which then missed taps. */
+.p4p-menu-button, .p4p-rules { z-index: 2; }
+
 /* The options open a pop-up, so they are buttons. */
 .p4p-feature-card { font-family: inherit; cursor: pointer; transition: transform .15s, border-color .15s; }
 .p4p-feature-card:hover { border-color: #ffd95a; }
