@@ -1,0 +1,82 @@
+/* Phones and tablets: the players' top bar stays on the screen like the bottom bar. At the top
+   of a page it is full size; while the page is scrolled it is slimmer and wears the bottom bar's look. */
+@media (max-width: 1024px) {
+  .customer-shell.app-shell {
+    --header: 87px;
+    --header-logo: 72px;
+    box-sizing: border-box;
+    padding-top: 87px;
+  }
+
+  .customer-shell.app-shell.is-scrolled { --header: 60px; --header-logo: 46px; }
+
+  html:has(.customer-shell) { scroll-padding-top: 76px; }
+
+  /* Above the page, but under the full-screen chat (55) and the bottom bar (60). */
+  .customer-shell.app-shell .sidebar {
+    position: fixed;
+    top: 0;
+    right: 0;
+    left: 0;
+    z-index: 50;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    height: var(--header);
+    min-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    overflow: visible;
+    transition: height 0.2s ease, border-color 0.2s ease;
+  }
+
+  .customer-shell .main-panel > .topbar {
+    position: fixed;
+    z-index: 51;
+    height: calc(var(--header) - 1px);
+    transition: height 0.2s ease;
+  }
+
+  .customer-shell .brand-block { height: 100%; align-items: center; }
+
+  .customer-shell .brand-mark .brand-emblem-small {
+    width: var(--header-logo);
+    height: var(--header-logo);
+    margin-top: 0;
+    margin-bottom: 0;
+    transition: width 0.2s ease, height 0.2s ease;
+  }
+
+  .customer-shell.is-scrolled .sidebar {
+    border-bottom: 1.5px solid rgba(245, 197, 66, 0.75);
+    background: none;
+    box-shadow: none;
+  }
+
+  /* The see-through look sits on its own layer: a blur on the bar itself would trap the ☰ menu inside it. */
+  .customer-shell.is-scrolled .sidebar::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(0deg, rgba(28, 11, 48, 0.95), rgba(18, 5, 31, 0.98));
+    backdrop-filter: blur(12px);
+  }
+
+  /* The boxes that open from the bar follow its lower edge. */
+  .customer-shell .topbar .topbar-panel,
+  .customer-shell .sidebar-nav.mobile-nav-open { top: calc(var(--header) + 5px); }
+  .customer-shell .topbar-panel-arrow.for-menu { top: calc(var(--header) - 4px); }
+
+  .customer-shell .gc-panel { top: 74px; }
+}
+
+@media (max-width: 359px) {
+  .customer-shell.app-shell { --header-logo: 68px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .customer-shell .sidebar,
+  .customer-shell .main-panel > .topbar,
+  .customer-shell .brand-mark .brand-emblem-small { transition: none !important; }
+}

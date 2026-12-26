@@ -34,6 +34,8 @@ import cashbackPicture from '../../assets/gold/cashback.png'
 import birthdayPicture from '../../assets/gold/birthday.png'
 import referFriendPicture from '../../assets/gold/refer.png'
 import settingsPicture from '../../assets/gold/settings.png'
+import { useScrolled } from './useScrolled'
+import './PlayerHeader.css'
 
 // Phones and tablets held upright get the supervisor tile home instead of the sidebar.
 // Matches the `@media (max-width: 1024px)` supervisor rules in App.css.
@@ -193,6 +195,7 @@ export function AppLayout({ route, children }) {
   const [unreadChatCount, setUnreadChatCount] = useState(0)
   const cashbackWaiting = useCashbackWaiting(route === 'supervisor' && roomFeatures?.cashback === true, location.pathname)
   const [unreadChatError, setUnreadChatError] = useState('')
+  const scrolled = useScrolled(route === 'customer')
   const menuRef = useRef(null)
   const notificationRef = useRef(null)
   const sidebarRef = useRef(null)
@@ -562,7 +565,7 @@ export function AppLayout({ route, children }) {
   }
 
   return (
-    <div className={`app-shell ${route === 'customer' ? 'customer-shell' : route === 'supervisor' ? 'supervisor-shell' : route === 'basic' ? 'basic-shell' : ''}`}>
+    <div className={`app-shell ${route === 'customer' ? `customer-shell${scrolled ? ' is-scrolled' : ''}` : route === 'supervisor' ? 'supervisor-shell' : route === 'basic' ? 'basic-shell' : ''}`}>
       <aside className="sidebar" ref={sidebarRef}>
         {mobileNavOpen && <div className="mobile-nav-scrim" aria-hidden="true" onClick={() => setMobileNavOpen(false)} />}
         <div className="brand-block">
