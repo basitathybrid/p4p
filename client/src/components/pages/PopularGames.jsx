@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { POPULAR_GAMES } from '../../data/popularGames'
+import { useOrderedGames } from '../../useOrderedGames'
 import { AppLayout } from '../layout/AppLayout'
 import './PopularGames.css'
 import { trackEvent } from '../../analytics'
@@ -24,7 +25,7 @@ function PlayLink({ game, className }) {
 }
 
 function PopularGames() {
-  const [featured, ...others] = POPULAR_GAMES
+  const [featured, ...others] = useOrderedGames(POPULAR_GAMES)
 
   return (
     <div className="popular-games-page">

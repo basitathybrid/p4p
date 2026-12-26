@@ -157,6 +157,10 @@ const config = {
       Active: (role, id) => `${ROOT_URL}staff/${encodeURIComponent(role)}/${encodeURIComponent(id)}/active`,
       Item: (role, id) => `${ROOT_URL}staff/${encodeURIComponent(role)}/${encodeURIComponent(id)}`,
     },
+    Games: {
+      Order: `${ROOT_URL}games/order`,
+      ManageOrder: `${ROOT_URL}games/manage/order`,
+    },
     Banners: {
       List: `${ROOT_URL}banners`,
       Image: (id, version) => `${ROOT_URL}banners/${encodeURIComponent(id)}/image?v=${encodeURIComponent(version)}`,

@@ -11011,6 +11011,9 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .cm-banners-track { scroll-behavior: auto; }
 }
 
+/* The same banner at the top of the other player pages: never so tall that it hides the page. */
+.customer-shell .cm-banners.is-page { box-sizing: border-box; width: min(100%, 760px, 90dvh); margin: 0 auto 14px; }
+
 /* The community name the master account set, in bold under the banners. */
 .cm-community {
   display: grid;

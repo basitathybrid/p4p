@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import config from '../../config'
+import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 
 // Banners the master account chose, sliding right to left on their own every few seconds.
 // Players can swipe too; a swipe restarts the timer. Shows nothing when there are no banners.
@@ -41,10 +42,15 @@ function BannerMotion({ src }) {
   return <canvas ref={canvasRef} className={`cm-banner-motion${on ? ' is-on' : ''}`} aria-hidden="true" />
 }
 
-export function HomeBannerCarousel() {
-  const [banners, setBanners] = useState([])
-  const [communityName, setCommunityName] = useState('')
-  const [current, setCurrent] = useState(0)
+// The banner that was on show last, so it stays the same one when the player opens another page.
+let lastShown = 0
+
+// `onPage`: at the top of the other player pages, a little smaller and without the name.
+export function HomeBannerCarousel({ onPage = false }) {
+  const [remembered] = useState(() => recallCustomerData('banners'))
+  const [banners, setBanners] = useState(remembered?.banners || [])
+  const [communityName, setCommunityName] = useState(remembered?.communityName || '')
+  const [current, setCurrent] = useState(() => (lastShown < (remembered?.banners?.length || 0) ? lastShown : 0))
   const trackRef = useRef(null)
   const timerRef = useRef(null)
 
@@ -54,8 +60,11 @@ export function HomeBannerCarousel() {
     fetch(config.REST_API.Banners.List, { headers: { Authorization: `Bearer ${token}` }, signal: controller.signal })
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
-        if (Array.isArray(data?.banners)) setBanners(data.banners)
-        if (typeof data?.communityName === 'string') setCommunityName(data.communityName.trim())
+        if (!Array.isArray(data?.banners)) return
+        const latest = { banners: data.banners, communityName: String(data.communityName || '').trim() }
+        rememberCustomerData('banners', latest)
+        setBanners(latest.banners)
+        setCommunityName(latest.communityName)
       })
       .catch(() => {})
     return () => controller.abort()
@@ -66,6 +75,10 @@ export function HomeBannerCarousel() {
     if (!track) return
     track.scrollTo({ left: index * track.clientWidth, behavior: smooth ? 'smooth' : 'auto' })
   }
+
+  // Start at the banner the player just saw on the page before.
+  useLayoutEffect(() => { if (current) goTo(current, false) }, [])
+  useEffect(() => { lastShown = current }, [current])
 
   // Keep the dots in step with swipes.
   useEffect(() => {
@@ -95,7 +108,7 @@ export function HomeBannerCarousel() {
     return () => { window.clearTimeout(timerRef.current); document.removeEventListener('visibilitychange', wait) }
   }, [current, banners.length])
 
-  const nameBlock = communityName ? (
+  const nameBlock = communityName && !onPage ? (
     <div className="cm-community">
       <strong className="cm-community-name">{communityName}</strong>
       <span className="cm-community-tag">Official Gaming Community</span>
@@ -106,7 +119,7 @@ export function HomeBannerCarousel() {
 
   return (
     <>
-    <section className="cm-banners" aria-roledescription="carousel" aria-label="Featured">
+    <section className={`cm-banners${onPage ? ' is-page' : ''}`} aria-roledescription="carousel" aria-label="Featured">
       <div className="cm-banners-track" ref={trackRef}>
         {banners.map((banner, index) => (
           <div className="cm-banner" key={banner.id} aria-roledescription="slide" aria-label={`${index + 1} of ${banners.length}`}>

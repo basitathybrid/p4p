@@ -15,6 +15,7 @@ export const SUPERVISOR_HOME_TILES = [
   { label: 'P3M Manual Upload', picture: 'upload', to: '/supervisor/uploads', tone: 'purple' },
   { label: 'Tier Configuration', picture: 'tiers', to: '/supervisor/tiers', tone: 'gold' },
   { label: 'Home Banners', picture: 'banners', to: '/supervisor/banners', tone: 'purple', masterOnly: true },
+  { label: 'Arrange Games', picture: 'games', to: '/supervisor/games', tone: 'purple', masterOnly: true },
   { label: 'Community Feed', picture: 'feed', to: '/supervisor/community', tone: 'gold' },
   { label: 'Daily Missions', picture: 'missions', to: '/supervisor/missions', tone: 'gold' },
   { label: 'Game Credit Requests', picture: 'claim', to: '/supervisor/game-credit?tab=requests', tone: 'green' },

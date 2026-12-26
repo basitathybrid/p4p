@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import popularGamesPicture from '../../assets/gold/games.png'
 import { Icon } from './Icon'
 import { POPULAR_GAMES } from '../../data/popularGames'
+import { useOrderedGames } from '../../useOrderedGames'
 import { trackEvent } from '../../analytics'
 import { GameEffect } from './GameEffect'
 
@@ -21,6 +22,7 @@ let popped = false
 // who touches it, points at it or uses the keyboard, and it stays still for one who asked for
 // less motion.
 export function PopularGamesCarousel({ wide = false }) {
+  const games = useOrderedGames(POPULAR_GAMES)
   const trackRef = useRef(null)
   const [first, setFirst] = useState(0)
   const [atEnd, setAtEnd] = useState(false)
@@ -114,12 +116,12 @@ export function PopularGamesCarousel({ wide = false }) {
       </div>
       <div className="cm-games-body">
         <div className="cm-games-track" ref={trackRef} onScroll={onScroll}>
-          {POPULAR_GAMES.map((game, index) => {
+          {games.map((game, index) => {
             const inner = (<><span className="game-logo-art"><span className="game-logo-live" style={{ '--picture': `url("${game.image}")` }}><img src={game.image} alt="" /></span><GameEffect name={game.effect} /></span><span className="game-logo-name">{game.name}</span></>)
             const look = {
               className: 'game-logo cm-game',
               style: { '--place': index },
-              onAnimationEnd: index === POPULAR_GAMES.length - 1 ? (event) => { if (event.animationName === 'game-enter') setEntrance('') } : undefined,
+              onAnimationEnd: index === games.length - 1 ? (event) => { if (event.animationName === 'game-enter') setEntrance('') } : undefined,
             }
             return game.slug ? (
               <Link key={game.name} to={`/customer/games/${game.slug}`} {...look}>{inner}</Link>

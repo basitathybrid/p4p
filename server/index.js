@@ -54,6 +54,7 @@ const dailySpin = require('./dailySpin');
 const { router: cashbackRouter } = require('./cashback');
 const { startTierDayJobs, getPeriodLengths, lengthAt, getPeriodDays, validPeriodDays, setPeriodDays, MIN_DAYS, MAX_DAYS } = require('./tierPeriod');
 const { router: homeBannersRouter } = require('./homeBanners');
+const { router: gameOrderRouter } = require('./gameOrder');
 const { router: communityFeedRouter, startFeedCleanup } = require('./communityFeed');
 const { router: roomFeaturesRouter, requireFeature } = require('./roomFeatures');
 const { router: payfeSyncRouter, startPayfeSync } = require('./payfeSync');
@@ -95,6 +96,7 @@ app.use('/api/promos', requireFeature('promos'), promos.router);
 app.use('/api/spin', requireFeature('daily_spin'), dailySpin.router);
 app.use('/api/cashback', requireFeature('cashback'), cashbackRouter);
 app.use('/api/banners', homeBannersRouter);
+app.use('/api/games', gameOrderRouter);
 app.use('/api/feed', requireFeature('community_feed'), communityFeedRouter);
 // P3M files can be far bigger than the usual 100 KB limit. Only signed-in supervisors may send one.
 app.use('/api/uploads/transactions', requireSupervisorAuth, express.text({ type: ['text/csv', 'application/csv'], limit: '10mb' }));

@@ -1,0 +1,27 @@
+.arrange-games { display: grid; gap: 12px; width: 100%; max-width: 720px; padding: 18px; border: 1px solid rgba(245, 197, 66, .45); border-radius: 18px; background: linear-gradient(160deg, #2c0f5e, #180733); }
+.arrange-games h2 { margin: 0; color: #fff; font-size: 19px; }
+.arrange-games p { margin: -6px 0 0; color: #d9ccf5; font-size: 13.5px; line-height: 1.5; }
+.arrange-games .status-banner { margin: 0; }
+.arrange-games-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.arrange-games-list li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 10px; border: 1px solid rgba(245, 197, 66, .3); border-radius: 14px; background: rgba(13, 4, 32, .5); }
+.arrange-games-list li:first-child { border-color: #f5c542; }
+.arrange-games-number { flex: none; width: 20px; color: #ffcf55; font-size: 16px; font-weight: 800; text-align: center; }
+.arrange-games-picture { flex: none; display: grid; place-items: center; width: 76px; height: 46px; }
+.arrange-games-picture img { max-width: 100%; max-height: 100%; border-radius: 6px; object-fit: contain; }
+.arrange-games-name { flex: 1; min-width: 0; color: #fff; font-size: 15px; overflow-wrap: anywhere; }
+.arrange-games-name b { display: block; font-weight: 700; }
+.arrange-games-name small { color: #ffcf55; font-size: 12px; }
+.arrange-games-buttons { flex: none; display: flex; gap: 8px; }
+.arrange-games-buttons button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(245, 197, 66, .6); border-radius: 12px; background: #3a1677; color: #ffe08a; cursor: pointer; }
+.arrange-games-buttons button:disabled { opacity: .35; cursor: default; }
+.arrange-games-buttons button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.arrange-games-buttons svg { width: 20px; height: 20px; }
+.arrange-games-buttons .is-up { transform: rotate(-90deg); }
+.arrange-games-buttons .is-down { transform: rotate(90deg); }
+@media (max-width: 420px) {
+  .arrange-games { padding: 14px; }
+  .arrange-games-list li { gap: 8px; padding: 8px; }
+  .arrange-games-picture { width: 56px; height: 40px; }
+  .arrange-games-number { width: 14px; }
+  .arrange-games-buttons { gap: 6px; }
+}

@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { HomeBannerCarousel } from '../ui/HomeBannerCarousel'
+import { showsPageBanner } from '../../bannerPages'
 import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { GameRoomSwitcher } from '../ui/GameRoomSwitcher'
@@ -129,6 +131,7 @@ export function AppLayout({ route, children }) {
     'All Transactions': PICTURES.transactions,
     'Tier Configuration': PICTURES.tiers,
     'Home Banners': PICTURES.banners,
+    'Arrange Games': PICTURES.games,
     'Community Feed': PICTURES.feed,
     'Daily Missions': PICTURES.missions,
     'Audit Logs': PICTURES.audit,
@@ -152,6 +155,7 @@ export function AppLayout({ route, children }) {
     'All Transactions': '/supervisor/transactions',
     'Tier Configuration': '/supervisor/tiers',
     'Home Banners': '/supervisor/banners',
+    'Arrange Games': '/supervisor/games',
     'Community Feed': '/supervisor/community',
     'Lounge Reports': '/supervisor/lounge-reports',
     'ID Verifications': '/supervisor/id-verifications',
@@ -172,7 +176,7 @@ export function AppLayout({ route, children }) {
     'Birthday Freeplay': '/basic-user/birthday-freeplay',
     'ID Verifications': '/basic-user/id-verifications',
   }
-  // Home Banners and Staff are only for the room's master supervisor account.
+  // Home Banners, Arrange Games and Staff are only for the room's master supervisor account.
   const isMasterSupervisor = useIsMasterSupervisor(route === 'supervisor')
   const supportChatOn = isOn(roomFeatures, 'support_chat')
   // Supervisors and staff (basic users) share the same phone header, tiles and Home link.
@@ -607,7 +611,7 @@ export function AppLayout({ route, children }) {
           {(route === 'customer'
             ? customerSidebar
             : currentRole.sidebar
-              .filter((item) => (item !== 'Home Banners' && item !== 'Staff') || (route === 'supervisor' && isMasterSupervisor))
+              .filter((item) => !['Home Banners', 'Arrange Games', 'Staff'].includes(item) || (route === 'supervisor' && isMasterSupervisor))
               .filter((item) => (item !== 'Game Room Features' && item !== 'PayFe Sync') || (route === 'supervisor' && platformOwner))
               .map((item, index) => ({
               label: index === 0 ? 'Home' : item,
@@ -804,6 +808,7 @@ export function AppLayout({ route, children }) {
         </header>
 
         <div className="content-area">
+          {route === 'customer' && showsPageBanner(location.pathname) && <HomeBannerCarousel onPage />}
           {isStaffPortal && (location.pathname !== currentRole.path || location.hash) && (
             <Link to={currentRole.path} className="supervisor-mobile-back">
               <Icon name="chevron" className="supervisor-mobile-back-icon" />
