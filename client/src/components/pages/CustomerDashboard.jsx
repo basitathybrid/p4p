@@ -25,6 +25,7 @@ import { HomeBannerCarousel } from '../ui/HomeBannerCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { Icon, StatusBadge } from '../ui/Icon'
 import { GlobalLoader } from '../ui/GlobalLoader'
+import { transactionsState } from '../../warmUp'
 import AnonymousSupportWidget from '../ui/AnonymousSupportWidget'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { compareMissions } from '../../missionDisplay'
@@ -731,7 +732,8 @@ function CustomerTransactions() {
   const navigate = useNavigate()
   const isCompact = useIsCompactLayout()
   const [page, setPage] = useState(1)
-  const [state, setState] = useState({ loading: true, error: '', status: null, application: null, transactions: [], pagination: null })
+  // The first page is remembered, so coming back shows it at once.
+  const [state, setState] = useState(() => recallCustomerData('transactions') || { loading: true, error: '', status: null, application: null, transactions: [], pagination: null })
 
   useEffect(() => {
     const controller = new AbortController()
@@ -749,17 +751,13 @@ function CustomerTransactions() {
           return
         }
         if (!response.ok) throw new Error(data?.message || 'Unable to load transactions.')
-        setState({
-          loading: false,
-          error: '',
-          status: data.status,
-          application: data.application,
-          transactions: data.transactions || [],
-          pagination: data.pagination,
-        })
+        const next = transactionsState(data)
+        if (page === 1) rememberCustomerData('transactions', next)
+        setState(next)
       })
       .catch((error) => {
-        if (!controller.signal.aborted) setState((current) => ({ ...current, loading: false, error: error.message || 'Unable to load transactions.' }))
+        // Keep the remembered list if only the refresh failed.
+        if (!controller.signal.aborted) setState((current) => (page === 1 && !current.loading && !current.error ? current : { ...current, loading: false, error: error.message || 'Unable to load transactions.' }))
       })
 
     return () => controller.abort()

@@ -4,6 +4,8 @@ import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import { AppLayout } from '../layout/AppLayout'
+import { GlobalLoader } from '../ui/GlobalLoader'
+import { useRemembered } from '../../useRemembered'
 import { Icon } from '../ui/Icon'
 import './GameCredit.css'
 import { trackEvent } from '../../analytics'
@@ -61,7 +63,7 @@ function Modal({ label, onClose, children }) {
 
 function PlayerGameCredit() {
   const navigate = useNavigate()
-  const [data, setData] = useState(null)
+  const [data, setData] = useRemembered('gameCredit')
   const [loadError, setLoadError] = useState('')
   const [selected, setSelected] = useState(null)
   const [form, setForm] = useState({ game: '', gameUsername: '', note: '' })
@@ -82,7 +84,7 @@ function PlayerGameCredit() {
       setLoadError(error.message)
       return null
     }
-  }, [])
+  }, [setData])
 
   useEffect(() => { load() }, [load])
 
@@ -140,7 +142,7 @@ function PlayerGameCredit() {
   if (!data) {
     return loadError
       ? <div className="status-banner error" role="alert">{loadError}</div>
-      : <p className="gc-muted">Loading…</p>
+      : <GlobalLoader message="Loading..." />
   }
 
   return (

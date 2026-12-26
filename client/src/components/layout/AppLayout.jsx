@@ -20,6 +20,7 @@ import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED }
 import { useCashbackWaiting } from '../../cashbackWaiting'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import { useBellRing, useLogoShine } from '../../liveliness'
+import { warmUpPlayerPages } from '../../warmUp'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import play4PerksRoundLogo from '../../assets/play4perks-logo-round.png'
 import play4PerksIcon from '../../assets/play4perks-icon.png'
@@ -87,10 +88,20 @@ function customerDisplayUser(data, roleUser) {
   }
 }
 
+// Which dashboard's header and menus are already on the screen.
+const ShellContext = createContext(null)
+
+// The header, menus and bottom bar. App.jsx puts them around all pages of a dashboard, so they
+// stay on the screen while the page inside changes; a page's own <AppLayout> then adds nothing.
 export function AppLayout({ route, children }) {
+  if (useContext(ShellContext) === route) return children
+  return <ShellContext.Provider value={route}><AppShell route={route}>{children}</AppShell></ShellContext.Provider>
+}
+
+function AppShell({ route, children }) {
   const currentRole = roles[route]
-  // Customers: start from the account loaded on the previous page, so the name,
-  // avatar and points don't blink to placeholders on every page change.
+  // Customers: start from the account loaded earlier, so the name and avatar don't blink to
+  // placeholders when the player comes back from a game.
   const cachedSession = route === 'customer' ? recallCustomerData('session') : null
   const location = useLocation()
   const navigate = useNavigate()
@@ -185,6 +196,8 @@ export function AppLayout({ route, children }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const [mobileNavOpen, setMobileNavOpen] = useState(false)
   const [displayUser, setDisplayUser] = useState(() => customerDisplayUser(cachedSession, currentRole.user) || currentRole.user)
+  // Until a player's account has loaded there is no name to show.
+  const knownName = route === 'customer' && displayUser === currentRole.user ? '' : displayUser.name
   const { profileImage: toolbarProfileImage } = useProfilePicture(route)
   const [toolbarImageFailed, setToolbarImageFailed] = useState(false)
   const [showChangePassword, setShowChangePassword] = useState(false)
@@ -208,6 +221,22 @@ export function AppLayout({ route, children }) {
   const menuRef = useRef(null)
   const notificationRef = useRef(null)
   const sidebarRef = useRef(null)
+
+  // The header stays when the page changes, so whatever is open in it closes by itself.
+  useEffect(() => {
+    setMenuOpen(false)
+    setMobileNavOpen(false)
+    setNotificationsOpen(false)
+    setExpandedNotification(null)
+  }, [location.pathname])
+
+  // Claim and Transactions are opened often: load them in the background shortly after the app opens.
+  const warmCredit = route === 'customer' && isPathOn(roomFeatures, '/customer/game-credit')
+  useEffect(() => {
+    if (route !== 'customer') return undefined
+    const timer = window.setTimeout(() => warmUpPlayerPages(warmCredit), 2000)
+    return () => window.clearTimeout(timer)
+  }, [route, warmCredit])
 
   const getAuthToken = () => route === 'supervisor'
     ? localStorage.getItem('p4p_supervisor_token')
@@ -449,7 +478,8 @@ export function AppLayout({ route, children }) {
         setDisplayUser(customerDisplayUser(data, currentRole.user) || nextDisplayUser)
       })
       .catch(() => { if (!remembered) setDisplayUser(nextDisplayUser) })
-  }, [route, currentRole.user])
+    // Players: again on every page, so points and status stay current.
+  }, [route, currentRole.user, route === 'customer' ? location.pathname : ''])
 
   // Game credit requests hold and use points, so keep the remembered session's points current.
   useEffect(() => {
@@ -810,18 +840,18 @@ export function AppLayout({ route, children }) {
               )}
             </span>
             <div className="toolbar-user-menu" ref={menuRef}>
-              <button className="toolbar-user" aria-haspopup="true" aria-label={route === 'customer' ? `Menu, ${displayUser.name}` : undefined} aria-expanded={menuOpen || (route === 'customer' && mobileNavOpen)} onClick={handleUserClick}>
+              <button className="toolbar-user" aria-haspopup="true" aria-label={route === 'customer' ? `Menu${knownName && `, ${knownName}`}` : undefined} aria-expanded={menuOpen || (route === 'customer' && mobileNavOpen)} onClick={handleUserClick}>
                 <div className="toolbar-avatar">
                   {toolbarProfileImage && !toolbarImageFailed
                     ? <img src={toolbarProfileImage} alt="" onError={() => setToolbarImageFailed(true)} />
-                    : initials(displayUser.name, '')}
+                    : initials(knownName, '')}
                 </div>
                 <div className="toolbar-user-text">
                   <div className="toolbar-name">
-                    {displayUser.name}
+                    {knownName}
                     {route === 'supervisor' && isMasterSupervisor && <span className="master-badge" title="Master account: can change the home banners">Master</span>}
                   </div>
-                  <div className="toolbar-role">{route === 'supervisor' ? displayUser.email : displayUser.email || displayUser.role}</div>
+                  <div className="toolbar-role">{route === 'supervisor' ? displayUser.email : knownName && (displayUser.email || displayUser.role)}</div>
                 </div>
                 <span className="toolbar-chevron"><Icon name="chevron" /></span>
               </button>

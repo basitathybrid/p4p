@@ -4,6 +4,8 @@ import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { referralLink, regularText, rewardSummary, settingsProblem, shareText, smallPrint, stageText } from '../../referrals'
 import { AppLayout } from '../layout/AppLayout'
+import { GlobalLoader } from '../ui/GlobalLoader'
+import { useRemembered } from '../../useRemembered'
 import { Icon } from '../ui/Icon'
 import './GameCredit.css'
 import './Referrals.css'
@@ -86,15 +88,15 @@ function InviteCard({ invite, rules }) {
 }
 
 function PlayerReferrals() {
-  const [data, setData] = useState(null)
+  const [data, setData] = useRemembered('referrals')
   const [error, setError] = useState('')
 
   useEffect(() => {
     requestJson(API.Me, 'customer').then(setData).catch((problem) => setError(problem.message))
-  }, [])
+  }, [setData])
 
-  if (error) return <div className="status-banner error" role="alert">{error}</div>
-  if (!data) return <p className="gc-muted">Loading…</p>
+  if (error && !data) return <div className="status-banner error" role="alert">{error}</div>
+  if (!data) return <GlobalLoader message="Loading..." />
   const { rules, friends, invite } = data
   const regular = regularText(data.myDeposits, rules.regularDeposits)
 

@@ -4,6 +4,7 @@ import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { DAY_NAMES, PROMO_NAMES, PROMO_PICTURES, TIMES, costText, daysText, draftProblem, formatMoney, formatPoints, fromDraft, groupWinners, hourLabel, matchesSearch, reasonText, toDraft } from '../../promos'
 import { AppLayout } from '../layout/AppLayout'
+import { GlobalLoader } from '../ui/GlobalLoader'
 import { PageTitle, StaffTitle, TilePicture } from '../ui/PageTitle'
 import { PromoCard, useMyPromos } from '../ui/PromoCard'
 import './GameCredit.css'
@@ -33,7 +34,7 @@ export function CustomerPromosPage() {
   return (
     <AppLayout route="customer">
       <PageTitle picture="promos" title="Promos" />
-      {!promos ? <p className="gc-muted">Loading…</p> : (
+      {!promos ? <GlobalLoader message="Loading..." /> : (
         <div className="promo-page">
           <div className="promo-list">{promos.map((promo) => <PromoCard key={promo.kind} promo={promo} onOver={reload} detailed />)}</div>
           <p className="promo-note">

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useRemembered } from '../../useRemembered'
 import config from '../../config'
 import { PROMO_PICTURES, endedText, mineText, offerText, promoState } from '../../promos'
 import { useBefore } from '../../liveliness'
@@ -13,7 +14,7 @@ const RELOAD_MS = 60000
 // The promos that are on, for the player: { promos: null until loaded, reload }. Places and the
 // player's own result are read again every minute while the page is open.
 export function useMyPromos(enabled) {
-  const [promos, setPromos] = useState(null)
+  const [promos, setPromos] = useRemembered('promos')
   const reload = useCallback(() => fetch(config.REST_API.Promos.Me, { cache: 'no-store', headers: { Authorization: `Bearer ${localStorage.getItem('p4p_customer_token')}` } })
     .then(async (response) => {
       if (response.ok) setPromos((await response.json()).promos)
@@ -22,7 +23,7 @@ export function useMyPromos(enabled) {
       else throw new Error('Unable to load promos.')
     })
     // Shown as "none" the first time; later a failed check keeps what is on screen.
-    .catch(() => setPromos((current) => current || [])), [])
+    .catch(() => setPromos((current) => current || [])), [setPromos])
   useEffect(() => {
     if (!enabled) return undefined
     reload()

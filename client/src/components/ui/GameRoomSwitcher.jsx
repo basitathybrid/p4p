@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import config from '../../config'
+import { useRemembered } from '../../useRemembered'
 import { Icon } from './Icon'
 import { TopbarPanel } from './TopbarPanel'
 import { ROOM_STATUS_LABELS, switchGameRoom } from '../../gameRooms'
@@ -9,8 +10,8 @@ import './GameRoomSwitcher.css'
 // The name of the game room the player has open, at the top of every player page. A tap
 // lists their other rooms (with any still waiting for approval) and "Add Gameroom".
 export function GameRoomSwitcher() {
-  const [rooms, setRooms] = useState([])
-  const [currentId, setCurrentId] = useState(null)
+  const { pathname } = useLocation()
+  const [{ rooms, currentId }, setMine] = useRemembered('gameRooms', { rooms: [], currentId: null })
   const [open, setOpen] = useState(false)
   const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState('')
@@ -24,12 +25,14 @@ export function GameRoomSwitcher() {
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
         if (!data) return
-        setRooms(data.gameRooms || [])
-        setCurrentId(data.gameRoomId)
+        setMine({ rooms: data.gameRooms || [], currentId: data.gameRoomId })
       })
       .catch(() => {})
     return () => controller.abort()
-  }, [])
+    // Again on every page: a room may have been added or approved.
+  }, [pathname, setMine])
+
+  useEffect(() => { setOpen(false) }, [pathname])
 
   useEffect(() => {
     if (!open) return undefined

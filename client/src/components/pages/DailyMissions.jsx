@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AppLayout } from '../layout/AppLayout'
+import { GlobalLoader } from '../ui/GlobalLoader'
+import { useRemembered } from '../../useRemembered'
 import { Icon } from '../ui/Icon'
 import config from '../../config'
 import { compareMissions, streakCardLine } from '../../missionDisplay'
@@ -20,9 +22,8 @@ function MissionProgress({ mission }) {
 }
 
 function CustomerMissions() {
-  const [missions, setMissions] = useState([])
-  const [streakInfo, setStreakInfo] = useState({})
-  const [loading, setLoading] = useState(true)
+  // The same answer the home page uses, so the missions are there at once.
+  const [data, setData] = useRemembered('missions')
   const [missionError, setMissionError] = useState('')
 
   useEffect(() => {
@@ -36,33 +37,32 @@ function CustomerMissions() {
       .then(async (response) => {
         const data = await response.json().catch(() => null)
         if (!response.ok) throw new Error(data?.message || 'Unable to load daily missions.')
-        setMissions(data?.missions || [])
-        setStreakInfo({
-          loginStreak: Number(data?.loginStreak) || 0,
-          loggedInToday: Boolean(data?.loggedInToday),
-          hasLoginHistory: Boolean(data?.hasLoginHistory),
-        })
+        setData(data || {})
       })
       .catch((error) => {
         if (controller.signal.aborted) return
         setMissionError(error.message)
       })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false)
-      })
 
     return () => controller.abort()
-  }, [])
+  }, [setData])
 
-  const sortedMissions = useMemo(() => [...missions].sort(compareMissions), [missions])
+  const loading = !data && !missionError
+  const missions = data?.missions || []
+  const streakInfo = {
+    loginStreak: Number(data?.loginStreak) || 0,
+    loggedInToday: Boolean(data?.loggedInToday),
+    hasLoginHistory: Boolean(data?.hasLoginHistory),
+  }
+  const sortedMissions = useMemo(() => [...(data?.missions || [])].sort(compareMissions), [data])
 
   return (
     <div className="missions-page">
       <PageTitle picture="missions" title="Daily Missions" note="Complete today's missions and earn more points!" />
       <div className="mission-list-header"><h2>Today&apos;s missions</h2><span>Missions reset daily at 5 AM ET. Deposits usually count within a few minutes.</span></div>
       <section className="mission-card-grid">
-        {loading && <p role="status">Loading daily missions...</p>}
-        {missionError && <p className="mission-api-message" role="alert">{missionError}</p>}
+        {loading && <GlobalLoader message="Loading daily missions..." />}
+        {missionError && !data && <p className="mission-api-message" role="alert">{missionError}</p>}
         {!loading && !missionError && missions.length === 0 && (
           <div className="panel-card mission-card">
             <div className="mission-card-copy">

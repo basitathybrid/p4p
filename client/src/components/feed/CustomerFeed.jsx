@@ -1,3 +1,6 @@
+import { recallCustomerData, rememberCustomerData } from '../../customerCache'
+import { GlobalLoader } from '../ui/GlobalLoader'
+import { useRemembered } from '../../useRemembered'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AppLayout } from '../layout/AppLayout'
@@ -35,12 +38,19 @@ function usePhotoChanges() {
   return changes
 }
 
+// Players only: a supervisor's answers are never kept beside a player's.
+function useRememberedFor(role, key, initial = null) {
+  const remembered = useRemembered(key, initial)
+  const plain = useState(initial)
+  return role === ROLE ? remembered : plain
+}
+
 function useViewer(role = ROLE) {
-  const [viewer, setViewer] = useState(null)
+  const [viewer, setViewer] = useRememberedFor(role, 'feedViewer')
   const photoChanges = usePhotoChanges()
   useEffect(() => {
     feedRequest(role, '/my-posts').then((data) => setViewer(data.viewer)).catch(() => {})
-  }, [role, photoChanges])
+  }, [role, photoChanges, setViewer])
   return viewer
 }
 
@@ -53,7 +63,7 @@ export function FeedHomeSection({ role = ROLE }) {
 }
 
 function FeedHomeSectionContent({ role }) {
-  const [state, setState] = useState({ loading: true, posts: [], newCount: 0, hasMore: false, error: '' })
+  const [state, setState] = useRememberedFor(role, 'feedHome', { loading: true, posts: [], newCount: 0, hasMore: false, error: '' })
   const [waiting, setWaiting] = useState(0)
   const viewer = useViewer(role)
   const photoChanges = usePhotoChanges()
@@ -69,9 +79,9 @@ function FeedHomeSectionContent({ role }) {
     let alive = true
     feedRequest(role, '/posts')
       .then((data) => { if (alive) setState({ loading: false, posts: data.posts, newCount: data.newCount, hasMore: data.hasMore, error: '' }) })
-      .catch((error) => { if (alive) setState((previous) => ({ ...previous, loading: false, error: error.message })) })
+      .catch((error) => { if (alive) setState((previous) => (previous.loading ? { ...previous, loading: false, error: error.message } : previous)) })
     return () => { alive = false }
-  }, [role, photoChanges])
+  }, [role, photoChanges, setState])
 
   if (state.error) return null
   const [latest, ...rest] = state.posts
@@ -91,7 +101,7 @@ function FeedHomeSectionContent({ role }) {
         </Link>
       )}
       <ShareBar role={role} author={viewer} to={isStaff ? '/supervisor/community' : undefined} />
-      {state.loading && <div className="feed-empty">Loading posts…</div>}
+      {state.loading && <GlobalLoader message="Loading posts..." />}
       {!state.loading && !latest && <div className="feed-empty">No posts yet. Be the first to share something!</div>}
       {latest && (
         <FeedPost
@@ -113,8 +123,10 @@ function FeedHomeSectionContent({ role }) {
 }
 
 function CustomerFeed() {
-  const [posts, setPosts] = useState([])
-  const [state, setState] = useState({ loading: true, busy: false, hasMore: false, nextOffset: 0, newCount: 0, error: '' })
+  // Starts with the first posts of the last visit, while the newest load.
+  const [remembered] = useState(() => recallCustomerData('feed'))
+  const [posts, setPosts] = useState(remembered?.posts || [])
+  const [state, setState] = useState({ loading: !remembered, busy: false, hasMore: false, nextOffset: 0, newCount: 0, error: '' })
   const [waiting, setWaiting] = useState(0)
   const viewer = useViewer()
 
@@ -122,6 +134,7 @@ function CustomerFeed() {
     setState((previous) => ({ ...previous, busy: true }))
     try {
       const data = await feedRequest(ROLE, `/posts?offset=${offset}`)
+      if (!offset) rememberCustomerData('feed', { posts: data.posts })
       setPosts((previous) => (offset ? [...previous, ...data.posts.filter((post) => !previous.some((item) => item.id === post.id))] : data.posts))
       setState((previous) => ({
         ...previous, loading: false, busy: false, hasMore: data.hasMore, nextOffset: data.nextOffset,
@@ -151,7 +164,7 @@ function CustomerFeed() {
           <span className="feed-waiting-go">View →</span>
         </Link>
       )}
-      {state.loading && <div className="feed-empty">Loading posts…</div>}
+      {state.loading && <GlobalLoader message="Loading posts..." />}
       {state.error && <p className="feed-error" role="alert">{state.error}</p>}
       {!state.loading && !state.error && !posts.length && <FeedEmpty>No posts yet. Be the first to share something!</FeedEmpty>}
       {posts.map((post, index) => (

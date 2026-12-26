@@ -37,7 +37,9 @@ import { SupervisorCommunityPage } from './components/feed/SupervisorCommunity'
 import { SupportChatPage } from './components/pages/SupportChat'
 import Home from './pages/Home'
 import { endAnonymousSupportSession } from './anonymousSupportSession'
-import { HOME_PATH, isHomePath } from './routes'
+import { HOME_PATH, isFullScreenPage, isHomePath } from './routes'
+import { AppLayout } from './components/layout/AppLayout'
+import { GlobalLoader } from './components/ui/GlobalLoader'
 import { trackPageView } from './analytics'
 import { isPathOn, useRoomFeatures } from './roomFeatures'
 import { SupervisorFeaturesPage } from './components/pages/SupervisorFeatures'
@@ -96,11 +98,16 @@ function ProtectedRoute({ children, allowedRole }) {
   }, [allowedRole, token, tokenKey])
 
   if (authStatus === 'invalid') return <Navigate to={loginPath} replace />
-  if (authStatus !== 'valid') return <div role="status">Checking your session...</div>
+  if (authStatus !== 'valid') return <GlobalLoader message="Loading..." />
 
   if (allowedRole === 'customer' && mustChooseGameRoom(pathname)) return <Navigate to="/customer/choose-room" replace />
 
-  return <FeatureGate role={allowedRole}>{children}</FeatureGate>
+  // One header and menu for all pages of a dashboard: they stay put while the page inside changes.
+  return (
+    <FeatureGate role={allowedRole}>
+      {isFullScreenPage(pathname) ? children : <AppLayout key={allowedRole} route={allowedRole}>{children}</AppLayout>}
+    </FeatureGate>
+  )
 }
 
 // A page whose feature the platform owner switched off for this game room (an old link or

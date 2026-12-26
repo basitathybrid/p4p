@@ -8,17 +8,39 @@ const profiles = {
   basic: { url: config.REST_API.Basic.ProfilePicture, tokenKey: 'p4p_basic_token' },
 }
 
+// The picture loaded last for each dashboard, so it does not blink on every page:
+// role -> { token, blob, url }. Kept while the same person is signed in.
+const loaded = new Map()
+
+function rememberedPicture(role) {
+  const last = loaded.get(role)
+  return last && last.token === localStorage.getItem(profiles[role].tokenKey) ? last : null
+}
+
+async function sameBytes(one, two) {
+  if (one.size !== two.size || one.type !== two.type) return false
+  const [a, b] = await Promise.all([one.arrayBuffer(), two.arrayBuffer()])
+  const right = new Uint8Array(b)
+  return new Uint8Array(a).every((byte, index) => byte === right[index])
+}
+
+// Forgets the old picture; its address keeps working for a moment, for places still showing it.
+function forgetPicture(role) {
+  const old = loaded.get(role)
+  loaded.delete(role)
+  if (old) window.setTimeout(() => URL.revokeObjectURL(old.url), 30000)
+}
+
 export function useProfilePicture(role, legacyKey) {
-  const [profileImage, setProfileImage] = useState('')
+  const [profileImage, setProfileImage] = useState(() => rememberedPicture(role)?.url || '')
   const [uploading, setUploading] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
     let active = true
     let requestId = 0
-    let objectUrl = ''
     const { url, tokenKey } = profiles[role]
-    setProfileImage('')
+    setProfileImage(rememberedPicture(role)?.url || '')
     setError('')
 
     const load = async () => {
@@ -50,20 +72,20 @@ export function useProfilePicture(role, legacyKey) {
 
         if (!active || currentRequest !== requestId) return
         if (response.status === 404) {
-          if (objectUrl) URL.revokeObjectURL(objectUrl)
-          objectUrl = ''
+          forgetPicture(role)
           setProfileImage('')
           return
         }
         if (!response.ok) throw new Error('Unable to load profile picture.')
-        const nextUrl = URL.createObjectURL(await response.blob())
-        if (!active || currentRequest !== requestId) {
-          URL.revokeObjectURL(nextUrl)
-          return
+        const blob = await response.blob()
+        const last = rememberedPicture(role)
+        const same = last ? await sameBytes(last.blob, blob) : false
+        if (!active || currentRequest !== requestId) return
+        if (!same && rememberedPicture(role) === last) {
+          forgetPicture(role)
+          loaded.set(role, { token, blob, url: URL.createObjectURL(blob) })
         }
-        if (objectUrl) URL.revokeObjectURL(objectUrl)
-        objectUrl = nextUrl
-        setProfileImage(nextUrl)
+        setProfileImage(rememberedPicture(role)?.url || '')
         setError('')
       } catch {
         if (active && currentRequest === requestId) setError('Unable to load profile picture.')
@@ -79,7 +101,6 @@ export function useProfilePicture(role, legacyKey) {
       active = false
       requestId++
       window.removeEventListener('p4p:profile-picture-updated', onUpdate)
-      if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
   }, [role, legacyKey])
 

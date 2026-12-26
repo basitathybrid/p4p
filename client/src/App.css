@@ -1179,6 +1179,18 @@ button {
   letter-spacing: 0.04em;
 }
 
+/* Inside a page the header and menus stay visible, and a quick load shows no loader at all. */
+.app-shell .global-loader {
+  position: static;
+  min-height: 40vh;
+  background: none;
+  animation: global-loader-appear 0.2s 0.4s ease both;
+}
+
+.app-shell .global-loader-spinner { width: 36px; height: 36px; border-width: 3px; }
+
+@keyframes global-loader-appear { from { opacity: 0; } }
+
 @keyframes global-loader-spin {
   to { transform: rotate(360deg); }
 }

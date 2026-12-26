@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { AppLayout } from '../layout/AppLayout'
+import { GlobalLoader } from '../ui/GlobalLoader'
+import { useRemembered } from '../../useRemembered'
 import { Icon } from '../ui/Icon'
 import { cleanThresholdInput } from '../../tierThresholds'
 import './BirthdayFreeplay.css'
@@ -185,7 +187,7 @@ function VerificationForm({ name, rejected, onSubmitted }) {
 }
 
 function BirthdayFreeplayCard() {
-  const [state, setState] = useState(null)
+  const [state, setState] = useRemembered('birthdayPage')
   const [error, setError] = useState('')
 
   const load = useCallback(async () => {
@@ -195,12 +197,12 @@ function BirthdayFreeplayCard() {
     } catch (loadError) {
       setError(loadError.message)
     }
-  }, [])
+  }, [setState])
 
   useEffect(() => { load() }, [load])
 
-  if (error) return <div className="status-banner error" role="alert">{error}</div>
-  if (!state) return <p className="bday-muted" role="status">Loading…</p>
+  if (error && !state) return <div className="status-banner error" role="alert">{error}</div>
+  if (!state) return <GlobalLoader message="Loading..." />
 
   return (
     <section className="bday-card" aria-labelledby="bday-title">

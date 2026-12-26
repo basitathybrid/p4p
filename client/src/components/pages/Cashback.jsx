@@ -6,6 +6,7 @@ import { TIERS, cashbackNote, dayName, depositStatus, draftProblem, formatCashba
 import { CASHBACK_CHANGED_EVENT } from '../../cashbackWaiting'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { AppLayout } from '../layout/AppLayout'
+import { GlobalLoader } from '../ui/GlobalLoader'
 import { TierBadge } from '../ui/Icon'
 import './GameCredit.css'
 import './Referrals.css'
@@ -92,7 +93,7 @@ function GameChoice({ data, onSaved }) {
 
 function PlayerCashback() {
   const { data, error, setData } = useMyCashback()
-  if (!data) return error ? <div className="status-banner error" role="alert">{error}</div> : <p className="gc-muted">Loading…</p>
+  if (!data) return error ? <div className="status-banner error" role="alert">{error}</div> : <GlobalLoader message="Loading..." />
   const { current, deposits } = data
   const waiting = waitingText(data.due)
 

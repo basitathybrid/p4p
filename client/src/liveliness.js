@@ -13,7 +13,7 @@ export function useBefore(value) {
 export const newestUnread = (notifications) =>
   notifications.reduce((newest, { id, readAt }) => (readAt ? newest : Math.max(newest, Number(id) || 0)), 0)
 
-// Every page has its own header, so these are kept outside it: the shine is for opening the
+// The header is built again after a game, so these are kept outside it: the shine is for opening the
 // app, and the bell only swings for a message it has not swung for yet.
 let shone = false
 let rungFor = 0

@@ -27,7 +27,20 @@
     padding-top: 0;
     padding-bottom: 0;
     overflow: visible;
+    /* A solid colour of its own: Safari on iPhone paints the strip behind the clock with it. */
+    background-color: #12051f;
     transition: height 0.2s ease, border-color 0.2s ease;
+  }
+
+  /* The bar also reaches up behind the clock, so the page never shows above it. */
+  .customer-shell.app-shell .sidebar::before {
+    content: '';
+    position: absolute;
+    inset: -140px 0 auto;
+    height: 141px;
+    z-index: -1;
+    background: #12051f;
+    pointer-events: none;
   }
 
   .customer-shell .main-panel > .topbar {
@@ -49,18 +62,14 @@
 
   .customer-shell.is-scrolled .sidebar {
     border-bottom: 1.5px solid rgba(245, 197, 66, 0.75);
-    background: none;
+    background: #12051f;
     box-shadow: none;
   }
 
-  /* The see-through look sits on its own layer: a blur on the bar itself would trap the menu inside it. */
-  .customer-shell.is-scrolled .sidebar::before {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    background: linear-gradient(0deg, rgba(28, 11, 48, 0.95), rgba(18, 5, 31, 0.98));
-    backdrop-filter: blur(12px);
+  /* The bottom bar's colours. */
+  .customer-shell.app-shell.is-scrolled .sidebar::before {
+    height: calc(140px + 100%);
+    background: linear-gradient(0deg, #1c0b30, #12051f 60px);
   }
 
   /* The boxes that open from the bar follow its lower edge. */
