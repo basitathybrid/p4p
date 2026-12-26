@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { GRID, averaged, difference, greys, matchScene, toHex } from './bannerMotion/match.js'
-import { lookOf } from './bannerMotion/look.js'
+import { isEmpty, lookOf } from './bannerMotion/look.js'
 import { ANY, SCENE_NAMES, sceneShader } from './bannerMotion/scenes.js'
 import SIGNATURES from './bannerMotion/signatures.js'
 
@@ -62,4 +62,12 @@ test('a new picture is looked at, so its movement suits it', () => {
   near(purple.tint[2], 1)
   near(purple.tint[0], 160 / 240)
   for (const look of [white, black, purple]) assert.ok([look.gold, look.neon, look.dark, ...look.tint].every((part) => part >= 0 && part <= 1))
+})
+
+test('an empty picture is noticed, so no animation plays over black', () => {
+  assert.equal(isEmpty(new Uint8ClampedArray(400)), true)
+  assert.equal(isEmpty(Array(50).fill([0, 0, 0, 255]).flat()), true)
+  assert.equal(isEmpty(Array(50).fill([3, 5, 9, 255]).flat()), true)
+  assert.equal(isEmpty([...Array(49).fill([0, 0, 0, 255]).flat(), 200, 30, 90, 255]), false)
+  assert.equal(isEmpty([255, 255, 255, 255]), false)
 })

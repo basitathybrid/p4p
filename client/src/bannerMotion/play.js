@@ -1,10 +1,12 @@
 import { GRID, averaged, greys, matchScene } from './match.js'
-import { lookOf } from './look.js'
+import { isEmpty, lookOf } from './look.js'
 import { ANY, LOOP_SECONDS, sceneShader } from './scenes.js'
 
 const VERTEX = 'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}'
 const MAX_WIDTH = 1500
 const FRAME_MS = 1000 / 31
+const TRIES = 12
+const TRY_AGAIN_MS = 250
 
 function drawn(source, width, height, options) {
   const canvas = document.createElement('canvas')
@@ -32,8 +34,8 @@ function shrunk(image, width, height) {
 
 // The tiny copy is averaged here rather than by the browser, so it is the same in all of them.
 const SMALL = [GRID[0] * 8, GRID[1] * 8]
-function smallPixels(image) {
-  const small = drawn(shrunk(image, ...SMALL), ...SMALL, { willReadFrequently: true })
+function smallPixels(image, source = shrunk(image, ...SMALL)) {
+  const small = drawn(source, ...SMALL, { willReadFrequently: true })
   return small.getContext('2d').getImageData(0, 0, ...SMALL).data
 }
 
@@ -41,8 +43,10 @@ const signature = (pixels) => greys(averaged(pixels, SMALL[0], 8))
 export const signatureOf = (image) => signature(smallPixels(image))
 
 // A picture with a scene of its own gets that; any other gets the automatic one, suited to its colours.
+// Null when the browser gave an empty picture.
 export function sceneFor(image) {
   const pixels = smallPixels(image)
+  if (isEmpty(pixels)) return null
   const known = matchScene(signature(pixels))
   return known ? { scene: known } : { scene: ANY, look: lookOf(pixels) }
 }
@@ -53,6 +57,8 @@ export function startScene(canvas, image, { scene, look }, onFirstFrame) {
   const ratio = Math.min(window.devicePixelRatio || 1, 2)
   canvas.width = Math.round(Math.min(MAX_WIDTH, Math.max(320, canvas.clientWidth * ratio)))
   canvas.height = Math.round(canvas.width / 3)
+  const picture = shrunk(image, canvas.width, canvas.height)
+  if (isEmpty(smallPixels(image, picture))) return null
 
   const program = gl.createProgram()
   for (const [type, source] of [[gl.VERTEX_SHADER, VERTEX], [gl.FRAGMENT_SHADER, sceneShader(scene)]]) {
@@ -70,7 +76,7 @@ export function startScene(canvas, image, { scene, look }, onFirstFrame) {
   gl.enableVertexAttribArray(corner)
   gl.vertexAttribPointer(corner, 2, gl.FLOAT, false, 0, 0)
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture())
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, shrunk(image, canvas.width, canvas.height))
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, picture)
   for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
   if (look) {
@@ -115,19 +121,26 @@ export function animateBanner(canvas, image, onFirstFrame) {
   let stopped = false
   let player = null
   let observer = null
+  let timer = 0
   const lost = (event) => { event.preventDefault(); canvas.style.visibility = 'hidden'; player?.pause() }
   canvas.addEventListener('webglcontextlost', lost)
-  image.decode().then(() => {
+  const start = (triesLeft) => {
     if (stopped) return
     // Covers are always made three times as wide as high; anything else would look stretched.
     if (Math.abs(image.naturalWidth / image.naturalHeight - 3) > 0.12) return
-    player = startScene(canvas, image, sceneFor(image), onFirstFrame)
-    if (!player) return
+    const found = sceneFor(image)
+    player = found && startScene(canvas, image, found, onFirstFrame)
+    if (!player) {
+      if (triesLeft > 1) timer = setTimeout(start, TRY_AGAIN_MS, triesLeft - 1)
+      return
+    }
     observer = new IntersectionObserver(([entry]) => (entry.isIntersecting ? player.play() : player.pause()))
     observer.observe(canvas)
-  }).catch(() => {})
+  }
+  image.decode().then(() => start(TRIES)).catch(() => {})
   return () => {
     stopped = true
+    clearTimeout(timer)
     observer?.disconnect()
     canvas.removeEventListener('webglcontextlost', lost)
     player?.stop()

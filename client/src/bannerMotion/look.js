@@ -31,3 +31,12 @@ export function lookOf(pixels) {
     tint: most / count < 0.01 ? PLAIN : colour.map((part) => part / most),
   }
 }
+
+// Safari now and then hands over an empty picture although it says it is ready. Nothing in it is
+// brighter than almost black then.
+export function isEmpty(pixels) {
+  for (let i = 0; i < pixels.length; i += 4) {
+    if (pixels[i + 3] > 0 && Math.max(pixels[i], pixels[i + 1], pixels[i + 2]) > 12) return false
+  }
+  return true
+}
