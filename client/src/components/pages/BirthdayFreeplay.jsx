@@ -64,7 +64,7 @@ function TierBadge({ tier }) {
 // ===================== Player =====================
 
 function StatusPill({ status }) {
-  const labels = { none: 'Not set up', pending: 'Being checked', verified: 'Verified', rejected: 'Not approved' }
+  const labels = { none: 'Not set up', pending: 'Under review', verified: 'Verified', rejected: 'Not approved' }
   return <span className={`bday-pill is-${status}`}>{labels[status] || status}</span>
 }
 
