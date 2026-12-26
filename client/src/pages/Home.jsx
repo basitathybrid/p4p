@@ -17,6 +17,7 @@ import AnonymousSupportWidget from '../components/ui/AnonymousSupportWidget'
 import { HOME_PATH } from '../routes'
 import rulesPicture from '../assets/gold/rules.svg'
 import { HOME_INFO, LAUNCH_AT } from '../data/homeInfo'
+import { FULL_SCREEN, fillScale } from '../homeFit'
 import { timeUntil } from '../tierWelcome'
 import { HomeInfoPopup } from '../components/ui/HomeInfoPopup'
 import { LaunchCountdown } from '../components/ui/LaunchCountdown'
@@ -38,6 +39,8 @@ export default function Home() {
   const [activeGame, setActiveGame] = useState(() => Math.floor(Math.random() * games.length))
   const [launching, setLaunching] = useState(() => Boolean(timeUntil(LAUNCH_AT)))
   const [info, setInfo] = useState(null)
+  const [full, setFull] = useState(() => window.matchMedia(FULL_SCREEN).matches)
+  const [chatSlot, setChatSlot] = useState(null)
   const stageRef = useRef(null)
   const frameRef = useRef(null)
   const menuRef = useRef(null)
@@ -64,6 +67,14 @@ export default function Home() {
     }
   }, [menuOpen])
 
+  useEffect(() => {
+    const query = window.matchMedia(FULL_SCREEN)
+    const onChange = () => setFull(query.matches)
+    onChange()
+    query.addEventListener('change', onChange)
+    return () => query.removeEventListener('change', onChange)
+  }, [])
+
   // Scale the whole frame down so the complete design always fits the
   // visible window (desktop, small/minimized windows, tablets and phones).
   useLayoutEffect(() => {
@@ -71,7 +82,21 @@ export default function Home() {
     const frame = frameRef.current
     if (!stage || !frame) return undefined
 
-    const fit = () => {
+    const fill = () => {
+      const { clientWidth: width, clientHeight: height } = stage
+      if (!width || !height) return
+      frame.style.minHeight = '0px'
+      const heightAt = (drawnWidth) => {
+        frame.style.width = `${drawnWidth}px`
+        return frame.offsetHeight
+      }
+      const scale = fillScale({ width, height, heightAt })
+      frame.style.width = `${width / scale}px`
+      frame.style.minHeight = `${height / scale}px`
+      stage.style.setProperty('--p4p-scale', String(scale))
+    }
+
+    const shrink = () => {
       const page = stage.parentElement
       const styles = getComputedStyle(page)
       const verticalPadding = parseFloat(styles.paddingTop) + parseFloat(styles.paddingBottom)
@@ -94,6 +119,7 @@ export default function Home() {
       stage.style.height = scale < 1 ? `${natural * scale}px` : ''
     }
 
+    const fit = full ? fill : shrink
     fit()
     const observer = new ResizeObserver(fit)
     observer.observe(frame)
@@ -103,8 +129,11 @@ export default function Home() {
       observer.disconnect()
       window.removeEventListener('resize', fit)
       window.removeEventListener('orientationchange', fit)
+      frame.style.width = ''
+      frame.style.minHeight = ''
+      stage.style.height = ''
     }
-  }, [])
+  }, [full])
 
   const previousGame = () => {
     setActiveGame((current) => (current - 1 + games.length) % games.length)
@@ -115,7 +144,7 @@ export default function Home() {
   }
 
   return (
-    <main className="p4p-home">
+    <main className={`p4p-home${full ? ' is-full' : ''}`}>
       <div className="p4p-stage" ref={stageRef}>
       <div className="p4p-frame" ref={frameRef}>
 
@@ -348,6 +377,8 @@ export default function Home() {
               <strong>{item.title}</strong>
             </button>
           ))}
+          {/* Chat is the fourth box here, so no floating button covers the page. */}
+          {full && <div className="p4p-chat-slot" ref={setChatSlot} />}
         </section>
 
         <Link to="/signup" className="p4p-gift-banner">
@@ -362,7 +393,7 @@ export default function Home() {
       </div>
       </div>
       {info && <HomeInfoPopup info={info} onClose={() => setInfo(null)} />}
-      <AnonymousSupportWidget />
+      <AnonymousSupportWidget boxed={full} slot={chatSlot} />
     </main>
   )
 }

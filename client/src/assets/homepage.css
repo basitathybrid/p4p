@@ -909,7 +909,8 @@
 
 /* LANDSCAPE PHONES AND SHORT, WIDE WINDOWS: two columns (slider on the
    left, everything else on the right) so the design stays large. */
-@media (orientation: landscape) and (max-height: 560px) {
+@media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (max-width: 1024px),
+  (orientation: landscape) and (pointer: coarse) and (max-width: 1366px) {
   .p4p-home {
     display: flex;
     flex-direction: column;

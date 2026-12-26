@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import config from '../../config'
 import { Icon } from './Icon'
 import { SupportAttachment } from './SupportAttachment'
@@ -36,13 +37,13 @@ function readSession() {
 }
 
 // Hidden while the platform owner has Support Chat switched off for this game room (the
-// public home page follows Freeplay Kingz).
-export default function AnonymousSupportWidget({ role = 'anonymous' }) {
+// public home page follows Freeplay Kingz). `boxed`: the button is a box of the page, drawn in `slot`.
+export default function AnonymousSupportWidget({ role = 'anonymous', boxed = false, slot = null }) {
   const { features } = useRoomFeatures(role === 'customer' ? 'customer' : undefined)
-  return isOn(features, 'support_chat') ? <SupportWidget role={role} /> : null
+  return isOn(features, 'support_chat') ? <SupportWidget role={role} boxed={boxed} slot={slot} /> : null
 }
 
-function SupportWidget({ role }) {
+function SupportWidget({ role, boxed, slot }) {
   const isCustomer = role === 'customer'
   const [open, setOpen] = useState(false)
   const [session, setSession] = useState(() => isCustomer
@@ -367,6 +368,19 @@ function SupportWidget({ role }) {
     }
   }
 
+  const launcher = (
+    <button
+      type="button"
+      className={boxed ? 'p4p-feature-card p4p-chat-card' : 'anonymous-support-launcher'}
+      onClick={() => setOpen((value) => !value)}
+      aria-label={`${open ? 'Close support chat' : 'Chat with us'}${unreadCount > 0 ? `, ${unreadCount} unread messages` : ''}${unreadError ? ', unread count unavailable' : ''}`}
+      aria-expanded={open}
+    >
+      {boxed ? <><span aria-hidden="true">💬</span><strong>Chat</strong></> : open ? <span aria-hidden="true">×</span> : <Icon name="message" />}
+      {unreadCount > 0 && <em className="anonymous-support-unread" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</em>}
+    </button>
+  )
+
   return (
     <div className={`anonymous-support${open ? ' is-open' : ''}`}>
       {open && (
@@ -463,16 +477,8 @@ function SupportWidget({ role }) {
           </>}
         </section>
       )}
-      <button
-        type="button"
-        className="anonymous-support-launcher"
-        onClick={() => setOpen((value) => !value)}
-        aria-label={`${open ? 'Close support chat' : 'Chat with us'}${unreadCount > 0 ? `, ${unreadCount} unread messages` : ''}${unreadError ? ', unread count unavailable' : ''}`}
-        aria-expanded={open}
-      >
-        {open ? <span aria-hidden="true">×</span> : <Icon name="message" />}
-        {unreadCount > 0 && <span className="anonymous-support-unread" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</span>}
-      </button>
+      {!boxed && launcher}
+      {boxed && slot && createPortal(launcher, slot)}
     </div>
   )
 }

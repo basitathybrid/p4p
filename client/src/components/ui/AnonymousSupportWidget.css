@@ -31,7 +31,8 @@
   line-height: 1;
 }
 
-.anonymous-support-launcher > .anonymous-support-unread {
+.anonymous-support-launcher > .anonymous-support-unread,
+.p4p-chat-card > .anonymous-support-unread {
   position: absolute;
   top: -5px;
   right: -5px;
@@ -43,6 +44,7 @@
   color: #fff;
   font-size: .75rem;
   font-weight: 700;
+  font-style: normal;
   line-height: 1;
   text-align: center;
 }

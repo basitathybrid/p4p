@@ -115,7 +115,8 @@
   .p4p-gift-banner h2 { font-size: 17px; }
 }
 
-@media (orientation: landscape) and (max-height: 560px) {
+@media (orientation: landscape) and (max-height: 560px), (orientation: landscape) and (max-width: 1024px),
+  (orientation: landscape) and (pointer: coarse) and (max-width: 1366px) {
   .p4p-frame { grid-template-areas: 'showcase header' 'showcase actions' 'showcase brand' 'showcase roomid' 'showcase features' 'showcase banner'; }
   .p4p-room-id { grid-area: roomid; gap: 10px; margin-bottom: 8px; padding: 7px 12px; border-radius: 14px; font-size: 13px; }
   .p4p-room-id svg { width: 28px; height: 28px; }
@@ -132,3 +133,34 @@
 .home-info-icon { display: block; font-size: 58px; line-height: 1.1; filter: drop-shadow(0 0 14px rgba(245, 197, 66, .45)); }
 .home-info h2 { margin: 10px 0 8px; color: #ffd95a; font-size: 24px; font-weight: 800; line-height: 1.2; }
 .home-info p { margin: 0; color: #efe3ff; font-size: 16px; line-height: 1.55; }
+
+/* PHONES AND TABLETS: the page fills the whole screen (see fill() in Home.jsx), with no frame around it
+   and Chat as a box in the row, so nothing floats over the page. */
+.p4p-home.is-full {
+  display: block;
+  height: 100svh;
+  padding: 0;
+  background: #0c0014;
+}
+html:root:has(.p4p-home.is-full), html:root:has(.p4p-home.is-full) body { background: #0c0014; }
+.is-full .p4p-stage { display: block; width: 100%; max-width: none; height: 100%; overflow: hidden; }
+.is-full .p4p-frame {
+  max-width: none;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  /* On the frame itself: the logo's black picture blends into it. */
+  background: radial-gradient(ellipse at 50% 43%, rgba(84, 0, 130, .48), transparent 60%), linear-gradient(160deg, #100019, #08000f 60%), #0c0014;
+  box-shadow: none;
+  transform-origin: 0 0;
+}
+@media (orientation: portrait) {
+  .is-full .p4p-frame { display: flex; flex-direction: column; justify-content: space-between; }
+  .is-full .p4p-actions { width: 100%; }
+}
+@media (orientation: landscape) {
+  .is-full .p4p-frame { align-content: space-evenly; }
+}
+.is-full .p4p-features { grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; grid-template-columns: none; }
+.p4p-chat-slot { display: contents; }
+.p4p-chat-card { position: relative; }
