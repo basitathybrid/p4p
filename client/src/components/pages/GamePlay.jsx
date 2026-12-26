@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { getLoungeGame } from '../../data/popularGames'
 import { GameLounge } from '../ui/GameLounge'
@@ -9,6 +9,7 @@ import { isOn, useRoomFeatures } from '../../roomFeatures'
 // Phones, upright or turned sideways (a phone on its side is wide but short).
 const MOBILE_QUERY = '(max-width: 860px), (max-height: 500px)'
 const UPRIGHT_KEY = 'p4p_game_upright'
+const CHAT_HIDDEN_KEY = 'p4p_game_chat_hidden'
 
 function useMedia(query) {
   const [matches, setMatches] = useState(() => window.matchMedia(query).matches)
@@ -22,8 +23,21 @@ function useMedia(query) {
   return matches
 }
 
-function savedUpright() {
-  try { return localStorage.getItem(UPRIGHT_KEY) === '1' } catch { return false }
+function readFlag(key) {
+  try { return localStorage.getItem(key) === '1' } catch { return false }
+}
+
+function saveFlag(key, on) {
+  try { localStorage.setItem(key, on ? '1' : '0') } catch { /* private mode: just this visit */ }
+}
+
+// Drawn here, not typed as a symbol: iPhones show such symbols as emoji, or not at all.
+function SizeIcon({ smaller = false }) {
+  return (
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d={smaller ? 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5' : 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5'} />
+    </svg>
+  )
 }
 
 export function CustomerGamePlayPage() {
@@ -37,29 +51,49 @@ export function CustomerGamePlayPage() {
   // rotation lock on, so the screen stays upright: then we turn the whole game screen
   // (game, top bar and chat) sideways together, so everything faces the same way.
   // "Upright" switches this off and is remembered.
-  const [upright, setUpright] = useState(savedUpright)
+  const [upright, setUpright] = useState(() => readFlag(UPRIGHT_KEY))
   const canTurn = isMobile && portrait && touch
   const sideways = canTurn && !upright
   const landscape = isMobile && (!portrait || sideways)
-  const [loungeOpen, setLoungeOpen] = useState(false)
+  // The chat sits beside the game, open until the player hides it (remembered). On an upright
+  // phone there is no room beside the game: there it is a drawer that starts closed.
+  const drawer = isMobile && !landscape
+  const [drawerOpen, setDrawerOpen] = useState(false)
+  const [chatHidden, setChatHidden] = useState(() => readFlag(CHAT_HIDDEN_KEY))
+  // Maximized: no top bar, and the real full screen where the browser has one (iPhones do not).
+  const [maximized, setMaximized] = useState(false)
   const [unread, setUnread] = useState(0)
-  const stageRef = useRef(null)
-  const canFullscreen = Boolean(document.fullscreenEnabled)
   // The chat beside the game can be switched off for this game room by the platform owner.
   const { features } = useRoomFeatures('customer')
   const loungeOn = isOn(features, 'game_lounge')
-  const loungeVisible = loungeOn && (!isMobile || loungeOpen)
+  const loungeOpen = loungeOn && (drawer ? drawerOpen : !chatHidden)
+
+  function showLounge(open) {
+    if (drawer) return setDrawerOpen(open)
+    setChatHidden(!open)
+    saveFlag(CHAT_HIDDEN_KEY, !open)
+  }
 
   useEffect(() => {
-    if (loungeVisible) setUnread(0)
-  }, [loungeVisible])
+    if (loungeOpen) setUnread(0)
+  }, [loungeOpen])
 
   useEffect(() => {
-    if (!isMobile || !loungeOpen) return undefined
-    const onKey = (event) => { if (event.key === 'Escape') setLoungeOpen(false) }
+    if (!drawer || !drawerOpen) return undefined
+    const onKey = (event) => { if (event.key === 'Escape') setDrawerOpen(false) }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [isMobile, loungeOpen])
+  }, [drawer, drawerOpen])
+
+  // Leaving full screen in the browser's own way (Escape, a swipe) brings the top bar back.
+  useEffect(() => {
+    if (!maximized) return undefined
+    const onChange = () => { if (!document.fullscreenElement) setMaximized(false) }
+    document.addEventListener('fullscreenchange', onChange)
+    return () => document.removeEventListener('fullscreenchange', onChange)
+  }, [maximized])
+
+  useEffect(() => () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}) }, [])
 
   if (!game) return <Navigate to="/customer/games" replace />
 
@@ -70,15 +104,22 @@ export function CustomerGamePlayPage() {
   function toggleUpright() {
     const next = !upright
     setUpright(next)
-    try { localStorage.setItem(UPRIGHT_KEY, next ? '1' : '0') } catch { /* private mode: just this visit */ }
+    saveFlag(UPRIGHT_KEY, next)
   }
 
-  function goFullscreen() {
-    stageRef.current?.requestFullscreen?.().catch(() => {})
+  // The whole document, not the game alone: that keeps the chat, and the sideways turn.
+  function maximize() {
+    setMaximized(true)
+    document.documentElement.requestFullscreen?.().catch(() => {})
+  }
+
+  function restore() {
+    setMaximized(false)
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {})
   }
 
   return (
-    <div className={`game-play-page${isMobile && loungeOpen ? ' lounge-open' : ''}${landscape ? ' is-landscape' : ''}${sideways ? ' is-sideways' : ''}${loungeOn ? '' : ' no-lounge'}`}>
+    <div className={`game-play-page${loungeOpen ? ' lounge-open' : ''}${maximized ? ' is-maximized' : ''}${landscape ? ' is-landscape' : ''}${sideways ? ' is-sideways' : ''}`}>
       <header className="game-play-bar">
         <Link to="/customer/games" className="game-play-back" aria-label="Back to games">
           ←<span> Back to games</span>
@@ -91,16 +132,13 @@ export function CustomerGamePlayPage() {
             ⟳<span>{sideways ? ' Upright' : ' Sideways'}</span>
           </button>
         )}
-        {canFullscreen && !isMobile && (
-          <button type="button" className="game-play-tool" onClick={goFullscreen}>⛶ Full screen</button>
-        )}
-        <a className="game-play-tool" href={game.url} target="_blank" rel="noopener noreferrer">
-          ↗<span> Open in new tab</span>
-        </a>
+        <button type="button" className="game-play-tool" onClick={maximize} aria-label="Maximize the game">
+          <SizeIcon /><span>Maximize</span>
+        </button>
       </header>
 
       <div className="game-play-body">
-        <div className="game-play-stage" ref={stageRef}>
+        <div className="game-play-stage">
           <iframe
             src={game.url}
             title={`${game.name} game`}
@@ -113,20 +151,26 @@ export function CustomerGamePlayPage() {
           <div className="game-play-lounge">
             <GameLounge
               game={game}
-              visible={loungeVisible}
+              visible={loungeOpen}
               onNewMessages={handleNewMessages}
-              onClose={isMobile ? () => setLoungeOpen(false) : undefined}
+              onClose={() => showLounge(false)}
             />
           </div>
         )}
       </div>
 
-      {loungeOn && isMobile && loungeOpen && (
-        <button type="button" className="game-play-dim" aria-label="Close lounge" onClick={() => setLoungeOpen(false)} />
+      {maximized && (
+        <button type="button" className="game-play-restore" onClick={restore} aria-label="Make the game smaller, show the top bar">
+          <SizeIcon smaller />
+        </button>
       )}
 
-      {loungeOn && isMobile && !loungeOpen && (
-        <button type="button" className="game-play-fab" onClick={() => setLoungeOpen(true)} aria-label={unread ? `Open lounge, ${unread} new messages` : 'Open lounge'}>
+      {drawer && loungeOpen && (
+        <button type="button" className="game-play-dim" aria-label="Close lounge" onClick={() => showLounge(false)} />
+      )}
+
+      {loungeOn && !loungeOpen && (
+        <button type="button" className="game-play-fab" onClick={() => showLounge(true)} aria-label={unread ? `Open lounge, ${unread} new messages` : 'Open lounge'}>
           <span aria-hidden="true">💬</span>
           {unread > 0 && <b>{unread > 99 ? '99+' : unread}</b>}
         </button>

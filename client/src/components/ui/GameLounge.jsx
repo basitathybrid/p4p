@@ -171,7 +171,7 @@ export function GameLounge({ game, visible = true, onNewMessages, onClose }) {
     <section className="game-lounge" aria-label={`${game.name} lounge`}>
       <header className="game-lounge-head">
         <div>
-          <h2>{game.name} lounge</h2>
+          <h2><span className="game-lounge-wide">{game.name} </span>lounge</h2>
           <p><i aria-hidden="true" />{online == null ? 'Connecting…' : `${online} ${online === 1 ? 'player' : 'players'} online`}</p>
         </div>
         {onClose && (
@@ -257,7 +257,7 @@ export function GameLounge({ game, visible = true, onNewMessages, onClose }) {
             <button type="submit" disabled={sending || !text.trim()}>Send</button>
           </form>
         )}
-        <p className="game-lounge-rules">Be respectful. Messages can be reported to supervisors.</p>
+        <p className="game-lounge-rules">Be respectful. Messages can be reported<span className="game-lounge-wide"> to supervisors</span>.</p>
       </footer>
     </section>
   )

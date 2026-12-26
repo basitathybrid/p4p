@@ -1,4 +1,5 @@
-/* Play a game inside the site, with the player lounge beside it (desktop) or in a drawer (phone). */
+/* Play a game inside the site, with the player lounge beside it (computers, and phones
+   held sideways) or in a drawer (phones held upright). */
 .game-play-page {
   position: fixed;
   inset: 0;
@@ -69,6 +70,10 @@
 }
 
 .game-play-tool {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
   padding: 7px 12px;
   border: 1px solid rgba(245, 197, 66, 0.8);
   border-radius: 10px;
@@ -91,13 +96,37 @@
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 340px;
-}
-
-/* The room has the Game Lounge chat switched off: the game takes the full width. */
-.game-play-page.no-lounge .game-play-body {
   grid-template-columns: minmax(0, 1fr);
 }
+
+.game-play-page.lounge-open .game-play-body {
+  grid-template-columns: minmax(0, 1fr) var(--chat, 340px);
+}
+
+/* Chat hidden by the player, or switched off for the room: the game takes the full width. */
+.game-play-page:not(.lounge-open) .game-play-lounge { display: none; }
+
+.game-play-page.is-maximized .game-play-bar { display: none; }
+
+/* The way back from maximized: small and see-through, so the game shows under it. */
+.game-play-restore {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 27;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(245, 197, 66, 0.8);
+  border-radius: 10px;
+  background: rgba(28, 10, 48, 0.6);
+  color: #fff;
+  cursor: pointer;
+}
+
+.game-play-restore:hover,
+.game-play-restore:focus-visible { background: #2a1145; }
 
 .game-play-stage {
   position: relative;
@@ -428,12 +457,48 @@
   text-align: center;
 }
 
-/* ---------- Phones and small tablets ---------- */
-.game-play-fab,
-.game-play-dim {
-  display: none;
+/* The chat button, while the chat is hidden. */
+.game-play-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 28;
+  display: grid;
+  place-items: center;
+  width: 58px;
+  height: 58px;
+  border: 2px solid rgba(245, 197, 66, 0.8);
+  border-radius: 50%;
+  background: linear-gradient(135deg, #a600ff, #d500c9);
+  box-shadow: 0 5px 24px #a600ff99;
+  font-size: 1.5rem;
+  cursor: pointer;
 }
 
+.game-play-fab b {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 22px;
+  padding: 3px 6px;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  background: #d72e55;
+  color: #fff;
+  font-size: .7rem;
+  line-height: 1;
+  text-align: center;
+}
+
+.game-play-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 29;
+  border: 0;
+  background: #0008;
+}
+
+/* ---------- Phones and small tablets ---------- */
 @media (max-width: 860px), (max-height: 500px) {
   .game-play-bar {
     gap: 10px;
@@ -450,9 +515,11 @@
     font-size: 1.2rem;
   }
 
-  .game-play-body {
+  .game-play-page:not(.is-landscape) .game-play-body {
     grid-template-columns: minmax(0, 1fr);
   }
+
+  .game-play-page:not(.is-landscape):not(.lounge-open) .game-play-lounge { display: flex; }
 
   .game-play-lounge {
     position: fixed;
@@ -479,51 +546,22 @@
     box-shadow: 0 -10px 30px #000c, 0 0 18px #b02cff66;
     padding-bottom: env(safe-area-inset-bottom);
   }
-
-  .game-play-dim {
-    display: block;
-    position: fixed;
-    inset: 0;
-    z-index: 29;
-    border: 0;
-    background: #0008;
-  }
-
-  .game-play-fab {
-    position: fixed;
-    right: 16px;
-    bottom: calc(18px + env(safe-area-inset-bottom));
-    z-index: 28;
-    display: grid;
-    place-items: center;
-    width: 58px;
-    height: 58px;
-    border: 2px solid rgba(245, 197, 66, 0.8);
-    border-radius: 50%;
-    background: linear-gradient(135deg, #a600ff, #d500c9);
-    box-shadow: 0 5px 24px #a600ff99;
-    font-size: 1.5rem;
-    cursor: pointer;
-  }
-
-  .game-play-fab b {
-    position: absolute;
-    top: -4px;
-    right: -4px;
-    min-width: 22px;
-    padding: 3px 6px;
-    border: 1px solid #fff;
-    border-radius: 999px;
-    background: #d72e55;
-    color: #fff;
-    font-size: .7rem;
-    line-height: 1;
-    text-align: center;
-  }
 }
 
 /* Phone held sideways, or turned sideways for the player (see GamePlay.jsx): a slim top
-   bar, the game filling the rest, and the lounge sliding in from the right. */
+   bar, the game, and the chat to its right. The games are 16:9, so on such a wide screen there are
+   empty strips beside the game: the chat is as wide as those two together, within limits. */
+.game-play-page.is-landscape {
+  --wide: 100vw;
+  --high: 100dvh;
+  --chat: clamp(max(212px, var(--wide) * 0.25), calc(var(--wide) - (var(--high) - 42px) * 16 / 9), 340px);
+}
+
+.game-play-page.is-landscape.is-sideways {
+  --wide: 100dvh;
+  --high: 100vw;
+}
+
 .game-play-page.is-landscape .game-play-bar {
   min-height: 42px;
   padding: 4px 12px;
@@ -535,25 +573,66 @@
 }
 
 .game-play-page.is-landscape .game-play-lounge {
-  top: 0;
-  bottom: 0;
-  left: auto;
-  right: 0;
-  width: min(340px, 50%);
+  position: relative;
+  inset: auto;
+  z-index: 1;
   height: auto;
-  transform: translateX(100%);
-}
-
-.game-play-page.is-landscape.lounge-open .game-play-lounge {
+  visibility: visible;
   transform: none;
+  transition: none;
 }
 
 .game-play-page.is-landscape .game-lounge {
   border-top: 0;
   border-left: 1.5px solid rgba(245, 197, 66, 0.8);
-  border-radius: 18px 0 0 18px;
-  box-shadow: -10px 0 30px #000c, 0 0 18px #b02cff66;
+  border-radius: 0;
+  box-shadow: none;
   padding-bottom: 0;
+}
+
+/* Little height here: a tighter chat, so more messages fit. */
+.game-play-page.is-landscape .game-lounge-head { padding: 7px 8px 7px 12px; }
+.game-play-page.is-landscape .game-lounge-head > div { min-width: 0; }
+.game-play-page.is-landscape .game-lounge-head h2 { overflow: hidden; font-size: .74rem; text-overflow: ellipsis; white-space: nowrap; }
+.game-play-page.is-landscape .game-lounge-head p { margin-top: 1px; font-size: .7rem; }
+.game-play-page.is-landscape .game-lounge-close { flex: none; }
+.game-play-page.is-landscape .game-lounge-wide { display: none; }
+.game-play-page.is-landscape .game-lounge-messages { gap: 9px; padding: 9px 9px 5px; }
+.game-play-page.is-landscape .game-lounge-avatar { width: 26px; height: 26px; font-size: .55rem; }
+.game-play-page.is-landscape .game-lounge-msg { gap: 7px; }
+.game-play-page.is-landscape .game-lounge-bubble { padding: 6px 9px; font-size: .8rem; }
+.game-play-page.is-landscape .game-lounge-compose { padding: 7px 8px; }
+.game-play-page.is-landscape .game-lounge-form { gap: 6px; padding: 4px 4px 4px 10px; }
+.game-play-page.is-landscape .game-lounge-form button { padding: 8px 10px; }
+.game-play-page.is-landscape .game-lounge-rules { margin-top: 4px; font-size: .6rem; }
+
+/* Maximized: the game is as tall as it can be and moves left. Where the chat does not fit in the
+   space left over it lies over the game's edge, a little see-through, by a third of itself at most. */
+.game-play-page.is-landscape.is-maximized .game-play-body { position: relative; display: block; }
+
+.game-play-page.is-landscape.is-maximized .game-play-stage {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 100%;
+}
+
+.game-play-page.is-landscape.is-maximized.lounge-open .game-play-stage {
+  width: clamp(100% - var(--chat), var(--high) * 16 / 9, 100% - var(--chat) * 0.65);
+}
+
+/* Tablets are tall enough to keep the two side by side. */
+@media (min-width: 501px) and (min-height: 501px) {
+  .game-play-page.is-landscape.is-maximized.lounge-open .game-play-stage { width: calc(100% - var(--chat)); }
+}
+
+.game-play-page.is-landscape.is-maximized .game-play-lounge {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: var(--chat);
+}
+
+.game-play-page.is-landscape.is-maximized .game-lounge {
+  background: rgba(13, 5, 23, 0.74);
 }
 
 .game-play-page.is-landscape .game-play-fab {
