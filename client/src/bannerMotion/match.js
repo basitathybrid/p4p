@@ -2,7 +2,7 @@ import SIGNATURES from './signatures.js'
 
 // Which scene belongs to a banner is told from the picture itself: a tiny grey copy of it is
 // compared with the known banners. So the same banner uploaded again, saved at another size or
-// in another game room, still moves, and any other picture simply stays still.
+// in another game room, moves in its own way. Any other picture gets the automatic scene.
 
 export const GRID = [24, 8]
 const MAX_DIFFERENCE = 10

@@ -17,7 +17,7 @@ function loadPlain({ currentTarget: image }) {
 
 const wantsStill = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
 
-// The moving version of a known banner, laid over its still picture. Only the banner on show
+// The moving version of the banner, laid over its still picture. Only the banner on show
 // moves, and the code for it is loaded when it is first needed. Players whose phone asks for
 // less motion keep the still picture.
 function BannerMotion({ src }) {

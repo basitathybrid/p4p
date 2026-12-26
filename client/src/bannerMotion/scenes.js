@@ -183,14 +183,43 @@ const SCENES = {
  c*=gleam(p,fl);` },
 }
 
+// The scene for every other picture. It cannot know what is where, so it goes by colour: nothing is
+// bent, so faces and letters keep their shape. K is gold, neon and dark (see look.js), U the main colour.
+export const ANY = 'any'
+const ANY_SCENE = { size: [2172, 724], body: String.raw`
+ // the camera drifts very slowly, always inside the picture
+ q=W*.5+(p-W*.5)*(.985-.012*S(1.,0.))+vec2(W.x*.004*S(1.,.25),0.);
+ c=texture2D(T,q/W).rgb;float l=dot(c,vec3(.3,.59,.11));
+ float hi=max(c.r,max(c.g,c.b)),lo=min(c.r,min(c.g,c.b));
+ float gold=smoothstep(.25,.6,c.r-c.b)*smoothstep(0.,.1,c.g-c.b)*smoothstep(.3,.6,l);
+ float vivid=smoothstep(.25,.6,hi-lo)*smoothstep(.3,.6,hi)*(1.-gold);
+ // bright colours breathe, in a wave from left to right
+ c+=c*vivid*K.y*mix(.5,1.,K.z)*(.10+.26*S(2.,-p.x/W.x*.8));
+ // a coloured haze drifts through the dark parts
+ float haze=n(vec2(p.x/260.+2.*S(1.,.1),p.y/150.+t),8.)*.65+n(vec2(p.x/110.,p.y/80.+t*2.),16.)*.35;
+ c+=U*K.z*(1.-smoothstep(.05,.45,l))*smoothstep(.45,.85,haze)*.13;
+ // a shine crosses the gold, and a soft light the whole picture
+ float x=p.x+(p.y-W.y*.5)*.5;
+ float a=(x-mix(-450.,W.x+450.,smoothstep(0.,.55,fract(t/8.))))/60.,b=(x-mix(-450.,W.x+450.,smoothstep(.45,1.,fract(t/8.))))/170.;
+ c+=vec3(1.,.92,.7)*gold*K.x*exp(-a*a)*.8;
+ c+=(c*.3+.02)*exp(-b*b)*(1.-.5*K.x)*(1.-smoothstep(.7,.95,l));
+ // glints on its brightest points
+ vec2 i=floor(p/84.);float g=h(i+3.7),j=h(i+9.1),k=h(i+5.3);vec2 s=(i+.25+.5*vec2(g,j))*84.;
+ vec3 o=texture2D(T,s/W).rgb;float ol=dot(o,vec3(.3,.59,.11));
+ float spot=max(goldOf(o)*K.x,smoothstep(.6,.9,max(ol,max(o.r,o.b)))*K.z);
+ c+=mix(vec3(1.),vec3(1.,.9,.65),K.x)*spot*star(p-s,12.)*pow(max(0.,sin(P*(t/8.*(k>.5?2.:1.)+g+j))),18.);
+ // sparks rise in front of the darker parts
+ c+=embers(p,vec4(-9.,-9.,-8.,-8.))*K.z*(1.-.8*smoothstep(.25,.6,l))*mix(.6,1.,K.x);` }
+
 export const SCENE_NAMES = Object.keys(SCENES)
 export const LOOP_SECONDS = 8
 
 const vec = (values) => `vec${values.length}(${values.map((value) => value.toFixed(1)).join(',')})`
 
 export function sceneShader(name) {
-  const scene = SCENES[name]
+  const scene = name === ANY ? ANY_SCENE : SCENES[name]
   if (!scene) return ''
-  const common = COMMON.replace('#define P 6.2831853', `#define P 6.2831853\n#define W ${vec(scene.size)}`)
-  return `${common}void main(){vec2 p=v*W,q=p;vec3 c;\n${scene.body}\n c+=embers(p,${vec(scene.keep)});gl_FragColor=vec4(c,1.);}`
+  const common = COMMON.replace('#define P 6.2831853', `#define P 6.2831853\n#define W ${vec(scene.size)}\nuniform vec3 K;uniform vec3 U;`)
+  const sparks = scene.keep ? `\n c+=embers(p,${vec(scene.keep)});` : ''
+  return `${common}void main(){vec2 p=v*W,q=p;vec3 c;\n${scene.body}${sparks}gl_FragColor=vec4(c,1.);}`
 }

@@ -1,5 +1,6 @@
 import { GRID, averaged, greys, matchScene } from './match.js'
-import { LOOP_SECONDS, sceneShader } from './scenes.js'
+import { lookOf } from './look.js'
+import { ANY, LOOP_SECONDS, sceneShader } from './scenes.js'
 
 const VERTEX = 'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}'
 const MAX_WIDTH = 1500
@@ -30,13 +31,23 @@ function shrunk(image, width, height) {
 }
 
 // The tiny copy is averaged here rather than by the browser, so it is the same in all of them.
-export function signatureOf(image) {
-  const [width, height] = [GRID[0] * 8, GRID[1] * 8]
-  const small = drawn(shrunk(image, width, height), width, height, { willReadFrequently: true })
-  return greys(averaged(small.getContext('2d').getImageData(0, 0, width, height).data, width, 8))
+const SMALL = [GRID[0] * 8, GRID[1] * 8]
+function smallPixels(image) {
+  const small = drawn(shrunk(image, ...SMALL), ...SMALL, { willReadFrequently: true })
+  return small.getContext('2d').getImageData(0, 0, ...SMALL).data
 }
 
-export function startScene(canvas, image, scene, onFirstFrame) {
+const signature = (pixels) => greys(averaged(pixels, SMALL[0], 8))
+export const signatureOf = (image) => signature(smallPixels(image))
+
+// A picture with a scene of its own gets that; any other gets the automatic one, suited to its colours.
+export function sceneFor(image) {
+  const pixels = smallPixels(image)
+  const known = matchScene(signature(pixels))
+  return known ? { scene: known } : { scene: ANY, look: lookOf(pixels) }
+}
+
+export function startScene(canvas, image, { scene, look }, onFirstFrame) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' })
   if (!gl) return null
   const ratio = Math.min(window.devicePixelRatio || 1, 2)
@@ -62,6 +73,10 @@ export function startScene(canvas, image, scene, onFirstFrame) {
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, shrunk(image, canvas.width, canvas.height))
   for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, side, gl.CLAMP_TO_EDGE)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR)
+  if (look) {
+    gl.uniform3f(gl.getUniformLocation(program, 'K'), look.gold, look.neon, look.dark)
+    gl.uniform3f(gl.getUniformLocation(program, 'U'), ...look.tint)
+  }
   gl.viewport(0, 0, canvas.width, canvas.height)
 
   const time = gl.getUniformLocation(program, 't')
@@ -104,9 +119,9 @@ export function animateBanner(canvas, image, onFirstFrame) {
   canvas.addEventListener('webglcontextlost', lost)
   image.decode().then(() => {
     if (stopped) return
-    const scene = Math.abs(image.naturalWidth / image.naturalHeight - 3) < 0.12 ? matchScene(signatureOf(image)) : null
-    if (!scene) return
-    player = startScene(canvas, image, scene, onFirstFrame)
+    // Covers are always made three times as wide as high; anything else would look stretched.
+    if (Math.abs(image.naturalWidth / image.naturalHeight - 3) > 0.12) return
+    player = startScene(canvas, image, sceneFor(image), onFirstFrame)
     if (!player) return
     observer = new IntersectionObserver(([entry]) => (entry.isIntersecting ? player.play() : player.pause()))
     observer.observe(canvas)
