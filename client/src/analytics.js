@@ -9,7 +9,7 @@
 const MEASUREMENT_ID_PATTERN = /^G-[A-Z0-9]{4,20}$/
 
 // Pages that are counted. Everything else (supervisor, staff, their login pages) is not.
-const TRACKED_PREFIXES = ['/customer', '/login', '/signup', '/freeplaykingz']
+const TRACKED_PREFIXES = ['/customer', '/login', '/signup']
 
 export function readMeasurementId(appConfig) {
   const id = String(appConfig?.GA_MEASUREMENT_ID || '').trim().toUpperCase()
@@ -17,9 +17,9 @@ export function readMeasurementId(appConfig) {
 }
 
 export function isTrackedPath(pathname) {
-  // '/' and '/home' only redirect to the home page, so they are not counted twice.
+  // The home page's old addresses only lead to '/', so they are not counted twice.
   const path = String(pathname || '').toLowerCase().replace(/\/+$/, '') || '/'
-  return TRACKED_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
+  return path === '/' || TRACKED_PREFIXES.some((prefix) => path === prefix || path.startsWith(`${prefix}/`))
 }
 
 // The path as Google sees it: lower case, no trailing slash, record IDs replaced.

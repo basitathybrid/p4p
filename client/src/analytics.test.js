@@ -12,10 +12,10 @@ test('the measurement ID must look like a GA4 ID, or analytics stays off', () =>
 })
 
 test('only the public pages and the customer portal are counted', () => {
-  for (const path of ['/FreeplayKingz', '/login', '/signup', '/customer', '/customer/', '/customer/games/golden-dragon']) {
+  for (const path of ['/', '/login', '/signup', '/customer', '/customer/', '/customer/games/golden-dragon']) {
     assert.equal(isTrackedPath(path), true, path)
   }
-  for (const path of ['/', '/home', '/supervisor', '/supervisor/customers', '/supervisorlogin', '/basic-user', '/basicuserlogin', '/customers', '/loginx']) {
+  for (const path of ['/freeplaykingz', '/home', '/supervisor', '/supervisor/customers', '/supervisorlogin', '/basic-user', '/basicuserlogin', '/customers', '/loginx']) {
     assert.equal(isTrackedPath(path), false, path)
   }
 })

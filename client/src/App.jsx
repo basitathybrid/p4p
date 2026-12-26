@@ -37,7 +37,7 @@ import { SupervisorCommunityPage } from './components/feed/SupervisorCommunity'
 import { SupportChatPage } from './components/pages/SupportChat'
 import Home from './pages/Home'
 import { endAnonymousSupportSession } from './anonymousSupportSession'
-import { HOME_PATH, isFullScreenPage, isHomePath } from './routes'
+import { HOME_PATH, isFullScreenPage, isHomePath, OLD_HOME_PATHS } from './routes'
 import { AppLayout } from './components/layout/AppLayout'
 import { GlobalLoader } from './components/ui/GlobalLoader'
 import { trackPageView } from './analytics'
@@ -157,9 +157,8 @@ function App() {
   return (
     <>
       <Routes>
-      <Route path="/" element={<HomeRedirect />} />
-      <Route path="/home" element={<HomeRedirect />} />
       <Route path={HOME_PATH} element={<Home />} />
+      {OLD_HOME_PATHS.map((path) => <Route key={path} path={path} element={<HomeRedirect />} />)}
       <Route path="/rules" element={<RulesPage />} />
       <Route path="/customer" element={<ProtectedRoute allowedRole="customer"><CustomerPage /></ProtectedRoute>} />
       <Route path="/customer/profile" element={<ProtectedRoute allowedRole="customer"><CustomerPage section="profile" /></ProtectedRoute>} />
