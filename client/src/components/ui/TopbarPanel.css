@@ -38,7 +38,7 @@
 @media (max-width: 1024px) {
   .topbar .topbar-panel { position: fixed; top: 92px; right: 12px; }
 
-  /* The player's ☰ menu is the same box. Its list scrolls, so its arrow sits beside it. */
+  /* The player's menu is the same box. Its list scrolls, so its arrow sits beside it. */
   .customer-shell .sidebar-nav.mobile-nav-open {
     top: 92px;
     box-sizing: border-box;
@@ -47,16 +47,10 @@
     background: #210f3b;
   }
 
-  .customer-shell .mobile-nav-toggle[aria-expanded='true'] {
-    border-color: #ffd95a;
-    background: #6a28c4;
-    box-shadow: 0 0 0 3px rgba(245, 197, 66, 0.45);
-  }
-
   .topbar-panel-arrow.for-menu {
     --panel-gold: rgba(245, 197, 66, 0.8);
     top: 83px;
-    right: 24px;
+    right: var(--menu-arrow, 28px);
     left: auto;
     margin: 0;
   }
@@ -64,10 +58,6 @@
 
 @media (min-width: 641px) and (max-width: 1024px) {
   .topbar .topbar-panel { right: var(--right, 12px); }
-}
-
-@media (min-width: 761px) and (max-width: 1024px) {
-  .topbar-panel-arrow.for-menu { right: 34px; }
 }
 
 @media (min-width: 1025px) {

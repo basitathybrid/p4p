@@ -9265,16 +9265,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   }
 }
 
-/* Customer menu button (☰). */
-@media (max-width: 760px) {
-  .customer-shell .mobile-nav-toggle {
-    border-color: rgba(245, 197, 66, 0.6) !important;
-    background: rgba(42, 15, 78, 0.8) !important;
-    /* White lines (and the X when open), like the bell and the initials. */
-    color: #fff !important;
-  }
-}
-
 /* Supervisor tiles use the same 3D gold coin icons as the desktop side menu. */
 @media (max-width: 1024px) {
   .supervisor-mobile-tile .supervisor-mobile-tile-icon {
@@ -9330,7 +9320,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   display: none;
 }
 
-/* Tablets: the side menu becomes the same top strip with ☰ that phones use. */
+/* Tablets: the side menu becomes the same top strip that phones use. */
 @media (min-width: 761px) and (max-width: 1024px) {
   .customer-shell.app-shell { flex-direction: column; }
   .customer-shell .main-panel { order: 2; }
@@ -9361,17 +9351,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .customer-shell .brand-mark { width: auto; margin-bottom: 0; }
   .customer-shell .brand-tagline { display: none; }
   .customer-shell .brand-logo { display: block; width: auto; height: 42px; max-width: 150px; max-height: 42px; }
-  .customer-shell .mobile-nav-toggle {
-    width: 40px;
-    height: 40px;
-    display: grid;
-    place-items: center;
-    border: 1px solid rgba(245, 197, 66, 0.6);
-    border-radius: 8px;
-    background: rgba(42, 15, 78, 0.8);
-    color: #fff;
-  }
-  .customer-shell .mobile-nav-toggle svg { width: 22px; height: 22px; }
   .customer-shell .sidebar-nav { display: none; }
   .customer-shell .p4p-sidebar-promo,
   .customer-shell .sidebar-logout,
@@ -9379,7 +9358,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .customer-shell .user-mini-profile { display: none; }
 }
 
-/* Customer menu on phones and tablets: a small panel under the ☰ button. A tap
+/* Customer menu on phones and tablets: a small panel under the player's picture. A tap
    on the rest of the page closes it (the clear layer behind it catches that tap). The theme styles .nav-item with !important, so
    these rules need it too. */
 @media (max-width: 1024px) {
@@ -9396,7 +9375,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
     display: flex;
     flex-direction: column;
     gap: 2px;
-    max-height: calc(100dvh - 160px);
+    /* Down to just above the bottom bar. */
+    max-height: calc(100dvh - var(--header, 87px) - 92px);
     margin: 0;
     padding: 8px;
     overflow-y: auto;
@@ -9433,6 +9413,45 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 @media (min-width: 761px) and (max-width: 1024px) {
   .customer-shell .sidebar-nav.mobile-nav-open { right: 22px; }
+}
+
+/* Log Out: the last line of the player's menu, always in view while the list above it scrolls.
+   On desktop it has its own button under the side menu. */
+.nav-item.nav-logout { display: none; }
+
+@media (max-width: 1024px) {
+  .customer-shell .sidebar-nav.mobile-nav-open .nav-item.nav-logout {
+    position: sticky;
+    bottom: -8px;
+    display: flex;
+    flex: none;
+    align-items: center;
+    width: calc(100% + 16px);
+    height: 54px;
+    min-height: 54px;
+    margin: 6px -8px -8px;
+    padding: 0 20px 0 16px;
+    border-top: 1px solid rgba(245, 197, 66, 0.35) !important;
+    border-radius: 0 0 16px 16px !important;
+    background: #210f3b !important;
+    color: #ffb3c4 !important;
+    font-family: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .customer-shell .sidebar-nav.mobile-nav-open .nav-logout .nav-icon {
+    width: 34px;
+    min-width: 34px;
+    height: 34px;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    color: #ffb3c4 !important;
+    filter: none !important;
+  }
+
+  .customer-shell .nav-logout .nav-icon svg { width: 24px; height: 24px; color: #ffb3c4 !important; filter: none !important; }
 }
 
 
@@ -11193,7 +11212,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .customer-shell .main-panel > .topbar {
     position: absolute;
     top: 0;
-    right: calc(14px + 40px + 10px);
+    right: 12px;
     z-index: 41;
     display: flex;
     align-items: center;
@@ -11216,7 +11235,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 }
 
 @media (min-width: 761px) and (max-width: 1024px) {
-  .customer-shell .main-panel > .topbar { right: calc(22px + 40px + 12px); }
+  .customer-shell .main-panel > .topbar { right: 22px; }
 }
 
 /* Phones and tablets, upright or sideways: the cover photo lines up with the cards below it and

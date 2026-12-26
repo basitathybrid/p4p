@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from 'react'
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { HomeBannerCarousel } from '../ui/HomeBannerCarousel'
 import { showsPageBanner } from '../../bannerPages'
 import { createPortal } from 'react-dom'
@@ -239,12 +239,13 @@ export function AppLayout({ route, children }) {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  // The ☰ menu closes on a tap anywhere outside it, and on Escape. The dimmed page behind it is
-  // part of the sidebar and closes on click, so that tap does not also press what is under it.
+  // The menu closes on a tap anywhere outside it, and on Escape. The clear layer behind it is part
+  // of the sidebar and closes on click, so that tap does not also press what is under it. The
+  // player's picture opens and closes it by itself.
   useEffect(() => {
     if (!mobileNavOpen) return undefined
     const close = (event) => {
-      if (event.type === 'keydown' ? event.key === 'Escape' : !sidebarRef.current?.contains(event.target)) setMobileNavOpen(false)
+      if (event.type === 'keydown' ? event.key === 'Escape' : !sidebarRef.current?.contains(event.target) && !menuRef.current?.contains(event.target)) setMobileNavOpen(false)
     }
     document.addEventListener('pointerdown', close)
     document.addEventListener('keydown', close)
@@ -253,6 +254,18 @@ export function AppLayout({ route, children }) {
       document.removeEventListener('keydown', close)
     }
   }, [mobileNavOpen])
+
+  // The small arrow on top of the players' menu points at their picture.
+  useLayoutEffect(() => {
+    if (!mobileNavOpen || route !== 'customer') return undefined
+    const place = () => {
+      const from = menuRef.current?.querySelector('.toolbar-avatar')?.getBoundingClientRect()
+      if (from) sidebarRef.current?.style.setProperty('--menu-arrow', `${Math.round(document.documentElement.clientWidth - from.left - from.width / 2 - 8)}px`)
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [mobileNavOpen, route])
 
   useEffect(() => {
     const token = localStorage.getItem(`p4p_${route}_token`)
@@ -456,6 +469,12 @@ export function AppLayout({ route, children }) {
     navigate(route === 'supervisor' ? '/supervisorlogin' : route === 'basic' ? '/basicuserlogin' : '/login')
   }
 
+  // Phones and tablets have no side menu, so a player's picture opens the whole menu there.
+  const handleUserClick = () => {
+    if (route === 'customer' && window.matchMedia('(max-width: 1024px)').matches) setMobileNavOpen((open) => !open)
+    else setMenuOpen((open) => !open)
+  }
+
   const handleNotificationToggle = () => {
     setNotificationsOpen((open) => !open)
   }
@@ -596,16 +615,19 @@ export function AppLayout({ route, children }) {
             </div>
             <div className="brand-tagline">Play More Earn More</div>
           </div>
-          <button
-            type="button"
-            className="mobile-nav-toggle"
-            aria-label="Toggle navigation menu"
-            aria-expanded={mobileNavOpen}
-            onClick={() => setMobileNavOpen((open) => !open)}
-          >
-            <Icon name={mobileNavOpen ? 'x' : 'menu'} />
-            {supportChatOn && unreadChatCount > 0 && <span className="mobile-chat-unread-badge" aria-label={`${unreadChatCount} unread chat messages`}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>}
-          </button>
+          {/* Players open the menu with their picture in the top bar. */}
+          {route !== 'customer' && (
+            <button
+              type="button"
+              className="mobile-nav-toggle"
+              aria-label="Toggle navigation menu"
+              aria-expanded={mobileNavOpen}
+              onClick={() => setMobileNavOpen((open) => !open)}
+            >
+              <Icon name={mobileNavOpen ? 'x' : 'menu'} />
+              {supportChatOn && unreadChatCount > 0 && <span className="mobile-chat-unread-badge" aria-label={`${unreadChatCount} unread chat messages`}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>}
+            </button>
+          )}
         </div>
 
         <nav className={`sidebar-nav ${mobileNavOpen ? 'mobile-nav-open' : ''}`}>
@@ -672,6 +694,12 @@ export function AppLayout({ route, children }) {
             )
           })}
           {unreadChatError && <p className="chat-unread-error" role="status">{unreadChatError}</p>}
+          {route === 'customer' && (
+            <button type="button" className="nav-item nav-logout" onClick={handleLogout}>
+              <span className="nav-icon"><Icon name="logout" /></span>
+              <span className="nav-label">Log Out</span>
+            </button>
+          )}
         </nav>
         {mobileNavOpen && route === 'customer' && <span className="topbar-panel-arrow for-menu" aria-hidden="true" />}
 
@@ -783,7 +811,7 @@ export function AppLayout({ route, children }) {
               )}
             </span>
             <div className="toolbar-user-menu" ref={menuRef}>
-              <button className="toolbar-user" aria-haspopup="true" aria-expanded={menuOpen} onClick={() => setMenuOpen((open) => !open)}>
+              <button className="toolbar-user" aria-haspopup="true" aria-label={route === 'customer' ? `Menu, ${displayUser.name}` : undefined} aria-expanded={menuOpen || (route === 'customer' && mobileNavOpen)} onClick={handleUserClick}>
                 <div className="toolbar-avatar">
                   {toolbarProfileImage && !toolbarImageFailed
                     ? <img src={toolbarProfileImage} alt="" onError={() => setToolbarImageFailed(true)} />

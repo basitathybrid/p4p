@@ -118,7 +118,7 @@
    Keep the room button clear of the logo; a long name shortens with "…". */
 @media (max-width: 640px) {
   .game-room-switcher-button {
-    max-width: max(64px, calc(100vw - 272px));
+    max-width: max(64px, calc(100vw - 222px));
     min-height: 36px;
     padding: 4px 8px;
     font-size: 0.86rem;

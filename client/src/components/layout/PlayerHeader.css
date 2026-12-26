@@ -53,7 +53,7 @@
     box-shadow: none;
   }
 
-  /* The see-through look sits on its own layer: a blur on the bar itself would trap the ☰ menu inside it. */
+  /* The see-through look sits on its own layer: a blur on the bar itself would trap the menu inside it. */
   .customer-shell.is-scrolled .sidebar::before {
     content: '';
     position: absolute;
