@@ -7,7 +7,7 @@
   .has-dragon .stat-picture { --u: 1.09px; }
 }
 
-.has-dragon .stat-picture img { transform-origin: 70% 80%; animation: dragon-lunge 5s ease-in-out infinite; }
+.has-dragon .stat-picture img { transform-origin: 70% 80%; animation: dragon-lunge 3.5s ease-in-out infinite; }
 
 .dragon-fire { position: absolute; inset: 0; pointer-events: none; }
 
@@ -25,7 +25,7 @@
   opacity: 0;
 }
 
-.dragon-fire i { animation: dragon-flame 5s linear infinite; }
+.dragon-fire i { animation: dragon-flame 3.5s linear infinite; }
 .dragon-fire .is-red { background: radial-gradient(ellipse, rgba(235, 55, 0, 0.8), rgba(205, 25, 0, 0.4) 45%, rgba(160, 0, 0, 0) 70%); }
 .dragon-fire .is-orange { background: radial-gradient(ellipse, rgba(255, 165, 25, 1), rgba(255, 105, 0, 0.6) 42%, rgba(255, 40, 0, 0) 70%); }
 .dragon-fire .is-yellow { background: radial-gradient(ellipse, #fff6b8, rgba(255, 210, 60, 0.9) 40%, rgba(255, 130, 0, 0) 70%); }
@@ -36,7 +36,7 @@
 .dragon-fire b {
   --d: calc(34 * var(--u));
   background: radial-gradient(circle, rgba(255, 170, 30, 0.6), rgba(255, 90, 0, 0.25) 45%, rgba(255, 60, 0, 0) 70%);
-  animation: dragon-glow 5s ease-in-out infinite;
+  animation: dragon-glow 3.5s ease-in-out infinite;
 }
 
 @keyframes dragon-lunge {

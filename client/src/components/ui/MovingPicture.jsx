@@ -2,6 +2,7 @@ import cashbackWallet from '../../assets/gold/moving/cashback-base.png'
 import cashbackCoin from '../../assets/gold/moving/cashback-part.png'
 import chatBubbles from '../../assets/gold/moving/chat-base.png'
 import chatDots from '../../assets/gold/moving/chat-part.png'
+import { ROUND_SECONDS } from '../../tileMotion'
 import { DragonFire } from './DragonFire'
 import './MovingPicture.css'
 
@@ -32,7 +33,7 @@ const MOTIONS = {
 // `turn` is when this tile moves within the round, in seconds (see tileTurn).
 export function MovingPicture({ motion, picture, turn = 0 }) {
   return (
-    <span className="stat-picture is-tile is-moving" style={{ '--turn-at': `${turn}s` }} aria-hidden="true">
+    <span className="stat-picture is-tile is-moving" style={{ '--round': `${ROUND_SECONDS}s`, '--turn-at': `${turn}s` }} aria-hidden="true">
       {MOTIONS[motion]?.(picture) || still(picture)}
     </span>
   )

@@ -1,4 +1,4 @@
-/* The Quick Actions pictures: each one moves for about a second, once every 10 seconds.
+/* The Quick Actions pictures: each one moves for less than a second, once in every round (see tileMotion.js).
    Only movement and see-through change, which phones draw without extra work. */
 .stat-picture.is-moving { position: relative; isolation: isolate; }
 .is-moving .is-part { position: absolute; inset: 0; }
@@ -6,7 +6,7 @@
 .is-moving [class*='moves-'],
 .is-moving > u,
 .is-moving > em {
-  animation-duration: 10s;
+  animation-duration: var(--round);
   animation-timing-function: ease-in-out;
   animation-delay: var(--turn-at, 0s);
   animation-iteration-count: infinite;
@@ -131,8 +131,8 @@
 /* Chat With Us: someone is typing. */
 .is-moving .moves-dot { animation-name: tile-dot; }
 .is-moving .moves-dot.is-1 { clip-path: inset(0 65% 0 0); }
-.is-moving .moves-dot.is-2 { clip-path: inset(0 53% 0 35%); animation-delay: calc(var(--turn-at, 0s) + 0.16s); }
-.is-moving .moves-dot.is-3 { clip-path: inset(0 0 0 47%); animation-delay: calc(var(--turn-at, 0s) + 0.32s); }
+.is-moving .moves-dot.is-2 { clip-path: inset(0 53% 0 35%); animation-delay: calc(var(--turn-at, 0s) + 0.11s); }
+.is-moving .moves-dot.is-3 { clip-path: inset(0 0 0 47%); animation-delay: calc(var(--turn-at, 0s) + 0.22s); }
 @keyframes tile-dot {
   0%, 4%, 5.5%, 9.5%, 100% { transform: none; }
   2%, 7.5% { transform: translateY(-9%); }

@@ -1,5 +1,5 @@
-// The Quick Actions tiles move one after another, once in every round of 10 seconds.
-export const ROUND_SECONDS = 10
+// The Quick Actions tiles move one after another, once in every round of 7 seconds.
+export const ROUND_SECONDS = 7
 const IN_VIEW = 6 // the two rows a phone shows while the tiles scroll
 
 // When a tile's turn starts. While only two rows show, the rows further down take their turns
