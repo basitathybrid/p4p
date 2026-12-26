@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from '../ui/Icon'
 import {
@@ -396,8 +396,17 @@ export function PostComposer({ role, author, submitLabel, note, onPosted }) {
   const [error, setError] = useState('')
   const [sending, setSending] = useState(false)
   const fileRef = useRef(null)
+  const textRef = useRef(null)
   const picturesRef = useRef(pictures)
   picturesRef.current = pictures
+
+  // The box starts as one line and grows with the text, up to the height set in Feed.css.
+  useLayoutEffect(() => {
+    const box = textRef.current
+    if (!box) return
+    box.style.height = ''
+    if (text) box.style.height = `${box.scrollHeight}px`
+  }, [text])
 
   useEffect(() => () => picturesRef.current.forEach((picture) => URL.revokeObjectURL(picture.preview)), [])
 
@@ -431,11 +440,16 @@ export function PostComposer({ role, author, submitLabel, note, onPosted }) {
   const uploading = pictures.some((picture) => picture.state === 'uploading')
   const ready = pictures.filter((picture) => picture.state === 'ready')
   const failed = pictures.filter((picture) => picture.state === 'failed')
-  const canSend = !sending && !uploading && (text.trim() || ready.length)
+  const busy = sending || uploading
 
   async function submit(event) {
     event.preventDefault()
-    if (!canSend) return
+    if (busy) return
+    if (!text.trim() && !ready.length) {
+      setError('Write something or add a picture first.')
+      textRef.current?.focus()
+      return
+    }
     setSending(true)
     setError('')
     try {
@@ -461,27 +475,19 @@ export function PostComposer({ role, author, submitLabel, note, onPosted }) {
         </div>
       )}
       <label className="sr-only" htmlFor={`composer-${role}`}>What do you want to share?</label>
-      <textarea
-        id={`composer-${role}`}
-        rows={4}
-        value={text}
-        maxLength={MAX_POST_LENGTH}
-        placeholder={role === 'supervisor' ? 'What do you want to tell members?' : 'Share something with the community…'}
-        onChange={(event) => setText(event.target.value)}
-      />
-      <div className="feed-composer-pictures">
-        {pictures.map((picture) => (
-          <div key={picture.localId} className={`feed-composer-picture is-${picture.state}`}>
-            <img src={picture.preview} alt="" />
-            {picture.state === 'uploading' && <span className="feed-composer-state">Adding…</span>}
-            {picture.state === 'failed' && <span className="feed-composer-state">Couldn't add</span>}
-            <button type="button" aria-label="Remove picture" onClick={() => removePicture(picture)}><Icon name="x" /></button>
-          </div>
-        ))}
+      <div className="feed-composer-box">
+        <textarea
+          ref={textRef}
+          id={`composer-${role}`}
+          rows={1}
+          value={text}
+          maxLength={MAX_POST_LENGTH}
+          placeholder={role === 'supervisor' ? 'What do you want to tell members?' : 'Share something with the community…'}
+          onChange={(event) => { setText(event.target.value); setError('') }}
+        />
         {pictures.length < MAX_POST_PICTURES && (
-          <button type="button" className="feed-composer-add" onClick={() => fileRef.current?.click()}>
+          <button type="button" className="feed-composer-add" aria-label="Add pictures" title="Add pictures" onClick={() => fileRef.current?.click()}>
             <FeedPicture name="photo" />
-            <span>{pictures.length ? 'Add more' : 'Add pictures'}</span>
           </button>
         )}
         <input
@@ -493,13 +499,22 @@ export function PostComposer({ role, author, submitLabel, note, onPosted }) {
           onChange={(event) => { addFiles(event.target.files); event.target.value = '' }}
         />
       </div>
-      <p className="feed-muted feed-composer-count">
-        {pictures.length ? `${ready.length} picture${ready.length === 1 ? '' : 's'}${uploading ? ' · adding…' : ''} · big pictures are shrunk for you` : 'Big pictures are shrunk for you.'}
-      </p>
+      {pictures.length > 0 && (
+        <div className="feed-composer-pictures">
+          {pictures.map((picture) => (
+            <div key={picture.localId} className={`feed-composer-picture is-${picture.state}`}>
+              <img src={picture.preview} alt="" />
+              {picture.state === 'uploading' && <span className="feed-composer-state">Adding…</span>}
+              {picture.state === 'failed' && <span className="feed-composer-state">Couldn't add</span>}
+              <button type="button" aria-label="Remove picture" onClick={() => removePicture(picture)}><Icon name="x" /></button>
+            </div>
+          ))}
+        </div>
+      )}
       {failed.length > 0 && <p className="feed-error" role="alert">{failed[0].message || 'A picture could not be added.'}</p>}
       {note && <div className="feed-composer-note"><Icon name="shield" /><span>{note}</span></div>}
       {error && <p className="feed-error" role="alert">{error}</p>}
-      <button type="submit" className="feed-button feed-button-gold feed-button-wide" disabled={!canSend}>
+      <button type="submit" className="feed-button feed-button-gold feed-button-wide" disabled={busy}>
         {sending ? 'Sending…' : uploading ? 'Adding pictures…' : submitLabel}
       </button>
     </form>
