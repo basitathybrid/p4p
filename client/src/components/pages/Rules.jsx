@@ -21,7 +21,7 @@ function RulesContent() {
           <button key={id} type="button" aria-current={id === part.id ? 'page' : undefined} onClick={() => setParams({ part: id }, { replace: true })}>{label}</button>
         ))}
       </nav>
-      {DRAFT && <p className="rules-sample" role="note">Draft. The parts in [brackets] are still to be confirmed.</p>}
+      {DRAFT && <p className="rules-sample" role="note">Draft. This page is not final yet.</p>}
       <section className="rules-card" aria-label={part.label}>
         {part.sections.map(({ title, text }, index) => (
           <details key={`${part.id}-${title}`} open={index === 0}>

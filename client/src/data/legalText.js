@@ -89,15 +89,15 @@ export const LEGAL_PARTS = [
         'To run your account, work out your rewards, answer your messages, send security codes by text and prevent cheating.',
       ] },
       { title: 'Who sees it', text: [
-        'Our team and the services that help us run the app, such as PayFe for payments, Twilio for text messages and Amazon for storage. Other players can see what you post. [To be confirmed: we do not sell your information.]',
+        'Our team and the services that help us run the app, such as PayFe for payments, Twilio for text messages and Amazon for storage. Other P4P members can see what you post. We do not sell your information.',
       ] },
       { title: 'How long we keep it', text: [[
         'ID photos: deleted once checked, or after 30 days if nobody has checked them.',
         'Chat messages: deleted after about 90 days.',
-        'Other details: kept while your account is open [and for how long after].',
+        'Other details: kept while your account is open.',
       ]] },
       { title: 'Your choices and contact', text: [
-        'To see, correct or delete your information, contact us at [email or phone].',
+        'To see, correct or delete your information, contact support in Chat With Us.',
       ] },
     ],
   },
