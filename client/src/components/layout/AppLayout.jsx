@@ -39,6 +39,7 @@ import birthdayPicture from '../../assets/gold/birthday.png'
 import referFriendPicture from '../../assets/gold/refer.png'
 import settingsPicture from '../../assets/gold/settings.png'
 import { useScrolled } from './useScrolled'
+import { useHoldPageStill } from './holdPageStill'
 import './PlayerHeader.css'
 
 // Phones and tablets held upright get the supervisor tile home instead of the sidebar.
@@ -218,6 +219,7 @@ function AppShell({ route, children }) {
   const cashbackWaiting = useCashbackWaiting(route === 'supervisor' && roomFeatures?.cashback === true, location.pathname)
   const [unreadChatError, setUnreadChatError] = useState('')
   const scrolled = useScrolled(route === 'customer')
+  useHoldPageStill()
   const menuRef = useRef(null)
   const notificationRef = useRef(null)
   const sidebarRef = useRef(null)

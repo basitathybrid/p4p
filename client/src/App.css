@@ -9435,6 +9435,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
     margin: 0;
     padding: 8px;
     overflow-y: auto;
+    /* At its end the menu stops; the page behind it stays still. */
+    overscroll-behavior: contain;
     border-radius: 18px;
     box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
   }
