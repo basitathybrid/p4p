@@ -1,10 +1,10 @@
 // The words on the Rules & Disclaimer page. In `text`, a string is a paragraph and a list is a
 // list of points. Anything in [square brackets] is still to be confirmed and is shown in gold.
-// DRAFT puts a note on the page. To finish: replace every [bracket], set UPDATED (the date
-// players see) and turn DRAFT off.
+// DRAFT puts a "not final yet" note on the page. Change UPDATED (the date players see) whenever
+// the words change.
 
-export const DRAFT = true
-export const UPDATED = ''
+export const DRAFT = false
+export const UPDATED = 'December 26, 2026'
 
 export const LEGAL_PARTS = [
   {
