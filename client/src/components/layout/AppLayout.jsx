@@ -579,13 +579,14 @@ export function AppLayout({ route, children }) {
           <div className="brand-stack">
             <div className="brand-mark">
               {route === 'customer' ? (
-                <>
+                // The way home from every page; on the home page itself it goes back to the top.
+                <Link to="/customer" className="brand-home" aria-label="Play4Perks, go to Home" onClick={() => { setMobileNavOpen(false); window.scrollTo({ top: 0 }) }}>
                   <span className="brand-emblem">
                     <ShiningPicture src={play4PerksIcon} shining={shining} onShone={onShone} />
-                    <ShiningPicture src={play4PerksWord} alt="Play4Perks" shining={shining} />
+                    <ShiningPicture src={play4PerksWord} shining={shining} />
                   </span>
-                  <ShiningPicture className="brand-emblem-small" src={play4PerksIcon} alt="Play4Perks" shining={shining} onShone={onShone} />
-                </>
+                  <ShiningPicture className="brand-emblem-small" src={play4PerksIcon} shining={shining} onShone={onShone} />
+                </Link>
               ) : (
                 <>
                   <img className="brand-logo" src={play4PerksLogo} alt="Play4Perks" />
@@ -812,12 +813,6 @@ export function AppLayout({ route, children }) {
           {isStaffPortal && (location.pathname !== currentRole.path || location.hash) && (
             <Link to={currentRole.path} className="supervisor-mobile-back">
               <Icon name="chevron" className="supervisor-mobile-back-icon" />
-              <span>Home</span>
-            </Link>
-          )}
-          {route === 'customer' && location.pathname !== '/customer' && (
-            <Link to="/customer" className="customer-mobile-back">
-              <Icon name="chevron" className="customer-mobile-back-icon" />
               <span>Home</span>
             </Link>
           )}

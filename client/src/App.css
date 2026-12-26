@@ -9326,7 +9326,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 /* ── Customer tile home on phones and tablets ─────────────────────────────
    Phones and tablets held upright (max-width: 1024px). Wider screens keep the
    desktop dashboard and sidebar. */
-.customer-mobile-back,
 .customer-bottom-bar {
   display: none;
 }
@@ -9440,27 +9439,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 @media (max-width: 1024px) {
   .customer-shell .content-area {
     padding-bottom: 104px;
-  }
-
-  .customer-shell .customer-mobile-back {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    margin: 0 0 12px;
-    padding: 7px 14px 7px 8px;
-    border: 1px solid rgba(245, 197, 66, 0.45);
-    border-radius: 999px;
-    background: rgba(38, 12, 78, 0.72);
-    color: #f6ebff;
-    font-size: 13px;
-    font-weight: 700;
-    text-decoration: none;
-  }
-
-  .customer-mobile-back-icon {
-    width: 18px;
-    height: 18px;
-    transform: rotate(180deg);
   }
 
   .customer-shell .customer-bottom-bar {
@@ -11478,6 +11456,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 /* Players: the golden square emblem. On a computer the words stand under it in the side menu;
    on phones and tablets the emblem alone sits in the top bar. */
+.brand-home { display: block; border-radius: 18px; color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.brand-home:focus-visible { outline: 2px solid #ffe08a; outline-offset: 2px; }
 .brand-emblem { display: grid; justify-items: center; gap: 9px; }
 .brand-emblem .logo-shine:first-child { width: 96px; filter: drop-shadow(0 0 12px rgba(245, 197, 66, 0.3)); }
 .brand-emblem .logo-shine:last-child { width: 118px; }
