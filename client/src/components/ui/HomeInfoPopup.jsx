@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from './Icon'
 
-const CLOSE_MS = 200
+const CLOSE_MS = 320 // as long as the closing animation in homeExtras.css
 
 // Explains one of the home page's options. A real dialog, so the keyboard stays inside it, Esc
 // closes it, and the page behind is dimmed and cannot be used meanwhile.

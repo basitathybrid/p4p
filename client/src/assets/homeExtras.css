@@ -3,6 +3,26 @@
 /* The logo picture is wider than it looks and lay over the menu button, which then missed taps. */
 .p4p-menu-button, .p4p-rules { z-index: 2; }
 
+/* The four-dot menu grows out of its button and goes back into it. */
+.p4p-menu {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateY(-14px) scale(.88);
+  transform-origin: 20px 0;
+  transition: opacity .28s ease-in-out, transform .28s ease-in-out, visibility 0s .28s;
+}
+.p4p-menu.is-open {
+  visibility: visible;
+  opacity: 1;
+  pointer-events: auto;
+  transform: none;
+  transition: opacity .36s ease, transform .36s cubic-bezier(.25, .8, .35, 1.08), visibility 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .p4p-menu, .p4p-menu.is-open { transition: none; }
+}
+
 /* The options open a pop-up, so they are buttons. */
 .p4p-feature-card { font-family: inherit; cursor: pointer; transition: transform .15s, border-color .15s; }
 .p4p-feature-card:hover { border-color: #ffd95a; }
@@ -127,11 +147,11 @@
   box-shadow: 0 0 34px rgba(176, 40, 255, .55);
   color: #fff;
   font-family: 'Manrope', Arial, sans-serif;
-  animation: home-info-in .26s cubic-bezier(.2, .9, .3, 1.15) both;
+  animation: home-info-in .42s cubic-bezier(.25, .8, .35, 1.08) both;
 }
-.home-info::backdrop { background: rgba(5, 0, 12, .74); animation: home-info-dim .26s ease both; }
-.home-info.is-closing { animation: home-info-out .2s ease-in both; }
-.home-info.is-closing::backdrop { animation: home-info-undim .2s ease-in both; }
+.home-info::backdrop { background: rgba(5, 0, 12, .74); animation: home-info-dim .42s ease both; }
+.home-info.is-closing { animation: home-info-out .32s ease-in-out both; }
+.home-info.is-closing::backdrop { animation: home-info-undim .32s ease-in-out both; }
 
 .home-info-card { position: relative; box-sizing: border-box; padding: 28px 24px 26px; text-align: center; }
 .home-info-icon { display: block; font-size: 58px; line-height: 1.1; filter: drop-shadow(0 0 14px rgba(245, 197, 66, .45)); }
@@ -157,8 +177,8 @@
 .home-info-close:focus-visible { outline: 2px solid #ffd95a; outline-offset: 2px; }
 .home-info-close svg { width: 20px; height: 20px; }
 
-@keyframes home-info-in { from { opacity: 0; transform: translateY(18px) scale(.92); } }
-@keyframes home-info-out { to { opacity: 0; transform: translateY(12px) scale(.95); } }
+@keyframes home-info-in { from { opacity: 0; transform: translateY(26px) scale(.88); } }
+@keyframes home-info-out { to { opacity: 0; transform: translateY(20px) scale(.9); } }
 @keyframes home-info-dim { from { opacity: 0; } }
 @keyframes home-info-undim { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {

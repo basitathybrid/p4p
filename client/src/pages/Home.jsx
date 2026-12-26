@@ -136,12 +136,11 @@ export default function Home() {
 
           <Link to="/rules" className="p4p-rules"><img src={rulesPicture} alt="" />Rules</Link>
 
-          {menuOpen && (
-            <nav className="p4p-menu" ref={menuRef}>
-              <Link to="/signup">Create Account</Link>
-              <Link to="/login">Sign In</Link>
-            </nav>
-          )}
+          {/* Always there, so that it can also close smoothly; hidden it cannot be tapped or reached. */}
+          <nav className={`p4p-menu${menuOpen ? ' is-open' : ''}`} ref={menuRef} aria-label="Account">
+            <Link to="/signup">Create Account</Link>
+            <Link to="/login">Sign In</Link>
+          </nav>
         </header>
 
         <div className="p4p-actions">
