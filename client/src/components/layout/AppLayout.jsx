@@ -223,9 +223,14 @@ export function AppLayout({ route, children }) {
         setMenuOpen(false)
       }
     }
+    const handleLeave = () => setMenuOpen(false)
 
     document.addEventListener('mousedown', handleClickOutside)
-    return () => document.removeEventListener('mousedown', handleClickOutside)
+    window.addEventListener('blur', handleLeave)
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside)
+      window.removeEventListener('blur', handleLeave)
+    }
   }, [])
 
   useEffect(() => {
@@ -239,19 +244,24 @@ export function AppLayout({ route, children }) {
     return () => document.removeEventListener('mousedown', handleClickOutside)
   }, [])
 
-  // The menu closes on a tap anywhere outside it, and on Escape. The clear layer behind it is part
-  // of the sidebar and closes on click, so that tap does not also press what is under it. The
-  // player's picture opens and closes it by itself.
+  // The menu closes on a tap anywhere outside it (the top bar too), on Escape, and when the person
+  // clicks away from the page altogether. Left out here: the menu itself, the buttons that open and
+  // close it by themselves, and the clear layer over the page, which closes it on click so that the
+  // tap does not also press what is under it.
   useEffect(() => {
     if (!mobileNavOpen) return undefined
-    const close = (event) => {
-      if (event.type === 'keydown' ? event.key === 'Escape' : !sidebarRef.current?.contains(event.target) && !menuRef.current?.contains(event.target)) setMobileNavOpen(false)
+    const close = () => setMobileNavOpen(false)
+    const onTap = (event) => {
+      if (!event.target.closest?.('.sidebar-nav, .mobile-nav-toggle, .mobile-nav-scrim, .toolbar-user')) close()
     }
-    document.addEventListener('pointerdown', close)
-    document.addEventListener('keydown', close)
+    const onKey = (event) => { if (event.key === 'Escape') close() }
+    document.addEventListener('pointerdown', onTap)
+    document.addEventListener('keydown', onKey)
+    window.addEventListener('blur', close)
     return () => {
-      document.removeEventListener('pointerdown', close)
-      document.removeEventListener('keydown', close)
+      document.removeEventListener('pointerdown', onTap)
+      document.removeEventListener('keydown', onKey)
+      window.removeEventListener('blur', close)
     }
   }, [mobileNavOpen])
 
@@ -593,7 +603,7 @@ export function AppLayout({ route, children }) {
   return (
     <div className={`app-shell ${route === 'customer' ? `customer-shell${scrolled ? ' is-scrolled' : ''}` : route === 'supervisor' ? 'supervisor-shell' : route === 'basic' ? 'basic-shell' : ''}`}>
       <aside className="sidebar" ref={sidebarRef}>
-        {mobileNavOpen && <div className="mobile-nav-scrim" aria-hidden="true" onClick={() => setMobileNavOpen(false)} />}
+        {mobileNavOpen && <div className="mobile-nav-scrim" aria-hidden="true" onClick={() => setMobileNavOpen(false)} onPointerCancel={() => setMobileNavOpen(false)} />}
         <div className="brand-block">
           <div className="brand-stack">
             <div className="brand-mark">
