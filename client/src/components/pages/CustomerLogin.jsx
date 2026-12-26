@@ -4,7 +4,7 @@ import config from '../../config'
 import { Icon } from '../ui/Icon'
 import { UsFlag } from '../ui/UsFlag'
 import { askForGameRoom } from '../../roomChoice'
-import play4PerksLogo from '../../assets/play4perks-logo.png'
+import { AuthField, AuthPage, PasswordEye } from '../layout/AuthPage'
 import { trackEvent } from '../../analytics'
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -135,76 +135,34 @@ export function CustomerLoginPage() {
   }
 
   return (
-    <main className="customer-login-shell">
-      <div className="login-glow login-glow-one" />
-      <div className="login-glow login-glow-two" />
-      <div className="login-lion-shadow" aria-hidden="true"><img src={play4PerksLogo} alt="" /></div>
-      <div className="login-crown" aria-hidden="true">♕</div>
-      <div className="login-gift" aria-hidden="true"><span className="gift-bow" /><span className="gift-lid" /></div>
-      <div className="login-controller" aria-hidden="true" />
-      <div className="customer-login-content">
-        <img className="customer-login-logo" src={play4PerksLogo} alt="Play4Perks" />
-        <p className="login-tagline">PLAY MORE <span>EARN MORE</span></p>
-        <p className="login-reward-copy">Real Players<br />Real Rewards</p>
-        <section className="customer-login-card">
-        <div className="signup-header customer-login-header">
-          <div>
-            <p className="eyebrow">P4P Account</p>
-            <h1>Customer <span>Login</span></h1>
-            <p className="customer-login-intro">Welcome back! Log in to access your account and keep earning rewards.</p>
+    <AuthPage title="Customer" accent="Login" intro="Welcome back! Log in to access your account and keep earning rewards." status={status}>
+      {showPasswordReset ? (
+        <form onSubmit={handlePasswordReset} className="auth-form" noValidate>
+          <div className="auth-fields is-one">
+            <AuthField label="Account Email Address" icon="mail" error={resetError}>
+              <input type="email" name="resetEmail" autoComplete="email" value={resetEmail} onChange={(event) => { setResetEmail(event.target.value); if (resetError) setResetError('') }} placeholder="name@example.com" aria-invalid={Boolean(resetError)} />
+            </AuthField>
           </div>
-        </div>
-
-        {status.message && (
-          <div className={`status-banner ${status.type}`}>{status.message}</div>
-        )}
-
-        {showPasswordReset ? (
-          <form onSubmit={handlePasswordReset} className="signup-form customer-login-form" noValidate>
-            <label>
-              Account Email Address
-              <span className="login-input-wrap"><Icon name="mail" /><input type="email" id="resetEmail" name="resetEmail" autoComplete="email" value={resetEmail} onChange={(event) => { setResetEmail(event.target.value); if (resetError) setResetError('') }} placeholder="name@example.com" className={resetError ? 'input-error' : ''} /></span>
-              {resetError && <span className="field-error-msg">{resetError}</span>}
-            </label>
-            <div className="signup-actions">
-              <button type="submit" className="primary-btn" disabled={loading}>{loading ? 'Sending...' : 'Email Temporary Password'}</button>
-              <button type="button" className="secondary-btn" onClick={() => { setShowPasswordReset(false); setStatus({ type: 'idle', message: '' }) }} disabled={loading}>Back to Login</button>
-            </div>
-          </form>
-        ) : (
-          <form onSubmit={handleSubmit} className="signup-form customer-login-form" noValidate>
-            <div className="login-field">
-              <label>
-                Phone Number
-                <span className="login-input-wrap"><UsFlag /><input name="identifier" autoComplete="username" value={form.identifier} onChange={handleChange} placeholder="5551234567" className={fieldErrors.identifier ? 'input-error' : ''} /></span>
-                {fieldErrors.identifier && <span className="field-error-msg">{fieldErrors.identifier}</span>}
-              </label>
-            </div>
-            <div className="login-field">
-              <label>
-                Password
-                <span className="login-input-wrap"><Icon name="lock" /><input type={showPassword ? 'text' : 'password'} name="password" autoComplete="current-password" value={form.password} onChange={handleChange} placeholder="Your password" className={fieldErrors.password ? 'input-error' : ''} /><button type="button" className="password-toggle" aria-label={showPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPassword((visible) => !visible)}><Icon name={showPassword ? 'eye' : 'eyeOff'} /></button></span>
-                {fieldErrors.password && <span className="field-error-msg">{fieldErrors.password}</span>}
-              </label>
-            </div>
-
-            <div className="signup-actions">
-              <button type="submit" className="primary-btn" disabled={loading}>
-                <span>{loading ? 'Logging in...' : 'Log In'}</span><Icon name="arrowRight" />
-              </button>
-              <button type="button" className="link-btn" onClick={() => { setShowPasswordReset(true); setStatus({ type: 'idle', message: '' }) }}>Forgot password?</button>
-            </div>
-          </form>
-        )}
-
-        <div className="login-divider"><span>OR</span></div>
-        <p className="otp-label login-signup-prompt">
-          New here? <Link to="/signup">Create an account <Icon name="arrowRight" /></Link>
-        </p>
-        </section>
-        <p className="login-bottom-copy">More<br />Than Just Play</p>
-      </div>
-    </main>
+          <button type="submit" className="auth-button" disabled={loading}>{loading ? 'Sending...' : 'Email Temporary Password'}</button>
+          <button type="button" className="auth-second" onClick={() => { setShowPasswordReset(false); setStatus({ type: 'idle', message: '' }) }} disabled={loading}>Back to Login</button>
+        </form>
+      ) : (
+        <form onSubmit={handleSubmit} className="auth-form" noValidate>
+          <div className="auth-fields is-one">
+            <AuthField label="Phone Number" icon={<UsFlag />} error={fieldErrors.identifier}>
+              <input name="identifier" inputMode="tel" autoComplete="username" value={form.identifier} onChange={handleChange} placeholder="5551234567" aria-invalid={Boolean(fieldErrors.identifier)} />
+            </AuthField>
+            <AuthField label="Password" icon="lock" error={fieldErrors.password}>
+              <input type={showPassword ? 'text' : 'password'} name="password" autoComplete="current-password" value={form.password} onChange={handleChange} placeholder="Your password" aria-invalid={Boolean(fieldErrors.password)} />
+              <PasswordEye shown={showPassword} onToggle={() => setShowPassword((visible) => !visible)} />
+            </AuthField>
+          </div>
+          <button type="submit" className="auth-button" disabled={loading}><span>{loading ? 'Logging in...' : 'Log In'}</span><Icon name="arrowRight" /></button>
+          <button type="button" className="auth-link" onClick={() => { setShowPasswordReset(true); setStatus({ type: 'idle', message: '' }) }}>Forgot password?</button>
+        </form>
+      )}
+      <p className="auth-switch">New here? <Link to="/signup">Create an account</Link></p>
+    </AuthPage>
   )
 }
 

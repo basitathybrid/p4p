@@ -43,6 +43,3 @@
 }
 
 .customer-dashboard-shell .dashboard-inner > .diamond-countdown { margin-bottom: 16px; }
-
-/* Sign-up: as wide as the form below it, always in one column. */
-.customer-signup-content > .diamond-countdown { grid-template-columns: minmax(0, 1fr); width: 100%; margin-bottom: 14px; padding: 14px 16px; }

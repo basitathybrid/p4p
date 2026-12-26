@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import config from '../../config'
-import play4PerksLogo from '../../assets/play4perks-logo.png'
+import { AuthField, AuthPage, PasswordEye } from '../layout/AuthPage'
 import { Icon } from '../ui/Icon'
 import { UsFlag } from '../ui/UsFlag'
 import { DiamondCountdown } from '../ui/DiamondCountdown'
@@ -98,6 +98,8 @@ export function CustomerSignupPage() {
   const [otpCode, setOtpCode] = useState('')
   const [showPasswords, setShowPasswords] = useState({ password: false, confirmPassword: false })
   const [otpError, setOtpError] = useState('')
+  // Open from the start for a friend's invite link, so the code in it is seen.
+  const [showMore, setShowMore] = useState(() => Boolean(form.referralCode))
   const [step, setStep] = useState('form')
   const [status, setStatus] = useState({ type: 'idle', message: '' })
   const [loading, setLoading] = useState(false)
@@ -282,181 +284,115 @@ export function CustomerSignupPage() {
     setStatus({ type: 'idle', message: '' })
   }
 
+  const change = (name) => ({ name, value: form[name], onChange: handleChange, 'aria-invalid': Boolean(fieldErrors[name]) })
+  const eye = (name) => <PasswordEye shown={showPasswords[name]} onToggle={() => setShowPasswords((current) => ({ ...current, [name]: !current[name] }))} />
+  const referralProblem = fieldErrors.referralCode || referralError
+  const moreOpen = showMore || Boolean(referralProblem)
+
   return (
-    <main className="customer-signup-shell">
-      <div className="signup-light signup-light-one" />
-      <div className="signup-light signup-light-two" />
-      <div className="login-gift" aria-hidden="true"><span className="gift-bow" /><span className="gift-lid" /></div>
-      <div className="signup-controller" aria-hidden="true" />
-      <div className="customer-signup-content">
-        <img className="customer-signup-logo" src={play4PerksLogo} alt="Play4Perks" />
-        <p className="signup-tagline">PLAY MORE <span>EARN MORE</span></p>
-        <p className="login-reward-copy">Real Players<br />Real Rewards</p>
-        {room?.welcomePlanned && ['form', 'success'].includes(step) && (
-          <DiamondCountdown
-            planned={room.welcomePlanned}
-            title={step === 'success' ? 'Diamond starts in' : 'Join now, be Diamond in'}
-            note={step === 'success' ? 'You will be Diamond as soon as it starts and your account is approved.' : 'Every approved player becomes Diamond. Sign up now, so your account is ready.'}
+    <AuthPage title="Rewards" accent="Application" intro={step === 'form' ? 'Create your account and start earning amazing rewards!' : ''} status={status} keepForm={step === 'form'}>
+      {room?.welcomePlanned && ['form', 'success'].includes(step) && (
+        <DiamondCountdown
+          planned={room.welcomePlanned}
+          title={step === 'success' ? 'Diamond starts in' : 'Join now, be Diamond in'}
+          note={step === 'success' ? 'You will be Diamond as soon as it starts and your account is approved.' : 'Every approved player becomes Diamond. Sign up now, so your account is ready.'}
+        />
+      )}
+
+      {step === 'form' && (
+        <form onSubmit={handleRequestOtp} className="auth-form" noValidate>
+          <div className="auth-fields">
+            <AuthField label="Game Room ID" icon="gamepad" note={room && `You are joining ${room.name}`} error={fieldErrors.roomCode || roomError}>
+              <input {...change('roomCode')} inputMode="numeric" autoComplete="off" placeholder="e.g. 6326749" />
+            </AuthField>
+            <AuthField label="Player Mobile ID" icon="gamepad" error={fieldErrors.playerMobileId}>
+              <input {...change('playerMobileId')} placeholder="M-665-778-889" />
+            </AuthField>
+            <AuthField label="Full Name" icon="user" error={fieldErrors.name}>
+              <input {...change('name')} autoComplete="name" placeholder="Your name" />
+            </AuthField>
+            <AuthField label="Phone Number" icon={<UsFlag />} error={fieldErrors.phone}>
+              <input {...change('phone')} inputMode="tel" autoComplete="tel" placeholder="5551234567" />
+            </AuthField>
+            <AuthField label="Email Address" icon="mail" error={fieldErrors.email} wide>
+              <input {...change('email')} type="email" autoComplete="email" placeholder="name@example.com" />
+            </AuthField>
+            <AuthField label="Password" icon="lock" error={fieldErrors.password}>
+              <input {...change('password')} type={showPasswords.password ? 'text' : 'password'} autoComplete="new-password" placeholder="At least 8" />
+              {eye('password')}
+            </AuthField>
+            <AuthField label="Confirm Password" icon="lock" error={fieldErrors.confirmPassword}>
+              <input {...change('confirmPassword')} type={showPasswords.confirmPassword ? 'text' : 'password'} autoComplete="new-password" placeholder="Type again" />
+              {eye('confirmPassword')}
+            </AuthField>
+
+            <button type="button" className="auth-more" aria-expanded={moreOpen} onClick={() => setShowMore(!moreOpen)}>
+              <span>Add more details (optional)<small>Facebook, Instagram, Telegram, Referral Code</small></span>
+              <Icon name="chevron-down" />
+            </button>
+            {moreOpen && <>
+              <AuthField label="Facebook Link" icon="facebook"><input {...change('facebook')} placeholder="Optional" /></AuthField>
+              <AuthField label="Instagram Handle" icon="instagram"><input {...change('instagram')} placeholder="Optional" /></AuthField>
+              <AuthField label="Telegram ID" icon="telegram"><input {...change('telegram')} placeholder="Optional" /></AuthField>
+              <AuthField
+                label="Referral Code"
+                icon="gift"
+                note={referral && !fieldErrors.referralCode && `${referral.inviterName} invited you${referral.friendReward ? `. You can get $${referral.friendReward} game credit after you deposit $${referral.minDeposit}` : ''}`}
+                error={referralProblem}
+              >
+                <input {...change('referralCode')} autoComplete="off" autoCapitalize="characters" placeholder="Optional" />
+              </AuthField>
+            </>}
+          </div>
+
+          {/* A new tab, so what is already filled in is not lost. */}
+          <p className="auth-agree">By signing up you agree to our <a href="/rules" target="_blank" rel="noopener">Rules &amp; Disclaimer</a>.</p>
+          <button type="submit" className="auth-button" disabled={loading}>
+            <Icon name="message" /><span>{loading ? 'Sending OTP...' : 'Send SMS OTP'}</span><Icon name="arrowRight" />
+          </button>
+          <p className="auth-switch">Already have an account? <Link to="/login">Sign In</Link></p>
+        </form>
+      )}
+
+      {step === 'otp' && (
+        <form onSubmit={handleVerifyOtp} className="auth-step" noValidate>
+          <p>Enter the 6-digit OTP sent to {form.phone}</p>
+          <input
+            className="auth-code otp-input"
+            aria-label="6-digit OTP"
+            aria-invalid={Boolean(otpError)}
+            inputMode="numeric"
+            maxLength={6}
+            value={otpCode}
+            onChange={(event) => {
+              setOtpCode(event.target.value.replace(/\D/g, '').slice(0, 6))
+              if (otpError) setOtpError('')
+            }}
+            placeholder="123456"
           />
-        )}
-        <section className="customer-signup-card">
-        <div className="signup-header customer-signup-header">
-          <div>
-            <p className="eyebrow">Customer Signup</p>
-            <h1>Rewards <span>Application</span></h1>
-            <p className="customer-signup-intro">Create your account and start earning amazing rewards!</p>
-          </div>
-          <span className="phase-tag">2FA Required</span>
+          {otpError && <span className="auth-error">{otpError}</span>}
+          <button type="submit" className="auth-button" disabled={loading}>{loading ? 'Verifying...' : 'Verify OTP'}</button>
+          <button type="button" className="auth-second" onClick={startOver}>Restart Signup</button>
+        </form>
+      )}
+
+      {step === 'locked' && (
+        <div className="auth-step">
+          <h2>Signup Locked</h2>
+          <p>You have exceeded the OTP attempt limit. Please wait {Math.ceil(lockoutRemaining / 60)} minutes before restarting the signup flow.</p>
+          <button type="button" className="auth-button" onClick={() => navigate('/login')} disabled={lockoutRemaining > 0}>Restart</button>
         </div>
+      )}
 
-        {status.message && (
-          <div className={`status-banner ${status.type}`}>
-            {status.message}
-            {status.loginLink && <> <Link to="/login">Go to Login</Link></>}
-          </div>
-        )}
-
-        {step === 'form' && (
-          <form onSubmit={handleRequestOtp} className="signup-form" noValidate>
-            <div className="field-row">
-              <label>
-                Game Room ID
-                <span className="signup-input-wrap"><Icon name="gamepad" /><input name="roomCode" inputMode="numeric" autoComplete="off" value={form.roomCode} onChange={handleChange} placeholder="Given to you by your game room" className={fieldErrors.roomCode || roomError ? 'input-error' : ''} /></span>
-                {room && <span className="signup-room-found"><Icon name="check" /> You are joining {room.name}</span>}
-                {(fieldErrors.roomCode || roomError) && <span className="field-error-msg">{fieldErrors.roomCode || roomError}</span>}
-              </label>
-            </div>
-
-            <div className="field-row two-up">
-              <label>
-                Full Name
-                <span className="signup-input-wrap"><Icon name="user" /><input name="name" autoComplete="name" value={form.name} onChange={handleChange} placeholder="Enter full name" className={fieldErrors.name ? 'input-error' : ''} /></span>
-                {fieldErrors.name && <span className="field-error-msg">{fieldErrors.name}</span>}
-              </label>
-              <label>
-                Phone Number
-                <span className="signup-input-wrap"><UsFlag /><input name="phone" autoComplete="tel" value={form.phone} onChange={handleChange} placeholder="5551234567" className={fieldErrors.phone ? 'input-error' : ''} /></span>
-                {fieldErrors.phone && <span className="field-error-msg">{fieldErrors.phone}</span>}
-              </label>
-            </div>
-
-            <div className="field-row two-up">
-              <label>
-                Email Address
-                <span className="signup-input-wrap"><Icon name="mail" /><input type="email" name="email" autoComplete="email" value={form.email} onChange={handleChange} placeholder="name@example.com" className={fieldErrors.email ? 'input-error' : ''} /></span>
-                {fieldErrors.email && <span className="field-error-msg">{fieldErrors.email}</span>}
-              </label>
-              <label>
-                Player Mobile ID
-                <span className="signup-input-wrap"><Icon name="gamepad" /><input name="playerMobileId" value={form.playerMobileId} onChange={handleChange} placeholder="e.g. M-665-778-889" className={fieldErrors.playerMobileId ? 'input-error' : ''} /></span>
-                {fieldErrors.playerMobileId && <span className="field-error-msg">{fieldErrors.playerMobileId}</span>}
-              </label>
-            </div>
-
-            <div className="field-row two-up">
-              <label>
-                Password
-                <span className="signup-input-wrap"><Icon name="lock" /><input type={showPasswords.password ? 'text' : 'password'} name="password" autoComplete="new-password" value={form.password} onChange={handleChange} placeholder="At least 8 characters" className={fieldErrors.password ? 'input-error' : ''} /><button type="button" className="password-toggle" aria-label={showPasswords.password ? 'Hide password' : 'Show password'} onClick={() => setShowPasswords((current) => ({ ...current, password: !current.password }))}><Icon name={showPasswords.password ? 'eye' : 'eyeOff'} /></button></span>
-                {fieldErrors.password && <span className="field-error-msg">{fieldErrors.password}</span>}
-              </label>
-              <label>
-                Confirm Password
-                <span className="signup-input-wrap"><Icon name="lock" /><input type={showPasswords.confirmPassword ? 'text' : 'password'} name="confirmPassword" autoComplete="new-password" value={form.confirmPassword} onChange={handleChange} placeholder="Re-enter password" className={fieldErrors.confirmPassword ? 'input-error' : ''} /><button type="button" className="password-toggle" aria-label={showPasswords.confirmPassword ? 'Hide password' : 'Show password'} onClick={() => setShowPasswords((current) => ({ ...current, confirmPassword: !current.confirmPassword }))}><Icon name={showPasswords.confirmPassword ? 'eye' : 'eyeOff'} /></button></span>
-                {fieldErrors.confirmPassword && <span className="field-error-msg">{fieldErrors.confirmPassword}</span>}
-              </label>
-            </div>
-
-            <div className="field-row two-up">
-              <label>
-                Facebook Link
-                <span className="signup-input-wrap"><Icon name="facebook" /><input name="facebook" value={form.facebook} onChange={handleChange} placeholder="Optional" /></span>
-              </label>
-              <label>
-                Instagram Handle
-                <span className="signup-input-wrap"><Icon name="instagram" /><input name="instagram" value={form.instagram} onChange={handleChange} placeholder="Optional" /></span>
-              </label>
-            </div>
-
-            <div className="field-row two-up">
-              <label>
-                Telegram ID
-                <span className="signup-input-wrap"><Icon name="telegram" /><input name="telegram" value={form.telegram} onChange={handleChange} placeholder="Optional" /></span>
-              </label>
-              <label>
-                Referral Code
-                <span className="signup-input-wrap"><Icon name="gift" /><input name="referralCode" autoComplete="off" autoCapitalize="characters" value={form.referralCode} onChange={handleChange} placeholder="Optional, from a friend" className={fieldErrors.referralCode || referralError ? 'input-error' : ''} /></span>
-                {referral && !fieldErrors.referralCode && <span className="signup-room-found"><Icon name="check" /> {referral.inviterName} invited you{referral.friendReward ? `. You can get $${referral.friendReward} game credit after you deposit $${referral.minDeposit}` : ''}</span>}
-                {(fieldErrors.referralCode || referralError) && <span className="field-error-msg">{fieldErrors.referralCode || referralError}</span>}
-              </label>
-            </div>
-
-            {/* A new tab, so what is already filled in is not lost. */}
-            <p className="signup-agree">By signing up you agree to our <a href="/rules" target="_blank" rel="noopener">Rules &amp; Disclaimer</a>.</p>
-            <div className="signup-actions">
-              <button type="submit" className="primary-btn" disabled={loading}>
-                <Icon name="message" />
-                <span>{loading ? 'Sending OTP...' : 'Send SMS OTP'}</span>
-                <Icon name="arrowRight" />
-              </button>
-            </div>
-            <div className="login-divider"><span>OR</span></div>
-            <p className="otp-label">
-              Already have an account? <Link to="/login">Go to Login</Link>
-            </p>
-          </form>
-        )}
-
-        {step === 'otp' && (
-          <form onSubmit={handleVerifyOtp} className="otp-form" noValidate>
-            <p className="otp-label">Enter the 6-digit OTP sent to {form.phone}</p>
-            <input
-              className={`otp-input${otpError ? ' input-error' : ''}`}
-              inputMode="numeric"
-              maxLength={6}
-              value={otpCode}
-              onChange={(event) => {
-                setOtpCode(event.target.value.replace(/\D/g, '').slice(0, 6))
-                if (otpError) setOtpError('')
-              }}
-              placeholder="123456"
-            />
-            {otpError && <span className="field-error-msg">{otpError}</span>}
-            <div className="signup-actions">
-              <button type="submit" className="primary-btn" disabled={loading}>
-                {loading ? 'Verifying...' : 'Verify OTP'}
-              </button>
-              <button type="button" className="secondary-btn" onClick={startOver}>Restart Signup</button>
-            </div>
-          </form>
-        )}
-
-        {step === 'locked' && (
-          <div className="locked-state">
-            <h2>Signup Locked</h2>
-            <p>
-              You have exceeded the OTP attempt limit. Please wait {Math.ceil(lockoutRemaining / 60)} minutes before restarting the signup flow.
-            </p>
-            <button type="button" className="primary-btn" onClick={() => navigate('/login')} disabled={lockoutRemaining > 0}>Restart</button>
-          </div>
-        )}
-
-        {step === 'success' && (
-          <div className="success-state">
-            <h2>Application Submitted</h2>
-            <p>Your signup has passed SMS verification and is now in Pending Review{room ? ` with ${room.name}` : ''}.</p>
-            <Link to="/login" className="primary-btn">Go to Login</Link>
-            <button type="button" className="secondary-btn" onClick={startOver}>Create Another Application</button>
-          </div>
-        )}
-        </section>
-        <div className="signup-feature-strip" aria-hidden="true">
-          <div><span className="feature-mark">P</span><strong>PLAY</strong><small>Your Favorite Games</small></div>
-          <div><span className="feature-mark">E</span><strong>EARN</strong><small>Exclusive Rewards</small></div>
-          <div><span className="feature-mark">R</span><strong>REDEEM</strong><small>Real Perks</small></div>
+      {step === 'success' && (
+        <div className="auth-step">
+          <h2>Application Submitted</h2>
+          <p>Your signup has passed SMS verification and is now in Pending Review{room ? ` with ${room.name}` : ''}.</p>
+          <Link to="/login" className="auth-button">Go to Login</Link>
+          <button type="button" className="auth-second" onClick={startOver}>Create Another Application</button>
         </div>
-        <p className="login-bottom-copy">More<br />Than Just Play</p>
-      </div>
-    </main>
+      )}
+    </AuthPage>
   )
 }
 

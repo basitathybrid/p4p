@@ -9,7 +9,6 @@
   }
 
   /* The grey hints may be smaller, so the long ones still fit on a small phone. */
-  .customer-signup-card .signup-form input:not(.otp-input)::placeholder,
   .feed-comment-form input::placeholder { font-size: 13px; }
 
   /* The sign-up code is meant to be large. */
