@@ -1,0 +1,17 @@
+/* An iPhone zooms the whole page in when a box with writing smaller than 16px is tapped, and
+   leaves it zoomed. So on phones and tablets every box that is typed in or chosen from is at
+   least 16px, whatever its own page says. Computers keep the size of each page. */
+@media (hover: none) and (pointer: coarse) {
+  input:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'], [type='button'], [type='submit']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* The grey hints may be smaller, so the long ones still fit on a small phone. */
+  .customer-signup-card .signup-form input:not(.otp-input)::placeholder,
+  .feed-comment-form input::placeholder { font-size: 13px; }
+
+  /* The sign-up code is meant to be large. */
+  input.otp-input { font-size: 20px !important; }
+}
