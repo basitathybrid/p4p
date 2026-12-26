@@ -182,7 +182,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     <div className="customer-mobile-home">
       <HomeBannerCarousel />
       {countdown && <DiamondCountdown planned={countdown} title="You'll be Diamond in" steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />}
-      <DailySpinHome phone={application?.phone} onWon={onSpinWon} />
+      <DailySpinHome onWon={onSpinWon} />
       <PromoHomeCards />
       <section className={`cm-summary${welcome ? ' is-welcome' : ''}`} aria-label="Your membership">
         <div className="cm-summary-top">

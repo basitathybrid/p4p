@@ -127,12 +127,16 @@ function SpinPopup({ spin, onResult, onClose }) {
   )
 }
 
-// On the player's home page while the Daily Spin is on. The wheel opens by itself after signing
-// in, once a visit, as long as there is a spin to take; the card opens it again.
-export function DailySpinHome({ phone = '', onWon }) {
+// Which sign-in and day the wheel was already shown for. Kept only while the page is loaded, so it
+// opens again after a refresh or a new sign-in, but not each time the player comes back to Home.
+let shownFor = ''
+const visit = (day) => `${window.localStorage.getItem('p4p_customer_token')}:${day}`
+
+// On the player's home page while the Daily Spin is on. The wheel opens by itself when the player
+// signs in or opens the app, until that day's spin is taken; the card opens it again.
+export function DailySpinHome({ onWon }) {
   const { features } = useRoomFeatures('customer')
   const on = features.daily_spin === true
-  const shownKey = `p4p_spin_shown:${phone}`
   const [spin, setSpin] = useState(null)
   const [open, setOpen] = useState(false)
   const here = useRef(false)
@@ -144,15 +148,15 @@ export function DailySpinHome({ phone = '', onWon }) {
 
   // The first look, and again on every new day while the app stays open.
   const offer = useCallback(() => load().then((loaded) => {
-    if (here.current && loaded && !loaded.mine && !loaded.soldOut && window.sessionStorage.getItem(shownKey) !== loaded.day) setOpen(true)
-  }), [load, shownKey])
+    if (here.current && loaded && !loaded.mine && !loaded.soldOut && shownFor !== visit(loaded.day)) setOpen(true)
+  }), [load])
   useEffect(() => {
     here.current = true
     if (on) offer()
     return () => { here.current = false }
   }, [on, offer])
   // Remembered once it is really on the screen, not when the player left the page before that.
-  useEffect(() => { if (open && spin) window.sessionStorage.setItem(shownKey, spin.day) }, [open, spin, shownKey])
+  useEffect(() => { if (open && spin) shownFor = visit(spin.day) }, [open, spin])
   useEffect(() => {
     if (!spin) return undefined
     const check = () => { if (!document.hidden && Date.now() >= Date.parse(spin.nextAt)) offer() }

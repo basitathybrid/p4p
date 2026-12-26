@@ -522,7 +522,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
       <div className="dashboard-inner">
         <HomeBannerCarousel />
         {countdown && <DesktopCountdown planned={countdown} profileImage={profileImage} onReload={onReload} />}
-        <DailySpinHome phone={application?.phone} onWon={onSpinWon} />
+        <DailySpinHome onWon={onSpinWon} />
         <PromoHomeCards />
         <section className="welcome-banner">
           <div className="welcome-brand">
