@@ -509,7 +509,10 @@
 /* With the keyboard open (chatFit.js) the full-screen chat takes exactly the part that is still
    visible, so its top bar stays and the messages get all the room in between. */
 @media (max-width: 1024px) {
-  .app-shell .support-chat.support-chat-customer.is-typing { top: var(--chat-top); bottom: auto; height: var(--chat-height); }
+  /* iPhones keep the bottom menu (z-index 60) right above the keyboard, where the message box
+     is: the chat goes over it, and the menu is away until the keyboard closes. */
+  .app-shell .support-chat.support-chat-customer.is-typing { top: var(--chat-top); bottom: auto; z-index: 61; height: var(--chat-height); }
+  .customer-shell:has(.support-chat.is-typing) .customer-bottom-bar { display: none; }
   .support-chat-customer.is-typing .player-empty .page-title-picture,
   .support-chat-customer.is-tight .support-mobile-bar { display: none; }
 }
