@@ -14,6 +14,7 @@ import myPointsPicture from '../../assets/gold/points.png'
 import myRewardsPicture from '../../assets/gold/rewards.png'
 import { EarnHomeCard } from '../ui/EarnHomeCard'
 import { PromoHomeCards } from '../ui/PromoCard'
+import { DailySpinHome } from '../ui/DailySpin'
 import { PictureButton } from '../ui/PictureButton'
 import { initials } from '../../initials'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
@@ -369,6 +370,8 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
   }, [missionsReload, missionsOn])
 
   const pointsNow = missionState.pointsBalance ?? pointsBalance
+  // After a Daily Spin: the balance above comes with the missions, the rest with the account.
+  const onSpinWon = () => { setMissionsReload((count) => count + 1); onReload() }
   const homeStats = buildHomeStats(summary, { periodDays: usage?.period_days, points: pointsNow, features })
 
   const sortedMissions = [...missionState.missions].sort(compareMissions)
@@ -498,6 +501,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           rewardsEarned={summary?.rewards?.total}
           missions={missionState.missions}
           onReload={onReload}
+          onSpinWon={onSpinWon}
         >
           {missionsOn && <MissionCarousel
             missions={sortedMissions}
@@ -518,6 +522,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
       <div className="dashboard-inner">
         <HomeBannerCarousel />
         {countdown && <DesktopCountdown planned={countdown} profileImage={profileImage} onReload={onReload} />}
+        <DailySpinHome phone={application?.phone} onWon={onSpinWon} />
         <PromoHomeCards />
         <section className="welcome-banner">
           <div className="welcome-brand">

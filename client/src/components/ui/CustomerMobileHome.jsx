@@ -32,6 +32,7 @@ import { tierProgress } from '../../tierProgress'
 import { EarnHomeCard } from './EarnHomeCard'
 import { PICTURES } from './PageTitle'
 import { PromoHomeCards } from './PromoCard'
+import { DailySpinHome } from './DailySpin'
 import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 
 // Phone and tablet home screen for customers: a summary card, at most one prompt,
@@ -121,7 +122,7 @@ function ScrollingTiles({ count, children }) {
   )
 }
 
-export function CustomerMobileHome({ application, usage, profileImage, pointsBalance, rewardsEarned, missions, onReload, children }) {
+export function CustomerMobileHome({ application, usage, profileImage, pointsBalance, rewardsEarned, missions, onReload, onSpinWon, children }) {
   const { unreadChatCount } = useAppLayout()
   const { features } = useRoomFeatures('customer')
   const birthday = useBirthdayStatus(features.birthday_freeplay !== false)
@@ -181,6 +182,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     <div className="customer-mobile-home">
       <HomeBannerCarousel />
       {countdown && <DiamondCountdown planned={countdown} title="You'll be Diamond in" steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />}
+      <DailySpinHome phone={application?.phone} onWon={onSpinWon} />
       <PromoHomeCards />
       <section className={`cm-summary${welcome ? ' is-welcome' : ''}`} aria-label="Your membership">
         <div className="cm-summary-top">

@@ -30,6 +30,7 @@ import happyHourPicture from '../../assets/gold/happy-hour.png'
 import waitingPicture from '../../assets/gold/waiting.png'
 import approvedPicture from '../../assets/gold/approved.png'
 import rulesPicture from '../../assets/gold/rules.svg'
+import spinPicture from '../../assets/gold/spin.svg'
 import './PlayerPages.css'
 import './StaffPages.css'
 
@@ -67,6 +68,7 @@ export const PICTURES = {
   waiting: waitingPicture,
   approved: approvedPicture,
   rules: rulesPicture,
+  spin: spinPicture,
 }
 
 export function TilePicture({ name, className = '' }) {

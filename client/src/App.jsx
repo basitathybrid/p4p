@@ -17,6 +17,7 @@ import { SupervisorAuditPage, SupervisorTransactionsPage, SupervisorTierPage } f
 import { CustomerCashbackPage, SupervisorCashbackPage } from './components/pages/Cashback'
 import { CustomerReferPage, SupervisorReferralsPage } from './components/pages/Referrals'
 import { CustomerPromosPage, SupervisorPromosPage } from './components/pages/Promos'
+import { SupervisorDailySpinPage } from './components/pages/SupervisorDailySpin'
 import { BasicMissionsPage, CustomerMissionsPage, SupervisorMissionsPage } from './components/pages/DailyMissions'
 import { CustomerGamesPage } from './components/pages/PopularGames'
 import { CustomerGamePlayPage } from './components/pages/GamePlay'
@@ -200,6 +201,7 @@ function App() {
       <Route path="/supervisor/birthday-freeplay" element={<ProtectedRoute allowedRole="supervisor"><SupervisorBirthdayFreeplayPage /></ProtectedRoute>} />
       <Route path="/supervisor/cashback" element={<ProtectedRoute allowedRole="supervisor"><SupervisorCashbackPage /></ProtectedRoute>} />
       <Route path="/supervisor/promos" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPromosPage /></ProtectedRoute>} />
+      <Route path="/supervisor/daily-spin" element={<ProtectedRoute allowedRole="supervisor"><SupervisorDailySpinPage /></ProtectedRoute>} />
       <Route path="/supervisor/referrals" element={<ProtectedRoute allowedRole="supervisor"><SupervisorReferralsPage /></ProtectedRoute>} />
       <Route path="/supervisor/staff" element={<ProtectedRoute allowedRole="supervisor"><SupervisorStaffPage /></ProtectedRoute>} />
       <Route path="/supervisor/features" element={<ProtectedRoute allowedRole="supervisor"><SupervisorFeaturesPage /></ProtectedRoute>} />

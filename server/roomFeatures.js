@@ -17,6 +17,7 @@ const FEATURES = [
   { key: 'birthday_freeplay', label: 'Birthday Freeplay', description: 'Birthday freeplay and the ID check that comes with it.' },
   { key: 'referrals', label: 'Refer a Friend', description: 'Players invite friends, and both get points when the friend deposits.' },
   { key: 'promos', label: 'Promos', description: 'Deposit promos: the first players bonus and the happy hour. Switching this off also ends a promo that is on.' },
+  { key: 'daily_spin', label: 'Daily Spin', description: 'A wheel players can turn once a day to win points.' },
   { key: 'cashback', label: 'Cashback', description: 'Players earn a part of every deposit back.' },
   { key: 'game_lounge', label: 'Game Lounge chat', description: 'The chat beside each game, and its reports.' },
   { key: 'community_feed', label: 'Community Feed', description: 'Posts, comments and likes between players and staff.' },
@@ -150,6 +151,10 @@ router.get('/', async (req, res) => {
       features.promo_ended = await require('./promos').hasEndedPromo(db, gameRoomId);
       const [[running]] = await db.query('SELECT EXISTS (SELECT 1 FROM promo_settings WHERE game_room_id = ? AND enabled = 1) AS shown', [gameRoomId]);
       features.promos = Boolean(Number(running?.shown));
+    }
+    if (!isStaff && features.daily_spin) {
+      const [[running]] = await db.query('SELECT enabled FROM daily_spin_settings WHERE game_room_id = ?', [gameRoomId]);
+      features.daily_spin = Boolean(Number(running?.enabled));
     }
     // The same for Cashback, except that what players earned stays visible after it is switched off.
     if (!isStaff && features.cashback) {

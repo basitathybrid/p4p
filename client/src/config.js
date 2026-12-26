@@ -49,6 +49,12 @@ const config = {
       ApproveAll: (id) => `${ROOT_URL}promos/runs/${id}/approve`,
       Award: (id, action) => `${ROOT_URL}promos/awards/${id}/${action}`,
     },
+    DailySpin: {
+      Me: `${ROOT_URL}spin/me`,
+      Spin: `${ROOT_URL}spin`,
+      Manage: `${ROOT_URL}spin/manage`,
+      Settings: `${ROOT_URL}spin/settings`,
+    },
     Referrals: {
       Code: (code) => `${ROOT_URL}referrals/code/${encodeURIComponent(code)}`,
       Me: `${ROOT_URL}referrals/me`,

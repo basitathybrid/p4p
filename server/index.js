@@ -50,6 +50,7 @@ const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
 const { getHomeSummary } = require('./customerSummary');
 const referrals = require('./referrals');
 const promos = require('./promos');
+const dailySpin = require('./dailySpin');
 const { router: cashbackRouter } = require('./cashback');
 const { startTierDayJobs, getPeriodLengths, lengthAt, getPeriodDays, validPeriodDays, setPeriodDays, MIN_DAYS, MAX_DAYS } = require('./tierPeriod');
 const { router: homeBannersRouter } = require('./homeBanners');
@@ -91,6 +92,7 @@ app.use('/api/supervisor/tier-welcome', requireFeature('welcome_month'), tierWel
 app.get('/api/referrals/code/:code', referrals.lookUpCode);
 app.use('/api/referrals', requireFeature('referrals'), referrals.router);
 app.use('/api/promos', requireFeature('promos'), promos.router);
+app.use('/api/spin', requireFeature('daily_spin'), dailySpin.router);
 app.use('/api/cashback', requireFeature('cashback'), cashbackRouter);
 app.use('/api/banners', homeBannersRouter);
 app.use('/api/feed', requireFeature('community_feed'), communityFeedRouter);
@@ -1639,8 +1641,9 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
     const [[{ total }]] = await db.query(
       `SELECT (SELECT COUNT(*) FROM customer_points_ledger WHERE phone = ? AND game_room_id = ?)
             + (SELECT COUNT(*) FROM deposit_points WHERE phone = ? AND game_room_id = ? AND points > 0)
-            + (SELECT COUNT(*) FROM promo_awards WHERE phone = ? AND game_room_id = ? AND status = 'given') AS total`,
-      [phone, roomId, phone, roomId, phone, roomId],
+            + (SELECT COUNT(*) FROM promo_awards WHERE phone = ? AND game_room_id = ? AND status = 'given')
+            + (SELECT COUNT(*) FROM daily_spins WHERE phone = ? AND game_room_id = ?) AS total`,
+      [phone, roomId, phone, roomId, phone, roomId, phone, roomId],
     );
     const pageCount = Math.max(1, Math.ceil(Number(total) / pageSize));
     const page = Math.min(Math.max(requestedPage, 1), pageCount);
@@ -1659,9 +1662,12 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
        UNION ALL
        SELECT CONCAT('promo-', id), points, DATE_FORMAT(deposited_at, '%Y-%m-%d'), created_at, NULL, 0, deposit, kind
        FROM promo_awards WHERE phone = ? AND game_room_id = ? AND status = 'given'
+       UNION ALL
+       SELECT CONCAT('spin-', id), points, DATE_FORMAT(spin_day, '%Y-%m-%d'), created_at, NULL, 0, NULL, 'daily_spin'
+       FROM daily_spins WHERE phone = ? AND game_room_id = ?
        ORDER BY activityDate DESC, awardedAt DESC, id DESC
        LIMIT ? OFFSET ?`,
-      [phone, roomId, phone, roomId, phone, roomId, pageSize, (page - 1) * pageSize],
+      [phone, roomId, phone, roomId, phone, roomId, phone, roomId, pageSize, (page - 1) * pageSize],
     );
     return res.status(200).json({
       success: true,
@@ -1670,7 +1676,7 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
         points: Number(reward.points),
         activityDate: reward.activityDate,
         awardedAt: reward.awardedAt,
-        description: reward.promo ? `${promos.NAMES[reward.promo]} on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}` : reward.deposit == null ? `Daily Mission Reward - ${reward.missionTitle}` : `Points on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}`,
+        description: reward.promo === 'daily_spin' ? 'Daily Spin' : reward.promo ? `${promos.NAMES[reward.promo]} on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}` : reward.deposit == null ? `Daily Mission Reward - ${reward.missionTitle}` : `Points on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}`,
         usesCurrentMissionTitle: Boolean(reward.usesCurrentMissionTitle),
       })),
       pagination: { page, pageSize, pageCount, total: Number(total) },

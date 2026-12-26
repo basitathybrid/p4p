@@ -128,59 +128,7 @@
   .launch-time b { font-size: 28px; }
 }
 
-/* Pop-ups */
-.home-info {
-  position: fixed;
-  z-index: 1100; /* above the chat button, where there are no real dialogs */
-  inset: 0;
-  display: block;
-  height: fit-content;
-  width: min(400px, calc(100vw - 32px));
-  max-width: none;
-  max-height: calc(100dvh - 32px);
-  margin: auto;
-  padding: 0;
-  overflow: auto;
-  border: 2px solid #f5c542;
-  border-radius: 26px;
-  background: linear-gradient(165deg, #42107a, #1a0532 60%, #0d0119);
-  box-shadow: 0 0 34px rgba(176, 40, 255, .55);
-  color: #fff;
-  font-family: 'Manrope', Arial, sans-serif;
-  animation: home-info-in .42s cubic-bezier(.25, .8, .35, 1.08) both;
-}
-.home-info::backdrop { background: rgba(5, 0, 12, .74); animation: home-info-dim .42s ease both; }
-.home-info.is-closing { animation: home-info-out .32s ease-in-out both; }
-.home-info.is-closing::backdrop { animation: home-info-undim .32s ease-in-out both; }
-
-.home-info-card { position: relative; box-sizing: border-box; padding: 28px 24px 26px; text-align: center; }
+/* Pop-ups: the box itself is in Popup.css. */
 .home-info-icon { display: block; font-size: 58px; line-height: 1.1; filter: drop-shadow(0 0 14px rgba(245, 197, 66, .45)); }
 .home-info h2 { margin: 10px 0 8px; color: #ffd95a; font-size: 24px; font-weight: 800; line-height: 1.2; }
 .home-info p { margin: 0; color: #efe3ff; font-size: 16px; line-height: 1.55; }
-.home-info-close {
-  position: absolute;
-  z-index: 1; /* the icon's glow would lie over it */
-  top: 10px;
-  right: 10px;
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid rgba(245, 197, 66, .55);
-  border-radius: 50%;
-  background: rgba(13, 1, 25, .6);
-  color: #ffd95a;
-  cursor: pointer;
-}
-.home-info-close:focus { outline: none; }
-.home-info-close:focus-visible { outline: 2px solid #ffd95a; outline-offset: 2px; }
-.home-info-close svg { width: 20px; height: 20px; }
-
-@keyframes home-info-in { from { opacity: 0; transform: translateY(26px) scale(.88); } }
-@keyframes home-info-out { to { opacity: 0; transform: translateY(20px) scale(.9); } }
-@keyframes home-info-dim { from { opacity: 0; } }
-@keyframes home-info-undim { to { opacity: 0; } }
-@media (prefers-reduced-motion: reduce) {
-  .home-info, .home-info::backdrop, .home-info.is-closing, .home-info.is-closing::backdrop { animation: none; }
-}

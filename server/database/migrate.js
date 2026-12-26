@@ -1435,6 +1435,33 @@ const MIGRATIONS = [
       if (!columns[0].count) await conn.query('ALTER TABLE applications ADD COLUMN show_tier TINYINT(1) NOT NULL DEFAULT 1');
     },
   },
+  {
+    // `points` is what the player has (converted when $1 becomes another number of points);
+    // `drawn_points` stays what was drawn, for the total of the day.
+    id: '053_daily_spin',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS daily_spin_settings (
+        game_room_id INT UNSIGNED PRIMARY KEY,
+        enabled TINYINT(1) NOT NULL DEFAULT 0,
+        rules JSON NOT NULL,
+        updated_by VARCHAR(255) NULL,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        CONSTRAINT fk_daily_spin_settings_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS daily_spins (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        game_room_id INT UNSIGNED NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        spin_day DATE NOT NULL,
+        points INT UNSIGNED NOT NULL,
+        drawn_points INT UNSIGNED NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_daily_spins_player_day (game_room_id, phone, spin_day),
+        KEY idx_daily_spins_day (game_room_id, spin_day),
+        CONSTRAINT fk_daily_spins_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

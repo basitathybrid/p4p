@@ -9,6 +9,7 @@ const FEATURE_PATHS = [
   ['referrals', ['/customer/refer', '/supervisor/referrals']],
   // The player's page is not listed: it goes back home by itself while no promo is on.
   ['promos', ['/supervisor/promos']],
+  ['daily_spin', ['/supervisor/daily-spin']],
   ['cashback', ['/customer/cashback', '/supervisor/cashback']],
   ['game_lounge', ['/supervisor/lounge-reports']],
   ['community_feed', ['/customer/feed', '/supervisor/community']],
