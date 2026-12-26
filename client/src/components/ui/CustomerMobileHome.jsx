@@ -14,6 +14,7 @@ import dailyMissionsPicture from '../../assets/gold/missions.png'
 import birthdayPicture from '../../assets/gold/birthday.png'
 import transactionsPicture from '../../assets/gold/transactions.png'
 import dragonLoungePicture from '../../assets/gold/dragon.png'
+import { DragonFire } from './DragonFire'
 import myDepositsPicture from '../../assets/gold/deposits.png'
 import myPointsPicture from '../../assets/gold/points.png'
 import myRewardsPicture from '../../assets/gold/rewards.png'
@@ -150,7 +151,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   const birthdayTileBadge = birthdayBadge(birthday)
   // Shown in this order, both when scrolling and under "See all".
   const tiles = [
-    { label: 'Golden Dragon Lounge', picture: dragonLoungePicture, to: '/customer/games/golden-dragon' },
+    { label: 'Golden Dragon Lounge', picture: dragonLoungePicture, to: '/customer/games/golden-dragon', fire: true },
     { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
     { label: 'Daily Missions', picture: dailyMissionsPicture, to: '/customer/missions', badge: missions.length ? (missionsLeft ? { text: `${missionsLeft} left`, tone: 'purple' } : { text: 'Done', tone: 'green' }) : null },
     { label: 'Tiers & Rewards', picture: tiersPicture, to: '/customer/tiers' },
@@ -169,10 +170,10 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   const scrollTiles = tiles.filter((tile) => tile.label !== 'Popular Games')
 
   const renderTile = (tile) => (
-    <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}`}>
+    <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}${tile.fire ? ' has-dragon' : ''}`}>
       {tile.badge && <span className={`cm-tile-badge tone-${tile.badge.tone}`}>{tile.badge.text}</span>}
       {tile.picture
-        ? <span className="stat-picture is-tile"><img src={tile.picture} alt="" /></span>
+        ? <span className="stat-picture is-tile"><img src={tile.picture} alt="" />{tile.fire && <DragonFire />}</span>
         : <span className="cm-coin cm-tile-coin"><Icon name={tile.icon} /></span>}
       <span className="cm-tile-label">{tile.label}</span>
     </Link>
