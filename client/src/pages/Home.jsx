@@ -4,12 +4,6 @@ import { Link } from 'react-router-dom'
 import '../assets/homepage.css'
 import '../assets/homeExtras.css'
 
-import dragon from '../assets/play4perks-extracted/dragon-carousel.jpg'
-import queen from '../assets/play4perks-extracted/egyptian-queen-carousel.jpg'
-import panda from '../assets/play4perks-extracted/panda-carousel.jpg'
-import tigerKing from '../assets/slider/tiger-king.jpg'
-import phoenix from '../assets/slider/phoenix.jpg'
-import zeus from '../assets/slider/zeus.jpg'
 import city from '../assets/play4perks-extracted/city-artwork.jpg'
 import diamond from '../assets/play4perks-extracted/diamond-artwork.jpg'
 import gift from '../assets/play4perks-extracted/gift-box-artwork.jpg'
@@ -18,25 +12,19 @@ import { HOME_PATH } from '../routes'
 import rulesPicture from '../assets/gold/rules.svg'
 import { HOME_INFO, LAUNCH_AT } from '../data/homeInfo'
 import { FULL_SCREEN, fillScale } from '../homeFit'
+import { HOME_PICTURES } from '../data/homePictures'
+import { pictureUrl } from '../homePictureFiles'
 import { timeUntil } from '../tierWelcome'
 import { HomeInfoPopup } from '../components/ui/HomeInfoPopup'
 import { LaunchCountdown } from '../components/ui/LaunchCountdown'
 
-// Slider pictures, in order. `focus` keeps the character in view when the
-// wide picture is cropped to fit the card.
-const games = [
-  { name: 'Royal Queen', image: queen, focus: 'center' },
-  { name: 'Golden Dragon', image: dragon, focus: 'center' },
-  { name: 'Lucky Panda', image: panda, focus: 'center' },
-  { name: 'Tiger King', image: tigerKing, focus: '45% 40%' },
-  { name: 'Phoenix', image: phoenix, focus: '50% 40%' },
-  { name: 'Zeus', image: zeus, focus: '35% 40%' },
-]
+const games = HOME_PICTURES.map((picture) => ({ ...picture, image: pictureUrl(picture.file) }))
 
 export default function Home() {
   const [menuOpen, setMenuOpen] = useState(false)
   // Start on a random picture so each visit to the homepage looks different.
-  const [activeGame, setActiveGame] = useState(() => Math.floor(Math.random() * games.length))
+  // index.html has already picked it and asked for its files (see homePictures.js).
+  const [activeGame, setActiveGame] = useState(() => window.p4pHomeStart ?? Math.floor(Math.random() * games.length))
   const [launching, setLaunching] = useState(() => Boolean(timeUntil(LAUNCH_AT)))
   const [info, setInfo] = useState(null)
   const [full, setFull] = useState(() => window.matchMedia(FULL_SCREEN).matches)
@@ -66,6 +54,15 @@ export default function Home() {
       document.removeEventListener('keydown', onKey)
     }
   }, [menuOpen])
+
+  // Once the page has settled, fetch the other pictures too, so the arrows never wait.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      delete window.p4pHomeStart
+      for (const { image } of games) new Image().src = image
+    }, 2500)
+    return () => clearTimeout(timer)
+  }, [])
 
   useEffect(() => {
     const query = window.matchMedia(FULL_SCREEN)

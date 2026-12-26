@@ -1,8 +1,7 @@
 import { Link } from 'react-router-dom'
-import phoenix from '../../assets/slider/phoenix.jpg'
-import zeus from '../../assets/slider/zeus.jpg'
-import queen from '../../assets/play4perks-extracted/egyptian-queen-carousel.jpg'
 import rulesPicture from '../../assets/gold/rules.svg'
+import { AUTH_PICTURES } from '../../data/homePictures'
+import { pictureUrl } from '../../homePictureFiles'
 import { HOME_PATH } from '../../routes'
 import { Icon } from '../ui/Icon'
 import './AuthPage.css'
@@ -18,9 +17,7 @@ export function AuthPage({ title, accent, intro, status, keepForm = false, child
         <Link to="/rules" className="auth-rules" {...(keepForm ? { target: '_blank', rel: 'noopener' } : {})}><img src={rulesPicture} alt="" />Rules</Link>
       </header>
       <div className="auth-art" aria-hidden="true">
-        <img src={phoenix} alt="" />
-        <img src={queen} alt="" />
-        <img src={zeus} alt="" />
+        {AUTH_PICTURES.map((file) => <img key={file} src={pictureUrl(file)} alt="" />)}
       </div>
       <section className="auth-body">
         <h1>{title} <span>{accent}</span></h1>
