@@ -48,7 +48,10 @@
 .rules-card summary::-webkit-details-marker { display: none; }
 .rules-card summary::after { content: '+'; color: #ffd95a; font-size: 20px; line-height: 1; }
 .rules-card details[open] summary::after { content: '\2212'; }
-.rules-card p { max-width: 75ch; margin: 0 0 14px; font-size: 14px; line-height: 1.6; overflow-wrap: anywhere; }
+.rules-card :is(p, ul) { max-width: 75ch; margin: 0 0 14px; font-size: 14px; line-height: 1.6; overflow-wrap: break-word; }
+.rules-card ul { display: grid; gap: 6px; padding-left: 18px; list-style: disc; }
+.rules-card li::marker { color: #ffd95a; }
+.rules-card mark { background: none; color: #ffd95a; font-weight: 700; }
 .rules-updated { margin: 0; color: #b9a2d8; font-size: 12.5px; text-align: center; }
 
 .rules-public {

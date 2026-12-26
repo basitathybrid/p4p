@@ -1,10 +1,14 @@
 import { Link, useSearchParams } from 'react-router-dom'
-import { LEGAL_PARTS, SAMPLE, UPDATED, partFrom } from '../../data/legalText'
+import { DRAFT, LEGAL_PARTS, UPDATED, partFrom, splitOpen } from '../../data/legalText'
 import { HOME_PATH } from '../../routes'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import { PageTitle } from '../ui/PageTitle'
 import './Rules.css'
+
+function Line({ children }) {
+  return splitOpen(children).map((piece, i) => (piece.startsWith('[') ? <mark key={i}>{piece}</mark> : piece))
+}
 
 function RulesContent() {
   const [params, setParams] = useSearchParams()
@@ -17,12 +21,14 @@ function RulesContent() {
           <button key={id} type="button" aria-current={id === part.id ? 'page' : undefined} onClick={() => setParams({ part: id }, { replace: true })}>{label}</button>
         ))}
       </nav>
-      {SAMPLE && <p className="rules-sample" role="note">Sample text. The final wording is coming soon.</p>}
+      {DRAFT && <p className="rules-sample" role="note">Draft. The parts in [brackets] are still to be confirmed.</p>}
       <section className="rules-card" aria-label={part.label}>
         {part.sections.map(({ title, text }, index) => (
           <details key={`${part.id}-${title}`} open={index === 0}>
             <summary><span>{index + 1}. {title}</span></summary>
-            {text.map((paragraph, i) => <p key={i}>{paragraph}</p>)}
+            {text.map((block, i) => (Array.isArray(block)
+              ? <ul key={i}>{block.map((point) => <li key={point}><Line>{point}</Line></li>)}</ul>
+              : <p key={i}><Line>{block}</Line></p>))}
           </details>
         ))}
       </section>
