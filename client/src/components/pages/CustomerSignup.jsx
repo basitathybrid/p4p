@@ -390,6 +390,8 @@ export function CustomerSignupPage() {
               </label>
             </div>
 
+            {/* A new tab, so what is already filled in is not lost. */}
+            <p className="signup-agree">By signing up you agree to our <a href="/rules" target="_blank" rel="noopener">Rules &amp; Disclaimer</a>.</p>
             <div className="signup-actions">
               <button type="submit" className="primary-btn" disabled={loading}>
                 <Icon name="message" />

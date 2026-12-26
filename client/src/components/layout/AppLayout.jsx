@@ -108,6 +108,7 @@ export function AppLayout({ route, children }) {
     { label: 'Refer a Friend', picture: referFriendPicture, to: '/customer/refer' },
     { label: 'Settings', picture: settingsPicture, to: '/customer/settings' },
     { label: 'Chat With Us', picture: chatPicture, to: '/customer/chat' },
+    { label: 'Rules & Disclaimer', picture: PICTURES.rules, to: '/customer/rules' },
   ]
   // Phones and tablets: always-visible quick links at the bottom of customer pages.
   // Same pictures as the Quick Actions tiles on the home page.

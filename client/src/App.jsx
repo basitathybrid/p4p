@@ -23,6 +23,7 @@ import { CustomerGamePlayPage } from './components/pages/GamePlay'
 import { SupervisorLoungeReportsPage } from './components/pages/LoungeReports'
 import { CustomerBirthdayPage, SupervisorIdVerificationsPage, SupervisorBirthdayFreeplayPage } from './components/pages/BirthdayFreeplay'
 import { CustomerGameCreditPage, SupervisorGameCreditPage, BasicGameCreditConfigPage } from './components/pages/GameCredit'
+import { CustomerRulesPage, RulesPage } from './components/pages/Rules'
 import { CustomerSignupPage } from './components/pages/CustomerSignup'
 import { CustomerLoginPage } from './components/pages/CustomerLogin'
 import { ChooseGameRoomPage, JoinGameRoomPage } from './components/pages/CustomerGameRooms'
@@ -150,6 +151,7 @@ function App() {
       <Route path="/" element={<HomeRedirect />} />
       <Route path="/home" element={<HomeRedirect />} />
       <Route path={HOME_PATH} element={<Home />} />
+      <Route path="/rules" element={<RulesPage />} />
       <Route path="/customer" element={<ProtectedRoute allowedRole="customer"><CustomerPage /></ProtectedRoute>} />
       <Route path="/customer/profile" element={<ProtectedRoute allowedRole="customer"><CustomerPage section="profile" /></ProtectedRoute>} />
       <Route path="/customer/tiers" element={<ProtectedRoute allowedRole="customer"><CustomerPage section="tiers" /></ProtectedRoute>} />
@@ -166,6 +168,7 @@ function App() {
       <Route path="/customer/game-credit" element={<ProtectedRoute allowedRole="customer"><CustomerGameCreditPage /></ProtectedRoute>} />
       <Route path="/customer/birthday" element={<ProtectedRoute allowedRole="customer"><CustomerBirthdayPage /></ProtectedRoute>} />
       <Route path="/customer/chat" element={<ProtectedRoute allowedRole="customer"><SupportChatPage role="customer" /></ProtectedRoute>} />
+      <Route path="/customer/rules" element={<ProtectedRoute allowedRole="customer"><CustomerRulesPage /></ProtectedRoute>} />
       <Route path="/customer/settings" element={<ProtectedRoute allowedRole="customer"><CustomerPage /></ProtectedRoute>} />
       <Route path="/customer/choose-room" element={<ProtectedRoute allowedRole="customer"><ChooseGameRoomPage /></ProtectedRoute>} />
       <Route path="/customer/join-room" element={<ProtectedRoute allowedRole="customer"><JoinGameRoomPage /></ProtectedRoute>} />

@@ -70,6 +70,23 @@
   box-shadow: 0 0 9px rgba(245, 197, 66, 0.28);
 }
 
+.p4p-rules {
+  position: absolute;
+  top: 50%;
+  right: 2px;
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 48px;
+  color: #ffd95a;
+  font-size: 12px;
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-50%);
+}
+
+.p4p-rules img { width: 32px; height: 32px; }
+
 .p4p-menu {
   position: absolute;
   z-index: 20;

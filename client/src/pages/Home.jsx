@@ -14,6 +14,7 @@ import diamond from '../assets/play4perks-extracted/diamond-artwork.jpg'
 import gift from '../assets/play4perks-extracted/gift-box-artwork.jpg'
 import AnonymousSupportWidget from '../components/ui/AnonymousSupportWidget'
 import { HOME_PATH } from '../routes'
+import rulesPicture from '../assets/gold/rules.svg'
 
 // Slider pictures, in order. `focus` keeps the character in view when the
 // wide picture is cropped to fit the card.
@@ -107,6 +108,8 @@ export default function Home() {
           <Link to={HOME_PATH} className="p4p-brand">
             <img src="/images/p4p-logo.png" alt="Play4Perks" />
           </Link>
+
+          <Link to="/rules" className="p4p-rules"><img src={rulesPicture} alt="" />Rules</Link>
 
           {menuOpen && (
             <nav className="p4p-menu">

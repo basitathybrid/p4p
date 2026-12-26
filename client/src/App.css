@@ -1345,6 +1345,9 @@ button {
   margin-top: 6px;
 }
 
+.signup-agree { margin: 4px 0 0; color: #d9c8ee; font-size: 13px; line-height: 1.5; text-align: center; }
+.signup-agree a { color: #e08bff; font-weight: 700; }
+
 .otp-label.login-signup-prompt {
   margin-top: 18px;
 }
