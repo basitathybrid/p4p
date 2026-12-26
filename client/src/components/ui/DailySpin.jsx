@@ -112,30 +112,31 @@ export function DailySpinHome({ phone = '', onWon }) {
   const shownKey = `p4p_spin_shown:${phone}`
   const [spin, setSpin] = useState(null)
   const [open, setOpen] = useState(false)
+  const here = useRef(false)
   const load = useCallback(() => request(API.Me).then((data) => {
     // An answer from just before the spin was saved must not hide what was won.
     setSpin((current) => (current?.mine && data.spin && !data.spin.mine && data.spin.day === current.day ? current : data.spin))
     return data.spin
   }).catch(() => null), [])
 
+  // The first look, and again on every new day while the app stays open.
+  const offer = useCallback(() => load().then((loaded) => {
+    if (here.current && loaded && !loaded.mine && !loaded.soldOut && window.sessionStorage.getItem(shownKey) !== loaded.day) setOpen(true)
+  }), [load, shownKey])
   useEffect(() => {
-    if (!on) return undefined
-    let here = true
-    load().then((loaded) => {
-      if (here && loaded && !loaded.mine && !loaded.soldOut && window.sessionStorage.getItem(shownKey) !== loaded.day) setOpen(true)
-    })
-    return () => { here = false }
-  }, [on, load, shownKey])
+    here.current = true
+    if (on) offer()
+    return () => { here.current = false }
+  }, [on, offer])
   // Remembered once it is really on the screen, not when the player left the page before that.
   useEffect(() => { if (open && spin) window.sessionStorage.setItem(shownKey, spin.day) }, [open, spin, shownKey])
-  // A new day while the app stays open: there is a new spin.
   useEffect(() => {
     if (!spin) return undefined
-    const check = () => { if (!document.hidden && Date.now() >= Date.parse(spin.nextAt)) load() }
+    const check = () => { if (!document.hidden && Date.now() >= Date.parse(spin.nextAt)) offer() }
     const timer = setInterval(check, 30000)
     document.addEventListener('visibilitychange', check)
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check) }
-  }, [spin, load])
+  }, [spin, offer])
 
   const won = (points) => { setSpin((current) => ({ ...current, mine: { points } })); onWon?.() }
   // Read again, in case it was closed while the wheel was turning.
