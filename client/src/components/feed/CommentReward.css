@@ -1,0 +1,23 @@
+/* The reward on a community post: "First 100 to comment get $5". */
+.feed-reward {
+  display: flex; align-items: center; gap: 12px; min-width: 0; margin: 4px 14px 12px; padding: 11px 12px;
+  border: 1.5px solid #ffc83d; border-radius: 16px; background: linear-gradient(140deg, #4a1b86, #24103f); color: #fff;
+}
+.feed-reward.is-over { border-color: rgba(255, 200, 61, 0.45); background: rgba(123, 60, 255, 0.12); }
+.feed-reward .feed-reward-picture { flex: none; width: 44px; height: 44px; }
+.feed-reward .feed-reward-picture img { width: 100%; height: 100%; object-fit: contain; }
+.feed-reward-copy { display: grid; flex: 1; gap: 4px; min-width: 0; }
+.feed-reward-copy strong { font-size: 15.5px; font-weight: 800; line-height: 1.25; }
+.feed-reward-bar { display: block; height: 7px; overflow: hidden; border-radius: 99px; background: #12071f; }
+.feed-reward-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #f9a825, #ffe169); transition: width 0.5s ease; }
+.feed-reward-state { color: #ffd86b; font-size: 12.5px; font-weight: 700; line-height: 1.35; }
+.feed-reward.is-over .feed-reward-state { color: #d9c6f0; }
+.feed-reward-mine { display: flex; align-items: center; gap: 6px; color: #d9c6f0; font-size: 13px; font-weight: 700; line-height: 1.35; }
+.feed-reward-mine.is-ok { color: #6fe39a; }
+.feed-reward-mine svg { flex: none; width: 14px; height: 14px; }
+
+@media (min-width: 640px) {
+  .feed-reward .feed-reward-picture { width: 52px; height: 52px; }
+  .feed-reward-copy strong { font-size: 17px; }
+}
+@media (prefers-reduced-motion: reduce) { .feed-reward-bar i { transition: none; } }

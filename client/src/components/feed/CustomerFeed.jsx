@@ -247,9 +247,9 @@ function CustomerFeedPost() {
             <CommentComposer
               role={ROLE}
               postId={post.id}
-              onAdded={(comment) => {
+              onAdded={(comment, reward) => {
                 setComments((list) => [comment, ...list])
-                setPost((previous) => ({ ...previous, commentCount: previous.commentCount + 1 }))
+                setPost((previous) => ({ ...previous, reward: reward || previous.reward, commentCount: previous.commentCount + 1 }))
               }}
             />
           </div>

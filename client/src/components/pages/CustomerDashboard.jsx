@@ -28,10 +28,11 @@ import { GlobalLoader } from '../ui/GlobalLoader'
 import { transactionsState } from '../../warmUp'
 import AnonymousSupportWidget from '../ui/AnonymousSupportWidget'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
-import { compareMissions } from '../../missionDisplay'
+import { POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
+import { compareMissions, missionStatus } from '../../missionDisplay'
 import { TierGuide, TierOverview } from '../ui/TierOverview'
 import { TierPicture } from '../ui/TierPicture'
-import { MissionIcon } from '../ui/MissionIcon'
+import { MissionIcon, MissionTitle } from '../ui/MissionIcon'
 import dailyMissionsPicture from '../../assets/gold/missions.png'
 import referFriendPicture from '../../assets/gold/refer.png'
 import completeProfilePicture from '../../assets/gold/complete-profile.png'
@@ -373,6 +374,12 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
   const pointsNow = missionState.pointsBalance ?? pointsBalance
   // After a Daily Spin: the balance above comes with the missions, the rest with the account.
   const onSpinWon = () => { setMissionsReload((count) => count + 1); onReload() }
+  // The same after winning a comment reward in the feed box on this page.
+  useEffect(() => {
+    const changed = () => { setMissionsReload((count) => count + 1); onReload() }
+    window.addEventListener(POINTS_CHANGED_EVENT, changed)
+    return () => window.removeEventListener(POINTS_CHANGED_EVENT, changed)
+  }, [onReload])
   const homeStats = buildHomeStats(summary, { periodDays: usage?.period_days, points: pointsNow, features })
 
   const sortedMissions = [...missionState.missions].sort(compareMissions)
@@ -403,10 +410,10 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           const reward = String(mission.reward)
 
           return (
-            <article className={`dashboard-mission-row${mission.completed ? ' complete' : ''}`} key={mission.id}>
+            <article className={`dashboard-mission-row${mission.completed ? ' complete' : ''}${mission.link ? ' has-mission-link' : ''}`} key={mission.id}>
               <MissionIcon mission={mission} className="dashboard-mission-icon" />
               <div className="dashboard-mission-copy">
-                <h3>{mission.title}</h3>
+                <MissionTitle mission={mission} />
                 <p>{mission.description}</p>
               </div>
               <div className="dashboard-mission-progress">
@@ -415,7 +422,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
                   <span style={{ width: `${percent}%` }} />
                 </div>
               </div>
-              <span className="dashboard-mission-status">{mission.completed ? 'Completed' : 'In Progress'}</span>
+              <span className="dashboard-mission-status">{missionStatus(mission)}</span>
               <strong className="dashboard-mission-reward">{reward.startsWith('+') ? reward : `+${reward}`}</strong>
             </article>
           )

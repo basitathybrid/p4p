@@ -1,4 +1,8 @@
 const isLoginStreak = (mission) => mission?.missionType === 'Login Streak'
+// "First 100 to comment on this post": it opens the post.
+const isComment = (mission) => mission?.missionType === 'Comment'
+
+export const missionStatus = (mission, open = 'In Progress') => (isComment(mission) && !mission.completed ? 'Comment now' : mission.completed ? 'Completed' : open)
 
 // Gold coin symbols that match the mission: coins for transaction missions, a calendar for login streaks.
 export function missionIcon(mission) {
@@ -8,13 +12,15 @@ export function missionIcon(mission) {
 // Active, Power and Legendary Player missions have their own pictures. Supervisors name the
 // missions, so the picture goes by the name; any other name keeps the coin symbol.
 export function missionPicture(mission) {
+  if (isComment(mission)) return 'comment'
   const match = /\b(active|power|legendary)\s+player\b/i.exec(mission?.title || '')
   return match ? match[1].toLowerCase() : null
 }
 
-// Mission lists show transaction missions first, smallest requirement first, and login streaks always last.
+// Mission lists show comment rewards first (they run out), then transaction missions, smallest requirement first, and login streaks always last.
 export function compareMissions(left, right) {
-  return (Number(isLoginStreak(left)) - Number(isLoginStreak(right)))
+  return (Number(isComment(right)) - Number(isComment(left)))
+    || (Number(isLoginStreak(left)) - Number(isLoginStreak(right)))
     || (Number(left.target) - Number(right.target))
 }
 

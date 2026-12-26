@@ -60,7 +60,7 @@ test('profile photos reach only people who can see the post, and never show a ph
     if (sql.includes('FROM customers WHERE phone IN')) return [params[0].includes('15550001111') ? [{ id: '15550001111', profile_image_key: key }] : []];
     if (sql.includes('FROM feed_posts p WHERE p.id = ?')) return [[posts[params[0]]].filter(Boolean)];
     if (sql.includes('FROM feed_comments WHERE id = ?')) return [params[0] === 8 ? [{ post_id: 2, author_role: 'customer', author_id: '15550001111' }] : []];
-    if (sql.includes('FROM feed_images') || sql.includes('FROM feed_likes') || sql.includes('COUNT(*) AS total FROM feed_comments')) return [[]];
+    if (sql.includes('feed_comment_rewards') || sql.includes('FROM feed_images') || sql.includes('FROM feed_likes') || sql.includes('COUNT(*) AS total FROM feed_comments')) return [[]];
     if (sql.includes('FROM feed_posts p')) return [Object.values(posts).filter((row) => row.status === 'approved').map((row) => ({ ...row }))];
     if (sql.includes('FROM feed_comments c')) return [[]];
     if (sql.includes('game_room')) return [[]];

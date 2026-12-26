@@ -13,6 +13,8 @@ import {
   uploadFeedImage,
 } from '../../feedApi'
 import { FeedPicture } from './FeedPicture'
+import { CommentReward } from './CommentReward'
+import { POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import { TierPicture } from '../ui/TierPicture'
 import './Feed.css'
 import { trackEvent } from '../../analytics'
@@ -265,7 +267,9 @@ export function CommentComposer({ role, postId, onAdded, autoFocus = false }) {
       const data = await feedRequest(role, `/posts/${postId}/comments`, { method: 'POST', body: { body } })
       setText('')
       if (role === 'customer') trackEvent('feed_comment_added')
-      onAdded?.(data.comment)
+      onAdded?.(data.comment, data.reward)
+      // They may just have won the post's reward: the balance on screen is read again.
+      if (role === 'customer' && data.reward?.mine) window.dispatchEvent(new Event(POINTS_CHANGED_EVENT))
     } catch (failure) {
       setError(failure.message)
     } finally {
@@ -357,6 +361,7 @@ export function FeedPost({ role, post, isNew = false, inlineComments = false, co
       ) : <PostText text={current.body} />}
 
       <FeedGallery role={role} images={current.images} />
+      {current.reward && <CommentReward reward={current.reward} />}
 
       {current.status === 'approved' && (
         <>
@@ -392,7 +397,7 @@ export function FeedPost({ role, post, isNew = false, inlineComments = false, co
             <CommentComposer
               role={role}
               postId={current.id}
-              onAdded={(comment) => update({ ...current, commentCount: current.commentCount + 1, latestComments: [...comments, comment].slice(-2) })}
+              onAdded={(comment, reward) => update({ ...current, reward: reward || current.reward, commentCount: current.commentCount + 1, latestComments: [...comments, comment].slice(-2) })}
             />
           )}
         </div>

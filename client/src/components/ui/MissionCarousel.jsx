@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from './Icon'
-import { MissionIcon } from './MissionIcon'
+import { missionStatus } from '../../missionDisplay'
+import { MissionIcon, MissionTitle } from './MissionIcon'
 import dailyMissionsPicture from '../../assets/gold/target.png'
 
 // Phones and tablets: today's missions one at a time. Players swipe between them
@@ -62,13 +63,13 @@ export function MissionCarousel({ missions, loading, error, refreshing, onRefres
               return (
                 <article
                   key={mission.id}
-                  className={`cm-mission${mission.completed ? ' is-complete' : ''}`}
+                  className={`cm-mission${mission.completed ? ' is-complete' : ''}${mission.link ? ' has-mission-link' : ''}`}
                   aria-roledescription="slide"
                   aria-label={`${index + 1} of ${missions.length}: ${mission.title}`}
                 >
                   <MissionIcon mission={mission} className="cm-coin cm-mission-coin" />
                   <div className="cm-mission-copy">
-                    <h3>{mission.title}</h3>
+                    <MissionTitle mission={mission} />
                     <p>{mission.description}</p>
                     <div className="cm-mission-progress">
                       <span className="cm-mission-track" role="progressbar" aria-label={`${mission.title} progress`} aria-valuemin="0" aria-valuemax={target} aria-valuenow={Math.min(progress, target)}>
@@ -79,7 +80,7 @@ export function MissionCarousel({ missions, loading, error, refreshing, onRefres
                   </div>
                   <div className="cm-mission-side">
                     <strong className="cm-mission-reward">{rewardLabel(mission.reward)}</strong>
-                    <span className="cm-mission-status">{mission.completed ? 'Completed' : 'In Progress'}</span>
+                    <span className="cm-mission-status">{missionStatus(mission)}</span>
                   </div>
                 </article>
               )

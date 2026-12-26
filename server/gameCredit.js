@@ -43,7 +43,7 @@ function cleanText(value, maxLength) {
   return text.length > maxLength ? null : text;
 }
 
-// My Points in one game room = points earned there from missions, deposits, promos, daily spins and referrals, minus points held by
+// My Points in one game room = points earned there from missions, deposits, promos, daily spins, comment rewards and referrals, minus points held by
 // pending requests and used by completed ones there. Each room's points are separate.
 async function getPointsSummary(phone, gameRoomId, executor = db) {
   if (!gameRoomId) throw new Error('getPointsSummary needs the game room.');
@@ -54,10 +54,11 @@ async function getPointsSummary(phone, gameRoomId, executor = db) {
          + (SELECT COALESCE(SUM(friend_points), 0) FROM referrals WHERE friend_phone = ? AND game_room_id = ? AND status = 'rewarded')
          + (SELECT COALESCE(SUM(points), 0) FROM deposit_points WHERE phone = ? AND game_room_id = ?)
          + (SELECT COALESCE(SUM(points), 0) FROM promo_awards WHERE phone = ? AND game_room_id = ? AND status = 'given')
-         + (SELECT COALESCE(SUM(points), 0) FROM daily_spins WHERE phone = ? AND game_room_id = ?) AS earned,
+         + (SELECT COALESCE(SUM(points), 0) FROM daily_spins WHERE phone = ? AND game_room_id = ?)
+         + (SELECT COALESCE(SUM(points), 0) FROM feed_comment_awards WHERE phone = ? AND game_room_id = ? AND status = 'given') AS earned,
        (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'pending') AS held,
        (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'completed') AS used`,
-    Array(8).fill([phone, gameRoomId]).flat(),
+    Array(9).fill([phone, gameRoomId]).flat(),
   );
   const earned = Number(row.earned) || 0;
   const held = Number(row.held) || 0;
@@ -77,6 +78,9 @@ async function convertPoints(conn, gameRoomId, from, to) {
   await conn.query('UPDATE deposit_points SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
   await conn.query('UPDATE promo_awards SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
   await conn.query('UPDATE daily_spins SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
+  await conn.query('UPDATE feed_comment_awards SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
+  // A comment reward is promised in dollars, so the ones still running follow the new rate too.
+  await conn.query('UPDATE feed_comment_rewards SET points = amount_dollars * ? WHERE game_room_id = ?', [to, gameRoomId]);
   await conn.query(
     `UPDATE game_credit_requests SET points = ROUND(points * ? / ?), points_per_dollar = GREATEST(1, ROUND(points_per_dollar * ? / ?))
      WHERE game_room_id = ?`,

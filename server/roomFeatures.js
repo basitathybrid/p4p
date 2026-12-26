@@ -16,7 +16,7 @@ const FEATURES = [
   { key: 'game_credit', label: 'Game Credit', description: 'Players trade their points for game credit.' },
   { key: 'birthday_freeplay', label: 'Birthday Freeplay', description: 'Birthday freeplay and the ID check that comes with it.' },
   { key: 'referrals', label: 'Refer a Friend', description: 'Players invite friends, and both get points when the friend deposits.' },
-  { key: 'promos', label: 'Promos', description: 'Deposit promos: the first players bonus and the happy hour. Switching this off also ends a promo that is on.' },
+  { key: 'promos', label: 'Promos', description: 'The first players bonus, the happy hour and the comment reward. Switching this off also ends a promo that is on.' },
   { key: 'daily_spin', label: 'Daily Spin', description: 'A wheel players can turn once a day to win points.' },
   { key: 'cashback', label: 'Cashback', description: 'Players earn a part of every deposit back.' },
   { key: 'game_lounge', label: 'Game Lounge chat', description: 'The chat beside each game, and its reports.' },
@@ -231,6 +231,9 @@ router.put('/rooms/:roomId/:featureKey', requireSupervisorAuth, requirePlatformO
        ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), updated_by = VALUES(updated_by)`,
       [roomId, featureKey, enabled ? 1 : 0, req.user.id],
     );
+    if (featureKey === 'promos' && !enabled) {
+      await conn.query('UPDATE feed_comment_rewards SET stopped_at = NOW(), stopped_by = ? WHERE game_room_id = ? AND stopped_at IS NULL', ['Promos switched off', roomId]);
+    }
     await writeAuditLog(req.user, enabled ? 'room_feature_on' : 'room_feature_off', 'game_room', roomId, {
       feature: featureKey,
       room: room.name,

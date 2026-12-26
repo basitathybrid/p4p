@@ -181,3 +181,10 @@
 @media (max-width: 359px) {
   .has-picture.has-picture.has-picture.has-picture:is(.mission-card-icon, .cm-mission-coin) { width: 48px; min-width: 48px; height: 48px; }
 }
+
+/* A mission that opens a page when tapped anywhere (MissionIcon.jsx). */
+.has-mission-link { position: relative; cursor: pointer; }
+.mission-link { color: inherit; text-decoration: none; }
+.mission-link::after { content: ''; position: absolute; inset: 0; border-radius: inherit; }
+.mission-link:focus-visible { outline: none; }
+.mission-link:focus-visible::after { outline: 2px solid #fff; outline-offset: -3px; }

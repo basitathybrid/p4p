@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { compareMissions, missionIcon, missionPicture } from './missionDisplay.js'
+import { compareMissions, missionIcon, missionPicture, missionStatus } from './missionDisplay.js'
 
 test('login streaks always come last, other missions by requirement', () => {
   const missions = [
@@ -25,6 +25,15 @@ test('Active, Power and Legendary Player missions get their own picture by name'
   assert.equal(missionPicture({ title: 'Complete one transaction' }), null)
   assert.equal(missionPicture({ title: 'Inactive Player' }), null)
   assert.equal(missionPicture({}), null)
+})
+
+test('a comment reward comes first, has its own picture and says what to do', () => {
+  const comment = { missionType: 'Comment', title: "Comment on Power Player's post", target: 1 }
+  assert.deepEqual([{ missionType: 'Transaction Count', target: 1 }, comment].sort(compareMissions)[0], comment)
+  assert.equal(missionPicture(comment), 'comment')
+  assert.equal(missionStatus(comment), 'Comment now')
+  assert.equal(missionStatus({ ...comment, completed: true }), 'Completed')
+  assert.equal(missionStatus({ missionType: 'Login Streak' }), 'In Progress')
 })
 
 import { streakCardLine } from './missionDisplay.js'

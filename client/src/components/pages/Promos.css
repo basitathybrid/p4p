@@ -72,3 +72,23 @@
   .pm-table .pm-row-actions .gc-btn { flex: 1; width: auto; }
   .pm-actions > * { flex: 1 1 auto; }
 }
+
+/* Comment reward (CommentPromo.jsx): write, choose, then the switch. */
+.pm-fields.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pm-switch { margin-top: 16px; }
+.pm-text { justify-items: stretch; margin-top: 14px; }
+.pm-text textarea {
+  width: 100%; box-sizing: border-box; min-height: 96px; padding: 10px 12px; resize: vertical; border: 1.5px solid rgba(245, 197, 66, 0.8); border-radius: 12px;
+  background: #170a28; color: #fff; font: inherit; font-size: 16px; line-height: 1.4;
+}
+.pm-text textarea::placeholder { color: #a993c4; }
+.pm-text textarea:focus-visible { outline: 2px solid #ffe08a; outline-offset: 1px; }
+.pm-post { margin-top: 14px; padding: 12px; border: 1px solid rgba(245, 197, 66, 0.6); border-radius: 12px; }
+.pm-post b { color: #ffd86b; }
+.pm-post p { max-height: 180px; margin: 6px 0 0; overflow: auto; color: #f0e4ff; font-size: .9rem; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.pm-pickers select { max-width: min(420px, 100%); }
+.pm-comments td[data-label='Comment'] span { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .pm-comments td[data-label='Comment'], .pm-comments td.gc-view-cell { grid-column: 1 / -1; }
+  .pm-comments td[data-label='Comment'] { color: #f0e4ff; text-align: left; }
+}

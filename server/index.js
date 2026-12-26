@@ -51,13 +51,14 @@ const { getHomeSummary } = require('./customerSummary');
 const referrals = require('./referrals');
 const promos = require('./promos');
 const dailySpin = require('./dailySpin');
+const { rewardMissions } = require('./commentRewards');
 const { router: cashbackRouter } = require('./cashback');
 const { startTierDayJobs, getPeriodLengths, lengthAt, getPeriodDays, validPeriodDays, setPeriodDays, MIN_DAYS, MAX_DAYS } = require('./tierPeriod');
 const { router: homeBannersRouter } = require('./homeBanners');
 const { router: gameOrderRouter } = require('./gameOrder');
 const { router: roomLogoRouter, withLogos } = require('./roomLogo');
 const { router: communityFeedRouter, startFeedCleanup } = require('./communityFeed');
-const { router: roomFeaturesRouter, requireFeature } = require('./roomFeatures');
+const { router: roomFeaturesRouter, requireFeature, isFeatureOn } = require('./roomFeatures');
 const { router: payfeSyncRouter, startPayfeSync } = require('./payfeSync');
 const { router: tierWelcomeRouter, shownTierSql, overrideAppliesSql, isWelcomeMonthActive, customerWelcomeStatus, plannedMonth, startWelcomeMonthJobs } = require('./tierWelcome');
 const {
@@ -1227,7 +1228,8 @@ app.get('/api/customer/missions', requireCustomerAuth, requireFeature('daily_mis
        FROM daily_missions WHERE game_room_id = ? AND status = 'Active' AND deleted_at IS NULL ORDER BY created_at ASC, id ASC`,
       [requestRoomId(req)],
     );
-    const [[completionRows], points] = await Promise.all([
+    const gameRoomId = requestRoomId(req);
+    const [[completionRows], points, commentMissions] = await Promise.all([
       db.query(
         `SELECT mission_id
          FROM customer_points_ledger
@@ -1235,6 +1237,7 @@ app.get('/api/customer/missions', requireCustomerAuth, requireFeature('daily_mis
         [req.customerPhone, requestRoomId(req), activity.today],
       ),
       getPointsSummary(req.customerPhone, requestRoomId(req)),
+      isFeatureOn(gameRoomId, 'community_feed').then((on) => (on ? rewardMissions(req.customerPhone, gameRoomId) : [])),
     ]);
     const completedMissionIds = new Set(completionRows.map((row) => Number(row.mission_id)));
     return res.status(200).json({
@@ -1250,7 +1253,7 @@ app.get('/api/customer/missions', requireCustomerAuth, requireFeature('daily_mis
             : Math.min(progress, mission.target),
           completed,
         };
-      }),
+      }).concat(commentMissions),
       loginStreak: activity.loginStreak,
       // For the streak card text: has the customer logged in during the current 5 AM to 5 AM day,
       // and have they ever logged in.
@@ -1646,8 +1649,9 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
       `SELECT (SELECT COUNT(*) FROM customer_points_ledger WHERE phone = ? AND game_room_id = ?)
             + (SELECT COUNT(*) FROM deposit_points WHERE phone = ? AND game_room_id = ? AND points > 0)
             + (SELECT COUNT(*) FROM promo_awards WHERE phone = ? AND game_room_id = ? AND status = 'given')
-            + (SELECT COUNT(*) FROM daily_spins WHERE phone = ? AND game_room_id = ?) AS total`,
-      [phone, roomId, phone, roomId, phone, roomId, phone, roomId],
+            + (SELECT COUNT(*) FROM daily_spins WHERE phone = ? AND game_room_id = ?)
+            + (SELECT COUNT(*) FROM feed_comment_awards WHERE phone = ? AND game_room_id = ? AND status = 'given') AS total`,
+      [phone, roomId, phone, roomId, phone, roomId, phone, roomId, phone, roomId],
     );
     const pageCount = Math.max(1, Math.ceil(Number(total) / pageSize));
     const page = Math.min(Math.max(requestedPage, 1), pageCount);
@@ -1669,9 +1673,12 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
        UNION ALL
        SELECT CONCAT('spin-', id), points, DATE_FORMAT(spin_day, '%Y-%m-%d'), created_at, NULL, 0, NULL, 'daily_spin'
        FROM daily_spins WHERE phone = ? AND game_room_id = ?
+       UNION ALL
+       SELECT CONCAT('comment-', id), points, DATE_FORMAT(created_at, '%Y-%m-%d'), created_at, NULL, 0, NULL, 'comment_reward'
+       FROM feed_comment_awards WHERE phone = ? AND game_room_id = ? AND status = 'given'
        ORDER BY activityDate DESC, awardedAt DESC, id DESC
        LIMIT ? OFFSET ?`,
-      [phone, roomId, phone, roomId, phone, roomId, phone, roomId, pageSize, (page - 1) * pageSize],
+      [phone, roomId, phone, roomId, phone, roomId, phone, roomId, phone, roomId, pageSize, (page - 1) * pageSize],
     );
     return res.status(200).json({
       success: true,
@@ -1680,7 +1687,7 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
         points: Number(reward.points),
         activityDate: reward.activityDate,
         awardedAt: reward.awardedAt,
-        description: reward.promo === 'daily_spin' ? 'Daily Spin' : reward.promo ? `${promos.NAMES[reward.promo]} on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}` : reward.deposit == null ? `Daily Mission Reward - ${reward.missionTitle}` : `Points on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}`,
+        description: reward.promo === 'daily_spin' ? 'Daily Spin' : reward.promo === 'comment_reward' ? 'Reward for commenting on a post' : reward.promo ? `${promos.NAMES[reward.promo]} on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}` : reward.deposit == null ? `Daily Mission Reward - ${reward.missionTitle}` : `Points on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}`,
         usesCurrentMissionTitle: Boolean(reward.usesCurrentMissionTitle),
       })),
       pagination: { page, pageSize, pageCount, total: Number(total) },

@@ -6,9 +6,11 @@ const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { validateFile } = require('./supportChat');
 const { requestRoomId } = require('./gameRooms');
+const { isFeatureOn } = require('./roomFeatures');
 const { storeFeedImage, readFeedImage, removeFeedImage } = require('./services/feedImageStorage');
 const { openProfileImage } = require('./services/profileImageStorage');
 const { shownTierSql } = require('./tierWelcome');
+const { addReward, commentAndReward, isRunning, stopReward, manageRouter: rewardsManageRouter, offer, readReward, rewardsOf } = require('./commentRewards');
 
 // Community feed: Damian and the supervisors post news and pictures for every approved member;
 // members like, comment and report, and may share their own posts, which wait for any
@@ -202,6 +204,7 @@ async function hydratePosts(rows, viewer, { latestComments = false } = {}) {
   const imageMap = byPost(images);
   const commentMap = byPost(recent);
   const likeMap = new Map(likes.map((row) => [Number(row.post_id), row]));
+  const rewards = await rewardsOf(ids.map(Number), viewer.isStaff ? null : viewer.id);
   const countMap = new Map(counts.map((row) => [Number(row.post_id), Number(row.total)]));
 
   return rows.map((row) => {
@@ -219,6 +222,7 @@ async function hydratePosts(rows, viewer, { latestComments = false } = {}) {
       likedByMe: Number(likeMap.get(id)?.mine || 0) > 0,
       commentCount: countMap.get(id) || 0,
       latestComments: latestComments ? (commentMap.get(id) || []).map((comment) => mapComment(comment, viewer)) : undefined,
+      reward: rewards.get(id) || null,
       isMine: mine,
       canDelete: viewer.isStaff || mine,
       canEdit: viewer.isStaff && row.author_role === 'supervisor',
@@ -262,6 +266,7 @@ async function removeStoredImages(keys) {
 }
 
 async function deletePost(postId, conn = db) {
+  await stopReward(conn, postId, 'Post deleted');
   await conn.query('UPDATE feed_posts SET deleted_at = CURRENT_TIMESTAMP WHERE id = ? AND deleted_at IS NULL', [postId]);
   await conn.query('UPDATE feed_reports SET resolved_at = CURRENT_TIMESTAMP, resolution = \'removed\' WHERE target_type = \'post\' AND target_id = ? AND resolved_at IS NULL', [postId]);
   return removePostImages(postId, conn);
@@ -521,9 +526,17 @@ router.post('/posts', express.json({ limit: '32kb' }), async (req, res) => {
   if (imageIds.length > MAX_IMAGES) return fail(res, 400, 'VALIDATION_ERROR', `A post can have up to ${MAX_IMAGES} pictures.`);
 
   const viewer = req.viewer;
+  // Only supervisors can put a reward on a post.
+  const { reward, error: rewardProblem } = viewer.isStaff ? readReward(req.body?.reward) : { reward: null };
+  if (rewardProblem) return fail(res, 400, 'VALIDATION_ERROR', rewardProblem);
   const conn = await db.getConnection();
   try {
+    if (reward && !(await isFeatureOn(viewer.roomId, 'promos'))) return fail(res, 403, 'FEATURE_OFF', 'Promos is not available here.');
     await conn.beginTransaction();
+    if (reward && await isRunning(conn, viewer.roomId)) {
+      await conn.rollback();
+      return fail(res, 409, 'REWARD_RUNNING', 'A comment reward is already on. Switch it off first.');
+    }
     if (!viewer.isStaff) {
       const [[pending]] = await conn.query(
         "SELECT COUNT(*) AS total FROM feed_posts WHERE author_role = 'customer' AND author_id = ? AND game_room_id = ? AND status = 'pending' AND deleted_at IS NULL FOR UPDATE",
@@ -555,6 +568,8 @@ router.post('/posts', express.json({ limit: '32kb' }), async (req, res) => {
       await conn.query('UPDATE feed_images SET post_id = ?, sort_order = ? WHERE id = ?', [postId, index, imageId]);
     }
 
+    if (reward) await addReward(conn, viewer.roomId, postId, reward, viewer.name);
+
     if (viewer.isStaff) {
       // Every approved member gets a bell notification for a supervisor post.
       await conn.query(
@@ -563,15 +578,15 @@ router.post('/posts', express.json({ limit: '32kb' }), async (req, res) => {
          SELECT 'customer', phone, ?, ?, 'info', ?, ?, ?, game_room_id
          FROM applications WHERE status = 'approved' AND game_room_id = ?`,
         [
-          `New post from ${viewer.name}`,
-          snippet(body, 140) || `${viewer.name} shared ${imageIds.length === 1 ? 'a picture' : `${imageIds.length} pictures`}.`,
+          reward ? `${offer(reward)}! 🎁` : `New post from ${viewer.name}`,
+          (reward && body ? `${viewer.name}: ${snippet(body, 120)}` : snippet(body, 140)) || `${viewer.name} shared ${imageIds.length === 1 ? 'a picture' : `${imageIds.length} pictures`}.`,
           `feed-post:${postId}`,
           `/customer/feed/${postId}`,
           JSON.stringify({ kind: 'feed_post', postId, actionLabel: 'See the post' }),
           viewer.roomId,
         ],
       );
-      await writeAuditLog(req.user, 'feed_post_created', 'feed_post', postId, { pictures: imageIds.length, text: snippet(body) }, conn);
+      await writeAuditLog(req.user, 'feed_post_created', 'feed_post', postId, { pictures: imageIds.length, text: snippet(body), ...(reward ? { reward: `${offer(reward)}, ${reward.days} day${reward.days === 1 ? '' : 's'}` } : {}) }, conn);
     } else {
       await notifySupervisors({
         connection: conn,
@@ -686,13 +701,17 @@ router.post('/posts/:id/comments', express.json({ limit: '8kb' }), async (req, r
         return fail(res, 429, 'SLOW_DOWN', 'You are commenting very fast. Please wait a minute.');
       }
     }
-    const [result] = await db.query(
-      'INSERT INTO feed_comments (post_id, author_role, author_id, author_name, body, game_room_id) VALUES (?, ?, ?, ?, ?, ?)',
-      [id, req.viewer.role, req.viewer.id, req.viewer.name, body, req.viewer.roomId],
-    );
-    const [[comment]] = await db.query(`SELECT ${COMMENT_COLUMNS} FROM feed_comments c WHERE c.id = ?`, [result.insertId]);
+    const commentId = await commentAndReward({
+      gameRoomId: req.viewer.roomId, postId: id, phone: req.viewer.isStaff ? null : req.viewer.id,
+      insertComment: async (conn) => (await conn.query(
+        'INSERT INTO feed_comments (post_id, author_role, author_id, author_name, body, game_room_id) VALUES (?, ?, ?, ?, ?, ?)',
+        [id, req.viewer.role, req.viewer.id, req.viewer.name, body, req.viewer.roomId],
+      ))[0].insertId,
+    });
+    const [[comment]] = await db.query(`SELECT ${COMMENT_COLUMNS} FROM feed_comments c WHERE c.id = ?`, [commentId]);
     await addAuthors([comment], req.viewer.roomId);
-    return res.status(201).json({ success: true, comment: mapComment(comment, req.viewer) });
+    const reward = (await rewardsOf([id], req.viewer.isStaff ? null : req.viewer.id)).get(id) || null;
+    return res.status(201).json({ success: true, comment: mapComment(comment, req.viewer), reward });
   } catch (error) {
     console.error('add feed comment failed:', error);
     return fail(res, 500, 'SERVER_ERROR', 'Unable to add your comment.');
@@ -790,6 +809,8 @@ router.get('/manage/summary', requireStaff, async (req, res) => {
     return fail(res, 500, 'SERVER_ERROR', 'Unable to load the approvals count.');
   }
 });
+
+router.use('/manage/rewards', requireStaff, rewardsManageRouter);
 
 router.get('/manage/pending', requireStaff, async (req, res) => {
   try {

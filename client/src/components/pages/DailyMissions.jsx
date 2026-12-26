@@ -4,8 +4,8 @@ import { GlobalLoader } from '../ui/GlobalLoader'
 import { useRemembered } from '../../useRemembered'
 import { Icon } from '../ui/Icon'
 import config from '../../config'
-import { compareMissions, streakCardLine } from '../../missionDisplay'
-import { MissionIcon } from '../ui/MissionIcon'
+import { compareMissions, missionStatus, streakCardLine } from '../../missionDisplay'
+import { MissionIcon, MissionTitle } from '../ui/MissionIcon'
 import { PageTitle, StaffTitle } from '../ui/PageTitle'
 
 function MissionProgress({ mission }) {
@@ -72,12 +72,12 @@ function CustomerMissions() {
           </div>
         )}
         {sortedMissions.map((mission) => (
-          <div className="mission-card panel-card" key={mission.id}>
+          <div className={`mission-card panel-card${mission.link ? ' has-mission-link' : ''}`} key={mission.id}>
             <MissionIcon mission={mission} className="mission-card-icon" />
-            <div className="mission-card-copy"><div className="mission-card-title"><h3>{mission.title}</h3></div><p>{mission.description}</p></div>
+            <div className="mission-card-copy"><div className="mission-card-title"><MissionTitle mission={mission} /></div><p>{mission.description}</p></div>
             <MissionProgress mission={mission} />
             {streakCardLine(mission, streakInfo) && <p className="mission-streak-line">{streakCardLine(mission, streakInfo)}</p>}
-            <div className="mission-card-footer"><span><Icon name="gift" /> {mission.reward}</span><strong>{mission.completed ? 'Points earned' : 'In progress'}</strong></div>
+            <div className="mission-card-footer"><span><Icon name="gift" /> {mission.reward}</span><strong>{mission.completed ? 'Points earned' : missionStatus(mission, 'In progress')}</strong></div>
           </div>
         ))}
       </section>

@@ -1477,6 +1477,43 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Rewards for the first players who comment on a post, and who won them (see commentRewards.js).
+    id: '055_comment_rewards',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS feed_comment_rewards (
+        post_id BIGINT UNSIGNED PRIMARY KEY,
+        game_room_id INT UNSIGNED NOT NULL,
+        amount_dollars INT UNSIGNED NOT NULL,
+        points INT UNSIGNED NOT NULL,
+        spots INT UNSIGNED NOT NULL,
+        ends_at DATETIME NOT NULL,
+        stopped_at DATETIME NULL,
+        stopped_by VARCHAR(120) NULL,
+        created_by VARCHAR(120) NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_feed_comment_rewards_open (game_room_id, ends_at),
+        CONSTRAINT fk_feed_comment_rewards_post FOREIGN KEY (post_id) REFERENCES feed_posts(id),
+        CONSTRAINT fk_feed_comment_rewards_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS feed_comment_awards (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        post_id BIGINT UNSIGNED NOT NULL,
+        game_room_id INT UNSIGNED NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        comment_id BIGINT UNSIGNED NOT NULL,
+        place INT UNSIGNED NULL,
+        points INT UNSIGNED NOT NULL,
+        status ENUM('given', 'removed') NOT NULL,
+        decided_by VARCHAR(120) NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_feed_comment_awards_player (post_id, phone),
+        UNIQUE KEY uq_feed_comment_awards_place (post_id, place),
+        KEY idx_feed_comment_awards_player (phone, game_room_id, status),
+        CONSTRAINT fk_feed_comment_awards_reward FOREIGN KEY (post_id) REFERENCES feed_comment_rewards(post_id)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

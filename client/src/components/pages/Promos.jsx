@@ -3,10 +3,12 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { DAY_NAMES, PROMO_NAMES, PROMO_PICTURES, TIMES, costText, daysText, draftProblem, formatMoney, formatPoints, fromDraft, groupWinners, hourLabel, matchesSearch, reasonText, toDraft } from '../../promos'
+import { useRoomFeatures, isOn } from '../../roomFeatures'
 import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import { PageTitle, StaffTitle, TilePicture } from '../ui/PageTitle'
 import { PromoCard, useMyPromos } from '../ui/PromoCard'
+import { CommentPromo, CommentWinners, useCommentRewards } from './CommentPromo'
 import './GameCredit.css'
 import './Promos.css'
 
@@ -353,21 +355,27 @@ function SupervisorPromos() {
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const runId = Number(params.get('winners')) || null
+  const postId = Number(params.get('comments')) || null
+  const { features } = useRoomFeatures('supervisor')
+  const comments = useCommentRewards(isOn(features, 'community_feed'))
   const load = useCallback(() => request(API.Manage).then((result) => { setData(result); setError('') }).catch((problem) => setError(problem.message)), [])
   useEffect(() => { load() }, [load])
-  const choose = (id) => { setParams(id ? { winners: String(id) } : {}); window.scrollTo(0, 0) }
+  const choose = (id, list = 'winners') => { setParams(id ? { [list]: String(id) } : {}); window.scrollTo(0, 0) }
+  const chooseComments = (id) => choose(id, 'comments')
 
   if (!data) return error ? <div className="status-banner error" role="alert">{error}</div> : <p className="gc-muted">Loading…</p>
   if (runId) return <Winners key={runId} runId={runId} runs={data.runs} onChoose={choose} onChanged={load} />
+  if (postId && comments.data) return <CommentWinners key={postId} postId={postId} rewards={comments.data.rewards} onChoose={chooseComments} onChanged={comments.load} />
   return (
     <>
-      {error && <div className="status-banner error" role="alert">{error}</div>}
+      {(error || comments.error) && <div className="status-banner error" role="alert">{error || comments.error}</div>}
       <div className="pm-grid">
         {data.promos.map((promo) => (
           <PromoSettings key={promo.kind} promo={promo} pointsPerDollar={data.pointsPerDollar} today={data.today} latestRun={data.runs.find((run) => run.kind === promo.kind)} onSaved={load} onWinners={choose} />
         ))}
+        {comments.data && <CommentPromo rewards={comments.data.rewards} pointsPerDollar={comments.data.pointsPerDollar} onSaved={comments.load} onWinners={chooseComments} />}
       </div>
-      <p className="gc-muted gc-small">Only deposits sent while a promo is on count, before fees, from players who signed up. A deposit is checked for about 10 minutes before the points are given. A refund takes the points back. A deposit that fits both promos gets the bigger one.</p>
+      <p className="gc-muted gc-small">For the two deposit promos: only deposits sent while a promo is on count, before fees, from players who signed up. A deposit is checked for about 10 minutes before the points are given. A refund takes the points back. A deposit that fits both promos gets the bigger one.</p>
     </>
   )
 }

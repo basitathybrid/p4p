@@ -24,6 +24,7 @@ function fakeDatabase() {
     if (sql.includes('FROM applications')) return [[{ name: 'Sara Khan', status: 'approved' }]];
     if (sql.includes('FROM supervisors WHERE id = ?')) return [[{ id: 7, full_name: 'Damian', username: 'damian' }]];
     if (sql.includes('newCount') || sql.includes('LEFT JOIN feed_seen')) return [[{ total: 0 }]];
+    if (sql.includes('feed_comment_rewards')) return [[]];
     if (sql.includes('ROW_NUMBER()')) return [[{ id: 9, post_id: 1, author_role: 'customer', author_id: 'p-hidden', author_name: 'Max B.', body: 'Yo', seconds_ago: 1 }]];
     if (sql.includes('FROM feed_posts p')) return [[post(1, 'customer', 'p-gold', 'Sara K.'), post(2, 'customer', 'p-hidden', 'Max B.'), post(3, 'supervisor', '7', 'Damian')]];
     return [[]];
