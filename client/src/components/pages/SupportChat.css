@@ -522,3 +522,8 @@
   .support-thread-open.is-tight .support-thread-bar { display: none; }
   .support-thread-open.is-typing .support-compose { padding-bottom: 7px; }
 }
+/* The iPhone's photo/file menu is open: the message box stays where it was tapped. */
+@media (max-width: 1024px), (max-height: 500px) {
+  .app-shell .support-chat.is-typing.is-picking:is(.support-chat-customer, .support-thread-open) { height: calc(var(--chat-height) + var(--chat-gap)); }
+  .support-chat.is-typing.is-picking:is(.support-chat-customer, .support-thread-open) .support-compose { padding-bottom: calc(7px + var(--chat-gap)); }
+}
