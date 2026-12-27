@@ -510,6 +510,7 @@ async function resetSignupState() {
 }
 
 module.exports = {
+  MIN_PASSWORD_LENGTH,
   normalizePhone,
   isValidUsPhone,
   createSignupSession,

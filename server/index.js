@@ -489,6 +489,10 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
+// Players reset their password with a code by text message. The email way below is kept but
+// no page uses it any more.
+app.use('/api/auth/forgot-password', require('./passwordReset').router);
+
 app.post('/api/auth/forgot-password', async (req, res) => {
   const genericResponse = {
     success: true,

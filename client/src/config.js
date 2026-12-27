@@ -7,7 +7,8 @@ const config = {
     Auth: {
       Login: `${ROOT_URL}auth/login`,
       Session: `${ROOT_URL}auth/session`,
-      ForgotPassword: `${ROOT_URL}auth/forgot-password`,
+      ForgotPasswordCode: `${ROOT_URL}auth/forgot-password/code`,
+      ForgotPasswordReset: `${ROOT_URL}auth/forgot-password/reset`,
       ChangePassword: `${ROOT_URL}auth/change-password`,
     },
     Notifications: {
