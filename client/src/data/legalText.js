@@ -83,7 +83,7 @@ export const LEGAL_PARTS = [
         'Any social media accounts you choose to link',
         'Your transactions from PayFe',
         'Photos, posts and chat messages you provide through the platform',
-        'Your date of birth and a photo of your ID, only for Birthday Freeplay',
+        'Your date of birth and a photo of your ID, only for Birthday Freeplay. We use them to confirm your name, your birthday and that you are 18 or older, and to prevent false claims. We don’t use them for account recovery.',
       ]] },
       { title: 'How we use it', text: [
         'To run your account, work out your rewards, answer your messages, send security codes by text and prevent cheating.',
