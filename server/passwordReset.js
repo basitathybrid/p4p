@@ -1,17 +1,20 @@
+const crypto = require('crypto');
 const express = require('express');
 const db = require('./db');
 const twilioService = require('./services/twilioService');
+const emailService = require('./services/emailService');
 const { MIN_PASSWORD_LENGTH, isValidUsPhone, normalizePhone, updateCustomerPassword } = require('./signupService');
 
-// Forgot password by text message: the player's sign-up phone gets a code from the same
-// Twilio service as the sign-up code, and with it they choose a new password.
+// Forgot password: the player enters their sign-up phone number and gets a code, by text (from
+// the same Twilio service as the sign-up code) or by email. With it they choose a new password.
 //
 // Nothing here says whether a phone number has an account: a number without one gets the
-// same answers, the same limits and no text.
+// same answers, the same limits and no message. Both ways share the limits.
 
 const WINDOW_MS = 30 * 60 * 1000;
 const MAX_CODES = 3;
 const MAX_TRIES = 5;
+const EMAIL_CODE_MINUTES = 10;
 
 // Counts per phone number, forgotten after half an hour. Twilio keeps its own limits as well,
 // so a server restart does not open the door.
@@ -45,6 +48,39 @@ async function hasAccount(phone) {
   return rows.length > 0;
 }
 
+// The email must be the same in every game room the player belongs to: each room's staff can edit
+// it on their own copy, and must not be able to take over the login the other rooms share.
+async function accountEmail(phone) {
+  const [rows] = await db.query(
+    `SELECT DISTINCT LOWER(TRIM(COALESCE(applications.email, ''))) AS email
+     FROM customers JOIN applications ON applications.phone = customers.phone
+     WHERE customers.phone = ? AND applications.status <> 'rejected'`,
+    [phone],
+  );
+  return rows.length === 1 && rows[0].email.includes('@') ? rows[0].email : null;
+}
+
+// The codes sent by email, one per phone number: a new one replaces the last. They are kept in
+// memory only, so after a server restart the player asks for a new one.
+const emailCodes = new Map();
+
+function makeEmailCode(phone) {
+  const time = Date.now();
+  for (const [key, entry] of emailCodes) if (entry.until <= time) emailCodes.delete(key);
+  const code = String(crypto.randomInt(1000000)).padStart(6, '0');
+  emailCodes.set(phone, { code, until: time + EMAIL_CODE_MINUTES * 60 * 1000 });
+  return code;
+}
+
+// Right only once, and gone before anything else happens.
+function useEmailCode(phone, code) {
+  const entry = emailCodes.get(phone);
+  if (!entry || entry.until <= Date.now() || code.length !== entry.code.length
+    || !crypto.timingSafeEqual(Buffer.from(code), Buffer.from(entry.code))) return false;
+  emailCodes.delete(phone);
+  return true;
+}
+
 const tooMany = (res, { retryAfterSeconds }) => res.status(429).json({
   success: false,
   code: 'TOO_MANY_TRIES',
@@ -59,10 +95,19 @@ const router = express.Router();
 router.post('/code', async (req, res) => {
   if (!isValidUsPhone(req.body?.phone)) return invalidPhone(res);
   const phone = normalizePhone(req.body.phone);
+  const byEmail = req.body.via === 'email';
   const allowed = codeLimit.take(phone);
   if (!allowed.ok) return tooMany(res, allowed);
 
   try {
+    if (byEmail) {
+      const email = await accountEmail(phone);
+      if (email) {
+        emailService.sendPasswordCodeEmail({ email, code: makeEmailCode(phone), minutes: EMAIL_CODE_MINUTES })
+          .catch((error) => console.error('password reset email failed:', error.message));
+      }
+      return res.json({ success: true, message: 'If this number has an account, we have sent a code to its email. Check your spam folder too.' });
+    }
     if (await hasAccount(phone)) {
       // Not waited for: a slower answer would give away that the number has an account.
       twilioService.startOtpVerification(phone)
@@ -78,9 +123,10 @@ router.post('/code', async (req, res) => {
 router.post('/reset', async (req, res) => {
   const { code, password } = req.body || {};
   if (!isValidUsPhone(req.body?.phone)) return invalidPhone(res);
+  const byEmail = req.body.via === 'email';
   const cleanCode = String(code ?? '').trim();
   if (!/^\d{4,10}$/.test(cleanCode)) {
-    return res.status(400).json({ success: false, code: 'CODE_INVALID', message: 'Enter the code from the text message.' });
+    return res.status(400).json({ success: false, code: 'CODE_INVALID', message: `Enter the code from the ${byEmail ? 'email' : 'text message'}.` });
   }
   // Before the code is checked: a code works only once.
   if (typeof password !== 'string' || password.length < MIN_PASSWORD_LENGTH || !password.trim()) {
@@ -92,7 +138,7 @@ router.post('/reset', async (req, res) => {
   if (!allowed.ok) return tooMany(res, allowed);
 
   try {
-    const check = await twilioService.checkOtpVerification(phone, cleanCode).catch((error) => {
+    const check = byEmail ? { ok: useEmailCode(phone, cleanCode) } : await twilioService.checkOtpVerification(phone, cleanCode).catch((error) => {
       // Twilio has no code waiting for this number: never sent, too old, or already used.
       if (Number(error.status) === 404) return { ok: false };
       throw error;
@@ -101,6 +147,7 @@ router.post('/reset', async (req, res) => {
       return res.status(400).json({ success: false, code: 'CODE_INVALID', message: 'This code is wrong or has expired. Check it, or ask for a new one.' });
     }
     await updateCustomerPassword(phone, password);
+    emailCodes.delete(phone);
     tryLimit.clear(phone);
     codeLimit.clear(phone);
     return res.json({ success: true, message: 'Your password has been changed. Log in with your new password.' });
@@ -110,4 +157,4 @@ router.post('/reset', async (req, res) => {
   }
 });
 
-module.exports = { router, createLimiter, MAX_CODES, MAX_TRIES, WINDOW_MS };
+module.exports = { router, createLimiter, MAX_CODES, MAX_TRIES, WINDOW_MS, EMAIL_CODE_MINUTES };

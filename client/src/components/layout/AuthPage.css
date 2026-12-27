@@ -98,7 +98,7 @@ html:root:has(.auth-page), html:root:has(.auth-page) body { background: #0c0014;
 .auth-button { background: linear-gradient(100deg, #8a00ff, #e000ff); box-shadow: 0 0 18px rgba(200, 40, 255, .55); }
 .auth-second { background: #12001f; }
 .auth-button:disabled, .auth-second:disabled { opacity: .6; cursor: default; }
-.auth-button svg { width: 20px; height: 20px; }
+:is(.auth-button, .auth-second) svg { width: 20px; height: 20px; }
 .auth-link { align-self: center; padding: 6px 8px; border: 0; background: none; color: #ffd95a; font: 700 14px 'Manrope', Arial, sans-serif; cursor: pointer; }
 
 /* A short step: the code, locked, and done. */

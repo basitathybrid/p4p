@@ -19,10 +19,11 @@ const send = async (url, body) => {
   return { ok: response.ok, code: data.code, message: data.message }
 }
 
-// Forgot password: the phone number, then the code from the text message with a new password.
+// Forgot password: the phone number, then the code from the text message or email with a new password.
 export function ForgotPassword({ startPhone = '', onBack, onDone }) {
   const [phone, setPhone] = useState(US_PHONE_PATTERN.test(startPhone) ? startPhone : '')
   const [step, setStep] = useState('phone')
+  const [via, setVia] = useState('text')
   const [code, setCode] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -59,8 +60,9 @@ export function ForgotPassword({ startPhone = '', onBack, onDone }) {
     }
   }
 
-  const askForCode = () => run(async () => {
-    const answer = await send(config.REST_API.Auth.ForgotPasswordCode, { phone })
+  const askForCode = (way) => run(async () => {
+    setVia(way)
+    const answer = await send(config.REST_API.Auth.ForgotPasswordCode, { phone, via: way })
     if (!answer.ok) {
       setStatus({ type: 'error', message: answer.message || 'We could not send a code right now.' })
       return
@@ -71,25 +73,24 @@ export function ForgotPassword({ startPhone = '', onBack, onDone }) {
     setStatus({ type: 'success', message: answer.message })
   })
 
-  const handlePhone = (event) => {
-    event.preventDefault()
+  const choose = (way) => {
     if (!US_PHONE_PATTERN.test(phone)) {
       setErrors({ phone: phone ? 'Enter a valid 10-digit US phone number.' : 'This field is required.' })
       return
     }
-    askForCode()
+    askForCode(way)
   }
 
   const handleReset = (event) => {
     event.preventDefault()
     const found = {}
-    if (code.length !== 6) found.code = 'Enter the 6-digit code from the text message.'
+    if (code.length !== 6) found.code = `Enter the 6-digit code from the ${via === 'email' ? 'email' : 'text message'}.`
     if (password.length < 8 || !password.trim()) found.password = 'Password must be at least 8 characters.'
     if (confirm !== password) found.confirm = 'Passwords do not match.'
     setErrors(found)
     if (Object.keys(found).length) return
     run(async () => {
-      const answer = await send(config.REST_API.Auth.ForgotPasswordReset, { phone, code, password })
+      const answer = await send(config.REST_API.Auth.ForgotPasswordReset, { phone, code, password, via })
       if (answer.ok) {
         onDone(phone, answer.message)
         return
@@ -99,7 +100,7 @@ export function ForgotPassword({ startPhone = '', onBack, onDone }) {
     })
   }
 
-  const changeNumber = () => {
+  const startAgain = () => {
     setStep('phone')
     setErrors({})
     setStatus(null)
@@ -109,24 +110,25 @@ export function ForgotPassword({ startPhone = '', onBack, onDone }) {
     <AuthPage
       title="Reset"
       accent="Password"
-      intro={step === 'phone' ? 'Enter the phone number you signed up with. We will text you a code.' : `Enter the code sent to ${phone} and choose a new password.`}
+      intro={step === 'phone' ? 'Enter the phone number you signed up with. We will send you a code by text or email.' : `Enter the code we sent ${via === 'email' ? 'to your account\'s email' : `to ${phone}`} and choose a new password.`}
       status={status}
     >
       {step === 'phone' ? (
-        <form onSubmit={handlePhone} className="auth-form" noValidate>
+        <form onSubmit={(event) => { event.preventDefault(); choose('text') }} className="auth-form" noValidate>
           <div className="auth-fields is-one">
             <AuthField label="Phone Number" icon={<UsFlag />} error={errors.phone}>
               <input name="phone" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => typePhone(cleanPhone(event.target.value))} placeholder="5551234567" aria-invalid={Boolean(errors.phone)} />
             </AuthField>
           </div>
-          <button type="submit" className="auth-button" disabled={loading}><Icon name="message" /><span>{loading ? 'Sending...' : 'Text Me a Code'}</span></button>
+          <button type="submit" className="auth-button" disabled={loading}><Icon name="message" /><span>{loading && via === 'text' ? 'Sending...' : 'Text Me a Code'}</span></button>
+          <button type="button" className="auth-second" onClick={() => choose('email')} disabled={loading}><Icon name="mail" /><span>{loading && via === 'email' ? 'Sending...' : 'Email Me a Code'}</span></button>
           <button type="button" className="auth-link" onClick={onBack} disabled={loading}>Back to Login</button>
-          <p className="auth-agree">No longer have this number? Contact your game room.</p>
+          <p className="auth-agree">Can't get a text or an email? Contact your game room.</p>
         </form>
       ) : (
         <form onSubmit={handleReset} className="auth-form" noValidate>
           <div className="auth-fields is-one">
-            <AuthField label="Code from the Text Message" icon="message" error={errors.code}>
+            <AuthField label={via === 'email' ? 'Code from the Email' : 'Code from the Text Message'} icon={via === 'email' ? 'mail' : 'message'} error={errors.code}>
               <input name="code" inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(event) => typeCode(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="123456" aria-invalid={Boolean(errors.code)} />
             </AuthField>
             <AuthField label="New Password" icon="lock" error={errors.password}>
@@ -138,8 +140,8 @@ export function ForgotPassword({ startPhone = '', onBack, onDone }) {
             </AuthField>
           </div>
           <button type="submit" className="auth-button" disabled={loading}><span>{loading ? 'Please wait...' : 'Save New Password'}</span><Icon name="arrowRight" /></button>
-          <button type="button" className="auth-link" onClick={askForCode} disabled={loading || wait > 0}>{wait ? `Send a new code in ${wait}s` : 'Send a new code'}</button>
-          <button type="button" className="auth-link" onClick={changeNumber} disabled={loading}>Change phone number</button>
+          <button type="button" className="auth-link" onClick={() => askForCode(via)} disabled={loading || wait > 0}>{wait ? `Send a new code in ${wait}s` : 'Send a new code'}</button>
+          <button type="button" className="auth-link" onClick={startAgain} disabled={loading}>Change number or send it another way</button>
         </form>
       )}
     </AuthPage>

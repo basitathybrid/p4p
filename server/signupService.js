@@ -1,5 +1,4 @@
 const bcrypt = require('bcryptjs');
-const crypto = require('crypto');
 const db = require('./db');
 const { notifySignupPending } = require('./notificationService');
 const { findRoomByCode, listMemberships } = require('./gameRooms');
@@ -126,45 +125,6 @@ async function loginCustomer(phone, password) {
   }
 
   return { success: true, phone: normalizedPhone };
-}
-
-async function createCustomerPasswordReset(email) {
-  const normalizedEmail = String(email || '').trim().toLowerCase();
-
-  if (!normalizedEmail) {
-    return { success: false, code: 'INVALID_EMAIL' };
-  }
-
-  // A player has one password for all their game rooms, but each room's staff can edit the
-  // email on their own room's copy of the player. So the email must be the player's in every
-  // room they belong to: one room's staff can never point another room's account at an email
-  // of their choosing and take it over with a reset.
-  const [rows] = await db.query(
-    `SELECT customers.phone, applications.name, applications.email
-     FROM customers
-     INNER JOIN applications ON applications.phone = customers.phone
-     WHERE LOWER(applications.email) = ? AND applications.status <> 'rejected'
-       AND NOT EXISTS (
-         SELECT 1 FROM applications other
-         WHERE other.phone = customers.phone AND other.status <> 'rejected'
-           AND (other.email IS NULL OR LOWER(other.email) <> ?)
-       )
-     ORDER BY applications.game_room_id
-     LIMIT 1`,
-    [normalizedEmail, normalizedEmail]
-  );
-
-  if (!rows[0]) {
-    return { success: false, code: 'NOT_FOUND' };
-  }
-
-  return {
-    success: true,
-    phone: rows[0].phone,
-    name: rows[0].name,
-    email: rows[0].email,
-    temporaryPassword: crypto.randomBytes(18).toString('base64url'),
-  };
 }
 
 async function updateCustomerPassword(phone, password) {
@@ -522,7 +482,6 @@ module.exports = {
   pickLoginRoom,
   joinGameRoom,
   loginCustomer,
-  createCustomerPasswordReset,
   updateCustomerPassword,
   resetSignupState,
 };

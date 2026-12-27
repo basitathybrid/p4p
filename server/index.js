@@ -6,7 +6,6 @@ require('dotenv').config();
 const db = require('./db');
 const { migrateDatabase } = require('./database/migrate');
 const { startOtpVerification, checkOtpVerification, sendReviewDecisionSms } = require('./services/twilioService');
-const { sendTemporaryPasswordEmail } = require('./services/emailService');
 const { signCustomerToken, signSupervisorToken, signBasicUserToken, requireCustomerAuth, requireSupervisorAuth, requireBasicUserAuth, requireStaffViewAuth, requireAuth } = require('./auth');
 const { importTransactions } = require('./transactionService');
 const { writeAuditLog } = require('./auditLog');
@@ -73,7 +72,6 @@ const {
   pickLoginRoom,
   joinGameRoom,
   loginCustomer,
-  createCustomerPasswordReset,
   updateCustomerPassword,
 } = require('./signupService');
 const { flagPlayerForPayfeRewards } = require('./payfeRewards');
@@ -491,32 +489,7 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
-// Players reset their password with a code by text message. The email way below is kept but
-// no page uses it any more.
 app.use('/api/auth/forgot-password', require('./passwordReset').router);
-
-app.post('/api/auth/forgot-password', async (req, res) => {
-  const genericResponse = {
-    success: true,
-    message: 'If an account matches that email address, a temporary password has been sent.',
-  };
-
-  try {
-    const reset = await createCustomerPasswordReset(req.body?.email);
-
-    if (!reset.success) {
-      return res.status(200).json(genericResponse);
-    }
-
-    // Email first, save after: if the email cannot be sent, the player's old password still works.
-    await sendTemporaryPasswordEmail(reset);
-    await updateCustomerPassword(reset.phone, reset.temporaryPassword);
-    return res.status(200).json(genericResponse);
-  } catch (error) {
-    console.error('password reset failed:', error);
-    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'We could not reset your password, so your password has not changed. Please try again later or contact support.' });
-  }
-});
 
 app.get('/api/auth/session', requireAuth(), (req, res) => {
   if (!['customer', 'basic', 'supervisor'].includes(req.user.role)) {
