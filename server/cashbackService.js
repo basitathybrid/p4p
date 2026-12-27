@@ -13,6 +13,8 @@
 // Cashback never touches points, missions or tiers.
 const { addDays, easternDateString } = require('./easternTime');
 const { getTierThresholds } = require('./tierService');
+const { notifySupervisors } = require('./notificationService');
+const { isFeatureOn } = require('./roomFeatures');
 const { getWelcomeWindow, getPeriodLengths, assignPeriods, COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
 
 const TIERS = ['Bronze', 'Silver', 'Gold', 'Diamond'];
@@ -106,10 +108,42 @@ function settle(deposits, paid) {
 
 const parseJson = (value) => (typeof value === 'string' ? JSON.parse(value) : value);
 
+// Supervisors hear once that a player has cashback to load, and again only after they loaded
+// some. More deposits meanwhile only raise the amount on the page. When a refund leaves nothing
+// to load, the notification goes too.
+async function tellSupervisors(conn, phone, gameRoomId) {
+  const [[state]] = await conn.query(
+    `SELECT a.name, g.game_name,
+       (SELECT COALESCE(SUM(amount), 0) FROM cashback_deposits WHERE game_room_id = a.game_room_id AND phone = a.phone)
+         - (SELECT COALESCE(SUM(amount), 0) FROM cashback_payments WHERE game_room_id = a.game_room_id AND phone = a.phone AND undone_at_utc IS NULL) AS due,
+       (SELECT COALESCE(MAX(id), 0) FROM cashback_payments WHERE game_room_id = a.game_room_id AND phone = a.phone AND undone_at_utc IS NULL) AS last_payment
+     FROM applications a LEFT JOIN cashback_games g ON g.phone = a.phone AND g.game_room_id = a.game_room_id
+     WHERE a.phone = ? AND a.game_room_id = ? AND a.status = 'approved'`,
+    [phone, gameRoomId],
+  );
+  if (!state) return;
+  const eventKey = `cashback-due:${phone}:${state.last_payment}`;
+  if (cents(state.due) <= 0) {
+    await conn.query("DELETE FROM notifications WHERE recipient_role = 'supervisor' AND game_room_id = ? AND event_key = ?", [gameRoomId, eventKey]);
+    return;
+  }
+  const [told] = await conn.query("SELECT 1 FROM notifications WHERE recipient_role = 'supervisor' AND game_room_id = ? AND event_key = ? LIMIT 1", [gameRoomId, eventKey]);
+  if (told.length || !(await isFeatureOn(gameRoomId, 'cashback', conn))) return;
+  await notifySupervisors({
+    connection: conn,
+    gameRoomId,
+    title: 'Cashback to load',
+    message: `${state.name} has $${dollars(cents(state.due)).toFixed(2)} cashback to load${state.game_name ? ` into ${state.game_name}` : '. They have not chosen a game yet'}.`,
+    eventKey,
+    actionUrl: '/supervisor/cashback',
+    metadata: { kind: 'cashback_due', phone, actionLabel: 'Open Cashback' },
+  });
+}
+
 // Called whenever a player's transactions changed, inside the caller's database transaction
 // and after it locked the player's customer_usage row. New deposits get the rules of now, and
 // every deposit is worked out again.
-async function refreshPlayerCashback(conn, phone, gameRoomId) {
+async function refreshPlayerCashback(conn, phone, gameRoomId, { tell = true } = {}) {
   const settings = await getSettings(conn, gameRoomId);
   const [storedRows] = await conn.query(
     'SELECT transaction_id, deposit, amount, limited, parts, rules FROM cashback_deposits WHERE game_room_id = ? AND phone = ?',
@@ -134,6 +168,7 @@ async function refreshPlayerCashback(conn, phone, gameRoomId) {
     return { ...row, rules: old ? parseJson(old.rules) : rulesNow && row.at >= rulesNow.from ? rulesNow : null };
   });
   const results = workOut(deposits, await getWelcomeWindow(conn, gameRoomId), await getPeriodLengths(conn, gameRoomId));
+  let changed = false;
   for (const [index, { id, amount, at, rules }] of deposits.entries()) {
     if (!rules) continue;
     const { cashback, limited, parts } = results[index];
@@ -141,6 +176,7 @@ async function refreshPlayerCashback(conn, phone, gameRoomId) {
     stored.delete(id);
     if (old && cents(old.amount) === cents(cashback) && cents(old.deposit) === cents(amount)
       && Boolean(Number(old.limited)) === limited && JSON.stringify(parseJson(old.parts).map((part) => [part.tier, part.amount])) === JSON.stringify(parts.map((part) => [part.tier, part.amount]))) continue;
+    changed = true;
     await conn.query(
       `INSERT INTO cashback_deposits (game_room_id, transaction_id, phone, deposited_at, deposit, amount, limited, parts, rules)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -154,6 +190,7 @@ async function refreshPlayerCashback(conn, phone, gameRoomId) {
   if (gone.length) {
     await conn.query("UPDATE cashback_deposits SET amount = 0, limited = 0, parts = '[]' WHERE game_room_id = ? AND phone = ? AND transaction_id IN (?)", [gameRoomId, phone, gone]);
   }
+  if (tell && (changed || gone.length)) await tellSupervisors(conn, phone, gameRoomId);
 }
 
 // Each player's deposits that earned cashback, oldest first: Map(phone -> rows).

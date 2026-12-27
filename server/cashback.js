@@ -40,7 +40,8 @@ async function readPlayer(conn, phone, gameRoomId) {
   return { paid: Number(paid), ...service.settle(deposits, paid) };
 }
 
-// Cashback that starts today also counts what players already deposited today.
+// Cashback that starts today also counts what players already deposited today. The supervisor who
+// switches it on sees them all on the page, so there is no notification for each one.
 async function countTodaysDeposits(conn, gameRoomId) {
   const [players] = await conn.query(
     `SELECT DISTINCT phone FROM transactions WHERE game_room_id = ? AND transaction_datetime >= ? AND ${COUNTED_DEPOSIT_SQL}`,
@@ -49,7 +50,7 @@ async function countTodaysDeposits(conn, gameRoomId) {
   for (const { phone } of players) {
     await conn.beginTransaction();
     await conn.query('SELECT phone FROM customer_usage WHERE phone = ? AND game_room_id = ? FOR UPDATE', [phone, gameRoomId]);
-    await service.refreshPlayerCashback(conn, phone, gameRoomId);
+    await service.refreshPlayerCashback(conn, phone, gameRoomId, { tell: false });
     await conn.commit();
   }
 }

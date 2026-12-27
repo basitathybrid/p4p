@@ -26,7 +26,7 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   const room = await one('SELECT room_code FROM game_rooms WHERE id = 1');
   await db.query('DELETE FROM cashback_settings');
   await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL, ended_at = NULL');
-  await db.query("DELETE FROM notifications WHERE event_key LIKE 'cashback:%' OR event_key LIKE 'tier-%'");
+  await db.query("DELETE FROM notifications WHERE event_key LIKE 'cashback%' OR event_key LIKE 'tier-%'");
   await db.query('DELETE FROM deposit_points');
   for (const [tier, minimum] of [['Bronze', 300], ['Silver', 2000], ['Gold', 9000], ['Diamond', 15000]]) {
     await db.query('UPDATE tier_thresholds SET minimum_volume = ? WHERE game_room_id = 1 AND tier_name = ?', [minimum, tier]);
@@ -103,6 +103,10 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   await db.query('UPDATE cashback_settings SET start_date = ? WHERE game_room_id = 1', [day(-60)]);
   await refresh(ANN);
   assert.equal((await manage()).players.find((row) => row.phone === ANN).due, 310);
+  // Supervisors hear about it once, not for every deposit.
+  const heard = async () => (await db.query("SELECT message FROM notifications WHERE recipient_role = 'supervisor' AND recipient_id = ? AND event_key LIKE 'cashback-due:%' ORDER BY id", [String(supervisor.id)]))[0].map((row) => row.message);
+  const firstTold = ['Ann Test has $310.00 cashback to load. They have not chosen a game yet.'];
+  assert.deepEqual(await heard(), firstTold, 'and not for those counted when it was switched on');
 
   // ----- Each deposit, at the rate of the player's tier -----
   await deposit(ANN, 2000, day(-1)); // Gold to Diamond
@@ -119,6 +123,8 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   list = await manage();
   assert.equal(list.settings.startDate, day(-60), 'the start date stays once running');
   await call('PUT', '/settings', staff, settings);
+
+  assert.deepEqual(await heard(), firstTold, 'more deposits before loading: no more notifications');
 
   // ----- Marking as loaded -----
   const pay = (phone, amount, paid = 0) => call('POST', '/payments', staff, { phone, amount, paid });
@@ -144,12 +150,17 @@ test('one 30-day period for tiers and cashback, from deposits to payment and ref
   assert.equal(await waiting(), 1);
 
   // ----- Refunds and late deposits -----
+  assert.deepEqual(await heard(), firstTold);
   const extra0 = await deposit(ANN, 1000, day0);
+  const nextTold = [...firstTold, 'Ann Test has $50.00 cashback to load into Golden Dragon.'];
+  assert.deepEqual(await heard(), nextTold, 'loaded, then a new deposit: told again');
   await refund(extra0, ANN);
+  assert.deepEqual(await heard(), firstTold, 'refunded: nothing to load, so the notification goes');
   assert.equal((await call('GET', '/me', player)).body.due, 0, 'refunded before loading: nothing to load');
   await db.query("UPDATE transactions SET transaction_status = 'Completed' WHERE transaction_id = ?", [extra0]);
   await refresh(ANN);
   assert.equal((await call('GET', '/me', player)).body.due, 50, 'completed again: it counts again');
+  assert.deepEqual(await heard(), nextTold);
   await refund(extra0, ANN);
   // The $14,000 is refunded after loading: the later deposits were not Diamond after all.
   await db.query("UPDATE transactions SET transaction_status = 'Refunded' WHERE phone = ? AND transaction_amount = 14000", [ANN]);
