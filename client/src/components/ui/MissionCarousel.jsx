@@ -1,17 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Icon } from './Icon'
-import { missionStatus } from '../../missionDisplay'
+import { missionReward, missionStatus } from '../../missionDisplay'
 import { MissionIcon, MissionTitle } from './MissionIcon'
 import dailyMissionsPicture from '../../assets/gold/target.png'
 
 // Phones and tablets: today's missions one at a time. Players swipe between them
 // (or tap the dots), like the Popular Games row.
-
-function rewardLabel(reward) {
-  const points = String(reward || '').match(/\d[\d,]*/)?.[0]
-  return points ? `+${points} Points` : String(reward || '')
-}
 
 export function MissionCarousel({ missions, loading, error, refreshing, onRefresh }) {
   const trackRef = useRef(null)
@@ -79,7 +74,7 @@ export function MissionCarousel({ missions, loading, error, refreshing, onRefres
                     </div>
                   </div>
                   <div className="cm-mission-side">
-                    <strong className="cm-mission-reward">{rewardLabel(mission.reward)}</strong>
+                    <strong className="cm-mission-reward">{missionReward(mission.reward)}</strong>
                     <span className="cm-mission-status">{missionStatus(mission)}</span>
                   </div>
                 </article>

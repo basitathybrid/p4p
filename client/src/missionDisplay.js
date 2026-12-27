@@ -4,6 +4,23 @@ const isComment = (mission) => mission?.missionType === 'Comment'
 
 export const missionStatus = (mission, open = 'In Progress') => (isComment(mission) && !mission.completed ? 'Comment now' : mission.completed ? 'Completed' : open)
 
+// "50 points" -> "+50 Points", as on the gold label.
+export function missionReward(reward) {
+  const points = String(reward || '').match(/\d[\d,]*/)?.[0]
+  return points ? `+${points} Points` : String(reward || '')
+}
+
+export function missionPercent({ completed, progress, target }) {
+  if (completed) return 100
+  return Number(target) > 0 ? Math.min(100, Math.max(0, ((Number(progress) || 0) / Number(target)) * 100)) : 0
+}
+
+export function missionsDoneText(missions) {
+  const done = missions.filter((mission) => mission.completed).length
+  if (done === missions.length) return missions.length === 1 ? 'Done for today. Great job!' : 'All done for today. Great job!'
+  return done ? `${done} of ${missions.length} done. Keep going!` : 'Finish them today to earn more points.'
+}
+
 // Gold coin symbols that match the mission: coins for transaction missions, a calendar for login streaks.
 export function missionIcon(mission) {
   return isLoginStreak(mission) ? 'calendar' : 'coins'

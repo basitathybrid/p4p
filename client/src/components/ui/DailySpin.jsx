@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { SLICE, pointsText, prizeList, sliceLabel, stopAngle, topPrize } from '../../dailySpin'
-import { useRoomFeatures } from '../../roomFeatures'
+import { isOn, useRoomFeatures } from '../../roomFeatures'
 // Small and part of the code, so the lion is there together with the wheel.
 import lionPicture from '../../assets/spin-lion.png?inline'
 import { Icon } from './Icon'
 import { TilePicture } from './PageTitle'
+import { MissionsPopup, loadTodaysMissions } from './MissionsPopup'
 import { Popup } from './Popup'
 import './DailySpin.css'
 
@@ -130,6 +131,8 @@ function SpinPopup({ spin, onResult, onClose }) {
 // Which sign-in and day the wheel was already shown for. Kept only while the page is loaded, so it
 // opens again after a refresh or a new sign-in, but not each time the player comes back to Home.
 let shownFor = ''
+// The day today's missions were already shown for, after that day's spin.
+let missionsShownFor = ''
 const visit = (day) => `${window.localStorage.getItem('p4p_customer_token')}:${day}`
 
 // On the player's home page while the Daily Spin is on. The wheel opens by itself when the player
@@ -139,6 +142,10 @@ export function DailySpinHome({ onWon }) {
   const on = features.daily_spin === true
   const [spin, setSpin] = useState(null)
   const [open, setOpen] = useState(false)
+  const missionsOn = isOn(features, 'daily_missions')
+  const [justWon, setJustWon] = useState(false)
+  const [missions, setMissions] = useState(null)
+  const fetched = useRef(null)
   const here = useRef(false)
   const load = useCallback(() => request(API.Me).then((data) => {
     // An answer from just before the spin was saved must not hide what was won.
@@ -165,11 +172,35 @@ export function DailySpinHome({ onWon }) {
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check) }
   }, [spin, offer])
 
-  const won = (points) => { setSpin((current) => ({ ...current, mine: { points } })); onWon?.() }
+  // After the spin, once the wheel is closed: today's missions, unless they take too long to come.
+  useEffect(() => {
+    if (!justWon || open || !spin) return undefined
+    let waiting = true
+    const stop = () => { waiting = false; setJustWon(false) }
+    const timer = setTimeout(stop, 4000)
+    const list = fetched.current || loadTodaysMissions()
+    list.then((loaded) => {
+      if (!waiting) return
+      if (loaded.length && missionsShownFor !== visit(spin.day)) {
+        missionsShownFor = visit(spin.day)
+        setMissions(loaded)
+      }
+      stop()
+    })
+    return () => { waiting = false; clearTimeout(timer) }
+  }, [justWon, open, spin])
+
+  const showMissionsNext = () => {
+    if (!missionsOn) return
+    // Read while the player looks at the prize, so they are there when the wheel closes.
+    fetched.current = loadTodaysMissions()
+    setJustWon(true)
+  }
+  const won = (points) => { setSpin((current) => ({ ...current, mine: { points } })); showMissionsNext(); onWon?.() }
   // Read again, in case it was closed while the wheel was turning.
   const close = () => {
     setOpen(false)
-    load().then((loaded) => { if (loaded?.mine && !spin.mine) onWon?.() })
+    load().then((loaded) => { if (loaded?.mine && !spin.mine) { showMissionsNext(); onWon?.() } })
   }
 
   if (!on || !spin) return null
@@ -183,6 +214,7 @@ export function DailySpinHome({ onWon }) {
         {ready ? <b className="spin-go">Spin now</b> : <Icon name="chevron" className="promo-go" />}
       </button>
       {open && <SpinPopup key={spin.day} spin={spin} onResult={won} onClose={close} />}
+      {missions && !open && <MissionsPopup missions={missions} onClose={() => setMissions(null)} />}
     </div>
   )
 }

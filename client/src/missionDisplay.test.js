@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { compareMissions, missionIcon, missionPicture, missionStatus } from './missionDisplay.js'
+import { compareMissions, missionIcon, missionPercent, missionPicture, missionReward, missionStatus, missionsDoneText } from './missionDisplay.js'
 
 test('login streaks always come last, other missions by requirement', () => {
   const missions = [
@@ -53,4 +53,17 @@ test('login streak cards explain where the customer is in the cycle', () => {
   assert.equal(streakCardLine(one(true), { loggedInToday: true }), 'Earned today · log in tomorrow to earn it again')
   assert.equal(streakCardLine(three(3), { loggedInToday: false, loginStreak: 4, hasLoginHistory: true }), 'Log in today to earn 200 points')
   assert.equal(streakCardLine({ missionType: 'Transaction Count', target: 3, progress: 1 }), '')
+})
+
+test('the pop-up after the Daily Spin: how full each bar is and what it says', () => {
+  assert.equal(missionPercent({ progress: 25, target: 100 }), 25)
+  assert.equal(missionPercent({ progress: 300, target: 100 }), 100)
+  assert.equal(missionPercent({ progress: 0, target: 100, completed: true }), 100)
+  assert.equal(missionPercent({ progress: 5, target: 0 }), 0)
+  assert.equal(missionReward('1,000 points'), '+1,000 Points')
+  const [done, open] = [{ completed: true }, { completed: false }]
+  assert.match(missionsDoneText([open, open]), /Finish them today/)
+  assert.match(missionsDoneText([done, open]), /^1 of 2 done/)
+  assert.match(missionsDoneText([done, done]), /^All done/)
+  assert.match(missionsDoneText([done]), /^Done for today/)
 })

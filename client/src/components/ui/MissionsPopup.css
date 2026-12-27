@@ -1,0 +1,46 @@
+/* Today's missions, shown after the Daily Spin. The button is the wheel's (DailySpin.css). */
+.missions-popup { width: min(440px, calc(100vw - 24px)); background: radial-gradient(90% 50% at 50% 0%, #7a1fd0, transparent 75%), linear-gradient(170deg, #35086b, #14032b 65%, #0d0119); box-shadow: 0 0 0 4px rgba(255, 200, 61, .14), 0 0 46px rgba(213, 60, 255, .7); }
+.missions-popup .popup-card { display: flex; flex-direction: column; box-sizing: border-box; max-height: calc(100dvh - 36px); padding: 20px 16px 20px; }
+.missions-popup h2 { margin: 0 42px; font-size: clamp(20px, 6vw, 25px); font-weight: 900; line-height: 1.2; text-wrap: balance; }
+.missions-popup h2 span { background: linear-gradient(180deg, #fff6cf 15%, #ffcf45 50%, #f08c10 90%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.missions-popup-done { margin: 4px 42px 14px; color: #efe3ff; font-size: 14px; }
+.missions-popup-list { display: grid; flex: 0 1 auto; gap: 8px; min-height: 0; margin: 0 0 16px; padding: 0; overflow-y: auto; overscroll-behavior: contain; list-style: none; text-align: left; }
+.missions-popup-list li {
+  position: relative; display: flex; align-items: center; gap: 10px; padding: 10px 11px; border: 1px solid rgba(245, 197, 66, .4); border-radius: 16px; background: rgba(13, 1, 25, .5);
+  animation: missions-in .4s cubic-bezier(.25, .8, .35, 1.08) calc(.2s + var(--i) * .13s) both;
+}
+.missions-popup-list li.is-complete { border-color: rgba(126, 232, 168, .6); }
+.missions-popup-icon { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border: 1.5px solid #f5c542; border-radius: 50%; color: #ffd95a; }
+.missions-popup-icon svg { width: 21px; height: 21px; }
+.missions-popup-icon.has-picture { width: 44px; height: 44px; border: 0; }
+.missions-popup-icon img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.missions-popup-copy { flex: 1; min-width: 0; }
+.missions-popup-copy h3 { margin: 0; color: #fff; font-size: 15px; font-weight: 800; line-height: 1.25; overflow-wrap: anywhere; }
+.missions-popup-copy h3 a { color: inherit; text-decoration: none; }
+.missions-popup-copy p { margin: 1px 0 0; color: #cdb7e6; font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; }
+.missions-popup-progress { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.missions-popup-progress b { flex: none; color: #fff; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.missions-popup-bar { flex: 1; height: 9px; overflow: hidden; border-radius: 99px; background: rgba(255, 255, 255, .16); }
+.missions-popup-bar i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #a946ff, #ee3fd6 55%, #ffcf45); transform-origin: 0 50%; animation: missions-fill .9s cubic-bezier(.2, .7, .2, 1) calc(.5s + var(--i) * .13s) both; }
+.is-complete .missions-popup-bar i { background: linear-gradient(90deg, #2fae6b, #7ee8a8); }
+.missions-popup-side { display: grid; flex: none; justify-items: center; gap: 5px; }
+.missions-popup-side strong { padding: 3px 8px; border-radius: 99px; background: #f5c542; color: #2a1250; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.missions-popup-tick { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #7ee8a8; color: #0c2a18; animation: missions-tick .45s cubic-bezier(.3, 1.6, .5, 1) calc(1.3s + var(--i) * .13s) both; }
+.missions-popup-tick svg { width: 14px; height: 14px; }
+.missions-popup .spin-button { flex: none; }
+@keyframes missions-in { from { opacity: 0; transform: translateX(-22px); } }
+@keyframes missions-fill { from { transform: scaleX(0); } }
+@keyframes missions-tick { from { opacity: 0; transform: scale(.2); } }
+
+/* A phone held sideways: two missions beside each other. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .missions-popup { width: min(720px, calc(100vw - 32px)); }
+  .missions-popup .popup-card { padding: 12px 18px 14px; }
+  .missions-popup-done { margin-bottom: 9px; }
+  .missions-popup-list { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-bottom: 11px; }
+  .missions-popup-list li:only-child { grid-column: 1 / -1; }
+  .missions-popup .spin-button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .missions-popup-list li, .missions-popup-bar i, .missions-popup-tick { animation: none; }
+}
