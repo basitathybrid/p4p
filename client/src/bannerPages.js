@@ -1,8 +1,13 @@
-// The banner stays at the top of every player page. The home page places it itself, with the
-// community name under it; the chat and the profile have none.
+// The banner stays at the top of every player page, and it is the same one all the time, so it
+// doesn't move or start again when the player opens another page. On the home page the community
+// name is under it; the chat and the profile have none.
 const WITHOUT_BANNER = ['/customer', '/customer/chat', '/customer/profile']
 
+const clean = (pathname) => String(pathname || '').toLowerCase().replace(/\/+$/, '')
+
+export const isPlayerHome = (pathname) => clean(pathname) === '/customer'
+
 export function showsPageBanner(pathname) {
-  const path = String(pathname || '').toLowerCase().replace(/\/+$/, '')
+  const path = clean(pathname)
   return path.startsWith('/customer') && !WITHOUT_BANNER.includes(path)
 }

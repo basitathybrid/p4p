@@ -24,7 +24,6 @@ import { initials } from '../../initials'
 import { Icon } from './Icon'
 import { useAppLayout } from '../layout/AppLayout'
 import { PopularGamesCarousel } from './PopularGamesCarousel'
-import { HomeBannerCarousel } from './HomeBannerCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { welcomeFor, countdownFor, setupSteps, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
 import { useBirthdayStatus } from '../../useBirthdayStatus'
@@ -182,7 +181,6 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
 
   return (
     <div className="customer-mobile-home">
-      <HomeBannerCarousel />
       {countdown && <DiamondCountdown planned={countdown} title="You'll be Diamond in" steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />}
       <DailySpinHome onWon={onSpinWon} />
       <PromoHomeCards />

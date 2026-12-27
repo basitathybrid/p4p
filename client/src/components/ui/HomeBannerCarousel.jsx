@@ -47,7 +47,8 @@ function BannerMotion({ src }) {
 // The banner that was on show last, so it stays the same one when the player opens another page.
 let lastShown = 0
 
-// `onPage`: at the top of the other player pages, a little smaller and without the name.
+// The same banner stays on the screen while the player goes from page to page. `onPage`: any page
+// but home, where wide screens show it a little smaller and the name is left out.
 export function HomeBannerCarousel({ onPage = false }) {
   const [remembered] = useState(() => recallCustomerData('banners'))
   const [banners, setBanners] = useState(remembered?.banners || [])
@@ -58,6 +59,8 @@ export function HomeBannerCarousel({ onPage = false }) {
   const [moving, setMoving] = useState(current)
   const trackRef = useRef(null)
   const timerRef = useRef(null)
+  const widthRef = useRef(0)
+  const [drawnWidth, setDrawnWidth] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -84,6 +87,23 @@ export function HomeBannerCarousel({ onPage = false }) {
   // Start at the banner the player just saw on the page before.
   useLayoutEffect(() => { if (current) goTo(current, false) }, [])
   useEffect(() => { lastShown = current }, [current])
+
+  // Wide screens show it bigger on the home page: when the size changes, keep the same banner in
+  // view and draw its movement again, sharp at the new size.
+  useLayoutEffect(() => {
+    const width = trackRef.current?.clientWidth || 0
+    if (widthRef.current && width && width !== widthRef.current) {
+      goTo(current, false)
+      setDrawnWidth(width)
+    }
+    widthRef.current = width
+  }, [onPage, banners.length])
+  // A slide that was under way can carry on a little after that and stop between two banners.
+  useEffect(() => {
+    if (!drawnWidth) return undefined
+    const settle = window.setTimeout(() => goTo(current, false), 80)
+    return () => window.clearTimeout(settle)
+  }, [drawnWidth])
 
   // Keep the dots in step with swipes.
   useEffect(() => {
@@ -114,7 +134,7 @@ export function HomeBannerCarousel({ onPage = false }) {
     // Pauses while the app is in the background and carries on when the player comes back.
     document.addEventListener('visibilitychange', wait)
     return () => { window.clearTimeout(timerRef.current); document.removeEventListener('visibilitychange', wait) }
-  }, [current, banners.length])
+  }, [current, banners.length, drawnWidth])
 
   const nameBlock = communityName && !onPage ? (
     <div className="cm-community">
@@ -127,12 +147,12 @@ export function HomeBannerCarousel({ onPage = false }) {
 
   return (
     <>
-    <section className={`cm-banners${onPage ? ' is-page' : ''}`} aria-roledescription="carousel" aria-label="Featured">
+    <section className={`cm-banners${onPage ? ' is-page' : ' is-home'}`} aria-roledescription="carousel" aria-label="Featured">
       <div className="cm-banners-track" ref={trackRef}>
         {banners.map((banner, index) => (
           <div className="cm-banner" key={banner.id} aria-roledescription="slide" aria-label={`${index + 1} of ${banners.length}`}>
             <img crossOrigin="anonymous" onError={loadPlain} src={config.REST_API.Banners.Image(banner.id, banner.version)} alt="" loading={index === 0 ? 'eager' : 'lazy'} draggable="false" />
-            {index === moving && <BannerMotion src={config.REST_API.Banners.Image(banner.id, banner.version)} />}
+            {index === moving && <BannerMotion key={drawnWidth} src={config.REST_API.Banners.Image(banner.id, banner.version)} />}
           </div>
         ))}
       </div>

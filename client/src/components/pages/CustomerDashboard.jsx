@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
@@ -17,11 +17,10 @@ import { PromoHomeCards } from '../ui/PromoCard'
 import { DailySpinHome } from '../ui/DailySpin'
 import { PictureButton } from '../ui/PictureButton'
 import { initials } from '../../initials'
-import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
+import { AppLayout, useAppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { CustomerMobileHome } from '../ui/CustomerMobileHome'
 import { PopularGamesCarousel } from '../ui/PopularGamesCarousel'
 import { MissionCarousel } from '../ui/MissionCarousel'
-import { HomeBannerCarousel } from '../ui/HomeBannerCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { Icon, StatusBadge } from '../ui/Icon'
 import { GlobalLoader } from '../ui/GlobalLoader'
@@ -528,7 +527,6 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
     <>
     <div className="customer-dashboard-shell">
       <div className="dashboard-inner">
-        <HomeBannerCarousel />
         {countdown && <DesktopCountdown planned={countdown} profileImage={profileImage} onReload={onReload} />}
         <DailySpinHome onWon={onSpinWon} />
         <PromoHomeCards />
@@ -711,6 +709,12 @@ export function CustomerDashboard({ section = null }) {
         setState((current) => (current.loading ? { loading: false, error: 'Unable to load account status.', status: null, application: null, usage: null, transactions: [] } : current))
       })
   }, [navigate, reloads])
+
+  // The banner at the top belongs to the page's frame, which can't know this by itself.
+  const { setHomeBanner } = useAppLayout()
+  useLayoutEffect(() => {
+    if (!state.loading) setHomeBanner(!state.error && state.status === 'approved')
+  }, [setHomeBanner, state.loading, state.error, state.status])
 
   if (state.loading) {
     return <GlobalLoader message="Loading your account..." />

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { orderGames } from './gameOrder.js'
-import { showsPageBanner } from './bannerPages.js'
+import { isPlayerHome, showsPageBanner } from './bannerPages.js'
 
 const games = ['a', 'b', 'c', 'd'].map((id) => ({ id }))
 const ids = (order) => orderGames(games, order).map((game) => game.id).join('')
@@ -17,4 +17,9 @@ test('games follow the order the owner chose', () => {
 test('the banner is on every player page except the chat and the profile', () => {
   for (const path of ['/customer/games', '/customer/missions', '/customer/feed/12', '/customer/settings', '/customer/tiers/']) assert.equal(showsPageBanner(path), true, path)
   for (const path of ['/customer/chat', '/customer/profile', '/customer/profile/', '/customer', '/supervisor/banners', '/basic-user']) assert.equal(showsPageBanner(path), false, path)
+})
+
+test('the home page is known by its address, and only that one', () => {
+  for (const path of ['/customer', '/customer/', '/Customer']) assert.equal(isPlayerHome(path), true, path)
+  for (const path of ['/customer/games', '/customer/chat', '/supervisor', '', null]) assert.equal(isPlayerHome(path), false, String(path))
 })

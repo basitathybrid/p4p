@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { HomeBannerCarousel } from '../ui/HomeBannerCarousel'
-import { showsPageBanner } from '../../bannerPages'
+import { isPlayerHome, showsPageBanner } from '../../bannerPages'
 import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { GameRoomSwitcher } from '../ui/GameRoomSwitcher'
@@ -73,7 +73,7 @@ function ShiningPicture({ src, alt = '', className = '', shining, onShone }) {
   )
 }
 
-const AppLayoutContext = createContext({ unreadChatCount: 0, cashbackWaiting: 0 })
+const AppLayoutContext = createContext({ unreadChatCount: 0, cashbackWaiting: 0, setHomeBanner: () => {} })
 
 export function useAppLayout() {
   return useContext(AppLayoutContext)
@@ -105,7 +105,10 @@ function AppShell({ route, children }) {
   // Customers: start from the account loaded earlier, so the name and avatar don't blink to
   // placeholders when the player comes back from a game.
   const cachedSession = route === 'customer' ? recallCustomerData('session') : null
+  // Home shows the banner to approved players only; the home page says so once it knows.
+  const [homeBanner, setHomeBanner] = useState(null)
   const location = useLocation()
+  const onPlayerHome = isPlayerHome(location.pathname)
   const navigate = useNavigate()
   // Features the platform owner switched off for this game room are left out of the menus;
   // Game Room Features itself is only for the platform owner.
@@ -869,14 +872,15 @@ function AppShell({ route, children }) {
         </header>
 
         <div className="content-area">
-          {route === 'customer' && showsPageBanner(location.pathname) && <HomeBannerCarousel onPage />}
+          {/* One place for all pages, so the banner stays still when the page under it changes. */}
+          {route === 'customer' && (onPlayerHome ? homeBanner ?? cachedSession?.status === 'approved' : showsPageBanner(location.pathname)) && <HomeBannerCarousel onPage={!onPlayerHome} />}
           {isStaffPortal && (location.pathname !== currentRole.path || location.hash) && (
             <Link to={currentRole.path} className="supervisor-mobile-back">
               <Icon name="chevron" className="supervisor-mobile-back-icon" />
               <span>Home</span>
             </Link>
           )}
-          <AppLayoutContext.Provider value={{ unreadChatCount, cashbackWaiting }}>
+          <AppLayoutContext.Provider value={{ unreadChatCount, cashbackWaiting, setHomeBanner }}>
           {location.pathname.endsWith('/settings') && ['customer', 'supervisor', 'basic'].includes(route)
             ? (
               <AccountSettings
