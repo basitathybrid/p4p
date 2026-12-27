@@ -74,6 +74,7 @@ function InviteCard({ invite, rules }) {
   const left = Math.max(0, rules.minDeposit - invite.deposited)
   const text = {
     rewarded: invite.dollars ? `You got ${formatMoney(invite.dollars)} for joining. Enjoy!` : 'Your invite is complete.',
+    needs_id: `Verify your ID on the Birthday Freeplay page and deposit ${formatMoney(rules.minDeposit)}. Then our team will review your ${formatMoney(rules.friendReward)} reward.`,
     approved: `Deposit ${formatMoney(left)} more and our team will review your ${formatMoney(rules.friendReward)} reward.`,
     review: `You reached ${formatMoney(rules.minDeposit)}. Our team is reviewing your ${formatMoney(rules.friendReward)} reward.`,
   }[invite.stage]
@@ -118,6 +119,7 @@ function PlayerReferrals() {
               <ol className="ref-steps">
                 <li><b>Share your link</b><span>Send it to a friend who is new here.</span></li>
                 <li><b>They sign up</b><span>Your code is filled in for them.</span></li>
+                {rules.requireId && <li><b>They verify their ID</b><span>On their Birthday Freeplay page.</span></li>}
                 <li><b>They deposit {formatMoney(rules.minDeposit)}</b><span>In one deposit or a few.</span></li>
                 <li><b>We approve, points arrive</b><span>{rules.inviterReward && rules.friendReward ? 'For both of you.' : rules.inviterReward ? 'For you.' : 'For your friend.'}</span></li>
               </ol>
@@ -172,7 +174,7 @@ const FIELDS = [
   { key: 'regularDeposits', label: 'Deposits to be a regular player', hint: 'By the player who invites, in the last 30 days; 0 means anyone' },
 ]
 
-const toDraft = (settings) => ({ enabled: settings.enabled, ...Object.fromEntries(FIELDS.map(({ key }) => [key, String(settings[key])])) })
+const toDraft = (settings) => ({ enabled: settings.enabled, requireId: settings.requireId, ...Object.fromEntries(FIELDS.map(({ key }) => [key, String(settings[key])])) })
 
 function ReferralSettings({ settings, pointsPerDollar, onSaved }) {
   const [draft, setDraft] = useState(() => toDraft(settings))
@@ -190,7 +192,7 @@ function ReferralSettings({ settings, pointsPerDollar, onSaved }) {
     setSaving(true)
     setError('')
     try {
-      const body = { enabled: draft.enabled, ...Object.fromEntries(FIELDS.map(({ key }) => [key, Number(draft[key])])) }
+      const body = { enabled: draft.enabled, requireId: draft.requireId, ...Object.fromEntries(FIELDS.map(({ key }) => [key, Number(draft[key])])) }
       const result = await requestJson(API.Settings, 'supervisor', { method: 'PUT', body: JSON.stringify(body) })
       setDraft(toDraft(result.settings))
       setStatus(result.settings.enabled ? 'Saved. Players see the new offer now.' : 'Saved. Refer a Friend is off.')
@@ -209,6 +211,11 @@ function ReferralSettings({ settings, pointsPerDollar, onSaved }) {
         <input type="checkbox" checked={draft.enabled} onChange={(event) => change({ enabled: event.target.checked })} />
         <span aria-hidden="true" />
         <em>{draft.enabled ? 'On: players can invite friends' : 'Off: players cannot invite'}</em>
+      </label>
+      <label className="gc-toggle">
+        <input type="checkbox" checked={draft.requireId} onChange={(event) => change({ requireId: event.target.checked })} />
+        <span aria-hidden="true" />
+        <em>{draft.requireId ? 'The friend must verify their ID (on the Birthday Freeplay page)' : 'The friend does not have to verify their ID'}</em>
       </label>
       <div className="ref-fields">
         {FIELDS.map(({ key, label, hint, money }) => (
@@ -314,7 +321,7 @@ export function SupervisorReferralsPage() {
   return (
     <AppLayout route="supervisor">
       <div className="page-header compact"><StaffTitle picture="refer">Refer a Friend</StaffTitle></div>
-      <p className="gc-intro">Players invite friends with their own link. When the friend has deposited and the player who invited them is a regular player, you get a request to approve the reward.</p>
+      <p className="gc-intro">Players invite friends with their own link. When the friend has verified their ID and deposited, and the player who invited them is a regular player, you get a request to approve the reward.</p>
       <SupervisorReferrals />
     </AppLayout>
   )

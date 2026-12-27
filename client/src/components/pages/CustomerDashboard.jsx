@@ -476,7 +476,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
         <div className="cta-mark has-picture"><img src={referFriendPicture} alt="" /></div>
         <div className="cta-copy">
           <h3>Refer a Friend</h3>
-          <p>Invite friends and you both earn rewards.</p>
+          <p>Invite friends and earn rewards.</p>
         </div>
         <Link to="/customer/refer" className="cta-action">Invite Now →</Link>
       </div>}

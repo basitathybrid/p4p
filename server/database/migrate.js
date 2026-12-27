@@ -1535,6 +1535,20 @@ const MIGRATIONS = [
       ) CHARACTER SET utf8mb4`);
     },
   },
+  {
+    // Refer a Friend, Damian's rules of 2026-12-27: the friend verifies their ID and deposits $50,
+    // and only the player who invited them is rewarded. A room that chose its own amounts keeps them.
+    id: '057_referral_rules',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT column_name AS name FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'referral_settings' AND column_name = 'require_id'`,
+      );
+      if (!columns.length) await conn.query('ALTER TABLE referral_settings ADD COLUMN require_id TINYINT(1) NOT NULL DEFAULT 1 AFTER enabled');
+      await conn.query('ALTER TABLE referral_settings ALTER COLUMN min_deposit SET DEFAULT 50, ALTER COLUMN friend_reward SET DEFAULT 0');
+      await conn.query('UPDATE referral_settings SET min_deposit = 50, friend_reward = 0 WHERE min_deposit = 20 AND inviter_reward = 5 AND friend_reward = 5');
+    },
+  },
 ];
 
 async function migrateDatabase() {

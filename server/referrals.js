@@ -1,11 +1,12 @@
 // Refer a Friend. Each player has a code per game room. A friend who signs up with it is
-// linked to the player. When the friend is approved and has deposited enough, and the player who
-// invited them is a regular player (enough deposits in the last 30 days), a timed job asks
-// the room's supervisors to approve the reward; once one does, both get points (worth a set
-// dollar amount at the room's Game Credit rate).
+// linked to the player. When the friend is approved, has verified their ID (the check on the
+// Birthday Freeplay page) and has deposited enough, and the player who invited them is a regular
+// player (enough deposits in the last 30 days), a timed job asks the room's supervisors to approve
+// the reward; once one does, the player gets points (worth a set dollar amount at the room's Game
+// Credit rate). A room can also reward the friend, or not ask for the ID.
 //
 // A referral row carries its own state: waiting -> rewarded, or blocked. A waiting row with
-// qualified_at_utc set has reached the deposit and needs approval. The points count
+// qualified_at_utc set has met the conditions and needs approval. The points count
 // toward a player's balance only while the row is 'rewarded' (see getPointsSummary), so taking
 // a reward back is one update.
 const crypto = require('crypto');
@@ -29,7 +30,7 @@ const TAKE_BACK_DAYS = 90;
 // A regular player: this many completed deposits (the room's setting) in this many days.
 const REGULAR_DAYS = 30;
 
-const DEFAULTS = { enabled: false, minDeposit: 20, inviterReward: 5, friendReward: 5, monthlyLimit: 3, regularDeposits: 3 };
+const DEFAULTS = { enabled: false, requireId: true, minDeposit: 50, inviterReward: 5, friendReward: 0, monthlyLimit: 3, regularDeposits: 3 };
 const LIMITS = {
   minDeposit: [1, 10000, 'The minimum deposit'],
   inviterReward: [0, 1000, "The player's reward"],
@@ -49,13 +50,14 @@ function cleanCode(value) {
 
 async function getSettings(executor, gameRoomId) {
   const [[row]] = await executor.query(
-    `SELECT enabled, min_deposit, inviter_reward, friend_reward, monthly_limit, regular_deposits, updated_by, updated_at
+    `SELECT enabled, require_id, min_deposit, inviter_reward, friend_reward, monthly_limit, regular_deposits, updated_by, updated_at
      FROM referral_settings WHERE game_room_id = ?`,
     [gameRoomId],
   );
   if (!row) return { ...DEFAULTS, updatedBy: null, updatedAt: null };
   return {
     enabled: Boolean(Number(row.enabled)),
+    requireId: Boolean(Number(row.require_id)),
     minDeposit: Number(row.min_deposit),
     inviterReward: Number(row.inviter_reward),
     friendReward: Number(row.friend_reward),
@@ -69,7 +71,8 @@ async function getSettings(executor, gameRoomId) {
 // Pure: the settings from a form, or what is wrong with them.
 function readSettings(body) {
   if (typeof body?.enabled !== 'boolean') return { error: 'Choose whether Refer a Friend is on or off.' };
-  const settings = { enabled: body.enabled };
+  if (typeof body.requireId !== 'boolean') return { error: 'Choose whether the friend must verify their ID.' };
+  const settings = { enabled: body.enabled, requireId: body.requireId };
   for (const [key, [min, max, label]] of Object.entries(LIMITS)) {
     const value = body[key];
     if (!Number.isSafeInteger(value) || value < min || value > max) {
@@ -148,11 +151,19 @@ async function recordReferral(conn, { code, friendPhone, gameRoomId, now = new D
 // ---------- Reaching the deposit, and rewards ----------
 
 // What the friend has deposited since signing up. The amount before PayFe's fees counts, so a
-// $20 deposit is $20.
+// $50 deposit is $50.
 const DEPOSITED_SQL = `(SELECT COALESCE(SUM(COALESCE(t.amount_before_fees, t.transaction_amount)), 0) FROM transactions t
   WHERE t.phone = r.friend_phone AND t.game_room_id = r.game_room_id AND t.transaction_type = 'send'
     AND LOWER(TRIM(t.transaction_status)) = 'completed' AND NULLIF(TRIM(t.gr_name), '') IS NOT NULL
     AND t.transaction_datetime >= r.joined_at_eastern)`;
+
+// Whether the friend's ID was checked by staff. A room without Birthday Freeplay has no place to
+// check an ID, so nobody is held up there.
+const FRIEND_VERIFIED_SQL = `(EXISTS (SELECT 1 FROM customer_birthdays checked
+    WHERE checked.customer_phone = r.friend_phone AND checked.game_room_id = r.game_room_id)
+  OR NOT ${featureOnSql('r.game_room_id', 'birthday_freeplay')})`;
+
+const idIsFine = (verified, settings) => !settings.requireId || Boolean(Number(verified));
 
 // How many deposits a player completed in the last 30 days. `since` is made here, never typed.
 const recentDepositsSql = (phoneSql, roomSql, now = new Date()) => {
@@ -165,13 +176,13 @@ const recentDepositsSql = (phoneSql, roomSql, now = new Date()) => {
 const isRegular = (deposits, settings) => Number(deposits) >= settings.regularDeposits;
 
 // Pure: what the timed check should do with one referral. Supervisors are only asked when the
-// friend has deposited, the inviter is a regular player and has room left this month. Once
+// friend is verified and has deposited, the inviter is a regular player and has room left this month. Once
 // asked, a quiet month for the inviter does not withdraw it; a refund does.
-// row: { status, qualified, deposited, minDepositUsed, bothApproved, inviterDeposits, paidThisMonth }
+// row: { status, qualified, friendVerified, deposited, minDepositUsed, bothApproved, inviterDeposits, paidThisMonth }
 function nextStep(row, settings, running) {
   if (row.status === 'rewarded') return row.deposited + 0.001 < row.minDepositUsed ? 'take_back' : 'none';
   if (row.status !== 'waiting') return 'none';
-  const met = row.bothApproved && row.deposited + 0.001 >= settings.minDeposit;
+  const met = row.bothApproved && idIsFine(row.friendVerified, settings) && row.deposited + 0.001 >= settings.minDeposit;
   if (!met) return row.qualified ? 'unqualify' : 'none';
   const ready = running && isRegular(row.inviterDeposits, settings) && row.paidThisMonth < settings.monthlyLimit;
   return !row.qualified && ready ? 'qualify' : 'none';
@@ -243,7 +254,7 @@ async function askForApproval(conn, row, settings, now) {
     connection: conn,
     gameRoomId: row.game_room_id,
     title: 'Referral reward needs approval',
-    message: `${row.friend_name}, invited by ${row.inviter_name}, has deposited $${settings.minDeposit} or more.`,
+    message: `${row.friend_name}, invited by ${row.inviter_name}, has ${settings.requireId ? 'verified their ID and ' : ''}deposited $${settings.minDeposit} or more.`,
     eventKey: `referral:${row.id}:approve:${now.getTime()}`,
     actionUrl: '/supervisor/referrals',
     metadata: { kind: 'referral', referralId: Number(row.id), actionLabel: 'Review referral' },
@@ -251,7 +262,7 @@ async function askForApproval(conn, row, settings, now) {
   return true;
 }
 
-// The timed check: asks supervisors to approve referrals that reached the deposit, and takes
+// The timed check: asks supervisors to approve referrals that met the conditions, and takes
 // a reward back when the deposit was refunded. A room that is switched off asks for nothing
 // new, but refunds are still followed there.
 async function processReferrals({ now = new Date() } = {}) {
@@ -265,7 +276,7 @@ async function processReferrals({ now = new Date() } = {}) {
     if (!locked) return totals;
     const [rows] = await conn.query(
       `SELECT r.*, friend.name AS friend_name, inviter.name AS inviter_name, ${DEPOSITED_SQL} AS deposited,
-              (friend.status = 'approved' AND inviter.status = 'approved') AS both_approved,
+              (friend.status = 'approved' AND inviter.status = 'approved') AS both_approved, ${FRIEND_VERIFIED_SQL} AS friend_verified,
               ${featureOnSql('r.game_room_id', 'referrals')} AS feature_on,
               ${recentDepositsSql('r.inviter_phone', 'r.game_room_id', now)} AS inviter_deposits,
               (SELECT COUNT(*) FROM referrals p WHERE p.inviter_phone = r.inviter_phone AND p.game_room_id = r.game_room_id
@@ -284,6 +295,7 @@ async function processReferrals({ now = new Date() } = {}) {
       const step = nextStep({
         status: row.status,
         qualified: Boolean(row.qualified_at_utc),
+        friendVerified: Boolean(Number(row.friend_verified)),
         deposited: Number(row.deposited),
         minDepositUsed: Number(row.min_deposit_used || 0),
         bothApproved: Boolean(Number(row.both_approved)),
@@ -323,20 +335,21 @@ const listSql = () => `SELECT r.id, r.status, r.block_reason, r.inviter_phone, r
     DATE_FORMAT(r.joined_at_utc, '%Y-%m-%d %H:%i:%s') AS joined_utc,
     r.qualified_at_utc,
     DATE_FORMAT(r.rewarded_at_utc, '%Y-%m-%d %H:%i:%s') AS rewarded_utc,
-    friend.name AS friend_name, friend.status AS friend_status, inviter.name AS inviter_name, ${DEPOSITED_SQL} AS deposited,
+    friend.name AS friend_name, friend.status AS friend_status, inviter.name AS inviter_name, ${DEPOSITED_SQL} AS deposited, ${FRIEND_VERIFIED_SQL} AS friend_verified,
     ${recentDepositsSql('r.inviter_phone', 'r.game_room_id')} AS inviter_deposits
   FROM referrals r
   JOIN applications friend ON friend.phone = r.friend_phone AND friend.game_room_id = r.game_room_id
   JOIN applications inviter ON inviter.phone = r.inviter_phone AND inviter.game_room_id = r.game_room_id`;
 
-// Where a referral stands: blocked, rewarded, signed_up, not_approved, approved (needs
-// deposits), not_regular (the inviter needs more deposits of their own), review (a supervisor
+// Where a referral stands: blocked, rewarded, signed_up, not_approved, needs_id (the
+// friend has to verify their ID), approved (needs deposits), not_regular (the inviter needs more deposits of their own), review (a supervisor
 // has to approve the reward) or next_month (it is ready, but
 // the player's monthly limit is used up).
 function stageOf(row, settings, { paidThisMonth = 0 } = {}) {
   if (row.status === 'blocked' || row.status === 'rewarded') return row.status;
   if (row.friend_status === 'rejected') return 'not_approved';
   if (row.friend_status !== 'approved') return 'signed_up';
+  if (!row.qualified_at_utc && !idIsFine(row.friend_verified, settings)) return 'needs_id';
   if (!row.qualified_at_utc && Number(row.deposited) + 0.001 < settings.minDeposit) return 'approved';
   if (!row.qualified_at_utc && !isRegular(row.inviter_deposits, settings)) return 'not_regular';
   return paidThisMonth >= settings.monthlyLimit ? 'next_month' : 'review';
@@ -365,7 +378,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
     const phone = req.customerPhone;
     const settings = await getSettings(db, gameRoomId);
     const rules = {
-      enabled: settings.enabled, minDeposit: settings.minDeposit, inviterReward: settings.inviterReward,
+      enabled: settings.enabled, requireId: settings.requireId && (await isFeatureOn(gameRoomId, 'birthday_freeplay')), minDeposit: settings.minDeposit, inviterReward: settings.inviterReward,
       friendReward: settings.friendReward, monthlyLimit: settings.monthlyLimit, regularDeposits: settings.regularDeposits,
     };
     const [[me]] = await db.query(
@@ -478,12 +491,12 @@ router.put('/settings', requireSupervisorAuth, express.json({ limit: '4kb' }), a
     delete before.updatedAt;
     delete before.updatedBy;
     await conn.query(
-      `INSERT INTO referral_settings (game_room_id, enabled, min_deposit, inviter_reward, friend_reward, monthly_limit, regular_deposits, updated_at, updated_by)
-       VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), ?)
-       ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), min_deposit = VALUES(min_deposit), inviter_reward = VALUES(inviter_reward),
+      `INSERT INTO referral_settings (game_room_id, enabled, require_id, min_deposit, inviter_reward, friend_reward, monthly_limit, regular_deposits, updated_at, updated_by)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?)
+       ON DUPLICATE KEY UPDATE enabled = VALUES(enabled), require_id = VALUES(require_id), min_deposit = VALUES(min_deposit), inviter_reward = VALUES(inviter_reward),
          friend_reward = VALUES(friend_reward), monthly_limit = VALUES(monthly_limit), regular_deposits = VALUES(regular_deposits),
          updated_at = NOW(), updated_by = VALUES(updated_by)`,
-      [gameRoomId, settings.enabled ? 1 : 0, settings.minDeposit, settings.inviterReward, settings.friendReward,
+      [gameRoomId, settings.enabled ? 1 : 0, settings.requireId ? 1 : 0, settings.minDeposit, settings.inviterReward, settings.friendReward,
         settings.monthlyLimit, settings.regularDeposits, actorName(req)],
     );
     await writeAuditLog(req.user, 'referral_settings_updated', 'settings', 'referrals', { before, after: settings }, conn);
@@ -498,7 +511,7 @@ router.put('/settings', requireSupervisorAuth, express.json({ limit: '4kb' }), a
   }
 });
 
-// Approve: both rewards are given now. Checked again here, because the deposit may have been
+// Approve: the reward is given now. Checked again here, because the deposit may have been
 // refunded, or another of this player's referrals approved, since the page was opened.
 router.post('/:id/approve', requireSupervisorAuth, async (req, res) => {
   const id = Number(req.params.id);
@@ -519,7 +532,7 @@ router.post('/:id/approve', requireSupervisorAuth, async (req, res) => {
     await conn.query('SELECT code FROM referral_codes WHERE phone = ? AND game_room_id = ? FOR UPDATE', [found.inviter_phone, gameRoomId]);
     const [[row]] = await conn.query(
       `SELECT r.*, friend.name AS friend_name, inviter.name AS inviter_name, ${DEPOSITED_SQL} AS deposited,
-              (friend.status = 'approved' AND inviter.status = 'approved') AS both_approved
+              (friend.status = 'approved' AND inviter.status = 'approved') AS both_approved, ${FRIEND_VERIFIED_SQL} AS friend_verified
        FROM referrals r
        JOIN applications friend ON friend.phone = r.friend_phone AND friend.game_room_id = r.game_room_id
        JOIN applications inviter ON inviter.phone = r.inviter_phone AND inviter.game_room_id = r.game_room_id
@@ -528,6 +541,7 @@ router.post('/:id/approve', requireSupervisorAuth, async (req, res) => {
     );
     if (row?.status !== 'waiting') return await refuse(409, 'ALREADY_CHANGED', 'This referral was already changed. Reload the page.');
     const settings = await getSettings(conn, gameRoomId);
+    if (!idIsFine(row.friend_verified, settings)) return await refuse(409, 'NOT_READY', 'This friend has not verified their ID yet.');
     if (!row.qualified_at_utc || !Number(row.both_approved) || Number(row.deposited) + 0.001 < settings.minDeposit) {
       return await refuse(409, 'NOT_READY', `This friend has not deposited $${settings.minDeposit} yet, or a deposit was refunded.`);
     }
@@ -553,7 +567,7 @@ router.post('/:id/approve', requireSupervisorAuth, async (req, res) => {
 });
 
 // Block: no reward, and one already given is taken back. Allow: back to waiting, so the next
-// check asks for approval if the friend has deposited enough.
+// check asks for approval if the friend meets the conditions.
 router.post('/:id/:action', requireSupervisorAuth, async (req, res, next) => {
   const { action } = req.params;
   if (!['block', 'allow'].includes(action)) return next();

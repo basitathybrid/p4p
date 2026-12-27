@@ -45,8 +45,8 @@ export function shareText(link, friendReward) {
 }
 
 // The reward steps in plain words, from the room's settings.
-export function rewardSummary({ minDeposit, inviterReward, friendReward }) {
-  const when = `when your friend deposits $${minDeposit}`
+export function rewardSummary({ requireId, minDeposit, inviterReward, friendReward }) {
+  const when = `when your friend ${requireId ? 'verifies their ID and ' : ''}deposits $${minDeposit}`
   if (inviterReward && friendReward) {
     return inviterReward === friendReward ? `You both get $${inviterReward} ${when}` : `You get $${inviterReward} and your friend gets $${friendReward} ${when}`
   }
@@ -59,6 +59,8 @@ export function stageText(referral, rules, { staff = false } = {}) {
       return { label: staff ? 'Rewarded' : referral.dollars ? `You earned $${referral.dollars}` : 'Rewarded', tone: 'completed' }
     case 'signed_up':
       return { label: 'Waiting for approval', tone: 'pending' }
+    case 'needs_id':
+      return { label: 'Needs to verify their ID', tone: 'pending' }
     case 'approved':
       return { label: `Needs $${rules.minDeposit} in deposits`, tone: 'pending' }
     case 'not_regular':

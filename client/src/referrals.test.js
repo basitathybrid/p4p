@@ -26,6 +26,7 @@ test('typed codes are tidied', () => {
 test('the offer follows the room settings', () => {
   assert.equal(rewardSummary({ minDeposit: 20, inviterReward: 5, friendReward: 5 }), 'You both get $5 when your friend deposits $20')
   assert.equal(rewardSummary({ minDeposit: 20, inviterReward: 5, friendReward: 0 }), 'You get $5 when your friend deposits $20')
+  assert.equal(rewardSummary({ requireId: true, minDeposit: 50, inviterReward: 5, friendReward: 0 }), 'You get $5 when your friend verifies their ID and deposits $50')
   assert.match(smallPrint({ monthlyLimit: 1 }), /approves each reward.*up to 1 friend a month/)
 })
 
@@ -37,6 +38,7 @@ test('players are told whether they count as a regular player', () => {
 
 test('each stage has plain words', () => {
   const rules = { minDeposit: 20 }
+  assert.equal(stageText({ stage: 'needs_id' }, rules).label, 'Needs to verify their ID')
   assert.equal(stageText({ stage: 'approved' }, rules).label, 'Needs $20 in deposits')
   assert.equal(stageText({ stage: 'review' }, rules).label, 'Reward being reviewed')
   assert.equal(stageText({ stage: 'review' }, rules, { staff: true }).label, 'Needs your approval')

@@ -78,6 +78,10 @@
 .ref-claim { display: inline-block; margin-top: 12px; color: #ffcf55; font-weight: 700; text-decoration: none; }
 
 .ref-settings { margin-top: 14px; }
+/* One switch under the other. */
+.ref-settings .gc-toggle { display: flex; width: fit-content; gap: 10px; }
+.ref-settings .gc-toggle + .gc-toggle { margin-top: 12px; }
+.ref-settings .gc-toggle > span { flex: none; }
 .ref-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 16px; margin-top: 16px; }
 .ref-fields label { display: grid; align-content: start; justify-items: start; gap: 6px; }
 .ref-fields label b { color: #fff; font-size: .88rem; }

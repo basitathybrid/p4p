@@ -18,6 +18,8 @@ test('Refer a Friend, from sign-up to reward and refund', { skip: !ready && 'nee
   const INVITER = '12125550101';
   const one = async (sql, params) => (await db.query(sql, params))[0][0];
   const points = async (phone) => (await getPointsSummary(phone, 1)).available;
+  const forgetIds = () => db.query("DELETE FROM customer_birthdays WHERE verified_by = 'IT Super'");
+  await forgetIds();
   await resetSignupState();
   await db.query("INSERT INTO supervisors (username, email, password_hash, full_name, game_room_id, is_active) VALUES ('it-referrals', 'it-referrals@example.test', 'x', 'IT Super', 1, 1) ON DUPLICATE KEY UPDATE is_active = 1");
   const supervisor = await one("SELECT id FROM supervisors WHERE username = 'it-referrals'");
@@ -29,6 +31,7 @@ test('Refer a Friend, from sign-up to reward and refund', { skip: !ready && 'nee
   t.after(async () => {
     server.closeAllConnections();
     await new Promise((resolve) => server.close(resolve));
+    await forgetIds();
     await resetSignupState();
     await db.end();
   });
@@ -47,6 +50,8 @@ test('Refer a Friend, from sign-up to reward and refund', { skip: !ready && 'nee
     return created;
   };
   const approve = (phone) => db.query("UPDATE applications SET status = 'approved' WHERE phone = ?", [phone]);
+  // As when a supervisor approves the ID on the Birthday Freeplay page.
+  const verify = (phone) => db.query("INSERT INTO customer_birthdays (customer_phone, date_of_birth, verified_by, game_room_id) VALUES (?, '1990-05-05', 'IT Super', 1)", [phone]);
   let nextId = 0;
   const deposit = (phone, amount, { daysAgo = 0, beforeFees = null } = {}) => db.query(
     `INSERT INTO transactions (transaction_id, phone, transaction_type, transaction_datetime, transaction_amount, amount_before_fees, transaction_status, gr_name, game_room_id)
@@ -64,10 +69,10 @@ test('Refer a Friend, from sign-up to reward and refund', { skip: !ready && 'nee
   const mine = (await call('GET', '/me', player)).body;
   assert.match(mine.code, /^[A-Z2-9]{7}$/);
   assert.equal((await call('GET', '/me', player)).body.code, mine.code);
-  assert.deepEqual([mine.rules.minDeposit, mine.rules.inviterReward, mine.rules.friendReward, mine.rules.monthlyLimit, mine.rules.regularDeposits], [20, 5, 5, 3, 3]);
+  assert.deepEqual([mine.rules.requireId, mine.rules.minDeposit, mine.rules.inviterReward, mine.rules.friendReward, mine.rules.monthlyLimit, mine.rules.regularDeposits], [true, 50, 5, 0, 3, 3]);
 
   const looked = await call('GET', `/code/${mine.code}`);
-  assert.deepEqual([looked.body.inviterName, looked.body.friendReward, looked.body.phone], ['Ivy', 5, undefined]);
+  assert.deepEqual([looked.body.inviterName, looked.body.friendReward, looked.body.phone], ['Ivy', 0, undefined]);
   assert.equal((await call('GET', '/code/ZZZZZZZ')).status, 404);
 
   // A wrong code stops the sign-up; the right one links the friend.
@@ -80,9 +85,11 @@ test('Refer a Friend, from sign-up to reward and refund', { skip: !ready && 'nee
 
   // Deposited, but the inviter is not a regular player: supervisors are not asked.
   await approve(friends[0]);
-  await deposit(friends[0], 19.4, { beforeFees: 20 });
+  await deposit(friends[0], 48.5, { beforeFees: 50 });
   await processReferrals();
   assert.equal(await requests(), 0);
+  assert.equal((await call('GET', '/me', player)).body.friends.at(-1).stage, 'needs_id');
+  await verify(friends[0]);
   assert.equal((await call('GET', '/me', player)).body.friends.at(-1).stage, 'not_regular');
   const id = (await referral(friends[0])).id;
   assert.equal((await call('POST', `/${id}/approve`, staff)).body.code, 'NOT_READY');
@@ -99,30 +106,37 @@ test('Refer a Friend, from sign-up to reward and refund', { skip: !ready && 'nee
   assert.equal(await requests(), 1, 'asked once');
   assert.equal(await points(INVITER), 0, 'nothing is paid before approval');
 
-  // Only this room's supervisors can approve; both sides are paid, once.
+  // Only this room's supervisors can approve; only the player who invited is paid, once.
   assert.equal((await call('POST', `/${id}/approve`, player)).status, 403);
   const [first, second] = await Promise.all([call('POST', `/${id}/approve`, staff), call('POST', `/${id}/approve`, staff)]);
   assert.deepEqual([first.status, second.status].sort(), [200, 409]);
   const rate = (await call('GET', '/manage', staff)).body.pointsPerDollar;
   assert.equal(await points(INVITER), 5 * rate);
-  assert.equal(await points(friends[0]), 5 * rate);
+  assert.equal(await points(friends[0]), 0);
 
   // Three a month: two more are paid, the fourth is not even asked about.
   for (const phone of friends.slice(1, 3)) {
     await approve(phone);
-    await deposit(phone, 25);
+    await deposit(phone, 60);
+    await processReferrals();
+    assert.equal((await referral(phone)).qualified_at_utc, null, 'a deposit without the ID check is not enough');
+    await verify(phone);
     await processReferrals();
     assert.equal((await call('POST', `/${(await referral(phone)).id}/approve`, staff)).status, 200);
   }
   await approve(friends[3]);
+  await verify(friends[3]);
+  await deposit(friends[3], 25);
+  await processReferrals();
+  assert.equal((await call('GET', '/me', player)).body.friends.find((row) => row.stage === 'approved')?.name, 'Friend', '$25 is not enough');
   await deposit(friends[3], 25);
   await processReferrals();
   assert.equal(await requests(), 3);
   const list = (await call('GET', '/manage', staff)).body;
   assert.equal(list.referrals.find((row) => row.friend.phone === friends[3]).stage, 'next_month');
-  assert.equal(list.totals.costThisMonth, 30);
+  assert.equal(list.totals.costThisMonth, 15);
 
-  // A refund takes both rewards back and frees a place this month.
+  // A refund takes the reward back and frees a place this month.
   await db.query("UPDATE transactions SET transaction_status = 'Refunded' WHERE phone = ?", [friends[0]]);
   assert.equal((await processReferrals()).takenBack, 1);
   assert.equal(await points(friends[0]), 0);
@@ -138,9 +152,10 @@ test('Refer a Friend, from sign-up to reward and refund', { skip: !ready && 'nee
   assert.equal((await processReferrals()).toApprove, 1);
 
   // Settings: checked, saved, and off means the code stops working.
-  const settings = { enabled: false, minDeposit: 30, inviterReward: 10, friendReward: 0, monthlyLimit: 5, regularDeposits: 1 };
+  const settings = { enabled: false, requireId: false, minDeposit: 30, inviterReward: 10, friendReward: 0, monthlyLimit: 5, regularDeposits: 1 };
   assert.equal((await call('PUT', '/settings', staff, { ...settings, minDeposit: 0 })).status, 400);
-  assert.equal((await call('PUT', '/settings', staff, settings)).body.settings.minDeposit, 30);
+  const saved = (await call('PUT', '/settings', staff, settings)).body.settings;
+  assert.deepEqual([saved.minDeposit, saved.requireId], [30, false]);
   assert.equal((await call('GET', `/code/${mine.code}`)).status, 404);
-  await db.query('UPDATE referral_settings SET enabled = 1, min_deposit = 20, inviter_reward = 5, friend_reward = 5, monthly_limit = 3, regular_deposits = 3 WHERE game_room_id = 1');
+  await db.query('UPDATE referral_settings SET enabled = 1, require_id = 1, min_deposit = 50, inviter_reward = 5, friend_reward = 0, monthly_limit = 3, regular_deposits = 3 WHERE game_room_id = 1');
 });
