@@ -13,7 +13,7 @@ const TOKEN_KEYS = {
 const CACHE_KEY = 'p4p_room_features'
 const ALL_ON = Object.freeze({ features: {}, platformOwner: false })
 
-export { featureForPath, isOn, isPathOn } from './roomFeaturePaths.js'
+export { featureForPath, isChatLocked, isOn, isPathOn } from './roomFeaturePaths.js'
 
 function tokenFor(role) {
   if (typeof window === 'undefined') return null

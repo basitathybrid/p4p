@@ -34,7 +34,7 @@ import { EarnHomeCard } from './EarnHomeCard'
 import { PICTURES } from './PageTitle'
 import { PromoHomeCards } from './PromoCard'
 import { DailySpinHome } from './DailySpin'
-import { isPathOn, useRoomFeatures } from '../../roomFeatures'
+import { isChatLocked, isPathOn, useRoomFeatures } from '../../roomFeatures'
 
 // Phone and tablet home screen for customers: a summary card, at most one prompt,
 // tiles that scroll up and down, and "See all" for every tile at once.
@@ -169,7 +169,13 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   // Popular Games has its own row just above, so it is only under "See all".
   const scrollTiles = tiles.filter((tile) => tile.label !== 'Popular Games')
 
-  const renderTile = (tile, index, shown) => (
+  const renderTile = (tile, index, shown) => tile.to === '/customer/chat' && isChatLocked(features) ? (
+    <span key={tile.label} className="cm-tile is-chat-locked">
+      <span className="cm-tile-badge tone-gold"><span className="chat-lock-sign">🔒 </span>Coming soon</span>
+      <span className="stat-picture"><img src={tile.picture} alt="" /></span>
+      <span className="cm-tile-label">{tile.label}</span>
+    </span>
+  ) : (
     <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}${tile.motion === 'dragon' ? ' has-dragon' : ''}`}>
       {tile.badge && <span className={`cm-tile-badge tone-${tile.badge.tone}`}>{tile.badge.text}</span>}
       {tile.picture

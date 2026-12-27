@@ -9,7 +9,7 @@ import { PICTURES, TilePicture } from '../ui/PageTitle'
 import { NotificationItem } from '../ui/NotificationItem'
 import { TopbarPanel } from '../ui/TopbarPanel'
 import roles from '../../data/roles'
-import { isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
+import { isChatLocked, isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import { initials } from '../../initials'
@@ -196,7 +196,8 @@ function AppShell({ route, children }) {
   }
   // Home Banners, Arrange Games and Staff are only for the room's master supervisor account.
   const isMasterSupervisor = useIsMasterSupervisor(route === 'supervisor')
-  const supportChatOn = isOn(roomFeatures, 'support_chat')
+  const chatLocked = route === 'customer' && isChatLocked(roomFeatures)
+  const supportChatOn = isOn(roomFeatures, 'support_chat') && !chatLocked
   // Supervisors and staff (basic users) share the same phone header, tiles and Home link.
   const isStaffPortal = route === 'supervisor' || route === 'basic'
   const [menuOpen, setMenuOpen] = useState(false)
@@ -721,6 +722,15 @@ function AppShell({ route, children }) {
                 />
               )
             }
+            if (chatLocked && item.to === '/customer/chat') {
+              return (
+                <span key={item.label} className="nav-item is-chat-locked">
+                  <span className="nav-icon has-picture"><img src={item.picture} alt="" /></span>
+                  <span className="nav-label">{item.label}</span>
+                  <span className="chat-soon">🔒 Coming soon</span>
+                </span>
+              )
+            }
             return (
               <NavLink
                 key={item.label}
@@ -904,6 +914,17 @@ function AppShell({ route, children }) {
         {route === 'customer' && (
           <nav className="customer-bottom-bar" aria-label="Quick links">
             {customerBottomBar.filter((item) => isPathOn(roomFeatures, item.to)).map((item) => {
+              if (chatLocked && item.label === 'Chat') {
+                return (
+                  <span key={item.label} className="customer-bottom-tab is-chat-locked" role="img" aria-label="Chat, coming soon">
+                    <span className="customer-bottom-icon">
+                      <span className="stat-picture"><img src={item.picture} alt="" /></span>
+                      <span className="customer-bottom-lock">🔒</span>
+                    </span>
+                    <span>Coming soon</span>
+                  </span>
+                )
+              }
               const active = item.match(location.pathname)
               return (
                 <Link

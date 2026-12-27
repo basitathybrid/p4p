@@ -57,7 +57,7 @@ const { router: homeBannersRouter } = require('./homeBanners');
 const { router: gameOrderRouter } = require('./gameOrder');
 const { router: roomLogoRouter, withLogos } = require('./roomLogo');
 const { router: communityFeedRouter, startFeedCleanup } = require('./communityFeed');
-const { router: roomFeaturesRouter, requireFeature, isFeatureOn } = require('./roomFeatures');
+const { router: roomFeaturesRouter, requireFeature, isFeatureOn, lockPlayerChat } = require('./roomFeatures');
 const { router: payfeSyncRouter, startPayfeSync } = require('./payfeSync');
 const { router: tierWelcomeRouter, shownTierSql, overrideAppliesSql, isWelcomeMonthActive, customerWelcomeStatus, plannedMonth, startWelcomeMonthJobs } = require('./tierWelcome');
 const {
@@ -84,7 +84,7 @@ app.use(cors());
 app.use('/api/features', roomFeaturesRouter);
 app.use('/api/staff', require('./staff').router);
 app.use('/api/payfe-sync', payfeSyncRouter);
-app.use('/api/support', requireFeature('support_chat'), supportChatRouter);
+app.use('/api/support', requireFeature('support_chat'), lockPlayerChat, supportChatRouter);
 app.use('/api/lounge', requireFeature('game_lounge'), gameLoungeRouter);
 // Didit's results; before express.json, because the signature covers the exact bytes.
 app.post('/api/didit/webhook', diditWebhook);

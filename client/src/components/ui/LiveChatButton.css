@@ -1,0 +1,142 @@
+/* LiveChat's own bubble never shows: only its window, once our button has opened it. */
+body:not(.livechat-open) #chat-widget-container { visibility: hidden !important; pointer-events: none !important; }
+
+.live-chat {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  /* Under the menus, the bottom bar and every pop-up. */
+  z-index: 55;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  font-family: Arial, sans-serif;
+}
+
+.live-chat-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 18px 0 14px;
+  border: 2px solid rgba(245, 197, 66, 0.85);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #a600ff, #d500c9);
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.live-chat-button svg { width: 24px; height: 24px; }
+.live-chat-button.is-opening svg { animation: live-chat-wait 1s ease-in-out infinite alternate; }
+.live-chat-button:focus-visible { outline: 3px solid #ffd95a; outline-offset: 2px; }
+
+.live-chat-button em,
+.live-chat-box em {
+  position: absolute;
+  top: -7px;
+  right: -4px;
+  min-width: 20px;
+  padding: 3px 5px;
+  border: 1px solid #fff;
+  border-radius: 999px;
+  background: #d72e55;
+  font-size: 12px;
+  font-style: normal;
+  line-height: 1;
+}
+
+.live-chat-error {
+  max-width: 220px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #3a0d26;
+  color: #ffd3df;
+  font-size: 13px;
+}
+
+@keyframes live-chat-wait { to { opacity: 0.35; } }
+@media (prefers-reduced-motion: reduce) { .live-chat-button.is-opening svg { animation: none; } }
+
+@media (max-width: 1024px) {
+  .live-chat { right: max(12px, env(safe-area-inset-right)); bottom: max(12px, env(safe-area-inset-bottom)); }
+  .live-chat.is-player { bottom: calc(86px + env(safe-area-inset-bottom)); }
+}
+
+/* Phones: just the round button. */
+@media (max-width: 640px), (max-height: 480px) {
+  .live-chat-button { justify-content: center; width: 50px; height: 50px; padding: 0; }
+  .live-chat-button > span { display: none; }
+}
+
+/* Our own chat while it is locked: seen, but not to be pressed. */
+.is-chat-locked { cursor: not-allowed !important; user-select: none; }
+.is-chat-locked img { opacity: 0.45; filter: grayscale(0.7); }
+.chat-soon {
+  padding: 3px 7px;
+  border-radius: 999px;
+  background: rgba(245, 197, 66, 0.18);
+  color: #ffd977;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1.1;
+  white-space: nowrap;
+}
+.nav-item.is-chat-locked { opacity: 1; }
+.nav-item.is-chat-locked .nav-label { opacity: 0.6; }
+.nav-item.is-chat-locked .chat-soon { margin-left: auto; }
+.customer-bottom-tab.is-chat-locked { color: #b9a47a; font-size: 10px; white-space: nowrap; }
+.customer-bottom-lock { position: absolute; right: -5px; bottom: -2px; font-size: 14px; line-height: 1; }
+.cm-tile.is-chat-locked .cm-tile-label { opacity: 0.65; }
+.p4p-feature-card.is-chat-locked { position: relative; }
+.p4p-feature-card.is-chat-locked:hover { border-color: rgba(245, 197, 66, 0.5); }
+.p4p-feature-card.is-chat-locked:active { transform: none; }
+.p4p-feature-card.is-chat-locked strong { opacity: 0.65; }
+.p4p-feature-card.is-chat-locked .chat-soon { padding: 0; background: none; font-size: 10px; }
+.chat-locked-pill {
+  position: fixed;
+  right: max(20px, env(safe-area-inset-right));
+  bottom: calc(78px + env(safe-area-inset-bottom));
+  z-index: 55;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 12px;
+  border: 1px solid rgba(245, 197, 66, 0.4);
+  border-radius: 999px;
+  background: #1c0b30;
+  color: #cbb9e6;
+  font: 700 13px Arial, sans-serif;
+}
+
+/* The front page of phones and tablets: five boxes in a row, the locked one a little wider. */
+.is-full .p4p-features:has(.live-chat-box) { grid-template-columns: 1fr 1fr 1fr 1.3fr 1fr; gap: 6px; }
+.p4p-feature-card.live-chat-box {
+  position: relative;
+  border-color: #ffd95a;
+  background: linear-gradient(135deg, #a600ff, #d500c9);
+}
+
+/* The computer's menu is narrow: the words go under the name. */
+@media (min-width: 1025px) {
+  .nav-item.is-chat-locked { position: relative; padding-bottom: 19px; }
+  .nav-item.is-chat-locked .chat-soon { position: absolute; bottom: 5px; left: 53px; margin: 0; padding: 0; background: none; }
+}
+
+@media (max-width: 1024px) {
+  /* The menu and the notifications come first. */
+  body:has(.mobile-nav-open, .notifications-dropdown) .live-chat { display: none; }
+  /* The end of every page can scroll clear of the button. */
+  body:has(.live-chat.is-player) .customer-shell .content-area { padding-bottom: 156px; }
+}
+
+@media (max-width: 359px) { .cm-tile.is-chat-locked .chat-lock-sign { display: none; } }
+.is-full .live-chat-box strong { white-space: nowrap; }
+@media (max-width: 400px) { .is-full .live-chat-box { padding-inline: 0; } .is-full .live-chat-box strong { font-size: 11px; } }
+@media (min-width: 600px) and (min-height: 481px) { .p4p-feature-card.is-chat-locked .chat-soon { font-size: 13px; } }

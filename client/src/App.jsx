@@ -41,7 +41,9 @@ import { HOME_PATH, isFullScreenPage, isHomePath, OLD_HOME_PATHS } from './route
 import { AppLayout } from './components/layout/AppLayout'
 import { GlobalLoader } from './components/ui/GlobalLoader'
 import { trackPageView } from './analytics'
-import { isPathOn, useRoomFeatures } from './roomFeatures'
+import { isChatLocked, isPathOn, useRoomFeatures } from './roomFeatures'
+import LiveChatButton from './components/ui/LiveChatButton'
+import { openLiveChat } from './liveChat'
 import { SupervisorFeaturesPage } from './components/pages/SupervisorFeatures'
 import { SupervisorPayfeSyncPage } from './components/pages/SupervisorPayfeSync'
 import { SupervisorStaffPage } from './components/pages/SupervisorStaff'
@@ -115,6 +117,15 @@ function ProtectedRoute({ children, allowedRole }) {
 function FeatureGate({ role, children }) {
   const { pathname } = useLocation()
   const { features } = useRoomFeatures(role)
+  if (role === 'customer' && isChatLocked(features) && /^\/customer\/chat(\/|$)/i.test(pathname)) {
+    return (
+      <div className="feature-off-page" role="status">
+        <h1>🔒 Coming soon</h1>
+        <p>This chat is not open yet. You can reach us on Live Chat.</p>
+        <button type="button" onClick={openLiveChat}>Open Live Chat</button>
+      </div>
+    )
+  }
   if (isPathOn(features, pathname)) return children
   const home = role === 'supervisor' ? '/supervisor' : role === 'basic' ? '/basic-user' : '/customer'
   return (
@@ -221,6 +232,7 @@ function App() {
       <Route path="/supervisorlogin" element={<SupervisorLoginPage />} />
       <Route path="/basicuserlogin" element={<BasicUserLoginPage />} />
       </Routes>
+      <LiveChatButton />
     </>
   )
 }

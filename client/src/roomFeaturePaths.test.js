@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { featureForPath, isOn, isPathOn } from './roomFeaturePaths.js'
+import { featureForPath, isChatLocked, isOn, isPathOn } from './roomFeaturePaths.js'
 
 test('every switchable page belongs to its feature, for players, supervisors and staff', () => {
   assert.equal(featureForPath('/customer/missions'), 'daily_missions')
@@ -19,6 +19,13 @@ test('pages outside any feature are always shown', () => {
     assert.equal(featureForPath(path), null, path)
     assert.equal(isPathOn({ community_feed: false, support_chat: false }, path), true)
   }
+})
+
+test('our own chat is only locked once the server says LiveChat is on', () => {
+  assert.equal(isChatLocked({}), false)
+  assert.equal(isChatLocked(undefined), false)
+  assert.equal(isChatLocked({ live_chat: false }), false)
+  assert.equal(isChatLocked({ live_chat: true }), true)
 })
 
 test('a feature counts as on until the server says it is off', () => {

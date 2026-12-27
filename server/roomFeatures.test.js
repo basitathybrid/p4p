@@ -15,12 +15,12 @@ require('./gameRooms').isActiveMember = async () => true;
 
 // Room 1 (Freeplay Kingz) has everything on; room 2 has every feature switched off.
 // Supervisor 9 is the platform owner (Damian's master account); supervisor 5 is not.
-function fakeDatabase({ welcomeRunning = false } = {}) {
+function fakeDatabase({ welcomeRunning = false, liveChat = false } = {}) {
   const queries = [];
   const answer = async (sql, params = []) => {
     queries.push({ sql, params });
     if (sql.includes('FROM game_room_features WHERE game_room_id = ?')) {
-      return [params[0] === 2 ? FEATURES.map((feature) => ({ feature_key: feature.key, enabled: 0 })) : []];
+      return [params[0] === 2 ? FEATURES.map((feature) => ({ feature_key: feature.key, enabled: 0 })) : liveChat ? [{ feature_key: 'live_chat', enabled: 1 }] : []];
     }
     if (sql.includes('SELECT is_platform_owner FROM supervisors')) return [[{ is_platform_owner: params[0] === 9 ? 1 : 0 }]];
     if (sql.includes('FROM game_rooms ORDER BY id')) {
@@ -81,7 +81,7 @@ test('a switched-off feature is blocked for that room only, for staff and player
     1: { staff: signSupervisorToken({ id: 5, gameRoomId: 1 }), player: signCustomerToken('15550000001', 1) },
     2: { staff: signSupervisorToken({ id: 5, gameRoomId: 2 }), player: signCustomerToken('15550000002', 2) },
   };
-  assert.deepEqual([...new Set(FEATURE_PAGES.map(([key]) => key))].sort(), FEATURES.map((f) => f.key).sort());
+  assert.deepEqual([...new Set(FEATURE_PAGES.map(([key]) => key))].sort(), FEATURES.map((f) => f.key).filter((key) => key !== 'live_chat').sort());
 
   const fake = fakeDatabase();
   try {
@@ -118,7 +118,8 @@ test('the public home page follows Freeplay Kingz, and every room sees only its 
 
       const owner = await (await fetch(`${base}/api/features`, { headers: headers(signSupervisorToken({ id: 9, gameRoomId: 1 })) })).json();
       assert.equal(owner.platformOwner, true);
-      assert.ok(Object.values(owner.features).every((on) => on === true));
+      // LiveChat waits to be switched on; everything else starts on.
+      assert.ok(Object.entries(owner.features).every(([key, on]) => on === (key !== 'live_chat')));
 
       // A visitor's anonymous chat runs in Freeplay Kingz, so its switch decides.
       fake.queries.length = 0;
@@ -166,6 +167,29 @@ test('only the platform owner can see every room and switch features', async () 
     });
   } finally {
     fake.restore();
+  }
+});
+
+test('with LiveChat on, our own chat is locked for players and visitors but not for staff', async () => {
+  const player = signCustomerToken('15550000001', 1);
+  const staff = signBasicUserToken({ id: 6, gameRoomId: 1 });
+  const locked = async (base, token, url = '/api/support/unread', method = 'GET') => {
+    const response = await fetch(`${base}${url}`, { method, headers: headers(token), ...(method === 'POST' ? { body: '{}' } : {}) });
+    return (await response.json()).code === 'CHAT_LOCKED';
+  };
+  for (const liveChat of [true, false]) {
+    const fake = fakeDatabase({ liveChat });
+    try {
+      await withServer(async (base) => {
+        assert.equal(await locked(base, player), liveChat);
+        assert.equal(await locked(base, null, '/api/support/anonymous/session', 'POST'), liveChat);
+        assert.equal(await locked(base, staff, '/api/support/conversations'), false);
+        // The players' chat beside a game is not our support chat: it stays open.
+        assert.equal(await locked(base, player, '/api/lounge/games/golden-dragon/messages'), false);
+      });
+    } finally {
+      fake.restore();
+    }
   }
 });
 

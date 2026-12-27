@@ -8,6 +8,8 @@ import { GlobalLoader } from '../ui/GlobalLoader'
 import { useRemembered } from '../../useRemembered'
 import { Icon } from '../ui/Icon'
 import './GameCredit.css'
+import { openLiveChat } from '../../liveChat'
+import { isChatLocked, useRoomFeatures } from '../../roomFeatures'
 import { trackEvent } from '../../analytics'
 import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
 
@@ -70,6 +72,7 @@ function PlayerGameCredit() {
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(null)
+  const { features } = useRoomFeatures('customer')
   const [filter, setFilter] = useState('all')
   const [confirmCancel, setConfirmCancel] = useState(null)
   const [historyError, setHistoryError] = useState('')
@@ -301,7 +304,7 @@ function PlayerGameCredit() {
             <div><dt>Status</dt><dd><StatusPill status="pending" /></dd></div>
           </dl>
           <div className="gc-modal-actions">
-            <button type="button" className="gc-primary" onClick={() => navigate('/customer/chat')}><Icon name="message" /> Message P4P Team</button>
+            <button type="button" className="gc-primary" onClick={() => (isChatLocked(features) ? openLiveChat() : navigate('/customer/chat'))}><Icon name="message" /> Message P4P Team</button>
             <button type="button" className="gc-secondary" onClick={() => setSubmitted(null)}>Done</button>
           </div>
         </Modal>

@@ -22,6 +22,8 @@ const FEATURES = [
   { key: 'game_lounge', label: 'Game Lounge chat', description: 'The chat beside each game, and its reports.' },
   { key: 'community_feed', label: 'Community Feed', description: 'Posts, comments and likes between players and staff.' },
   { key: 'support_chat', label: 'Support Chat', description: 'Players and visitors chat with the staff.' },
+  // Off until it is switched on, unlike the others.
+  { key: 'live_chat', label: 'LiveChat for players', description: 'Players and visitors get the website’s LiveChat button, and see our own chat locked with “Coming soon”. Staff keep their chat page.', offAtFirst: true },
   { key: 'welcome_month', label: 'Diamond Welcome Month', description: 'Every player shown as Diamond for a month.' },
 ];
 const FEATURE_KEYS = new Set(FEATURES.map((feature) => feature.key));
@@ -51,7 +53,7 @@ async function readFeatureRows(gameRoomId, conn) {
 async function roomFeatures(gameRoomId, conn = db) {
   // Through module.exports so tests that are not about features can leave them all on.
   const rows = await module.exports.readFeatureRows(gameRoomId, conn);
-  const features = Object.fromEntries(FEATURES.map((feature) => [feature.key, true]));
+  const features = Object.fromEntries(FEATURES.map((feature) => [feature.key, !feature.offAtFirst]));
   for (const row of rows || []) {
     if (FEATURE_KEYS.has(row.feature_key)) features[row.feature_key] = Boolean(Number(row.enabled));
   }
@@ -117,6 +119,24 @@ router.use((req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
   next();
 });
+
+// While a game room uses LiveChat, our own chat is locked for its players and visitors; staff
+// still read and answer what is there.
+async function lockPlayerChat(req, res, next) {
+  try {
+    const token = String(req.header('authorization') || '').replace(/^Bearer /, '');
+    try {
+      if (['supervisor', 'basic'].includes(jwt.verify(token, process.env.JWT_SECRET).role)) return next();
+    } catch {
+      // Not signed in as staff: a visitor or a player.
+    }
+    if (!(await isFeatureOn(callerRoomId(req), 'live_chat'))) return next();
+    return res.status(403).json({ success: false, code: 'CHAT_LOCKED', message: 'This chat is coming soon. Please use Live Chat.' });
+  } catch (error) {
+    console.error('check chat lock failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load this page. Please try again.' });
+  }
+}
 
 // The features of the caller's own room, for showing or hiding menus and tiles. The public
 // pages (no sign-in) get the room of the room link they came from (?room=<game room ID>),
@@ -356,4 +376,5 @@ module.exports = {
   isFeatureOn,
   isPlatformOwner,
   requireFeature,
+  lockPlayerChat,
 };

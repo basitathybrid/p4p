@@ -8,6 +8,7 @@ import city from '../assets/play4perks-extracted/city-artwork.jpg'
 import diamond from '../assets/play4perks-extracted/diamond-artwork.jpg'
 import gift from '../assets/play4perks-extracted/gift-box-artwork.jpg'
 import AnonymousSupportWidget from '../components/ui/AnonymousSupportWidget'
+import { LiveChatBox } from '../components/ui/LiveChatButton'
 import { HOME_PATH } from '../routes'
 import rulesPicture from '../assets/gold/rules.svg'
 import { HOME_INFO, LAUNCH_AT } from '../data/homeInfo'
@@ -375,7 +376,7 @@ export default function Home() {
             </button>
           ))}
           {/* Chat is the fourth box here, so no floating button covers the page. */}
-          {full && <div className="p4p-chat-slot" ref={setChatSlot} />}
+          {full && <><div className="p4p-chat-slot" ref={setChatSlot} /><LiveChatBox /></>}
         </section>
 
         <Link to="/signup" className="p4p-gift-banner">

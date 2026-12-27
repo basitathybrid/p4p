@@ -11470,6 +11470,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   display: grid;
   gap: 10px;
   justify-items: center;
+  box-sizing: border-box;
+  width: calc(100% - 24px);
   max-width: 420px;
   margin: 12vh auto;
   padding: 28px 24px;
@@ -11482,6 +11484,17 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .feature-off-page h1 { margin: 0; font-size: 22px; color: #fff; }
 .feature-off-page p { margin: 0; color: #c9bfe3; }
 .feature-off-page a { color: #e49bff; font-weight: 700; }
+.feature-off-page button {
+  min-height: 44px;
+  padding: 0 22px;
+  border: 1.5px solid rgba(245, 197, 66, 0.85);
+  border-radius: 999px;
+  background: linear-gradient(135deg, #a600ff, #d500c9);
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
 
 /* Mission and profile pictures: the same as the Quick Actions tiles, with no coin behind them.
    The class is repeated so it wins over the coin styles of each page it sits on. */

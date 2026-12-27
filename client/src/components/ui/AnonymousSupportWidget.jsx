@@ -9,7 +9,7 @@ import { formatSupportTime, getSupportAttachmentError, SUPPORT_MAX_ATTACHMENT_LA
 import { useGrowingBox, useKeyboardFit } from './chatFit'
 import './AnonymousSupportWidget.css'
 import { linkedRoomCode } from '../../gameRooms'
-import { isOn, useRoomFeatures } from '../../roomFeatures'
+import { isChatLocked, isOn, useRoomFeatures } from '../../roomFeatures'
 
 const EMPTY_DETAILS = { facebookName: '', currentIssue: '', groupName: '' }
 
@@ -41,7 +41,24 @@ function readSession() {
 // public home page follows Freeplay Kingz). `boxed`: the button is a box of the page, drawn in `slot`.
 export default function AnonymousSupportWidget({ role = 'anonymous', boxed = false, slot = null }) {
   const { features } = useRoomFeatures(role === 'customer' ? 'customer' : undefined)
-  return isOn(features, 'support_chat') ? <SupportWidget role={role} boxed={boxed} slot={slot} /> : null
+  if (!isOn(features, 'support_chat')) return null
+  if (isChatLocked(features)) return <LockedChat role={role} boxed={boxed} slot={slot} />
+  return <SupportWidget role={role} boxed={boxed} slot={slot} />
+}
+
+// While the game room uses LiveChat, visitors see our own chat but cannot open it. Signed-in
+// players see it locked in their menu instead.
+function LockedChat({ role, boxed, slot }) {
+  if (role === 'customer') return null
+  if (!boxed) return <span className="chat-locked-pill">🔒 Chat <span className="chat-soon">Coming soon</span></span>
+  return slot ? createPortal(
+    <span className="p4p-feature-card p4p-chat-card is-chat-locked">
+      <span aria-hidden="true">🔒</span>
+      <strong>Chat</strong>
+      <em className="chat-soon">Coming soon</em>
+    </span>,
+    slot,
+  ) : null
 }
 
 function SupportWidget({ role, boxed, slot }) {

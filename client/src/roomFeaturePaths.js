@@ -29,6 +29,12 @@ export function isOn(features, key) {
   return !key || features?.[key] !== false
 }
 
+// The game room uses the website's LiveChat, so players see our own chat locked ("Coming soon").
+// Unlike the others this one counts as off until the server says it is on.
+export function isChatLocked(features) {
+  return features?.live_chat === true
+}
+
 export function isPathOn(features, to) {
   return isOn(features, featureForPath(to))
 }
