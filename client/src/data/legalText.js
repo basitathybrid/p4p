@@ -149,6 +149,7 @@ export const LEGAL_PARTS = [
       ] },
       { title: 'Who sees it', text: [
         'Our team and the services that help us run the app, such as PayFe for payments, Twilio for text messages and Amazon for storage. Other P4P members can see what you post. We do not sell your information.',
+        'Live Chat is provided by LiveChat, which receives the messages and details you share there.',
       ] },
       { title: 'How long we keep it', text: [[
         'ID photos: deleted once checked, or after 30 days if nobody has checked them.',
