@@ -8,13 +8,13 @@ import { Icon } from './Icon'
 import { TilePicture } from './PageTitle'
 import { MissionsPopup, loadTodaysMissions } from './MissionsPopup'
 import { Popup } from './Popup'
-import { CountedPoints, SpinBurst } from './SpinWin'
+import { SpinWinPopup } from './SpinWin'
 import './DailySpin.css'
 
 const API = config.REST_API.DailySpin
 const SPIN_MS = 5000 // as long as the turn in DailySpin.css
 const BULBS = Array.from({ length: 24 }, (_, i) => i * 15)
-const CELEBRATE_MS = 3600 // confetti and the prize on the wheel; then today's missions come by themselves
+const SHOW_SLICE_MS = 1300 // the winning slice flashes, then the celebration takes over
 const WAIT_MS = 4000 // for missions that are slow to come
 
 async function request(url, options = {}) {
@@ -70,7 +70,7 @@ function Wheel({ prizes, angle, spinning, won }) {
   )
 }
 
-function SpinPopup({ spin, next, onResult, onClose }) {
+function SpinPopup({ spin, onResult, onClose }) {
   const [phase, setPhase] = useState(spin.mine ? 'done' : spin.soldOut ? 'soldOut' : 'ready')
   const [prizes, setPrizes] = useState(spin.prizes)
   const [result, setResult] = useState(null)
@@ -85,12 +85,12 @@ function SpinPopup({ spin, next, onResult, onClose }) {
   }, [])
 
   const close = () => text.current?.closest('dialog').querySelector('.popup-close').click()
-  // With missions to show next, the wheel closes by itself after the celebration.
+  // The wheel closes by itself for the celebration.
   useEffect(() => {
-    if (phase !== 'won' || !next) return undefined
-    const wait = setTimeout(close, CELEBRATE_MS)
+    if (phase !== 'won') return undefined
+    const wait = setTimeout(close, SHOW_SLICE_MS)
     return () => clearTimeout(wait)
-  }, [phase, next])
+  }, [phase])
 
   const turn = async () => {
     if (phase !== 'ready') return
@@ -118,11 +118,10 @@ function SpinPopup({ spin, next, onResult, onClose }) {
     <Popup className="spin-popup" labelledBy="spin-title" describedBy="spin-text" onClose={onClose}>
       <h2 id="spin-title"><span>Daily Spin</span></h2>
       <Wheel prizes={prizes} angle={angle} spinning={phase === 'spinning'} won={phase === 'won' ? result.slice : null} />
-      {phase === 'won' && <SpinBurst />}
       <div ref={text} id="spin-text" className="spin-text" aria-live="polite">
         {phase === 'ready' && <p>One free spin a day<b className="spin-upto">Win up to {pointsText(topPrize(prizes))}</b></p>}
         {phase === 'spinning' && <p>Good luck…</p>}
-        {phase === 'won' && <p className="spin-won is-new"><small>Congratulations! You won</small><CountedPoints points={points} />{worth >= 0.01 && `Worth $${worth.toFixed(2)}. `}Next spin tomorrow.</p>}
+        {phase === 'won' && <p className="spin-won is-new"><small>You won</small><strong>{pointsText(points)}</strong>{worth >= 0.01 && `Worth $${worth.toFixed(2)}. `}Next spin tomorrow.</p>}
         {phase === 'done' && <p className="spin-won"><small>You won today</small><strong>{pointsText(points)}</strong>Next spin tomorrow.</p>}
         {phase === 'soldOut' && <p>Today&apos;s points are all gone. Come back tomorrow!</p>}
         {error && <p className="spin-error" role="alert">{error}</p>}
@@ -142,8 +141,8 @@ function SpinPopup({ spin, next, onResult, onClose }) {
 // Which sign-in and day the wheel was already shown for. Kept only while the page is loaded, so it
 // opens again after a refresh or a new sign-in, but not each time the player comes back to Home.
 let shownFor = ''
-// The day today's missions were already shown for, after that day's spin.
-let missionsShownFor = ''
+// The day the prize was already celebrated for.
+let celebratedFor = ''
 const visit = (day) => `${window.localStorage.getItem('p4p_customer_token')}:${day}`
 
 // On the player's home page while the Daily Spin is on. The wheel opens by itself when the player
@@ -154,7 +153,8 @@ export function DailySpinHome({ onWon }) {
   const [spin, setSpin] = useState(null)
   const [open, setOpen] = useState(false)
   const missionsOn = isOn(features, 'daily_missions')
-  // After the spin, once the wheel is closed: today's missions.
+  // After the spin, once the wheel is closed: first the prize, then today's missions.
+  const [prize, setPrize] = useState(null)
   const [missionsNext, setMissionsNext] = useState(false)
   const [missions, setMissions] = useState([])
   const here = useRef(false)
@@ -183,25 +183,27 @@ export function DailySpinHome({ onWon }) {
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check) }
   }, [spin, offer])
 
-  const showMissionsNext = () => {
-    if (!missionsOn || missionsShownFor === visit(spin.day)) return
-    missionsShownFor = visit(spin.day)
+  const celebrate = (points) => {
+    if (celebratedFor === visit(spin.day)) return
+    celebratedFor = visit(spin.day)
+    setPrize(points)
+    if (!missionsOn) return
     setMissionsNext(true)
-    // Read during the celebration, so they are there when the wheel closes.
+    // Read during the celebration, so they are there when it closes.
     loadTodaysMissions().then((loaded) => { if (loaded.length) setMissions(loaded); else setMissionsNext(false) })
   }
   // Too slow: the player is already using the home page.
-  const waiting = missionsNext && !open && !missions.length
+  const waiting = missionsNext && !open && prize === null && !missions.length
   useEffect(() => {
     if (!waiting) return undefined
     const timer = setTimeout(() => setMissionsNext(false), WAIT_MS)
     return () => clearTimeout(timer)
   }, [waiting])
-  const won = (points) => { setSpin((current) => ({ ...current, mine: { points } })); showMissionsNext(); onWon?.() }
+  const won = (points) => { setSpin((current) => ({ ...current, mine: { points } })); celebrate(points); onWon?.() }
   // Read again, in case it was closed while the wheel was turning.
   const close = () => {
     setOpen(false)
-    load().then((loaded) => { if (loaded?.mine && !spin.mine) { showMissionsNext(); onWon?.() } })
+    load().then((loaded) => { if (loaded?.mine && !spin.mine) { celebrate(loaded.mine.points); onWon?.() } })
   }
 
   if (!on || !spin) return null
@@ -214,8 +216,9 @@ export function DailySpinHome({ onWon }) {
         <span className="promo-copy"><strong>Daily Spin</strong><span>{text}</span></span>
         {ready ? <b className="spin-go">Spin now</b> : <Icon name="chevron" className="promo-go" />}
       </button>
-      {open && <SpinPopup key={spin.day} spin={spin} next={missionsNext && missions.length > 0} onResult={won} onClose={close} />}
-      {missionsNext && !open && missions.length > 0 && <MissionsPopup missions={missions} onClose={() => setMissionsNext(false)} />}
+      {open && <SpinPopup key={spin.day} spin={spin} onResult={won} onClose={close} />}
+      {prize !== null && !open && <SpinWinPopup points={prize} pointsPerDollar={spin.pointsPerDollar} onClose={() => setPrize(null)} />}
+      {missionsNext && !open && prize === null && missions.length > 0 && <MissionsPopup missions={missions} onClose={() => setMissionsNext(false)} />}
     </div>
   )
 }
