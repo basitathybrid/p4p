@@ -564,3 +564,18 @@
 .bday-confirm { display: grid; gap: 8px; min-width: 220px; }
 .bday-confirm > span:first-child { font-size: 0.85rem; line-height: 1.4; }
 .bday-confirming td { background: rgba(60, 214, 140, 0.06); }
+
+/* ---------- The ID check on Didit's page ---------- */
+.bday-check { display: grid; gap: 12px; }
+.bday-check .bday-note { margin: 0; }
+.bday-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.bday-steps li { display: flex; align-items: center; gap: 12px; color: #f0e4ff; font-size: .9rem; }
+.bday-steps svg { flex: none; width: 20px; height: 20px; color: #ffd95a; }
+.bday-test { margin: 0; padding: 8px 12px; border: 1px dashed rgba(245, 197, 66, .7); border-radius: 10px; color: #ffe08a; font-size: .82rem; }
+.bday-link { min-height: 44px; border: 0; background: none; color: #ffd95a; font: inherit; font-size: .85rem; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.bday-check :is(.bday-link, .bday-submit):focus-visible { outline: 2px solid #ffd95a; outline-offset: 2px; }
+.bday-checking { display: grid; justify-items: center; gap: 8px; padding: 18px 8px; color: #cdb7e6; font-size: .9rem; text-align: center; }
+.bday-checking b { color: #fff; font-size: 1.05rem; }
+.bday-spinner { width: 34px; height: 34px; border: 3px solid rgba(245, 197, 66, .3); border-top-color: #ffd95a; border-radius: 50%; animation: bday-spin 1s linear infinite; }
+@keyframes bday-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .bday-spinner { animation: none; } }

@@ -7,6 +7,7 @@ const { createNotification, notifySupervisors } = require('./notificationService
 const { validateFile } = require('./supportChat');
 const { requestRoomId } = require('./gameRooms');
 const { featureOnSql } = require('./roomFeatures');
+const { createIdChecks, webhook: diditWebhook } = require('./birthdayIdCheck');
 
 // Birthdays are decided in US Eastern time for everyone.
 const TIME_ZONE = 'America/New_York';
@@ -82,6 +83,9 @@ function dateFromDb(value) {
   if (value instanceof Date) return { year: value.getFullYear(), month: value.getMonth() + 1, day: value.getDate() };
   return parseIsoDate(String(value).slice(0, 10));
 }
+
+// An ID that could not be read has no birth date.
+const dayOrNull = (value) => (value ? toIsoDate(dateFromDb(value)) : null);
 
 // The day the player gets freeplay in a given year. Feb 29 birthdays get Feb 28 in other years.
 function birthdayInYear(dob, year) {
@@ -192,6 +196,7 @@ async function runBirthdayJobs() {
   try {
     await createTodaysBirthdayRequests();
     await expireUnreviewedIds();
+    await idChecks.runJobs();
   } catch (error) {
     console.error('birthday freeplay job failed:', error);
   }
@@ -239,13 +244,62 @@ async function playerStatus(phone, gameRoomId) {
   if (!latest) return { status: 'none' };
   return {
     status: latest.status === 'pending' ? 'pending' : 'rejected',
-    dateOfBirth: toIsoDate(dateFromDb(latest.date_of_birth)),
+    dateOfBirth: dayOrNull(latest.date_of_birth),
     idType: latest.id_type,
     idTypeLabel: US_ID_TYPES[latest.id_type]?.label || latest.id_type,
     submittedAt: latest.submitted_at,
     rejectReason: latest.status === 'rejected' ? latest.reject_reason : null,
   };
 }
+
+// ---------- A decision, by a supervisor or by the ID check ----------
+
+async function saveVerified(conn, row, actor) {
+  const name = String(actor.name || actor.username || 'Supervisor').slice(0, 255);
+  await conn.query(
+    `INSERT INTO customer_birthdays (customer_phone, date_of_birth, verified_by, verification_id, game_room_id)
+     VALUES (?, ?, ?, ?, ?)
+     ON DUPLICATE KEY UPDATE date_of_birth = VALUES(date_of_birth), verified_by = VALUES(verified_by),
+       verification_id = VALUES(verification_id), verified_at = NOW()`,
+    [row.customer_phone, row.date_of_birth, name, row.id, row.game_room_id],
+  );
+  await writeAuditLog(actor, 'birthday_id_approved', 'customer', row.customer_phone, { verificationId: row.id }, conn);
+  await createNotification({
+    connection: conn,
+    gameRoomId: row.game_room_id,
+    recipientRole: 'customer',
+    recipientId: row.customer_phone,
+    title: 'Birthday verified 🎂',
+    message: 'Your birthday is verified. Your freeplay will be added automatically on your birthday every year.',
+    type: 'success',
+    eventKey: `birthday-verified:${row.id}`,
+    actionUrl: '/customer/birthday',
+    metadata: { kind: 'birthday_verified' },
+  });
+}
+
+async function tellRejected(conn, row, actor, reasonText, reason = 'id_check') {
+  await writeAuditLog(actor, 'birthday_id_rejected', 'customer', row.customer_phone, { verificationId: row.id, reason }, conn);
+  await createNotification({
+    connection: conn,
+    gameRoomId: row.game_room_id,
+    recipientRole: 'customer',
+    recipientId: row.customer_phone,
+    title: "We couldn't verify your ID",
+    message: `${reasonText} You can try again on the Birthday Freeplay page.`,
+    type: 'warning',
+    eventKey: `birthday-rejected:${row.id}`,
+    actionUrl: '/customer/birthday',
+    metadata: { kind: 'birthday_rejected' },
+  });
+}
+
+const idChecks = createIdChecks({
+  judging: () => ({ validateDob, rejectReasons: REJECT_REASONS, today: toIsoDate(easternToday()) }),
+  toIsoDate, playerStatus, saveVerified, tellRejected, 
+  afterVerified: () => { createTodaysBirthdayRequests().catch((error) => console.error('birthday freeplay job failed:', error)); },
+});
+router.use('/me/id-check', idChecks.router);
 
 router.get('/options', (req, res) => {
   res.json({
@@ -260,7 +314,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
   try {
     const gameRoomId = requestRoomId(req);
     const [[account]] = await db.query('SELECT name FROM applications WHERE phone = ? AND game_room_id = ?', [req.customerPhone, gameRoomId]);
-    return res.json({ success: true, name: account?.name || '', ...(await playerStatus(req.customerPhone, gameRoomId)) });
+    return res.json({ success: true, name: account?.name || '', ...(await playerStatus(req.customerPhone, gameRoomId)), idCheck: await idChecks.describe(req.customerPhone, gameRoomId) });
   } catch (error) {
     console.error('load birthday status failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load your birthday freeplay.' });
@@ -345,7 +399,7 @@ router.get('/verifications', requireStaffViewAuth, async (req, res) => {
     const status = ['pending', 'approved', 'rejected'].includes(req.query.status) ? req.query.status : 'pending';
     const [rows] = await db.query(
       `SELECT v.id, v.customer_phone, v.date_of_birth, v.id_type, v.id_state, v.image_type, v.status, v.reject_reason,
-              v.submitted_at, v.reviewed_at, v.reviewed_by, v.image_data IS NOT NULL AS has_image,
+              v.submitted_at, v.reviewed_at, v.reviewed_by, v.image_data IS NOT NULL AS has_image, v.checked_with, v.id_name, v.check_note,
               a.name, a.player_id, ${shownTierSql('u')} AS tier
        FROM birthday_verifications v
        JOIN applications a ON a.phone = v.customer_phone AND a.game_room_id = v.game_room_id
@@ -363,7 +417,10 @@ router.get('/verifications', requireStaffViewAuth, async (req, res) => {
         name: row.name,
         playerId: row.player_id == null ? null : String(row.player_id),
         tier: row.tier,
-        dateOfBirth: toIsoDate(dateFromDb(row.date_of_birth)),
+        dateOfBirth: dayOrNull(row.date_of_birth),
+        checkedWith: row.checked_with,
+        // What is on the ID is for supervisors only.
+        ...(req.user.role === 'supervisor' ? { idName: row.id_name, checkNote: row.check_note } : {}),
         idType: row.id_type,
         idTypeLabel: US_ID_TYPES[row.id_type]?.label || row.id_type,
         idState: row.id_state,
@@ -428,32 +485,12 @@ router.post('/verifications/:id/approve', requireSupervisorAuth, express.json({ 
       await conn.rollback();
       return res.status(409).json({ success: false, code: 'ALREADY_REVIEWED', message: 'This ID has already been reviewed.' });
     }
-    const name = supervisorName(req);
-    await conn.query(
-      `INSERT INTO customer_birthdays (customer_phone, date_of_birth, verified_by, verification_id, game_room_id)
-       VALUES (?, ?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE date_of_birth = VALUES(date_of_birth), verified_by = VALUES(verified_by),
-         verification_id = VALUES(verification_id), verified_at = NOW()`,
-      [row.customer_phone, row.date_of_birth, name, id, row.game_room_id],
-    );
     // The ID photo is deleted as soon as it has been checked.
     await conn.query(
       "UPDATE birthday_verifications SET status = 'approved', image_data = NULL, reviewed_at = NOW(), reviewed_by = ? WHERE id = ?",
-      [name, id],
+      [supervisorName(req), id],
     );
-    await writeAuditLog(req.user, 'birthday_id_approved', 'customer', row.customer_phone, { verificationId: id }, conn);
-    await createNotification({
-      connection: conn,
-      gameRoomId: row.game_room_id,
-      recipientRole: 'customer',
-      recipientId: row.customer_phone,
-      title: 'Birthday verified 🎂',
-      message: 'Your birthday is verified. Your freeplay will be added automatically on your birthday every year.',
-      type: 'success',
-      eventKey: `birthday-verified:${id}`,
-      actionUrl: '/customer/birthday',
-      metadata: { kind: 'birthday_verified' },
-    });
+    await saveVerified(conn, row, req.user);
     await conn.commit();
     runBirthdayJobs();
     return res.json({ success: true });
@@ -484,19 +521,7 @@ router.post('/verifications/:id/reject', requireSupervisorAuth, express.json({ l
       "UPDATE birthday_verifications SET status = 'rejected', reject_reason = ?, image_data = NULL, reviewed_at = NOW(), reviewed_by = ? WHERE id = ?",
       [reasonText, name, id],
     );
-    await writeAuditLog(req.user, 'birthday_id_rejected', 'customer', row.customer_phone, { verificationId: id, reason: req.body.reason }, conn);
-    await createNotification({
-      connection: conn,
-      gameRoomId: row.game_room_id,
-      recipientRole: 'customer',
-      recipientId: row.customer_phone,
-      title: "We couldn't verify your ID",
-      message: `${reasonText} You can upload it again on the Birthday Freeplay page.`,
-      type: 'warning',
-      eventKey: `birthday-rejected:${id}`,
-      actionUrl: '/customer/birthday',
-      metadata: { kind: 'birthday_rejected' },
-    });
+    await tellRejected(conn, row, req.user, reasonText, req.body.reason);
     await conn.commit();
     return res.json({ success: true });
   } catch (error) {
@@ -697,4 +722,5 @@ module.exports = {
   nextBirthday,
   validateDob,
   easternToday,
+  diditWebhook: diditWebhook(idChecks.settle),
 };

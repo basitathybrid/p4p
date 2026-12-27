@@ -23,6 +23,8 @@ const config = {
       Options: `${ROOT_URL}birthday/options`,
       Me: `${ROOT_URL}birthday/me`,
       Upload: `${ROOT_URL}birthday/me/verification`,
+      StartCheck: `${ROOT_URL}birthday/me/id-check/start`,
+      RefreshCheck: `${ROOT_URL}birthday/me/id-check/refresh`,
       Verifications: `${ROOT_URL}birthday/verifications`,
       VerificationImage: (id) => `${ROOT_URL}birthday/verifications/${encodeURIComponent(id)}/image`,
       Approve: (id) => `${ROOT_URL}birthday/verifications/${encodeURIComponent(id)}/approve`,

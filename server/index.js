@@ -45,7 +45,7 @@ const {
 const { getSupervisorProfile, setSupervisorProfileImage } = require('./services/supervisorProfileService');
 const { router: supportChatRouter, startChatRetention } = require('./supportChat');
 const { router: gameLoungeRouter } = require('./gameLounge');
-const { router: birthdayRouter, startBirthdayJobs } = require('./birthdayFreeplay');
+const { router: birthdayRouter, startBirthdayJobs, diditWebhook } = require('./birthdayFreeplay');
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
 const { getHomeSummary } = require('./customerSummary');
 const referrals = require('./referrals');
@@ -88,6 +88,8 @@ app.use('/api/staff', require('./staff').router);
 app.use('/api/payfe-sync', payfeSyncRouter);
 app.use('/api/support', requireFeature('support_chat'), supportChatRouter);
 app.use('/api/lounge', requireFeature('game_lounge'), gameLoungeRouter);
+// Didit's results; before express.json, because the signature covers the exact bytes.
+app.post('/api/didit/webhook', diditWebhook);
 app.use('/api/birthday', requireFeature('birthday_freeplay'), birthdayRouter);
 app.use('/api/game-credit', requireFeature('game_credit'), gameCreditRouter);
 app.use('/api/supervisor/tier-welcome', requireFeature('welcome_month'), tierWelcomeRouter);

@@ -1558,6 +1558,35 @@ const MIGRATIONS = [
       await conn.query('UPDATE referral_settings SET require_id = 0');
     },
   },
+  {
+    // Birthday Freeplay's ID check with Didit: one row per check, and what a supervisor needs to
+    // see when a check has to be decided by hand.
+    id: '059_birthday_id_checks',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT column_name AS name FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'birthday_verifications' AND column_name = 'checked_with'`,
+      );
+      if (!columns.length) {
+        await conn.query(`ALTER TABLE birthday_verifications MODIFY date_of_birth DATE NULL,
+          ADD COLUMN checked_with VARCHAR(16) NOT NULL DEFAULT 'upload', ADD COLUMN id_name VARCHAR(255) NULL, ADD COLUMN check_note VARCHAR(255) NULL`);
+      }
+      await conn.query(`CREATE TABLE IF NOT EXISTS birthday_id_checks (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        session_id CHAR(36) NOT NULL UNIQUE,
+        customer_phone VARCHAR(20) NOT NULL,
+        game_room_id INT UNSIGNED NOT NULL,
+        started_at_utc DATETIME NOT NULL,
+        returned_at_utc DATETIME NULL,
+        finished_at_utc DATETIME NULL,
+        deleted_at_utc DATETIME NULL,
+        outcome VARCHAR(16) NULL,
+        INDEX idx_birthday_id_check_member (customer_phone, game_room_id, id),
+        INDEX idx_birthday_id_check_open (finished_at_utc, started_at_utc),
+        CONSTRAINT fk_birthday_id_check_member FOREIGN KEY (customer_phone, game_room_id) REFERENCES applications(phone, game_room_id) ON DELETE CASCADE
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

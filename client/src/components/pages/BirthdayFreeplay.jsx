@@ -187,6 +187,48 @@ function VerificationForm({ name, rejected, onSubmitted }) {
   )
 }
 
+// The ID check on Didit's page: one button, then the player comes back here.
+function IdCheck({ idCheck, rejected, children }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [upload, setUpload] = useState(false)
+
+  // Coming back with the browser's Back button can bring the page back as it was.
+  useEffect(() => {
+    const ready = () => setBusy(false)
+    window.addEventListener('pageshow', ready)
+    return () => window.removeEventListener('pageshow', ready)
+  }, [])
+
+  async function start() {
+    setBusy(true)
+    setError('')
+    try {
+      const { url } = await requestJson(config.REST_API.Birthday.StartCheck, 'customer', { method: 'POST' })
+      window.location.assign(url)
+    } catch (startError) {
+      setError(startError.message)
+      setBusy(false)
+    }
+  }
+
+  return (
+    <div className="bday-check">
+      {idCheck.test && <p className="bday-test" role="note">Test mode. Don't use a real ID.</p>}
+      <ol className="bday-steps">
+        <li><Icon name="card" /><span>Take a photo of your US government ID</span></li>
+        <li><Icon name="camera" /><span>Take a quick selfie</span></li>
+        <li><Icon name="user" /><span>Come back here, usually in about 2 minutes</span></li>
+      </ol>
+      {error && <p className="bday-error" role="alert">{error}</p>}
+      <button type="button" className="bday-submit" disabled={busy} onClick={start}>{busy ? 'Opening…' : rejected ? 'Try again' : 'Verify my birthday'}</button>
+      <p className="bday-note">You must be 18 or older. The name on your ID must match your account. Didit, our ID checking partner, does the check on its own secure page.</p>
+      <button type="button" className="bday-link" aria-expanded={upload} onClick={() => setUpload((open) => !open)}>{upload ? 'Hide photo upload' : 'Having trouble? Upload a photo of your ID instead'}</button>
+      {upload && children}
+    </div>
+  )
+}
+
 // What players are told they get. Staff still type the amount when they mark it given.
 const BIRTHDAY_AMOUNTS = [['Bronze', 25], ['Silver', 50], ['Gold', 75], ['Diamond', 125]]
 
@@ -208,10 +250,18 @@ function BirthdayFreeplayCard() {
   const [state, setState] = useRemembered('birthdayPage')
   const [error, setError] = useState('')
 
+  // Back from the ID check, Didit adds its own words to the address. They are only a reason to
+  // look: the server asks Didit for the result itself.
   const load = useCallback(async () => {
+    const back = new URLSearchParams(window.location.search)
+    const returned = back.has('verificationSessionId')
     try {
-      setState(await requestJson(config.REST_API.Birthday.Me, 'customer'))
+      const data = returned
+        ? await requestJson(`${config.REST_API.Birthday.RefreshCheck}?${new URLSearchParams({ status: back.get('status') || '' })}`, 'customer', { method: 'POST' })
+        : await requestJson(config.REST_API.Birthday.Me, 'customer')
+      setState((current) => ({ ...current, ...data }))
       setError('')
+      if (returned) window.history.replaceState(window.history.state, '', window.location.pathname)
     } catch (loadError) {
       setError(loadError.message)
     }
@@ -219,14 +269,34 @@ function BirthdayFreeplayCard() {
 
   useEffect(() => { load() }, [load])
 
+  // The result can take a moment after the player is back.
+  const checking = Boolean(state?.idCheck?.checking)
+  useEffect(() => {
+    if (!checking) return undefined
+    const look = () => requestJson(config.REST_API.Birthday.RefreshCheck, 'customer', { method: 'POST' }).then((data) => setState((current) => ({ ...current, ...data }))).catch(() => {})
+    const timer = window.setInterval(look, 6000)
+    return () => window.clearInterval(timer)
+  }, [checking, setState])
+
   if (error && !state) return <div className="status-banner error" role="alert">{error}</div>
   if (!state) return <GlobalLoader message="Loading..." />
 
+  const form = <VerificationForm name={state.name} rejected={state.status === 'rejected'} onSubmitted={(data) => setState((current) => ({ ...current, ...data }))} />
+  const canVerify = ['none', 'rejected'].includes(state.status)
+
   return (
     <section className="bday-card" aria-labelledby="bday-title">
-      <h2 id="bday-title">{['none', 'rejected'].includes(state.status) ? 'Verify your birthday' : 'Your birthday'} <StatusPill status={state.status} /></h2>
+      <h2 id="bday-title">{canVerify ? 'Verify your birthday' : 'Your birthday'} <StatusPill status={canVerify && checking ? 'pending' : state.status} /></h2>
 
-      {(state.status === 'none' || state.status === 'rejected') && (
+      {canVerify && checking && (
+        <div className="bday-checking" role="status">
+          <span className="bday-spinner" aria-hidden="true" />
+          <b>Checking your ID…</b>
+          <span>This usually takes a minute. You can leave this page; we'll send you a notification.</span>
+        </div>
+      )}
+
+      {canVerify && !checking && (state.status === 'none' || state.status === 'rejected') && (
         <>
           <p className="bday-sub">
             {state.status === 'rejected'
@@ -234,7 +304,7 @@ function BirthdayFreeplayCard() {
               : 'Verify your birthday once and get free play every year on your birthday.'}
           </p>
           {state.status === 'rejected' && <div className="bday-reason"><b>Reason:</b> {state.rejectReason}</div>}
-          <VerificationForm name={state.name} rejected={state.status === 'rejected'} onSubmitted={(data) => setState((current) => ({ ...current, ...data }))} />
+          {state.idCheck ? <IdCheck idCheck={state.idCheck} rejected={state.status === 'rejected'}>{form}</IdCheck> : form}
         </>
       )}
 
@@ -310,7 +380,7 @@ function IdImage({ verification }) {
     }
   }, [verification.hasImage, verification.id])
 
-  if (!verification.hasImage) return <div className="bday-id-image is-empty">ID photo deleted</div>
+  if (!verification.hasImage) return <div className="bday-id-image is-empty">{verification.checkedWith === 'didit' ? 'No photo came with this check. If you are not sure, reject it and the player can try again.' : 'ID photo deleted'}</div>
   if (error) return <div className="bday-id-image is-empty">{error}</div>
   if (!url) return <div className="bday-id-image is-empty">Loading ID…</div>
 
@@ -345,6 +415,7 @@ function VerificationCard({ verification, rejectReasons, onDone }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const allChecked = checks.usId && checks.nameMatches && checks.dobMatches
+  const fromCheck = verification.checkedWith === 'didit'
 
   async function act(kind) {
     setBusy(true)
@@ -366,14 +437,16 @@ function VerificationCard({ verification, rejectReasons, onDone }) {
     <article className="bday-verify-card">
       <div>
         <IdImage verification={verification} />
-        <p className="bday-muted small">Uploaded {formatDateTime(verification.submittedAt)} · deleted after your decision</p>
+        <p className="bday-muted small">{fromCheck ? 'Checked by Didit' : 'Uploaded'} {formatDateTime(verification.submittedAt)} · deleted after your decision</p>
       </div>
       <div>
+        {verification.checkNote && <div className="bday-reason"><b>Why it needs you:</b> {verification.checkNote}</div>}
         <table className="bday-compare">
-          <thead><tr><th scope="col" /><th scope="col">On the account</th></tr></thead>
+          <thead><tr><th scope="col" /><th scope="col">{fromCheck ? 'Details' : 'On the account'}</th></tr></thead>
           <tbody>
-            <tr><th scope="row">Name</th><td>{verification.name}</td></tr>
-            <tr><th scope="row">Date of birth</th><td>{formatDay(verification.dateOfBirth)}</td></tr>
+            <tr><th scope="row">{fromCheck ? 'Name on the account' : 'Name'}</th><td>{verification.name}</td></tr>
+            {fromCheck && <tr><th scope="row">Name on the ID</th><td>{verification.idName || 'Could not be read'}</td></tr>}
+            <tr><th scope="row">{fromCheck ? 'Date of birth on the ID' : 'Date of birth'}</th><td>{formatDay(verification.dateOfBirth)}</td></tr>
             <tr><th scope="row">ID type</th><td>{verification.idTypeLabel}{verification.idState ? ` · ${verification.idState}` : ''}</td></tr>
             <tr><th scope="row">Phone</th><td>{verification.phone}</td></tr>
             <tr><th scope="row">Tier</th><td><TierBadge tier={verification.tier} /></td></tr>
@@ -384,7 +457,7 @@ function VerificationCard({ verification, rejectReasons, onDone }) {
           <legend>Check the ID before approving</legend>
           <label><input type="checkbox" checked={checks.usId} onChange={() => toggle('usId')} /> <span>This is a valid, unexpired <b>United States</b> government ID</span></label>
           <label><input type="checkbox" checked={checks.nameMatches} onChange={() => toggle('nameMatches')} /> <span>The name matches the account</span></label>
-          <label><input type="checkbox" checked={checks.dobMatches} onChange={() => toggle('dobMatches')} /> <span>The date of birth matches</span></label>
+          <label><input type="checkbox" checked={checks.dobMatches} onChange={() => toggle('dobMatches')} /> <span>{fromCheck ? 'The date of birth above matches the ID photo' : 'The date of birth matches'}</span></label>
         </fieldset>
 
         {error && <p className="bday-error" role="alert">{error}</p>}
@@ -451,7 +524,7 @@ export function SupervisorIdVerificationsPage({ role = 'supervisor' }) {
   return (
     <AppLayout route={role}>
       <div className="page-header compact staff-title-header"><StaffTitle picture="ids">ID Verifications</StaffTitle></div>
-      <p className="bday-intro">Players upload a US government ID to verify their birthday. {readOnly ? 'A supervisor compares it with the account and approves or rejects it.' : 'Compare it with the account, then approve or reject it.'} The photo is deleted either way.</p>
+      <p className="bday-intro">Players verify their birthday with a US government ID. {readOnly ? 'A supervisor compares it with the account and approves or rejects it.' : 'Compare it with the account, then approve or reject it.'} The photo is deleted either way.</p>
       {readOnly && <p className="staff-view-only-note"><Icon name="lock" /> View only. Only supervisors can approve or reject IDs.</p>}
       {status && <div className="status-banner success" role="status">{status}</div>}
       {error && <div className="status-banner error" role="alert">{error}</div>}
