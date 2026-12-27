@@ -94,29 +94,8 @@ body:not(.livechat-open) #chat-widget-container { visibility: hidden !important;
 .customer-bottom-tab.is-chat-locked { color: #b9a47a; font-size: 10px; white-space: nowrap; }
 .customer-bottom-lock { position: absolute; right: -5px; bottom: -2px; font-size: 14px; line-height: 1; }
 .cm-tile.is-chat-locked .cm-tile-label { opacity: 0.65; }
-.p4p-feature-card.is-chat-locked { position: relative; }
-.p4p-feature-card.is-chat-locked:hover { border-color: rgba(245, 197, 66, 0.5); }
-.p4p-feature-card.is-chat-locked:active { transform: none; }
-.p4p-feature-card.is-chat-locked strong { opacity: 0.65; }
-.p4p-feature-card.is-chat-locked .chat-soon { padding: 0; background: none; font-size: 10px; }
-.chat-locked-pill {
-  position: fixed;
-  right: max(20px, env(safe-area-inset-right));
-  bottom: calc(78px + env(safe-area-inset-bottom));
-  z-index: 55;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 8px 12px;
-  border: 1px solid rgba(245, 197, 66, 0.4);
-  border-radius: 999px;
-  background: #1c0b30;
-  color: #cbb9e6;
-  font: 700 13px Arial, sans-serif;
-}
 
-/* The front page of phones and tablets: five boxes in a row, the locked one a little wider. */
-.is-full .p4p-features:has(.live-chat-box) { grid-template-columns: 1fr 1fr 1fr 1.3fr 1fr; gap: 6px; }
+/* The front page of phones and tablets: a box of the page. */
 .p4p-feature-card.live-chat-box {
   position: relative;
   border-color: #ffd95a;
@@ -136,7 +115,5 @@ body:not(.livechat-open) #chat-widget-container { visibility: hidden !important;
   body:has(.live-chat.is-player) .customer-shell .content-area { padding-bottom: 156px; }
 }
 
-@media (max-width: 359px) { .cm-tile.is-chat-locked .chat-lock-sign { display: none; } }
+@media (max-width: 359px) { .customer-bottom-tab.is-chat-locked { font-size: 9px; } .cm-tile.is-chat-locked .chat-lock-sign { display: none; } }
 .is-full .live-chat-box strong { white-space: nowrap; }
-@media (max-width: 400px) { .is-full .live-chat-box { padding-inline: 0; } .is-full .live-chat-box strong { font-size: 11px; } }
-@media (min-width: 600px) and (min-height: 481px) { .p4p-feature-card.is-chat-locked .chat-soon { font-size: 13px; } }

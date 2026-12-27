@@ -41,24 +41,9 @@ function readSession() {
 // public home page follows Freeplay Kingz). `boxed`: the button is a box of the page, drawn in `slot`.
 export default function AnonymousSupportWidget({ role = 'anonymous', boxed = false, slot = null }) {
   const { features } = useRoomFeatures(role === 'customer' ? 'customer' : undefined)
-  if (!isOn(features, 'support_chat')) return null
-  if (isChatLocked(features)) return <LockedChat role={role} boxed={boxed} slot={slot} />
+  // With LiveChat on, its button takes this one's place; signed-in players see ours locked in their menu.
+  if (!isOn(features, 'support_chat') || isChatLocked(features)) return null
   return <SupportWidget role={role} boxed={boxed} slot={slot} />
-}
-
-// While the game room uses LiveChat, visitors see our own chat but cannot open it. Signed-in
-// players see it locked in their menu instead.
-function LockedChat({ role, boxed, slot }) {
-  if (role === 'customer') return null
-  if (!boxed) return <span className="chat-locked-pill">🔒 Chat <span className="chat-soon">Coming soon</span></span>
-  return slot ? createPortal(
-    <span className="p4p-feature-card p4p-chat-card is-chat-locked">
-      <span aria-hidden="true">🔒</span>
-      <strong>Chat</strong>
-      <em className="chat-soon">Coming soon</em>
-    </span>,
-    slot,
-  ) : null
 }
 
 function SupportWidget({ role, boxed, slot }) {
