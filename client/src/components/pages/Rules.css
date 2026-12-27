@@ -52,6 +52,14 @@
 .rules-card ul { display: grid; gap: 6px; padding-left: 18px; list-style: disc; }
 .rules-card li::marker { color: #ffd95a; }
 .rules-card mark { background: none; color: #ffd95a; font-weight: 700; }
+/* Buttons under a point, such as PayFe support. */
+.rules-links { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; }
+.rules-links a {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 6px 18px;
+  border: 1.5px solid rgba(245, 197, 66, 0.8); border-radius: 99px; background: #1a0d30; color: #ffd95a; font-size: 14px; font-weight: 700; text-decoration: none;
+}
+.rules-links a:hover { background: #2a1450; }
+.rules-links a:focus-visible { outline: 2px solid #ffd95a; outline-offset: 2px; }
 .rules-updated { margin: 0; color: #b9a2d8; font-size: 12.5px; text-align: center; }
 
 .rules-public {

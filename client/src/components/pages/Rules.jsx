@@ -23,12 +23,17 @@ function RulesContent() {
       </nav>
       {DRAFT && <p className="rules-sample" role="note">Draft. This page is not final yet.</p>}
       <section className="rules-card" aria-label={part.label}>
-        {part.sections.map(({ title, text }, index) => (
+        {part.sections.map(({ title, text, links = [], plain }, index) => (
           <details key={`${part.id}-${title}`} open={index === 0}>
-            <summary><span>{index + 1}. {title}</span></summary>
+            <summary><span>{plain ? title : `${index + 1}. ${title}`}</span></summary>
             {text.map((block, i) => (Array.isArray(block)
               ? <ul key={i}>{block.map((point) => <li key={point}><Line>{point}</Line></li>)}</ul>
               : <p key={i}><Line>{block}</Line></p>))}
+            {links.length > 0 && (
+              <div className="rules-links">
+                {links.map(({ label, href }) => <a key={href} href={href} {...(href.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>{label}</a>)}
+              </div>
+            )}
           </details>
         ))}
       </section>

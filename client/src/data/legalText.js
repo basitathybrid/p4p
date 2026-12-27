@@ -1,5 +1,5 @@
 // The words on the Rules & Disclaimer page. In `text`, a string is a paragraph and a list is a
-// list of points. Anything in [square brackets] is still to be confirmed and is shown in gold.
+// list of points. `links` are buttons under the text, and `plain` leaves out the number. Anything in [square brackets] is still to be confirmed and is shown in gold.
 // DRAFT puts a "not final yet" note on the page. Change UPDATED (the date players see) whenever
 // the words change.
 
@@ -11,45 +11,101 @@ export const LEGAL_PARTS = [
     id: 'rules',
     label: 'Rules',
     sections: [
-      { title: 'Who can join', text: [
-        'You must be 18 or older. Our team approves every new account. We may ask for proof of your age or identity.',
+      { title: 'Who Can Join', text: [
+        'To use Play4Perks, you must be at least 18 years old.',
+        'Every new account must be reviewed and approved by Play4Perks before participation. We may request valid proof of your age or identity.',
+        'You may not use the service until any required verification is complete. If we cannot verify the information you provide, we may decline or restrict your account.',
       ] },
-      { title: 'One account per player', text: [
-        'Each person may have one account, with their own name, phone number and Player Mobile ID. Keep your password private.',
-        'You can join more than one game room with the same account, and each room must approve you.',
+      { title: 'One Account Per Player', text: [
+        'Each person may have only one Play4Perks account.',
+        'Your account must use your own legal name, phone number and Player Mobile ID. You may not create or use another person’s account, share your login details, or allow someone else to use your account.',
+        'Keep your password secure and notify us if you believe someone else has accessed your account.',
+        'You may use the same account to request access to multiple game rooms. However, each game room must approve you separately. Approval by one room does not guarantee approval by another.',
       ] },
-      { title: 'Points and rewards', text: [[
-        'You earn points from daily missions, Refer a Friend and promos, when they are running.',
-        'Today, 100 points equal $1 of game credit. The app always shows the current value.',
-        'Only completed deposits made after you signed up count.',
-        'If a deposit is refunded or fails, the points, cashback or tier progress it earned can be taken back.',
-        'Points have no cash value. They can’t be sold or given to another player.',
-      ]] },
-      { title: 'Tiers and cashback', text: [[
-        'Your tier depends on your deposits during your own 30-day period. The period starts with a deposit. When it ends, your tier and deposit total start again.',
-        'When cashback is running, your tier sets your rate. Our team adds cashback to your game account.',
-        'Deposits count after payment fees.',
-        'Current rates and tier amounts are shown in the app.',
-      ]] },
-      { title: 'Game credit', text: [
-        'You can ask to turn points into game credit. Your points are on hold while our team checks the request. If it is rejected or cancelled, they come back to you. Once the credit is added to your game, the points are used.',
+      { title: 'Points & Rewards', text: [
+        'You may earn points through eligible daily missions, referral offers and promotions while those offers are active. Each offer may have its own requirements and limits, which will be displayed in the platform.',
+        'The current points-to-game-credit conversion rate is displayed in the app. For example, if the current rate is 100 points = $1 in game credit, that rate applies while displayed. Conversion rates may change.',
+        'Only eligible deposits successfully completed after your Play4Perks account is created count toward rewards.',
+        'Pending, failed, reversed or refunded deposits do not qualify. If a deposit is later refunded, reversed or found to be ineligible, we may remove or adjust the points, cashback or tier progress earned from it.',
+        'Points are promotional rewards, not money. They have no cash value, cannot be withdrawn, sold, transferred or gifted to another player, and may only be used as permitted by Play4Perks.',
       ] },
+      { title: 'Tiers & Cashback', text: [
+        'Your tier is based on the total amount of eligible deposits made during your personal 30-day qualification period.',
+        // As the app works: the next period waits for the player's next deposit.
+        'Your period begins on the date and time of your first eligible deposit and ends 30 days later. A new period then begins with your next eligible deposit, and your qualifying deposit total and tier calculation reset.',
+        'Eligible deposit amounts are counted after applicable payment fees.',
+        'Your tier determines the cashback rate available to you when the cashback program is active.',
+        'Cashback is calculated according to the applicable program terms and credited by the Play4Perks team to your game account.',
+        'Current tier thresholds, cashback rates and program status are displayed in the app.',
+        'Cashback is not guaranteed when the program is inactive.',
+      ] },
+      { title: 'Game Credit', text: [
+        'You may request to exchange eligible points for game credit through the app or another method made available by Play4Perks.',
+        'When you submit a request, the requested points are placed on hold and cannot be used for another reward while the request is being reviewed.',
+        'If your request is declined or cancelled before game credit is issued, the held points will be returned to your available balance.',
+        'If your request is approved and the game credit is successfully added to your game account, the points used for the exchange are deducted from your balance.',
+        'Requests may be delayed or declined if information is missing, your account is not eligible, or activity requires further review.',
+      ] },
+      // Only the player who invites is rewarded, and the friend verifies their ID (Damian, 2026-12-27).
       { title: 'Refer a Friend', text: [
-        'You and your friend can earn a reward when your friend signs up with your code and makes the required deposits. You must also be a regular player. Our team approves each reward, and there is a monthly limit. You can’t refer yourself.',
+        'You may invite a new player using your personal referral code.',
+        'A referral reward may be earned only when all applicable requirements are met:',
+        [
+          'The invited person must be a new eligible player.',
+          'They must register using your referral code.',
+          'They must verify their ID.',
+          'They must complete the required eligible deposits.',
+          'You must meet the program’s active-player requirements.',
+        ],
+        'Only the player who made the referral may receive a reward, and only after Play4Perks verifies and approves the referral.',
+        'You may not refer yourself, create additional accounts to generate referral rewards, or use false or misleading information to obtain rewards.',
+        'Referral rewards are not guaranteed until approved by Play4Perks.',
       ] },
       { title: 'Birthday Freeplay', text: [
-        'You must be 18 or older and upload a valid US government ID. Your name and date of birth must match the ID.',
+        'To qualify for Birthday Freeplay, you must be at least 18 years old and submit a valid, unexpired U.S. government-issued ID through the approved verification process.',
+        'The name and date of birth on your ID must match your account.',
+        'You must request the offer and meet the eligibility requirements displayed in the platform.',
+        'Birthday Freeplay is limited to once a year per eligible player and is subject to account verification and approval.',
+        'The amount, expiration date, eligible game rooms and any additional use restrictions will be displayed with the offer before you claim it.',
       ] },
-      { title: 'Community and chat', text: [
-        'Be respectful. Don’t post threats, hate, spam, sexual content or other people’s private details. We may remove posts or stop someone from posting.',
+      { title: 'Community & Chat', text: [
+        'Treat other players and Play4Perks staff respectfully in all community areas and chats.',
+        'You may not post or send:',
+        [
+          'Threats, harassment or intimidation.',
+          'Hate speech or discriminatory content.',
+          'Spam or unsolicited promotional messages.',
+          'Sexually explicit content.',
+          'Another person’s private or identifying information without permission.',
+          'Fraudulent, impersonating or deceptive messages.',
+        ],
+        'We may remove content, restrict chat or posting privileges, suspend an account, or close an account when we reasonably believe these rules have been violated.',
+        'Our response may depend on the seriousness or repetition of the conduct.',
       ] },
-      { title: 'Closing an account', text: [
-        'We may pause or close an account for cheating, false details, more than one account or breaking these rules.',
-        'To close your own account, contact us in Chat With Us.',
-        'When an account is closed, any unused points are forfeited.',
+      { title: 'Account Suspension & Closure', text: [
+        'Play4Perks may temporarily restrict, suspend or close an account if we reasonably believe it has been used for:',
+        [
+          'Cheating or fraudulent activity.',
+          'False or misleading account information.',
+          'Duplicate-account activity.',
+          'Misuse or manipulation of rewards.',
+          'Unauthorized account access.',
+          'Other violations of these rules.',
+        ],
+        'Where appropriate, we may request additional information or give you an opportunity to explain before making a final decision. We may act immediately when necessary to protect players, game rooms or the integrity of the program.',
+        'To voluntarily close your account, contact us through Chat With Us.',
+        'Before closing your account, review any available points and pending reward requests.',
+        'When your account is closed, unused points are forfeited. Pending rewards may be cancelled if eligibility requirements have not been met.',
       ] },
-      { title: 'Changes', text: [
-        'We may change or end rewards, promos and these rules. The date at the bottom shows the last update.',
+      { title: 'Changes to Rules & Rewards', text: [
+        'Play4Perks may update these rules and may change, pause or discontinue rewards, cashback offers or promotions.',
+        'The current version of these rules and the date of the latest update will be posted on this page. We may also provide notice through the app or another contact method associated with your account.',
+        'Changes will take effect on the effective date stated in the updated terms.',
+        'Unless an offer states otherwise, the terms applicable to a reward are those disclosed when you qualified for that reward, subject to corrections involving fraud, errors, refunded or reversed deposits, or other eligibility issues.',
+        'Please check the app and this page regularly for current rules, offers and reward terms.',
+      ] },
+      { title: 'Questions?', plain: true, text: [
+        'If you have questions about your account, points, rewards or eligibility, contact the Play4Perks team through Chat With Us.',
       ] },
     ],
   },
@@ -58,18 +114,22 @@ export const LEGAL_PARTS = [
     label: 'Disclaimer',
     sections: [
       { title: 'About Play4Perks', text: [
-        'Play4Perks is a rewards program run by FPK. FPK also runs the games.',
+        'Play4Perks is a rewards system.',
       ] },
       { title: 'Payments', text: [
-        'Payments are handled by PayFe, not inside this app. For a payment problem, contact PayFe support.',
+        'Payments are sent and received via PayFe.app. For a payment problem, contact PayFe support:',
+      ], links: [
+        // From PayFe's own website, 2026-12-27: Contact Us is at the bottom of its first page.
+        { label: 'Open PayFe.app', href: 'https://payfe.app' },
+        { label: 'Call +1 (919) 946-9688', href: 'tel:+19199469688' },
       ] },
       { title: 'No guarantee', text: [
-        'Joining does not guarantee any winnings or rewards. Offers can change or run out. The app may sometimes be unavailable or show information late.',
+        'Joining does not guarantee any winnings or rewards. Offers can change or run out. Play4Perks may not show data in real time. Please allow a sufficient amount of time for updates.',
       ] },
-      { title: 'Playing responsibly', text: [
-        'Only spend what you can afford. If playing stops being fun, take a break.',
+      { title: 'Play Responsibly', text: [
+        'If playing stops being fun, take a break.',
       ] },
-      { title: 'Where it is allowed', text: [
+      { title: 'Where Is It Allowed', text: [
         'You are responsible for checking that taking part is legal where you live.',
       ] },
     ],
@@ -83,7 +143,7 @@ export const LEGAL_PARTS = [
         'Any social media accounts you choose to link',
         'Your transactions from PayFe',
         'Photos, posts and chat messages you provide through the platform',
-        'Your date of birth and a photo of your ID, only for Birthday Freeplay. We use them to confirm your name, your birthday and that you are 18 or older, and to prevent false claims. We don’t use them for account recovery.',
+        'Your date of birth and a photo of your ID, only for Birthday Freeplay and Refer a Friend. We use them to confirm your name, your birthday and that you are 18 or older, and to prevent false claims. We don’t use them for account recovery.',
       ]] },
       { title: 'How we use it', text: [
         'To run your account, work out your rewards, answer your messages, send security codes by text and prevent cheating.',

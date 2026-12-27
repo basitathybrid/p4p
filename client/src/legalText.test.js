@@ -9,7 +9,7 @@ test('the rules page has its three parts, and an unknown one opens the rules', (
   assert.equal(partFrom(null).id, 'rules')
   for (const { sections } of LEGAL_PARTS) {
     assert.ok(sections.length)
-    for (const { title, text } of sections) assert.ok(title && text.length && text.flat().every((line) => typeof line === 'string' && line))
+    for (const { title, text, links = [] } of sections) assert.ok(title && text.length && text.flat().every((line) => typeof line === 'string' && line) && links.every(({ label, href }) => label && /^(https:\/\/|tel:\+\d+$)/.test(href)))
   }
 })
 
