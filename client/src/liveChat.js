@@ -4,7 +4,6 @@ import { useSyncExternalStore } from 'react'
 // bottom bar. The ID is the public one from the website's own page, not a secret.
 const ORGANIZATION_ID = 'eee841ed-b4d2-4b2f-a0ad-15a53422aaf9'
 const SCRIPT_SRC = 'https://cdn.livechatinc.com/tracking.js'
-const USED_KEY = 'p4p_livechat_used'
 const OPEN_CLASS = 'livechat-open'
 const GIVE_UP_MS = 20000
 
@@ -12,6 +11,7 @@ const GIVE_UP_MS = 20000
 let state = { status: 'closed', unread: 0 }
 const listeners = new Set()
 let script = null
+let ready = false
 let wanted = false
 let giveUp = 0
 
@@ -33,13 +33,19 @@ function installApi() {
   }
   window.LiveChatWidget = api
 
-  api.on('ready', () => api.call(wanted ? 'maximize' : 'hide'))
+  api.on('ready', () => {
+    ready = true
+    api.call(wanted ? 'maximize' : 'hide')
+    // LiveChat remembers a window left open. Then it starts open and reports no change.
+    if (wanted) checkOpened()
+  })
   api.on('visibility_changed', ({ visibility }) => {
+    // While it is still starting, LiveChat opens and closes by itself.
+    if (!ready) return undefined
     if (visibility === 'maximized') {
-      window.clearTimeout(giveUp)
       // Opened by itself (an earlier chat still open in LiveChat): it waits for our button.
       if (!wanted) return api.call('hide')
-      update({ status: 'open', unread: 0 })
+      opened()
     } else {
       // Closed with LiveChat's own button: its small bubble goes too, ours comes back.
       if (visibility === 'minimized' && !(wanted && state.status === 'opening')) api.call('hide')
@@ -51,8 +57,19 @@ function installApi() {
     return undefined
   })
   api.on('new_event', (event) => {
-    if (event?.author?.type === 'agent' && state.status !== 'open') update({ unread: state.unread + 1 })
+    if (event?.author?.type === 'agent' && !event.greeting && state.status !== 'open') update({ unread: state.unread + 1 })
   })
+}
+
+function opened() {
+  window.clearTimeout(giveUp)
+  update({ status: 'open', unread: 0 })
+}
+
+function checkOpened() {
+  if (state.status !== 'opening') return
+  if (ready && window.LiveChatWidget.get('state')?.visibility === 'maximized') opened()
+  else window.setTimeout(checkOpened, 250)
 }
 
 function failed() {
@@ -64,7 +81,8 @@ function failed() {
   if (asked) update({ status: 'error' })
 }
 
-function load() {
+// Also called ahead of time, so the window is ready when the button is pressed.
+export function loadLiveChat() {
   if (script) return
   window.__lc = window.__lc || {}
   window.__lc.organizationId = ORGANIZATION_ID
@@ -80,36 +98,22 @@ export function openLiveChat() {
   if (state.status === 'open' || state.status === 'opening') return
   wanted = true
   update({ status: 'opening' })
-  try {
-    window.localStorage.setItem(USED_KEY, '1')
-  } catch {
-    // Private mode: replies then only show once the chat is opened again.
-  }
   window.clearTimeout(giveUp)
   giveUp = window.setTimeout(() => {
     wanted = false
     update({ status: 'error' })
   }, GIVE_UP_MS)
-  load()
-  if (window.LiveChatWidget._h) window.LiveChatWidget.call('maximize')
+  loadLiveChat()
+  if (ready) window.LiveChatWidget.call('maximize')
+  checkOpened()
 }
 
 // On pages without the button (staff pages, a game).
 export function hideLiveChat() {
   window.clearTimeout(giveUp)
   wanted = false
-  if (window.LiveChatWidget?._h) window.LiveChatWidget.call('hide')
+  if (ready) window.LiveChatWidget.call('hide')
   if (state.status !== 'closed') update({ status: 'closed' })
-}
-
-// Someone who has chatted before gets a number on the button when a reply comes. Everyone
-// else loads nothing from LiveChat until they press the button.
-export function listenForReplies() {
-  try {
-    if (window.localStorage.getItem(USED_KEY)) load()
-  } catch {
-    // Private mode.
-  }
 }
 
 export function useLiveChat() {

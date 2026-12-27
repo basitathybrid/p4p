@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Icon } from './Icon'
-import { hideLiveChat, listenForReplies, openLiveChat, useLiveChat } from '../../liveChat'
+import { hideLiveChat, loadLiveChat, openLiveChat, useLiveChat } from '../../liveChat'
 import { isChatLocked, useRoomFeatures } from '../../roomFeatures'
 import { FULL_SCREEN } from '../../homeFit'
 import { isFullScreenPage, isHomePath } from '../../routes'
@@ -21,7 +21,8 @@ export default function LiveChatButton() {
       hideLiveChat()
       return undefined
     }
-    const timer = window.setTimeout(listenForReplies, 3000)
+    // After the page itself has loaded, so it never slows the page down.
+    const timer = window.setTimeout(loadLiveChat, 700)
     return () => window.clearTimeout(timer)
   }, [shown])
 
