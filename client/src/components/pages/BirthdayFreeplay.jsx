@@ -8,6 +8,7 @@ import { Icon } from '../ui/Icon'
 import { cleanThresholdInput } from '../../tierThresholds'
 import './BirthdayFreeplay.css'
 import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
+import { TierPicture } from '../ui/TierPicture'
 
 function formatMoney(amount) {
   return Number(amount).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
@@ -186,6 +187,23 @@ function VerificationForm({ name, rejected, onSubmitted }) {
   )
 }
 
+// What players are told they get. Staff still type the amount when they mark it given.
+const BIRTHDAY_AMOUNTS = [['Bronze', 25], ['Silver', 50], ['Gold', 75], ['Diamond', 125]]
+
+function BirthdayAmounts() {
+  return (
+    <section className="bday-card bday-amounts" aria-labelledby="bday-amounts-title">
+      <h2 id="bday-amounts-title">Your birthday gift</h2>
+      <p className="bday-sub">Free play every year. The higher your tier on your birthday, the more you get.</p>
+      <ul>
+        {BIRTHDAY_AMOUNTS.map(([tier, amount]) => (
+          <li key={tier}><TierPicture tier={tier} /><span>{tier}</span><b>${amount}</b></li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
 function BirthdayFreeplayCard() {
   const [state, setState] = useRemembered('birthdayPage')
   const [error, setError] = useState('')
@@ -262,6 +280,7 @@ export function CustomerBirthdayPage() {
   return (
     <AppLayout route="customer">
       <PageTitle picture="birthday" title="Birthday Freeplay" />
+      <BirthdayAmounts />
       <BirthdayFreeplayCard />
     </AppLayout>
   )

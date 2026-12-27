@@ -116,6 +116,14 @@
   line-height: 1.5;
 }
 
+/* The gift for each tier, four in a row on every screen. */
+.bday-amounts { margin-bottom: 14px; }
+.bday-amounts .bday-sub { margin-bottom: 14px; }
+.bday-amounts ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
+.bday-amounts li { display: grid; justify-items: center; gap: 4px; padding: 10px 2px; border: 1px solid rgba(245, 197, 66, 0.32); border-radius: 14px; background: rgba(20, 6, 40, 0.55); }
+.bday-amounts li span { color: #e3cfff; font-size: 12.5px; line-height: 1.2; }
+.bday-amounts li b { color: #ffd56b; font-size: 19px; line-height: 1.2; }
+
 .bday-pill {
   padding: 3px 10px;
   border-radius: 999px;
