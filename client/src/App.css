@@ -10289,7 +10289,10 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   --gap: 8px;
   grid-auto-rows: var(--row);
   max-height: calc(var(--row) * 2 + var(--gap));
-  overflow-y: auto;
+  /* Up and down only. On some iPhones the tiles are a hair wider than the box, and then they
+     would float sideways under the finger. Two-finger zoom still works. */
+  overflow: hidden auto;
+  touch-action: pan-y pinch-zoom;
   scroll-snap-type: y mandatory;
   scrollbar-width: none;
   -webkit-overflow-scrolling: touch;
