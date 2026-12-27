@@ -10005,17 +10005,17 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   height: 18px;
 }
 
+/* The same small dots as the banner at the top. The buttons around them are easy to tap. */
 .cm-games-dots {
   display: flex;
   justify-content: center;
-  gap: 2px;
 }
 
 .cm-games-dots button {
   display: grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 24px;
   padding: 0;
   border: 0;
   background: transparent;
@@ -10024,16 +10024,14 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 .cm-games-dots button::before {
   content: "";
-  width: 8px;
-  height: 8px;
-  border-radius: 4px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
   background: rgba(255, 255, 255, 0.35);
+  transition: background 0.2s ease;
 }
 
-.cm-games-dots button.is-active::before {
-  width: 20px;
-  background: #b46cff;
-}
+.cm-games-dots button.is-active::before { background: rgba(255, 255, 255, 0.8); }
 
 /* The full-width strip on the desktop home page. */
 .cm-games.is-wide { gap: 14px; padding: 18px 18px 12px; }

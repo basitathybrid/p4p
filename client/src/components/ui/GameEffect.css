@@ -26,8 +26,6 @@
 .is-entering .cm-game { animation: game-enter 0.55s calc(var(--place) * 0.1s) cubic-bezier(0.2, 1.2, 0.4, 1) both; }
 @keyframes game-enter { from { opacity: 0; transform: translateY(18px) scale(0.92); } }
 
-.cm-games-dots button::before { transition: width 250ms ease, background 250ms ease; }
-
 /* Each game's own effect. */
 .game-effect { position: absolute; inset: 0; pointer-events: none; }
 .cm-games:not(.is-moving) .game-effect { display: none; }
