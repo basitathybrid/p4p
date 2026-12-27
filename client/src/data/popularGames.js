@@ -14,7 +14,7 @@ export const POPULAR_GAMES = [
   { id: 'magic-city', name: 'Magic City', image: magicCityImg, effect: 'magic', url: 'https://www.magiccity777.com' },
   { id: 'ultrathunder', name: 'Ultrathunder', image: ultraPandaImg, effect: 'leaves', url: 'https://www.ultrathunder.mobi' },
   { id: 'dragon-fury', name: 'Dragon Fury', image: vblinkImg, effect: 'neon', url: 'https://www.dragonfury.club' },
-  { id: 'play4poker', name: 'Play4Poker', image: '/assets/games/Play4Poker.jpg', effect: 'suits', url: 'https://4king.poker' },
+  { id: 'play4poker', name: '4 King Poker', image: '/assets/games/Play4Poker.jpg', effect: 'suits', url: 'https://4king.poker' },
 ]
 
 export function getLoungeGame(slug) {

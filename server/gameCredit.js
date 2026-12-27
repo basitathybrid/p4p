@@ -7,7 +7,7 @@ const { createNotification, notifySupervisors } = require('./notificationService
 const { requestRoomId } = require('./gameRooms');
 
 // The games a player can ask for credit in: the Popular Games.
-const GAMES = ['Golden Dragon', 'Magic City', 'Ultrathunder', 'Dragon Fury', 'Play4Poker'];
+const GAMES = ['Golden Dragon', 'Magic City', 'Ultrathunder', 'Dragon Fury', '4 King Poker'];
 
 const MAX_RATE = 1000000;
 const MAX_AMOUNT = 10000;
