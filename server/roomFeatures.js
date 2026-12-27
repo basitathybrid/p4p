@@ -4,7 +4,7 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('./db');
 const { requireAuth, requireSupervisorAuth } = require('./auth');
-const { DEFAULT_GAME_ROOM_ID, requestRoomId, roomIdFromPayload, findRoomByCode } = require('./gameRooms');
+const { DEFAULT_GAME_ROOM_ID, requestRoomId, roomIdFromPayload, findRoomByCode, ROOM_CODE_PATTERN } = require('./gameRooms');
 const { writeAuditLog } = require('./auditLog');
 
 // Features the platform owner (Damian's master account) can switch on or off for each game
@@ -269,7 +269,7 @@ function readNewRoom(body) {
   const masterUsername = String(body?.masterUsername ?? '').trim();
   const masterEmail = String(body?.masterEmail ?? '').trim().toLowerCase();
   if (!name || name.length < 2) return { error: 'Enter the game room name (2 to 120 characters).' };
-  if (!/^\d{3,32}$/.test(roomCode)) return { error: 'The game room ID must be numbers only (3 to 32 digits).' };
+  if (!ROOM_CODE_PATTERN.test(roomCode)) return { error: 'The game room ID must be exactly 7 digits.' };
   if (!masterName) return { error: "Enter the full name of the room's master supervisor." };
   // A username of digits only could be mistaken for a player's phone number at sign-in.
   if (!/^[A-Za-z0-9._-]{3,100}$/.test(masterUsername) || !/[A-Za-z]/.test(masterUsername)) {

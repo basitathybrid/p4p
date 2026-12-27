@@ -101,20 +101,6 @@
 
 .game-rooms-input input::placeholder { color: rgba(255, 255, 255, 0.38); }
 
-.game-rooms-found {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  color: #9be7b0;
-  font-size: 0.9rem;
-  font-weight: 700;
-}
-
-.game-rooms-found svg {
-  width: 16px;
-  height: 16px;
-}
-
 .game-rooms-submit {
   display: inline-flex;
   align-items: center;

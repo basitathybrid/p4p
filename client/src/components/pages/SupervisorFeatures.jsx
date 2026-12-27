@@ -6,6 +6,7 @@ import { forgetRoomFeatures } from '../../roomFeatures'
 import { CopyLink, roomLinkFor } from '../ui/RoomLinkBox'
 import './SupervisorFeatures.css'
 import { StaffTitle } from '../ui/PageTitle'
+import { typedRoomCode } from '../../roomCode'
 
 // The platform owner (Damian's master account) switches features on or off for each game
 // room. The server checks every change; this page only shows the switches.
@@ -72,7 +73,7 @@ function NewRoomForm({ onCreated }) {
 
   const change = (event) => {
     const { name, value } = event.target
-    setForm((current) => ({ ...current, [name]: name === 'roomCode' ? value.replace(/\D/g, '').slice(0, 32) : value }))
+    setForm((current) => ({ ...current, [name]: name === 'roomCode' ? typedRoomCode(value) : value }))
   }
 
   const submit = async (event) => {
@@ -128,7 +129,7 @@ function NewRoomForm({ onCreated }) {
       {error && <p className="status-banner error" role="alert">{error}</p>}
       <div className="room-new-fields">
         <label>Game room name<input name="name" value={form.name} onChange={change} maxLength={120} autoComplete="off" required /></label>
-        <label>Game room ID (numbers)<input name="roomCode" inputMode="numeric" value={form.roomCode} onChange={change} autoComplete="off" required /></label>
+        <label>Game room ID (7 digits)<input name="roomCode" inputMode="numeric" value={form.roomCode} onChange={change} autoComplete="off" required /></label>
         <label>Master supervisor&apos;s full name<input name="masterName" value={form.masterName} onChange={change} maxLength={255} autoComplete="off" required /></label>
         <label>Their username<input name="masterUsername" value={form.masterUsername} onChange={change} maxLength={100} autoComplete="off" required /></label>
         <label>Their email<input type="email" name="masterEmail" value={form.masterEmail} onChange={change} maxLength={255} autoComplete="off" required /></label>

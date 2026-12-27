@@ -1,0 +1,16 @@
+/* The name of the game room behind a typed ID: tapped to choose it. */
+.room-choice {
+  display: flex; grid-column: 1 / -1; align-items: center; gap: 12px; width: 100%; min-width: 0; min-height: 46px; padding: 6px 13px;
+  border: 1.5px solid #ffd95a; border-radius: 15px; background: linear-gradient(100deg, #5b0a93, #8a10c4); color: #fff;
+  font-family: 'Manrope', Arial, sans-serif; text-align: left; cursor: pointer;
+}
+.room-choice:focus-visible { outline: 3px solid rgba(255, 217, 90, .6); outline-offset: 2px; }
+.room-choice-text { display: grid; flex: 1; min-width: 0; }
+.room-choice strong { overflow-wrap: anywhere; font-size: 15px; font-weight: 800; line-height: 1.25; }
+.room-choice small { color: #ffe9a8; font-size: 12px; font-weight: 600; line-height: 1.35; }
+.room-choice-tick { display: grid; flex: none; place-items: center; width: 24px; height: 24px; border: 2px solid #ffd95a; border-radius: 50%; }
+.room-choice-tick svg { width: 14px; height: 14px; }
+.room-choice.is-chosen { border-color: #7ee8a8; background: rgba(34, 120, 74, .32); cursor: default; }
+.room-choice.is-chosen small { color: #a6f3c4; }
+.room-choice.is-chosen .room-choice-tick { border-color: #7ee8a8; background: #7ee8a8; color: #0c2a18; }
+.room-choice.is-missing { border-color: #ff7a9c; }

@@ -7,7 +7,9 @@ import { UsFlag } from '../ui/UsFlag'
 import { DiamondCountdown } from '../ui/DiamondCountdown'
 import { trackEvent } from '../../analytics'
 import { cleanReferralCode, forgetReferralCode, isFullReferralCode, linkedReferralCode } from '../../referrals'
-import { cleanRoomCode, linkedRoomCode, lookUpGameRoom } from '../../gameRooms'
+import { linkedRoomCode } from '../../gameRooms'
+import { cleanRoomCode, roomProblem, typedRoomCode } from '../../roomCode'
+import { RoomChoice, useRoomChoice } from '../ui/RoomChoice'
 
 const emptyForm = {
   roomCode: '',
@@ -32,7 +34,7 @@ const sanitizePhoneInput = (value) => {
   return normalized.startsWith('+') ? `+${digits}` : digits
 }
 
-const REQUIRED_SIGNUP_FIELDS = ['roomCode', 'name', 'phone', 'email', 'playerMobileId', 'password', 'confirmPassword']
+const REQUIRED_SIGNUP_FIELDS = ['name', 'phone', 'email', 'playerMobileId', 'password', 'confirmPassword']
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -45,18 +47,17 @@ const US_PHONE_PATTERN = /^(\+?1)?\d{10}$/
 // Accepts M-665-778-889 format, letter M is case-insensitive
 const PLAYER_MOBILE_ID_PATTERN = /^[Mm]-\d{3}-\d{3}-\d{3}$/
 
-const validateSignupForm = (form) => {
+const validateSignupForm = (form, roomChoice) => {
   const errors = {}
+
+  const roomError = roomProblem(form.roomCode, roomChoice)
+  if (roomError) errors.roomCode = roomError
 
   REQUIRED_SIGNUP_FIELDS.forEach((field) => {
     if (!String(form[field] || '').trim()) {
       errors[field] = 'This field is required.'
     }
   })
-
-  if (!errors.roomCode && !cleanRoomCode(form.roomCode)) {
-    errors.roomCode = 'Enter the game room ID your game room gave you (numbers only).'
-  }
 
   if (!errors.name && !NAME_PATTERN.test(form.name.trim())) {
     errors.name = 'Enter a valid name using letters only.'
@@ -92,8 +93,8 @@ export function CustomerSignupPage() {
   const [form, setForm] = useState(() => ({ ...emptyForm, roomCode: linkedRoomCode(location.search), referralCode: linkedReferralCode(location.search, window.sessionStorage) }))
   const [referral, setReferral] = useState(null)
   const [referralError, setReferralError] = useState('')
-  const [room, setRoom] = useState(null)
-  const [roomError, setRoomError] = useState('')
+  const roomChoice = useRoomChoice(form.roomCode)
+  const { room } = roomChoice
   const [fieldErrors, setFieldErrors] = useState({})
   const [otpCode, setOtpCode] = useState('')
   const [showPasswords, setShowPasswords] = useState({ password: false, confirmPassword: false })
@@ -112,28 +113,6 @@ export function CustomerSignupPage() {
       window.history.replaceState({}, document.title, window.location.pathname)
     }
   }, [location.state])
-
-  // Shows the room's name once a full game room ID is there, so players know where they sign up.
-  useEffect(() => {
-    const code = cleanRoomCode(form.roomCode)
-    setRoom(null)
-    setRoomError('')
-    if (!code) return undefined
-    let active = true
-    const timer = setTimeout(() => {
-      lookUpGameRoom(code)
-        .then((found) => {
-          if (!active) return
-          setRoom(found)
-          setRoomError(found ? '' : 'We could not find that game room ID. Check the number with your game room.')
-        })
-        .catch(() => {})
-    }, 350)
-    return () => {
-      active = false
-      clearTimeout(timer)
-    }
-  }, [form.roomCode])
 
   // Shows who invited them once a full referral code is there.
   useEffect(() => {
@@ -167,7 +146,7 @@ export function CustomerSignupPage() {
 
   const handleChange = (event) => {
     const { name, value } = event.target
-    const nextValue = name === 'phone' ? sanitizePhoneInput(value) : name === 'roomCode' ? value.replace(/\D/g, '').slice(0, 32) : name === 'referralCode' ? cleanReferralCode(value) : value
+    const nextValue = name === 'phone' ? sanitizePhoneInput(value) : name === 'roomCode' ? typedRoomCode(value) : name === 'referralCode' ? cleanReferralCode(value) : value
     setForm((current) => ({ ...current, [name]: nextValue }))
     setFieldErrors((current) => {
       if (!current[name]) return current
@@ -181,8 +160,10 @@ export function CustomerSignupPage() {
     event.preventDefault()
     setStatus({ type: 'idle', message: '' })
 
-    const errors = validateSignupForm(form)
+    const errors = validateSignupForm(form, roomChoice)
     if (Object.keys(errors).length > 0) {
+      if (roomChoice.failed) roomChoice.retry()
+      if (errors.roomCode) event.currentTarget.elements.roomCode.scrollIntoView({ block: 'center' })
       setFieldErrors(errors)
       return
     }
@@ -286,6 +267,8 @@ export function CustomerSignupPage() {
 
   const change = (name) => ({ name, value: form[name], onChange: handleChange, 'aria-invalid': Boolean(fieldErrors[name]) })
   const eye = (name) => <PasswordEye shown={showPasswords[name]} onToggle={() => setShowPasswords((current) => ({ ...current, [name]: !current[name] }))} />
+  // An unknown or unchecked ID says so at once; the rest only after trying to go on.
+  const roomError = !roomChoice.chosen && (roomChoice.notFound || roomChoice.failed ? roomProblem(form.roomCode, roomChoice) : fieldErrors.roomCode)
   const referralProblem = fieldErrors.referralCode || referralError
   const moreOpen = showMore || Boolean(referralProblem)
 
@@ -302,9 +285,10 @@ export function CustomerSignupPage() {
       {step === 'form' && (
         <form onSubmit={handleRequestOtp} className="auth-form" noValidate>
           <div className="auth-fields">
-            <AuthField label="Game Room ID" icon="gamepad" note={room && `You are joining ${room.name}`} error={fieldErrors.roomCode || roomError}>
-              <input {...change('roomCode')} inputMode="numeric" autoComplete="off" placeholder="e.g. 6326749" />
+            <AuthField label="Game Room ID" icon="gamepad" error={roomError}>
+              <input {...change('roomCode')} inputMode="numeric" autoComplete="off" placeholder="7 digits" aria-required="true" />
             </AuthField>
+            <RoomChoice choice={roomChoice} missing={Boolean(fieldErrors.roomCode)} />
             <AuthField label="Player Mobile ID" icon="gamepad" error={fieldErrors.playerMobileId}>
               <input {...change('playerMobileId')} placeholder="M-665-778-889" />
             </AuthField>

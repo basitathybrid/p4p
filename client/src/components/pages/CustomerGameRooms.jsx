@@ -3,7 +3,9 @@ import { Link, useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
-import { ROOM_STATUS_LABELS, cleanRoomCode, linkedRoomCode, lookUpGameRoom, switchGameRoom } from '../../gameRooms'
+import { ROOM_STATUS_LABELS, linkedRoomCode, switchGameRoom } from '../../gameRooms'
+import { cleanRoomCode, roomProblem, typedRoomCode } from '../../roomCode'
+import { RoomChoice, useRoomChoice } from '../ui/RoomChoice'
 import { askForGameRoom, roomsToChoose } from '../../roomChoice'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import './CustomerGameRooms.css'
@@ -104,47 +106,27 @@ export function ChooseGameRoomPage() {
 export function JoinGameRoomPage() {
   const [{ rooms }, setRooms] = useMyRooms()
   const [form, setForm] = useState(() => ({ roomCode: linkedRoomCode(), playerMobileId: '' }))
-  const [room, setRoom] = useState(null)
-  const [roomError, setRoomError] = useState('')
+  const roomChoice = useRoomChoice(form.roomCode)
   const [fieldErrors, setFieldErrors] = useState({})
   const [status, setStatus] = useState({ type: 'idle', message: '' })
   const [saving, setSaving] = useState(false)
   const [joined, setJoined] = useState(null)
 
-  // Shows the room's name as soon as a full game room ID is typed or comes from a link.
-  useEffect(() => {
-    const code = cleanRoomCode(form.roomCode)
-    setRoom(null)
-    setRoomError('')
-    if (!code) return undefined
-    let active = true
-    const timer = setTimeout(() => {
-      lookUpGameRoom(code)
-        .then((found) => {
-          if (!active) return
-          setRoom(found)
-          setRoomError(found ? '' : 'We could not find that game room ID.')
-        })
-        .catch(() => { if (active) setRoomError('Unable to check this game room ID right now.') })
-    }, 350)
-    return () => {
-      active = false
-      clearTimeout(timer)
-    }
-  }, [form.roomCode])
-
   const change = (event) => {
     const { name, value } = event.target
-    setForm((current) => ({ ...current, [name]: name === 'roomCode' ? value.replace(/\D/g, '').slice(0, 32) : value }))
+    setForm((current) => ({ ...current, [name]: name === 'roomCode' ? typedRoomCode(value) : value }))
     setFieldErrors((current) => ({ ...current, [name]: '' }))
   }
 
   const submit = async (event) => {
     event.preventDefault()
     const errors = {}
-    if (!cleanRoomCode(form.roomCode)) errors.roomCode = 'Enter the game room ID your game room gave you.'
+    const notChosen = roomProblem(form.roomCode, roomChoice)
+    if (notChosen) errors.roomCode = notChosen
+    if (roomChoice.failed) roomChoice.retry()
     if (!PLAYER_MOBILE_ID_PATTERN.test(form.playerMobileId.trim())) errors.playerMobileId = 'Enter your player mobile ID for this room, e.g. M-665-778-889.'
     setFieldErrors(errors)
+    if (errors.roomCode) event.currentTarget.elements.roomCode.scrollIntoView({ block: 'center' })
     if (Object.keys(errors).length) return
     setSaving(true)
     setStatus({ type: 'idle', message: '' })
@@ -164,6 +146,9 @@ export function JoinGameRoomPage() {
       setSaving(false)
     }
   }
+
+  // An unknown or unchecked ID says so at once; the rest only after trying to go on.
+  const roomError = !roomChoice.chosen && (roomChoice.notFound || roomChoice.failed ? roomProblem(form.roomCode, roomChoice) : fieldErrors.roomCode)
 
   return (
     <AppLayout route="customer">
@@ -187,13 +172,13 @@ export function JoinGameRoomPage() {
             {status.message && <p className="game-rooms-error" role="alert">{status.message}</p>}
             <label className="game-rooms-field">
               <span className="game-rooms-label">Game Room ID</span>
-              <span className={`game-rooms-input${fieldErrors.roomCode || roomError ? ' has-error' : ''}${room ? ' is-found' : ''}`}>
+              <span className={`game-rooms-input${roomError ? ' has-error' : ''}${roomChoice.chosen ? ' is-found' : ''}`}>
                 <Icon name="controller" />
-                <input name="roomCode" inputMode="numeric" autoComplete="off" value={form.roomCode} onChange={change} placeholder="e.g. 6326749" />
+                <input name="roomCode" inputMode="numeric" autoComplete="off" value={form.roomCode} onChange={change} placeholder="7 digits" aria-required="true" />
               </span>
-              {room && <span className="game-rooms-found"><Icon name="check" /> You are joining {room.name}</span>}
-              {(fieldErrors.roomCode || roomError) && <span className="field-error-msg">{fieldErrors.roomCode || roomError}</span>}
+              {roomError && <span className="field-error-msg">{roomError}</span>}
             </label>
+            <RoomChoice choice={roomChoice} missing={Boolean(fieldErrors.roomCode)} />
             <label className="game-rooms-field">
               <span className="game-rooms-label">Player Mobile ID in this room</span>
               <span className={`game-rooms-input${fieldErrors.playerMobileId ? ' has-error' : ''}`}>

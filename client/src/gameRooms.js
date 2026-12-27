@@ -1,18 +1,12 @@
 import config from './config'
 import { askForGameRoom } from './roomChoice'
+import { cleanRoomCode } from './roomCode'
 
 // A player has one login and can belong to several game rooms. Each client shares a room
 // link (/r/<game room ID> or /signup?room=<game room ID>); the room it names is kept in
 // this browser so the sign-up form and the visitor chat know which room the player came for.
 
 const LINK_KEY = 'p4p_room_link'
-const ROOM_CODE_PATTERN = /^\d{3,32}$/
-
-export function cleanRoomCode(value) {
-  const code = String(value ?? '').replace(/\s+/g, '')
-  return ROOM_CODE_PATTERN.test(code) ? code : ''
-}
-
 export function rememberRoomLink(code) {
   const clean = cleanRoomCode(code)
   if (!clean) return ''

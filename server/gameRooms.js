@@ -4,6 +4,8 @@ const db = require('./db');
 // (game room ID 6326749) is room 1 and owns everything created before rooms existed.
 const DEFAULT_GAME_ROOM_ID = 1;
 const FREEPLAY_KINGZ_ROOM_CODE = '6326749';
+// Every game room ID is 7 digits (the client's gameRooms.js says the same).
+const ROOM_CODE_PATTERN = /^\d{7}$/;
 
 function toRoomId(value) {
   const id = Number(value);
@@ -43,7 +45,7 @@ async function listMemberships(phone, conn = db) {
 // The active room with this game room ID (the number players type or get in a link).
 async function findRoomByCode(code, conn = db) {
   const roomCode = String(code ?? '').replace(/\s+/g, '');
-  if (!/^\d{3,32}$/.test(roomCode)) return null;
+  if (!ROOM_CODE_PATTERN.test(roomCode)) return null;
   const [rows] = await conn.query(
     'SELECT id, room_code, name FROM game_rooms WHERE room_code = ? AND is_active = 1 LIMIT 1',
     [roomCode],
@@ -87,6 +89,7 @@ async function isActiveStaff(role, id, roomId, conn = db) {
 module.exports = {
   DEFAULT_GAME_ROOM_ID,
   FREEPLAY_KINGZ_ROOM_CODE,
+  ROOM_CODE_PATTERN,
   roomIdFromPayload,
   requestRoomId,
   toRoomId,

@@ -291,7 +291,8 @@ test("chatting in one room's lounge never makes the player wait in another room'
 test('joining another room copies the player, waits for that room\'s approval and tells only its staff', async () => {
   const fake = fakeDatabase({ memberships: [{ game_room_id: 1, status: 'approved' }] });
   try {
-    assert.equal((await joinGameRoom(PHONE, { roomCode: '123', playerMobileId: 'M-1' }, 1)).code, 'INVALID_GAME_ROOM');
+    for (const roomCode of ['', '123', '70000011', '4040404']) assert.equal((await joinGameRoom(PHONE, { roomCode, playerMobileId: 'M-1' }, 1)).code, 'INVALID_GAME_ROOM');
+    for (const roomCode of ['', '123', '4040404']) assert.equal((await createSignupSession(signup(roomCode))).code, 'INVALID_GAME_ROOM');
     assert.equal((await joinGameRoom(PHONE, { roomCode: '7000001', playerMobileId: '' }, 1)).code, 'INVALID_PLAYER_MOBILE_ID');
     assert.equal((await joinGameRoom(PHONE, { roomCode: '6326749', playerMobileId: 'M-1' }, 1)).code, 'ALREADY_MEMBER');
 
@@ -339,7 +340,7 @@ test('only the platform owner adds game rooms, each with its own settings and ma
 
       // A username of digits only could be taken for a phone number at sign-in.
       assert.equal((await post({ ...room, masterUsername: '5551234567' })).status, 400);
-      assert.equal((await post({ ...room, roomCode: 'abc' })).status, 400);
+      for (const roomCode of ['abc', '800000', '80000012']) assert.equal((await post({ ...room, roomCode })).status, 400);
       assert.equal((await post({ ...room, roomCode: '7000001' })).status, 409);
       assert.equal((await post({ ...room, masterUsername: 'takenboss' })).status, 409);
 
