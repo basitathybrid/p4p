@@ -68,16 +68,6 @@
 .spin-chances b { color: #fff; }
 .spin-chances p { margin: 0; }
 
-.spin-confetti { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.spin-confetti i {
-  position: absolute; top: -14px; left: calc(var(--i) * 5.6% + 1%); width: 8px; height: 13px; border-radius: 2px;
-  background: hsl(calc(var(--i) * 47), 95%, 65%);
-  animation: spin-fall calc(1.8s + var(--i) * .07s) ease-in both;
-}
-.spin-confetti i:nth-child(3n) { animation-delay: .25s; }
-.spin-confetti i:nth-child(3n + 1) { animation-delay: .5s; }
-@keyframes spin-fall { from { transform: none; } 90% { opacity: 1; } to { opacity: 0; transform: translateY(560px) rotate(620deg); } }
-
 /* A phone held sideways: the wheel beside the text. */
 @media (orientation: landscape) and (max-height: 520px) {
   .spin-popup { width: min(640px, calc(100vw - 32px)); }
@@ -89,5 +79,4 @@
 @media (prefers-reduced-motion: reduce) {
   .spin-card .promo-picture img, .spin-card::after, .spin-button::after, .spin-rays, .spin-bulb, .spin-pointer, .spin-slice.is-won path, .is-new strong { animation: none !important; }
   .is-spinning .spin-rotor { transition: none; }
-  .spin-confetti { display: none; }
 }
