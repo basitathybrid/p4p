@@ -4,7 +4,7 @@
 // the words change.
 
 export const DRAFT = false
-export const UPDATED = 'December 26, 2026'
+export const UPDATED = 'December 27, 2026'
 
 export const LEGAL_PARTS = [
   {
@@ -80,9 +80,9 @@ export const LEGAL_PARTS = [
     sections: [
       { title: 'What we collect', text: [[
         'Your name, phone number, email and Player Mobile ID',
-        'Social media names, if you add them',
+        'Any social media accounts you choose to link',
         'Your transactions from PayFe',
-        'Your photo, posts and chat messages, if you add them',
+        'Photos, posts and chat messages you provide through the platform',
         'Your date of birth and a photo of your ID, only for Birthday Freeplay',
       ]] },
       { title: 'How we use it', text: [
@@ -97,7 +97,7 @@ export const LEGAL_PARTS = [
         'Other details: kept while your account is open.',
       ]] },
       { title: 'Your choices and contact', text: [
-        'To see, correct or delete your information, contact support in Chat With Us.',
+        'To see, correct or delete your information, contact our support team through ‘Chat With Us.’',
       ] },
     ],
   },
