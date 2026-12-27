@@ -118,7 +118,7 @@ function PlayerReferrals() {
             <section className="ref-card" aria-label="How it works">
               <ol className="ref-steps">
                 <li><b>Share your link</b><span>Send it to a friend who is new here.</span></li>
-                <li><b>They sign up</b><span>Your code is filled in for them.</span></li>
+                <li><b>They sign up</b><span>With your code, and verify their phone by text.</span></li>
                 {rules.requireId && <li><b>They verify their ID</b><span>On their Birthday Freeplay page.</span></li>}
                 <li><b>They deposit {formatMoney(rules.minDeposit)}</b><span>In one deposit or a few.</span></li>
                 <li><b>We approve, points arrive</b><span>{rules.inviterReward && rules.friendReward ? 'For both of you.' : rules.inviterReward ? 'For you.' : 'For your friend.'}</span></li>
@@ -215,7 +215,7 @@ function ReferralSettings({ settings, pointsPerDollar, onSaved }) {
       <label className="gc-toggle">
         <input type="checkbox" checked={draft.requireId} onChange={(event) => change({ requireId: event.target.checked })} />
         <span aria-hidden="true" />
-        <em>{draft.requireId ? 'The friend must verify their ID (on the Birthday Freeplay page)' : 'The friend does not have to verify their ID'}</em>
+        <em>{draft.requireId ? 'On: the friend must also verify their ID (on the Birthday Freeplay page)' : 'Off: the friend does not need to verify their ID'}</em>
       </label>
       <div className="ref-fields">
         {FIELDS.map(({ key, label, hint, money }) => (
@@ -321,7 +321,7 @@ export function SupervisorReferralsPage() {
   return (
     <AppLayout route="supervisor">
       <div className="page-header compact"><StaffTitle picture="refer">Refer a Friend</StaffTitle></div>
-      <p className="gc-intro">Players invite friends with their own link. When the friend has verified their ID and deposited, and the player who invited them is a regular player, you get a request to approve the reward.</p>
+      <p className="gc-intro">Players invite friends with their own link. When the friend has signed up and deposited enough, and the player who invited them is a regular player, you get a request to approve the reward.</p>
       <SupervisorReferrals />
     </AppLayout>
   )

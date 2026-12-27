@@ -69,7 +69,11 @@ test('Refer a Friend, from sign-up to reward and refund', { skip: !ready && 'nee
   const mine = (await call('GET', '/me', player)).body;
   assert.match(mine.code, /^[A-Z2-9]{7}$/);
   assert.equal((await call('GET', '/me', player)).body.code, mine.code);
-  assert.deepEqual([mine.rules.requireId, mine.rules.minDeposit, mine.rules.inviterReward, mine.rules.friendReward, mine.rules.monthlyLimit, mine.rules.regularDeposits], [true, 50, 5, 0, 3, 3]);
+  assert.deepEqual([mine.rules.requireId, mine.rules.minDeposit, mine.rules.inviterReward, mine.rules.friendReward, mine.rules.monthlyLimit, mine.rules.regularDeposits], [false, 50, 5, 0, 3, 3]);
+
+  // First with the ID check switched on, further down without it.
+  const idCheck = (on) => db.query('UPDATE referral_settings SET require_id = ? WHERE game_room_id = 1', [on]);
+  await idCheck(1);
 
   const looked = await call('GET', `/code/${mine.code}`);
   assert.deepEqual([looked.body.inviterName, looked.body.friendReward, looked.body.phone], ['Ivy', 0, undefined]);
@@ -125,7 +129,7 @@ test('Refer a Friend, from sign-up to reward and refund', { skip: !ready && 'nee
     assert.equal((await call('POST', `/${(await referral(phone)).id}/approve`, staff)).status, 200);
   }
   await approve(friends[3]);
-  await verify(friends[3]);
+  await idCheck(0);
   await deposit(friends[3], 25);
   await processReferrals();
   assert.equal((await call('GET', '/me', player)).body.friends.find((row) => row.stage === 'approved')?.name, 'Friend', '$25 is not enough');
@@ -157,5 +161,5 @@ test('Refer a Friend, from sign-up to reward and refund', { skip: !ready && 'nee
   const saved = (await call('PUT', '/settings', staff, settings)).body.settings;
   assert.deepEqual([saved.minDeposit, saved.requireId], [30, false]);
   assert.equal((await call('GET', `/code/${mine.code}`)).status, 404);
-  await db.query('UPDATE referral_settings SET enabled = 1, require_id = 1, min_deposit = 50, inviter_reward = 5, friend_reward = 0, monthly_limit = 3, regular_deposits = 3 WHERE game_room_id = 1');
+  await db.query('UPDATE referral_settings SET enabled = 1, require_id = 0, min_deposit = 50, inviter_reward = 5, friend_reward = 0, monthly_limit = 3, regular_deposits = 3 WHERE game_room_id = 1');
 });

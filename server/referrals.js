@@ -1,9 +1,9 @@
 // Refer a Friend. Each player has a code per game room. A friend who signs up with it is
-// linked to the player. When the friend is approved, has verified their ID (the check on the
-// Birthday Freeplay page) and has deposited enough, and the player who invited them is a regular
-// player (enough deposits in the last 30 days), a timed job asks the room's supervisors to approve
-// the reward; once one does, the player gets points (worth a set dollar amount at the room's Game
-// Credit rate). A room can also reward the friend, or not ask for the ID.
+// linked to the player. When the friend is approved and has deposited enough, and the player who
+// invited them is a regular player (enough deposits in the last 30 days), a timed job asks the
+// room's supervisors to approve the reward; once one does, the player gets points (worth a set
+// dollar amount at the room's Game Credit rate). A room can also reward the friend, or ask the
+// friend to verify their ID first (the check on the Birthday Freeplay page).
 //
 // A referral row carries its own state: waiting -> rewarded, or blocked. A waiting row with
 // qualified_at_utc set has met the conditions and needs approval. The points count
@@ -30,7 +30,7 @@ const TAKE_BACK_DAYS = 90;
 // A regular player: this many completed deposits (the room's setting) in this many days.
 const REGULAR_DAYS = 30;
 
-const DEFAULTS = { enabled: false, requireId: true, minDeposit: 50, inviterReward: 5, friendReward: 0, monthlyLimit: 3, regularDeposits: 3 };
+const DEFAULTS = { enabled: false, requireId: false, minDeposit: 50, inviterReward: 5, friendReward: 0, monthlyLimit: 3, regularDeposits: 3 };
 const LIMITS = {
   minDeposit: [1, 10000, 'The minimum deposit'],
   inviterReward: [0, 1000, "The player's reward"],

@@ -1549,6 +1549,15 @@ const MIGRATIONS = [
       await conn.query('UPDATE referral_settings SET min_deposit = 50, friend_reward = 0 WHERE min_deposit = 20 AND inviter_reward = 5 AND friend_reward = 5');
     },
   },
+  {
+    // Damian, 2026-12-28: signing up, with the code sent to their phone, is all the friend has to
+    // verify. The ID check stays as a switch, off.
+    id: '058_referral_no_id',
+    async up(conn) {
+      await conn.query('ALTER TABLE referral_settings ALTER COLUMN require_id SET DEFAULT 0');
+      await conn.query('UPDATE referral_settings SET require_id = 0');
+    },
+  },
 ];
 
 async function migrateDatabase() {

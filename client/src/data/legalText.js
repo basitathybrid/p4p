@@ -4,7 +4,7 @@
 // the words change.
 
 export const DRAFT = false
-export const UPDATED = 'December 27, 2026'
+export const UPDATED = 'December 28, 2026'
 
 export const LEGAL_PARTS = [
   {
@@ -46,14 +46,13 @@ export const LEGAL_PARTS = [
         'If your request is approved and the game credit is successfully added to your game account, the points used for the exchange are deducted from your balance.',
         'Requests may be delayed or declined if information is missing, your account is not eligible, or activity requires further review.',
       ] },
-      // Only the player who invites is rewarded, and the friend verifies their ID (Damian, 2026-12-27).
+      // Only the player who invites is rewarded (Damian, 2026-12-27).
       { title: 'Refer a Friend', text: [
         'You may invite a new player using your personal referral code.',
         'A referral reward may be earned only when all applicable requirements are met:',
         [
           'The invited person must be a new eligible player.',
           'They must register using your referral code.',
-          'They must verify their ID.',
           'They must complete the required eligible deposits.',
           'You must meet the program’s active-player requirements.',
         ],
@@ -143,7 +142,7 @@ export const LEGAL_PARTS = [
         'Any social media accounts you choose to link',
         'Your transactions from PayFe',
         'Photos, posts and chat messages you provide through the platform',
-        'Your date of birth and a photo of your ID, only for Birthday Freeplay and Refer a Friend. We use them to confirm your name, your birthday and that you are 18 or older, and to prevent false claims. We don’t use them for account recovery.',
+        'Your date of birth and a photo of your ID, only for Birthday Freeplay. We use them to confirm your name, your birthday and that you are 18 or older, and to prevent false claims. We don’t use them for account recovery.',
       ]] },
       { title: 'How we use it', text: [
         'To run your account, work out your rewards, answer your messages, send security codes by text and prevent cheating.',
