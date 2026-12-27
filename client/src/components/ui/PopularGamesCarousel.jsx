@@ -117,7 +117,7 @@ export function PopularGamesCarousel({ wide = false }) {
       <div className="cm-games-body">
         <div className="cm-games-track" ref={trackRef} onScroll={onScroll}>
           {games.map((game, index) => {
-            const inner = (<><span className="game-logo-art"><span className="game-logo-live" style={{ '--picture': `url("${game.image}")` }}><img src={game.image} alt="" /></span><GameEffect name={game.effect} /></span><span className="game-logo-name">{game.name}</span></>)
+            const inner = (<><span className="game-logo-art"><span className="game-logo-live" style={{ '--picture': `url("${game.image}")` }}><img src={game.image} decoding="sync" alt="" /></span><GameEffect name={game.effect} /></span><span className="game-logo-name">{game.name}</span></>)
             const look = {
               className: 'game-logo cm-game',
               style: { '--place': index },

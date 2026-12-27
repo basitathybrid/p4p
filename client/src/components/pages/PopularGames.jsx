@@ -33,7 +33,7 @@ function PopularGames() {
 
       {featured && (
         <article className="popular-games-featured">
-          <img src={featured.image} alt="" />
+          <img src={featured.image} width={featured.size[0]} height={featured.size[1]} decoding="sync" fetchPriority="high" alt="" />
           <div className="popular-games-featured-copy">
             <span className="popular-games-badge">Featured</span>
             <h2>{featured.name}</h2>
@@ -46,7 +46,7 @@ function PopularGames() {
         {others.map((game) => (
           <article key={game.name} className="popular-games-card">
             <div className="popular-games-card-art">
-              <img src={game.image} alt="" />
+              <img src={game.image} width={game.size[0]} height={game.size[1]} decoding="sync" alt="" />
             </div>
             <div className="popular-games-card-body">
               <h3>{game.name}</h3>

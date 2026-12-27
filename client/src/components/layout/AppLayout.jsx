@@ -16,6 +16,7 @@ import { initials } from '../../initials'
 import { useIsMasterSupervisor } from '../../bannerAccess'
 import { AccountSettings } from '../pages/AccountSettings'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
+import { warmGamePictures } from '../../gamePictures'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
 import { useCashbackWaiting } from '../../cashbackWaiting'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
@@ -243,6 +244,9 @@ function AppShell({ route, children }) {
     const timer = window.setTimeout(() => warmUpPlayerPages(warmCredit), 2000)
     return () => window.clearTimeout(timer)
   }, [route, warmCredit])
+
+  // The games' pictures are big: they are fetched early, so the Games page opens with them.
+  useEffect(() => (route === 'customer' ? warmGamePictures() : undefined), [route])
 
   const getAuthToken = () => route === 'supervisor'
     ? localStorage.getItem('p4p_supervisor_token')
