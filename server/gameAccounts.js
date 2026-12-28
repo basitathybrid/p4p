@@ -1,0 +1,333 @@
+const express = require('express');
+const db = require('./db');
+const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
+const { writeAuditLog } = require('./auditLog');
+const { createNotification, notifySupervisors } = require('./notificationService');
+const { requestRoomId } = require('./gameRooms');
+const { GAMES } = require('./gameCredit');
+const { lock, unlock } = require('./gameLoginVault');
+
+// "Need an account for your favorite game? Ask here": players ask the staff to open a game
+// account for them, or to add or recover one they have. The staff do it by hand in the game, then
+// approve it with the Mobile ID and password, which then show on the player's dashboard.
+const ACCOUNT_TYPES = ['new', 'existing'];
+const FILTERS = {
+  pending: "r.status = 'pending'",
+  completed: "r.status = 'completed'",
+  rejected: "r.status = 'rejected'",
+  all: '1 = 1',
+};
+
+const router = express.Router();
+
+router.use((req, res, next) => {
+  res.set('Cache-Control', 'private, no-store');
+  next();
+});
+
+const requestCode = (id) => `GA-${String(id).padStart(4, '0')}`;
+const invalid = (res, message) => res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message });
+
+function failed(res, what, error) {
+  console.error(`${what} failed:`, error);
+  return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Something went wrong. Please try again.' });
+}
+
+function positiveId(value) {
+  const id = Number(value);
+  return Number.isSafeInteger(id) && id > 0 ? id : null;
+}
+
+// One line of plain text. Empty or too long gives null.
+function cleanLine(value, maxLength) {
+  const text = String(value ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return text && text.length <= maxLength ? text : null;
+}
+
+// What the player typed, checked: { request } or { problem }.
+function readRequest(body) {
+  const game = GAMES.find((name) => name === body?.game);
+  if (!game) return { problem: 'Choose a game.' };
+  if (!ACCOUNT_TYPES.includes(body?.accountType)) return { problem: 'Choose a new or an existing account.' };
+  const fullName = cleanLine(body?.fullName, 100);
+  if (!fullName || fullName.length < 2) return { problem: 'Enter your full name.' };
+  const email = cleanLine(body?.email, 254);
+  if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { problem: 'Enter a valid email address.' };
+  const phone = cleanLine(body?.phone, 30);
+  const digits = (phone || '').replace(/\D/g, '');
+  if (!phone || !/^[+\d\s().-]+$/.test(phone) || digits.length < 10 || digits.length > 15) return { problem: 'Enter a valid phone number, with the area code.' };
+  return { request: { game, accountType: body.accountType, fullName, email, phone } };
+}
+
+// The login the staff typed, checked: { login } or { problem }.
+function readLogin(body) {
+  const mobileId = cleanLine(body?.mobileId, 64);
+  if (!mobileId) return { problem: 'Enter the Mobile ID (up to 64 characters).' };
+  const password = String(body?.password ?? '').trim();
+  if (!password || password.length > 100 || /[\u0000-\u001f\u007f]/.test(password)) return { problem: 'Enter the password (up to 100 characters).' };
+  return { login: { mobileId, password } };
+}
+
+// Never holds the password itself: the player asks for it with one tap.
+function formatRequest(row, { forStaff = false } = {}) {
+  return {
+    id: Number(row.id),
+    code: requestCode(row.id),
+    game: row.game_name,
+    accountType: row.account_type,
+    status: row.status,
+    message: row.staff_message || null,
+    mobileId: row.login_id || null,
+    loginSentAt: row.login_sent_at || null,
+    createdAt: row.created_at,
+    processedAt: row.processed_at,
+    ...(forStaff ? {
+      fullName: row.full_name,
+      email: row.email,
+      phone: row.contact_phone,
+      processedBy: row.processed_by,
+      player: { name: row.player_name || row.full_name, phone: row.customer_phone },
+    } : {}),
+  };
+}
+
+// ---------- Player ----------
+
+router.get('/me', requireCustomerAuth, async (req, res) => {
+  try {
+    const owner = [req.customerPhone, requestRoomId(req)];
+    const [[account]] = await db.query('SELECT name, email, phone FROM applications WHERE phone = ? AND game_room_id = ?', owner);
+    return res.json({
+      success: true,
+      games: GAMES,
+      contact: { fullName: account?.name || '', email: account?.email || '', phone: account?.phone || '' },
+    });
+  } catch (error) {
+    return failed(res, 'load game account form', error);
+  }
+});
+
+// The logins the staff sent, for the player's dashboard.
+router.get('/me/logins', requireCustomerAuth, async (req, res) => {
+  try {
+    const [rows] = await db.query(
+      `SELECT * FROM game_account_requests
+       WHERE customer_phone = ? AND game_room_id = ? AND status = 'completed' AND login_password IS NOT NULL
+       ORDER BY login_sent_at DESC, id DESC LIMIT 50`,
+      [req.customerPhone, requestRoomId(req)],
+    );
+    return res.json({ success: true, logins: rows.map((row) => formatRequest(row)) });
+  } catch (error) {
+    return failed(res, 'load game logins', error);
+  }
+});
+
+router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }), async (req, res) => {
+  const { request, problem } = readRequest(req.body);
+  if (problem) return invalid(res, problem);
+  const phone = req.customerPhone;
+  const gameRoomId = requestRoomId(req);
+  const refuse = async (conn, status, code, message) => {
+    await conn.rollback();
+    return res.status(status).json({ success: false, code, message });
+  };
+
+  let conn;
+  try {
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+    // Locking the player's account row makes two quick taps take turns, so nothing is sent twice.
+    const [[account]] = await conn.query('SELECT name, status FROM applications WHERE phone = ? AND game_room_id = ? FOR UPDATE', [phone, gameRoomId]);
+    if (!account) return await refuse(conn, 404, 'NOT_FOUND', 'Account not found.');
+    if (account.status !== 'approved') return await refuse(conn, 403, 'FORBIDDEN', 'Your account must be approved first.');
+
+    const [waiting] = await conn.query(
+      "SELECT game_name FROM game_account_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'pending'",
+      [phone, gameRoomId],
+    );
+    if (waiting.some((row) => row.game_name === request.game)) {
+      return await refuse(conn, 409, 'ALREADY_WAITING', `Your ${request.game} request is already waiting. Our team will contact you soon.`);
+    }
+
+    const [{ insertId: id }] = await conn.query(
+      `INSERT INTO game_account_requests (customer_phone, game_room_id, game_name, account_type, full_name, email, contact_phone)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [phone, gameRoomId, request.game, request.accountType, request.fullName, request.email, request.phone],
+    );
+    await writeAuditLog(req.user, 'game_account_requested', 'customer', phone, { request: requestCode(id), game: request.game, accountType: request.accountType }, conn);
+    await notifySupervisors({
+      connection: conn,
+      gameRoomId,
+      title: 'New game account request',
+      message: `${account.name || 'A player'} ${request.accountType === 'new' ? 'asked for a new' : 'needs help with an existing'} ${request.game} account.`,
+      eventKey: `game-account:new:${id}`,
+      actionUrl: '/supervisor/game-accounts',
+      metadata: { kind: 'game_account', requestId: id, actionLabel: 'Open game account requests' },
+    });
+    await conn.commit();
+
+    const [[row]] = await db.query('SELECT * FROM game_account_requests WHERE id = ?', [id]);
+    return res.status(201).json({ success: true, request: formatRequest(row) });
+  } catch (error) {
+    await conn?.rollback().catch(() => {});
+    return failed(res, 'create game account request', error);
+  } finally {
+    conn?.release();
+  }
+});
+
+// The password of the player's own game account, only when they tap Show or Copy.
+router.get('/me/requests/:id/password', requireCustomerAuth, async (req, res) => {
+  try {
+    const id = positiveId(req.params.id);
+    const [[row]] = id ? await db.query(
+      "SELECT login_password FROM game_account_requests WHERE id = ? AND customer_phone = ? AND game_room_id = ? AND status = 'completed'",
+      [id, req.customerPhone, requestRoomId(req)],
+    ) : [[]];
+    if (!row?.login_password) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'No login found.' });
+    const password = unlock(row.login_password, id);
+    if (password === null) return res.status(409).json({ success: false, code: 'UNREADABLE', message: 'We can’t show this password anymore. Please ask our team to send it again.' });
+    return res.json({ success: true, password });
+  } catch (error) {
+    return failed(res, 'show game password', error);
+  }
+});
+
+// ---------- Supervisor ----------
+
+router.get('/summary', requireSupervisorAuth, async (req, res) => {
+  try {
+    const [[row]] = await db.query("SELECT COUNT(*) AS waiting FROM game_account_requests WHERE game_room_id = ? AND status = 'pending'", [requestRoomId(req)]);
+    return res.json({ success: true, waiting: Number(row.waiting) });
+  } catch (error) {
+    return failed(res, 'load game account summary', error);
+  }
+});
+
+const STAFF_SELECT = `SELECT r.*, a.name AS player_name FROM game_account_requests r
+  JOIN applications a ON a.phone = r.customer_phone AND a.game_room_id = r.game_room_id`;
+
+router.get('/requests', requireSupervisorAuth, async (req, res) => {
+  try {
+    const filter = Object.hasOwn(FILTERS, req.query.status) ? req.query.status : 'pending';
+    const gameRoomId = requestRoomId(req);
+    const [rows] = await db.query(
+      `${STAFF_SELECT} WHERE r.game_room_id = ? AND ${FILTERS[filter]} ORDER BY r.id ${filter === 'pending' ? 'ASC' : 'DESC'} LIMIT 300`,
+      [gameRoomId],
+    );
+    const [totals] = await db.query('SELECT status, COUNT(*) AS total FROM game_account_requests WHERE game_room_id = ? GROUP BY status', [gameRoomId]);
+    const counts = { all: 0, pending: 0, completed: 0, rejected: 0 };
+    for (const { status, total } of totals) {
+      counts.all += Number(total);
+      counts[status] = Number(total);
+    }
+    return res.json({ success: true, requests: rows.map((row) => formatRequest(row, { forStaff: true })), counts });
+  } catch (error) {
+    return failed(res, 'load game account requests', error);
+  }
+});
+
+async function saveLogin(conn, id, { mobileId, password }) {
+  await conn.query('UPDATE game_account_requests SET login_id = ?, login_password = ?, login_sent_at = NOW() WHERE id = ?', [mobileId, lock(password, id), id]);
+}
+
+async function finishRequest(req, res, status, message, login = null) {
+  const id = positiveId(req.params.id);
+  if (!id) return invalid(res, 'Invalid request.');
+  const done = status === 'completed';
+  let conn;
+  try {
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+    // Another room's request answers as not found.
+    const [[row]] = await conn.query('SELECT * FROM game_account_requests WHERE id = ? AND game_room_id = ? FOR UPDATE', [id, requestRoomId(req)]);
+    if (!row || row.status !== 'pending') {
+      await conn.rollback();
+      return row
+        ? res.status(409).json({ success: false, code: 'NOT_PENDING', message: `This request was already ${row.status}.` })
+        : res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Request not found.' });
+    }
+    if (login) await saveLogin(conn, id, login);
+    await conn.query(
+      'UPDATE game_account_requests SET status = ?, staff_message = ?, processed_at = NOW(), processed_by = ? WHERE id = ?',
+      [status, message, String(req.user.name || req.user.username || 'Supervisor').slice(0, 255), id],
+    );
+    await writeAuditLog(req.user, done ? 'game_account_completed' : 'game_account_rejected', 'customer', row.customer_phone, { request: requestCode(id), game: row.game_name, ...(message ? { message } : {}) }, conn);
+    await createNotification({
+      connection: conn,
+      gameRoomId: row.game_room_id,
+      recipientRole: 'customer',
+      recipientId: row.customer_phone,
+      title: done ? 'Your game account is ready 🎮' : 'Game account request not approved',
+      message: done
+        ? `Your ${row.game_name} account is set up. Open it to see your Mobile ID and password.${message ? ` ${message}` : ''}`
+        : `Your ${row.game_name} account request (${requestCode(id)}) was not approved: ${message}`,
+      type: done ? 'success' : 'warning',
+      eventKey: `game-account:${id}:${status}`,
+      actionUrl: done ? '/customer/game-logins' : '/customer/request-account',
+    });
+    await conn.commit();
+    const [[updated]] = await db.query(`${STAFF_SELECT} WHERE r.id = ?`, [id]);
+    return res.json({ success: true, request: formatRequest(updated, { forStaff: true }) });
+  } catch (error) {
+    await conn?.rollback().catch(() => {});
+    return failed(res, `${status} game account request`, error);
+  } finally {
+    conn?.release();
+  }
+}
+
+router.post('/requests/:id/complete', requireSupervisorAuth, express.json({ limit: '2kb' }), (req, res) => {
+  const { login, problem } = readLogin(req.body);
+  if (problem) return invalid(res, problem);
+  const typed = String(req.body?.message ?? '').trim();
+  const message = cleanLine(typed, 255);
+  if (typed && !message) return invalid(res, 'The message can be up to 255 characters.');
+  return finishRequest(req, res, 'completed', message, login);
+});
+
+router.post('/requests/:id/reject', requireSupervisorAuth, express.json({ limit: '2kb' }), (req, res) => {
+  const message = cleanLine(req.body?.message, 255);
+  if (!message || message.length < 3) return invalid(res, 'Write a short reason for the player (up to 255 characters).');
+  return finishRequest(req, res, 'rejected', message);
+});
+
+// A new password, or a typing mistake: the staff send the login again.
+router.post('/requests/:id/login', requireSupervisorAuth, express.json({ limit: '2kb' }), async (req, res) => {
+  const id = positiveId(req.params.id);
+  if (!id) return invalid(res, 'Invalid request.');
+  const { login, problem } = readLogin(req.body);
+  if (problem) return invalid(res, problem);
+  let conn;
+  try {
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+    const [[row]] = await conn.query("SELECT * FROM game_account_requests WHERE id = ? AND game_room_id = ? AND status = 'completed' FOR UPDATE", [id, requestRoomId(req)]);
+    if (!row) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Request not found.' });
+    }
+    await saveLogin(conn, id, login);
+    await writeAuditLog(req.user, 'game_account_login_changed', 'customer', row.customer_phone, { request: requestCode(id), game: row.game_name }, conn);
+    await createNotification({
+      connection: conn,
+      gameRoomId: row.game_room_id,
+      recipientRole: 'customer',
+      recipientId: row.customer_phone,
+      title: 'Your game login changed',
+      message: `Your ${row.game_name} login was updated. Open it to see your Mobile ID and password.`,
+      eventKey: `game-account:${id}:login:${Date.now()}`,
+      actionUrl: '/customer/game-logins',
+    });
+    await conn.commit();
+    const [[updated]] = await db.query(`${STAFF_SELECT} WHERE r.id = ?`, [id]);
+    return res.json({ success: true, request: formatRequest(updated, { forStaff: true }) });
+  } catch (error) {
+    await conn?.rollback().catch(() => {});
+    return failed(res, 'change game login', error);
+  } finally {
+    conn?.release();
+  }
+});
+
+module.exports = { router };

@@ -1,0 +1,83 @@
+/* Request a Game Account, after Damian's design of 2026-12-28. */
+.ra-page { width: 100%; max-width: 640px; margin: 0 auto; padding-bottom: 24px; color: #fff; font-synthesis: style weight; }
+.ra-page :is(h1, h2, p, ul, fieldset) { margin: 0; padding: 0; }
+.ra-page ul { list-style: none; }
+
+.ra-hero { position: relative; display: grid; justify-items: center; padding-top: 4px; text-align: center; }
+.ra-hero::before { content: ''; position: absolute; z-index: 0; top: 22%; left: 50%; width: min(360px, 90%); height: 46%; border: 2px solid #b44dff; border-radius: 50%; box-shadow: 0 0 18px #b02cff, inset 0 0 18px #b02cff; transform: translateX(-50%); opacity: .6; }
+.ra-dragon { position: relative; width: 196px; height: auto; margin-bottom: -10px; }
+.ra-nav { position: absolute; top: 4px; left: 0; display: grid; place-items: center; width: 44px; height: 44px; border: 1.5px solid #8f3fd6; border-radius: 13px; background: #1d0838; color: #fff; cursor: pointer; }
+.ra-nav.is-close { right: 0; left: auto; }
+.ra-nav svg { width: 22px; height: 22px; stroke-width: 2.6; }
+.ra-hero h1 { position: relative; display: grid; font-size: clamp(27px, 8.6vw, 42px); font-style: italic; font-weight: 900; letter-spacing: -.01em; line-height: 1; text-transform: uppercase; }
+.ra-hero h1 span { font-size: .84em; background: linear-gradient(180deg, #fff, #cfc3e6); -webkit-background-clip: text; background-clip: text; color: transparent; padding: 0 4px; }
+.ra-hero h1 strong { padding: 0 6px 2px; background: linear-gradient(180deg, #ffec9a, #ff9d14); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 900; }
+.ra-hero > span, .ra-hero > h1 { filter: drop-shadow(0 3px 0 #3a0c70) drop-shadow(0 0 8px rgba(176, 44, 255, .8)); }
+.ra-hero p { position: relative; margin-top: 8px; color: #e7dbfa; font-size: 12px; font-style: italic; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
+
+.ra-page .ra-points { display: flex; justify-content: space-between; gap: 6px; margin: 12px 0; padding: 9px 12px; border: 1.5px solid #6d2bb0; border-radius: 14px; background: #1b0835; }
+.ra-points li { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 800; text-transform: uppercase; }
+.ra-points svg { flex: none; width: 20px; height: 20px; color: #ffc83d; }
+
+.ra-card { display: grid; gap: 14px; padding: 14px; border: 1.5px solid #8f3fd6; border-radius: 20px; background: linear-gradient(160deg, #2a0f52, #160629); }
+.ra-step { display: grid; gap: 10px; min-width: 0; border: 0; }
+.ra-step + .ra-step { padding-top: 14px; border-top: 1px solid rgba(180, 77, 255, .4); }
+.ra-step-title { display: flex; align-items: center; gap: 9px; font-size: 14px; font-weight: 800; text-transform: uppercase; }
+.ra-step-title b { display: grid; place-items: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(180deg, #b44dff, #6a17c9); }
+.ra-step-title i { margin-left: 4px; color: #ff5b6e; font-style: normal; }
+.ra-step-title em { margin-left: 6px; color: #ffd23d; font-size: 12px; white-space: nowrap; }
+
+.ra-games { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+.ra-types { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.ra-choice { position: relative; box-sizing: border-box; min-width: 0; border: 1.5px solid #6d2bb0; border-radius: 13px; background: #1d0838; cursor: pointer; }
+.ra-choice:hover { border-color: #b44dff; }
+.ra-choice.is-on { border-color: #ffc83d; box-shadow: 0 0 10px rgba(255, 190, 40, .55); }
+.ra-choice:has(input:focus-visible) { outline: 2px solid #fff; outline-offset: 2px; }
+.ra-choice input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.ra-tick { position: absolute; top: -8px; right: -6px; display: grid; place-items: center; width: 21px; height: 21px; border-radius: 50%; background: #ffc83d; color: #1c0833; }
+.ra-tick svg { width: 13px; height: 13px; stroke-width: 4; }
+.ra-game { display: grid; grid-template-rows: 48px auto; place-items: center; gap: 4px; padding: 7px 5px; font-size: 12px; font-weight: 700; line-height: 1.15; text-align: center; }
+.ra-mark { display: grid; place-items: center; width: 100%; height: 48px; }
+.ra-mark img { max-width: 100%; max-height: 48px; object-fit: contain; border-radius: 6px; }
+.ra-type { display: flex; align-items: center; gap: 10px; min-height: 54px; padding: 7px 10px; }
+.ra-type > span:last-child { display: grid; min-width: 0; font-size: 14px; line-height: 1.2; }
+.ra-type small { margin-top: 2px; color: #cdb9ea; font-size: 12px; }
+.ra-person { position: relative; flex: none; color: #ffc83d; }
+.ra-person svg { display: block; width: 28px; height: 28px; }
+.ra-person b { position: absolute; right: -3px; bottom: 0; font-size: 16px; line-height: 1; }
+
+.ra-field { display: flex; align-items: center; gap: 10px; box-sizing: border-box; min-height: 46px; padding: 0 12px; border: 1.5px solid #6d2bb0; border-radius: 13px; background: #1d0838; }
+.ra-field:focus-within { border-color: #ffc83d; }
+.ra-field svg { flex: none; width: 22px; height: 22px; color: #ffc83d; }
+.ra-field input { flex: 1; min-width: 0; height: 43px; padding: 0; border: 0; outline: 0; background: transparent; color: #fff; font: 500 16px/1.2 inherit; font-family: inherit; }
+.ra-field input::placeholder { color: #cdb9ea; opacity: 1; }
+.ra-field input:-webkit-autofill { -webkit-text-fill-color: #fff; box-shadow: 0 0 0 60px #1d0838 inset; }
+
+.ra-page .ra-error { padding: 10px 12px; border: 1px solid #ff6b8a; border-radius: 12px; background: #3a1020; color: #ffd0da; font-size: 14px; }
+.ra-submit { display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%; min-height: 52px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #ffe45c, #ffab00); box-shadow: 0 0 16px rgba(255, 170, 0, .5); color: #1c0833; font-family: inherit; font-size: 19px; font-style: italic; font-weight: 900; text-transform: uppercase; cursor: pointer; }
+.ra-submit:disabled { opacity: .65; cursor: default; }
+.ra-submit:focus-visible, .ra-nav:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.ra-submit svg { width: 24px; height: 24px; }
+.ra-note { display: flex; align-items: center; gap: 10px; color: #d9c9f2; font-size: 13px; line-height: 1.4; }
+.ra-note svg { flex: none; width: 24px; height: 24px; color: #ffc83d; }
+
+.ra-sent { justify-items: center; margin-top: 14px; text-align: center; }
+.ra-sent-mark { display: grid; place-items: center; width: 58px; height: 58px; border-radius: 50%; background: #ffc83d; color: #1c0833; }
+.ra-sent-mark svg { width: 32px; height: 32px; stroke-width: 3.4; }
+.ra-sent h2 { font-size: 24px; }
+.ra-sent p { color: #e7dbfa; font-size: 15px; line-height: 1.5; }
+.ra-again { min-height: 44px; border: 0; background: none; color: #ffd56b; font: inherit; font-weight: 700; text-decoration: underline; cursor: pointer; }
+
+/* Phones: three games, then two. */
+@media (max-width: 480px) {
+  .ra-points { padding: 8px; }
+  .ra-points li { gap: 5px; font-size: 10.5px; line-height: 1.15; }
+  .ra-games { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .ra-game { grid-column: span 2; }
+  .ra-game:nth-child(n + 4) { grid-column: span 3; }
+}
+@media (max-width: 359px) {
+  .ra-step-title em { margin-left: 4px; font-size: 10px; }
+  .ra-type { gap: 8px; padding: 7px; }
+  .ra-type > span:last-child { font-size: 12.5px; }
+}

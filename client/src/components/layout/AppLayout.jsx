@@ -18,7 +18,7 @@ import { AccountSettings } from '../pages/AccountSettings'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { warmGamePictures } from '../../gamePictures'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
-import { useCashbackWaiting } from '../../cashbackWaiting'
+import { useAccountsWaiting, useCashbackWaiting } from '../../waitingNumbers'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import { useBellRing, useLogoShine } from '../../liveliness'
 import { warmUpPlayerPages } from '../../warmUp'
@@ -74,7 +74,7 @@ function ShiningPicture({ src, alt = '', className = '', shining, onShone }) {
   )
 }
 
-const AppLayoutContext = createContext({ unreadChatCount: 0, cashbackWaiting: 0, setHomeBanner: () => {} })
+const AppLayoutContext = createContext({ unreadChatCount: 0, cashbackWaiting: 0, accountsWaiting: 0, setHomeBanner: () => {} })
 
 export function useAppLayout() {
   return useContext(AppLayoutContext)
@@ -121,6 +121,7 @@ function AppShell({ route, children }) {
     { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
     { label: 'Daily Missions', picture: dailyMissionsPicture, to: '/customer/missions' },
     { label: 'Claim Game Credit', picture: claimCreditPicture, to: '/customer/game-credit' },
+    { label: 'Game Account', picture: PICTURES.complete, to: '/customer/request-account' },
     // Only while a promo is on.
     ...(roomFeatures.promos === true ? [{ label: 'Promos', picture: PICTURES.promos, to: '/customer/promos' }] : []),
     { label: 'Cashback', picture: cashbackPicture, to: '/customer/cashback' },
@@ -145,6 +146,7 @@ function AppShell({ route, children }) {
     'Rewards & Tiers': PICTURES.tiers,
     'Members Approval': PICTURES.approvals,
     'Game Credit': PICTURES.claim,
+    'Game Accounts': PICTURES.complete,
     'Game Credit Configuration': PICTURES.creditSettings,
     'All Transactions': PICTURES.transactions,
     'Tier Configuration': PICTURES.tiers,
@@ -183,6 +185,7 @@ function AppShell({ route, children }) {
     Cashback: '/supervisor/cashback',
     'Refer a Friend': '/supervisor/referrals',
     'Game Credit': '/supervisor/game-credit',
+    'Game Accounts': '/supervisor/game-accounts',
     Staff: '/supervisor/staff',
     'Game Room Features': '/supervisor/features',
     'PayFe Sync': '/supervisor/payfe-sync',
@@ -223,6 +226,7 @@ function AppShell({ route, children }) {
   const [notificationError, setNotificationError] = useState('')
   const [unreadChatCount, setUnreadChatCount] = useState(0)
   const cashbackWaiting = useCashbackWaiting(route === 'supervisor' && roomFeatures?.cashback === true, location.pathname)
+  const accountsWaiting = useAccountsWaiting(route === 'supervisor' && roomFeatures?.game_accounts === true, location.pathname)
   const [unreadChatError, setUnreadChatError] = useState('')
   const scrolled = useScrolled(route === 'customer')
   useHoldPageStill()
@@ -748,6 +752,9 @@ function AppShell({ route, children }) {
                 {(item.label === 'Support Chat' || item.label === 'Chat With Us') && unreadChatCount > 0 && (
                   <span className="chat-unread-badge" aria-label={`${unreadChatCount} unread chat messages`}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>
                 )}
+                {item.label === 'Game Accounts' && accountsWaiting > 0 && (
+                  <span className="chat-unread-badge" aria-label={`${accountsWaiting} game account requests waiting`}>{accountsWaiting > 99 ? '99+' : accountsWaiting}</span>
+                )}
                 {item.label === 'Cashback' && cashbackWaiting > 0 && (
                   <span className="chat-unread-badge" aria-label={`${cashbackWaiting} players with cashback to load`}>{cashbackWaiting > 99 ? '99+' : cashbackWaiting}</span>
                 )}
@@ -894,7 +901,7 @@ function AppShell({ route, children }) {
               <span>Home</span>
             </Link>
           )}
-          <AppLayoutContext.Provider value={{ unreadChatCount, cashbackWaiting, setHomeBanner }}>
+          <AppLayoutContext.Provider value={{ unreadChatCount, cashbackWaiting, accountsWaiting, setHomeBanner }}>
           {location.pathname.endsWith('/settings') && ['customer', 'supervisor', 'basic'].includes(route)
             ? (
               <AccountSettings

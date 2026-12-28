@@ -1,0 +1,51 @@
+/* "Need an account for your favorite game?" on the players' home page. The crown stands a little
+   above the box, like in Damian's design. */
+.ask-account {
+  position: relative;
+  display: grid;
+  grid-template-columns: 43% minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  min-height: 112px;
+  margin: 10px 0 0;
+  padding: 10px 12px 10px 0;
+  border: 2px solid #c65bff;
+  border-radius: 20px;
+  background: radial-gradient(60% 120% at 20% 60%, rgba(176, 44, 255, .5), transparent 70%), linear-gradient(120deg, #2a0a55, #12042a 60%, #2b0a52);
+  box-shadow: 0 0 14px rgba(190, 70, 255, .65), inset 0 0 14px rgba(190, 70, 255, .35);
+  color: #fff;
+  font-synthesis: style weight;
+  text-decoration: none;
+}
+.ask-account:hover { border-color: #e3a6ff; }
+.ask-account:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.ask-account-dragon { position: absolute; bottom: 0; left: 4px; width: 45%; max-width: 190px; height: auto; border-bottom-left-radius: 16px; }
+.ask-account-copy { grid-column: 2; display: grid; justify-items: center; gap: 8px; min-width: 0; text-align: center; }
+.ask-account-words { display: grid; justify-items: center; font-style: italic; font-weight: 900; line-height: 1.05; text-transform: uppercase; }
+.ask-account-words b { font-size: clamp(15px, 4.9vw, 24px); white-space: nowrap; }
+.ask-account-words small { margin: 2px 0; font-size: 11px; font-weight: 800; letter-spacing: .14em; }
+.ask-account-words strong { padding: 0 2px; background: linear-gradient(180deg, #ffe98a, #ff9d14); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: clamp(15px, 4.9vw, 24px); font-weight: 900; white-space: nowrap; }
+.ask-account-go { display: inline-flex; align-items: center; justify-content: center; gap: 8px; box-sizing: border-box; width: 100%; max-width: 210px; min-height: 36px; border-radius: 999px; background: linear-gradient(180deg, #ffe45c, #ffb300); box-shadow: 0 0 12px rgba(255, 170, 0, .55); color: #1c0833; font-size: 16px; font-style: italic; font-weight: 900; text-transform: uppercase; }
+.ask-account-go svg { width: 16px; height: 16px; stroke-width: 3.4; }
+
+/* Tablets and computers: one wide line. */
+@media (min-width: 700px) {
+  .ask-account { grid-template-columns: 200px minmax(0, 1fr); min-height: 116px; margin-top: 18px; padding: 12px 28px 12px 0; }
+  .ask-account-dragon { left: 14px; width: 184px; }
+  .ask-account-copy { grid-template-columns: minmax(0, 1fr) auto; align-items: center; justify-items: start; gap: 20px; text-align: left; }
+  .ask-account-words { justify-items: start; }
+  .ask-account-go { width: 200px; min-height: 46px; font-size: 18px; }
+}
+@media (min-width: 1100px) {
+  .ask-account { margin: 26px 0 18px; }
+  .ask-account-words :is(b, strong) { font-size: 28px; }
+}
+
+/* Only there once the staff sent a login. */
+.game-logins-link { display: flex; align-items: center; gap: 12px; margin-top: 10px; padding: 8px 14px 8px 10px; border: 1.5px solid rgba(245, 197, 66, .8); border-radius: 18px; background: var(--player-card); color: #fff; text-decoration: none; }
+.game-logins-link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.game-logins-link .stat-picture { flex: none; width: 40px; height: 40px; }
+.game-logins-link > span:not(.stat-picture) { flex: 1; display: grid; min-width: 0; font-size: 15px; }
+.game-logins-link small { overflow: hidden; color: #cdb9ea; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
+.game-logins-link > svg { flex: none; width: 18px; height: 18px; color: #ffc83d; }
+@media (min-width: 1100px) { .ask-account:has(+ .game-logins-link) { margin-bottom: 12px; } .game-logins-link { margin: 0 0 18px; } }

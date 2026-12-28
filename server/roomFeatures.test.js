@@ -57,6 +57,8 @@ const FEATURE_PAGES = [
   ['daily_missions', 'player', 'GET', '/api/customer/missions'],
   ['game_credit', 'staff', 'GET', '/api/game-credit/requests?status=all'],
   ['game_credit', 'player', 'GET', '/api/game-credit/me'],
+  ['game_accounts', 'staff', 'GET', '/api/game-accounts/requests'],
+  ['game_accounts', 'player', 'GET', '/api/game-accounts/me'],
   ['birthday_freeplay', 'staff', 'GET', '/api/birthday/verifications'],
   ['birthday_freeplay', 'player', 'GET', '/api/birthday/me'],
   ['referrals', 'staff', 'GET', '/api/referrals/manage'],

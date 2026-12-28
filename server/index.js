@@ -90,6 +90,7 @@ app.use('/api/lounge', requireFeature('game_lounge'), gameLoungeRouter);
 app.post('/api/didit/webhook', diditWebhook);
 app.use('/api/birthday', requireFeature('birthday_freeplay'), birthdayRouter);
 app.use('/api/game-credit', requireFeature('game_credit'), gameCreditRouter);
+app.use('/api/game-accounts', requireFeature('game_accounts'), require('./gameAccounts').router);
 app.use('/api/supervisor/tier-welcome', requireFeature('welcome_month'), tierWelcomeRouter);
 // The code lookup is public and checks the code's own room, so it sits before the room's switch.
 app.get('/api/referrals/code/:code', referrals.lookUpCode);

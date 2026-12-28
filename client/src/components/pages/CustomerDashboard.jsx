@@ -1,3 +1,4 @@
+import { AskAccountBanner } from '../ui/AskAccountBanner'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import config from '../../config'
@@ -529,6 +530,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
       <div className="dashboard-inner">
         {countdown && <DesktopCountdown planned={countdown} profileImage={profileImage} onReload={onReload} />}
         <DailySpinHome onWon={onSpinWon} />
+        <AskAccountBanner />
         <PromoHomeCards />
         <section className="welcome-banner">
           <div className="welcome-brand">

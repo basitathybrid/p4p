@@ -18,7 +18,7 @@ const API = config.REST_API.GameCredit
 const STATUS_LABELS = { pending: 'Pending', completed: 'Completed', cancelled: 'Cancelled', rejected: 'Rejected' }
 const REJECT_SUGGESTIONS = ['Wrong game username or ID', 'Game account not found', 'Duplicate request']
 
-async function requestJson(url, role, options = {}) {
+export async function requestJson(url, role, options = {}) {
   const token = localStorage.getItem(`p4p_${role}_token`)
   const response = await fetch(url, {
     cache: 'no-store',
@@ -35,7 +35,7 @@ async function requestJson(url, role, options = {}) {
 
 const formatPoints = (value) => Number(value || 0).toLocaleString('en-US')
 
-function formatDateTime(value) {
+export function formatDateTime(value) {
   const date = new Date(value)
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
@@ -44,11 +44,11 @@ function Coin({ name, size = 'md' }) {
   return <span className={`gc-coin gc-coin-${size}`} aria-hidden="true"><Icon name={name} /></span>
 }
 
-function StatusPill({ status }) {
+export function StatusPill({ status }) {
   return <span className={`gc-pill is-${status}`}>{STATUS_LABELS[status] || status}</span>
 }
 
-function Modal({ label, onClose, children }) {
+export function Modal({ label, onClose, children }) {
   useEffect(() => {
     const onKey = (event) => { if (event.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)

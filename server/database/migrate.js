@@ -1587,6 +1587,33 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Players ask the staff for an account in a game (Damian, 2026-12-28).
+    id: '060_game_account_requests',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS game_account_requests (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        customer_phone VARCHAR(20) NOT NULL,
+        game_room_id INT UNSIGNED NOT NULL,
+        game_name VARCHAR(60) NOT NULL,
+        account_type VARCHAR(10) NOT NULL,
+        full_name VARCHAR(100) NOT NULL,
+        email VARCHAR(254) NOT NULL,
+        contact_phone VARCHAR(30) NOT NULL,
+        status VARCHAR(10) NOT NULL DEFAULT 'pending',
+        staff_message VARCHAR(255) NULL,
+        login_id VARCHAR(64) NULL,
+        login_password VARBINARY(512) NULL,
+        login_sent_at DATETIME NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        processed_at DATETIME NULL,
+        processed_by VARCHAR(255) NULL,
+        INDEX idx_game_account_status (game_room_id, status, id),
+        INDEX idx_game_account_member (customer_phone, game_room_id, status),
+        CONSTRAINT fk_game_account_member FOREIGN KEY (customer_phone, game_room_id) REFERENCES applications(phone, game_room_id) ON DELETE CASCADE
+      ) CHARACTER SET utf8mb4`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

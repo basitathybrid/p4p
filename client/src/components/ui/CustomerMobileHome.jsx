@@ -1,3 +1,4 @@
+import { AskAccountBanner } from './AskAccountBanner'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import quickActionsPicture from '../../assets/gold/quick.png'
@@ -189,6 +190,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     <div className="customer-mobile-home">
       {countdown && <DiamondCountdown planned={countdown} title="You'll be Diamond in" steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />}
       <DailySpinHome onWon={onSpinWon} />
+      <AskAccountBanner />
       <PromoHomeCards />
       <section className={`cm-summary${welcome ? ' is-welcome' : ''}`} aria-label="Your membership">
         <div className="cm-summary-top">

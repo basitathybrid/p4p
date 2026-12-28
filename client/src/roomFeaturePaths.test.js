@@ -7,6 +7,8 @@ test('every switchable page belongs to its feature, for players, supervisors and
   assert.equal(featureForPath('/basic-user/missions/'), 'daily_missions')
   assert.equal(featureForPath('/supervisor/game-credit?tab=requests'), 'game_credit')
   assert.equal(featureForPath('/basic-user/game-credit-configuration'), 'game_credit')
+  assert.equal(featureForPath('/customer/request-account'), 'game_accounts')
+  assert.equal(featureForPath('/supervisor/game-accounts'), 'game_accounts')
   assert.equal(featureForPath('/supervisor/id-verifications'), 'birthday_freeplay')
   assert.equal(featureForPath('/customer/feed/12'), 'community_feed')
   assert.equal(featureForPath('/supervisor/lounge-reports'), 'game_lounge')

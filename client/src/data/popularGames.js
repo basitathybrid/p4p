@@ -19,6 +19,8 @@ export const POPULAR_GAMES = [
   { id: 'play4poker', name: '4 King Poker', image: fourKingPokerImg, size: [640, 213], effect: 'suits', url: 'https://4king.poker' },
 ]
 
+export const gamePicture = (name) => POPULAR_GAMES.find((game) => game.name === name)?.image
+
 export function getLoungeGame(slug) {
   return POPULAR_GAMES.find((game) => game.slug && game.slug === slug) || null
 }

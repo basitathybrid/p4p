@@ -44,6 +44,15 @@ const config = {
       Reject: (id) => `${ROOT_URL}game-credit/requests/${encodeURIComponent(id)}/reject`,
       Config: `${ROOT_URL}game-credit/config`,
     },
+    GameAccounts: {
+      Me: `${ROOT_URL}game-accounts/me`,
+      Request: `${ROOT_URL}game-accounts/me/requests`,
+      Logins: `${ROOT_URL}game-accounts/me/logins`,
+      Password: (id) => `${ROOT_URL}game-accounts/me/requests/${id}/password`,
+      Summary: `${ROOT_URL}game-accounts/summary`,
+      Requests: `${ROOT_URL}game-accounts/requests`,
+      Finish: (id, action) => `${ROOT_URL}game-accounts/requests/${id}/${action}`,
+    },
     Promos: {
       Me: `${ROOT_URL}promos/me`,
       Manage: `${ROOT_URL}promos/manage`,

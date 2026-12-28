@@ -1,0 +1,11 @@
+/* The login the staff send when they approve a game account request. */
+.ga-login { margin-top: 14px; padding: 14px; border: 1px solid rgba(245, 197, 66, .5); border-radius: 14px; background: #1a0b2d; }
+.ga-login h3 { margin: 0 0 10px; color: #ffd56b; font-size: .95rem; }
+.ga-login .gc-small { margin-bottom: 0; }
+.ga-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.ga-field { display: grid; gap: 5px; min-width: 0; }
+.ga-field span { color: #cdb7e6; font-size: .8rem; font-weight: 700; }
+.ga-field input { box-sizing: border-box; width: 100%; height: 44px; padding: 0 12px; border: 1.5px solid #8f3fd6; border-radius: 11px; outline: 0; background: #0d0517; color: #fff; font: inherit; font-size: 16px; }
+.ga-field input:focus { border-color: #ffc83d; }
+/* The narrowest phones: the two buttons share the space, so none sticks out. */
+@media (max-width: 359px) { .ga-login { padding: 12px; } .ga-login .gc-actions { flex-wrap: wrap; } .ga-login .gc-actions .gc-btn { flex: 1 1 auto; min-width: 0; padding-inline: 10px; } .ga-login .gc-actions { grid-template-columns: auto minmax(0, 1fr); } }

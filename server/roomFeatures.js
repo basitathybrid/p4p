@@ -14,6 +14,7 @@ const { writeAuditLog } = require('./auditLog');
 const FEATURES = [
   { key: 'daily_missions', label: 'Daily Missions', description: 'Missions players complete for reward points.' },
   { key: 'game_credit', label: 'Game Credit', description: 'Players trade their points for game credit.' },
+  { key: 'game_accounts', label: 'Game Account Requests', description: 'Players ask the staff for an account in a game, from the banner on their home page.' },
   { key: 'birthday_freeplay', label: 'Birthday Freeplay', description: 'Birthday freeplay and the ID check that comes with it.' },
   { key: 'referrals', label: 'Refer a Friend', description: 'Players invite friends and get points when the friend signs up and deposits.' },
   { key: 'promos', label: 'Promos', description: 'The first players bonus, the happy hour and the comment reward. Switching this off also ends a promo that is on.' },

@@ -5,6 +5,7 @@
 const FEATURE_PATHS = [
   ['daily_missions', ['/customer/missions', '/supervisor/missions', '/basic-user/missions']],
   ['game_credit', ['/customer/game-credit', '/supervisor/game-credit', '/basic-user/game-credit-configuration']],
+  ['game_accounts', ['/customer/request-account', '/customer/game-logins', '/supervisor/game-accounts']],
   ['birthday_freeplay', ['/customer/birthday', '/supervisor/birthday-freeplay', '/supervisor/id-verifications', '/basic-user/birthday-freeplay', '/basic-user/id-verifications']],
   ['referrals', ['/customer/refer', '/supervisor/referrals']],
   // The player's page is not listed: it goes back home by itself while no promo is on.
