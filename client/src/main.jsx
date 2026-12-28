@@ -13,7 +13,7 @@ import { watchPush } from './pushApp'
 
 initAnalytics()
 watchInstall(config.REST_API.Customer.HomeScreen)
-watchPush(config.REST_API.Customer.Push)
+watchPush({ customer: config.REST_API.Customer.Push, supervisor: config.REST_API.Supervisor.Push })
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

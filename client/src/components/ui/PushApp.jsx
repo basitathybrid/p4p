@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from 'react'
-import { choosePromos, hidePushLine, pushStore, turnOffPush, turnOnPush } from '../../pushApp'
-import { deviceOf, installStore, startInstall } from '../../installApp'
+import { choosePush, hidePushLine, pushStore, turnOffPush, turnOnPush } from '../../pushApp'
+import { deviceOf, installStore, openInstallGuide, startInstall } from '../../installApp'
 import { InstallLine } from './InstallApp'
 import { Icon } from './Icon'
 import './InstallApp.css'
 import './PushApp.css'
 
-const usePush = () => useSyncExternalStore(pushStore.subscribe, pushStore.get)
+export const usePush = () => useSyncExternalStore(pushStore.subscribe, pushStore.get)
 
 // The one slim line at the top of the player's home page: notifications first, where one tap
 // switches them on, else "Add to Home Screen" (which an iPhone needs before notifications).
@@ -27,7 +27,7 @@ export function HomeLine() {
   )
 }
 
-function Switch({ label, note, checked, disabled, onChange }) {
+export function Switch({ label, note, checked, disabled, onChange }) {
   return (
     <label className="push-switch">
       <span><b>{label}</b><small>{note}</small></span>
@@ -49,22 +49,23 @@ function allowSteps() {
   return ['Click the icon left of the address.', 'Set Notifications to Allow.', 'Load this page again.']
 }
 
-function Help({ way }) {
+// staff: a supervisor's own Home Screen icon.
+export function Help({ way, staff = false }) {
   if (way === 'blocked') return <><p className="push-note">Notifications are blocked for Play4Perks on this device. To allow them:</p><Steps steps={allowSteps()} /></>
   if (way === 'update') return <p className="push-note">Your iPhone needs iOS 16.4 or newer for notifications. Update it in Settings, General, Software Update.</p>
   if (way === 'inapp') return <p className="push-note">Open Play4Perks in Safari or Chrome to turn on notifications. They don’t work inside this app.</p>
   // iPhone and iPad in a browser. Without a guide to offer, the icon is on the Home Screen already.
-  const canAdd = Boolean(installStore.get().way)
+  const canAdd = staff || Boolean(installStore.get().way)
   return (
     <>
       <p className="push-note">Apple allows notifications only from your Home Screen:</p>
-      <Steps steps={[canAdd ? 'Add Play4Perks to your Home Screen.' : 'Go to your Home Screen.', 'Open it from the lion icon and sign in.', 'Tap Turn on at the top of Home, then Allow.']} />
-      {canAdd && <button type="button" className="edit-btn" onClick={startInstall}>Show me how to add it</button>}
+      <Steps steps={[canAdd ? 'Add Play4Perks to your Home Screen.' : 'Go to your Home Screen.', 'Open it from the lion icon and sign in.', staff ? 'Open Settings and switch on Notifications.' : 'Tap Turn on at the top of Home, then Allow.']} />
+      {canAdd && <button type="button" className="edit-btn" onClick={staff ? openInstallGuide : startInstall}>Show me how to add it</button>}
     </>
   )
 }
 
-// In Settings.
+// In the player's Settings.
 export function PushSettings() {
   const { known, way, on, promos, busy, problem } = usePush()
   if (!known || !way) return null
@@ -77,7 +78,7 @@ export function PushSettings() {
       {way === 'ask' ? (
         <>
           <Switch label="Notifications" note="Your claims, points, game accounts and messages from our team" checked={on} disabled={busy} onChange={(next) => (next ? turnOnPush() : turnOffPush())} />
-          {on && <Switch label="Promos and daily missions" note="When a promo starts, and a reminder for your missions" checked={promos} disabled={busy} onChange={choosePromos} />}
+          {on && <Switch label="Promos and daily missions" note="When a promo starts, and a reminder for your missions" checked={promos} disabled={busy} onChange={(next) => choosePush({ promos: next })} />}
         </>
       ) : <Help way={way} />}
       {problem && <p className="push-problem" role="alert">{problem}</p>}

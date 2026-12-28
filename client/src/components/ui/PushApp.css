@@ -22,3 +22,12 @@
 .push-steps li::before { content: counter(step); display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(180deg, #ffe08a, #f5a81c); color: #2a0d4f; font-size: 12.5px; font-weight: 800; }
 .push-settings .edit-btn { margin-top: 14px; }
 .push-problem { margin: 10px 0 0; color: #ff9da6; font-size: 13.5px; }
+
+/* Supervisors (StaffPush.jsx) */
+.staff-push-line { margin-bottom: 14px; }
+.staff-push-kinds { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); column-gap: 36px; margin: 6px 0; padding: 4px 0; border-block: 1px solid rgba(245, 197, 66, .22); }
+.staff-push-kinds .push-switch + .push-switch { margin-top: 0; padding-top: 4px; border-top: 0; }
+.staff-push-hours { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding-top: 6px; }
+.staff-push-hours label { display: inline-flex; align-items: center; gap: 8px; color: #e5daf8; font-size: 14px; font-weight: 700; }
+.staff-push-hours select { min-height: 44px; padding: 0 12px; border: 1px solid rgba(245, 197, 66, .5); border-radius: 11px; background: #1c0a38; color: #fff; font: 600 16px 'Manrope', Arial, sans-serif; }
+.staff-push-hours small { color: #cdbcf0; font-size: 12.5px; }

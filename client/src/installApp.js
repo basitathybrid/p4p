@@ -120,6 +120,12 @@ export function sayInstalled() {
   update()
 }
 
+// For supervisors, whose account keeps no list of devices: the guide, whatever is known here.
+export function openInstallGuide() {
+  const { userAgent, maxTouchPoints } = window.navigator
+  update({ guide: installWay({ userAgent, touchPoints: maxTouchPoints, standalone: isStandalone() }) })
+}
+
 export const closeInstallGuide = () => update({ guide: null })
 
 export async function startInstall() {

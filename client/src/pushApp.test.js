@@ -34,3 +34,11 @@ test('The service worker never keeps pages or files', () => {
   const code = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8')
   assert.ok(!/addEventListener\('fetch'|caches\./.test(code))
 })
+
+test('The service worker opens only players’ and supervisors’ pages', () => {
+  const code = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8')
+  const areaOf = new Function('path', `return ${/areaOf = \(path\) => (.+)/.exec(code)[1]}`)
+  assert.deepEqual(['/customer/promos', '/supervisor', '/supervisor/chat', '/supervisorlogin', '/customers', '/rules'].map(areaOf), ['customer', 'supervisor', 'supervisor', undefined, undefined, undefined])
+  const staff = JSON.parse(readFileSync(new URL('../public/manifest-staff.json', import.meta.url), 'utf8'))
+  assert.deepEqual([staff.start_url, staff.id, staff.scope], ['/supervisor', '/supervisor', '/'])
+})

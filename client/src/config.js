@@ -117,6 +117,7 @@ const config = {
       ProfilePicture: `${ROOT_URL}supervisor/profile-picture`,
       Customers: `${ROOT_URL}supervisor/customers`,
       Scan: `${ROOT_URL}supervisor/scan`,
+      Push: `${ROOT_URL}supervisor/push`,
       DeletePlayer: (phone) => `${ROOT_URL}supervisor/players/${encodeURIComponent(phone)}`,
       MissionRewards: (phone) => `${ROOT_URL}supervisor/customers/${encodeURIComponent(phone)}/mission-rewards`,
       AuditLogs: `${ROOT_URL}supervisor/audit-logs`,

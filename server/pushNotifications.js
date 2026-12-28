@@ -7,7 +7,6 @@
 // It reads what is stored instead of being told, so nothing is sent for a change that was undone
 // and nothing is lost when the server restarts. push_log holds what was sent, so each thing goes
 // out once. No password, phone number or game login is ever in a message (see `privateText`).
-const crypto = require('crypto');
 const express = require('express');
 const db = require('./db');
 const webPush = require('./webPush');
@@ -15,6 +14,8 @@ const { requireCustomerAuth } = require('./auth');
 const { featureOnSql } = require('./roomFeatures');
 const { easternDateString, easternIso, missionDayString, toEasternWallTime } = require('./easternTime');
 const { DEFAULTS, NAMES, nextHappyHour } = require('./promos');
+const { hash, claim, deliver, usedElsewhere, answer, refuse } = require('./pushTools');
+const { staffNews } = require('./staffPush');
 
 const JOB_SECONDS = 10;
 const MAX_DEVICES = 10; // per player; the oldest goes
@@ -71,26 +72,6 @@ function promoMessage(kind, rules, { live = false, today = false } = {}) {
 
 const parseJson = (value) => (typeof value === 'string' ? JSON.parse(value) : value);
 const DEVICE_SQL = 's.id, s.phone, s.endpoint, s.p256dh, s.auth';
-
-// Notes it as sent first, so two runs can never send the same thing twice.
-async function claim(key) {
-  const [result] = await db.query('INSERT IGNORE INTO push_log (push_key) VALUES (?)', [key]);
-  return result.affectedRows > 0;
-}
-
-async function deliver(jobs, send) {
-  const queue = [...jobs];
-  let sent = 0;
-  const work = async () => {
-    for (let job = queue.shift(); job; job = queue.shift()) {
-      const result = await send(job.device, job.message, job.options);
-      if (result === 'sent') sent += 1;
-      if (result === 'gone') await db.query('DELETE FROM push_subscriptions WHERE id = ?', [job.device.id]);
-    }
-  };
-  await Promise.all(Array.from({ length: Math.min(10, queue.length) }, work));
-  return sent;
-}
 
 // The names of the rooms, for players who are in more than one.
 async function roomNames(phones) {
@@ -227,7 +208,7 @@ async function missionReminder(now, send) {
 async function processPush({ now = new Date(), send = webPush.send } = {}) {
   let sent = 0;
   // One kind of message that fails must not hold up the others.
-  for (const step of [() => ownNotices(now, send), () => chatReplies(send), () => promoNews(now, send), () => missionReminder(now, send)]) {
+  for (const step of [() => ownNotices(now, send), () => chatReplies(send), () => promoNews(now, send), () => missionReminder(now, send), () => staffNews(now, send)]) {
     try { sent += await step(); } catch (error) { console.error('phone notifications failed:', error); }
   }
   return sent;
@@ -252,17 +233,6 @@ function startPushJobs() {
 
 const router = express.Router();
 router.use((req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); }, requireCustomerAuth, express.json({ limit: '4kb' }));
-
-const hash = (endpoint) => crypto.createHash('sha256').update(endpoint).digest('hex');
-const answer = (work) => async (req, res) => {
-  try {
-    await work(req, res);
-  } catch (error) {
-    console.error('phone notification switch failed:', error);
-    res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Something went wrong. Please try again.' });
-  }
-};
-const refuse = (res, status, code, message) => res.status(status).json({ success: false, code, message });
 
 // The key a browser needs to switch them on; null while this server has none.
 router.get('/', (req, res) => res.json({ success: true, key: webPush.isReady() ? webPush.publicKey() : null }));
@@ -297,13 +267,13 @@ router.put('/', answer(async (req, res) => {
 }));
 
 router.post('/off', answer(async (req, res) => {
-  await db.query('DELETE FROM push_subscriptions WHERE endpoint_hash = ? AND phone = ?', [hash(String(req.body?.endpoint || '')), req.customerPhone]);
-  return res.json({ success: true, on: false });
+  await db.query('DELETE FROM push_subscriptions WHERE endpoint_hash = ? AND phone = ?', [hash(req.body?.endpoint), req.customerPhone]);
+  return res.json({ success: true, on: false, keep: await usedElsewhere(req.body?.endpoint, 'push_subscriptions') });
 }));
 
 // Signed out: nothing arrives on this device until the same player signs in again.
 router.post('/pause', answer(async (req, res) => {
-  await db.query('UPDATE push_subscriptions SET active = 0 WHERE endpoint_hash = ? AND phone = ?', [hash(String(req.body?.endpoint || '')), req.customerPhone]);
+  await db.query('UPDATE push_subscriptions SET active = 0 WHERE endpoint_hash = ? AND phone = ?', [hash(req.body?.endpoint), req.customerPhone]);
   return res.json({ success: true });
 }));
 

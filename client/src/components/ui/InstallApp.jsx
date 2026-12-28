@@ -90,7 +90,7 @@ function CopyLink() {
 }
 
 // The guide, for devices where the player has to do it by hand. Once per page, in AppLayout.
-export function InstallGuide() {
+export function InstallGuide({ staff = false }) {
   const { guide } = useInstall()
   const steps = GUIDES[guide]
   if (!steps) return null
@@ -109,7 +109,7 @@ export function InstallGuide() {
         ))}
       </ol>
       {!inApp && !guide.startsWith('android') && <p className="install-guide-note">You may need to sign in once more there.</p>}
-      {inApp ? <CopyLink /> : <button type="button" className="install-guide-done" onClick={() => { sayInstalled(); closeInstallGuide() }}>I’ve added it</button>}
+      {inApp ? <CopyLink /> : <button type="button" className="install-guide-done" onClick={() => { if (!staff) sayInstalled(); closeInstallGuide() }}>I’ve added it</button>}
     </Popup>
   )
 }

@@ -438,6 +438,7 @@ function AppShell({ route, children }) {
 
       const token = localStorage.getItem('p4p_supervisor_token')
       if (token) {
+        loadPush('supervisor')
         fetch(config.REST_API.Supervisor.Profile, {
           headers: { Authorization: 'Bearer ' + token },
         })
@@ -536,7 +537,7 @@ function AppShell({ route, children }) {
 
   // Signs out of this dashboard only; other dashboards open in other tabs stay signed in.
   const handleLogout = () => {
-    if (route === 'customer') pausePush()
+    if (route === 'customer' || route === 'supervisor') pausePush()
     const keys = {
       supervisor: ['p4p_supervisor_token', 'p4p_supervisor_name', 'p4p_supervisor_email'],
       basic: ['p4p_basic_token', 'p4p_basic_username', 'p4p_basic_email'],
@@ -826,7 +827,7 @@ function AppShell({ route, children }) {
         </button>
       </aside>
 
-      {route === 'customer' && <InstallGuide />}
+      {(route === 'customer' || route === 'supervisor') && <InstallGuide staff={route === 'supervisor'} />}
 
       <main className="main-panel">
         <header className="topbar">

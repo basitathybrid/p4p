@@ -1,9 +1,15 @@
 // Notifications on this phone or computer, also while Play4Perks is closed (public/sw.js shows
-// them, server/pushNotifications.js sends them). Each player switches them on, on each device.
+// them; server/pushNotifications.js and staffPush.js send them). Each player or supervisor switches
+// them on, on each device.
 import { deviceOf, installWay } from './installApp.js'
 
 export const HIDE_DAYS = 30
-const HIDDEN_KEY = 'p4p_push_hidden_at'
+
+// Whose notifications this page is about: loadPush says so when their pages open.
+const ROLES = {
+  customer: { tokenKey: 'p4p_customer_token', hiddenKey: 'p4p_push_hidden_at', pages: /^\/customer(\/|\?|$)/ },
+  supervisor: { tokenKey: 'p4p_supervisor_token', hiddenKey: 'p4p_staff_push_hidden_at', pages: /^\/supervisor(\/|\?|$)/ },
+}
 
 // What the player can do here:
 // 'ask' (one tap switches them on), 'blocked' (said no before: only the phone's own settings can
@@ -34,8 +40,10 @@ export function keyBytes(text) {
 const read = (key) => { try { return window.localStorage.getItem(key) } catch { return null } }
 
 // known: whether we have heard from the server; until then nothing is offered.
-let state = { known: false, way: null, on: false, promos: true, busy: false, hidden: false, problem: '' }
-let api = ''
+// promos: a player's second switch. off (kinds not wanted) and quiet ({ from, to } or null): a supervisor's.
+let state = { known: false, way: null, on: false, promos: true, off: [], quiet: null, busy: false, hidden: false, problem: '' }
+let role = 'customer'
+let urls = {}
 let serverKey = null
 let loadedFor = null
 const listeners = new Set()
@@ -59,8 +67,8 @@ function currentWay() {
   })
 }
 
-async function call(path, method, body, token = read('p4p_customer_token')) {
-  const response = await fetch(`${api}${path}`, {
+async function call(path, method, body, token = read(ROLES[role].tokenKey)) {
+  const response = await fetch(`${urls[role]}${path}`, {
     method, cache: 'no-store', keepalive: Boolean(body),
     headers: { Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body && JSON.stringify(body),
@@ -78,16 +86,22 @@ async function subscription() {
 }
 
 // Called once, before the page is drawn: a tap on a notification while the app is open.
-export function watchPush(url) {
-  api = url
+export function watchPush(byRole) {
+  urls = byRole
   navigator.serviceWorker?.addEventListener('message', ({ data }) => {
-    if (data?.type === 'p4p-open' && /^\/customer(\/|\?|$)/.test(data.path) && read('p4p_customer_token')) window.location.assign(data.path)
+    if (data?.type !== 'p4p-open') return
+    if (Object.values(ROLES).some(({ pages, tokenKey }) => pages.test(data.path) && read(tokenKey))) window.location.assign(data.path)
   })
 }
 
-// With the player's account: is it on here, for this player?
-export async function loadPush() {
-  const token = read('p4p_customer_token')
+// With the account: is it on here, for this player or supervisor?
+export async function loadPush(who = 'customer') {
+  if (role !== who) {
+    role = who
+    loadedFor = null
+    update({ known: false, on: false })
+  }
+  const token = read(ROLES[role].tokenKey)
   if (!token || loadedFor === token) return
   loadedFor = token
   try {
@@ -95,9 +109,9 @@ export async function loadPush() {
     serverKey = key
     const way = key ? currentWay() : null
     const mine = way === 'ask' && Notification.permission === 'granted' ? await subscription() : null
-    const saved = mine ? await call('/check', 'POST', { endpoint: mine.endpoint }) : { on: false, promos: true }
+    const saved = mine ? await call('/check', 'POST', { endpoint: mine.endpoint }) : { on: false }
     if (loadedFor !== token) return
-    update({ known: true, way, on: saved.on, promos: saved.promos, hidden: lineHidden(read(HIDDEN_KEY)), problem: '' })
+    update({ known: true, way, on: saved.on, promos: saved.promos ?? true, off: saved.off || [], quiet: saved.quiet || null, hidden: lineHidden(read(ROLES[role].hiddenKey)), problem: '' })
   } catch {
     if (loadedFor !== token) return
     loadedFor = null
@@ -105,9 +119,10 @@ export async function loadPush() {
   }
 }
 
-const save = (mine, promos) => {
+const save = (mine, { promos, off, quiet }) => {
   const { keys } = mine.toJSON()
-  return call('', 'PUT', { endpoint: mine.endpoint, p256dh: keys.p256dh, auth: keys.auth, promos })
+  const choices = role === 'customer' ? { promos } : { off, quiet, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'America/New_York' }
+  return call('', 'PUT', { endpoint: mine.endpoint, p256dh: keys.p256dh, auth: keys.auth, ...choices })
 }
 
 export async function turnOnPush() {
@@ -130,7 +145,7 @@ export async function turnOnPush() {
       await old.unsubscribe()
       mine = await registration.pushManager.subscribe(options)
     }
-    await save(mine, state.promos)
+    await save(mine, state)
     update({ on: true })
   } catch (error) {
     console.error('notifications could not be switched on:', error)
@@ -146,8 +161,9 @@ export async function turnOffPush() {
   try {
     const mine = await subscription()
     if (mine) {
-      await call('/off', 'POST', { endpoint: mine.endpoint })
-      await mine.unsubscribe().catch(() => {})
+      // A player and a supervisor on the same browser share its address: keep it for the other one.
+      const { keep } = await call('/off', 'POST', { endpoint: mine.endpoint })
+      if (!keep) await mine.unsubscribe().catch(() => {})
     }
     update({ on: false })
   } catch (error) {
@@ -157,23 +173,25 @@ export async function turnOffPush() {
   }
 }
 
-export async function choosePromos(promos) {
+// { promos }, { off } or { quiet }
+export async function choosePush(change) {
   if (state.busy) return
-  update({ busy: true, problem: '', promos })
+  const before = Object.fromEntries(Object.keys(change).map((key) => [key, state[key]]))
+  update({ busy: true, problem: '', ...change })
   try {
     const mine = await subscription()
     if (!mine) { update({ on: false }); return }
-    await save(mine, promos)
+    await save(mine, state)
   } catch (error) {
-    update({ promos: !promos, problem: error.message })
+    update({ ...before, problem: error.message })
   } finally {
     update({ busy: false })
   }
 }
 
-// Signing out: nothing arrives here until this player signs in again.
+// Signing out: nothing arrives here until the same person signs in again.
 export function pausePush() {
-  const token = read('p4p_customer_token')
+  const token = read(ROLES[role].tokenKey)
   loadedFor = null
   const wasOn = state.on
   update({ known: false, on: false })
@@ -181,6 +199,6 @@ export function pausePush() {
 }
 
 export function hidePushLine() {
-  try { window.localStorage.setItem(HIDDEN_KEY, String(Date.now())) } catch { /* private window */ }
+  try { window.localStorage.setItem(ROLES[role].hiddenKey, String(Date.now())) } catch { /* private window */ }
   update({ hidden: true })
 }

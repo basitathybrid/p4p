@@ -1785,6 +1785,29 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Phone notifications for supervisors, per device (staffPush.js).
+    id: '071_staff_push',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS staff_push_subscriptions (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        supervisor_id BIGINT UNSIGNED NOT NULL,
+        endpoint_hash CHAR(64) NOT NULL,
+        endpoint VARCHAR(1000) NOT NULL,
+        p256dh VARCHAR(120) NOT NULL,
+        auth VARCHAR(40) NOT NULL,
+        off_kinds VARCHAR(200) NOT NULL DEFAULT '',
+        quiet_from TINYINT UNSIGNED NULL,
+        quiet_to TINYINT UNSIGNED NULL,
+        time_zone VARCHAR(64) NOT NULL DEFAULT 'America/New_York',
+        active TINYINT(1) NOT NULL DEFAULT 1,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_staff_push_endpoint (endpoint_hash),
+        KEY idx_staff_push_supervisor (supervisor_id, active),
+        CONSTRAINT fk_staff_push_supervisor FOREIGN KEY (supervisor_id) REFERENCES supervisors(id) ON DELETE CASCADE
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

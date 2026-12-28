@@ -13,6 +13,7 @@ import { uploadProblem } from '../../uploadFiles'
 import { useIsMasterSupervisor } from '../../bannerAccess'
 import { useRoomFeatures } from '../../roomFeatures'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
+import { StaffPushLine } from '../ui/StaffPush'
 import { SupervisorMobileHome } from '../ui/SupervisorMobileHome'
 import { RoomLinkBox } from '../ui/RoomLinkBox'
 import { FeedHomeSection } from '../feed/CustomerFeed'
@@ -666,6 +667,7 @@ export function SupervisorDashboard() {
     }
     return (
       <>
+        <StaffPushLine />
         <SupervisorMobileHome stats={stats} />
         <RoomLinkBox />
         {/* Renders nothing; keeps the stat counts loading exactly as on desktop. */}
@@ -676,6 +678,7 @@ export function SupervisorDashboard() {
 
   return (
     <>
+      <StaffPushLine />
       <div className="page-header compact">
         <div className="page-header-title-wrap">
           <div className="supervisor-profile-upload">
