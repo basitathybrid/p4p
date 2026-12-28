@@ -41,10 +41,11 @@ import { SupervisorCommunityPage } from './components/feed/SupervisorCommunity'
 import { SupportChatPage } from './components/pages/SupportChat'
 import Home from './pages/Home'
 import { endAnonymousSupportSession } from './anonymousSupportSession'
-import { HOME_PATH, isFullScreenPage, isHomePath, OLD_HOME_PATHS } from './routes'
-import { AppLayout } from './components/layout/AppLayout'
+import { HOME_PATH, isFullScreenPage, isHomePath, OLD_HOME_PATHS, waitingRedirect } from './routes'
+import { AppLayout, PlainLayout } from './components/layout/AppLayout'
 import { GlobalLoader } from './components/ui/GlobalLoader'
 import { trackPageView } from './analytics'
+import { WaitingRoomPage } from './components/pages/WaitingRoom'
 import { isChatLocked, isPathOn, useRoomFeatures } from './roomFeatures'
 import LiveChatButton from './components/ui/LiveChatButton'
 import { openLiveChat } from './liveChat'
@@ -71,6 +72,7 @@ function ProtectedRoute({ children, allowedRole }) {
       : 'p4p_customer_token'
   const token = localStorage.getItem(tokenKey)
   const [authStatus, setAuthStatus] = useState(token ? 'checking' : 'invalid')
+  const [waiting, setWaiting] = useState(false)
   const loginPath = allowedRole === 'supervisor' ? '/supervisorlogin' : allowedRole === 'basic' ? '/basicuserlogin' : '/login'
 
   useEffect(() => {
@@ -90,6 +92,7 @@ function ProtectedRoute({ children, allowedRole }) {
         // on the login page.
         if (response.status === 401 && ['ACCOUNT_OFF', 'ROOM_FROZEN'].includes(data?.code)) window.sessionStorage.setItem('p4p_login_notice', data.message)
         if (!response.ok || data?.role !== allowedRole) throw new Error('Invalid dashboard session.')
+        setWaiting(Boolean(data.waiting))
         setAuthStatus('valid')
       })
       .catch(() => {
@@ -108,6 +111,26 @@ function ProtectedRoute({ children, allowedRole }) {
   if (authStatus !== 'valid') return <GlobalLoader message="Loading..." />
 
   if (allowedRole === 'customer' && mustChooseGameRoom(pathname)) return <Navigate to="/customer/choose-room" replace />
+
+  if (allowedRole === 'customer') {
+    const elsewhere = waitingRedirect(pathname, waiting)
+    if (elsewhere) return <Navigate to={elsewhere} replace />
+    // No menus while waiting: only a way back.
+    if (waiting && !isFullScreenPage(pathname)) {
+      return (
+        <PlainLayout route="customer">
+          <main className="choose-room-shell">
+            <div className="waiting-join">
+              {children}
+              {/join-room/i.test(pathname)
+                ? <Link to="/customer/choose-room" className="choose-room-join">Your game rooms</Link>
+                : <Link to="/customer/waiting" className="choose-room-join">Back</Link>}
+            </div>
+          </main>
+        </PlainLayout>
+      )
+    }
+  }
 
   // One header and menu for all pages of a dashboard: they stay put while the page inside changes.
   return (
@@ -197,6 +220,7 @@ function App() {
       <Route path="/customer/rules" element={<ProtectedRoute allowedRole="customer"><CustomerRulesPage /></ProtectedRoute>} />
       <Route path="/customer/settings" element={<ProtectedRoute allowedRole="customer"><CustomerPage /></ProtectedRoute>} />
       <Route path="/customer/choose-room" element={<ProtectedRoute allowedRole="customer"><ChooseGameRoomPage /></ProtectedRoute>} />
+      <Route path="/customer/waiting" element={<ProtectedRoute allowedRole="customer"><WaitingRoomPage /></ProtectedRoute>} />
       <Route path="/customer/join-room" element={<ProtectedRoute allowedRole="customer"><JoinGameRoomPage /></ProtectedRoute>} />
       <Route path="/basic-user" element={<ProtectedRoute allowedRole="basic"><BasicUserPage /></ProtectedRoute>} />
       <Route path="/basic-user/customers" element={<ProtectedRoute allowedRole="basic"><BasicUserPage section="customers" /></ProtectedRoute>} />

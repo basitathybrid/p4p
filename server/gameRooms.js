@@ -81,12 +81,14 @@ const leftSql = (clock, phone, room) => `COALESCE((SELECT room_exit.${clock} FRO
 
 // True when the player is a current member of the room: approved, or waiting for approval.
 // A player the room turned down is no longer a member, so an old sign-in opens nothing there.
+// The player's status in the room ('approved', or 'pending_review' while the staff check them),
+// or false for someone who is not in it.
 async function isActiveMember(phone, roomId, conn = db) {
   const [rows] = await conn.query(
-    `SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ? AND status <> 'rejected' AND ${ROOM_OPEN_SQL} LIMIT 1`,
+    `SELECT status FROM applications WHERE phone = ? AND game_room_id = ? AND status <> 'rejected' AND ${ROOM_OPEN_SQL} LIMIT 1`,
     [phone, roomId],
   );
-  return Boolean(rows[0]);
+  return rows[0]?.status || false;
 }
 
 // A staff sign-in (supervisor or basic user) opens its room only while the account is still on

@@ -121,9 +121,12 @@ function validateFile(type, data) {
   return null;
 }
 
-async function getApprovedCustomer(phone, gameRoomId) {
+// A player still waiting for approval may ask the staff questions too; one who was turned down may not.
+const CHAT_STATUSES = "('approved', 'pending_review')";
+
+async function getChatCustomer(phone, gameRoomId) {
   const [rows] = await db.query(
-    "SELECT phone, name FROM applications WHERE phone = ? AND game_room_id = ? AND status = 'approved'",
+    `SELECT phone, name FROM applications WHERE phone = ? AND game_room_id = ? AND status IN ${CHAT_STATUSES}`,
     [phone, gameRoomId],
   );
   return rows[0] || null;
@@ -146,7 +149,7 @@ async function authorizeConversation(req, res, next) {
 
   try {
     if (req.chatPhone) {
-      req.chatCustomer = await getApprovedCustomer(req.chatPhone, req.chatRoomId);
+      req.chatCustomer = await getChatCustomer(req.chatPhone, req.chatRoomId);
       if (!req.chatCustomer) {
         return res.status(404).json({ success: false, message: 'Conversation not found.' });
       }
@@ -319,7 +322,7 @@ router.get('/unread', async (req, res) => {
              LEFT JOIN applications a ON a.phone = m.customer_phone AND a.game_room_id = m.game_room_id
              WHERE m.game_room_id = ? AND m.read_at IS NULL AND m.sender_role IN ('customer', 'anonymous')
                AND m.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
-               AND (m.customer_phone IS NULL OR a.status = 'approved')`;
+               AND (m.customer_phone IS NULL OR a.status IN ${CHAT_STATUSES})`;
       params = [requestRoomId(req)];
     } else {
       const column = req.user.role === 'customer' ? 'customer_phone' : 'anonymous_session_id';
@@ -355,7 +358,7 @@ router.get('/conversations', async (req, res) => {
                  ORDER BY details.id ASC LIMIT 1),
                 'Anonymous visitor'
               ) ELSE COALESCE(a.name, 'Anonymous visitor') END AS name,
-              m.customer_phone IS NULL AS isAnonymous,
+              m.customer_phone IS NULL AS isAnonymous, COALESCE(a.status = 'pending_review', 0) AS isWaiting,
               m.id AS lastMessageId, m.created_at AS lastMessageAt, latest.unread_count AS unreadCount,
               m.sender_role AS lastSenderRole,
               (SELECT staff.sender_name FROM support_messages staff WHERE staff.id = latest.last_staff_id) AS lastAnsweredBy,
@@ -371,7 +374,7 @@ router.get('/conversations', async (req, res) => {
                     SUM(read_at IS NULL AND sender_role IN ('customer', 'anonymous')) AS unread_count
              FROM support_messages
              WHERE game_room_id = ? AND ${retentionFilter} GROUP BY customer_phone, anonymous_session_id) latest ON latest.last_id = m.id
-       WHERE m.game_room_id = ? AND m.id < ? AND (m.customer_phone IS NULL OR a.status = 'approved')
+       WHERE m.game_room_id = ? AND m.id < ? AND (m.customer_phone IS NULL OR a.status IN ${CHAT_STATUSES})
        ORDER BY m.id DESC LIMIT 51`, [requestRoomId(req), requestRoomId(req), before],
     );
     // Ages come from the database clock, so they stay right whatever time zone the
@@ -379,6 +382,7 @@ router.get('/conversations', async (req, res) => {
     // unanswered message has waited for a staff reply (null when nothing is waiting).
     const conversations = rows.slice(0, 50).map((row) => ({
       ...row,
+      isWaiting: Boolean(Number(row.isWaiting)),
       lastMessageSecondsAgo: row.lastMessageSecondsAgo === null || row.lastMessageSecondsAgo === undefined
         ? null : Math.max(0, Number(row.lastMessageSecondsAgo)),
       waitingSeconds: row.waitingSeconds === null || row.waitingSeconds === undefined

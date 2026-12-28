@@ -11,7 +11,7 @@ test('mission reward history is supervisor-only, paginated and scoped to the cus
   const originalQuery = db.query;
   const queries = [];
   db.query = async (sql, params) => {
-    if (sql.includes('SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ?')) return [[{ found: 1 }]];
+    if (/SELECT (1 AS found FROM applications WHERE|status FROM applications WHERE phone = \? AND game_room_id = \? AND status <> 'rejected')/.test(sql)) return [[{ found: 1, status: 'approved' }]];
     queries.push({ sql, params });
     if (sql.includes('FROM applications')) return params[0] === '19195550147' ? [[{ phone: params[0] }]] : [[]];
     if (sql.includes('AS total')) return [[{ total: 26 }]];
@@ -65,7 +65,7 @@ test('mission reward history surfaces database errors', async () => {
   const originalError = console.error;
   db.query = async (sql) => {
     // The player is in the supervisor's game room; the reward history query then fails.
-    if (sql.includes('SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ?')) return [[{ found: 1 }]];
+    if (/SELECT (1 AS found FROM applications WHERE|status FROM applications WHERE phone = \? AND game_room_id = \? AND status <> 'rejected')/.test(sql)) return [[{ found: 1, status: 'approved' }]];
     throw new Error('database unavailable');
   };
   console.error = () => {};

@@ -38,17 +38,18 @@ function readSession() {
 }
 
 // Hidden while the platform owner has Support Chat switched off for this game room (the
-// public home page follows Freeplay Kingz). `boxed`: the button is a box of the page, drawn in `slot`.
-export default function AnonymousSupportWidget({ role = 'anonymous', boxed = false, slot = null }) {
+// public home page follows Freeplay Kingz). `boxed`: the button is a box of the page, drawn in `slot`. `label`: a wide
+// button with these words instead, also in `slot`.
+export default function AnonymousSupportWidget({ role = 'anonymous', boxed = false, slot = null, label = '', startOpen = false }) {
   const { features } = useRoomFeatures(role === 'customer' ? 'customer' : undefined)
   // With LiveChat on, its button takes this one's place; signed-in players see ours locked in their menu.
   if (!isOn(features, 'support_chat') || isChatLocked(features)) return null
-  return <SupportWidget role={role} boxed={boxed} slot={slot} />
+  return <SupportWidget role={role} boxed={boxed} slot={slot} label={label} startOpen={startOpen} />
 }
 
-function SupportWidget({ role, boxed, slot }) {
+function SupportWidget({ role, boxed, slot, label, startOpen }) {
   const isCustomer = role === 'customer'
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(startOpen)
   const [session, setSession] = useState(() => isCustomer
     ? { token: localStorage.getItem('p4p_customer_token') || '', id: 'customer' }
     : readSession())
@@ -389,13 +390,13 @@ function SupportWidget({ role, boxed, slot }) {
   const launcher = (
     <button
       type="button"
-      className={boxed ? 'p4p-feature-card p4p-chat-card' : 'anonymous-support-launcher'}
+      className={label ? 'game-rooms-submit' : boxed ? 'p4p-feature-card p4p-chat-card' : 'anonymous-support-launcher'}
       onClick={() => setOpen((value) => !value)}
-      aria-label={`${open ? 'Close support chat' : 'Chat with us'}${unreadCount > 0 ? `, ${unreadCount} unread messages` : ''}${unreadError ? ', unread count unavailable' : ''}`}
+      aria-label={`${open ? 'Close support chat' : label || 'Chat with us'}${unreadCount > 0 ? `, ${unreadCount} unread messages` : ''}${unreadError ? ', unread count unavailable' : ''}`}
       aria-expanded={open}
     >
-      {boxed ? <><span aria-hidden="true">💬</span><strong>Chat</strong></> : open ? <span aria-hidden="true">×</span> : <Icon name="message" />}
-      {unreadCount > 0 && <em className="anonymous-support-unread" aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</em>}
+      {label ? <><Icon name="message" /><span>{label}</span></> : boxed ? <><span aria-hidden="true">💬</span><strong>Chat</strong></> : open ? <span aria-hidden="true">×</span> : <Icon name="message" />}
+      {unreadCount > 0 && <em className={label ? 'waiting-unread' : 'anonymous-support-unread'} aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</em>}
     </button>
   )
 
@@ -409,7 +410,7 @@ function SupportWidget({ role, boxed, slot }) {
           <header className="anonymous-support-header">
             <div>
               <img className="anonymous-support-logo" src="/images/p4p-logo.png" alt="" />
-              <strong>Chat With Us</strong>
+              <strong>{label || 'Chat With Us'}</strong>
               <span>{session.token ? `Live updates: ${connection}` : 'Please fill in the fields to get connected'}</span>
             </div>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close chat">×</button>
@@ -493,8 +494,8 @@ function SupportWidget({ role, boxed, slot }) {
           </>}
         </section>
       )}
-      {!boxed && launcher}
-      {boxed && slot && createPortal(launcher, slot)}
+      {!boxed && !label && launcher}
+      {(boxed || label) && slot && createPortal(launcher, slot)}
     </div>
   )
 }

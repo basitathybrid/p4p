@@ -30,7 +30,7 @@ test('basic user can edit an approved customer profile and the change is audited
   };
 
   db.query = async (sql, params = []) => {
-    if (sql.includes('SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ?')) return [[{ found: 1 }]];
+    if (/SELECT (1 AS found FROM applications WHERE|status FROM applications WHERE phone = \? AND game_room_id = \? AND status <> 'rejected')/.test(sql)) return [[{ found: 1, status: 'approved' }]];
     if (sql.includes('SELECT * FROM applications WHERE phone = ? AND game_room_id = ?')) {
       assert.deepEqual(params, ['19195550147', 1]);
       return [[application]];

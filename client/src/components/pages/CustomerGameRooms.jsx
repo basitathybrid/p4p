@@ -11,6 +11,7 @@ import play4PerksLogo from '../../assets/play4perks-logo.png'
 import './CustomerGameRooms.css'
 import { PageTitle, TilePicture } from '../ui/PageTitle'
 import { RoomLogo } from '../ui/RoomLogo'
+import { isChatLocked, isOn } from '../../roomFeatures'
 import { MOBILE_ID_HINT, MOBILE_ID_MAX, cleanMobileId, mobileIdProblem } from '../../playerMobileId'
 
 function authHeaders() {
@@ -197,6 +198,20 @@ export function JoinGameRoomPage() {
   const [status, setStatus] = useState({ type: 'idle', message: '' })
   const [saving, setSaving] = useState(false)
   const [joined, setJoined] = useState(null)
+  const [canAsk, setCanAsk] = useState(false)
+  const [opening, setOpening] = useState(false)
+
+  // The new room's staff can be asked something straight away, unless that room has no chat.
+  const askTheTeam = async () => {
+    setOpening(true)
+    setStatus({ type: 'idle', message: '' })
+    try {
+      await switchGameRoom(joined.gameRoomId, '/customer/waiting?chat=1')
+    } catch (openError) {
+      setStatus({ type: 'error', message: openError.message })
+      setOpening(false)
+    }
+  }
 
   const change = (event) => {
     const { name, value } = event.target
@@ -226,6 +241,10 @@ export function JoinGameRoomPage() {
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.message || 'Unable to join this game room.')
       setJoined(data.gameRoom)
+      fetch(`${config.REST_API.Features.Mine}?room=${encodeURIComponent(cleanRoomCode(form.roomCode))}`)
+        .then((answer) => (answer.ok ? answer.json() : null))
+        .then((answer) => setCanAsk(Boolean(answer) && (isOn(answer.features, 'support_chat') || isChatLocked(answer.features))))
+        .catch(() => {})
       setRooms((current) => ({ ...current, rooms: data.gameRooms || current.rooms }))
     } catch (joinError) {
       setStatus({ type: 'error', message: joinError.message })
@@ -246,7 +265,9 @@ export function JoinGameRoomPage() {
             <Icon name="check" />
             <h2>Request sent to {joined.name}</h2>
             <p>The staff of {joined.name} will check your details. You will get a notification when you are approved, and the room will appear in your game room list at the top of the screen.</p>
-            <Link to="/customer" className="game-rooms-submit"><span>Back to home</span><Icon name="arrowRight" /></Link>
+            {status.message && <p className="game-rooms-error" role="alert">{status.message}</p>}
+            {canAsk && <button type="button" className="game-rooms-submit" onClick={askTheTeam} disabled={opening}><Icon name="message" /><span>{opening ? 'Opening…' : 'Message the team'}</span></button>}
+            <Link to="/customer" className={`game-rooms-submit${canAsk ? ' is-second' : ''}`}><span>Back to home</span><Icon name="arrowRight" /></Link>
           </div>
         ) : (
           <form className="game-rooms-form" onSubmit={submit} noValidate>

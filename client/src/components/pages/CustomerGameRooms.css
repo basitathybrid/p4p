@@ -442,3 +442,78 @@
 .delete-room-buttons .is-delete { border-color: rgba(255, 120, 130, 0.8); background: #b3203d; }
 .delete-room-buttons button:focus-visible { outline: 3px solid #e0a8ff; outline-offset: 2px; }
 .delete-room-buttons button:disabled { opacity: 0.6; cursor: wait; }
+
+/* A room whose staff have not approved the player yet. */
+.waiting-card {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  padding: 22px 18px;
+  border: 1.5px solid rgba(245, 197, 66, 0.6);
+  border-radius: 22px;
+  background: linear-gradient(160deg, rgba(52, 18, 96, 0.95), rgba(22, 8, 44, 0.97));
+  text-align: center;
+}
+.waiting-card h1 { overflow-wrap: anywhere; }
+.waiting-card p { margin: 0; color: rgba(255, 255, 255, 0.82); line-height: 1.5; }
+.waiting-card .waiting-ask { margin-top: 4px; color: #ffd975; font-weight: 700; }
+.waiting-slot { width: 100%; }
+.waiting-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(196, 92, 255, 0.28);
+  color: #f0dcff;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.waiting-pill svg { width: 15px; height: 15px; }
+.waiting-unread {
+  min-width: 22px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #ff3d5e;
+  font-size: 0.78rem;
+  font-style: normal;
+}
+.waiting-join { display: grid; align-content: start; gap: 16px; width: min(100%, 560px); }
+.game-rooms-done .is-second { background: transparent; border: 1.5px solid rgba(245, 197, 66, 0.6); box-shadow: none; }
+
+/* The one feature a waiting player can use, and the staff's answers. */
+.waiting-account {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  border: 1.5px solid #b44dff;
+  border-radius: 18px;
+  background: linear-gradient(120deg, #4a1590, #1d0838);
+  color: #fff;
+  text-decoration: none;
+}
+.waiting-account:hover { filter: brightness(1.15); }
+.waiting-account:focus-visible { outline: 3px solid #e0a8ff; outline-offset: 2px; }
+.waiting-account img { flex: none; width: 74px; height: auto; }
+.waiting-account span { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.waiting-account b { color: #ffd975; font-size: 1.05rem; }
+.waiting-account small { color: rgba(255, 255, 255, 0.82); font-size: 0.84rem; }
+.waiting-account > svg { flex: none; width: 20px; height: 20px; }
+.waiting-requests { display: grid; gap: 6px; margin: -4px 0 0; padding: 0; list-style: none; }
+.waiting-requests li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 4px 14px;
+  border: 1px solid rgba(245, 197, 66, 0.35);
+  border-radius: 12px;
+  background: rgba(22, 8, 44, 0.8);
+}
+.waiting-requests span { min-width: 0; overflow-wrap: anywhere; }
+.waiting-requests small { display: block; color: rgba(255, 255, 255, 0.75); }
+.waiting-requests b { flex: none; color: #f0dcff; font-size: 0.86rem; }
+.waiting-requests b.is-rejected { color: #ff9d9d; }
+.waiting-requests a { flex: none; padding: 10px 0; color: #ffd975; font-weight: 700; }

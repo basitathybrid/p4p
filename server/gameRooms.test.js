@@ -45,8 +45,8 @@ function recordQueries() {
   const queries = [];
   const answer = async (sql, params = []) => {
     queries.push({ sql, params });
-    if (sql.includes('SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ?')) {
-      return [playerRooms[params[0]] === params[1] ? [{ found: 1 }] : []];
+    if (/SELECT (1 AS found FROM applications WHERE|status FROM applications WHERE phone = \? AND game_room_id = \? AND status <> 'rejected')/.test(sql)) {
+      return [playerRooms[params[0]] === params[1] ? [{ found: 1, status: 'approved' }] : []];
     }
     if (sql.includes('LEFT JOIN lounge_bans b ON')) return [[{ name: 'Player', status: 'approved', tier: 'Bronze', banned: 0 }]];
     if (sql.includes('COUNT(')) return [[{ total: 0, pending: 0, count: 0, unreadCount: 0 }]];

@@ -9,7 +9,8 @@ const { lock, unlock } = require('./gameLoginVault');
 
 // "Need an account for your favorite game? Ask here": players ask the staff to open a game
 // account for them, or to add or recover one they have. The staff do it by hand in the game, then
-// approve it with the Mobile ID and password, which then show on the player's dashboard.
+// approve it with the Mobile ID and password, which then show on the player's dashboard. A player still
+// waiting for approval in the game room may ask too (Damian, 2026-12-28); one turned down may not.
 const ACCOUNT_TYPES = ['new', 'existing'];
 const FILTERS = {
   pending: "r.status = 'pending'",
@@ -86,7 +87,7 @@ function formatRequest(row, { forStaff = false } = {}) {
       email: row.email,
       phone: row.contact_phone,
       processedBy: row.processed_by,
-      player: { name: row.player_name || row.full_name, phone: row.customer_phone },
+      player: { name: row.player_name || row.full_name, phone: row.customer_phone, isWaiting: row.player_status === 'pending_review' },
     } : {}),
   };
 }
@@ -97,8 +98,11 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
   try {
     const owner = [req.customerPhone, requestRoomId(req)];
     const [[account]] = await db.query('SELECT name, email, phone FROM applications WHERE phone = ? AND game_room_id = ?', owner);
+    // Their newest requests, for the page of a player who has no notifications yet.
+    const [recent] = await db.query('SELECT * FROM game_account_requests WHERE customer_phone = ? AND game_room_id = ? ORDER BY id DESC LIMIT 5', owner);
     return res.json({
       success: true,
+      requests: recent.map((row) => formatRequest(row)),
       games: GAMES,
       contact: { fullName: account?.name || '', email: account?.email || '', phone: account?.phone || '' },
     });
@@ -139,7 +143,7 @@ router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }),
     // Locking the player's account row makes two quick taps take turns, so nothing is sent twice.
     const [[account]] = await conn.query('SELECT name, status FROM applications WHERE phone = ? AND game_room_id = ? FOR UPDATE', [phone, gameRoomId]);
     if (!account) return await refuse(conn, 404, 'NOT_FOUND', 'Account not found.');
-    if (account.status !== 'approved') return await refuse(conn, 403, 'FORBIDDEN', 'Your account must be approved first.');
+    if (account.status === 'rejected') return await refuse(conn, 403, 'FORBIDDEN', 'You are not in this game room.');
 
     const [waiting] = await conn.query(
       "SELECT game_name FROM game_account_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'pending'",
@@ -204,7 +208,7 @@ router.get('/summary', requireSupervisorAuth, async (req, res) => {
   }
 });
 
-const STAFF_SELECT = `SELECT r.*, a.name AS player_name FROM game_account_requests r
+const STAFF_SELECT = `SELECT r.*, a.name AS player_name, a.status AS player_status FROM game_account_requests r
   JOIN applications a ON a.phone = r.customer_phone AND a.game_room_id = r.game_room_id`;
 
 router.get('/requests', requireSupervisorAuth, async (req, res) => {

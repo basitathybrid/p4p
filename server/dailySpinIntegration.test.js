@@ -84,7 +84,7 @@ test('Daily Spin, from switching on to the last point of the day', { skip: !read
 
   // Not approved: no wheel, no spin.
   await db.query("UPDATE applications SET status = 'pending_review' WHERE phone = ?", [phones[1]]);
-  assert.equal((await call('GET', 'spin/me', tokens[1])).body.spin, null);
+  assert.equal((await call('GET', 'spin/me', tokens[1])).body.code, 'NOT_APPROVED');
   assert.equal((await call('POST', 'spin', tokens[1])).body.code, 'NOT_APPROVED');
   await db.query("UPDATE applications SET status = 'approved' WHERE phone = ?", [phones[1]]);
 

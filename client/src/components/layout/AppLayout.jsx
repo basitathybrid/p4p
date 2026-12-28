@@ -106,6 +106,11 @@ export function AppLayout({ route, children }) {
   return <ShellContext.Provider value={route}><AppShell route={route}>{children}</AppShell></ShellContext.Provider>
 }
 
+// The same page without the header and menus: for a player who is still waiting for approval.
+export function PlainLayout({ route, children }) {
+  return <ShellContext.Provider value={route}>{children}</ShellContext.Provider>
+}
+
 function AppShell({ route, children }) {
   const currentRole = roles[route]
   // Customers: start from the account loaded earlier, so the name and avatar don't blink to

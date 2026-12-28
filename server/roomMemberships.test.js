@@ -33,9 +33,9 @@ function fakeDatabase({ memberships = [], account = { last_game_room_id: null, c
     if (sql.includes('FROM applications a JOIN game_rooms r')) {
       return [state.memberships.map((row) => ({ ...row, name: ROOMS[row.game_room_id].name, room_code: ROOMS[row.game_room_id].room_code }))];
     }
-    if (sql.includes('SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ?')) {
+    if (/SELECT (1 AS found FROM applications WHERE|status FROM applications WHERE phone = \? AND game_room_id = \? AND status <> 'rejected')/.test(sql)) {
       const activeOnly = sql.includes("status <> 'rejected'");
-      return [state.memberships.some((row) => row.game_room_id === params[1] && (!activeOnly || row.status !== 'rejected')) ? [{ found: 1 }] : []];
+      return [state.memberships.filter((row) => row.game_room_id === params[1] && (!activeOnly || row.status !== 'rejected')).map((row) => ({ found: 1, status: row.status }))];
     }
     if (sql.includes('FROM lounge_messages m') && sql.includes('WHERE m.id = ?')) {
       return [[{ id: params[0], customer_phone: PHONE, sender_name: 'Ava', sender_tier: 'Bronze', body: 'hello', created_at: new Date() }]];

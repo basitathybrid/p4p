@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { HOME_PATH, isFullScreenPage, isHomePath } from './routes.js'
+import { HOME_PATH, isFullScreenPage, isHomePath, waitingRedirect } from './routes.js'
 
 test('home routes include the main address and the old ones', () => {
   assert.equal(HOME_PATH, '/')
@@ -19,4 +19,11 @@ test('only the room choice and an open game fill the screen without the header',
   for (const path of ['/customer', '/customer/games', '/customer/games/', '/customer/join-room', '/supervisor/games', '/supervisor']) {
     assert.equal(isFullScreenPage(path), false, path)
   }
+})
+
+test('a player waiting for approval only gets the waiting page, the game account request and their game rooms', () => {
+  for (const path of ['/customer', '/customer/games', '/customer/games/golden-dragon', '/customer/chat', '/customer/settings/']) assert.equal(waitingRedirect(path, true), '/customer/waiting', path)
+  for (const path of ['/customer/waiting', '/customer/waiting/', '/customer/choose-room', '/customer/join-room', '/customer/request-account', '/customer/game-logins']) assert.equal(waitingRedirect(path, true), null, path)
+  for (const path of ['/customer', '/customer/games', '/customer/join-room']) assert.equal(waitingRedirect(path, false), null, path)
+  assert.equal(waitingRedirect('/customer/waiting', false), '/customer')
 })

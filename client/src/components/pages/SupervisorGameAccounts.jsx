@@ -48,7 +48,7 @@ function Details({ request, onClose, onDone }) {
         <button type="button" className="gc-close" aria-label="Close" onClick={onClose}>×</button>
       </div>
       <div className="gc-player-row">
-        <div><b>{request.player.name}</b><span>{request.player.phone}</span></div>
+        <div><b>{request.player.name}</b><span>{request.player.phone}</span>{request.player.isWaiting && <span className="ga-waiting">Waiting for approval</span>}</div>
         <div className="gc-right"><span>Request ID</span><b>#{request.code}</b></div>
       </div>
       <dl className="gc-kv">
@@ -138,7 +138,7 @@ function Requests() {
             {data.requests.map((request) => (
               <tr key={request.id}>
                 <td data-label="Request"><b>#{request.code}</b><small>{formatDateTime(request.createdAt)}</small></td>
-                <td data-label="Player"><b>{request.player.name}</b><small>{request.player.phone}</small></td>
+                <td data-label="Player"><b>{request.player.name}</b><small>{request.player.phone}</small>{request.player.isWaiting && <small className="ga-waiting">Waiting for approval</small>}</td>
                 <td data-label="Game">{request.game}</td>
                 <td data-label="Account">{request.accountType === 'new' ? 'New' : 'Existing'}</td>
                 <td data-label="Contact"><b>{request.fullName}</b><small>{request.phone}</small></td>

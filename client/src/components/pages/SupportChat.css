@@ -527,3 +527,6 @@
   .app-shell .support-chat.is-typing.is-picking:is(.support-chat-customer, .support-thread-open) { height: calc(var(--chat-height) + var(--chat-gap)); }
   .support-chat.is-typing.is-picking:is(.support-chat-customer, .support-thread-open) .support-compose { padding-bottom: calc(7px + var(--chat-gap)); }
 }
+
+/* The staff have not approved this player yet. */
+.support-conversation-list button .support-waiting { color: #ffc27a; font-weight: 700; }

@@ -467,7 +467,7 @@ export function SupportChatPage({ role }) {
             {inboxLoading && <p role="status">Loading conversations...</p>}
             {!inboxLoading && !conversations.length && !error && <p>No conversations yet.</p>}
             <div className="support-conversation-list" role="region" aria-label="Conversation list" tabIndex={0}>
-              {conversations.map((item) => <button key={item.phone} type="button" className={phone === item.phone ? 'selected' : ''} onClick={() => setPhone(item.phone)}>{item.name}{Number(item.unreadCount) > 0 && <span className="support-inbox-unread" aria-label={`${item.unreadCount} unread messages`}>{Number(item.unreadCount) > 99 ? '99+' : item.unreadCount}</span>}<small>{item.isAnonymous ? `Anonymous visitor · ${item.isActive ? 'Active' : 'Inactive'}` : item.phone}</small><InboxTimes item={item} /></button>)}
+              {conversations.map((item) => <button key={item.phone} type="button" className={phone === item.phone ? 'selected' : ''} onClick={() => setPhone(item.phone)}>{item.name}{Number(item.unreadCount) > 0 && <span className="support-inbox-unread" aria-label={`${item.unreadCount} unread messages`}>{Number(item.unreadCount) > 99 ? '99+' : item.unreadCount}</span>}<small>{item.isAnonymous ? `Anonymous visitor · ${item.isActive ? 'Active' : 'Inactive'}` : item.phone}</small>{item.isWaiting && <small className="support-waiting">Waiting for approval</small>}<InboxTimes item={item} /></button>)}
               {inboxMore && <button type="button" onClick={loadMoreInbox}>Load more conversations</button>}
             </div>
           </aside>}
@@ -477,7 +477,7 @@ export function SupportChatPage({ role }) {
                 <button type="button" className="support-thread-back" onClick={() => setPhone('')}><Icon name="chevron-left" /><span className="support-sr-only">Conversations</span></button>
                 <div className="support-mobile-title">
                   <strong>{selectedConversation?.name || (phone.startsWith('anon:') ? 'Anonymous visitor' : phone)}</strong>
-                  <small>{selectedConversation?.isAnonymous ? `Anonymous visitor · ${selectedConversation.isActive ? 'Active' : 'Inactive'}` : (selectedConversation?.phone || '')}</small>
+                  <small>{selectedConversation?.isAnonymous ? `Anonymous visitor · ${selectedConversation.isActive ? 'Active' : 'Inactive'}` : (selectedConversation?.phone || '')}{selectedConversation?.isWaiting ? ' · Waiting for approval' : ''}</small>
                 </div>
               </div>}
               {prechatDetails && <section className="support-prechat-details" aria-label="Visitor details">

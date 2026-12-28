@@ -33,8 +33,8 @@ test('unread counts and read receipts are scoped to each recipient and shared by
   ];
   db.query = async (sql, params = []) => {
     if (sql.startsWith('SELECT is_active FROM game_rooms')) return [[{ is_active: 1 }]];
+    if (sql.includes('FROM applications WHERE')) return [[{ status: 'approved', phone: params[0], name: 'Player' }]];
     if (sql.includes('is_active = 1')) return [[{ id: params[0] }]];
-    if (sql.includes('FROM applications WHERE')) return [[{ phone: params[0], name: 'Player' }]];
     if (sql.includes('SELECT id FROM support_messages')) return [[{ id: 1 }]];
     if (sql.includes('COUNT(*) AS unreadCount')) {
       assert.match(sql, /INTERVAL 30 DAY/);
@@ -108,8 +108,8 @@ test('support chat isolates customers, prevents staff initiation and streams upd
   db.query = async (sql, params = []) => {
     if (sql.startsWith('SELECT is_active FROM game_rooms')) return [[{ is_active: 1 }]];
     calls.push({ sql, params });
+    if (sql.includes('FROM applications WHERE')) return [[{ status: 'approved', phone: params[0], name: 'Registered Player' }]];
     if (sql.includes('is_active = 1')) return [params[0] === 99 ? [] : [{ id: params[0] }]];
-    if (sql.includes('FROM applications WHERE')) return [[{ phone: params[0], name: 'Registered Player' }]];
     if (sql.includes('SELECT id FROM support_messages')) return [params[0] === 'new-customer' ? [] : [{ id: 1 }]];
     if (sql.includes('attachment_data FROM support_messages')) return [[]];
     if (sql.includes('FROM support_messages WHERE customer_phone')) return [[{
@@ -581,8 +581,8 @@ test('staff see who answered each reply and which replies are theirs; players ge
   const inserts = [];
   db.query = async (sql, params = []) => {
     if (sql.startsWith('SELECT is_active FROM game_rooms')) return [[{ is_active: 1 }]];
+    if (sql.includes('FROM applications WHERE')) return [[{ status: 'approved', phone: params[0], name: 'Player One' }]];
     if (sql.includes('is_active = 1')) return [[{ id: params[0] }]];
-    if (sql.includes('FROM applications WHERE')) return [[{ phone: params[0], name: 'Player One' }]];
     if (sql.includes('SELECT id FROM support_messages')) return [[{ id: 1 }]];
     if (sql.includes('FROM support_messages WHERE customer_phone')) return [[
       { id: 4, senderRole: 'basic', senderName: 'Tahir', senderStaffId: 7, body: 'Basic reply', createdAt: new Date(), secondsAgo: 1 },

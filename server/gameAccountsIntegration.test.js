@@ -55,7 +55,10 @@ test('Game account requests, from the player\'s form to the staff\'s answer', { 
     assert.equal((await ask(wrong)).status, 400, JSON.stringify(wrong));
   }
   assert.equal((await call('GET', '/me', null)).status, 401);
-  assert.equal((await ask({}, waitingPlayer)).status, 403);
+  // A player still waiting for approval may ask too (waitingRoomIntegration); one turned down may not.
+  await db.query("UPDATE applications SET status = 'rejected' WHERE phone = ?", [phones[1]]);
+  assert.equal((await ask({}, waitingPlayer)).status, 401);
+  await db.query("UPDATE applications SET status = 'pending_review' WHERE phone = ?", [phones[1]]);
   assert.equal((await one('SELECT COUNT(*) AS n FROM game_account_requests')).n, 0);
 
   // Three quick taps send one request, and the staff hear about it once.

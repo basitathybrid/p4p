@@ -517,7 +517,7 @@ app.get('/api/auth/session', requireAuth(), (req, res) => {
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied.' });
   }
 
-  return res.status(200).json({ success: true, role: req.user.role });
+  return res.status(200).json({ success: true, role: req.user.role, ...(req.isWaiting ? { waiting: true } : {}) });
 });
 
 // ---------- Game rooms for players ----------
@@ -1321,6 +1321,17 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
 
     if (!application) {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Application not found.' });
+    }
+    // Still waiting for approval: only what the waiting page shows.
+    if (application.status === 'pending_review') {
+      return res.json({
+        success: true,
+        status: application.status,
+        application,
+        gameRoomId: requestRoomId(req),
+        gameRooms: await withLogos(await listMemberships(req.customerPhone)),
+        tierWelcome: await customerWelcomeStatus(req.customerPhone, requestRoomId(req)),
+      });
     }
 
     await refreshCustomerMissionAwards(req.customerPhone, requestRoomId(req));

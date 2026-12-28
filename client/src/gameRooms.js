@@ -49,7 +49,7 @@ export const ROOM_STATUS_LABELS = {
 // Opens another of the player's rooms: a new sign-in for that room, then a full page load so
 // every page loads that room's points, missions and settings (cached data belongs to the old
 // sign-in, so none of it is reused).
-export async function switchGameRoom(gameRoomId) {
+export async function switchGameRoom(gameRoomId, path = '/customer') {
   const token = window.localStorage.getItem('p4p_customer_token')
   const response = await fetch(config.REST_API.GameRooms.Switch(gameRoomId), {
     method: 'POST',
@@ -59,5 +59,5 @@ export async function switchGameRoom(gameRoomId) {
   if (!response.ok || !data.token) throw new Error(data.message || 'Unable to open this game room.')
   window.localStorage.setItem('p4p_customer_token', data.token)
   askForGameRoom(false)
-  window.location.assign('/customer')
+  window.location.assign(path)
 }

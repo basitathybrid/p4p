@@ -40,6 +40,12 @@ function signBasicUserToken(user) {
 
 const ROOM_FROZEN = { success: false, code: 'ROOM_FROZEN', message: gameRooms.FROZEN_MESSAGE };
 
+// All a player can use in a room whose staff have not approved them yet: see that they are waiting,
+// write to the staff, ask them for a game account, and go to their other game rooms. Everything
+// else there stays closed.
+const WAITING_PATHS = /^\/api\/(auth\/session|customer\/session|customer\/game-rooms|features|support|game-accounts\/me)(\/|$)/;
+const mayUseWhileWaiting = (req) => WAITING_PATHS.test(String(req.originalUrl || '').split('?')[0].toLowerCase());
+
 function requireAuth(requiredRole) {
   return (req, res, next) => {
     const authHeader = String(req.header('authorization') || '');
@@ -87,7 +93,11 @@ function requireAuth(requiredRole) {
     // it, so a sign-in kept from before (for a room that turned them down, or one they never joined)
     // opens nothing there.
     return gameRooms.isActiveMember(req.customerPhone, req.gameRoomId).then(async (member) => {
-      if (member) return next();
+      if (member) {
+        req.isWaiting = member === 'pending_review';
+        if (!req.isWaiting || mayUseWhileWaiting(req)) return next();
+        return res.status(403).json({ success: false, code: 'NOT_APPROVED', message: 'The staff must approve you in this game room first.' });
+      }
       if (await gameRooms.isRoomFrozen(req.gameRoomId)) return res.status(401).json(ROOM_FROZEN);
       return res.status(401).json({ success: false, code: 'NOT_A_MEMBER', message: 'Please log in again.' });
     }, (error) => {
