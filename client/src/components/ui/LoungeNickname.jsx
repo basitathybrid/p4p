@@ -5,7 +5,7 @@ import { initials } from '../../initials'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
 import { requestJson } from '../pages/GameCredit'
 import { TilePicture } from './PageTitle'
-import { SidewaysKeyboard } from './SidewaysKeyboard'
+import { SidewaysBox, SidewaysKeyboard } from './SidewaysKeyboard'
 import './LoungeNickname.css'
 
 // An optional nickname, only for the Golden Dragon Lounge.
@@ -67,7 +67,7 @@ function saidNo() {
 
 // Inside the lounge: one line with the name the others see, and a button to choose or change it.
 // "turned": we turned the page sideways, so the form comes with its own keyboard, facing the same way.
-export function LoungeNicknameBar({ turned = false }) {
+export function LoungeNicknameBar({ turned = false, onOpen }) {
   const { saved, text, typed, saving, status, save, type } = useNickname()
   const [open, setOpen] = useState(false)
   const [declined, setDeclined] = useState(saidNo)
@@ -94,7 +94,7 @@ export function LoungeNicknameBar({ turned = false }) {
       <div className={`lounge-nick${has ? '' : ' is-offer'}`}>
         <p><span>Others see </span><b>{saved.nickname || saved.realName}</b></p>
         <div>
-          <button type="button" className={has ? '' : 'is-new'} onClick={() => { type(saved.nickname); setOpen(true) }}>
+          <button type="button" className={has ? '' : 'is-new'} onClick={() => { type(saved.nickname); setOpen(true); onOpen?.() }}>
             {has ? 'Change' : 'Add nickname'}
           </button>
           {!has && <button type="button" className="is-plain is-no" onClick={noThanks} aria-label="No thanks, keep my real name">×</button>}
@@ -124,7 +124,7 @@ export function LoungeNicknameBar({ turned = false }) {
           <button type="button" className="lounge-nick-close" disabled={saving} onClick={() => setOpen(false)} aria-label="Close">×</button>
         </div>
         <div className="lounge-nick-line">
-          <div className="lounge-nick-box" role="textbox" aria-readonly="true" aria-label="Nickname">{text ? <>{text}<i /></> : <><i /><span>Your nickname</span></>}</div>
+          <SidewaysBox text={text} placeholder="Your nickname" label="Nickname" />
           {buttons}
         </div>
         <SidewaysKeyboard value={text} maxLength={saved.maxLength} onChange={type} onDone={submit} onCancel={() => setOpen(false)} />

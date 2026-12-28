@@ -1,7 +1,34 @@
 .sideways-keys { display: flex; flex: 1; min-height: 0; max-height: 330px; flex-direction: column; gap: 5px; }
 .sideways-keys > div { display: flex; flex: 1; min-height: 0; justify-content: center; gap: 5px; }
-.sideways-keys button { flex: 0 1 9.4%; min-width: 0; padding: 0; border: 1px solid rgba(245, 197, 66, .35); border-radius: 8px; background: #2a1145; color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.sideways-keys button { flex: 0 1 9.4%; min-width: 0; padding: 0; border: 1px solid rgba(245, 197, 66, .35); border-radius: 8px; background: #2a1145; color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
 .sideways-keys button:active { border-color: #f5c542; background: #6d2bb0; }
 .sideways-keys button.is-wide { flex-basis: 14%; }
 .sideways-keys button.is-on { border-color: #f5c542; color: #f5c542; }
 .sideways-keys button.is-space { flex-basis: 55%; color: #cdb7e6; font-size: 14px; }
+.sideways-keys button.is-mode { flex-basis: 11%; color: #f5c542; font-size: 14px; touch-action: manipulation; }
+
+/* Emojis: the groups on top, the list scrolls under them. */
+.sideways-keys.is-emoji > .sideways-emoji-tabs { flex: none; height: 32px; gap: 2px; }
+.sideways-keys .sideways-emoji-tabs button { flex: 1 1 0; border-color: transparent; background: none; font-size: 18px; opacity: .6; touch-action: manipulation; }
+.sideways-keys .sideways-emoji-tabs button.is-on { border-color: #f5c542; background: #2a1145; opacity: 1; }
+.sideways-keys.is-emoji > .sideways-emoji-list { display: grid; flex: 3; grid-template-columns: repeat(auto-fill, minmax(40px, 1fr)); grid-auto-rows: 40px; justify-content: stretch; gap: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #6d2bb0 transparent; }
+.sideways-keys .sideways-emoji-list button { border: 0; background: none; font-size: 26px; line-height: 1; touch-action: pan-x pan-y; }
+.sideways-keys .sideways-emoji-list button:active { background: #6d2bb0; }
+
+/* Writing a chat message on a page we turned sideways: the keys lie over the lower part of the
+   game, and the chat stays beside them. */
+.sideways-chat { position: absolute; bottom: 0; left: 0; z-index: 40; display: flex; width: calc(100% - var(--chat, 340px)); height: min(236px, 100% - 44px); box-sizing: border-box; flex-direction: column; gap: 6px; padding: 7px 8px 8px max(8px, env(safe-area-inset-top)); border-top: 1.5px solid rgba(245, 197, 66, .8); background: #0d0517; }
+.sideways-chat-line { display: flex; align-items: center; gap: 7px; }
+.sideways-chat-line > button { flex: none; min-height: 36px; padding: 0 14px; border: 0; border-radius: 10px; background: linear-gradient(100deg, #8f43ff, #c936e6); color: #fff; font: inherit; font-size: .78rem; font-weight: 800; cursor: pointer; }
+.sideways-chat-line > button:disabled { opacity: .5; }
+.sideways-chat-line > button.is-hide { width: 36px; padding: 0; border: 1px solid rgba(245, 197, 66, .8); background: #2a1145; font-size: 1.1rem; }
+.sideways-chat-notice { margin: 0; font-size: .74rem; }
+.sideways-chat-notice.error { color: #ffb3c4; }
+.sideways-chat-notice.success { color: #9ff0bf; }
+@media (min-width: 700px) and (min-height: 700px) { .sideways-chat { height: 320px; } }
+
+/* The box with what was typed. */
+.sideways-box { flex: 1; min-width: 0; min-height: 40px; box-sizing: border-box; overflow: hidden; padding: 7px 12px; border: 1.5px solid rgba(245, 197, 66, .8); border-radius: 12px; background: #170a28; color: #fff; font-size: 16px; line-height: 1.5; text-align: left; white-space: pre; }
+.sideways-box span { color: #cdb7e6aa; }
+.sideways-box i { display: inline-block; width: 2px; height: 1.1em; margin: 0 1px; background: #f5c542; vertical-align: -.15em; animation: sideways-caret 1.1s steps(1) infinite; }
+@keyframes sideways-caret { 50% { opacity: 0; } }

@@ -1,7 +1,9 @@
 import { initials } from '../../initials'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import config from '../../config'
 import { LoungeNicknameBar } from './LoungeNickname'
+import { SidewaysBox, SidewaysKeyboard } from './SidewaysKeyboard'
 
 export const LOUNGE_REFRESH_INTERVAL_MS = 3000
 const MAX_MESSAGE_LENGTH = 300
@@ -21,13 +23,16 @@ function formatTime(value) {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }
 
-export function GameLounge({ game, visible = true, onNewMessages, onClose, closeLabel, turned }) {
+export function GameLounge({ game, visible = true, onNewMessages, onClose, turned = false }) {
   const [messages, setMessages] = useState([])
   const [online, setOnline] = useState(null)
   const [blockedReason, setBlockedReason] = useState(null)
   const [loadError, setLoadError] = useState('')
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
+  // On a page we turned sideways the phone's keyboard would face the wrong way: there our own is used.
+  const [writing, setWriting] = useState(false)
+  const keysOpen = turned && writing && visible && !blockedReason
   const [notice, setNotice] = useState(null)
   const [selectedId, setSelectedId] = useState(null)
   const [confirmReportId, setConfirmReportId] = useState(null)
@@ -134,7 +139,7 @@ export function GameLounge({ game, visible = true, onNewMessages, onClose, close
   }
 
   async function sendMessage(event) {
-    event.preventDefault()
+    event?.preventDefault()
     const body = text.trim()
     if (!body || sending) return
     setSending(true)
@@ -185,11 +190,11 @@ export function GameLounge({ game, visible = true, onNewMessages, onClose, close
           <p><i aria-hidden="true" />{online == null ? 'Connecting…' : `${online} ${online === 1 ? 'player' : 'players'} online`}</p>
         </div>
         {onClose && (
-          <button type="button" className={`game-lounge-close${closeLabel ? ' has-label' : ''}`} onClick={onClose} aria-label={closeLabel || 'Close lounge'}>{closeLabel || '×'}</button>
+          <button type="button" className="game-lounge-close" onClick={onClose} aria-label="Close lounge">×</button>
         )}
       </header>
 
-      {!blockedReason && <LoungeNicknameBar turned={turned} />}
+      {!blockedReason && <LoungeNicknameBar turned={turned} onOpen={() => setWriting(false)} />}
 
       <div className="game-lounge-messages" ref={listRef} onScroll={handleScroll} aria-live="polite">
         {loadError && !messages.length && <p className="game-lounge-empty">{loadError}</p>}
@@ -253,19 +258,36 @@ export function GameLounge({ game, visible = true, onNewMessages, onClose, close
         </p>
       )}
 
-      <footer className="game-lounge-compose">
+      {keysOpen && createPortal(
+        <div className="sideways-chat">
+          {notice && <p className={`sideways-chat-notice ${notice.type}`} role="status">{notice.text}</p>}
+          <div className="sideways-chat-line">
+            <SidewaysBox text={text} placeholder="Say something..." label="Message the other players" />
+            <button type="button" disabled={sending || !text.trim()} onClick={() => sendMessage()}>SEND</button>
+            <button type="button" className="is-hide" aria-label="Hide the keyboard" onClick={() => setWriting(false)}>×</button>
+          </div>
+          <SidewaysKeyboard chat value={text} maxLength={MAX_MESSAGE_LENGTH} onChange={setText} onDone={sendMessage} onCancel={() => setWriting(false)} />
+        </div>,
+        document.querySelector('.game-play-page') || document.body,
+      )}
+
+      <footer className="game-lounge-compose" hidden={keysOpen}>
         {notice && <p className={`game-lounge-notice ${notice.type}`} role="status">{notice.text}</p>}
         {blockedReason ? (
           <p className="game-lounge-blocked">{blockedReason}</p>
         ) : (
           <form className="game-lounge-form" onSubmit={sendMessage}>
-            <input
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              placeholder="Say something to other players..."
-              maxLength={MAX_MESSAGE_LENGTH}
-              aria-label="Message the other players"
-            />
+            {turned ? (
+              <button type="button" className={`game-lounge-write${text ? ' has-text' : ''}`} onClick={() => setWriting(true)}>{text || 'Say something...'}</button>
+            ) : (
+              <input
+                value={text}
+                onChange={(event) => setText(event.target.value)}
+                placeholder="Say something to other players..."
+                maxLength={MAX_MESSAGE_LENGTH}
+                aria-label="Message the other players"
+              />
+            )}
             {/* Pressing Send leaves the box active, so the phone's keyboard stays for the next message. */}
             <button type="submit" onMouseDown={(event) => event.preventDefault()} disabled={sending || !text.trim()}>Send</button>
           </form>

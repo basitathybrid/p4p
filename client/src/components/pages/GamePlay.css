@@ -445,6 +445,25 @@
   cursor: pointer;
 }
 
+.game-lounge-form button.game-lounge-write {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  padding: 8px 0;
+  background: none;
+  box-shadow: none;
+  color: #cdb7e6aa;
+  font-size: 15px;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-align: left;
+  text-overflow: ellipsis;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.game-lounge-form button.game-lounge-write.has-text { color: #fff; }
+
 .game-lounge-form button:disabled {
   opacity: .5;
   cursor: default;
@@ -597,10 +616,10 @@
 .game-play-page.is-landscape .game-lounge-head p { margin-top: 1px; font-size: .7rem; }
 .game-play-page.is-landscape .game-lounge-close { flex: none; }
 .game-play-page.is-landscape .game-lounge-wide { display: none; }
-.game-play-page.is-landscape:not(.is-typing) .lounge-nick:not(.is-turned) { flex-wrap: nowrap; padding: 5px 9px; }
-.game-play-page.is-landscape:not(.is-typing) .lounge-nick > p span { display: none; }
-.game-play-page.is-landscape:not(.is-typing) .lounge-nick.is-offer > p b { display: none; }
-.game-play-page.is-landscape:not(.is-typing) .lounge-nick.is-offer > p::after { content: 'Optional'; }
+.game-play-page.is-landscape .lounge-nick:not(.is-turned) { flex-wrap: nowrap; padding: 5px 9px; }
+.game-play-page.is-landscape .lounge-nick > p span { display: none; }
+.game-play-page.is-landscape .lounge-nick.is-offer > p b { display: none; }
+.game-play-page.is-landscape .lounge-nick.is-offer > p::after { content: 'Optional'; }
 .game-play-page.is-landscape .game-lounge-messages { gap: 9px; padding: 9px 9px 5px; }
 .game-play-page.is-landscape .game-lounge-avatar { width: 26px; height: 26px; font-size: .55rem; }
 .game-play-page.is-landscape .game-lounge-msg { gap: 7px; }
@@ -667,34 +686,6 @@
 
 .game-play-page.is-sideways .game-lounge {
   padding-right: env(safe-area-inset-bottom);
-}
-
-/* Typing on a turned page (see GamePlay.jsx): the chat undoes the turn and fills
-   the screen above the keyboard. */
-.game-play-page.is-sideways.is-typing .game-play-lounge {
-  position: fixed;
-  inset: 0 auto auto 0;
-  z-index: 40;
-  width: 100vw;
-  height: var(--view-high, 100dvh);
-  transform-origin: 0 0;
-  transform: rotate(-90deg) translateX(-100vw) translateY(var(--view-top, 0px));
-}
-
-.game-play-page.is-sideways.is-typing .game-lounge {
-  padding: env(safe-area-inset-top) 0 0;
-  border-left: 0;
-  background: #0d0517;
-}
-
-.game-lounge-close.has-label {
-  width: auto;
-  min-height: 36px;
-  padding: 0 12px;
-  font: inherit;
-  font-size: .78rem;
-  font-weight: 700;
-  white-space: nowrap;
 }
 
 @media (prefers-reduced-motion: reduce) {

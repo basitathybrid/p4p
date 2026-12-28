@@ -39,7 +39,3 @@
 .lounge-nick-top p.lounge-nick-error { color: #ffb3c4; }
 .lounge-nick .lounge-nick-close { width: 36px; margin-left: auto; padding: 0; border-radius: 9px; font-size: 1.2rem; }
 .lounge-nick-line > div:last-child { display: flex; flex: none; gap: 8px; }
-.lounge-nick-box { flex: 1; min-width: 0; min-height: 40px; box-sizing: border-box; overflow: hidden; padding: 7px 12px; border: 1.5px solid rgba(245, 197, 66, .8); border-radius: 12px; background: #170a28; color: #fff; font-size: 16px; line-height: 1.5; white-space: pre; }
-.lounge-nick-box span { color: #cdb7e6aa; }
-.lounge-nick-box i { display: inline-block; width: 2px; height: 1.1em; margin: 0 1px; background: #f5c542; vertical-align: -.15em; animation: lounge-nick-caret 1.1s steps(1) infinite; }
-@keyframes lounge-nick-caret { 50% { opacity: 0; } }
