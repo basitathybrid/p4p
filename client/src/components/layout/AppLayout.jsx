@@ -9,6 +9,7 @@ import { Icon } from '../ui/Icon'
 import { PICTURES, TilePicture } from '../ui/PageTitle'
 import { InstallGuide, InstallMenuItem } from '../ui/InstallApp'
 import { NotificationItem } from '../ui/NotificationItem'
+import { HelpButton } from '../ui/HelpButton'
 import { TopbarPanel } from '../ui/TopbarPanel'
 import roles from '../../data/roles'
 import { isChatLocked, isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
@@ -851,6 +852,7 @@ function AppShell({ route, children }) {
               </div>
             )}
             {route === 'customer' && <GameRoomSwitcher />}
+            {route === 'customer' && <HelpButton />}
             <span className="notification-wrap" ref={notificationRef}>
               <span className={`notification-bell${ringing ? ' is-ringing' : ''}`} onAnimationEnd={(event) => { if (event.animationName === 'bell-swing') onRung() }}>
                 <button type="button" className="header-icon" aria-label={unreadNotificationCount > 0 ? `Notifications, ${unreadNotificationCount} unread` : 'Notifications'} aria-expanded={notificationsOpen} onClick={handleNotificationToggle}><Icon name="bell" /></button>

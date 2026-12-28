@@ -1,0 +1,66 @@
+/* The ? in the players' header and its "How it works" menu. */
+.help-wrap .header-icon b { position: relative; z-index: 1; color: #ffd95a; font-size: 20px; font-weight: 900; line-height: 1; }
+.help-wrap .header-icon:focus-visible { outline: 2px solid #ffd95a; outline-offset: 2px; }
+
+.help-popup { width: min(560px, calc(100vw - 24px)); background: radial-gradient(90% 40% at 50% 0%, #6a1cbb, transparent 75%), linear-gradient(170deg, #35086b, #14032b 65%, #0d0119); }
+.help-popup .popup-card { padding: 20px 16px 16px; }
+.help-popup h2 { margin: 0 46px; font-size: clamp(21px, 6vw, 27px); font-weight: 900; line-height: 1.2; text-transform: uppercase; text-wrap: balance; }
+.help-popup h2 span { background: linear-gradient(180deg, #fff6cf 15%, #ffcf45 50%, #f08c10 90%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.help-lead { margin: 4px 46px 14px; color: #efe3ff; font-size: 14px; line-height: 1.4; }
+.help-tiles { --gap: 9px; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--gap); margin: 0; padding: 0; list-style: none; }
+.help-tiles li { display: grid; width: calc((100% - 2 * var(--gap)) / 3); min-width: 0; }
+.help-tiles button {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; padding: 10px 6px; border: 1.5px solid rgba(245, 197, 66, 0.7); border-radius: 16px;
+  background: linear-gradient(160deg, rgba(110, 40, 190, 0.55), rgba(20, 5, 42, 0.75)); color: #fff; font: inherit; cursor: pointer; transition: transform 0.15s ease, border-color 0.15s ease;
+}
+.help-tiles button:hover { border-color: #ffe08a; transform: translateY(-2px); }
+.help-tiles button:active { transform: scale(0.97); }
+.help-tiles button:focus-visible, .help-back:focus-visible, .help-go:focus-visible { outline: 2px solid #ffd95a; outline-offset: 2px; }
+.help-popup .stat-picture, .help-popup .help-tier { display: grid; flex: none; place-items: center; width: 46px; height: 46px; margin: 0; padding: 0; }
+.help-popup .stat-picture img, .help-popup .help-tier img { width: 100%; height: 100%; object-fit: contain; }
+.help-tiles strong { font-size: 13px; font-weight: 800; line-height: 1.2; }
+.help-tiles small { color: #d9c6f0; font-size: 11px; line-height: 1.3; }
+.help-terms { margin: 14px 0 0; color: #ffcf78; font-size: 11px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
+
+.help-topic { animation: help-in 0.28s ease both; }
+.help-back { position: absolute; top: 10px; left: 10px; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 10px; border: 0; border-radius: 12px; background: none; color: #ffd95a; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.help-back svg { width: 16px; height: 16px; transform: rotate(180deg); }
+.help-topic h2 { margin: 42px 8px 0; }
+.help-topic .help-lead { margin-inline: 8px; }
+.help-flow { display: flex; align-items: center; justify-content: center; margin: 0 0 16px; padding: 14px 6px; border-radius: 18px; background: rgba(13, 1, 25, 0.5); box-shadow: inset 0 0 0 1px rgba(245, 197, 66, 0.35); }
+.help-flow > span { display: flex; align-items: center; animation: help-step 0.45s cubic-bezier(0.3, 1.5, 0.5, 1) calc(0.1s + var(--i) * 0.22s) both; }
+.help-flow > span > svg { flex: none; width: 22px; height: 22px; margin: 0 clamp(6px, 3vw, 18px); color: #ffcf45; }
+.help-flow .stat-picture, .help-flow .help-tier { width: 62px; height: 62px; }
+.help-steps { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; counter-reset: help; text-align: left; }
+.help-steps li { display: flex; gap: 11px; color: #f4ebff; font-size: 14.5px; line-height: 1.45; counter-increment: help; }
+.help-steps li::before { content: counter(help); display: grid; flex: none; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: linear-gradient(135deg, #ffe08a, #f0b42e); color: #24103f; font-size: 13px; font-weight: 900; }
+.help-steps span { padding-top: 2px; }
+.help-go { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 48px; margin-top: 18px; border-radius: 999px; background: linear-gradient(135deg, #ffe08a, #f0b42e); color: #24103f; font-weight: 800; text-decoration: none; }
+.help-go svg { width: 17px; height: 17px; }
+@keyframes help-in { from { opacity: 0; } }
+@keyframes help-step { from { opacity: 0; transform: scale(0.4); } }
+
+@media (max-width: 359px) {
+  .help-popup .popup-card { padding-inline: 11px; }
+  .help-tiles { --gap: 7px; }
+  .help-tiles button { padding: 8px 4px; }
+  .help-tiles strong { font-size: 12px; }
+  .help-tiles small { font-size: 10.5px; }
+}
+/* A phone held sideways: the picture beside the steps. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .help-popup { width: min(720px, calc(100vw - 32px)); }
+  .help-topic h2 { margin-top: 0; margin-inline: 90px 50px; }
+}
+@media (prefers-reduced-motion: reduce) { .help-topic, .help-flow > span { animation: none; } .help-tiles button { transition: none; } }
+
+/* Room for one more button in the phones' header: it takes its width from the game room's name. */
+@media (max-width: 640px) {
+  .customer-shell .main-panel > .topbar .topbar-actions { gap: 6px; }
+  .customer-shell .main-panel > .topbar .notification-wrap .header-icon { width: 36px; height: 36px; }
+  .customer-shell .game-room-switcher-button { max-width: max(64px, calc(100vw - 246px)); gap: 4px; }
+}
+@media (max-width: 359px) {
+  .customer-shell .main-panel > .topbar { right: 8px; }
+  .customer-shell .game-room-switcher-button { padding-inline: 6px 4px; font-size: 0.78rem; }
+}

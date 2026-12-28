@@ -10,6 +10,7 @@ import settingsPicture from '../../assets/gold/settings.png'
 import chatPicture from '../../assets/gold/chat.png'
 import popularGamesPicture from '../../assets/gold/games.png'
 import completeProfilePicture from '../../assets/gold/complete-profile.png'
+import depositsPicture from '../../assets/gold/deposits.png'
 import pointsPicture from '../../assets/gold/points.png'
 import rewardsPicture from '../../assets/gold/rewards.png'
 import homePicture from '../../assets/gold/home.png'
@@ -48,6 +49,7 @@ export const PICTURES = {
   chat: chatPicture,
   games: popularGamesPicture,
   complete: completeProfilePicture,
+  deposits: depositsPicture,
   points: pointsPicture,
   rewards: rewardsPicture,
   home: homePicture,
