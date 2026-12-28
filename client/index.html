@@ -5,9 +5,14 @@
     <link rel="icon" type="image/png" href="/favicon.png?v=2" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
     <meta name="theme-color" content="#10091e" />
-    <!-- Added to a phone's Home Screen it opens like an app (src/installApp.js). -->
-    <link rel="manifest" href="/manifest.json" />
-    <meta name="apple-mobile-web-app-title" content="Play4Perks" />
+    <!-- Added to a phone's Home Screen it opens like an app (src/installApp.js). The supervisor's pages
+         have their own icon. Written here, because an iPhone reads these once, while the page loads. -->
+    <script>
+      (function (staff) {
+        document.write('<link rel="manifest" href="' + (staff ? '/manifest-staff.json' : '/manifest.json') + '" />' +
+          '<meta name="apple-mobile-web-app-title" content="' + (staff ? 'P4P Staff' : 'Play4Perks') + '" />')
+      })(/^\/supervisor/i.test(location.pathname))
+    </script>
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />

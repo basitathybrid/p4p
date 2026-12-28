@@ -24,6 +24,7 @@ import { CustomerGamePlayPage } from './components/pages/GamePlay'
 import { SupervisorLoungeReportsPage } from './components/pages/LoungeReports'
 import { CustomerBirthdayPage, SupervisorIdVerificationsPage, SupervisorBirthdayFreeplayPage } from './components/pages/BirthdayFreeplay'
 import { GameLoginsPage } from './components/pages/GameLogins'
+import { matchHomeScreenIcon } from './installApp'
 import { RequestAccountPage } from './components/pages/RequestAccount'
 import { SupervisorGameAccountsPage } from './components/pages/SupervisorGameAccounts'
 import { CustomerGameCreditPage, SupervisorGameCreditPage, BasicGameCreditConfigPage } from './components/pages/GameCredit'
@@ -191,10 +192,7 @@ function App() {
 
   // Added to a Home Screen from the supervisor's pages, the icon opens those again.
   const staff = /^\/supervisor/i.test(pathname)
-  useEffect(() => {
-    document.querySelector('link[rel="manifest"]')?.setAttribute('href', staff ? '/manifest-staff.json' : '/manifest.json')
-    document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', staff ? 'P4P Staff' : 'Play4Perks')
-  }, [staff])
+  useEffect(() => matchHomeScreenIcon(staff), [staff])
 
   // Count each screen the player opens (does nothing without a GA_MEASUREMENT_ID).
   useEffect(() => {

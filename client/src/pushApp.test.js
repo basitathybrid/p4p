@@ -42,3 +42,14 @@ test('The service worker opens only players’ and supervisors’ pages', () => 
   const staff = JSON.parse(readFileSync(new URL('../public/manifest-staff.json', import.meta.url), 'utf8'))
   assert.deepEqual([staff.start_url, staff.id, staff.scope], ['/supervisor', '/supervisor', '/'])
 })
+
+test('A page arrives with its own Home Screen icon already in it', () => {
+  const code = /<script>([\s\S]+?)<\/script>/.exec(readFileSync(new URL('../index.html', import.meta.url), 'utf8'))[1]
+  const written = (pathname) => {
+    let html = ''
+    new Function('document', 'location', code)({ write: (text) => { html += text } }, { pathname })
+    return [/href="([^"]+)"/.exec(html)[1], /content="([^"]+)"/.exec(html)[1]]
+  }
+  for (const path of ['/supervisorlogin', '/supervisor', '/supervisor/chat']) assert.deepEqual(written(path), ['/manifest-staff.json', 'P4P Staff'], path)
+  for (const path of ['/', '/login', '/customer', '/r/1234567']) assert.deepEqual(written(path), ['/manifest.json', 'Play4Perks'], path)
+})

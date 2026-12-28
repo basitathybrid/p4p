@@ -60,5 +60,4 @@ test('the app file names pictures that exist, in the sizes it promises', () => {
     assert.equal(`${png.readUInt32BE(16)}x${png.readUInt32BE(20)}`, icon.sizes)
   }
   assert.deepEqual(manifest.icons.map((icon) => `${icon.sizes} ${icon.purpose}`), ['192x192 any', '512x512 any', '512x512 maskable'])
-  assert.match(readFileSync(new URL('../index.html', import.meta.url), 'utf8'), /rel="manifest" href="\/manifest\.json"/)
 })

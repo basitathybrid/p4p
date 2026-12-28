@@ -120,6 +120,21 @@ export function sayInstalled() {
   update()
 }
 
+// From a player's page to a supervisor's, or back: the other icon (index.html writes the first one).
+// An iPhone keeps what it read while the page loaded, so there the page loads once more.
+export function matchHomeScreenIcon(staff) {
+  const link = document.querySelector('link[rel="manifest"]')
+  const href = staff ? '/manifest-staff.json' : '/manifest.json'
+  if (!link || link.getAttribute('href') === href) return
+  const { userAgent, maxTouchPoints } = window.navigator
+  if (['iphone', 'ipad'].includes(deviceOf({ userAgent, touchPoints: maxTouchPoints }))) {
+    if (!isStandalone()) window.location.reload()
+    return
+  }
+  link.setAttribute('href', href)
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', staff ? 'P4P Staff' : 'Play4Perks')
+}
+
 // For supervisors, whose account keeps no list of devices: the guide, whatever is known here.
 export function openInstallGuide() {
   const { userAgent, maxTouchPoints } = window.navigator
