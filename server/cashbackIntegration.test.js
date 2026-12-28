@@ -136,6 +136,9 @@ test('one 30-day period for tiers and cashback, from deposits to points and refu
   assert.deepEqual([after.earned, after.due, after.deposits.map((row) => row.due)], [410, 10, [10, 0, 0, 0]]);
   assert.equal(await cashPoints(ANN), 1000);
   assert.equal((await manage()).loaded.length, 1);
+  await db.query("UPDATE applications SET player_mobile_id = 'Ann 01', player_id = 778899 WHERE phone = ?", [ANN]);
+  const listed = await manage();
+  assert.deepEqual([listed.earners.find((row) => row.phone === ANN), listed.loaded[0]].map((row) => [row.mobileId, row.playerId]), [['Ann 01', '778899'], ['Ann 01', '778899']]);
   assert.equal((await call('POST', '/payments', staff, { phone: ANN, amount: 10, paid: 400 })).status, 410, 'an old page cannot pay it twice');
   assert.equal(await cashPoints(ANN), 1000);
 

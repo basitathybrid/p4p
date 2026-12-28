@@ -74,6 +74,9 @@
 .cb-setting small { color: #a993c4; font-size: .78rem; }
 .cb-setting input[type='date'] { width: auto; }
 
+/* Settings stays apart from the lists, at the far right. */
+.cb-tabs button:last-child { margin-left: auto; }
+
 @media (max-width: 1200px) {
   .cb-columns { grid-template-columns: minmax(0, 1fr); }
 }

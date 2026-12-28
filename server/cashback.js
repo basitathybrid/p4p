@@ -96,6 +96,8 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
 });
 
 // The staff page: the settings, who earned cashback, and what staff loaded when that was done by hand.
+const playerIds = (row) => ({ mobileId: row.player_mobile_id || '', playerId: row.player_id == null ? '' : String(row.player_id) });
+
 router.get('/manage', requireSupervisorAuth, async (req, res) => {
   try {
     const gameRoomId = requestRoomId(req);
@@ -104,9 +106,9 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
     const rules = await service.buildRules(db, gameRoomId, settings);
     const [[earners], [[totals]], [loaded]] = await Promise.all([
       db.query(
-        `SELECT d.phone, a.name, COUNT(*) AS deposits, SUM(d.deposit) AS deposited, SUM(d.amount) AS earned, DATE_FORMAT(MAX(d.deposited_at), '%Y-%m-%d') AS last_day
+        `SELECT d.phone, a.name, a.player_mobile_id, a.player_id, COUNT(*) AS deposits, SUM(d.deposit) AS deposited, SUM(d.amount) AS earned, DATE_FORMAT(MAX(d.deposited_at), '%Y-%m-%d') AS last_day
          FROM cashback_deposits d JOIN applications a ON a.phone = d.phone AND a.game_room_id = d.game_room_id
-         WHERE d.game_room_id = ? AND d.amount > 0 GROUP BY d.phone, a.name ORDER BY MAX(d.deposited_at) DESC, d.phone LIMIT ${LIST_LIMIT}`,
+         WHERE d.game_room_id = ? AND d.amount > 0 GROUP BY d.phone, a.name, a.player_mobile_id, a.player_id ORDER BY MAX(d.deposited_at) DESC, d.phone LIMIT ${LIST_LIMIT}`,
         [gameRoomId],
       ),
       db.query(
@@ -116,7 +118,7 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
         [gameRoomId],
       ),
       db.query(
-        `SELECT p.id, p.phone, a.name, p.amount, p.game_name, p.game_username, p.paid_by, DATE_FORMAT(p.paid_at_utc, '%Y-%m-%dT%H:%i:%sZ') AS paid_at
+        `SELECT p.id, p.phone, a.name, a.player_mobile_id, a.player_id, p.amount, p.game_name, p.game_username, p.paid_by, DATE_FORMAT(p.paid_at_utc, '%Y-%m-%dT%H:%i:%sZ') AS paid_at
          FROM cashback_payments p JOIN applications a ON a.phone = p.phone AND a.game_room_id = p.game_room_id
          WHERE p.game_room_id = ? AND p.undone_at_utc IS NULL ORDER BY p.id DESC LIMIT ${LIST_LIMIT}`,
         [gameRoomId],
@@ -128,9 +130,9 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
       welcome: welcome?.active ? { endsOn: welcome.endsOn } : null,
       earnsFrom: settings.enabled ? settings.startDate : null,
       earned: Number(totals.earned), players: Number(totals.players),
-      earners: earners.map((row) => ({ phone: row.phone, name: row.name, deposits: Number(row.deposits), deposited: Number(row.deposited), earned: Number(row.earned), lastDay: row.last_day })),
+      earners: earners.map((row) => ({ phone: row.phone, name: row.name, ...playerIds(row), deposits: Number(row.deposits), deposited: Number(row.deposited), earned: Number(row.earned), lastDay: row.last_day })),
       loaded: loaded.map((row) => ({
-        id: Number(row.id), phone: row.phone, name: row.name, amount: Number(row.amount), paidAt: row.paid_at, paidBy: row.paid_by || '',
+        id: Number(row.id), phone: row.phone, name: row.name, ...playerIds(row), amount: Number(row.amount), paidAt: row.paid_at, paidBy: row.paid_by || '',
         game: row.game_name || '', gameUsername: row.game_username || '',
       })),
     });

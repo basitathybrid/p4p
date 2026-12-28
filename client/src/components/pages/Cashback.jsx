@@ -7,6 +7,7 @@ import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import { TierBadge } from '../ui/Icon'
+import { CopyButton } from '../ui/CopyButton'
 import { SettingSuggestions } from '../ui/SettingSuggestions'
 import './GameCredit.css'
 import './Referrals.css'
@@ -112,6 +113,17 @@ export function CustomerCashbackPage() {
 
 // ===================== Supervisor =====================
 
+// Who it is, and the two IDs staff look players up by.
+function PlayerCells({ row }) {
+  return (
+    <>
+      <td data-label="Player"><b>{row.name}</b><small>{row.phone}</small></td>
+      <td data-label="Mobile ID">{row.mobileId ? <span className="gc-id"><span className="gc-copyable">{row.mobileId}</span><CopyButton text={row.mobileId} /></span> : '—'}</td>
+      <td data-label="Player ID">{row.playerId || '—'}</td>
+    </>
+  )
+}
+
 function Earned({ data }) {
   const { earners, settings, earnsFrom, today } = data
   return (
@@ -125,11 +137,11 @@ function Earned({ data }) {
         <p className="gc-muted">{!settings.enabled ? 'Cashback is off. Switch it on under Settings.' : earnsFrom > today ? `Cashback starts on ${dayName(earnsFrom)}.` : 'Players who earn cashback show here.'}</p>
       ) : (
         <table className="data-table gc-table cb-payouts">
-          <thead><tr><th>Player</th><th>Deposits</th><th>Last deposit</th><th>Cashback</th></tr></thead>
+          <thead><tr><th>Player</th><th>Mobile ID</th><th>Player ID</th><th>Deposits</th><th>Last deposit</th><th>Cashback</th></tr></thead>
           <tbody>
             {earners.map((row) => (
               <tr key={row.phone}>
-                <td data-label="Player"><b>{row.name}</b><small>{row.phone}</small></td>
+                <PlayerCells row={row} />
                 <td data-label="Deposits">{formatDeposits(row.deposited)}<small>{row.deposits === 1 ? '1 deposit' : `${row.deposits} deposits`}</small></td>
                 <td data-label="Last deposit">{shortDate(row.lastDay, today)}</td>
                 <td data-label="Cashback"><b className="cb-amount">{formatCashback(row.earned)}</b></td>
@@ -148,11 +160,11 @@ function Loaded({ data }) {
     <>
       <p className="gc-muted cb-lead">Cashback that staff loaded into games by hand, before it went into points. It did not become points too.</p>
       <table className="data-table gc-table cb-payouts">
-        <thead><tr><th>Player</th><th>Loaded into</th><th>Cashback</th><th>Loaded</th></tr></thead>
+        <thead><tr><th>Player</th><th>Mobile ID</th><th>Player ID</th><th>Loaded into</th><th>Cashback</th><th>Loaded</th></tr></thead>
         <tbody>
           {data.loaded.map((row) => (
             <tr key={row.id}>
-              <td data-label="Player"><b>{row.name}</b><small>{row.phone}</small></td>
+              <PlayerCells row={row} />
               <td data-label="Loaded into">{row.game ? <>{row.game}<small>{row.gameUsername}</small></> : '—'}</td>
               <td data-label="Cashback"><b className="cb-amount">{formatCashback(row.amount)}</b></td>
               <td data-label="Loaded">{shortDay(row.paidAt)}<small>by {row.paidBy}</small></td>
@@ -243,9 +255,9 @@ function SupervisorCashback() {
     .catch((problem) => { setError(problem.message); return null }), [])
   useEffect(() => { load() }, [load])
   if (!data) return error ? <div className="status-banner error" role="alert">{error}</div> : <p className="gc-muted">Loading…</p>
-  const tabs = [['settings', 'Settings'], ['earned', 'Earned'], ...(data.loaded.length ? [['loaded', 'Loaded before']] : [])]
-  // An old link to a tab that is gone opens the settings.
-  const tab = tabs.find(([value]) => value === searchParams.get('tab'))?.[0] || 'settings'
+  const tabs = [['earned', 'Earned'], ...(data.loaded.length ? [['loaded', 'Completed']] : []), ['settings', 'Settings']]
+  // An old link to a tab that is gone opens the first one.
+  const tab = tabs.find(([value]) => value === searchParams.get('tab'))?.[0] || 'earned'
 
   return (
     <section className="supervisor-audit-panel card-light gc-supervisor">
