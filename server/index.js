@@ -85,7 +85,8 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const profileImageBodyParser = express.raw({ type: '*/*', limit: MAX_PROFILE_IMAGE_BYTES });
 
-app.use(cors());
+// Browsers may remember for a day that the website can call this API, instead of asking before every request.
+app.use(cors({ maxAge: 86400 }));
 app.use('/api/features', roomFeaturesRouter);
 app.use('/api/staff', require('./staff').router);
 app.use('/api/payfe-sync', payfeSyncRouter);

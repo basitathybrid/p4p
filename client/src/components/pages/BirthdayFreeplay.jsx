@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { shrinkIdPhoto } from '../../bannerImage'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { AppLayout } from '../layout/AppLayout'
@@ -82,9 +83,10 @@ function VerificationForm({ name, rejected, onSubmitted }) {
   const fileInput = useRef(null)
   const selectedType = options.idTypes.find((type) => type.value === idType)
 
-  function chooseFile(chosen) {
+  async function chooseFile(picked) {
     setError('')
-    if (!chosen) return
+    if (!picked) return
+    const chosen = await shrinkIdPhoto(picked)
     if (!ID_FILE_TYPES.includes(chosen.type)) {
       setError('Upload a JPG, PNG, WebP or PDF file.')
       return
@@ -362,9 +364,18 @@ function IdImage({ verification }) {
   const [url, setUrl] = useState(null)
   const [error, setError] = useState('')
   const [enlarged, setEnlarged] = useState(false)
+  // Asked for only when staff scroll near it: many big photos at once made every one of them slow.
+  const [near, setNear] = useState(false)
+  const placeRef = useRef(null)
+  useEffect(() => {
+    if (!placeRef.current) return undefined
+    const watch = new IntersectionObserver(([entry]) => { if (entry.isIntersecting) { setNear(true); watch.disconnect() } }, { rootMargin: '400px 0px' })
+    watch.observe(placeRef.current)
+    return () => watch.disconnect()
+  }, [])
 
   useEffect(() => {
-    if (!verification.hasImage) return undefined
+    if (!verification.hasImage || !near) return undefined
     let objectUrl
     const controller = new AbortController()
     fetch(config.REST_API.Birthday.VerificationImage(verification.id), { headers: authHeaders('supervisor'), signal: controller.signal })
@@ -378,11 +389,11 @@ function IdImage({ verification }) {
       controller.abort()
       if (objectUrl) URL.revokeObjectURL(objectUrl)
     }
-  }, [verification.hasImage, verification.id])
+  }, [verification.hasImage, verification.id, near])
 
   if (!verification.hasImage) return <div className="bday-id-image is-empty">{verification.checkedWith === 'didit' ? 'No photo came with this check. If you are not sure, reject it and the player can try again.' : 'ID photo deleted'}</div>
   if (error) return <div className="bday-id-image is-empty">{error}</div>
-  if (!url) return <div className="bday-id-image is-empty">Loading ID…</div>
+  if (!url) return <div ref={placeRef} className="bday-id-image is-empty">Loading ID…</div>
 
   if (verification.imageType === 'application/pdf') {
     return (

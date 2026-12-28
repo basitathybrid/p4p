@@ -911,7 +911,7 @@ function AppShell({ route, children }) {
 
         <div className="content-area" {...swipe}>
           {/* One place for all pages, so the banner stays still when the page under it changes. */}
-          {route === 'customer' && (onPlayerHome ? homeBanner ?? cachedSession?.status === 'approved' : showsPageBanner(location.pathname)) && <HomeBannerCarousel onPage={!onPlayerHome} />}
+          {route === 'customer' && (onPlayerHome ? homeBanner ?? (cachedSession ? cachedSession.status === 'approved' : Boolean(recallCustomerData('banners')?.banners?.length)) : showsPageBanner(location.pathname)) && <HomeBannerCarousel onPage={!onPlayerHome} />}
           {isStaffPortal && (location.pathname !== currentRole.path || location.hash) && (
             <Link to={currentRole.path} className="supervisor-mobile-back">
               <Icon name="chevron" className="supervisor-mobile-back-icon" />

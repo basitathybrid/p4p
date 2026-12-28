@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useLocation } from 'react-router-dom'
-import * as XLSX from 'xlsx'
 import roles from '../../data/roles'
 import config from '../../config'
 import { initials } from '../../initials'
@@ -41,9 +40,12 @@ const emptyDetails = {
   status: 'Pending Review',
 }
 
+// The Excel code is big, so it is fetched only when staff use a file, not by every player.
+const loadExcel = () => import('xlsx').catch(() => { throw new Error('The Excel part of the app could not be loaded. Refresh the page and try again.') })
+
 // Excel date cells are written out with their display format, often date-only ("12/5/26"),
 // which drops the time. Write every date cell as a full date and time instead.
-function excelSheetToCsv(sheet) {
+function excelSheetToCsv(XLSX, sheet) {
   for (const [address, cell] of Object.entries(sheet)) {
     if (address.startsWith('!') || cell?.t !== 'n' || !cell.z || !XLSX.SSF.is_date(cell.z)) continue
     cell.w = XLSX.SSF.format('yyyy-mm-dd hh:mm:ss', cell.v)
@@ -76,7 +78,7 @@ const CSV_COLUMNS = [
   ['reviewedAt', 'Reviewed At'],
 ]
 
-function buildApprovedCustomersWorkbook(rows) {
+function buildApprovedCustomersWorkbook(XLSX, rows) {
   const headers = CSV_COLUMNS.map(([, label]) => label)
   const worksheetRows = rows.map((row) =>
     Object.fromEntries(CSV_COLUMNS.map(([key, label]) => [
@@ -326,7 +328,8 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
       }
 
       const timestamp = new Date().toISOString().slice(0, 10)
-      const workbook = buildApprovedCustomersWorkbook(approvedApplications)
+      const XLSX = await loadExcel()
+      const workbook = buildApprovedCustomersWorkbook(XLSX, approvedApplications)
       XLSX.writeFile(workbook, `approved-members-${timestamp}.xlsx`)
       setExportStatus({ type: 'success', message: `Downloaded ${approvedApplications.length} approved member${approvedApplications.length === 1 ? '' : 's'}.` })
       notifyAuditLogUpdated()
@@ -367,9 +370,10 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
 
     try {
       const isExcel = /\.(xlsx|xls)$/i.test(file.name)
+      const XLSX = isExcel ? await loadExcel() : null
       const workbook = isExcel ? XLSX.read(await file.arrayBuffer(), { type: 'array', cellNF: true }) : null
       const csv = isExcel
-        ? excelSheetToCsv(workbook.Sheets[workbook.SheetNames[0]])
+        ? excelSheetToCsv(XLSX, workbook.Sheets[workbook.SheetNames[0]])
         : await file.text()
       const response = await fetch(config.REST_API.Uploads.Transactions, {
         method: 'POST',

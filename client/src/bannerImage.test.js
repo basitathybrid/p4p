@@ -33,8 +33,8 @@ test('the whole photo fits in the middle of the cover', () => {
   assert.deepEqual(wholeRect(1000, 1000, 1500, 500), { x: 500, y: 0, w: 500, h: 500 })
 })
 
-test('big pictures shrink to 2400 wide and keep their shape', () => {
-  assert.deepEqual(fitWidth(6000, 2000), { width: 2400, height: 800 })
+test('big pictures shrink to 1800 wide and keep their shape', () => {
+  assert.deepEqual(fitWidth(6000, 2000), { width: 1800, height: 600 })
   assert.deepEqual(fitWidth(1200, 400), { width: 1200, height: 400 })
 })
 

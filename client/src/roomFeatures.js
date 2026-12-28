@@ -27,7 +27,7 @@ function cacheId(token) {
 
 function readCache(token) {
   try {
-    const value = JSON.parse(window.sessionStorage.getItem(CACHE_KEY) || 'null')
+    const value = JSON.parse(window.localStorage.getItem(CACHE_KEY) || 'null')
     return value && value.id === cacheId(token) ? value.data : null
   } catch {
     return null
@@ -47,7 +47,7 @@ function load(token) {
       .then((data) => {
         if (!data) return null
         const value = { features: data.features || {}, platformOwner: Boolean(data.platformOwner) }
-        window.sessionStorage.setItem(CACHE_KEY, JSON.stringify({ id, data: value }))
+        window.localStorage.setItem(CACHE_KEY, JSON.stringify({ id, data: value }))
         return value
       })
       .catch(() => null)
@@ -65,7 +65,7 @@ const CHANGED_EVENT = 'p4p:room-features-changed'
 export function forgetRoomFeatures() {
   pending.clear()
   try {
-    window.sessionStorage.removeItem(CACHE_KEY)
+    window.localStorage.removeItem(CACHE_KEY)
   } catch {
     // Private mode: nothing was saved.
   }

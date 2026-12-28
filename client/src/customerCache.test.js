@@ -23,3 +23,20 @@ test('remembered account details come back for the same login only', () => {
   storage.set('token-a')
   assert.deepEqual(recallCustomerData('session', storage), { pointsBalance: 100 }, 'nothing is saved while logged out')
 })
+
+test('banners stay for the next visit of the same login, and nothing personal does', () => {
+  forgetCustomerData()
+  const values = { p4p_customer_token: 'x'.repeat(30) + 'a' }
+  const storage = { getItem: (key) => values[key] ?? null, setItem: (key, value) => { values[key] = value } }
+  rememberCustomerData('banners', { banners: [{ id: 1 }] }, storage)
+  rememberCustomerData('session', { pointsBalance: 100 }, storage)
+  forgetCustomerData() // the app is opened again
+  assert.deepEqual(recallCustomerData('banners', storage), { banners: [{ id: 1 }] })
+  assert.equal(recallCustomerData('session', storage), null)
+  assert.doesNotMatch(JSON.stringify(values), /pointsBalance/)
+  values.p4p_customer_token = 'x'.repeat(30) + 'b'
+  assert.equal(recallCustomerData('banners', storage), null, 'not for another login')
+  values.p4p_customer_token = 'x'.repeat(30) + 'a'
+  values.p4p_kept_banners = '{broken'
+  assert.equal(recallCustomerData('banners', storage), null)
+})

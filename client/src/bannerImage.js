@@ -4,8 +4,10 @@
 export const BANNER_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 export const MAX_INPUT_BYTES = 40 * 1024 * 1024
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024
-export const MAX_WIDTH = 2400
-const KEEP_AS_IS_BYTES = 1.5 * 1024 * 1024
+// Sharp on every screen, and light enough to show at once on a phone.
+export const MAX_WIDTH = 1800
+const KEEP_AS_IS_BYTES = 350 * 1024
+const GOOD_BYTES = 350 * 1024
 
 // Width and height after shrinking, keeping the shape (also used for Community Feed photos).
 export function fitWidth(width, height, maxWidth = MAX_WIDTH) {
@@ -115,9 +117,9 @@ export async function makeCover({ file, image, width, height }, view) {
   canvas.height = Math.round(canvas.width / COVER_RATIO)
   drawCover(canvas, image, view)
   let blob = null
-  for (const quality of [0.88, 0.78, 0.68, 0.58]) {
+  for (const quality of [0.85, 0.8, 0.74, 0.68]) {
     blob = await toBlob(canvas, quality)
-    if (blob && blob.size <= MAX_UPLOAD_BYTES) break
+    if (blob && blob.size <= GOOD_BYTES) break
   }
   if (!blob || blob.size > MAX_UPLOAD_BYTES) throw new Error('That photo could not be saved. Please pick a different one.')
   return { blob, type: 'image/jpeg' }
@@ -187,4 +189,22 @@ export async function makeLogo(file) {
   const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/png'))
   if (!blob) throw new Error('That logo could not be saved. Please pick a different one.')
   return { blob, type: 'image/png' }
+}
+
+const ID_SIDE = 2200
+const ID_KEEP_BYTES = 1024 * 1024
+
+// An ID photo for the birthday check: a phone's photo of several MB is shrunk to a size that still
+// reads well, so it uploads fast and staff can open it fast. Anything else is sent as it is.
+export async function shrinkIdPhoto(file) {
+  if (!file.type.startsWith('image/') || file.size <= ID_KEEP_BYTES) return file
+  try {
+    const image = await loadImage(file)
+    const scale = Math.min(1, ID_SIDE / Math.max(image.naturalWidth, image.naturalHeight))
+    const size = { width: Math.round(image.naturalWidth * scale), height: Math.round(image.naturalHeight * scale) }
+    const blob = await toBlob(drawPart(image, { x: 0, y: 0, width: image.naturalWidth, height: image.naturalHeight }, size), 0.88)
+    return blob && blob.size < file.size ? new File([blob], file.name, { type: 'image/jpeg' }) : file
+  } catch {
+    return file
+  }
 }
