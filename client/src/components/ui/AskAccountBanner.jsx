@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import dragon from '../../assets/dragon/ask.webp'
+import dragon from '../../assets/dragon/ask.png'
 import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 import config from '../../config'
 import { requestJson } from '../pages/GameCredit'

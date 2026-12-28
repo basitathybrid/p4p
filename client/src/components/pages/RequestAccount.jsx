@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import config from '../../config'
-import dragon from '../../assets/dragon/request.webp'
+import dragon from '../../assets/dragon/request.png'
 import { trackEvent } from '../../analytics'
 import { POPULAR_GAMES } from '../../data/popularGames'
 import { AppLayout } from '../layout/AppLayout'
