@@ -1,0 +1,8 @@
+.room-search { display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0; height: 46px; padding: 0 16px; border-radius: 23px; background: rgba(12, 4, 30, 0.55); box-shadow: inset 0 0 0 1px rgba(190, 140, 255, 0.28); color: #bfa9dc; }
+.room-search:focus-within { box-shadow: inset 0 0 0 1.5px #f5c542; }
+.room-search svg { flex: none; width: 18px; height: 18px; }
+.room-search input, .room-search input:focus { flex: 1; width: 100%; min-width: 0; height: 100%; min-height: 0; margin: 0; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: #fff; font: inherit; font-size: 16px; font-weight: 400; appearance: none; }
+.room-search input::placeholder { color: #bfa9dc; opacity: 1; }
+.room-search input::-webkit-search-cancel-button { filter: invert(1) grayscale(1); }
+.room-search-none { margin: 0; padding: 14px 8px; color: rgba(255, 255, 255, 0.78); text-align: center; }
+.game-room-switcher-menu .room-search { width: auto; margin: 10px 10px 2px; height: 42px; }

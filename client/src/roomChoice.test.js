@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { askForGameRoom, mustChooseGameRoom } from './roomChoice.js'
+import { askForGameRoom, findRooms, mustChooseGameRoom, needsRoomSearch } from './roomChoice.js'
 
 const storage = () => {
   const kept = new Map()
@@ -17,4 +17,15 @@ test('after signing in, every player page waits until a game room is opened', ()
   assert.equal(mustChooseGameRoom('/customer/join-room/', kept), false)
   askForGameRoom(false, kept)
   assert.equal(mustChooseGameRoom('/customer', kept), false)
+})
+
+test('game rooms are found by words of the name in any order, or by part of the ID', () => {
+  const rooms = [{ name: 'Freeplay Kingz', roomCode: '6326749' }, { name: 'Sunset Lounge 24', roomCode: '7770001' }]
+  const found = (search) => findRooms(rooms, search).map((room) => room.name)
+  assert.deepEqual(found('  '), ['Freeplay Kingz', 'Sunset Lounge 24'])
+  assert.deepEqual(found('KINGZ free'), ['Freeplay Kingz'])
+  assert.deepEqual(found('632 67'), ['Freeplay Kingz'])
+  assert.deepEqual(found('24'), ['Sunset Lounge 24'])
+  assert.deepEqual(found('nobody'), [])
+  assert.deepEqual([needsRoomSearch(rooms), needsRoomSearch(Array(5).fill(rooms[0]))], [false, true])
 })

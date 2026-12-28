@@ -17,3 +17,19 @@ export function roomsToChoose(rooms, lastId) {
   const usable = rooms.filter((room) => room.status !== 'rejected')
   return [...usable.filter((room) => room.gameRoomId === lastId), ...usable.filter((room) => room.gameRoomId !== lastId)]
 }
+
+// A short list needs no search box.
+const SEARCH_FROM = 5
+export const needsRoomSearch = (rooms) => rooms.length >= SEARCH_FROM
+
+// Rooms whose name holds every typed word, or whose ID holds the typed number.
+export function findRooms(rooms, search) {
+  const typed = search.trim().toLowerCase()
+  if (!typed) return rooms
+  const words = typed.split(/\s+/)
+  const digits = typed.replace(/[\s-]/g, '')
+  return rooms.filter((room) => {
+    const name = String(room.name || '').toLowerCase()
+    return words.every((word) => name.includes(word)) || (digits !== '' && String(room.roomCode || '').includes(digits))
+  })
+}

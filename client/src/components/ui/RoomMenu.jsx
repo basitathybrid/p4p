@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import { Icon } from './Icon'
 import { TopbarPanel } from './TopbarPanel'
+import { RoomSearch } from './RoomSearch'
+import { findRooms, needsRoomSearch } from '../../roomChoice'
 import './GameRoomSwitcher.css'
 
 // The name of the open game room in the top bar; a tap lists the other rooms. Players use it
@@ -11,12 +13,14 @@ export function RoomMenu({ rooms, currentId, label, tag, onOpen, footer }) {
   const [open, setOpen] = useState(false)
   const [busyId, setBusyId] = useState(null)
   const [error, setError] = useState('')
+  const [search, setSearch] = useState('')
   const wrapRef = useRef(null)
 
   useEffect(() => { setOpen(false) }, [pathname])
 
   useEffect(() => {
     if (!open) return undefined
+    setSearch('')
     const close = (event) => {
       if (event.type === 'keydown' ? event.key === 'Escape' : !wrapRef.current?.contains(event.target)) setOpen(false)
     }
@@ -30,6 +34,8 @@ export function RoomMenu({ rooms, currentId, label, tag, onOpen, footer }) {
 
   const current = rooms.find((room) => room.id === currentId)
   if (!current) return null
+  const searchable = needsRoomSearch(rooms)
+  const shown = searchable ? findRooms(rooms, search) : rooms
 
   const openRoom = async (room) => {
     if (room.id === currentId) {
@@ -62,8 +68,10 @@ export function RoomMenu({ rooms, currentId, label, tag, onOpen, footer }) {
       {open && (
         <TopbarPanel className="game-room-switcher-menu" role="menu" aria-label={label}>
           <div className="topbar-panel-head">{label}</div>
+          {searchable && <RoomSearch value={search} onChange={setSearch} />}
           <div className="topbar-panel-list game-room-switcher-list">
-          {rooms.map((room) => (
+          {shown.length === 0 && <p className="room-search-none" role="status">No game room found.</p>}
+          {shown.map((room) => (
             <button
               type="button"
               role="menuitem"

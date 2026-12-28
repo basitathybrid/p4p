@@ -6,11 +6,12 @@ import { Icon } from '../ui/Icon'
 import { ROOM_STATUS_LABELS, linkedRoomCode, switchGameRoom } from '../../gameRooms'
 import { cleanRoomCode, roomProblem, typedRoomCode } from '../../roomCode'
 import { RoomChoice, useRoomChoice } from '../ui/RoomChoice'
-import { askForGameRoom, roomsToChoose } from '../../roomChoice'
+import { askForGameRoom, findRooms, needsRoomSearch, roomsToChoose } from '../../roomChoice'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import './CustomerGameRooms.css'
 import { PageTitle, TilePicture } from '../ui/PageTitle'
 import { RoomLogo } from '../ui/RoomLogo'
+import { RoomSearch } from '../ui/RoomSearch'
 import { isChatLocked, isOn } from '../../roomFeatures'
 import { MOBILE_ID_HINT, MOBILE_ID_MAX, cleanMobileId, mobileIdProblem } from '../../playerMobileId'
 
@@ -110,7 +111,10 @@ export function ChooseGameRoomPage() {
   const [busyId, setBusyId] = useState(null)
   const [switchError, setSwitchError] = useState('')
   const navigate = useNavigate()
+  const [search, setSearch] = useState('')
   const choices = roomsToChoose(rooms, currentId)
+  const searchable = needsRoomSearch(choices)
+  const shown = searchable ? findRooms(choices, search) : choices
 
   const open = async (room) => {
     setBusyId(room.gameRoomId)
@@ -151,7 +155,9 @@ export function ChooseGameRoomPage() {
         {(error || switchError) && <p className="game-rooms-error" role="alert">{error || switchError}</p>}
         {error && <button type="button" className="choose-room-join" onClick={() => window.location.reload()}>Try again</button>}
         {deleted && <p className="choose-room-deleted" role="status">{deleted} was deleted.</p>}
-        {choices.map((room) => {
+        {searchable && <RoomSearch value={search} onChange={setSearch} />}
+        {choices.length > 0 && shown.length === 0 && <p className="room-search-none" role="status">No game room found.</p>}
+        {shown.map((room) => {
           const isLast = room.gameRoomId === currentId
           const note = busyId === room.gameRoomId
             ? 'Opening…'
@@ -179,7 +185,7 @@ export function ChooseGameRoomPage() {
             </div>
           )
         })}
-        {choices.length > 0 && <p className="choose-room-hint">Swipe a room to the left to delete it.</p>}
+        {shown.length > 0 && <p className="choose-room-hint">Swipe a room to the left to delete it.</p>}
         {!loading && !error && <Link to="/customer/join-room" className="choose-room-join"><Icon name="plus" /> Add Gameroom</Link>}
         <button type="button" className="choose-room-signout" onClick={signOut}>Sign out</button>
       </section>
