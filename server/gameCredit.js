@@ -5,12 +5,15 @@ const { requireAuth, requireCustomerAuth, requireSupervisorAuth } = require('./a
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { leftSql, requestRoomId } = require('./gameRooms');
+const { readClaimMobileId, sameMobileId } = require('./mobileId');
 const { DAY_NAMES, DEFAULT_CLAIM_DAY, claimWindow, isClaimDay } = require('./claimDay');
 
 // The games a player can ask for credit in: the Popular Games.
 const GAMES = ['Golden Dragon', 'Magic City', 'Ultrathunder', 'Dragon Fury', '4 King Poker'];
 
 const DEFAULT_RATE = 1000;
+// The game a player's own Mobile ID (sign-up, Player Details) belongs to.
+const PROFILE_GAME = 'Golden Dragon';
 const MAX_RATE = 1000000;
 const MAX_AMOUNT = 10000;
 const MAX_OPTIONS = 20;
@@ -143,21 +146,44 @@ function formatRequest(row, { withPlayer = false } = {}) {
       phone: row.customer_phone,
       tier: row.tier || 'Bronze',
     };
+    // Staff see at once when the player typed another Mobile ID than their own.
+    request.profileMobileId = row.game_name === PROFILE_GAME && row.player_mobile_id && !sameMobileId(row.player_mobile_id, row.game_username)
+      ? row.player_mobile_id : null;
   }
   return request;
+}
+
+// The player's Mobile ID in each game, filled in on the claim form: the login staff sent them,
+// else their own Mobile ID (Golden Dragon) or the one of their last completed request.
+async function knownMobileIds(phone, gameRoomId) {
+  const owner = [phone, gameRoomId];
+  const [[[account]], [logins], [done]] = await Promise.all([
+    db.query('SELECT player_mobile_id FROM applications WHERE phone = ? AND game_room_id = ?', owner),
+    db.query(
+      "SELECT game_name, login_id FROM game_account_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'completed' AND login_id IS NOT NULL ORDER BY login_sent_at, id",
+      owner,
+    ),
+    db.query("SELECT game_name, game_username FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'completed' ORDER BY id", owner),
+  ]);
+  return {
+    ...Object.fromEntries(done.map((row) => [row.game_name, row.game_username])),
+    ...(account?.player_mobile_id ? { [PROFILE_GAME]: account.player_mobile_id } : {}),
+    ...Object.fromEntries(logins.map((row) => [row.game_name, row.login_id])),
+  };
 }
 
 // ---------- Player ----------
 
 router.get('/me', requireCustomerAuth, async (req, res) => {
   try {
-    const [config, points, [rows]] = await Promise.all([
+    const [config, points, [rows], mobileIds] = await Promise.all([
       loadConfig(db, requestRoomId(req)),
       getPointsSummary(req.customerPhone, requestRoomId(req)),
       db.query(
         'SELECT * FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? ORDER BY id DESC LIMIT 100',
         [req.customerPhone, requestRoomId(req)],
       ),
+      knownMobileIds(req.customerPhone, requestRoomId(req)),
     ]);
     return res.json({
       success: true,
@@ -166,6 +192,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
       points,
       claim: claimWindow(config.claimDay),
       games: GAMES,
+      mobileIds,
       requests: rows.map((row) => formatRequest(row)),
     });
   } catch (error) {
@@ -178,17 +205,25 @@ router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }),
   const phone = req.customerPhone;
   const amount = Number(req.body?.amount);
   const game = GAMES.find((name) => name === req.body?.game);
-  const gameUsername = cleanText(req.body?.gameUsername, 100);
   const note = cleanText(req.body?.note, 500);
 
   if (!Number.isSafeInteger(amount) || amount <= 0) {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose a game credit amount.' });
   }
   if (!game) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose your game.' });
-  if (!gameUsername) {
-    return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Enter your game username or ID (up to 100 characters).' });
-  }
   if (note === null) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Notes can be up to 500 characters.' });
+
+  // Never without a Mobile ID: staff need it to load the credit.
+  let gameUsername;
+  try {
+    const [[room]] = await db.query('SELECT room_code FROM game_rooms WHERE id = ?', [requestRoomId(req)]);
+    const read = readClaimMobileId(req.body?.gameUsername, { roomCode: room?.room_code, phone });
+    if (read.problem) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: read.problem });
+    gameUsername = read.mobileId;
+  } catch (error) {
+    console.error('check claim Mobile ID failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to send your request.' });
+  }
 
   const conn = await db.getConnection();
   try {
@@ -254,7 +289,7 @@ router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }),
       connection: conn,
       gameRoomId: requestRoomId(req),
       title: 'New game credit request',
-      message: `${account.name || 'A player'} asked for $${amount} game credit in ${game}.`,
+      message: `${account.name || 'A player'} asked for $${amount} game credit in ${game}. Mobile ID: ${gameUsername}`,
       eventKey: `game-credit:new:${id}`,
       actionUrl: '/supervisor/game-credit?tab=requests',
       metadata: { kind: 'game_credit', requestId: id, actionLabel: 'Open game credit requests' },
@@ -316,7 +351,7 @@ router.get('/requests', requireSupervisorAuth, async (req, res) => {
       all: '1 = 1',
     }[filter];
     const [rows] = await db.query(
-      `SELECT r.*, a.name AS player_name, ${shownTierSql('u')} AS tier
+      `SELECT r.*, a.name AS player_name, a.player_mobile_id, ${shownTierSql('u')} AS tier
        FROM game_credit_requests r
        JOIN applications a ON a.phone = r.customer_phone AND a.game_room_id = r.game_room_id
        LEFT JOIN customer_usage u ON u.phone = r.customer_phone AND u.game_room_id = r.game_room_id
@@ -396,7 +431,7 @@ async function finishRequest(req, res, { status, reason = null }) {
     await conn.commit();
 
     const [[updated]] = await db.query(
-      `SELECT r.*, a.name AS player_name, ${shownTierSql('u')} AS tier
+      `SELECT r.*, a.name AS player_name, a.player_mobile_id, ${shownTierSql('u')} AS tier
        FROM game_credit_requests r
        JOIN applications a ON a.phone = r.customer_phone AND a.game_room_id = r.game_room_id
        LEFT JOIN customer_usage u ON u.phone = r.customer_phone AND u.game_room_id = r.game_room_id

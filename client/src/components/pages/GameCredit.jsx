@@ -18,7 +18,7 @@ import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
 
 const API = config.REST_API.GameCredit
 const STATUS_LABELS = { pending: 'Pending', completed: 'Completed', cancelled: 'Cancelled', rejected: 'Rejected' }
-const REJECT_SUGGESTIONS = ['Wrong game username or ID', 'Game account not found', 'Duplicate request']
+const REJECT_SUGGESTIONS = ['Wrong Mobile ID', 'Game account not found', 'Duplicate request']
 
 export async function requestJson(url, role, options = {}) {
   const token = localStorage.getItem(`p4p_${role}_token`)
@@ -70,7 +70,7 @@ function PlayerGameCredit() {
   const [data, setData] = useRemembered('gameCredit')
   const [loadError, setLoadError] = useState('')
   const [selected, setSelected] = useState(null)
-  const [form, setForm] = useState({ game: '', gameUsername: '', note: '' })
+  const [form, setForm] = useState({ game: '', gameUsername: null, note: '' })
   const [formError, setFormError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(null)
@@ -101,6 +101,10 @@ function PlayerGameCredit() {
   const option = (claimOpen && data?.options.find((item) => item.amount === selected)) || null
   const history = (data?.requests || []).filter((request) => filter === 'all' || (filter === 'closed' ? ['cancelled', 'rejected'].includes(request.status) : request.status === filter))
 
+  // Filled in with the Mobile ID we know for the chosen game, until the player types another.
+  const knownId = data?.mobileIds?.[form.game] || ''
+  const mobileId = form.gameUsername ?? knownId
+
   const choose = (amount) => {
     setSelected(amount)
     setFormError('')
@@ -111,18 +115,18 @@ function PlayerGameCredit() {
     event.preventDefault()
     if (!option) return
     if (!form.game) return setFormError('Choose your game.')
-    if (!form.gameUsername.trim()) return setFormError('Enter your game username or ID.')
+    if (!mobileId.trim()) return setFormError('Enter your Mobile ID. We need it to add your credit.')
     setSubmitting(true)
     setFormError('')
     try {
       const result = await requestJson(API.Request, 'customer', {
         method: 'POST',
-        body: JSON.stringify({ amount: option.amount, ...form }),
+        body: JSON.stringify({ amount: option.amount, ...form, gameUsername: mobileId }),
       })
       setSubmitted(result.request)
       trackEvent('claim_game_credit', { credit_amount: Number(option.amount) || 0, game_name: String(form.game || '').slice(0, 60) })
       setSelected(null)
-      setForm((current) => ({ ...current, gameUsername: '', note: '' }))
+      setForm((current) => ({ ...current, gameUsername: null, note: '' }))
       window.dispatchEvent(new Event(POINTS_CHANGED_EVENT))
       await load()
     } catch (error) {
@@ -241,15 +245,16 @@ function PlayerGameCredit() {
               </div>
               <label className="gc-field">
                 <span>Game</span>
-                <select value={form.game} onChange={(event) => setForm({ ...form, game: event.target.value })}>
+                <select value={form.game} onChange={(event) => setForm({ ...form, game: event.target.value, gameUsername: null })}>
                   <option value="">Choose your game</option>
                   {data.games.map((game) => <option key={game} value={game}>{game}</option>)}
                 </select>
               </label>
               <label className="gc-field">
-                <span>Game username / ID</span>
-                <input value={form.gameUsername} maxLength={100} autoComplete="off" placeholder="Enter your game username or ID" onChange={(event) => setForm({ ...form, gameUsername: event.target.value })} />
+                <span>Mobile ID</span>
+                <input value={mobileId} maxLength={64} autoComplete="off" autoCapitalize="none" autoCorrect="off" spellCheck="false" aria-required="true" placeholder="Enter your Mobile ID" onChange={(event) => setForm({ ...form, gameUsername: event.target.value })} />
               </label>
+              {knownId && mobileId === knownId && <p className="gc-muted gc-small gc-known">We filled in your Mobile ID. Check it before you send.</p>}
               <label className="gc-field">
                 <span>Notes (optional)</span>
                 <textarea value={form.note} maxLength={500} rows={2} placeholder="Anything we should know" onChange={(event) => setForm({ ...form, note: event.target.value })} />
@@ -402,7 +407,8 @@ function RequestDetails({ request, onClose, onDone }) {
       </div>
       <dl className="gc-kv">
         <div><dt>Game</dt><dd>{shown.game}</dd></div>
-        <div><dt>Game username / ID</dt><dd className="gc-copyable">{shown.gameUsername}</dd></div>
+        <div><dt>Mobile ID</dt><dd className="gc-copyable">{shown.gameUsername}</dd></div>
+        {shown.profileMobileId && <div className="gc-other-id"><dt>⚠ In Player Details</dt><dd className="gc-copyable">{shown.profileMobileId}</dd></div>}
         <div><dt>Amount</dt><dd>${shown.amount} Game Credit</dd></div>
         <div><dt>{shown.status === 'completed' ? 'Points deducted' : shown.status === 'pending' ? 'Points on hold' : 'Points (returned)'}</dt><dd>{formatPoints(shown.points)}</dd></div>
         <div><dt>Requested</dt><dd>{formatDateTime(shown.createdAt)}</dd></div>
@@ -485,7 +491,7 @@ function SupervisorRequests() {
       {data && data.requests.length > 0 && (
         <table className="data-table gc-table">
           <thead>
-            <tr><th>Request</th><th>Player</th><th>Game</th><th>Username / ID</th><th>Amount</th><th>Points</th><th>Status</th><th /></tr>
+            <tr><th>Request</th><th>Player</th><th>Game</th><th>Mobile ID</th><th>Amount</th><th>Points</th><th>Status</th><th /></tr>
           </thead>
           <tbody>
             {data.requests.map((request) => (
@@ -493,7 +499,7 @@ function SupervisorRequests() {
                 <td data-label="Request"><b>#{request.code}</b><small>{formatDateTime(request.createdAt)}</small></td>
                 <td data-label="Player"><b>{request.player.name}</b><small>{request.player.phone}</small></td>
                 <td data-label="Game">{request.game}</td>
-                <td data-label="Username / ID">{request.gameUsername}</td>
+                <td data-label="Mobile ID">{request.gameUsername}{request.profileMobileId && <small className="gc-other-id">⚠ Different from Player Details</small>}</td>
                 <td data-label="Amount">${request.amount}</td>
                 <td data-label="Points">{formatPoints(request.points)}</td>
                 <td data-label="Status"><StatusPill status={request.status} /></td>

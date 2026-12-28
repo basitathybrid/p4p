@@ -431,8 +431,17 @@ test('one 30-day period for tiers and cashback, from deposits to points and refu
   // An older page saves without a claim day: it stays.
   assert.equal((await app2('game-credit/config', 'PUT', staff, { pointsPerDollar: 100, options: [{ amount: 5, active: true }] })).body.config.claimDay, weekday);
   assert.equal((await claim(5.15)).status, 400, 'no cents');
+  // Never without a Mobile ID, and it is filled in: the player's own, or the login staff sent them.
+  const claimAs = (gameUsername) => app2('game-credit/me/requests', 'POST', player, { amount: 5, game: 'Golden Dragon', gameUsername });
+  for (const empty of [undefined, '', '  ', '\u200b', 'M-123']) assert.equal((await claimAs(empty)).status, 400);
+  const [[ownId]] = await db.query('SELECT player_mobile_id AS id FROM applications WHERE phone = ? AND game_room_id = 1', [ANN]);
+  const filledIn = async () => (await app2('game-credit/me', 'GET', player)).body.mobileIds;
+  assert.equal((await filledIn())['Golden Dragon'], ownId.id);
+  assert.equal(await available(), 515, 'nothing was held');
   assert.equal((await claim(5)).status, 201);
   assert.equal(await available(), 15, '15 cents stay');
+  // Staff see that this is not the player's own Mobile ID.
+  assert.equal((await app2('game-credit/requests?status=pending', 'GET', staff)).body.requests[0].profileMobileId, ownId.id);
   assert.equal((await claim(5)).body.code, 'NOT_ENOUGH_POINTS');
   await deposit(ANN, 485, day0); // the total reaches $1,000.40: 1% = $4.85
   assert.equal(await available(), 500, 'and add up with the next cashback');

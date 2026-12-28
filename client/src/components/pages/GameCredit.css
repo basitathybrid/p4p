@@ -841,3 +841,7 @@
 /* The basic user's page header is a three-column grid meant for other content; a plain title needs none. */
 /* Just a title here: no tall dashboard banner height on staff phones. */
 .basic-shell .page-header.gc-page-header { display: block; min-height: 0; }
+
+/* The Mobile ID box was filled in; and, for staff, one that is not the player's own. */
+.gc-known { margin: -4px 2px 12px; }
+.gc-other-id, .gc-other-id dt, .gc-other-id dd { color: #ffc27a; }
