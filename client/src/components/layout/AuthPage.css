@@ -75,6 +75,7 @@ html:root:has(.auth-page), html:root:has(.auth-page) body { background: #0c0014;
 .auth-note { display: flex; gap: 4px; color: #7ee8a8; }
 .auth-note svg { flex: none; width: 12px; height: 12px; margin-top: 2px; }
 .auth-error { color: #ff9db5; }
+.auth-hint { color: rgba(255, 255, 255, 0.75); font-size: 12px; font-weight: 500; line-height: 1.35; }
 
 .auth-more {
   display: flex; grid-column: 1 / -1; align-items: center; gap: 12px; width: 100%; padding: 7px 13px;
@@ -139,7 +140,7 @@ html:root:has(.auth-page), html:root:has(.auth-page) body { background: #0c0014;
   .auth-switch { font-size: 16.5px; }
   .auth-button, .auth-second { min-height: 60px; font-size: 21px; }
   .auth-link { font-size: 16px; }
-  .auth-note, .auth-error { font-size: 13px; }
+  .auth-note, .auth-error, .auth-hint { font-size: 13px; }
 }
 
 @media (min-width: 1025px), (orientation: landscape) and (min-width: 600px) {

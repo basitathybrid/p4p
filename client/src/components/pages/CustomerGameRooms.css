@@ -517,3 +517,23 @@
 .waiting-requests b { flex: none; color: #f0dcff; font-size: 0.86rem; }
 .waiting-requests b.is-rejected { color: #ff9d9d; }
 .waiting-requests a { flex: none; padding: 10px 0; color: #ffd975; font-weight: 700; }
+
+.game-rooms-later { color: rgba(255, 255, 255, 0.75); font-size: 0.82rem; line-height: 1.4; }
+
+/* Verify your account, on the waiting page. */
+.verify-card { display: grid; gap: 14px; min-width: 0; padding: 20px 18px; border: 1.5px solid rgba(245, 197, 66, 0.6); border-radius: 22px; background: linear-gradient(160deg, rgba(52, 18, 96, 0.95), rgba(22, 8, 44, 0.97)); text-align: left; }
+.verify-card h2 { margin: 0; color: #ffd975; font-size: 1.25rem; font-weight: 800; text-align: center; }
+.verify-card > p { margin: -8px 0 0; color: rgba(255, 255, 255, 0.82); line-height: 1.45; text-align: center; }
+.verify-card .game-rooms-field { min-width: 0; }
+.verify-card .game-rooms-input b { flex: 1; min-width: 0; font-weight: 500; }
+.verify-card .game-rooms-input em { display: inline-flex; flex: none; align-items: center; gap: 4px; color: #9be7b0; font-size: 0.82rem; font-style: normal; font-weight: 700; }
+.verify-card .game-rooms-input em svg { width: 15px; height: 15px; color: inherit; }
+.verify-card.is-sent { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-color: rgba(126, 232, 168, 0.6); }
+.verify-tick { display: grid; flex: none; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: #2f9e44; color: #fff; }
+.verify-tick svg { width: 19px; height: 19px; }
+.verify-copy { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.verify-copy b { color: #fff; }
+.verify-copy small { color: rgba(255, 255, 255, 0.78); font-size: 0.82rem; line-height: 1.4; overflow-wrap: anywhere; }
+.verify-card.is-sent button { flex: none; min-height: 44px; padding: 0 12px; border: 0; background: none; color: #ffd975; font: inherit; font-weight: 700; cursor: pointer; }
+.verify-card.is-sent button:focus-visible { outline: 3px solid #e0a8ff; outline-offset: 2px; }
+.verify-card .field-error-msg { color: #ff9db5; font-size: 0.84rem; line-height: 1.4; }

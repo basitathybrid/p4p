@@ -293,7 +293,7 @@ test('joining another room copies the player, waits for that room\'s approval an
   try {
     for (const roomCode of ['', '123', '70000011', '4040404']) assert.equal((await joinGameRoom(PHONE, { roomCode, playerMobileId: 'M-1' }, 1)).code, 'INVALID_GAME_ROOM');
     for (const roomCode of ['', '123', '4040404']) assert.equal((await createSignupSession(signup(roomCode))).code, 'INVALID_GAME_ROOM');
-    assert.equal((await joinGameRoom(PHONE, { roomCode: '7000001', playerMobileId: '' }, 1)).code, 'INVALID_PLAYER_MOBILE_ID');
+    assert.equal((await joinGameRoom(PHONE, { roomCode: '7000001', playerMobileId: 'x'.repeat(65) }, 1)).code, 'INVALID_PLAYER_MOBILE_ID');
     assert.equal((await joinGameRoom(PHONE, { roomCode: '6326749', playerMobileId: 'M-1' }, 1)).code, 'ALREADY_MEMBER');
 
     await withServer(async (base) => {

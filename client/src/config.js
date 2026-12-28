@@ -96,6 +96,7 @@ const config = {
       Session: `${ROOT_URL}customer/session`,
       HomeScreen: `${ROOT_URL}customer/home-screen`,
       Transactions: `${ROOT_URL}customer/transactions`,
+      Details: `${ROOT_URL}customer/details`,
       Profile: `${ROOT_URL}customer/profile`,
       ProfilePicture: `${ROOT_URL}customer/profile-picture`,
       Missions: `${ROOT_URL}customer/missions`,

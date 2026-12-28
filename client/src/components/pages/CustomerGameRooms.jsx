@@ -13,7 +13,7 @@ import { PageTitle, TilePicture } from '../ui/PageTitle'
 import { RoomLogo } from '../ui/RoomLogo'
 import { RoomSearch } from '../ui/RoomSearch'
 import { isChatLocked, isOn } from '../../roomFeatures'
-import { MOBILE_ID_HINT, MOBILE_ID_MAX, cleanMobileId, mobileIdProblem } from '../../playerMobileId'
+import { MOBILE_ID_HINT, MOBILE_ID_LATER, MOBILE_ID_MAX, cleanMobileId, optionalMobileIdProblem } from '../../playerMobileId'
 
 function authHeaders() {
   return { Authorization: `Bearer ${localStorage.getItem('p4p_customer_token')}` }
@@ -231,7 +231,7 @@ export function JoinGameRoomPage() {
     const notChosen = roomProblem(form.roomCode, roomChoice)
     if (notChosen) errors.roomCode = notChosen
     if (roomChoice.failed) roomChoice.retry()
-    const mobileIdError = mobileIdProblem(form.playerMobileId)
+    const mobileIdError = optionalMobileIdProblem(form.playerMobileId)
     if (mobileIdError) errors.playerMobileId = mobileIdError
     setFieldErrors(errors)
     if (errors.roomCode) event.currentTarget.elements.roomCode.scrollIntoView({ block: 'center' })
@@ -280,7 +280,7 @@ export function JoinGameRoomPage() {
             <div className="game-rooms-form-head">
               <div>
                 <p className="game-rooms-eyebrow">One login, more rooms</p>
-                <p className="game-rooms-intro">Enter the game room ID the new room gave you, and your player mobile ID there. You keep the same login.</p>
+                <p className="game-rooms-intro">Enter the game room ID the new room gave you. You keep the same login.</p>
               </div>
             </div>
             {status.message && <p className="game-rooms-error" role="alert">{status.message}</p>}
@@ -294,12 +294,12 @@ export function JoinGameRoomPage() {
             </label>
             <RoomChoice choice={roomChoice} missing={Boolean(fieldErrors.roomCode)} />
             <label className="game-rooms-field">
-              <span className="game-rooms-label">Player Mobile ID in this room</span>
+              <span className="game-rooms-label">Player Mobile ID in this room (optional)</span>
               <span className={`game-rooms-input${fieldErrors.playerMobileId ? ' has-error' : ''}`}>
                 <Icon name="phone" />
                 <input name="playerMobileId" autoComplete="off" value={form.playerMobileId} onChange={change} maxLength={MOBILE_ID_MAX} autoCapitalize="none" autoCorrect="off" spellCheck="false" placeholder={MOBILE_ID_HINT} />
               </span>
-              {fieldErrors.playerMobileId && <span className="field-error-msg">{fieldErrors.playerMobileId}</span>}
+              {fieldErrors.playerMobileId ? <span className="field-error-msg">{fieldErrors.playerMobileId}</span> : <small className="game-rooms-later">{MOBILE_ID_LATER}</small>}
             </label>
             <button type="submit" className="game-rooms-submit" disabled={saving}>
               <span>{saving ? 'Sending…' : 'Ask to join'}</span>{!saving && <Icon name="arrowRight" />}

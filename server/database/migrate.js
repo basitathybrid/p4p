@@ -1728,6 +1728,17 @@ const MIGRATIONS = [
       await conn.query('UPDATE game_credit_settings SET claim_day = NULL');
     },
   },
+  {
+    // When a waiting player sent their details under "Verify your account" (playerDetails.js).
+    id: '068_player_details_sent',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT 1 FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'applications' AND column_name = 'details_sent_at' LIMIT 1`,
+      );
+      if (!columns.length) await conn.query('ALTER TABLE applications ADD COLUMN details_sent_at DATETIME NULL');
+    },
+  },
 ];
 
 async function migrateDatabase() {

@@ -4788,6 +4788,11 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   font-weight: 700;
 }
 
+.queue-details { margin-top: 3px; color: var(--muted); font-size: 0.75rem; font-weight: 700; }
+.queue-details.is-sent { color: #2f9e44; }
+.supervisor-shell .queue-details { color: rgba(255, 255, 255, 0.72); }
+.supervisor-shell .queue-details.is-sent { color: #7ee8a8; }
+
 .queue-phone,
 .queue-meta,
 .detail-name-row div {

@@ -323,8 +323,8 @@ app.post('/api/signup/request', async (req, res) => {
     const phone = normalizePhone(payload.phone);
     const playerId = payload.playerId == null ? '' : String(payload.playerId).trim();
 
-    if (!payload.name || !phone || !payload.email || !String(payload.playerMobileId || '').trim()) {
-      return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Name, phone, email, and player mobile ID are required.' });
+    if (!payload.name || !phone || !payload.email) {
+      return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Name, phone and email are required.' });
     }
 
     if (!/^[A-Za-z][A-Za-z '.-]*$/.test(String(payload.name).trim())) {
@@ -546,6 +546,7 @@ app.get('/api/game-rooms/:code', async (req, res) => {
 });
 
 app.use('/api/customer/game-rooms', require('./roomExit').router);
+app.use('/api/customer/details', require('./playerDetails').router);
 
 app.get('/api/customer/game-rooms', requireCustomerAuth, async (req, res) => {
   try {
@@ -586,7 +587,7 @@ app.post('/api/customer/game-rooms/join', requireCustomerAuth, async (req, res) 
     if (!result.success) {
       const messages = {
         INVALID_GAME_ROOM: 'We could not find that game room ID. Check the number with your game room.',
-        INVALID_PLAYER_MOBILE_ID: 'Enter your player mobile ID for this game room.',
+        INVALID_PLAYER_MOBILE_ID: 'Your player mobile ID can be up to 64 characters.',
         INVALID_PLAYER_ID: 'Player ID must be numeric.',
         ALREADY_MEMBER: 'You are already a member of this game room.',
         ALREADY_PENDING: 'You already asked to join this game room. It is waiting for approval.',

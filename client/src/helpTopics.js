@@ -24,7 +24,7 @@ export function helpTopics(facts = {}, isOn = () => true) {
     {
       id: 'join', picture: 'approvals', title: 'Join a Gameroom', short: 'Get the Gameroom ID from your gameroom owner.',
       flow: ['ids', 'waiting', 'approved'],
-      steps: ['Ask your gameroom owner for the Gameroom ID. It has 7 digits.', 'Tap Add Gameroom, type the ID and tap the name that shows up.', 'The team there approves you. You get a notification when you are in.'],
+      steps: ['Ask your gameroom owner for the Gameroom ID. It has 7 digits.', 'Tap Add Gameroom, type the ID and tap the name that shows up.', 'Check your details and send them. The team there approves you.'],
       link: { to: '/customer/join-room', label: 'Add Gameroom' },
     },
     {

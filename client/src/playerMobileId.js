@@ -2,6 +2,7 @@
 // name the player changed it to, which can hold any characters. Used by sign-up and by Add Gameroom.
 export const MOBILE_ID_MAX = 64
 export const MOBILE_ID_HINT = 'ID or nickname'
+export const MOBILE_ID_LATER = 'No Mobile ID yet? Leave it empty. You can ask for one after this.'
 
 const FULL_NUMBER = /^m?[\s-]*(\d{3})[\s-]*(\d{3})[\s-]*(\d{3})$/i
 // Starts like the number (M-665…) but digits are missing or too many: a typing mistake.
@@ -23,3 +24,6 @@ export function mobileIdProblem(value) {
   if (text.length > MOBILE_ID_MAX) return `Your ID can be up to ${MOBILE_ID_MAX} characters.`
   return ''
 }
+
+// At sign-up and when joining a room it may stay empty: a new player gets one with their first game account.
+export const optionalMobileIdProblem = (value) => (cleanMobileId(value) ? mobileIdProblem(value) : '')

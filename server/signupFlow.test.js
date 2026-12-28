@@ -47,7 +47,7 @@ test('createSignupSession requires a player mobile ID', async () => {
     phone: '+14155550133',
     email: 'ava@example.com',
     password: 'SuperSecret1',
-    playerMobileId: '   ',
+    playerMobileId: 'x'.repeat(65),
   });
 
   assert.equal(result.success, false);

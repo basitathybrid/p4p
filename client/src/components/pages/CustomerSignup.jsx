@@ -10,7 +10,7 @@ import { cleanReferralCode, forgetReferralCode, isFullReferralCode, linkedReferr
 import { linkedRoomCode } from '../../gameRooms'
 import { cleanRoomCode, roomProblem, typedRoomCode } from '../../roomCode'
 import { RoomChoice, useRoomChoice } from '../ui/RoomChoice'
-import { MOBILE_ID_HINT, MOBILE_ID_MAX, cleanMobileId, mobileIdProblem } from '../../playerMobileId'
+import { MOBILE_ID_HINT, MOBILE_ID_LATER, MOBILE_ID_MAX, cleanMobileId, optionalMobileIdProblem } from '../../playerMobileId'
 
 const emptyForm = {
   roomCode: '',
@@ -35,7 +35,7 @@ const sanitizePhoneInput = (value) => {
   return normalized.startsWith('+') ? `+${digits}` : digits
 }
 
-const REQUIRED_SIGNUP_FIELDS = ['name', 'phone', 'email', 'playerMobileId', 'password', 'confirmPassword']
+const REQUIRED_SIGNUP_FIELDS = ['name', 'phone', 'email', 'password', 'confirmPassword']
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 
@@ -65,9 +65,8 @@ const validateSignupForm = (form, roomChoice) => {
     errors.phone = 'Enter a valid US phone number.'
   }
 
-  if (!errors.playerMobileId && mobileIdProblem(form.playerMobileId)) {
-    errors.playerMobileId = mobileIdProblem(form.playerMobileId)
-  }
+  const mobileIdError = optionalMobileIdProblem(form.playerMobileId)
+  if (mobileIdError) errors.playerMobileId = mobileIdError
 
   if (!errors.email && !EMAIL_PATTERN.test(form.email.trim())) {
     errors.email = 'Enter a valid email address.'
@@ -287,7 +286,7 @@ export function CustomerSignupPage() {
               <input {...change('roomCode')} inputMode="numeric" autoComplete="off" placeholder="7 digits" aria-required="true" />
             </AuthField>
             <RoomChoice choice={roomChoice} missing={Boolean(fieldErrors.roomCode)} />
-            <AuthField label="Player Mobile ID" icon="gamepad" error={fieldErrors.playerMobileId}>
+            <AuthField label="Player Mobile ID (optional)" icon="gamepad" error={fieldErrors.playerMobileId} hint={MOBILE_ID_LATER}>
               <input {...change('playerMobileId')} autoComplete="off" maxLength={MOBILE_ID_MAX} autoCapitalize="none" autoCorrect="off" spellCheck="false" placeholder={MOBILE_ID_HINT} />
             </AuthField>
             <AuthField label="Full Name" icon="user" error={fieldErrors.name}>

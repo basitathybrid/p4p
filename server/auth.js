@@ -41,9 +41,9 @@ function signBasicUserToken(user) {
 const ROOM_FROZEN = { success: false, code: 'ROOM_FROZEN', message: gameRooms.FROZEN_MESSAGE };
 
 // All a player can use in a room whose staff have not approved them yet: see that they are waiting,
-// write to the staff, ask them for a game account, and go to their other game rooms. Everything
+// send their details, write to the staff, ask them for a game account, and go to their other game rooms. Everything
 // else there stays closed.
-const WAITING_PATHS = /^\/api\/(auth\/session|customer\/session|customer\/game-rooms|features|support|game-accounts\/me)(\/|$)/;
+const WAITING_PATHS = /^\/api\/(auth\/session|customer\/session|customer\/game-rooms|customer\/details|features|support|game-accounts\/me)(\/|$)/;
 const mayUseWhileWaiting = (req) => WAITING_PATHS.test(String(req.originalUrl || '').split('?')[0].toLowerCase());
 
 function requireAuth(requiredRole) {

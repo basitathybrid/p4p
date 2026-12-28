@@ -488,6 +488,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
                   <div className="queue-name">{item.name}</div>
                   <div className="queue-phone">{formatPhone(item.phone)}</div>
                   <div className="queue-meta">{formatSubmittedAt(item.submittedAt)}</div>
+                  <div className={`queue-details${item.detailsSentAt ? ' is-sent' : ''}`}>{item.detailsSentAt ? '✓ Details sent' : 'Details not sent yet'}</div>
                 </div>
                 <span className="chevron-btn"><Icon name="chevron" /></span>
               </button>
@@ -538,6 +539,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
               <input name="telegram" autoComplete="off" value={form.telegram} onChange={handleChange} disabled={saving} />
             </label>
             <div><span>Status</span><strong>{form.status}</strong></div>
+            <div><span>Verify your account</span><strong>{selectedApplication.detailsSentAt ? `✓ Details sent on ${new Date(selectedApplication.detailsSentAt).toLocaleString('en-US')}` : 'Not sent yet'}</strong></div>
           </div>
           {missingRequiredFields && (
             <div className="field-error">Player ID (7-digit number) and Player Mobile ID are required before this application can be approved.</div>

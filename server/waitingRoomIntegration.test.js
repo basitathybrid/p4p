@@ -14,6 +14,7 @@ test('A player waiting for approval can message the staff and use nothing else',
   const phone = '12125550821';
   const clean = async () => {
     for (const [table, column] of [['support_messages', 'customer_phone'], ['game_account_requests', 'customer_phone'], ['customer_login_days', 'phone'], ['customer_usage', 'phone'], ['applications', 'phone'], ['customers', 'phone']]) await run(`DELETE FROM ${table} WHERE ${column} = ?`, [phone]);
+    await run('DELETE FROM notifications WHERE event_key LIKE ?', [`%player-details:%${phone}%`]);
   };
   await clean();
   await run("INSERT INTO game_rooms (id, name, room_code) VALUES (78, 'Waiting Room', '7878787'), (79, 'Third Room', '7979797') ON DUPLICATE KEY UPDATE name = VALUES(name), is_active = 1");
@@ -76,6 +77,25 @@ test('A player waiting for approval can message the staff and use nothing else',
   const talk = (await call('GET', '/support/conversations/me/messages', waiting)).body.messages;
   assert.deepEqual(talk.map((message) => message.body), ['When will I be approved?', 'Today']);
   assert.equal((await call('GET', '/support/conversations/me/messages', member)).body.messages.length, 0);
+
+  // Verify your account: checked, saved in this room only, and that room's staff hear about it once.
+  const details = { name: 'Wendy  Waits-Moore', email: 'wendy@example.test', playerMobileId: 'm 665 778 889' };
+  const send = (change, token = waiting) => call('PUT', '/customer/details', token, { ...details, ...change });
+  const [[code]] = [await run('SELECT room_code FROM game_rooms WHERE id = 78')];
+  for (const [change, field] of [[{ name: 'W4ndy' }, 'name'], [{ email: 'wendy' }, 'email'], [{ playerMobileId: ' ' }, 'playerMobileId'], [{ playerMobileId: 'M-665' }, 'playerMobileId'], [{ playerMobileId: phone }, 'playerMobileId'], [{ playerMobileId: code.room_code }, 'playerMobileId']]) {
+    const answer = await send(change);
+    assert.deepEqual([answer.status, answer.body.field], [400, field]);
+  }
+  assert.equal(session.application.detailsSentAt, null);
+  const sentDetails = (await send({ status: 'approved', playerId: '1234567', phone: '+15550000000' })).body.application;
+  assert.deepEqual([sentDetails.name, sentDetails.email, sentDetails.playerMobileId, sentDetails.phone, sentDetails.playerId, sentDetails.status], ['Wendy Waits-Moore', 'wendy@example.test', 'M-665-778-889', phone, null, 'pending_review']);
+  assert.ok(sentDetails.detailsSentAt);
+  assert.equal((await send({ playerMobileId: 'Wendy!' })).body.application.playerMobileId, 'Wendy!');
+  assert.equal((await send({}, member)).body.code, 'NOT_WAITING', 'an approved player cannot change them here');
+  const rows = await run('SELECT game_room_id AS room, name, player_mobile_id AS mobileId FROM applications WHERE phone = ? ORDER BY game_room_id', [phone]);
+  assert.deepEqual(rows.map((row) => ({ ...row })), [{ room: 1, name: 'Wendy Waits', mobileId: 'W-1' }, { room: 78, name: 'Wendy Waits-Moore', mobileId: 'Wendy!' }]);
+  const heard = await run("SELECT recipient_id, game_room_id AS room, COUNT(*) AS total FROM notifications WHERE event_key LIKE ? GROUP BY recipient_id, game_room_id", [`%player-details:78:${phone}%`]);
+  assert.ok(heard.length > 0 && heard.every((row) => Number(row.room) === 78 && Number(row.total) === 1));
 
   // A game account request reaches that room's staff only, and the answer reaches the player.
   const ask = (token) => call('POST', '/game-accounts/me/requests', token, { game: 'Golden Dragon', accountType: 'new', fullName: 'Wendy Waits', email: 'w@example.test', phone });
