@@ -7,10 +7,11 @@ import './styles/play4perks-theme.css'
 import App from './App.jsx'
 import './touch.css'
 import { initAnalytics } from './analytics'
+import config from './config'
 import { watchInstall } from './installApp'
 
 initAnalytics()
-watchInstall()
+watchInstall(config.REST_API.Customer.HomeScreen)
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

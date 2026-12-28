@@ -46,6 +46,7 @@ const { router: supportChatRouter, startChatRetention } = require('./supportChat
 const { router: gameLoungeRouter } = require('./gameLounge');
 const { router: birthdayRouter, startBirthdayJobs, diditWebhook } = require('./birthdayFreeplay');
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
+const { homeScreenDevices, rememberHomeScreen } = require('./homeScreen');
 const { getHomeSummary } = require('./customerSummary');
 const referrals = require('./referrals');
 const promos = require('./promos');
@@ -1337,6 +1338,7 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
 
     // Every game room this player belongs to, for the room name and the room switcher.
     const gameRooms = await listMemberships(req.customerPhone);
+    const homeScreen = await homeScreenDevices(req.customerPhone);
 
     return res.status(200).json({
       success: true,
@@ -1344,6 +1346,7 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
       application,
       gameRoomId: requestRoomId(req),
       gameRooms,
+      homeScreen,
       // Diamond Welcome Month: when active, usage.reward_tier is Diamond and earnedTier is the real one.
       tierWelcome,
       // Spendable points: earned, minus points held by pending game credit requests and used by completed ones.
@@ -1370,6 +1373,8 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load account status.', error: error.message });
   }
 });
+
+app.post('/api/customer/home-screen', requireCustomerAuth, rememberHomeScreen);
 
 app.get('/api/review/applications', requireSupervisorAuth, async (req, res) => {
   try {

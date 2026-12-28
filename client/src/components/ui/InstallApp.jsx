@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react'
-import { closeInstallGuide, hideInstallLine, installStore, startInstall } from '../../installApp'
+import { closeInstallGuide, hideInstallLine, installStore, sayInstalled, startInstall } from '../../installApp'
 import { Icon } from './Icon'
 import { Popup } from './Popup'
 import './InstallApp.css'
@@ -56,14 +56,18 @@ const LAST_STEPS = [
   { drawing: 'add', title: 'Tap “Add to Home Screen”', text: 'Can’t see it? Tap “View More” first.' },
   { drawing: 'done', title: 'Tap “Add”', text: 'The lion is now on your Home Screen.' },
 ]
+const ANDROID_LAST_STEPS = [
+  { drawing: 'add', title: 'Tap “Add to Home screen”', text: 'It may also say “Install app”.' },
+  { drawing: 'done', title: 'Tap “Install” or “Add”', text: 'The lion is now on your Home screen.' },
+]
+// Each browser has these buttons in its own place.
+const BROWSERS = { ios: 'Safari', 'ios-chrome': 'Chrome', 'android-chrome': 'Chrome' }
 const GUIDES = {
   ios: [{ drawing: 'share', title: 'Tap Share', text: <>Can’t see it? Tap <LinesIcon /> or ••• next to the address first.</> }, ...LAST_STEPS],
-  'ios-chrome': [{ drawing: 'share', title: 'Tap Share', text: 'Next to the address at the top.' }, ...LAST_STEPS],
-  android: [
-    { drawing: 'dots', title: 'Open the browser’s menu', text: 'The three dots or lines in its bar.' },
-    { drawing: 'add', title: 'Tap “Add to Home screen”', text: 'It may also say “Install app”.' },
-    { drawing: 'done', title: 'Tap “Install” or “Add”', text: 'The lion is now on your Home screen.' },
-  ],
+  'ios-chrome': [{ drawing: 'share', title: 'Tap Share', text: 'Next to the address, on the right.' }, ...LAST_STEPS],
+  'ios-other': [{ drawing: 'share', title: 'Tap Share', text: 'In your browser’s bar or in its menu.' }, ...LAST_STEPS],
+  'android-chrome': [{ drawing: 'dots', title: 'Tap the three dots', text: 'Next to the address, on the right.' }, ...ANDROID_LAST_STEPS],
+  android: [{ drawing: 'dots', title: 'Open the browser’s menu', text: 'The three dots or lines in its bar.' }, ...ANDROID_LAST_STEPS],
   inapp: [
     { drawing: 'dotsAcross', title: 'Tap the menu of this screen', text: 'The three dots in the corner.' },
     { drawing: 'link', title: 'Tap “Open in browser”', text: 'Or copy the link and open it in Safari or Chrome.' },
@@ -95,7 +99,7 @@ export function InstallGuide() {
     <Popup className="install-guide" labelledBy="install-guide-title" onClose={closeInstallGuide}>
       <img className="install-guide-icon" src={APP_ICON} alt="" />
       <h2 id="install-guide-title">{inApp ? 'Open in your browser first' : 'Add to Home Screen'}</h2>
-      <p>{inApp ? 'Play4Perks can’t be added from inside this app.' : 'Three quick taps, and Play4Perks opens like an app.'}</p>
+      <p>{inApp ? 'Play4Perks can’t be added from inside this app.' : `Three quick taps${BROWSERS[guide] ? ` in ${BROWSERS[guide]}` : ''}, and Play4Perks opens like an app.`}</p>
       <ol>
         {steps.map((step, index) => (
           <li key={step.title}>
@@ -104,7 +108,8 @@ export function InstallGuide() {
           </li>
         ))}
       </ol>
-      {inApp ? <CopyLink /> : guide !== 'android' && <p className="install-guide-note">You may need to sign in once more there.</p>}
+      {!inApp && !guide.startsWith('android') && <p className="install-guide-note">You may need to sign in once more there.</p>}
+      {inApp ? <CopyLink /> : <button type="button" className="install-guide-done" onClick={() => { sayInstalled(); closeInstallGuide() }}>I’ve added it</button>}
     </Popup>
   )
 }

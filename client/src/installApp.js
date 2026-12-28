@@ -5,19 +5,30 @@ export const HIDE_DAYS = 30
 const HIDDEN_KEY = 'p4p_install_hidden_at'
 const INSTALLED_KEY = 'p4p_installed'
 
+// 'iphone', 'ipad', 'android', or null for a computer.
+export function deviceOf({ userAgent = '', touchPoints = 0 }) {
+  if (/iPhone|iPod/.test(userAgent)) return 'iphone'
+  // An iPad says it is a Mac, but no Mac has a touch screen.
+  if (/iPad/.test(userAgent) || (/Macintosh/.test(userAgent) && touchPoints > 1)) return 'ipad'
+  return /Android/.test(userAgent) ? 'android' : null
+}
+
 // How the app can be added on this device:
-// 'prompt' (the browser asks), 'ios' / 'ios-chrome' / 'android' (a guide), 'inapp' (opened inside
+// 'prompt' (the browser asks), 'ios' (Safari) / 'ios-chrome' / 'ios-other' / 'android-chrome' /
+// 'android' (that browser's own guide), 'inapp' (opened inside
 // Facebook and the like: open it in the real browser first), or null (added already, or no way).
+// A browser that offers to install it knows best: then it is not on this device.
 export function installWay({ userAgent = '', touchPoints = 0, standalone = false, hasPrompt = false, installed = false }) {
   if (standalone) return null
   if (hasPrompt) return 'prompt'
-  // An iPad says it is a Mac, but no Mac has a touch screen.
-  const apple = /iPhone|iPad|iPod/.test(userAgent) || (/Macintosh/.test(userAgent) && touchPoints > 1)
-  const android = /Android/.test(userAgent)
-  if (!apple && !android) return null
+  const device = deviceOf({ userAgent, touchPoints })
+  if (!device || installed) return null
   if (/FBAN|FBAV|FB_IAB|FBIOS|Instagram|Messenger|TikTok|musical_ly|BytedanceWebview|Snapchat|; wv\)/i.test(userAgent)) return 'inapp'
-  if (apple) return /CriOS|FxiOS|EdgiOS/.test(userAgent) ? 'ios-chrome' : 'ios'
-  return installed ? null : 'android'
+  if (device !== 'android') {
+    if (/CriOS/.test(userAgent)) return 'ios-chrome'
+    return /FxiOS|EdgiOS|OPiOS|OPT\/|DuckDuckGo|Brave|GSA\//.test(userAgent) ? 'ios-other' : 'ios'
+  }
+  return /Chrome\//.test(userAgent) && !/SamsungBrowser|EdgA|OPR|DuckDuckGo|Firefox/.test(userAgent) ? 'android-chrome' : 'android'
 }
 
 // The line on the home page stays away for a month after its X.
@@ -32,6 +43,8 @@ const write = (key, value) => {
 }
 
 let prompt = null
+let homeScreenUrl = ''
+let onAccount = null // the devices the player's account knows it is on; null until it is loaded
 let state = { way: null, hidden: false, computer: false, guide: null }
 const listeners = new Set()
 
@@ -39,18 +52,22 @@ const isStandalone = () => window.navigator.standalone === true || window.matchM
 
 function update(change = {}) {
   const { userAgent, maxTouchPoints } = window.navigator
+  const device = deviceOf({ userAgent, touchPoints: maxTouchPoints })
+  // Until the account is loaded it counts as added, so the line never shows and then goes away.
+  const installed = read(INSTALLED_KEY) === '1' || !onAccount || onAccount.includes(device)
   state = {
     ...state,
-    way: installWay({ userAgent, touchPoints: maxTouchPoints, standalone: isStandalone(), hasPrompt: Boolean(prompt), installed: read(INSTALLED_KEY) === '1' }),
+    way: installWay({ userAgent, touchPoints: maxTouchPoints, standalone: isStandalone(), hasPrompt: Boolean(prompt), installed }),
     hidden: lineHidden(read(HIDDEN_KEY)),
-    computer: !/iPhone|iPad|iPod|Android/.test(userAgent) && !(maxTouchPoints > 1 && /Macintosh/.test(userAgent)),
+    computer: !device,
     ...change,
   }
   listeners.forEach((listener) => listener())
 }
 
 // Called once, before the page is drawn: the browser offers its install question only once, early.
-export function watchInstall() {
+export function watchInstall(url) {
+  homeScreenUrl = url
   window.addEventListener('beforeinstallprompt', (event) => {
     event.preventDefault() // ours is the only button
     prompt = event
@@ -72,6 +89,34 @@ export const installStore = {
 
 export function hideInstallLine() {
   write(HIDDEN_KEY, String(Date.now()))
+  update()
+}
+
+// Safari does not tell a website that its icon was added. So the account remembers it: once the
+// player opens the app from the icon, or says so in the guide.
+function tellAccount() {
+  const token = read('p4p_customer_token')
+  const { userAgent, maxTouchPoints } = window.navigator
+  const device = deviceOf({ userAgent, touchPoints: maxTouchPoints })
+  if (!token || !device || onAccount?.includes(device)) return
+  onAccount = [...(onAccount || []), device]
+  fetch(homeScreenUrl, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ device }),
+  }).catch(() => { /* told again the next time it is opened */ })
+}
+
+// With every load of the player's account.
+export function installKnown(devices) {
+  onAccount = Array.isArray(devices) ? devices : []
+  if (isStandalone()) tellAccount()
+  update()
+}
+
+export function sayInstalled() {
+  write(INSTALLED_KEY, '1')
+  tellAccount()
   update()
 }
 

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { HIDE_DAYS, installWay, lineHidden } from './installApp.js'
+import { deviceOf, HIDE_DAYS, installWay, lineHidden } from './installApp.js'
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15'
@@ -10,9 +10,13 @@ const ANDROID = 'Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, l
 test('each device gets the way that works on it', () => {
   assert.equal(installWay({ userAgent: IPHONE, touchPoints: 5 }), 'ios')
   assert.equal(installWay({ userAgent: IPHONE.replace('Version/18.5', 'CriOS/143.0'), touchPoints: 5 }), 'ios-chrome')
+  assert.equal(installWay({ userAgent: IPHONE.replace('Version/18.5', 'FxiOS/146.0'), touchPoints: 5 }), 'ios-other')
+  assert.equal(installWay({ userAgent: IPHONE.replace('Version/18.5', 'EdgiOS/143.0 Version/18.5'), touchPoints: 5 }), 'ios-other')
   assert.equal(installWay({ userAgent: MAC, touchPoints: 5 }), 'ios') // an iPad
   assert.equal(installWay({ userAgent: ANDROID, touchPoints: 5, hasPrompt: true }), 'prompt')
-  assert.equal(installWay({ userAgent: ANDROID, touchPoints: 5 }), 'android')
+  assert.equal(installWay({ userAgent: ANDROID, touchPoints: 5 }), 'android-chrome')
+  assert.equal(installWay({ userAgent: ANDROID.replace('Chrome/', 'SamsungBrowser/29.0 Chrome/'), touchPoints: 5 }), 'android')
+  assert.equal(installWay({ userAgent: 'Mozilla/5.0 (Android 15; Mobile; rv:146.0) Gecko/146.0 Firefox/146.0', touchPoints: 5 }), 'android')
   assert.equal(installWay({ userAgent: MAC, hasPrompt: true }), 'prompt')
   assert.equal(installWay({ userAgent: MAC }), null) // a computer that cannot do it
 })
@@ -28,6 +32,14 @@ test('no button once the app is on the device', () => {
   assert.equal(installWay({ userAgent: ANDROID, touchPoints: 5, installed: true }), null)
   // Taken off again: Chrome offers it again.
   assert.equal(installWay({ userAgent: ANDROID, touchPoints: 5, installed: true, hasPrompt: true }), 'prompt')
+})
+
+test('nor for a player who added it to an iPhone or iPad, also inside Facebook', () => {
+  assert.equal(installWay({ userAgent: IPHONE, touchPoints: 5, installed: true }), null)
+  assert.equal(installWay({ userAgent: MAC, touchPoints: 5, installed: true }), null)
+  assert.equal(installWay({ userAgent: `${IPHONE} [FBAN/FBIOS;FBAV/490.0]`, touchPoints: 5, installed: true }), null)
+  assert.deepEqual([IPHONE, MAC, ANDROID].map((userAgent) => deviceOf({ userAgent, touchPoints: 5 })), ['iphone', 'ipad', 'android'])
+  assert.equal(deviceOf({ userAgent: MAC }), null)
 })
 
 test('the X hides the line for a month', () => {

@@ -7,6 +7,7 @@ import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import { welcomeFor, countdownFor, setupSteps, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText } from '../../tierWelcome'
 import { useBirthdayStatus } from '../../useBirthdayStatus'
 import { DiamondCountdown } from '../ui/DiamondCountdown'
+import { installKnown } from '../../installApp'
 import { InstallLine } from '../ui/InstallApp'
 import { MemberLabel, memberClass } from '../ui/MemberLabel'
 import { tierProgress } from '../../tierProgress'
@@ -711,6 +712,7 @@ export function CustomerDashboard({ section = null }) {
         }
 
         rememberCustomerData('session', data)
+        installKnown(data.homeScreen)
         setState(dashboardStateFromSession(data))
       })
       .catch(() => {

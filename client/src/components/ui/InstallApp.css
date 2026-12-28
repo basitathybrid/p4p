@@ -84,6 +84,9 @@
 .install-link span { flex: 1; min-width: 0; overflow: hidden; font-size: 13.5px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }
 .install-link button { flex: none; min-height: 38px; padding: 0 16px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #ffe08a, #f5a81c); color: #2a0d4f; font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; }
 
+.install-guide-done { min-height: 42px; margin-top: 12px; padding: 0 26px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #ffe08a, #f5a81c); color: #2a0d4f; font: inherit; font-size: 14px; font-weight: 800; cursor: pointer; }
+.install-guide-done:focus-visible { outline: 2px solid #ffd95a; outline-offset: 2px; }
+
 /* A phone held sideways: the steps side by side, so nothing has to be scrolled. */
 @media (max-height: 480px) and (min-width: 600px) {
   .popup.install-guide { width: min(740px, calc(100vw - 32px)); }

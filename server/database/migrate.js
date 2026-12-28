@@ -1642,6 +1642,18 @@ const MIGRATIONS = [
       await conn.query("DELETE FROM notifications WHERE recipient_role = 'supervisor' AND event_key LIKE 'cashback-due:%'");
     },
   },
+  {
+    // Which kinds of device a player has Play4Perks on the Home Screen of (homeScreen.js).
+    id: '063_customer_home_screen',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS customer_home_screen (
+        phone VARCHAR(20) NOT NULL,
+        device VARCHAR(10) NOT NULL,
+        added_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (phone, device)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

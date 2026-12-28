@@ -19,6 +19,7 @@ import { AccountSettings } from '../pages/AccountSettings'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { warmGamePictures } from '../../gamePictures'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
+import { installKnown } from '../../installApp'
 import { useAccountsWaiting } from '../../waitingNumbers'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import { useBellRing, useLogoShine } from '../../liveliness'
@@ -490,6 +491,7 @@ function AppShell({ route, children }) {
           return
         }
         rememberCustomerData('session', data)
+        installKnown(data.homeScreen)
         setDisplayUser(customerDisplayUser(data, currentRole.user) || nextDisplayUser)
       })
       .catch(() => { if (!remembered) setDisplayUser(nextDisplayUser) })
