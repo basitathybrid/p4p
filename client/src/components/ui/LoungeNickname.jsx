@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import config from '../../config'
 import { initials } from '../../initials'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
 import { requestJson } from '../pages/GameCredit'
 import { TilePicture } from './PageTitle'
+import { SidewaysKeyboard } from './SidewaysKeyboard'
 import './LoungeNickname.css'
 
 // An optional nickname, only for the Golden Dragon Lounge.
@@ -57,29 +59,82 @@ function useNickname() {
   return { saved, text, typed, saving, status, save, type }
 }
 
+// Nobody has to choose a nickname: a player who says no does not see the offer again on this device.
+const NO_THANKS_KEY = 'p4p_lounge_nickname_no'
+function saidNo() {
+  try { return localStorage.getItem(NO_THANKS_KEY) === '1' } catch { return false }
+}
+
 // Inside the lounge: one line with the name the others see, and a button to choose or change it.
-export function LoungeNicknameBar() {
+// "turned": we turned the page sideways, so the form comes with its own keyboard, facing the same way.
+export function LoungeNicknameBar({ turned = false }) {
   const { saved, text, typed, saving, status, save, type } = useNickname()
   const [open, setOpen] = useState(false)
+  const [declined, setDeclined] = useState(saidNo)
   if (!saved) return null
+  const has = Boolean(saved.nickname)
 
   async function saveAndClose(nickname) {
     if (await save(nickname)) setOpen(false)
   }
 
+  function submit() {
+    if (typed && typed !== saved.nickname) saveAndClose(typed)
+  }
+
+  function noThanks() {
+    setOpen(false)
+    setDeclined(true)
+    try { localStorage.setItem(NO_THANKS_KEY, '1') } catch { /* private mode: just this visit */ }
+  }
+
   if (!open) {
+    if (!has && declined) return null
     return (
-      <div className="lounge-nick">
+      <div className={`lounge-nick${has ? '' : ' is-offer'}`}>
         <p><span>Others see </span><b>{saved.nickname || saved.realName}</b></p>
-        <button type="button" className={saved.nickname ? '' : 'is-new'} onClick={() => { type(saved.nickname); setOpen(true) }}>
-          {saved.nickname ? 'Change' : 'Add nickname'}
-        </button>
+        <div>
+          <button type="button" className={has ? '' : 'is-new'} onClick={() => { type(saved.nickname); setOpen(true) }}>
+            {has ? 'Change' : 'Add nickname'}
+          </button>
+          {!has && <button type="button" className="is-plain is-no" onClick={noThanks} aria-label="No thanks, keep my real name">×</button>}
+        </div>
       </div>
     )
   }
 
+  const error = status?.type === 'error' && <p className="lounge-nick-error" role="alert">{status.message}</p>
+  const hint = !has && !error && <p className="lounge-nick-hint">Optional. You can also add one later in Settings.</p>
+  const buttons = (
+    // Pressing a button leaves the box active, so the phone's keyboard stays if the name is refused.
+    <div onMouseDown={(event) => event.preventDefault()}>
+      <button type="submit" className="is-new" disabled={saving || !typed || typed === saved.nickname}>{saving ? 'Saving...' : 'Save'}</button>
+      {has && <button type="button" disabled={saving} onClick={() => setOpen(false)}>Cancel</button>}
+      <button type="button" className={has ? 'is-plain' : ''} disabled={saving} onClick={() => (has ? saveAndClose('') : noThanks())}>{has ? 'Use my real name' : 'Keep my real name'}</button>
+    </div>
+  )
+  const onSubmit = (event) => { event.preventDefault(); submit() }
+
+  if (turned) {
+    return createPortal(
+      <form className="lounge-nick is-open is-turned" role="dialog" aria-label="Lounge nickname" onSubmit={onSubmit}>
+        <div className="lounge-nick-top">
+          <h2>Lounge nickname</h2>
+          {error || hint}
+          <button type="button" className="lounge-nick-close" disabled={saving} onClick={() => setOpen(false)} aria-label="Close">×</button>
+        </div>
+        <div className="lounge-nick-line">
+          <div className="lounge-nick-box" role="textbox" aria-readonly="true" aria-label="Nickname">{text ? <>{text}<i /></> : <><i /><span>Your nickname</span></>}</div>
+          {buttons}
+        </div>
+        <SidewaysKeyboard value={text} maxLength={saved.maxLength} onChange={type} onDone={submit} onCancel={() => setOpen(false)} />
+      </form>,
+      document.querySelector('.game-play-page') || document.body,
+    )
+  }
+
   return (
-    <form className="lounge-nick is-open" onSubmit={(event) => { event.preventDefault(); if (typed && typed !== saved.nickname) saveAndClose(typed) }}>
+    <form className="lounge-nick is-open" onSubmit={onSubmit}>
       <input
         autoFocus
         value={text}
@@ -92,13 +147,8 @@ export function LoungeNicknameBar() {
         enterKeyHint="done"
         onChange={(event) => type(event.target.value)}
       />
-      {status?.type === 'error' && <p className="lounge-nick-error" role="alert">{status.message}</p>}
-      {/* Pressing a button leaves the box active, so the phone's keyboard stays if the name is refused. */}
-      <div onMouseDown={(event) => event.preventDefault()}>
-        <button type="submit" className="is-new" disabled={saving || !typed || typed === saved.nickname}>{saving ? 'Saving...' : 'Save'}</button>
-        <button type="button" disabled={saving} onClick={() => setOpen(false)}>Cancel</button>
-        {saved.nickname && <button type="button" className="is-plain" disabled={saving} onClick={() => saveAndClose('')}>Use my real name</button>}
-      </div>
+      {error || hint}
+      {buttons}
     </form>
   )
 }

@@ -196,6 +196,7 @@ export function CustomerGamePlayPage() {
               visible={loungeOpen}
               onNewMessages={handleNewMessages}
               onClose={typingUpright ? stopTyping : () => showLounge(false)}
+              turned={sideways && !typingUpright}
               closeLabel={typingUpright ? 'Back to game' : undefined}
             />
           </div>

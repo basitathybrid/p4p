@@ -1,0 +1,7 @@
+.sideways-keys { display: flex; flex: 1; min-height: 0; max-height: 330px; flex-direction: column; gap: 5px; }
+.sideways-keys > div { display: flex; flex: 1; min-height: 0; justify-content: center; gap: 5px; }
+.sideways-keys button { flex: 0 1 9.4%; min-width: 0; padding: 0; border: 1px solid rgba(245, 197, 66, .35); border-radius: 8px; background: #2a1145; color: #fff; font: inherit; font-size: 17px; font-weight: 600; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+.sideways-keys button:active { border-color: #f5c542; background: #6d2bb0; }
+.sideways-keys button.is-wide { flex-basis: 14%; }
+.sideways-keys button.is-on { border-color: #f5c542; color: #f5c542; }
+.sideways-keys button.is-space { flex-basis: 55%; color: #cdb7e6; font-size: 14px; }

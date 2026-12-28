@@ -597,8 +597,10 @@
 .game-play-page.is-landscape .game-lounge-head p { margin-top: 1px; font-size: .7rem; }
 .game-play-page.is-landscape .game-lounge-close { flex: none; }
 .game-play-page.is-landscape .game-lounge-wide { display: none; }
-.game-play-page.is-landscape:not(.is-typing) .lounge-nick { flex-wrap: nowrap; padding: 5px 9px; }
+.game-play-page.is-landscape:not(.is-typing) .lounge-nick:not(.is-turned) { flex-wrap: nowrap; padding: 5px 9px; }
 .game-play-page.is-landscape:not(.is-typing) .lounge-nick > p span { display: none; }
+.game-play-page.is-landscape:not(.is-typing) .lounge-nick.is-offer > p b { display: none; }
+.game-play-page.is-landscape:not(.is-typing) .lounge-nick.is-offer > p::after { content: 'Optional'; }
 .game-play-page.is-landscape .game-lounge-messages { gap: 9px; padding: 9px 9px 5px; }
 .game-play-page.is-landscape .game-lounge-avatar { width: 26px; height: 26px; font-size: .55rem; }
 .game-play-page.is-landscape .game-lounge-msg { gap: 7px; }

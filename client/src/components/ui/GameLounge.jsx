@@ -21,7 +21,7 @@ function formatTime(value) {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }
 
-export function GameLounge({ game, visible = true, onNewMessages, onClose, closeLabel }) {
+export function GameLounge({ game, visible = true, onNewMessages, onClose, closeLabel, turned }) {
   const [messages, setMessages] = useState([])
   const [online, setOnline] = useState(null)
   const [blockedReason, setBlockedReason] = useState(null)
@@ -189,7 +189,7 @@ export function GameLounge({ game, visible = true, onNewMessages, onClose, close
         )}
       </header>
 
-      {!blockedReason && <LoungeNicknameBar />}
+      {!blockedReason && <LoungeNicknameBar turned={turned} />}
 
       <div className="game-lounge-messages" ref={listRef} onScroll={handleScroll} aria-live="polite">
         {loadError && !messages.length && <p className="game-lounge-empty">{loadError}</p>}
