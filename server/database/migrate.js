@@ -1720,6 +1720,14 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Claims are open every day again. Staff can still choose one day for their room.
+    id: '067_claims_every_day',
+    async up(conn) {
+      await conn.query('ALTER TABLE game_credit_settings MODIFY COLUMN claim_day TINYINT UNSIGNED NULL DEFAULT NULL');
+      await conn.query('UPDATE game_credit_settings SET claim_day = NULL');
+    },
+  },
 ];
 
 async function migrateDatabase() {

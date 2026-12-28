@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { claimWindow, isClaimDay } = require('./claimDay');
+const { DEFAULT_CLAIM_DAY, claimWindow, isClaimDay } = require('./claimDay');
 
 const at = (iso, day = 1) => claimWindow(day, new Date(iso));
 
@@ -19,6 +19,7 @@ test('it stays 5 AM when the clocks change', () => {
 });
 
 test('another day, or every day', () => {
+  assert.equal(DEFAULT_CLAIM_DAY, null, 'every day until staff choose one');
   assert.equal(at('2026-12-28T12:00:00Z', 0).opensAt, '2027-01-03T10:00:00.000Z');
   assert.equal(at('2026-12-30T12:00:00Z', null).open, true);
   assert.deepEqual([null, 0, 6, 7, -1, 1.5, '1', undefined].map(isClaimDay), [true, true, true, false, false, false, false, false]);

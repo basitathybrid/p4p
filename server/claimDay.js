@@ -1,9 +1,9 @@
-// The day of the week on which players can turn points into game credit. It runs 5 AM to 5 AM
-// Eastern, like a mission day: Monday is open from Monday 5 AM until Tuesday 5 AM.
+// Players can turn points into game credit every day, unless staff choose one day of the week.
+// That day runs 5 AM to 5 AM Eastern, like a mission day: Monday is open from Monday 5 AM until Tuesday 5 AM.
 const { MISSION_DAY_START_HOUR, addDays, easternIso, missionDayString } = require('./easternTime');
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const DEFAULT_CLAIM_DAY = 1;
+const DEFAULT_CLAIM_DAY = null; // every day, until staff choose one in Game Credit's configuration
 
 const startOf = (date) => new Date(easternIso(`${date} ${String(MISSION_DAY_START_HOUR).padStart(2, '0')}:00:00`)).toISOString();
 
