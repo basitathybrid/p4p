@@ -69,14 +69,14 @@ function HelpMenu({ onClose }) {
   )
 }
 
-// The ? beside the bell in the players' header.
+// Help, beside the bell in the players' header.
 export function HelpButton() {
   const [open, setOpen] = useState(false)
   const { pathname } = useLocation()
   useEffect(() => { setOpen(false) }, [pathname])
   return (
     <span className="notification-wrap help-wrap">
-      <button type="button" className="header-icon" aria-label="Help: how it works" aria-haspopup="dialog" onClick={() => setOpen(true)}><b aria-hidden="true">?</b></button>
+      <button type="button" className="header-icon help-button" aria-label="Help: how it works" aria-haspopup="dialog" onClick={() => setOpen(true)}><b aria-hidden="true">Help</b></button>
       {open && <HelpMenu onClose={() => setOpen(false)} />}
     </span>
   )

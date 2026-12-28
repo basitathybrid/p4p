@@ -26,7 +26,7 @@ export function AskAccountBanner() {
   return (
     <div className="ask-account-home">
       <Link to="/customer/request-account" className="ask-account">
-        <img src={dragon} alt="" width="511" height="351" className="ask-account-dragon" />
+        <img src={dragon} alt="" width="640" height="440" className="ask-account-dragon" />
         <span className="ask-account-copy">
           <span className="ask-account-words">
             <b>Need an account</b> <small>for your</small> <strong>favorite game?</strong>

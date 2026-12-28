@@ -86,7 +86,7 @@ function RequestAccount() {
     <div className="ra-page">
       <header className="ra-hero">
         <button type="button" className="ra-nav" aria-label="Back" onClick={() => (window.history.state?.idx > 0 ? navigate(-1) : navigate('/customer'))}><Icon name="chevron-left" /></button>
-        <img src={dragon} alt="" width="498" height="345" className="ra-dragon" />
+        <img src={dragon} alt="" width="640" height="440" className="ra-dragon" />
         <button type="button" className="ra-nav is-close" aria-label="Close" onClick={() => navigate('/customer')}><Icon name="x" /></button>
         <h1><span>Request a</span> <strong>Game Account</strong></h1>
         <p>Get set up with your favorite game!</p>

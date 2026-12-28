@@ -1,5 +1,6 @@
-/* The ? in the players' header and its "How it works" menu. */
-.help-wrap .header-icon b { position: relative; z-index: 1; color: #ffd95a; font-size: 20px; font-weight: 900; line-height: 1; }
+/* Help in the players' header and its "How it works" menu. */
+.help-wrap .header-icon b { position: relative; z-index: 1; color: #ffd95a; font-size: 14px; font-weight: 800; line-height: 1; }
+.customer-shell .main-panel > .topbar .help-wrap .help-button { width: auto; padding: 0 13px; border-radius: 999px; }
 .help-wrap .header-icon:focus-visible { outline: 2px solid #ffd95a; outline-offset: 2px; }
 
 .help-popup { width: min(560px, calc(100vw - 24px)); background: radial-gradient(90% 40% at 50% 0%, #6a1cbb, transparent 75%), linear-gradient(170deg, #35086b, #14032b 65%, #0d0119); }
@@ -58,7 +59,9 @@
 @media (max-width: 640px) {
   .customer-shell .main-panel > .topbar .topbar-actions { gap: 6px; }
   .customer-shell .main-panel > .topbar .notification-wrap .header-icon { width: 36px; height: 36px; }
-  .customer-shell .game-room-switcher-button { max-width: max(64px, calc(100vw - 246px)); gap: 4px; }
+  .customer-shell .main-panel > .topbar .help-wrap .help-button { width: auto; padding: 0 10px; }
+  .help-wrap .header-icon b { font-size: 13px; }
+  .customer-shell .game-room-switcher-button { max-width: max(64px, calc(100vw - 260px)); gap: 4px; }
 }
 @media (max-width: 359px) {
   .customer-shell .main-panel > .topbar { right: 8px; }

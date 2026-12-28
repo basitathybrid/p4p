@@ -41,7 +41,7 @@ export const LEGAL_PARTS = [
       ] },
       { title: 'Game Credit', text: [
         'You may request to exchange eligible points for game credit through the app or another method made available by Play4Perks.',
-        'Requests can be made only on the claim day and at the times displayed in the app, and only in the whole-dollar amounts offered. Points left over after a request stay in your balance.',
+        'Requests can be made 7 days a week, only in the whole-dollar amounts offered. Points left over after a request stay in your balance.',
         'When you submit a request, the requested points are placed on hold and cannot be used for another reward while the request is being reviewed.',
         'If your request is declined or cancelled before game credit is issued, the held points will be returned to your available balance.',
         'If your request is approved and the game credit is successfully added to your game account, the points used for the exchange are deducted from your balance.',

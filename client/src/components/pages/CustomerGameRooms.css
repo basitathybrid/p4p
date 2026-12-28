@@ -525,7 +525,8 @@
 .verify-card h2 { margin: 0; color: #ffd975; font-size: 1.25rem; font-weight: 800; text-align: center; }
 .verify-card > p { margin: -8px 0 0; color: rgba(255, 255, 255, 0.82); line-height: 1.45; text-align: center; }
 .verify-card .game-rooms-field { min-width: 0; }
-.verify-card .game-rooms-input b { flex: 1; min-width: 0; font-weight: 500; }
+.verify-card .game-rooms-input b { flex: 1; min-width: 0; font-weight: 500; white-space: nowrap; }
+@media (max-width: 359px) { .verify-card .game-rooms-input:has(em) { gap: 6px; padding: 0 10px; } }
 .verify-card .game-rooms-input em { display: inline-flex; flex: none; align-items: center; gap: 4px; color: #9be7b0; font-size: 0.82rem; font-style: normal; font-weight: 700; }
 .verify-card .game-rooms-input em svg { width: 15px; height: 15px; color: inherit; }
 .verify-card.is-sent { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-color: rgba(126, 232, 168, 0.6); }
