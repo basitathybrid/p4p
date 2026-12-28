@@ -145,15 +145,23 @@ export const LEGAL_PARTS = [
         'Photos, posts and chat messages you provide through the platform',
         'Your date of birth and a photo of your ID, only for Birthday Freeplay. We use them to confirm your name, your birthday and that you are 18 or older, and to prevent false claims. We don’t use them for account recovery.',
       ]] },
+      { title: 'ID check with a selfie', text: [
+        'For Birthday Freeplay you can verify your birthday with Didit, our ID checking partner. This is optional: you can upload a photo of your ID instead, without a selfie.',
+        [
+          'On its own page, Didit takes photos of your ID and a selfie. It uses your face only to check that you are a real person and that you match the photo on your ID.',
+          'Didit tells us the result, your name, your date of birth and details of the ID, such as its type, country and expiration date. We do not save your selfie. If the result is not clear, we also get the photo of your ID so our team can decide.',
+          'We ask Didit to delete the check, with your ID photos and selfie, as soon as we have the result, or after about 7 days if you do not finish it.',
+        ],
+      ] },
       { title: 'How we use it', text: [
         'To run your account, work out your rewards, answer your messages, send security codes by text and prevent cheating.',
       ] },
       { title: 'Who sees it', text: [
-        'Our team and the services that help us run the app, such as PayFe for payments, Twilio for text messages and Amazon for storage. Other P4P members can see what you post. We do not sell your information.',
+        'Our team and the services that help us run the app, such as PayFe for payments, Twilio for text messages, Didit for ID checks and Amazon for storage. Other P4P members can see what you post. We do not sell your information.',
         'Live Chat is provided by LiveChat, which receives the messages and details you share there.',
       ] },
       { title: 'How long we keep it', text: [[
-        'ID photos: deleted once checked, or after 30 days if nobody has checked them.',
+        'ID photos we receive: deleted once checked, or after 30 days if nobody has checked them.',
         'Chat messages: deleted after about 90 days.',
         'Other details: kept while your account is open.',
       ]] },

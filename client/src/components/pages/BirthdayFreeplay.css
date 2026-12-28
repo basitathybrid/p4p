@@ -568,6 +568,7 @@
 /* ---------- The ID check on Didit's page ---------- */
 .bday-check { display: grid; gap: 12px; }
 .bday-check .bday-note { margin: 0; }
+.bday-check .bday-note a { color: #ffd95a; }
 .bday-steps { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .bday-steps li { display: flex; align-items: center; gap: 12px; color: #f0e4ff; font-size: .9rem; }
 .bday-steps svg { flex: none; width: 20px; height: 20px; color: #ffd95a; }

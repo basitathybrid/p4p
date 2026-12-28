@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { shrinkIdPhoto } from '../../bannerImage'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
@@ -225,6 +226,7 @@ function IdCheck({ idCheck, rejected, children }) {
       {error && <p className="bday-error" role="alert">{error}</p>}
       <button type="button" className="bday-submit" disabled={busy} onClick={start}>{busy ? 'Opening…' : rejected ? 'Try again' : 'Verify my birthday'}</button>
       <p className="bday-note">You must be 18 or older. The name on your ID must match your account. Didit, our ID checking partner, does the check on its own secure page.</p>
+      <p className="bday-note">By tapping the button, you agree that Didit uses your ID and your selfie for this check. No selfie is needed if you upload a photo instead. <Link to="/customer/rules?part=privacy">Read our Privacy page</Link></p>
       <button type="button" className="bday-link" aria-expanded={upload} onClick={() => setUpload((open) => !open)}>{upload ? 'Hide photo upload' : 'Having trouble? Upload a photo of your ID instead'}</button>
       {upload && children}
     </div>
