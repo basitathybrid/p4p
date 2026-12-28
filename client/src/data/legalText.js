@@ -146,9 +146,9 @@ export const LEGAL_PARTS = [
         'Your date of birth and a photo of your ID, only for Birthday Freeplay. We use them to confirm your name, your birthday and that you are 18 or older, and to prevent false claims. We don’t use them for account recovery.',
       ]] },
       { title: 'ID check with a selfie', text: [
-        'For Birthday Freeplay you can verify your birthday with Didit, our ID checking partner. This is optional: you can upload a photo of your ID instead, without a selfie.',
+        'To get Birthday Freeplay, you verify your birthday with Didit, our ID checking partner. It is your choice: without it you do not get Birthday Freeplay, and the rest of Play4Perks works the same.',
         [
-          'On its own page, Didit takes photos of your ID and a selfie. It uses your face only to check that you are a real person and that you match the photo on your ID.',
+          'On its own page, Didit takes photos of your ID and a selfie. It uses your face only to check that you are a real person and that you match the photo on your ID. It may also check your location and internet address to prevent false claims.',
           'Didit tells us the result, your name, your date of birth and details of the ID, such as its type, country and expiration date. We do not save your selfie. If the result is not clear, we also get the photo of your ID so our team can decide.',
           'We ask Didit to delete the check, with your ID photos and selfie, as soon as we have the result, or after about 7 days if you do not finish it.',
         ],

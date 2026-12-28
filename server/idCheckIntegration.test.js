@@ -124,8 +124,12 @@ test('ID check, from the button to a verified birthday', { skip: !ready && 'need
   assert.equal(young.status, 'rejected');
   assert.match(young.rejectReason, /18/);
 
-  // Without the keys, only the photo upload is offered.
+  // While the ID check is on it is the only way; without the keys, only the photo upload is offered.
+  const upload = () => call('POST', '/birthday/me/verification?dob=1990-02-03&idType=passport', signCustomerToken(DAN, 1), 'not a photo', { 'Content-Type': 'image/png' });
+  const refused = await upload();
+  assert.deepEqual([refused.status, refused.body.code], [403, 'USE_ID_CHECK']);
   delete process.env.DIDIT_API_KEY;
+  assert.equal((await upload()).body.code, 'VALIDATION_ERROR');
   assert.equal((await me(DAN)).idCheck, null);
   assert.equal((await call('POST', '/birthday/me/id-check/start', signCustomerToken(DAN, 1))).status, 503);
 });

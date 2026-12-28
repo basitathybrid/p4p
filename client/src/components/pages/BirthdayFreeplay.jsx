@@ -191,10 +191,9 @@ function VerificationForm({ name, rejected, onSubmitted }) {
 }
 
 // The ID check on Didit's page: one button, then the player comes back here.
-function IdCheck({ idCheck, rejected, children }) {
+function IdCheck({ idCheck, rejected }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const [upload, setUpload] = useState(false)
 
   // Coming back with the browser's Back button can bring the page back as it was.
   useEffect(() => {
@@ -226,9 +225,7 @@ function IdCheck({ idCheck, rejected, children }) {
       {error && <p className="bday-error" role="alert">{error}</p>}
       <button type="button" className="bday-submit" disabled={busy} onClick={start}>{busy ? 'Opening…' : rejected ? 'Try again' : 'Verify my birthday'}</button>
       <p className="bday-note">You must be 18 or older. The name on your ID must match your account. Didit, our ID checking partner, does the check on its own secure page.</p>
-      <p className="bday-note">By tapping the button, you agree that Didit uses your ID and your selfie for this check. No selfie is needed if you upload a photo instead. <Link to="/customer/rules?part=privacy">Read our Privacy page</Link></p>
-      <button type="button" className="bday-link" aria-expanded={upload} onClick={() => setUpload((open) => !open)}>{upload ? 'Hide photo upload' : 'Having trouble? Upload a photo of your ID instead'}</button>
-      {upload && children}
+      <p className="bday-note">By tapping the button, you agree that Didit uses your ID and your selfie for this check. <Link to="/customer/rules?part=privacy">Read our Privacy page</Link></p>
     </div>
   )
 }
@@ -308,7 +305,7 @@ function BirthdayFreeplayCard() {
               : 'Verify your birthday once and get free play every year on your birthday.'}
           </p>
           {state.status === 'rejected' && <div className="bday-reason"><b>Reason:</b> {state.rejectReason}</div>}
-          {state.idCheck ? <IdCheck idCheck={state.idCheck} rejected={state.status === 'rejected'}>{form}</IdCheck> : form}
+          {state.idCheck ? <IdCheck idCheck={state.idCheck} rejected={state.status === 'rejected'} /> : form}
         </>
       )}
 

@@ -321,7 +321,11 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
   }
 });
 
+// Once the ID check is on, it is the only way: photos are no longer taken here.
 router.post('/me/verification', requireCustomerAuth,
+  (req, res, next) => (idChecks.isOn()
+    ? res.status(403).json({ success: false, code: 'USE_ID_CHECK', message: 'We now check IDs with Didit. Open Birthday Freeplay again and tap Verify my birthday.' })
+    : next()),
   express.raw({ type: () => true, limit: MAX_ID_BYTES }),
   async (req, res) => {
     try {

@@ -211,7 +211,7 @@ function createIdChecks(rules) {
          WHERE customer_phone = ? AND game_room_id = ? AND outcome IN ('approve', 'review', 'reject') AND started_at_utc > DATE_SUB(UTC_TIMESTAMP(), INTERVAL 1 DAY)`,
         [phone, gameRoomId],
       );
-      if (Number(used.checks) >= CHECKS_A_DAY) return refuse(429, 'TOO_MANY', 'You have tried a few times today. Try again tomorrow, or upload a photo of your ID.');
+      if (Number(used.checks) >= CHECKS_A_DAY) return refuse(429, 'TOO_MANY', 'You have tried a few times today. Try again tomorrow.');
 
       // Back to the page they came from; only our own sites' address is used.
       const origin = String(req.header('origin') || '');
@@ -227,7 +227,7 @@ function createIdChecks(rules) {
       return res.status(201).json({ success: true, url });
     } catch (error) {
       console.error('start ID check failed:', error.message);
-      return refuse(502, 'NOT_AVAILABLE', 'The ID check is not available right now. Try again later, or upload a photo of your ID.');
+      return refuse(502, 'NOT_AVAILABLE', 'The ID check is not available right now. Try again later.');
     }
   });
 
@@ -255,7 +255,7 @@ function createIdChecks(rules) {
     }
   });
 
-  return { router, describe, settle, runJobs };
+  return { router, describe, settle, runJobs, isOn: didit.isReady };
 }
 
 // Didit's messages, at /api/didit/webhook. Answered at once; the result is read afterwards.
