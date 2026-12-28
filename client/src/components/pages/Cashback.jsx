@@ -7,6 +7,7 @@ import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import { TierBadge } from '../ui/Icon'
+import { SettingSuggestions } from '../ui/SettingSuggestions'
 import './GameCredit.css'
 import './Referrals.css'
 import './Cashback.css'
@@ -200,6 +201,7 @@ function CashbackSettings({ data, onSaved }) {
         <span aria-hidden="true" />
         <em>{draft.enabled ? 'On: players earn cashback' : 'Off: players do not earn cashback'}</em>
       </label>
+      <SettingSuggestions kind="cashback" draft={draft} onChoose={change} />
       <h2 className="ref-title cb-settings-title">Cashback rates</h2>
       <ul className="cb-rates">
         {TIERS.map((tier) => (

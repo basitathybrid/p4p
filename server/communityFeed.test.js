@@ -29,6 +29,7 @@ test('members are shown by first name and last initial only', () => {
 test('only approved members and active supervisors can open the feed', async () => {
   const query = db.query;
   db.query = async (sql, params) => {
+    if (sql.startsWith('SELECT is_active FROM game_rooms')) return [[{ is_active: 1 }]];
     if (sql.includes('FROM applications WHERE phone')) return [[params[0] === 'approved-phone' ? { name: 'Sara Khan', status: 'approved' } : { name: 'New Person', status: 'pending_review' }]];
     throw new Error(`Unexpected SQL: ${sql}`);
   };
@@ -56,6 +57,7 @@ test('profile photos reach only people who can see the post, and never show a ph
   const posts = { 1: post(), 2: post({ id: 2, status: 'pending' }), 3: post({ id: 3, author_id: '15550002222', author_name: 'Bo L.' }) };
   const query = db.query;
   db.query = async (sql, params) => {
+    if (sql.startsWith('SELECT is_active FROM game_rooms')) return [[{ is_active: 1 }]];
     if (sql.includes('FROM applications WHERE phone')) return [[{ name: 'Bo Lee', status: 'approved' }]];
     if (sql.includes('FROM customers WHERE phone IN')) return [params[0].includes('15550001111') ? [{ id: '15550001111', profile_image_key: key }] : []];
     if (sql.includes('FROM feed_posts p WHERE p.id = ?')) return [[posts[params[0]]].filter(Boolean)];

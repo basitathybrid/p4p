@@ -32,6 +32,7 @@ import { CustomerSignupPage } from './components/pages/CustomerSignup'
 import { CustomerLoginPage } from './components/pages/CustomerLogin'
 import { ChooseGameRoomPage, JoinGameRoomPage } from './components/pages/CustomerGameRooms'
 import { SupervisorLoginPage } from './components/pages/SupervisorLogin'
+import { SetPasswordPage } from './components/pages/SetPassword'
 import { BasicUserLoginPage } from './components/pages/BasicUserLogin'
 import { SupervisorBannersPage } from './components/pages/SupervisorBanners'
 import { SupervisorGamesPage } from './components/pages/SupervisorGames'
@@ -85,8 +86,9 @@ function ProtectedRoute({ children, allowedRole }) {
     })
       .then(async (response) => {
         const data = await response.json().catch(() => null)
-        // The room's master switched this staff account off: say so on the login page.
-        if (response.status === 401 && data?.code === 'ACCOUNT_OFF') window.sessionStorage.setItem('p4p_login_notice', data.message)
+        // The room's master switched this staff account off, or the game room was frozen: say so
+        // on the login page.
+        if (response.status === 401 && ['ACCOUNT_OFF', 'ROOM_FROZEN'].includes(data?.code)) window.sessionStorage.setItem('p4p_login_notice', data.message)
         if (!response.ok || data?.role !== allowedRole) throw new Error('Invalid dashboard session.')
         setAuthStatus('valid')
       })
@@ -236,6 +238,7 @@ function App() {
       <Route path="/r/:roomCode" element={<RoomLink />} />
       <Route path="/login" element={<CustomerLoginPage />} />
       <Route path="/supervisorlogin" element={<SupervisorLoginPage />} />
+      <Route path="/set-password" element={<SetPasswordPage />} />
       <Route path="/basicuserlogin" element={<BasicUserLoginPage />} />
       </Routes>
       <LiveChatButton />

@@ -129,3 +129,27 @@
   .game-room-switcher-item-note { font-size: 12px; }
   .game-room-switcher-join { min-height: 44px; font-size: 14px; }
 }
+
+/* The platform owner's switcher: a small tag above the room's name. */
+.game-room-switcher.has-tag .game-room-switcher-name { line-height: 1.2; text-align: left; }
+
+.game-room-switcher-name small {
+  display: block;
+  overflow: hidden;
+  color: #f4d97c;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+}
+
+@media (max-width: 1024px) {
+  .game-room-switcher.has-tag { margin-right: auto; margin-left: auto; }
+}
+
+@media (max-width: 360px) {
+  .game-room-switcher.has-tag .game-room-switcher-button { gap: 3px; padding: 4px 6px; }
+  .game-room-switcher.has-tag .game-room-switcher-name { font-size: 12.5px; }
+  .game-room-switcher.has-tag .game-room-switcher-name small { font-size: 7px; letter-spacing: 0; }
+}

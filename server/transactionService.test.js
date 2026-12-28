@@ -48,6 +48,7 @@ test("upload recalculates reward tier from the player's 30 days of deposits", as
       if (sql.includes('FROM customers WHERE phone = ?')) return [[{ found: 1 }]];
       if (sql.includes('AS `left` FROM transactions')) return [[{ left: 1 }]];
       if (sql.includes('FROM game_room_payfe_rewards')) return [[]];
+      if (sql.includes('FROM game_room_freezes')) return [[]];
       throw new Error(`Unexpected query: ${sql}`);
     },
   };
@@ -127,6 +128,7 @@ test('lifetime volume includes only completed send transactions with a GR name',
       if (sql.includes('FROM customers WHERE phone = ?')) return [[{ found: 1 }]];
       if (sql.includes('AS `left` FROM transactions')) return [[{ left: 1 }]];
       if (sql.includes('FROM game_room_payfe_rewards')) return [[]];
+      if (sql.includes('FROM game_room_freezes')) return [[]];
       throw new Error(`Unexpected query: ${sql}`);
     },
   };
@@ -153,7 +155,7 @@ test('lifetime volume includes only completed send transactions with a GR name',
     assert.equal(auditEvents.length, 1);
     assert.equal(auditEvents[0].params[3], 'transaction_csv_uploaded');
     assert.deepEqual(JSON.parse(auditEvents[0].params[6]), {
-      imported: 3, duplicates: 0, unmatched: 0, invalid: 0, fromPayfe: 0, beforeSignup: 0, noLoginPlayers: 0,
+      imported: 3, duplicates: 0, unmatched: 0, invalid: 0, fromPayfe: 0, beforeSignup: 0, whileFrozen: 0, noLoginPlayers: 0,
     });
   } finally {
     db.getConnection = originalGetConnection;
@@ -191,6 +193,7 @@ test('with PayFe rewards on, CSV rows from the start date are left out and earli
       if (sql.includes('FROM customers WHERE phone = ?')) return [[{ found: 1 }]];
       if (sql.includes('AS `left` FROM transactions')) return [[{ left: 1 }]];
       if (sql.includes('FROM game_room_payfe_rewards')) return [[{ payfe_from: '2026-12-22 00:00:00' }]];
+      if (sql.includes('FROM game_room_freezes')) return [[]];
       if (sql.includes('SELECT transaction_id FROM transactions')) return [[]];
       if (sql.includes('INSERT INTO transactions')) { inserted.push(params[0]); return [{}]; }
       if (sql.includes('INSERT INTO customer_usage')) return [{}];

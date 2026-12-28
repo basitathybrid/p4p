@@ -5,6 +5,8 @@ const ROOT_URL = window.__APP_CONFIG__?.API_URL
 const config = {
   REST_API: {
     Auth: {
+      SetPassword: `${ROOT_URL}auth/set-password`,
+      CheckPasswordLink: `${ROOT_URL}auth/set-password/check`,
       Login: `${ROOT_URL}auth/login`,
       Session: `${ROOT_URL}auth/session`,
       ForgotPasswordCode: `${ROOT_URL}auth/forgot-password/code`,
@@ -148,6 +150,10 @@ const config = {
       Mine: `${ROOT_URL}customer/game-rooms`,
       Switch: (id) => `${ROOT_URL}customer/game-rooms/${encodeURIComponent(id)}/switch`,
       Join: `${ROOT_URL}customer/game-rooms/join`,
+    },
+    OwnerRooms: {
+      List: `${ROOT_URL}supervisor/game-rooms`,
+      Action: (id, action) => `${ROOT_URL}supervisor/game-rooms/${encodeURIComponent(id)}/${action}`,
     },
     Features: {
       Mine: `${ROOT_URL}features`,

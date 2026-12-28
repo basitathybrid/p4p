@@ -4,7 +4,7 @@ const db = require('./db');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { validateFile } = require('./supportChat');
-const { requestRoomId } = require('./gameRooms');
+const { OWNER_IN_ROOM_SQL, requestRoomId } = require('./gameRooms');
 
 // Sliding banners at the top of the customer home screen. Players see the switched-on
 // banners in order; only the master supervisor account can add, order, hide or delete them.
@@ -20,8 +20,9 @@ const router = express.Router();
 
 async function isMasterSupervisor(id, gameRoomId) {
   const [[row]] = await db.query(
-    'SELECT is_master FROM supervisors WHERE id = ? AND game_room_id = ? AND is_active = 1',
-    [id, gameRoomId],
+    `SELECT (is_master = 1 OR is_platform_owner = 1) AS is_master FROM supervisors
+     WHERE id = ? AND is_active = 1 AND (game_room_id = ? OR (${OWNER_IN_ROOM_SQL}))`,
+    [id, gameRoomId, gameRoomId],
   );
   return Boolean(Number(row?.is_master));
 }

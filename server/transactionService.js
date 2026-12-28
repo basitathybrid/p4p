@@ -224,7 +224,7 @@ async function importTransactions(csv, actor, gameRoomId, { fileName = '' } = {}
   }
 
   const parsedRows = rows.slice(1).map((values, index) => mapRow(headers, values, index + 2));
-  const report = { imported: [], duplicates: [], unmatched: [], invalid: [], fromPayfe: [], beforeSignup: [] };
+  const report = { imported: [], duplicates: [], unmatched: [], invalid: [], fromPayfe: [], beforeSignup: [], whileFrozen: [] };
   const conn = await db.getConnection();
 
   try {
@@ -248,6 +248,13 @@ async function importTransactions(csv, actor, gameRoomId, { fileName = '' } = {}
       [gameRoomId],
     );
     const payfeFrom = payfeSetting?.payfe_from || null;
+    // What players did while the room was frozen earns nothing, so it is left out too.
+    const [freezeRows] = await conn.query(
+      `SELECT DATE_FORMAT(frozen_at, '%Y-%m-%dT%H:%i:%sZ') AS from_utc, DATE_FORMAT(unfrozen_at, '%Y-%m-%dT%H:%i:%sZ') AS to_utc
+       FROM game_room_freezes WHERE game_room_id = ?`,
+      [gameRoomId],
+    );
+    const freezes = (freezeRows || []).map((row) => [toEasternWallTime(row.from_utc), row.to_utc ? toEasternWallTime(row.to_utc) : '9999']);
 
     for (const row of parsedRows) {
       if (row.error) {
@@ -264,6 +271,11 @@ async function importTransactions(csv, actor, gameRoomId, { fileName = '' } = {}
       const signedUp = signedUpEastern.get(normalizedPhone);
       if (signedUp && row.transactionDate < signedUp) {
         report.beforeSignup.push({ row: row.rowNumber, transactionId: row.transactionId });
+        continue;
+      }
+
+      if (freezes.some(([from, to]) => row.transactionDate >= from && row.transactionDate < to)) {
+        report.whileFrozen.push({ row: row.rowNumber, transactionId: row.transactionId });
         continue;
       }
 
@@ -318,12 +330,13 @@ async function importTransactions(csv, actor, gameRoomId, { fileName = '' } = {}
         invalid: report.invalid.length,
         fromPayfe: report.fromPayfe.length,
         beforeSignup: report.beforeSignup.length,
+        whileFrozen: report.whileFrozen.length,
         noLoginPlayers,
       }, conn);
     }
 
     await conn.commit();
-    return { success: true, ...report, totals: { imported: report.imported.length, duplicates: report.duplicates.length, unmatched: report.unmatched.length, invalid: report.invalid.length, fromPayfe: report.fromPayfe.length, beforeSignup: report.beforeSignup.length, noLoginPlayers } };
+    return { success: true, ...report, totals: { imported: report.imported.length, duplicates: report.duplicates.length, unmatched: report.unmatched.length, invalid: report.invalid.length, fromPayfe: report.fromPayfe.length, beforeSignup: report.beforeSignup.length, whileFrozen: report.whileFrozen.length, noLoginPlayers } };
   } catch (error) {
     await conn.rollback();
     throw error;

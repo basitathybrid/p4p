@@ -53,7 +53,7 @@ test('verified sign-ups and supervisor notifications commit together, and failur
       if (sql.includes('INSERT INTO notifications')) {
         calls.push('notify');
         // Only the supervisors of this game room (Freeplay Kingz, room 1).
-        assert.match(sql, /FROM supervisors WHERE is_active = 1 AND game_room_id = \?/);
+        assert.match(sql, /FROM supervisors WHERE is_active = 1 AND \(game_room_id = \? OR is_platform_owner = 1\)/);
         assert.equal(params[5], 1);
         assert.match(sql, /SELECT 'supervisor', CAST\(id AS CHAR\)/);
         assert.equal(params[0], 'New player sign-up');
@@ -175,7 +175,7 @@ test('mission changes notify active supervisors transactionally and reject other
       if (sql.includes('INSERT INTO notifications')) {
         calls.push('notify');
         // Only the supervisors of this game room (Freeplay Kingz, room 1).
-        assert.match(sql, /FROM supervisors WHERE is_active = 1 AND game_room_id = \?/);
+        assert.match(sql, /FROM supervisors WHERE is_active = 1 AND \(game_room_id = \? OR is_platform_owner = 1\)/);
         assert.equal(params[5], 1);
         assert.match(sql, /SELECT 'supervisor', CAST\(id AS CHAR\)/);
         assert.equal(params[0], 'Daily Mission settings updated');

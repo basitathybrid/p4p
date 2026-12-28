@@ -7,6 +7,7 @@ import config from '../../config'
 import { compareMissions, missionStatus, streakCardLine } from '../../missionDisplay'
 import { MissionIcon, MissionTitle } from '../ui/MissionIcon'
 import { PageTitle, StaffTitle } from '../ui/PageTitle'
+import { SettingSuggestions } from '../ui/SettingSuggestions'
 
 function MissionProgress({ mission }) {
   const percent = Math.min(100, (mission.progress / mission.target) * 100)
@@ -302,6 +303,7 @@ function SupervisorMissions({ readOnly = false }) {
             </div>
             <form className="mission-form" onSubmit={saveMission}>
               {missionError && <p className="mission-api-message" role="alert">{missionError}</p>}
+              {!editingMission && <SettingSuggestions kind="missions" draft={missionForm} onChoose={(values) => setMissionForm((current) => ({ ...current, ...values }))} />}
               <label>Mission Name<input name="title" value={missionForm.title} onChange={handleMissionFormChange} placeholder="e.g. Play 3 Games" required /></label>
               <label>Mission Type<select name="missionType" value={missionForm.missionType} onChange={handleMissionFormChange} disabled={Boolean(editingMission)}><option>Transaction Count</option><option>Login Streak</option></select></label>
               <div className="mission-form-row">

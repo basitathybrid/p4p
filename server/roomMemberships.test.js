@@ -310,7 +310,7 @@ test('joining another room copies the player, waits for that room\'s approval an
     assert.equal(membership.status, 'pending_review');
     assert.equal(membership.player_mobile_id, 'M-444-555-666');
     assert.equal(fake.state.account.choose_room_on_login, 1);
-    const notice = fake.queries.find((query) => query.sql.includes('FROM supervisors WHERE is_active = 1 AND game_room_id = ?'));
+    const notice = fake.queries.find((query) => query.sql.includes('FROM supervisors WHERE is_active = 1 AND (game_room_id = ? OR is_platform_owner = 1)'));
     assert.equal(notice.params.at(-1), 2);
 
     // Asking twice is refused while the first request waits.
@@ -348,14 +348,19 @@ test('only the platform owner adds game rooms, each with its own settings and ma
       const body = await response.json();
       assert.equal(response.status, 201);
       assert.equal(body.room.id, 4);
-      assert.equal(body.master.username, 'luckyboss');
-      assert.ok(body.master.temporaryPassword.length >= 16);
+      assert.deepEqual(body.room.master, { name: 'Lucky Boss', username: 'luckyboss' });
+      assert.ok(body.passwordToken.length >= 40);
+      assert.ok(!JSON.stringify(body).includes('temporaryPassword'));
     });
     const inserted = (table) => fake.queries.filter((query) => query.sql.includes(`INSERT INTO ${table}`));
     assert.equal(inserted('tier_thresholds').length, 4);
     assert.ok(inserted('tier_thresholds').every((query) => query.params[0] === 4));
     assert.equal(inserted('game_credit_settings')[0].params[0], 4);
     assert.equal(inserted('site_settings')[0].params[1], 'Lucky Room');
+    assert.deepEqual(inserted('tier_thresholds').map((query) => query.params[2]), [0, 500, 1000, 2000]);
+    assert.equal(inserted('game_credit_settings')[0].params[1], 100);
+    // Whatever gives players something waits for the room to switch it on.
+    assert.deepEqual(inserted('game_room_features').map((query) => query.params[1]).sort(), ['birthday_freeplay', 'cashback', 'daily_missions', 'daily_spin', 'promos', 'referrals', 'welcome_month']);
     const master = inserted('supervisors')[0];
     assert.match(master.sql, /is_master, is_platform_owner, game_room_id/);
     assert.equal(master.params.at(-1), 4);

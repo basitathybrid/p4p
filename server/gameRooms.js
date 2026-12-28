@@ -63,11 +63,21 @@ async function isPlayerInRoom(phone, roomId, conn = db) {
   return Boolean(rows[0]);
 }
 
+// A frozen room (is_active = 0) is closed for its players and staff. Only the platform owner,
+// who can open every room, still gets in.
+const ROOM_OPEN_SQL = 'EXISTS (SELECT 1 FROM game_rooms room WHERE room.id = game_room_id AND room.is_active = 1)';
+const FROZEN_MESSAGE = 'This game room is closed for now.';
+
+async function isRoomFrozen(roomId, conn = db) {
+  const [rows] = await conn.query('SELECT is_active FROM game_rooms WHERE id = ?', [roomId]);
+  return Boolean(rows[0]) && !Number(rows[0].is_active);
+}
+
 // True when the player is a current member of the room: approved, or waiting for approval.
 // A player the room turned down is no longer a member, so an old sign-in opens nothing there.
 async function isActiveMember(phone, roomId, conn = db) {
   const [rows] = await conn.query(
-    "SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ? AND status <> 'rejected' LIMIT 1",
+    `SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ? AND status <> 'rejected' AND ${ROOM_OPEN_SQL} LIMIT 1`,
     [phone, roomId],
   );
   return Boolean(rows[0]);
@@ -75,13 +85,16 @@ async function isActiveMember(phone, roomId, conn = db) {
 
 // A staff sign-in (supervisor or basic user) opens its room only while the account is still on
 // and still belongs to that room.
+// Takes the room: the platform owner works in any room that exists.
+const OWNER_IN_ROOM_SQL = 'is_platform_owner = 1 AND EXISTS (SELECT 1 FROM game_rooms any_room WHERE any_room.id = ?)';
 const STAFF_TABLES = { supervisor: 'supervisors', basic: 'basic_users' };
 async function isActiveStaff(role, id, roomId, conn = db) {
   const table = STAFF_TABLES[role];
   if (!table) return false;
   const [rows] = await conn.query(
-    `SELECT 1 AS found FROM ${table} WHERE id = ? AND game_room_id = ? AND is_active = 1 LIMIT 1`,
-    [id, roomId],
+    `SELECT 1 AS found FROM ${table} WHERE id = ? AND is_active = 1
+       AND ((game_room_id = ? AND ${ROOM_OPEN_SQL})${role === 'supervisor' ? ` OR (${OWNER_IN_ROOM_SQL})` : ''}) LIMIT 1`,
+    role === 'supervisor' ? [id, roomId, roomId] : [id, roomId],
   );
   return Boolean(rows[0]);
 }
@@ -98,4 +111,7 @@ module.exports = {
   findRoomByCode,
   isPlayerInRoom,
   isActiveMember,
+  isRoomFrozen,
+  OWNER_IN_ROOM_SQL,
+  FROZEN_MESSAGE,
 };

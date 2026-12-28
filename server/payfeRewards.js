@@ -11,6 +11,7 @@
 
 // Looked up at call time, so tests can stand in for the tier and mission update.
 const transactionService = require('./transactionService');
+const { whileFrozenSql } = require('./roomOwner');
 
 const TRANSACTION_TYPES = new Set(['buy', 'send', 'receive', 'sell']);
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
@@ -148,7 +149,8 @@ async function applyPayfeRewards(conn, gameRoomId, { full = false } = {}) {
      JOIN applications membership ON membership.phone = payfe.phone AND membership.game_room_id = payfe.game_room_id
        AND membership.status = 'approved'
      WHERE payfe.game_room_id = ? AND payfe.kind = 'payment' AND payfe.occurred_at_eastern >= ?
-       AND payfe.occurred_at_utc >= ${SIGNED_UP_SQL}${onlyChanged('payfe.transaction_id')}
+       AND payfe.occurred_at_utc >= ${SIGNED_UP_SQL}
+       AND NOT ${whileFrozenSql('payfe.game_room_id', 'payfe.occurred_at_utc')}${onlyChanged('payfe.transaction_id')}
      ORDER BY payfe.occurred_at_utc`,
     [gameRoomId, from, ...changedParams],
   );

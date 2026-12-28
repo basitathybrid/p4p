@@ -4,6 +4,7 @@ import { isPlayerHome, showsPageBanner } from '../../bannerPages'
 import { createPortal } from 'react-dom'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { GameRoomSwitcher } from '../ui/GameRoomSwitcher'
+import { OwnerRoomSwitcher } from '../ui/OwnerRoomSwitcher'
 import { Icon } from '../ui/Icon'
 import { PICTURES, TilePicture } from '../ui/PageTitle'
 import { InstallGuide, InstallMenuItem } from '../ui/InstallApp'
@@ -373,8 +374,9 @@ function AppShell({ route, children }) {
     })
       .then(async (response) => {
         const data = await response.json().catch(() => null)
-        // The room's master switched this staff account off: sign out at once.
-        if (response.status === 401 && data?.code === 'ACCOUNT_OFF') {
+        // The room's master switched this staff account off, or the game room was frozen: sign out
+        // at once.
+        if (response.status === 401 && ['ACCOUNT_OFF', 'ROOM_FROZEN'].includes(data?.code)) {
           window.sessionStorage.setItem('p4p_login_notice', data.message)
           handleLogout()
           return
@@ -823,14 +825,15 @@ function AppShell({ route, children }) {
           )}
 
           <div className="topbar-actions">
-            {isStaffPortal && (
+            {route === 'supervisor' && platformOwner && <OwnerRoomSwitcher />}
+            {isStaffPortal && !platformOwner && (
               <div className="supervisor-mobile-identity" aria-label={`Signed in as ${displayUser.name}`}>
                 {toolbarProfileImage && !toolbarImageFailed
                   ? <img className="supervisor-mobile-identity-photo" src={toolbarProfileImage} alt="" onError={() => setToolbarImageFailed(true)} />
                   : <TilePicture name="staff" className="supervisor-mobile-identity-picture" />}
                 <span className="supervisor-mobile-identity-copy">
                   <span className="supervisor-mobile-identity-tags">
-                    <span className="supervisor-mobile-identity-tag">{route !== 'supervisor' ? 'PayFe Operations' : platformOwner ? 'Platform Owner' : 'CK Manager'}</span>
+                    <span className="supervisor-mobile-identity-tag">{route !== 'supervisor' ? 'PayFe Operations' : 'CK Manager'}</span>
                     {isMasterSupervisor && <span className="master-badge">Master</span>}
                   </span>
                   <span className="supervisor-mobile-identity-name">{displayUser.name}</span>

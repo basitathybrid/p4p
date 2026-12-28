@@ -34,3 +34,20 @@
 }
 
 .room-link-copy button { min-height: 40px; white-space: nowrap; }
+
+.room-link-copy.is-compact { flex-wrap: nowrap; gap: 8px; }
+.room-link-copy.is-compact code { flex: 1 1 auto; padding: 8px 10px; font-size: 13px; }
+.room-link-copy.is-compact button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  padding: 0;
+  border: 1px solid rgba(245, 197, 66, 0.45);
+  border-radius: 10px;
+  background: rgba(123, 32, 255, 0.3);
+  color: #ffd975;
+  cursor: pointer;
+}
+.room-link-copy.is-compact button svg { width: 19px; height: 19px; }
+.room-link-copy.is-compact button.is-copied { color: #7df0a5; }

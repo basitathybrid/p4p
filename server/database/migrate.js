@@ -1654,6 +1654,33 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // The platform owner freezes and deletes game rooms, and a master chooses their password
+    // with a private link (roomOwner.js). All times are UTC.
+    id: '064_game_room_owner',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT 1 FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'game_rooms' AND column_name = 'delete_after' LIMIT 1`,
+      );
+      if (!columns.length) await conn.query('ALTER TABLE game_rooms ADD COLUMN delete_after DATETIME NULL AFTER is_active');
+      await conn.query(`CREATE TABLE IF NOT EXISTS game_room_freezes (
+        id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        game_room_id INT UNSIGNED NOT NULL,
+        frozen_at DATETIME NOT NULL,
+        unfrozen_at DATETIME NULL,
+        frozen_by VARCHAR(255) NOT NULL DEFAULT '',
+        INDEX idx_game_room_freezes_room (game_room_id, frozen_at),
+        CONSTRAINT fk_game_room_freezes_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS staff_password_links (
+        supervisor_id BIGINT UNSIGNED NOT NULL PRIMARY KEY,
+        token_hash CHAR(64) NOT NULL UNIQUE,
+        expires_at DATETIME NOT NULL,
+        CONSTRAINT fk_staff_password_links_supervisor FOREIGN KEY (supervisor_id) REFERENCES supervisors(id) ON DELETE CASCADE
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

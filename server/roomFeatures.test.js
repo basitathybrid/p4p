@@ -23,7 +23,7 @@ function fakeDatabase({ welcomeRunning = false, liveChat = false } = {}) {
       return [params[0] === 2 ? FEATURES.map((feature) => ({ feature_key: feature.key, enabled: 0 })) : liveChat ? [{ feature_key: 'live_chat', enabled: 1 }] : []];
     }
     if (sql.includes('SELECT is_platform_owner FROM supervisors')) return [[{ is_platform_owner: params[0] === 9 ? 1 : 0 }]];
-    if (sql.includes('FROM game_rooms ORDER BY id')) {
+    if (sql.includes('FROM game_rooms room LEFT JOIN supervisors master')) {
       return [[{ id: 1, room_code: '6326749', name: 'Freeplay Kingz', is_active: 1 }, { id: 2, room_code: '7000001', name: 'Second Room', is_active: 1 }]];
     }
     if (sql.includes('FROM game_rooms WHERE id = ? FOR UPDATE')) return [[params[0] <= 2 ? { id: params[0], name: 'Second Room' } : undefined].filter(Boolean)];

@@ -35,6 +35,8 @@ export function Icon({ name, className = '' }) {
     question: (<svg {...common}><circle cx="12" cy="12" r="8" /><path d="M9.3 9.6A2.8 2.8 0 0 1 12 7.5a2.7 2.7 0 0 1 2 4.7c-.8.7-1.5 1.1-1.8 2.2" /><circle cx="12" cy="16.8" r=".7" fill="currentColor" stroke="none" /></svg>),
     'saved-reply': (<svg {...common}><path d="M5.5 4.5h13a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H12l-4.5 4v-4h-2a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2Z" /><path d="M7.5 8.7h9M7.5 12.2h5.5" /></svg>),
     x: (<svg {...common}><path d="M6 6l12 12M18 6 6 18" /></svg>),
+    copy: (<svg {...common}><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5" /><path d="M15.5 8.5V6A2 2 0 0 0 13.5 4H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5" /></svg>),
+    snow: (<svg {...common}><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" /><path d="m9.5 4.5 2.5 2 2.5-2M9.5 19.5l2.5-2 2.5 2" /></svg>),
     plus: (<svg {...common}><path d="M12 5v14M5 12h14" /></svg>),
     search: (<svg {...common}><circle cx="11" cy="11" r="5.5" /><path d="M16 16l4 4" /></svg>),
     calendar: (<svg {...common}><rect x="3.5" y="5.5" width="17" height="15" rx="2" /><path d="M8 3.5v4M16 3.5v4M3.5 9.5h17" /></svg>),

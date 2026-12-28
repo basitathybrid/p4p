@@ -1,0 +1,33 @@
+.setting-suggestions.setting-suggestions {
+  display: grid;
+  gap: 6px;
+  margin: 12px 0;
+  padding: 12px 14px;
+  border: 1px solid rgba(245, 197, 66, 0.45);
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(123, 32, 255, 0.22), rgba(245, 197, 66, 0.07));
+  color: #fff;
+}
+
+.setting-suggestions > span { display: flex; align-items: center; gap: 7px; color: #ffd975; font-size: 14px; font-weight: 700; }
+.setting-suggestions > span svg { width: 17px; height: 17px; }
+.setting-suggestions > small { color: #c9bfe3; font-size: 12.5px; line-height: 1.4; }
+
+.setting-suggestions.setting-suggestions select {
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid rgba(245, 197, 66, 0.45);
+  border-radius: 10px;
+  background-color: #160a2b;
+  color: #fff;
+  font: inherit;
+  font-size: 16px;
+  text-overflow: ellipsis;
+}
+
+@media (min-width: 1025px) {
+  .setting-suggestions.setting-suggestions select { font-size: 14px; }
+}

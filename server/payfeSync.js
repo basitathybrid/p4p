@@ -258,7 +258,8 @@ async function runPayfeSync({ manual = false, startedBy = null, now = new Date()
         return { ok: false, runId, code: report.code, message };
       }
 
-      const [rooms] = await conn.query('SELECT id, room_code, name FROM game_rooms WHERE is_active = 1 ORDER BY id');
+      // A frozen room's transactions are kept too, but earn nothing (payfeRewards leaves them out).
+      const [rooms] = await conn.query('SELECT id, room_code, name, is_active FROM game_rooms WHERE is_active = 1 OR delete_after IS NULL ORDER BY id');
       const totals = { roomTransactions: 0, inserted: 0, updated: 0, unchanged: 0, statusChanges: 0 };
       const perRoom = [];
       await conn.beginTransaction();
@@ -282,6 +283,7 @@ async function runPayfeSync({ manual = false, startedBy = null, now = new Date()
       // Rooms that use PayFe for rewards: bring their transactions, tiers and missions up to date.
       totals.rewards = [];
       for (const room of rooms) {
+        if (room.is_active === 0) continue;
         const rewards = await applyRewardsSafely(conn, room.id);
         if (rewards.enabled) totals.rewards.push({ gameRoomId: room.id, ...rewards });
       }

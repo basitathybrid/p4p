@@ -38,6 +38,8 @@ function signBasicUserToken(user) {
   }, 'basic');
 }
 
+const ROOM_FROZEN = { success: false, code: 'ROOM_FROZEN', message: gameRooms.FROZEN_MESSAGE };
+
 function requireAuth(requiredRole) {
   return (req, res, next) => {
     const authHeader = String(req.header('authorization') || '');
@@ -64,12 +66,19 @@ function requireAuth(requiredRole) {
     if (req.user.role === 'supervisor' || req.user.role === 'basic') {
       // A staff account the room's master switched off stops working at once, not when its
       // sign-in runs out.
-      return gameRooms.isActiveStaff(req.user.role, req.user.id, req.gameRoomId).then((active) => {
+      return gameRooms.isActiveStaff(req.user.role, req.user.id, req.gameRoomId).then(async (active) => {
         if (active) return next();
+        if (await gameRooms.isRoomFrozen(req.gameRoomId)) return res.status(401).json(ROOM_FROZEN);
         return res.status(401).json({ success: false, code: 'ACCOUNT_OFF', message: 'This account is switched off. Please contact your master supervisor.' });
       }, (error) => {
         console.error('staff account check failed:', error);
         return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to check your account.' });
+      });
+    }
+    if (req.user.role === 'anonymous') {
+      return gameRooms.isRoomFrozen(req.gameRoomId).then((frozen) => (frozen ? res.status(401).json(ROOM_FROZEN) : next()), (error) => {
+        console.error('game room check failed:', error);
+        return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to open the chat.' });
       });
     }
     if (req.user.role !== 'customer') return next();
@@ -77,8 +86,9 @@ function requireAuth(requiredRole) {
     // A player's sign-in names one game room. Check on every request that they still belong to
     // it, so a sign-in kept from before (for a room that turned them down, or one they never joined)
     // opens nothing there.
-    return gameRooms.isActiveMember(req.customerPhone, req.gameRoomId).then((member) => {
+    return gameRooms.isActiveMember(req.customerPhone, req.gameRoomId).then(async (member) => {
       if (member) return next();
+      if (await gameRooms.isRoomFrozen(req.gameRoomId)) return res.status(401).json(ROOM_FROZEN);
       return res.status(401).json({ success: false, code: 'NOT_A_MEMBER', message: 'Please log in again.' });
     }, (error) => {
       console.error('membership check failed:', error);

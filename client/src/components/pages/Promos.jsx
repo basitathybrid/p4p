@@ -9,6 +9,7 @@ import { GlobalLoader } from '../ui/GlobalLoader'
 import { PageTitle, StaffTitle, TilePicture } from '../ui/PageTitle'
 import { PromoCard, useMyPromos } from '../ui/PromoCard'
 import { CommentPromo, CommentWinners, useCommentRewards } from './CommentPromo'
+import { SettingSuggestions } from '../ui/SettingSuggestions'
 import './GameCredit.css'
 import './Promos.css'
 
@@ -152,6 +153,7 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
           </div>
         )}
         {place === 'switch' && messages}
+        <SettingSuggestions kind={kind} draft={draft} onChoose={change} />
         <div className="pm-fields">
           {kind === 'first_players' && <NumberField label="How many players" value={draft.players} onChange={(players) => change({ players })} />}
           {kind === 'happy_hour' && ['fromHour', 'toHour'].map((key) => (

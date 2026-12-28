@@ -5,6 +5,7 @@ import { chanceTotal, draftProblem, fromDraft, pointsText, spinCost, toDraft } f
 import { formatMoney, formatPoints } from '../../promos'
 import { AppLayout } from '../layout/AppLayout'
 import { StaffTitle, TilePicture } from '../ui/PageTitle'
+import { SettingSuggestions } from '../ui/SettingSuggestions'
 import './GameCredit.css'
 import './Promos.css'
 import './SupervisorDailySpin.css'
@@ -74,6 +75,7 @@ function SpinSettings({ data, onSaved }) {
           <span aria-hidden="true" />
           <em>{draft.enabled ? 'On' : 'Off'}</em>
         </label>
+        <SettingSuggestions kind="spin" draft={draft} onChoose={change} />
         <div className="pm-fields">
           <label className="pm-field">
             <b>Points to give away a day</b>

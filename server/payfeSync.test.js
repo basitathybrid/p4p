@@ -70,7 +70,7 @@ function fakeDatabase({ runs = [] } = {}) {
       Object.assign(run, { ok: false, errorCode: sql.includes("'SERVER_ERROR'") ? 'SERVER_ERROR' : params[0], errorMessage: sql.includes("'SERVER_ERROR'") ? params[0] : params[1] });
       return [{ affectedRows: 1 }];
     }
-    if (sql.includes('FROM game_rooms WHERE is_active = 1 ORDER BY id')) {
+    if (sql.includes('FROM game_rooms WHERE is_active = 1 OR delete_after IS NULL ORDER BY id')) {
       return [[{ id: 1, room_code: ROOM, name: 'Freeplay Kingz' }, { id: 2, room_code: '7000001', name: 'Second Room' }]];
     }
     if (sql.includes('FROM payfe_transactions WHERE reference_id IN (?) OR transaction_id IN (?)')) {

@@ -92,6 +92,15 @@ async function pickLoginRoom(phone, conn = db) {
   };
 }
 
+// For the message at sign-in: every room this player belongs to is frozen.
+async function playsInFrozenRoom(phone, conn = db) {
+  const [rows] = await conn.query(
+    "SELECT 1 FROM applications a JOIN game_rooms r ON r.id = a.game_room_id AND r.is_active = 0 WHERE a.phone = ? AND a.status <> 'rejected' LIMIT 1",
+    [phone],
+  );
+  return rows.length > 0;
+}
+
 async function loginCustomer(phone, password) {
   const normalizedPhone = normalizePhone(phone);
 
@@ -480,6 +489,7 @@ module.exports = {
   updateApplication,
   decideApplication,
   pickLoginRoom,
+  playsInFrozenRoom,
   joinGameRoom,
   loginCustomer,
   updateCustomerPassword,

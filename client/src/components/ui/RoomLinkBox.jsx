@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import config from '../../config'
+import { Icon } from './Icon'
 import './RoomLinkBox.css'
 
 // The player sign-up link for a game room, with a Copy button. Players who open it land on
@@ -8,7 +9,8 @@ export function roomLinkFor(roomCode) {
   return `${window.location.origin}/r/${roomCode}`
 }
 
-export function CopyLink({ link, label = 'Copy link' }) {
+// `compact` shows the button as a small icon.
+export function CopyLink({ link, label = 'Copy link', compact = false }) {
   const [copied, setCopied] = useState(false)
   const copy = async () => {
     try {
@@ -22,9 +24,11 @@ export function CopyLink({ link, label = 'Copy link' }) {
     window.setTimeout(() => setCopied(false), 2000)
   }
   return (
-    <span className="room-link-copy">
+    <span className={`room-link-copy${compact ? ' is-compact' : ''}`}>
       <code>{link}</code>
-      <button type="button" className="secondary-btn" onClick={copy} aria-live="polite">{copied ? 'Copied' : label}</button>
+      {compact
+        ? <button type="button" className={copied ? 'is-copied' : undefined} onClick={copy} aria-label={copied ? 'Copied' : label}><Icon name={copied ? 'check' : 'copy'} /></button>
+        : <button type="button" className="secondary-btn" onClick={copy} aria-live="polite">{copied ? 'Copied' : label}</button>}
     </span>
   )
 }

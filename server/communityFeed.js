@@ -5,7 +5,7 @@ const { requireAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { validateFile } = require('./supportChat');
-const { requestRoomId } = require('./gameRooms');
+const { OWNER_IN_ROOM_SQL, requestRoomId } = require('./gameRooms');
 const { isFeatureOn } = require('./roomFeatures');
 const { storeFeedImage, readFeedImage, removeFeedImage } = require('./services/feedImageStorage');
 const { openProfileImage } = require('./services/profileImageStorage');
@@ -70,8 +70,8 @@ async function loadViewer(req, res, next) {
   try {
     if (req.user.role === 'supervisor') {
       const [[row]] = await db.query(
-        'SELECT id, full_name, username FROM supervisors WHERE id = ? AND game_room_id = ? AND is_active = 1',
-        [req.user.id, roomId],
+        `SELECT id, full_name, username FROM supervisors WHERE id = ? AND is_active = 1 AND (game_room_id = ? OR (${OWNER_IN_ROOM_SQL}))`,
+        [req.user.id, roomId, roomId],
       );
       if (!row) return fail(res, 403, 'FORBIDDEN', 'Your account cannot use the community feed.');
       const name = String(row.full_name || row.username || 'Supervisor').trim().slice(0, 120);

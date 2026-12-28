@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { Icon } from '../ui/Icon'
@@ -23,7 +23,12 @@ export function CustomerLoginPage() {
   const [fieldErrors, setFieldErrors] = useState({})
   const [showPasswordReset, setShowPasswordReset] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
-  const [status, setStatus] = useState({ type: 'idle', message: '' })
+  // Shown once to a player whose game room was frozen while they were signed in.
+  const [status, setStatus] = useState(() => {
+    const notice = window.sessionStorage.getItem('p4p_login_notice')
+    return notice ? { type: 'error', message: notice } : { type: 'idle', message: '' }
+  })
+  useEffect(() => { window.sessionStorage.removeItem('p4p_login_notice') }, [])
   const [loading, setLoading] = useState(false)
 
   const handleChange = (event) => {

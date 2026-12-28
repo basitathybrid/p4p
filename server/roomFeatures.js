@@ -6,26 +6,27 @@ const db = require('./db');
 const { requireAuth, requireSupervisorAuth } = require('./auth');
 const { DEFAULT_GAME_ROOM_ID, requestRoomId, roomIdFromPayload, findRoomByCode, ROOM_CODE_PATTERN } = require('./gameRooms');
 const { writeAuditLog } = require('./auditLog');
+const { createPasswordLink, listRooms } = require('./roomOwner');
 
 // Features the platform owner (Damian's master account) can switch on or off for each game
-// room. A room with no saved choice has the feature on, so Freeplay Kingz and every new
-// room start with everything. Switching a feature off hides it and blocks it on the server;
+// room. A room with no saved choice has the feature on. In a new room, everything that gives
+// players something (givesRewards) starts switched off (Damian, 2026-12-28). Switching a feature off hides it and blocks it on the server;
 // nothing is deleted, so switching it back on brings everything back as it was.
 const FEATURES = [
-  { key: 'daily_missions', label: 'Daily Missions', description: 'Missions players complete for reward points.' },
+  { key: 'daily_missions', label: 'Daily Missions', description: 'Missions players complete for reward points.', givesRewards: true },
   { key: 'game_credit', label: 'Game Credit', description: 'Players trade their points for game credit.' },
   { key: 'game_accounts', label: 'Game Account Requests', description: 'Players ask the staff for an account in a game, from the banner on their home page.' },
-  { key: 'birthday_freeplay', label: 'Birthday Freeplay', description: 'Birthday freeplay and the ID check that comes with it.' },
-  { key: 'referrals', label: 'Refer a Friend', description: 'Players invite friends and get points when the friend signs up and deposits.' },
-  { key: 'promos', label: 'Promos', description: 'The first players bonus, the happy hour and the comment reward. Switching this off also ends a promo that is on.' },
-  { key: 'daily_spin', label: 'Daily Spin', description: 'A wheel players can turn once a day to win points.' },
-  { key: 'cashback', label: 'Cashback', description: 'Players earn a part of every deposit back, as points.' },
+  { key: 'birthday_freeplay', label: 'Birthday Freeplay', description: 'Birthday freeplay and the ID check that comes with it.', givesRewards: true },
+  { key: 'referrals', label: 'Refer a Friend', description: 'Players invite friends and get points when the friend signs up and deposits.', givesRewards: true },
+  { key: 'promos', label: 'Promos', description: 'The first players bonus, the happy hour and the comment reward. Switching this off also ends a promo that is on.', givesRewards: true },
+  { key: 'daily_spin', label: 'Daily Spin', description: 'A wheel players can turn once a day to win points.', givesRewards: true },
+  { key: 'cashback', label: 'Cashback', description: 'Players earn a part of every deposit back, as points.', givesRewards: true },
   { key: 'game_lounge', label: 'Game Lounge chat', description: 'The chat beside each game, and its reports.' },
   { key: 'community_feed', label: 'Community Feed', description: 'Posts, comments and likes between players and staff.' },
   { key: 'support_chat', label: 'Support Chat', description: 'Players and visitors chat with the staff.' },
   // Off until it is switched on, unlike the others.
   { key: 'live_chat', label: 'LiveChat for players', description: 'Players and visitors get the website’s LiveChat button, and see our own chat locked with “Coming soon”. Staff keep their chat page.', offAtFirst: true },
-  { key: 'welcome_month', label: 'Diamond Welcome Month', description: 'Every player shown as Diamond for a month.' },
+  { key: 'welcome_month', label: 'Diamond Welcome Month', description: 'Every player shown as Diamond for a month.', givesRewards: true },
 ];
 const FEATURE_KEYS = new Set(FEATURES.map((feature) => feature.key));
 
@@ -35,11 +36,12 @@ function assertFeature(key) {
   if (!FEATURE_KEYS.has(key)) throw new Error(`Unknown feature: ${key}`);
 }
 
-// SQL that is true when `key` is on for the room in `roomSql` (a column or placeholder).
+// SQL that is true when `key` is on for the room in `roomSql` (a column), and the room is not frozen.
 // For timed jobs and uploads, which work on many players at once.
 function featureOnSql(roomSql, key) {
   assertFeature(key);
-  return `NOT EXISTS (SELECT 1 FROM game_room_features room_feature
+  return `EXISTS (SELECT 1 FROM game_rooms open_room WHERE open_room.id = ${roomSql} AND open_room.is_active = 1)
+    AND NOT EXISTS (SELECT 1 FROM game_room_features room_feature
     WHERE room_feature.game_room_id = ${roomSql} AND room_feature.feature_key = '${key}' AND room_feature.enabled = 0)`;
 }
 
@@ -196,17 +198,8 @@ router.get('/', async (req, res) => {
 // Every game room with its switches, for the platform owner.
 router.get('/rooms', requireSupervisorAuth, requirePlatformOwner, async (req, res) => {
   try {
-    const [rooms] = await db.query('SELECT id, room_code, name, is_active FROM game_rooms ORDER BY id');
     const result = [];
-    for (const room of rooms) {
-      result.push({
-        id: room.id,
-        roomCode: room.room_code,
-        name: room.name,
-        isActive: Boolean(Number(room.is_active)),
-        features: await roomFeatures(room.id),
-      });
-    }
+    for (const room of await listRooms()) result.push({ ...room, features: await roomFeatures(room.id) });
     return res.json({ success: true, catalog: FEATURES, rooms: result });
   } catch (error) {
     console.error('load room features failed:', error);
@@ -273,8 +266,9 @@ router.put('/rooms/:roomId/:featureKey', requireSupervisorAuth, requirePlatformO
 // ---------- New game rooms ----------
 
 // The settings every new room starts with. The room's master supervisor can change them.
-const NEW_ROOM_TIERS = [['Bronze', 0], ['Silver', 5000], ['Gold', 10000], ['Diamond', 15000]];
-const NEW_ROOM_POINTS_PER_DOLLAR = 1000;
+// The same as Freeplay Kingz's.
+const NEW_ROOM_TIERS = [['Bronze', 0], ['Silver', 500], ['Gold', 1000], ['Diamond', 2000]];
+const NEW_ROOM_POINTS_PER_DOLLAR = 100;
 const NEW_ROOM_CREDIT_AMOUNTS = [5, 10, 20, 50];
 
 function cleanField(value, maxLength) {
@@ -301,14 +295,15 @@ function readNewRoom(body) {
 }
 
 // The platform owner adds a client's game room, with its own master supervisor. The room
-// starts with every feature on and standard settings; the master's temporary password is
-// shown once so it can be passed on privately and changed at first sign-in.
+// starts with standard settings and everything that gives players something switched off
+// (givesRewards). The master chooses their own password with a private link; the owner can
+// make a new link at any time, so nothing is lost when this one is.
 router.post('/rooms', requireSupervisorAuth, requirePlatformOwner, express.json({ limit: '4kb' }), async (req, res) => {
   const room = readNewRoom(req.body);
   if (room.error) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: room.error });
 
-  const temporaryPassword = `${crypto.randomBytes(12).toString('base64url')}a1`;
-  const passwordHash = await bcrypt.hash(temporaryPassword, 10);
+  // Nobody knows this one: it only keeps the account closed until the link is used.
+  const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString('base64url'), 10);
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
@@ -345,19 +340,26 @@ router.post('/rooms', requireSupervisorAuth, requirePlatformOwner, express.json(
       "INSERT INTO site_settings (game_room_id, setting_key, setting_value, updated_by) VALUES (?, 'community_name', ?, ?)",
       [gameRoomId, room.name, 'New game room'],
     );
-    await conn.query(
+    for (const feature of FEATURES.filter((item) => item.givesRewards)) {
+      await conn.query('INSERT INTO game_room_features (game_room_id, feature_key, enabled, updated_by) VALUES (?, ?, 0, ?)', [gameRoomId, feature.key, req.user.id]);
+    }
+    const [master] = await conn.query(
       `INSERT INTO supervisors (full_name, username, email, password_hash, is_master, is_platform_owner, game_room_id)
        VALUES (?, ?, ?, ?, 1, 0, ?)`,
       [room.masterName, room.masterUsername, room.masterEmail, passwordHash, gameRoomId],
     );
+    const passwordToken = await createPasswordLink(conn, Number(master.insertId));
     await writeAuditLog(req.user, 'game_room_created', 'game_room', gameRoomId, {
       room: room.name, roomCode: room.roomCode, master: room.masterUsername,
     }, conn);
     await conn.commit();
     return res.status(201).json({
       success: true,
-      room: { id: gameRoomId, roomCode: room.roomCode, name: room.name, isActive: true, features: await roomFeatures(gameRoomId) },
-      master: { name: room.masterName, username: room.masterUsername, email: room.masterEmail, temporaryPassword },
+      room: {
+        id: gameRoomId, roomCode: room.roomCode, name: room.name, isActive: true, frozenAt: null, deleteAfter: null, isHome: false,
+        master: { name: room.masterName, username: room.masterUsername }, features: await roomFeatures(gameRoomId),
+      },
+      passwordToken,
     });
   } catch (error) {
     await conn.rollback().catch(() => {});

@@ -11,7 +11,7 @@ const { importTransactions } = require('./transactionService');
 const { writeAuditLog } = require('./auditLog');
 const { easternDateString, easternIso } = require('./easternTime');
 const { COMPLETED_DEPOSIT_SQL, transactionWhere } = require('./transactionFilters');
-const { requestRoomId, isPlayerInRoom, listMemberships, findRoomByCode, toRoomId } = require('./gameRooms');
+const { FROZEN_MESSAGE, requestRoomId, isPlayerInRoom, listMemberships, findRoomByCode, toRoomId } = require('./gameRooms');
 
 // P3M times are stored as Eastern wall-clock time: send them with the Eastern offset.
 function withEasternTimes(rows, ...fields) {
@@ -47,6 +47,7 @@ const { router: gameLoungeRouter } = require('./gameLounge');
 const { router: birthdayRouter, startBirthdayJobs, diditWebhook } = require('./birthdayFreeplay');
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
 const { homeScreenDevices, rememberHomeScreen } = require('./homeScreen');
+const roomOwner = require('./roomOwner');
 const { getHomeSummary } = require('./customerSummary');
 const referrals = require('./referrals');
 const promos = require('./promos');
@@ -72,6 +73,7 @@ const {
   updateApplication,
   decideApplication,
   pickLoginRoom,
+  playsInFrozenRoom,
   joinGameRoom,
   loginCustomer,
   updateCustomerPassword,
@@ -221,7 +223,8 @@ async function loginSupervisor(identifier, password) {
   }
 
   const [rows] = await db.query(
-    `SELECT id, full_name AS name, username, email, password_hash, role, game_room_id
+    `SELECT id, full_name AS name, username, email, password_hash, role, game_room_id, is_platform_owner,
+            (SELECT room.is_active FROM game_rooms room WHERE room.id = game_room_id) AS room_active
      FROM supervisors
      WHERE is_active = 1 AND (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?))
      LIMIT 1`,
@@ -237,6 +240,8 @@ async function loginSupervisor(identifier, password) {
   if (!passwordMatches) {
     return { success: false, code: 'INVALID_CREDENTIALS' };
   }
+
+  if (rows[0].room_active === 0 && !Number(rows[0].is_platform_owner)) return { success: false, code: 'ROOM_FROZEN' };
 
   return {
     success: true,
@@ -259,7 +264,8 @@ async function loginBasicUser(identifier, password) {
   }
 
   const [rows] = await db.query(
-    `SELECT id, full_name AS name, username, email, password_hash, role, game_room_id
+    `SELECT id, full_name AS name, username, email, password_hash, role, game_room_id,
+            (SELECT room.is_active FROM game_rooms room WHERE room.id = game_room_id) AS room_active
      FROM basic_users
      WHERE is_active = 1 AND (LOWER(username) = LOWER(?) OR LOWER(email) = LOWER(?))
      LIMIT 1`,
@@ -275,6 +281,8 @@ async function loginBasicUser(identifier, password) {
   if (!passwordMatches) {
     return { success: false, code: 'INVALID_CREDENTIALS' };
   }
+
+  if (rows[0].room_active === 0) return { success: false, code: 'ROOM_FROZEN' };
 
   return {
     success: true,
@@ -427,6 +435,7 @@ app.post('/api/auth/login', async (req, res) => {
       // One login, possibly several game rooms: open the room they used last.
       const choice = await pickLoginRoom(customerResult.phone);
       if (!choice.gameRoomId) {
+        if (await playsInFrozenRoom(customerResult.phone)) return res.status(403).json({ success: false, code: 'ROOM_FROZEN', message: FROZEN_MESSAGE });
         return res.status(401).json({ success: false, code: 'INVALID_CREDENTIALS', message: 'Phone number or password is incorrect.' });
       }
       await recordCustomerLogin(customerResult.phone, choice.gameRoomId);
@@ -479,6 +488,10 @@ app.post('/api/auth/login', async (req, res) => {
       });
     }
 
+    if ([supervisorResult.code, basicUserResult.code].includes('ROOM_FROZEN')) {
+      return res.status(403).json({ success: false, code: 'ROOM_FROZEN', message: FROZEN_MESSAGE });
+    }
+
     return res.status(401).json({
       success: false,
       code: 'INVALID_CREDENTIALS',
@@ -493,6 +506,8 @@ app.post('/api/auth/login', async (req, res) => {
 });
 
 app.use('/api/auth/forgot-password', require('./passwordReset').router);
+app.use('/api/auth/set-password', roomOwner.publicRouter);
+app.use('/api/supervisor/game-rooms', roomOwner.router);
 
 app.get('/api/auth/session', requireAuth(), (req, res) => {
   if (!['customer', 'basic', 'supervisor'].includes(req.user.role)) {
@@ -2153,7 +2168,7 @@ app.get('/api/supervisor/uploads', requireSupervisorAuth, async (req, res) => {
         unmatched: Number(counts.unmatched || 0),
         invalid: Number(counts.invalid || 0),
         // Made before the player signed up, or already coming from PayFe.
-        leftOut: Number(counts.beforeSignup || 0) + Number(counts.fromPayfe || 0),
+        leftOut: Number(counts.beforeSignup || 0) + Number(counts.fromPayfe || 0) + Number(counts.whileFrozen || 0),
       };
     });
     return res.status(200).json({ success: true, uploads, pagination: { page, pageSize, pageCount, total: Number(total) } });
@@ -2200,6 +2215,7 @@ async function startServer() {
   startChatRetention();
   startFeedCleanup();
   startBirthdayJobs();
+  roomOwner.startRoomJobs();
   await startWelcomeMonthJobs();
   startPayfeSync();
   referrals.startReferralJobs();

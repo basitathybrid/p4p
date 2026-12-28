@@ -30,7 +30,7 @@ function fakeDatabase() {
   async function answer(sql, params = []) {
     if (sql.includes('INSERT INTO audit_logs')) { audit.push(params); return [{ insertId: audit.length }]; }
     if (sql.includes('audit_logs')) return [[]];
-    if (sql.startsWith('SELECT is_master FROM supervisors WHERE id = ? AND game_room_id = ? AND is_active = 1')) {
+    if (sql.startsWith('SELECT (is_master = 1 OR is_platform_owner = 1) AS is_master FROM supervisors')) {
       return [tables.supervisors.filter((r) => r.id === params[0] && r.game_room_id === params[1] && r.is_active)];
     }
     if (sql.includes('AS found FROM supervisors') || sql.includes('AS found FROM basic_users')) {
@@ -78,6 +78,7 @@ function fakeDatabase() {
     if (sql.startsWith('SELECT name, room_code FROM game_rooms WHERE id = ?')) {
       return [[{ name: `Room ${params[0]}`, room_code: `700000${params[0]}` }]];
     }
+    if (sql.startsWith('SELECT is_active FROM game_rooms')) return [[{ is_active: 1 }]];
     if (sql.includes('GET_LOCK') || sql.includes('RELEASE_LOCK')) return [[{ locked: 1 }]];
     throw new Error(`unexpected query: ${sql}`);
   }

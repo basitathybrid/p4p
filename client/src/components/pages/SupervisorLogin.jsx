@@ -11,9 +11,11 @@ export function SupervisorLoginPage() {
   // Shown once after a switched-off account was signed out.
   const [status, setStatus] = useState(() => {
     const notice = window.sessionStorage.getItem('p4p_login_notice')
+    const done = window.sessionStorage.getItem('p4p_login_done')
+    if (done) return { type: 'success', message: done }
     return notice ? { type: 'error', message: notice } : { type: 'idle', message: '' }
   })
-  useEffect(() => { window.sessionStorage.removeItem('p4p_login_notice') }, [])
+  useEffect(() => { ['p4p_login_notice', 'p4p_login_done'].forEach((key) => window.sessionStorage.removeItem(key)) }, [])
   const [loading, setLoading] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
 

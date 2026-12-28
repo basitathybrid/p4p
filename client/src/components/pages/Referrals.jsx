@@ -7,6 +7,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import { useRemembered } from '../../useRemembered'
 import { Icon } from '../ui/Icon'
+import { SettingSuggestions } from '../ui/SettingSuggestions'
 import './GameCredit.css'
 import './Referrals.css'
 import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
@@ -217,6 +218,7 @@ function ReferralSettings({ settings, pointsPerDollar, onSaved }) {
         <span aria-hidden="true" />
         <em>{draft.requireId ? 'On: the friend must also verify their ID (on the Birthday Freeplay page)' : 'Off: the friend does not need to verify their ID'}</em>
       </label>
+      <SettingSuggestions kind="referrals" draft={draft} onChoose={change} />
       <div className="ref-fields">
         {FIELDS.map(({ key, label, hint, money }) => (
           <label key={key}>

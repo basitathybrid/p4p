@@ -45,7 +45,8 @@ function mapNotification(row) {
 }
 
 // Tells the active supervisors of one game room. gameRoomId is required so news about one
-// room's players never reaches another room's supervisors.
+// room's players never reaches another room's supervisors. The platform owner sees it while
+// that room is open.
 async function notifySupervisors({ connection = db, gameRoomId, title, message, eventKey, actionUrl, metadata }) {
   if (!Number.isSafeInteger(Number(gameRoomId)) || Number(gameRoomId) < 1) {
     throw new Error('notifySupervisors needs the game room to notify.');
@@ -53,9 +54,9 @@ async function notifySupervisors({ connection = db, gameRoomId, title, message, 
   await connection.query(
     `INSERT INTO notifications
        (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata, game_room_id)
-     SELECT 'supervisor', CAST(id AS CHAR), ?, ?, 'info', ?, ?, ?, game_room_id
-     FROM supervisors WHERE is_active = 1 AND game_room_id = ?`,
-    [title, message, eventKey, actionUrl, JSON.stringify(metadata), Number(gameRoomId)],
+     SELECT 'supervisor', CAST(id AS CHAR), ?, ?, 'info', ?, ?, ?, ?
+     FROM supervisors WHERE is_active = 1 AND (game_room_id = ? OR is_platform_owner = 1)`,
+    [title, message, eventKey, actionUrl, JSON.stringify(metadata), Number(gameRoomId), Number(gameRoomId)],
   );
 }
 
