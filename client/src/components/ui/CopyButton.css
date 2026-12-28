@@ -1,0 +1,7 @@
+.copy-button { display: inline-flex; align-items: center; gap: 5px; min-width: 32px; height: 32px; margin: -6px 0 -6px 6px; padding: 0 8px; vertical-align: middle; justify-content: center; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 9px; background: rgba(110, 50, 190, 0.35); color: #ffd76a; font: inherit; font-size: 0.72rem; font-weight: 700; cursor: pointer; }
+.copy-button svg { flex: none; width: 15px; height: 15px; }
+.copy-button span:empty { display: none; }
+.copy-button.is-done { border-color: #3ee07a; color: #9ff0bf; }
+.copy-button:focus-visible { outline: 2px solid #e0a8ff; outline-offset: 2px; }
+/* A finger gets more room than the button shows. */
+@media (hover: none) { .copy-button { position: relative; } .copy-button::after { content: ''; position: absolute; inset: -6px; } }

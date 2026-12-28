@@ -7,6 +7,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import { useRemembered } from '../../useRemembered'
 import { Icon } from '../ui/Icon'
+import { CopyButton } from '../ui/CopyButton'
 import './GameCredit.css'
 import { openLiveChat } from '../../liveChat'
 import { isChatLocked, useRoomFeatures } from '../../roomFeatures'
@@ -345,8 +346,8 @@ export function CustomerGameCreditPage() {
 
 // ===================== Supervisor: requests =====================
 
-function RequestDetails({ request, onClose, onDone }) {
-  const [mode, setMode] = useState('view')
+function RequestDetails({ request, startMode = 'view', onClose, onDone }) {
+  const [mode, setMode] = useState(startMode)
   const [reason, setReason] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -407,8 +408,8 @@ function RequestDetails({ request, onClose, onDone }) {
       </div>
       <dl className="gc-kv">
         <div><dt>Game</dt><dd>{shown.game}</dd></div>
-        <div><dt>Mobile ID</dt><dd className="gc-copyable">{shown.gameUsername}</dd></div>
-        {shown.profileMobileId && <div className="gc-other-id"><dt>⚠ In Player Details</dt><dd className="gc-copyable">{shown.profileMobileId}</dd></div>}
+        <div><dt>Mobile ID</dt><dd><span className="gc-id"><span className="gc-copyable">{shown.gameUsername}</span><CopyButton text={shown.gameUsername} /></span></dd></div>
+        {shown.profileMobileId && <div className="gc-other-id"><dt>⚠ In Player Details</dt><dd><span className="gc-id"><span className="gc-copyable">{shown.profileMobileId}</span><CopyButton text={shown.profileMobileId} label="Mobile ID in Player Details" /></span></dd></div>}
         <div><dt>Amount</dt><dd>${shown.amount} Game Credit</dd></div>
         <div><dt>{shown.status === 'completed' ? 'Points deducted' : shown.status === 'pending' ? 'Points on hold' : 'Points (returned)'}</dt><dd>{formatPoints(shown.points)}</dd></div>
         <div><dt>Requested</dt><dd>{formatDateTime(shown.createdAt)}</dd></div>
@@ -446,11 +447,41 @@ function RequestDetails({ request, onClose, onDone }) {
   )
 }
 
+// Completed claims, one slim row each, so staff can check many at a glance. A tap opens the rest.
+function CompletedList({ requests, onOpen }) {
+  const rows = [...requests].sort((a, b) => new Date(b.processedAt) - new Date(a.processedAt))
+  return (
+    <div className="gc-done-list">
+      <div className="gc-done-head" aria-hidden="true"><span>Player</span><span>Amount</span><span>Mobile ID</span><span>Date &amp; time</span></div>
+      <ul>
+        {rows.map((request) => {
+          const at = new Date(request.processedAt)
+          return (
+            <li key={request.id}>
+              <button type="button" onClick={() => onOpen(request)} aria-label={`${request.player.name}, $${request.amount}, ${request.gameUsername}, completed ${formatDateTime(request.processedAt)}. Open details`}>
+                <span className="gc-done-name"><i><Icon name="check" /></i><b>{request.player.name}</b></span>
+                <span className="gc-done-amount">${request.amount}</span>
+                <span className="gc-done-id">{request.gameUsername}</span>
+                <span className="gc-done-when">
+                  <span><Icon name="calendar" />{at.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
+                  <span><Icon name="pending" />{at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</span>
+                </span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
 function SupervisorRequests() {
   const [filter, setFilter] = useState('pending')
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
   const [open, setOpen] = useState(null)
+  const [rejecting, setRejecting] = useState(false)
+  const show = (request, reject = false) => { setRejecting(reject); setOpen(request) }
 
   const load = useCallback(async () => {
     try {
@@ -488,7 +519,8 @@ function SupervisorRequests() {
       {data && data.requests.length === 0 && (
         <p className="gc-muted">{filter === 'pending' ? 'No requests are waiting. 🎉' : 'No requests here yet.'}</p>
       )}
-      {data && data.requests.length > 0 && (
+      {data && data.requests.length > 0 && filter === 'completed' && <CompletedList requests={data.requests} onOpen={show} />}
+      {data && data.requests.length > 0 && filter !== 'completed' && (
         <table className="data-table gc-table">
           <thead>
             <tr><th>Request</th><th>Player</th><th>Game</th><th>Mobile ID</th><th>Amount</th><th>Points</th><th>Status</th><th /></tr>
@@ -499,17 +531,22 @@ function SupervisorRequests() {
                 <td data-label="Request"><b>#{request.code}</b><small>{formatDateTime(request.createdAt)}</small></td>
                 <td data-label="Player"><b>{request.player.name}</b><small>{request.player.phone}</small></td>
                 <td data-label="Game">{request.game}</td>
-                <td data-label="Mobile ID">{request.gameUsername}{request.profileMobileId && <small className="gc-other-id">⚠ Different from Player Details</small>}</td>
+                <td data-label="Mobile ID"><span className="gc-id"><span className="gc-copyable">{request.gameUsername}</span><CopyButton text={request.gameUsername} /></span>{request.profileMobileId && <small className="gc-other-id">⚠ Different from Player Details</small>}</td>
                 <td data-label="Amount">${request.amount}</td>
                 <td data-label="Points">{formatPoints(request.points)}</td>
                 <td data-label="Status"><StatusPill status={request.status} /></td>
-                <td className="gc-view-cell"><button type="button" className="gc-btn" onClick={() => setOpen(request)}><Icon name="eye" /> View</button></td>
+                <td className="gc-view-cell">
+                  <div>
+                    {request.status === 'pending' && <button type="button" className="gc-btn is-no" aria-label={`Reject the claim of ${request.player.name}`} onClick={() => show(request, true)}><Icon name="x" /> Reject</button>}
+                    <button type="button" className="gc-btn" onClick={() => show(request)}><Icon name="eye" /> View</button>
+                  </div>
+                </td>
               </tr>
             ))}
           </tbody>
         </table>
       )}
-      {open && <RequestDetails request={open} onClose={() => setOpen(null)} onDone={onDone} />}
+      {open && <RequestDetails request={open} startMode={rejecting ? 'reject' : 'view'} onClose={() => setOpen(null)} onDone={onDone} />}
     </>
   )
 }
