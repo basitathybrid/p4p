@@ -10,6 +10,7 @@ import { cleanReferralCode, forgetReferralCode, isFullReferralCode, linkedReferr
 import { linkedRoomCode } from '../../gameRooms'
 import { cleanRoomCode, roomProblem, typedRoomCode } from '../../roomCode'
 import { RoomChoice, useRoomChoice } from '../ui/RoomChoice'
+import { MOBILE_ID_HINT, MOBILE_ID_MAX, cleanMobileId, mobileIdProblem } from '../../playerMobileId'
 
 const emptyForm = {
   roomCode: '',
@@ -44,9 +45,6 @@ const NAME_PATTERN = /^[A-Za-z][A-Za-z '.-]*$/
 // Accepts a 10-digit US number, optionally prefixed with 1 or +1
 const US_PHONE_PATTERN = /^(\+?1)?\d{10}$/
 
-// Accepts M-665-778-889 format, letter M is case-insensitive
-const PLAYER_MOBILE_ID_PATTERN = /^[Mm]-\d{3}-\d{3}-\d{3}$/
-
 const validateSignupForm = (form, roomChoice) => {
   const errors = {}
 
@@ -67,8 +65,8 @@ const validateSignupForm = (form, roomChoice) => {
     errors.phone = 'Enter a valid US phone number.'
   }
 
-  if (!errors.playerMobileId && !PLAYER_MOBILE_ID_PATTERN.test(form.playerMobileId.trim())) {
-    errors.playerMobileId = 'Enter a valid player mobile ID, e.g. M-665-778-889.'
+  if (!errors.playerMobileId && mobileIdProblem(form.playerMobileId)) {
+    errors.playerMobileId = mobileIdProblem(form.playerMobileId)
   }
 
   if (!errors.email && !EMAIL_PATTERN.test(form.email.trim())) {
@@ -175,7 +173,7 @@ export function CustomerSignupPage() {
       const response = await fetch(config.REST_API.Signup.Request, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, roomCode: cleanRoomCode(form.roomCode) }),
+        body: JSON.stringify({ ...form, roomCode: cleanRoomCode(form.roomCode), playerMobileId: cleanMobileId(form.playerMobileId) }),
       })
 
       const data = await response.json()
@@ -290,7 +288,7 @@ export function CustomerSignupPage() {
             </AuthField>
             <RoomChoice choice={roomChoice} missing={Boolean(fieldErrors.roomCode)} />
             <AuthField label="Player Mobile ID" icon="gamepad" error={fieldErrors.playerMobileId}>
-              <input {...change('playerMobileId')} placeholder="M-665-778-889" />
+              <input {...change('playerMobileId')} autoComplete="off" maxLength={MOBILE_ID_MAX} autoCapitalize="none" autoCorrect="off" spellCheck="false" placeholder={MOBILE_ID_HINT} />
             </AuthField>
             <AuthField label="Full Name" icon="user" error={fieldErrors.name}>
               <input {...change('name')} autoComplete="name" placeholder="Your name" />

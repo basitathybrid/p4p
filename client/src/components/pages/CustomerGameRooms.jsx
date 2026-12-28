@@ -11,8 +11,7 @@ import play4PerksLogo from '../../assets/play4perks-logo.png'
 import './CustomerGameRooms.css'
 import { PageTitle, TilePicture } from '../ui/PageTitle'
 import { RoomLogo } from '../ui/RoomLogo'
-
-const PLAYER_MOBILE_ID_PATTERN = /^[Mm]-\d{3}-\d{3}-\d{3}$/
+import { MOBILE_ID_HINT, MOBILE_ID_MAX, cleanMobileId, mobileIdProblem } from '../../playerMobileId'
 
 function authHeaders() {
   return { Authorization: `Bearer ${localStorage.getItem('p4p_customer_token')}` }
@@ -124,7 +123,8 @@ export function JoinGameRoomPage() {
     const notChosen = roomProblem(form.roomCode, roomChoice)
     if (notChosen) errors.roomCode = notChosen
     if (roomChoice.failed) roomChoice.retry()
-    if (!PLAYER_MOBILE_ID_PATTERN.test(form.playerMobileId.trim())) errors.playerMobileId = 'Enter your player mobile ID for this room, e.g. M-665-778-889.'
+    const mobileIdError = mobileIdProblem(form.playerMobileId)
+    if (mobileIdError) errors.playerMobileId = mobileIdError
     setFieldErrors(errors)
     if (errors.roomCode) event.currentTarget.elements.roomCode.scrollIntoView({ block: 'center' })
     if (Object.keys(errors).length) return
@@ -134,7 +134,7 @@ export function JoinGameRoomPage() {
       const response = await fetch(config.REST_API.GameRooms.Join, {
         method: 'POST',
         headers: { ...authHeaders(), 'Content-Type': 'application/json' },
-        body: JSON.stringify({ roomCode: cleanRoomCode(form.roomCode), playerMobileId: form.playerMobileId.trim() }),
+        body: JSON.stringify({ roomCode: cleanRoomCode(form.roomCode), playerMobileId: cleanMobileId(form.playerMobileId) }),
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.message || 'Unable to join this game room.')
@@ -183,7 +183,7 @@ export function JoinGameRoomPage() {
               <span className="game-rooms-label">Player Mobile ID in this room</span>
               <span className={`game-rooms-input${fieldErrors.playerMobileId ? ' has-error' : ''}`}>
                 <Icon name="phone" />
-                <input name="playerMobileId" autoComplete="off" value={form.playerMobileId} onChange={change} placeholder="e.g. M-665-778-889" />
+                <input name="playerMobileId" autoComplete="off" value={form.playerMobileId} onChange={change} maxLength={MOBILE_ID_MAX} autoCapitalize="none" autoCorrect="off" spellCheck="false" placeholder={MOBILE_ID_HINT} />
               </span>
               {fieldErrors.playerMobileId && <span className="field-error-msg">{fieldErrors.playerMobileId}</span>}
             </label>
