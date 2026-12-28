@@ -78,6 +78,7 @@
   color: #0a6cff;
 }
 .install-step-picture svg { width: 24px; height: 24px; }
+.install-inline-icon { display: inline; width: 15px; height: 15px; margin: 0 1px; color: #fff; vertical-align: -3px; }
 .install-guide .install-guide-note { margin-top: 12px; font-size: 12.5px; }
 .install-link { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding: 5px 5px 5px 14px; border: 1px solid rgba(245, 197, 66, .55); border-radius: 999px; }
 .install-link span { flex: 1; min-width: 0; overflow: hidden; font-size: 13.5px; text-align: left; text-overflow: ellipsis; white-space: nowrap; }

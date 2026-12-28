@@ -47,12 +47,17 @@ const DRAWINGS = {
   link: <svg {...svg}><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>,
 }
 
+// Safari's menu button: small lines beside the address (three dots on some iPhones).
+const LinesIcon = () => <svg {...svg} className="install-inline-icon"><path d="M4 7h16M4 12h16M4 17h10" /></svg>
+
+// Checked on an iPhone 17 Pro Max: "Add to Home Screen" is only in Safari's own Share menu, under
+// View More. A Share menu opened by our page (navigator.share) does not have it.
 const LAST_STEPS = [
-  { drawing: 'add', title: 'Tap “Add to Home Screen”', text: 'Scroll down the list if you don’t see it.' },
+  { drawing: 'add', title: 'Tap “Add to Home Screen”', text: 'Can’t see it? Tap “View More” first.' },
   { drawing: 'done', title: 'Tap “Add”', text: 'The lion is now on your Home Screen.' },
 ]
 const GUIDES = {
-  ios: [{ drawing: 'share', title: 'Tap Share', text: 'In Safari’s bar. Can’t see it? Tap ••• first.' }, ...LAST_STEPS],
+  ios: [{ drawing: 'share', title: 'Tap Share', text: <>Can’t see it? Tap <LinesIcon /> or ••• next to the address first.</> }, ...LAST_STEPS],
   'ios-chrome': [{ drawing: 'share', title: 'Tap Share', text: 'Next to the address at the top.' }, ...LAST_STEPS],
   android: [
     { drawing: 'dots', title: 'Open the browser’s menu', text: 'The three dots or lines in its bar.' },
