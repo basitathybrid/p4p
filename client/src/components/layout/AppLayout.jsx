@@ -6,6 +6,7 @@ import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { GameRoomSwitcher } from '../ui/GameRoomSwitcher'
 import { Icon } from '../ui/Icon'
 import { PICTURES, TilePicture } from '../ui/PageTitle'
+import { InstallGuide, InstallMenuItem } from '../ui/InstallApp'
 import { NotificationItem } from '../ui/NotificationItem'
 import { TopbarPanel } from '../ui/TopbarPanel'
 import roles from '../../data/roles'
@@ -757,6 +758,7 @@ function AppShell({ route, children }) {
               </NavLink>
             )
           })}
+          {route === 'customer' && <InstallMenuItem onChoose={() => setMobileNavOpen(false)} />}
           {unreadChatError && <p className="chat-unread-error" role="status">{unreadChatError}</p>}
           {route === 'customer' && (
             <button type="button" className="nav-item nav-logout" onClick={handleLogout}>
@@ -803,6 +805,8 @@ function AppShell({ route, children }) {
           <span>Log Out</span>
         </button>
       </aside>
+
+      {route === 'customer' && <InstallGuide />}
 
       <main className="main-panel">
         <header className="topbar">

@@ -7,6 +7,7 @@ import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import { welcomeFor, countdownFor, setupSteps, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText } from '../../tierWelcome'
 import { useBirthdayStatus } from '../../useBirthdayStatus'
 import { DiamondCountdown } from '../ui/DiamondCountdown'
+import { InstallLine } from '../ui/InstallApp'
 import { MemberLabel, memberClass } from '../ui/MemberLabel'
 import { tierProgress } from '../../tierProgress'
 import { useMyCashback } from './Cashback'
@@ -529,6 +530,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
     <>
     <div className="customer-dashboard-shell">
       <div className="dashboard-inner">
+        <InstallLine />
         {countdown && <DesktopCountdown planned={countdown} profileImage={profileImage} onReload={onReload} />}
         <DailySpinHome onWon={onSpinWon} />
         <AskAccountBanner />

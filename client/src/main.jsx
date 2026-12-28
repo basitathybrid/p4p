@@ -7,8 +7,10 @@ import './styles/play4perks-theme.css'
 import App from './App.jsx'
 import './touch.css'
 import { initAnalytics } from './analytics'
+import { watchInstall } from './installApp'
 
 initAnalytics()
+watchInstall()
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
