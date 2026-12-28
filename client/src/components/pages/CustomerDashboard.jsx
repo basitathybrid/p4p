@@ -13,7 +13,7 @@ import { useMyCashback } from './Cashback'
 import myDepositsPicture from '../../assets/gold/deposits.png'
 import myPointsPicture from '../../assets/gold/points.png'
 import myRewardsPicture from '../../assets/gold/rewards.png'
-import { EarnHomeCard } from '../ui/EarnHomeCard'
+import { ClaimRewardsButton, EarnHomeCard } from '../ui/EarnHomeCard'
 import { PromoHomeCards } from '../ui/PromoCard'
 import { DailySpinHome } from '../ui/DailySpin'
 import { PictureButton } from '../ui/PictureButton'
@@ -506,7 +506,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           usage={usage}
           profileImage={profileImage}
           pointsBalance={pointsNow}
-          rewardsEarned={summary?.rewards?.total}
+          pointsPerDollar={summary?.pointsPerDollar}
           missions={missionState.missions}
           onReload={onReload}
           onSpinWon={onSpinWon}
@@ -555,7 +555,10 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           <div className="welcome-art" aria-hidden="true">
             <img src={welcomeBannerArt} alt="" className="welcome-game-art" />
           </div>
-          <EarnHomeCard key={usage?.reward_tier} usage={usage} />
+          <div className="welcome-earn">
+            <EarnHomeCard key={usage?.reward_tier} />
+            <ClaimRewardsButton />
+          </div>
         </section>
 
         <section className="top-cards-grid">

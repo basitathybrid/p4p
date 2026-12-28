@@ -1,50 +1,58 @@
-/* Sits inside the member card (phones, tablets) or the welcome banner (desktop). */
-.earn-home { display: grid; gap: 7px; min-width: 0; color: #fff; }
-.earn-home-tiles { display: grid; gap: 8px; }
-.earn-home-tile { display: flex; align-items: center; gap: 9px; min-width: 0; padding: 9px 10px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 14px; background: #180930; color: #fff; text-decoration: none; }
-.earn-home.is-welcome .earn-home-tile { border-color: #ffcf55; background: linear-gradient(135deg, #5b21b6, #2a1145 75%); }
-.earn-home-tile:hover { border-color: #ffcf55; }
-.earn-home-tile:focus-visible, .earn-home-waiting:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.earn-home-icon { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: linear-gradient(145deg, #ffe08a, #c98a1b); color: #2a1145; }
-.earn-home-icon svg { width: 17px; height: 17px; }
-.earn-home-copy { display: grid; flex: 1; gap: 1px; min-width: 0; font-size: 11.5px; line-height: 1.3; }
-.earn-home-copy strong { color: #ffcf55; font-size: 16px; font-weight: 900; line-height: 1.2; }
-.earn-home-copy small { color: #d9c6f0; font-size: 11px; }
-.earn-home-waiting { color: #9ff0bf; font-size: 12px; text-decoration: none; }
+/* The cashback strip: inside the member card (phones, tablets) or the welcome banner (desktop). */
+.earn-strip { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 10px; min-width: 0; padding: 7px 10px; border: 1.5px solid #a855f7; border-radius: 14px; background: linear-gradient(100deg, #3a1174, #6a21c4 50%, #351068); box-shadow: 0 0 12px rgba(168, 85, 247, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.18); color: #fff; text-decoration: none; }
+.earn-strip > img { width: 40px; height: 40px; }
+.earn-strip small { font-size: 9px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; white-space: nowrap; }
+.earn-strip-rate { display: grid; gap: 1px; min-width: 0; padding-left: 10px; border-left: 1px solid rgba(245, 197, 66, 0.55); font-style: italic; }
+.earn-strip-rate strong { font-size: 17px; font-weight: 800; line-height: 1.15; white-space: nowrap; }
+.earn-strip-rate em { color: #ffd84d; font-size: 1.2em; font-style: italic; }
+.earn-strip-balance { display: grid; justify-items: center; gap: 3px; padding-left: 10px; border-left: 1px solid rgba(245, 197, 66, 0.55); }
+.earn-strip-balance small { font-size: 8px; }
+.earn-strip-balance b { min-width: 76px; padding: 1px 10px; border: 1.5px solid #ffcf55; border-radius: 999px; background: #210a3d; box-shadow: 0 0 9px rgba(255, 207, 85, 0.4); color: #ffd84d; font-size: 16px; font-style: italic; font-weight: 800; text-align: center; box-sizing: border-box; }
+.earn-strip-note { grid-column: 1 / -1; color: #f0e2ff; font-size: 11px; line-height: 1.35; }
 
-/* Phones and tablets: small boxes with just the reward and when it counts. */
-@media (max-width: 1024px) {
-  .earn-home-tile { padding: 7px 10px; border-radius: 12px; }
-  .earn-home-copy { font-size: 11px; }
-  .earn-home-copy strong { font-size: 15px; white-space: nowrap; }
-  .earn-home-copy small:not(.is-must) { display: none; }
-}
+.claim-rewards { display: inline-flex; flex: none; align-items: center; gap: 5px; min-height: 40px; box-sizing: border-box; padding: 4px 8px 4px 7px; border: 1.5px solid #ffcf55; border-radius: 999px; background: linear-gradient(180deg, #4b1a85, #240b45); box-shadow: 0 0 12px rgba(255, 190, 60, 0.45); color: #fff; font-size: 12.5px; font-weight: 800; text-decoration: none; white-space: nowrap; }
+.claim-rewards img { width: 25px; height: 25px; }
+.claim-rewards em { color: #ffd84d; font-style: italic; }
+.claim-rewards svg { width: 13px; height: 13px; }
+.earn-strip:focus-visible, .claim-rewards:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+@media (hover: hover) { .earn-strip:hover, .claim-rewards:hover { filter: brightness(1.12); } }
 
-@media (max-width: 599px) {
-  .earn-home-icon { display: none; }
-}
+/* The letters' font has no slanted version: let the browser slant it. */
+.earn-strip, .claim-rewards { font-synthesis: style; }
+
+/* What the points are worth, under the three boxes. */
+.points-rate { display: inline-flex; align-items: center; justify-self: center; gap: 6px; padding: 3px 12px 3px 5px; border: 1px solid rgba(245, 197, 66, 0.8); border-radius: 999px; background: #210a3d; color: #fff; font-size: 11.5px; font-weight: 700; }
+.points-rate i { display: grid; width: 16px; height: 16px; place-items: center; border-radius: 50%; background: #9333ea; font-family: Georgia, serif; font-size: 11px; line-height: 1; }
 
 @media (max-width: 359px) {
-  .earn-home-tile { padding: 6px 8px; }
-  .earn-home-copy { font-size: 10.5px; }
-  .earn-home-copy strong { font-size: 14px; }
+  .earn-strip { gap: 4px 7px; padding: 7px 8px; }
+  .earn-strip > img { width: 30px; height: 30px; }
+  .earn-strip-rate, .earn-strip-balance { padding-left: 7px; }
+  .earn-strip-rate strong { font-size: 14px; }
+  .earn-strip small { font-size: 7.5px; letter-spacing: .06em; }
+  .earn-strip-balance b { min-width: 66px; padding: 1px 7px; font-size: 14px; }
+  .claim-rewards { gap: 4px; padding: 4px 6px; font-size: 11px; }
+  .claim-rewards img { width: 19px; height: 19px; }
+  .claim-rewards svg { display: none; }
 }
 
-@media (min-width: 600px) and (max-width: 1024px) {
-  .earn-home-copy { font-size: 12.5px; }
-  .earn-home-copy strong { font-size: 17px; }
+@media (min-width: 600px) {
+  .earn-strip { gap: 6px 18px; padding: 10px 18px; border-radius: 16px; }
+  .earn-strip > img { width: 52px; height: 52px; }
+  .earn-strip small { font-size: 11.5px; }
+  .earn-strip-rate, .earn-strip-balance { padding-left: 18px; }
+  .earn-strip-rate strong { font-size: 24px; }
+  .earn-strip-balance b { min-width: 116px; font-size: 21px; }
+  .earn-strip-note { font-size: 13px; }
+  .claim-rewards { gap: 8px; min-height: 46px; padding: 5px 16px 5px 12px; font-size: 16px; }
+  .claim-rewards img { width: 32px; height: 32px; }
+  .claim-rewards svg { width: 16px; height: 16px; }
+  .points-rate { font-size: 13px; }
 }
 
-@media (min-width: 1025px) {
-  .earn-home-tile { gap: 12px; padding: 11px 14px; }
-  .earn-home-icon { width: 42px; height: 42px; }
-  .earn-home-icon svg { width: 22px; height: 22px; }
-  .earn-home-copy { font-size: 13.5px; }
-  .earn-home-copy strong { font-size: 20px; }
-  .earn-home-copy small { font-size: 12.5px; }
-}
-
-/* Desktop: the member badge and the rewards in a row of their own along the welcome banner. */
+/* Desktop: the member badge, and the cashback and the button in a row of their own along the banner. */
 .welcome-copy .welcome-member { padding: 4px 12px; margin-bottom: 8px; font-size: 13px; }
 .welcome-copy .welcome-member svg { width: 14px; height: 14px; }
-.welcome-banner > .earn-home { position: relative; z-index: 3; grid-column: 1 / -1; }
+.welcome-banner > .welcome-earn { position: relative; z-index: 3; display: flex; grid-column: 1 / -1; align-items: center; gap: 18px; }
+.welcome-earn .earn-strip { flex: 1; }
+.welcome-earn:empty { display: none; }

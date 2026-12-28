@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { buildHomeStats, depositWhen } from './homeStats.js'
+import { buildHomeStats, cashValue, depositWhen, pointsRate } from './homeStats.js'
 
 const now = new Date('2026-12-22T17:00:00Z')
 const summary = {
@@ -14,7 +14,7 @@ const byKey = (stats) => Object.fromEntries(stats.map((stat) => [stat.key, stat]
 test('an active player sees real numbers and where each one leads', () => {
   const stats = byKey(buildHomeStats(summary, { now }))
   assert.deepEqual([stats.points.value, stats.points.note, stats.points.link.to], ['12,400', 'Worth $12 game credit', '/customer/game-credit'])
-  assert.deepEqual([stats.rewards.value, stats.rewards.note], ['$35', '$10 this month'])
+  assert.deepEqual([stats.rewards.value, stats.rewards.note], ['$12.40', '$35 claimed so far'])
   assert.deepEqual([stats.period.value, stats.period.note, stats.period.link.to], ['$240.00', '6 deposits', '/customer/transactions'])
   assert.deepEqual([stats.last.value, stats.last.note, stats.last.status], ['$45.00', 'Today, 9:14 AM', { text: 'Completed', tone: 'good' }])
 })
@@ -26,8 +26,13 @@ test('the newest points balance wins, even when it is 0', () => {
 test('a new player gets hints, not dead zeros', () => {
   const stats = byKey(buildHomeStats({ points: 0, pointsPerDollar: 1000, rewards: { total: 0, thisMonth: 0 }, periodDeposits: { amount: 0, count: 0 }, lastDeposit: null }))
   assert.deepEqual([stats.points.note, stats.points.link.to], ['Missions earn you points', '/customer/missions'])
-  assert.equal(stats.rewards.note, 'Swap points for game credit')
+  assert.deepEqual([stats.rewards.value, stats.rewards.note], ['$0.00', '1,000 Points = $1.00 in Rewards'])
   assert.deepEqual([stats.last.value, stats.last.status], ['None yet', null])
+})
+
+test('points are shown as money to the cent, never rounded up', () => {
+  assert.deepEqual([cashValue(515, 100), cashValue(1999, 1000), cashValue(0, 100), cashValue(null, 100), cashValue(5, undefined)], ['$5.15', '$1.99', '$0.00', '—', '—'])
+  assert.equal(pointsRate(100), '100 Points = $1.00 in Rewards')
 })
 
 test('nothing is claimed before the numbers arrive', () => {

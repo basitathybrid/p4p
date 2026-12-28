@@ -13,6 +13,15 @@ function formatCents(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
+// What a points balance is worth, to the cent and never rounded up. '—' until both are known.
+export function cashValue(points, pointsPerDollar) {
+  if (points === null || points === undefined || !(pointsPerDollar > 0)) return '—'
+  return formatCents(Math.floor((Number(points) * 100) / pointsPerDollar) / 100)
+}
+
+export const pointsRate = (pointsPerDollar) =>
+  `${Number(pointsPerDollar).toLocaleString('en-US')} ${pointsPerDollar === 1 ? 'Point' : 'Points'} = $1.00 in Rewards`
+
 const easternDay = (date) => date.toLocaleDateString('en-CA', { timeZone: EASTERN_TIME_ZONE })
 
 export function depositWhen(value, now = new Date()) {
@@ -51,16 +60,17 @@ export function buildHomeStats(summary, { points = null, features = {}, periodDa
 
   return [
     {
-      key: 'points', label: 'My Points', icon: 'coins',
+      key: 'points', label: 'Points Balance', icon: 'coins',
       value: balance === null ? '—' : Number(balance).toLocaleString('en-US'),
       note: creditOn && worth >= 1 ? `Worth ${formatDollars(worth)} game credit` : missionsOn ? 'Missions earn you points' : '',
       link: worth >= 1 ? (claim || missions) : (missions || claim),
     },
     {
-      key: 'rewards', label: 'Rewards Earned', icon: 'trophy',
-      value: loaded ? formatDollars(rewards.total) : '—',
-      note: !loaded ? '' : rewards.total > 0 ? `${formatDollars(rewards.thisMonth)} this month` : creditOn ? 'Swap points for game credit' : 'Your rewards show here',
-      link: creditOn ? { to: '/customer/game-credit', text: rewards.total > 0 ? 'See my claims' : 'How it works' } : null,
+      // Points are worth nothing in a room that does not turn them into game credit.
+      key: 'rewards', label: creditOn ? 'Cash Value (Rewards)' : 'Rewards Earned', icon: 'trophy',
+      value: !loaded ? '—' : creditOn ? cashValue(balance, summary.pointsPerDollar) : formatDollars(rewards.total),
+      note: !loaded || !creditOn ? '' : rewards.total > 0 ? `${formatDollars(rewards.total)} claimed so far` : pointsRate(summary.pointsPerDollar),
+      link: creditOn ? { to: '/customer/game-credit', text: 'Claim rewards' } : null,
     },
     {
       key: 'period', label: `Deposits, Current ${periodDays} Days`, icon: 'table',

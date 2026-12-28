@@ -19,7 +19,7 @@ import { MovingPicture } from './MovingPicture'
 import { tileTurn } from '../../tileMotion'
 import myDepositsPicture from '../../assets/gold/deposits.png'
 import myPointsPicture from '../../assets/gold/points.png'
-import myRewardsPicture from '../../assets/gold/rewards.png'
+import cashPicture from '../../assets/gold/cash.svg'
 import { PictureButton } from './PictureButton'
 import { initials } from '../../initials'
 import { Icon } from './Icon'
@@ -31,7 +31,8 @@ import { useBirthdayStatus } from '../../useBirthdayStatus'
 import { MemberLabel, memberClass } from './MemberLabel'
 import { DiamondCountdown } from './DiamondCountdown'
 import { tierProgress } from '../../tierProgress'
-import { EarnHomeCard } from './EarnHomeCard'
+import { ClaimRewardsButton, EarnHomeCard } from './EarnHomeCard'
+import { cashValue, pointsRate } from '../../homeStats'
 import { PICTURES } from './PageTitle'
 import { PromoHomeCards } from './PromoCard'
 import { DailySpinHome } from './DailySpin'
@@ -44,6 +45,11 @@ const PROMPT_DISMISS_KEY = 'p4p_customer_prompt_dismissed'
 
 function formatMoney(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
+}
+
+// An amount is never cut off: on phones a long one takes the picture's place too.
+function StatValue({ children }) {
+  return <b className={children.length > 7 ? 'is-long' : undefined}>{children}</b>
 }
 
 function formatShortPoints(points) {
@@ -124,7 +130,7 @@ function ScrollingTiles({ count, children }) {
   )
 }
 
-export function CustomerMobileHome({ application, usage, profileImage, pointsBalance, rewardsEarned, missions, onReload, onSpinWon, children }) {
+export function CustomerMobileHome({ application, usage, profileImage, pointsBalance, pointsPerDollar, missions, onReload, onSpinWon, children }) {
   const { unreadChatCount } = useAppLayout()
   const { features } = useRoomFeatures('customer')
   const birthday = useBirthdayStatus(features.birthday_freeplay !== false)
@@ -138,6 +144,8 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   const countdown = countdownFor(usage)
   const progress = tierProgress(usage)
   const points = Number(pointsBalance || 0)
+  // Points are worth money only where they can be turned into game credit.
+  const creditOn = isPathOn(features, '/customer/game-credit')
   const missionsLeft = missions.filter((mission) => !mission.completed).length
 
   const choice = choosePrompt({ birthday, profileImage, counting: Boolean(countdown) })
@@ -199,28 +207,30 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
           </PictureButton>
           <Link to="/customer/tiers" className="cm-summary-who" aria-label="See your tier and rewards">
           <span className="cm-summary-name">
-            <strong>{firstName ? `Hi, ${firstName}! 👋` : 'Welcome back! 👋'}</strong>
-            <span className={memberClass({ tier, welcome })}><MemberLabel tier={tier} welcome={welcome} /></span>
+            <strong>{firstName ? `Hi, ${firstName}!` : 'Welcome back!'}<span> 👋</span></strong>
+            {/* Welcome Month is named under the boxes; here there is only room for the tier. */}
+            <span className={memberClass({ tier, welcome })}><MemberLabel tier={welcome ? 'Diamond' : tier} /></span>
           </span>
-          <Icon name="chevron" className="cm-summary-chevron" />
           </Link>
+          <ClaimRewardsButton />
         </div>
-        <EarnHomeCard key={usage?.reward_tier} usage={usage} />
+        <EarnHomeCard key={usage?.reward_tier} />
         <Link to="/customer/tiers" className="cm-summary-more">
           <span className="cm-summary-stats">
             <span className="cm-stat">
               <span className="stat-picture"><img src={myPointsPicture} alt="" /></span>
-              <span><small>My Points</small><b>{pointsBalance === null || pointsBalance === undefined ? '—' : points.toLocaleString('en-US')}</b></span>
+              <span><small>Points Balance</small><StatValue>{pointsBalance === null || pointsBalance === undefined ? '—' : points.toLocaleString('en-US')}</StatValue></span>
             </span>
-            <span className="cm-stat">
-              <span className="stat-picture"><img src={myRewardsPicture} alt="" /></span>
-              <span><small>Rewards</small><b>{rewardsEarned === undefined ? '—' : formatMoney(rewardsEarned)}</b></span>
-            </span>
+            {creditOn && <span className="cm-stat is-cash">
+              <span className="stat-picture"><img src={cashPicture} alt="" /></span>
+              <span><small>Cash Value (Rewards)</small><StatValue>{cashValue(pointsBalance, pointsPerDollar)}</StatValue></span>
+            </span>}
             <span className="cm-stat">
               <span className="stat-picture"><img src={myDepositsPicture} alt="" /></span>
-              <span><small>Deposits</small><b>{formatMoney(progress.volume)}</b></span>
+              <span><small>Deposits</small><StatValue>{formatMoney(progress.volume)}</StatValue></span>
             </span>
           </span>
+          {creditOn && pointsPerDollar > 0 && <span className="points-rate"><i aria-hidden="true">i</i>{pointsRate(pointsPerDollar)}</span>}
           {welcome && (
             <span className="cm-tier cm-welcome">
               <span className="cm-tier-row">

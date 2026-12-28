@@ -9735,7 +9735,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 .cm-summary-stats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
   gap: 7px;
 }
 
@@ -9756,11 +9757,46 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 }
 
 .cm-stat small {
-  overflow: hidden;
   color: #fff;
   font-size: 10.5px;
-  text-overflow: ellipsis;
+  line-height: 1.2;
+}
+
+.cm-stat.is-cash {
+  border-color: #a855f7;
+  background: linear-gradient(160deg, #3d1478, #1d0a38);
+  box-shadow: 0 0 10px rgba(168, 85, 247, 0.4);
+}
+
+.cm-stat.is-cash b { color: #ffd84d; }
+
+/* The member card's badge, as in Damian's design. */
+.cm-summary-name strong { font-style: italic; font-synthesis: style; }
+
+.cm-summary .cm-member {
+  padding: 2px 9px;
+  font-size: 9px;
+  letter-spacing: .08em;
+  text-transform: uppercase;
   white-space: nowrap;
+}
+
+@media (max-width: 599px) {
+  .cm-summary .cm-member { gap: 3px; padding: 2px 6px; font-size: 8.5px; letter-spacing: .03em; }
+  .cm-summary .cm-member svg { width: 9px; height: 9px; }
+}
+
+@media (max-width: 599px) {
+  .cm-stat:has(.is-long) .stat-picture { display: none; }
+  .cm-stat:has(.is-long) { justify-content: center; text-align: center; }
+  .cm-stat b.is-long { font-size: 13px; letter-spacing: -.02em; }
+}
+
+@media (max-width: 359px) {
+  .cm-stat b.is-long { font-size: 12px; }
+  .cm-summary-name strong > span { display: none; }
+  .cm-summary-top { gap: 7px; }
+  .cm-summary .cm-member { font-size: 8px; letter-spacing: 0; }
 }
 
 /* Very small phones: the icon goes above, so the words and amounts fit. */

@@ -1,36 +1,45 @@
 import { Link } from 'react-router-dom'
 import { Icon } from './Icon'
-import { useRoomFeatures } from '../../roomFeatures'
+import cashbackPicture from '../../assets/gold/cashback-back.svg'
+import giftPicture from '../../assets/gold/rewards.png'
+import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 import { useMyCashback } from '../pages/Cashback'
 import { homeEarn } from '../../homeEarn'
-import { welcomeFor } from '../../tierWelcome'
 import './EarnHomeCard.css'
 
 // Part of the player's member card on the home page (the welcome banner on desktop): the cashback a
-// deposit gives them now. Shows only what is switched on in their room.
+// deposit gives them now, and the cashback that is still to be loaded into their game.
 // Give it the tier as its key, so it loads the new rates when the tier changes on screen.
-export function EarnHomeCard({ usage }) {
+export function EarnHomeCard() {
   const { features } = useRoomFeatures('customer')
   const { data: cashback } = useMyCashback(features.cashback === true)
-  const card = homeEarn(cashback, welcomeFor(usage))
+  const card = homeEarn(cashback)
   if (!card) return null
   return (
-    <div className={`earn-home${card.welcome ? ' is-welcome' : ''}`} role="group" aria-label={card.title}>
-      {card.tiles.length > 0 && (
-        <div className={`earn-home-tiles`}>
-          {card.tiles.map((tile) => (
-            <Link key={tile.key} to={tile.to} className="earn-home-tile">
-              <span className="earn-home-icon"><Icon name={tile.icon} /></span>
-              <span className="earn-home-copy">
-                <strong>{tile.big}</strong>
-                <span>{tile.text}</span>
-                {tile.note && <small className={tile.mustShow ? 'is-must' : undefined}>{tile.note}</small>}
-              </span>
-            </Link>
-          ))}
-        </div>
-      )}
-      {card.waiting && <Link to="/customer/cashback" className="earn-home-waiting">{card.waiting}</Link>}
-    </div>
+    <Link to="/customer/cashback" className="earn-strip">
+      <img src={cashbackPicture} alt="" />
+      <span className="earn-strip-rate">
+        <strong>{card.rate && <><em>{card.rate}</em> </>}Cashback</strong>
+        {card.rate && <small>on every deposit</small>}
+      </span>
+      <span className="earn-strip-balance">
+        <small>Cashback balance</small>
+        <b>{card.balance}</b>
+      </span>
+      {card.note && <span className="earn-strip-note">{card.note}</span>}
+    </Link>
+  )
+}
+
+// Opens the page where points are turned into game credit. Not there while that is off for the room.
+export function ClaimRewardsButton() {
+  const { features } = useRoomFeatures('customer')
+  if (!isPathOn(features, '/customer/game-credit')) return null
+  return (
+    <Link to="/customer/game-credit" className="claim-rewards">
+      <img src={giftPicture} alt="" />
+      <span>Claim <em>Rewards</em></span>
+      <Icon name="chevron" />
+    </Link>
   )
 }
