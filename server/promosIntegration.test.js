@@ -170,8 +170,16 @@ test('Promos, from switching on to points, refunds and removal', { skip: !ready 
   await check(1800);
   assert.equal(await points(ana), 3000, 'once a day');
 
+  // The staff's own title reaches the player, and can be cleared again.
+  const titleSeen = async () => (await seen(ana)).find((promo) => promo.kind === 'happy_hour').title;
+  assert.equal(await titleSeen(), '');
+  assert.equal((await call('PUT', 'promos/happy_hour', staff, { ...happy, title: ' Late Night  Madness ' })).body.promo.rules.title, 'Late Night Madness');
+  assert.equal(await titleSeen(), 'Late Night Madness');
+  assert.equal((await call('PUT', 'promos/happy_hour', staff, { ...happy, title: 'x'.repeat(61) })).status, 400);
+
   // Both on: a deposit that fits both gets the bigger one only.
   assert.equal((await call('PUT', 'promos/happy_hour', staff, happy)).status, 200);
+  assert.equal(await titleSeen(), '');
   assert.equal((await call('PUT', 'promos/first_players', staff, first)).status, 200);
   const benBefore = await points(ben);
   await deposit(ben, 100, 2000);

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
-import { DAY_NAMES, PROMO_NAMES, PROMO_PICTURES, TIMES, costText, daysText, draftProblem, formatMoney, formatPoints, fromDraft, groupWinners, hourLabel, matchesSearch, reasonText, toDraft } from '../../promos'
+import { DAY_NAMES, MAX_TITLE, PROMO_NAMES, PROMO_PICTURES, TIMES, costText, daysText, draftProblem, formatMoney, formatPoints, fromDraft, groupWinners, hourLabel, matchesSearch, reasonText, toDraft, usualOffer } from '../../promos'
 import { useRoomFeatures, isOn } from '../../roomFeatures'
 import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
@@ -183,16 +183,21 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
         )}
         <Choice label={kind === 'happy_hour' ? 'Each player gets it, per day' : 'Each player gets it'} options={TIMES} value={draft.times} onChange={(times) => change({ times })} />
         <Choice label="Give the points" options={[{ value: false, label: 'Automatically' }, { value: true, label: 'After approval' }]} value={draft.approval} onChange={(approval) => change({ approval })} />
+        <label className="pm-field pm-title">
+          <b>Title players see</b>
+          <input type="text" maxLength={MAX_TITLE} placeholder={problem ? 'Your own title' : usualOffer({ kind, ...fromDraft(kind, draft) }).title} value={draft.title} onChange={(event) => change({ title: event.target.value })} />
+          <small>{draft.title.trim() ? 'The points and the rules stay below your title.' : 'Empty means the usual title.'} Up to {MAX_TITLE} letters.</small>
+        </label>
         {!problem && <p className="pm-cost">{costText(kind, draft, pointsPerDollar)}</p>}
         {!switching && problem && <p className="gc-error" role="alert">{problem}</p>}
         {place === 'settings' && messages}
         <div className="pm-actions">
-          {!switching && <button type="submit" className="gc-primary" disabled={!dirty || saving || Boolean(problem)}>{saving ? 'Saving…' : 'Save changes'}</button>}
+          <button type="submit" className="gc-primary" disabled={!dirty || saving || Boolean(problem)}>{saving ? 'Saving…' : !switching ? 'Save changes' : draft.enabled ? 'Switch on' : 'Switch off'}</button>
           {latestRun && <button type="button" className="gc-secondary" onClick={() => onWinners(latestRun.id)}>See winners{latestRun.waiting ? ` (${latestRun.waiting} to approve)` : ''}</button>}
         </div>
         {promo.updatedBy && <p className="gc-muted gc-small">Last changed by {promo.updatedBy}</p>}
       </form>
-      <PromoPictureEditor promo={promo} onSaved={onSaved} />
+      <PromoPictureEditor promo={promo} rules={fromDraft(kind, draft)} onSaved={onSaved} />
     </section>
   )
 }

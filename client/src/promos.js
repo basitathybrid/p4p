@@ -29,8 +29,18 @@ const oftenText = (kind, times) => {
   return times === 2 ? `Up to 2 times${daily} for each player` : `Once${daily} for each player`
 }
 
-// What a player reads about a promo that is on.
+// The longest title staff can write, as on the server.
+export const MAX_TITLE = 60
+
+// What a player reads about a promo that is on. With the staff's own title the usual one moves
+// into the text, because it is the only place that says how many points a player gets.
 export function offerText(promo) {
+  const offer = usualOffer(promo)
+  const title = (promo.title || '').trim()
+  return title ? { ...offer, title, text: `${offer.title}. ${offer.text}` } : offer
+}
+
+export function usualOffer(promo) {
   const { kind, points, minDeposit, players, times } = promo
   const send = `Deposit ${formatMoney(minDeposit)} or more at once`
   if (kind === 'first_players') {
@@ -64,6 +74,8 @@ export function promoState(promo, now = Date.now()) {
       tone: full ? 'full' : 'on', percent: Math.min(100, Math.round((taken / promo.players) * 1000) / 10), over: false,
     }
   }
+  // Only in the staff's sample box: hours that are not saved yet have no clock.
+  if (!promo.startsAt) return { label: 'The countdown shows here', tone: 'soon', percent: null, over: false }
   const [starts, ends] = [Date.parse(promo.startsAt), Date.parse(promo.endsAt)]
   if (now >= ends) return { label: 'This happy hour is over', tone: 'full', percent: null, over: true }
   if (now < starts) return { label: `Starts in ${shortTime(starts - now)}`, tone: 'soon', percent: null, over: false }
@@ -102,12 +114,25 @@ export function endedText({ kind, players, mine, today }) {
 
 export const toDraft = ({ enabled, rules }) => ({
   enabled, ...rules, minDeposit: String(rules.minDeposit), points: String(rules.points),
-  players: rules.players ? String(rules.players) : '', lastDay: rules.lastDay || '',
+  players: rules.players ? String(rules.players) : '', lastDay: rules.lastDay || '', title: rules.title || '',
 })
 
 export function fromDraft(kind, draft) {
-  const body = { enabled: draft.enabled, players: Number(draft.players || 0), minDeposit: Number(draft.minDeposit), points: Number(draft.points), times: draft.times, approval: draft.approval }
+  const body = { enabled: draft.enabled, players: Number(draft.players || 0), minDeposit: Number(draft.minDeposit), points: Number(draft.points), times: draft.times, approval: draft.approval, title: draft.title.trim() }
   return kind === 'happy_hour' ? { ...body, fromHour: draft.fromHour, toHour: draft.toHour, days: draft.days, lastDay: draft.lastDay || null } : body
+}
+
+// The box as players will see it, with the rules in the form. A number that is still empty shows
+// as it was saved. The clock shows only while the saved hours and days are the ones in the form.
+export function previewOf(promo, typed = promo.rules) {
+  const saved = promo.rules
+  const rules = {
+    ...typed, minDeposit: typed.minDeposit || saved.minDeposit, points: typed.points || saved.points,
+    players: promo.kind === 'first_players' ? typed.players || saved.players : typed.players,
+  }
+  const times = ({ fromHour, toHour, days, lastDay }) => JSON.stringify([fromHour, toHour, days, lastDay || null])
+  const clock = promo.next && times(rules) === times(saved) ? { startsAt: promo.next.startsAt, endsAt: promo.next.endsAt } : {}
+  return { kind: promo.kind, ...rules, ...clock, picture: promo.picture, placesLeft: rules.players ? Math.max(0, rules.players - (promo.taken || 0)) : null, mine: [] }
 }
 
 export function draftProblem(kind, draft, today) {

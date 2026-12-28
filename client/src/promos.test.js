@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { costText, daysText, draftProblem, endedText, fromDraft, groupWinners, matchesSearch, mineText, offerText, promoState, reasonText, shortTime, toDraft } from './promos.js'
+import { costText, daysText, draftProblem, endedText, fromDraft, groupWinners, matchesSearch, mineText, offerText, previewOf, promoState, reasonText, shortTime, toDraft } from './promos.js'
 
 const first = { kind: 'first_players', players: 300, minDeposit: 100, points: 1000, times: 1, placesLeft: 213, mine: [] }
 const happy = { kind: 'happy_hour', players: 0, minDeposit: 50, points: 3000, times: 1, fromHour: 20, toHour: 21, days: [0, 1, 2, 3, 4, 5, 6], lastDay: null, placesLeft: null, startsAt: '2027-01-05T20:00:00-05:00', endsAt: '2027-01-05T21:00:00-05:00', mine: [] }
@@ -17,6 +17,31 @@ test('what players read', () => {
   assert.equal(offerText({ ...happy, times: 2, fromHour: 0, toHour: 24 }).text, 'Deposit $50 or more at once, 12 AM to 12 AM US Eastern.')
   assert.equal(offerText({ ...happy, times: 2 }).often, 'Up to 2 times a day for each player')
   assert.equal(offerText({ ...first, times: 0 }).often, 'You get it on every deposit')
+})
+
+test("the staff's own title keeps the points and the rules below it", () => {
+  assert.deepEqual(offerText({ ...happy, title: 'Late Night Madness' }), {
+    title: 'Late Night Madness', often: 'Once a day for each player',
+    text: 'Get 3,000 points this happy hour. Deposit $50 or more at once, 8 PM to 9 PM US Eastern.',
+  })
+  assert.equal(offerText({ ...first, title: '' }).title, 'First 300 players get 1,000 points each')
+  assert.equal(offerText({ ...first, title: '   ' }).title, 'First 300 players get 1,000 points each')
+})
+
+test('the sample box follows the form, and shows a clock only for saved hours', () => {
+  const { fromHour, toHour, days, lastDay, startsAt, endsAt } = happy
+  const rules = { players: 0, minDeposit: 50, points: 1500, times: 1, title: '', fromHour, toHour, days, lastDay }
+  const promo = { kind: 'happy_hour', rules, next: { live: false, startsAt, endsAt }, picture: null }
+  assert.equal(promoState(previewOf(promo), at('19:00:00')).label, 'Starts in 1 h 00 min')
+  const typed = previewOf(promo, { ...rules, points: 1000, fromHour: 13, toHour: 14 })
+  assert.equal(offerText(typed).title, 'Get 1,000 points this happy hour')
+  assert.match(offerText(typed).text, /1 PM to 2 PM/)
+  assert.equal(promoState(typed, at('19:00:00')).label, 'The countdown shows here')
+  assert.equal(promoState(previewOf(promo, { ...rules, points: 1000 }), at('19:00:00')).label, 'Starts in 1 h 00 min')
+  assert.equal(offerText(previewOf(promo, { ...rules, points: 0 })).title, 'Get 1,500 points this happy hour')
+  const spots = { kind: 'first_players', rules: { players: 300, minDeposit: 100, points: 1000 }, taken: 87 }
+  assert.equal(previewOf(spots).placesLeft, 213)
+  assert.equal(previewOf(spots, { ...spots.rules, players: 0 }).placesLeft, 213)
 })
 
 test('spots left and the happy hour clock', () => {
@@ -57,7 +82,8 @@ test('days', () => {
 
 test('the settings form', () => {
   const draft = toDraft({ enabled: true, rules: { players: 300, minDeposit: 100, points: 1000, times: 1, approval: false } })
-  assert.deepEqual(fromDraft('first_players', draft), { enabled: true, players: 300, minDeposit: 100, points: 1000, times: 1, approval: false })
+  assert.deepEqual(fromDraft('first_players', draft), { enabled: true, players: 300, minDeposit: 100, points: 1000, times: 1, approval: false, title: '' })
+  assert.equal(fromDraft('first_players', { ...draft, title: ' New Year party ' }).title, 'New Year party')
   assert.equal(draftProblem('first_players', draft), '')
   assert.ok(draftProblem('first_players', { ...draft, players: '' }))
   const hours = toDraft({ enabled: true, rules: { players: 0, minDeposit: 50, points: 3000, times: 1, approval: false, fromHour: 20, toHour: 21, days: [1], lastDay: null } })

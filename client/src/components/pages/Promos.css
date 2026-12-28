@@ -18,11 +18,13 @@
 .pm-field small, .pm-choice small { color: #a993c4; font-size: .76rem; }
 .pm-field .gc-money { width: 100%; min-height: 42px; box-sizing: border-box; }
 .pm-field .gc-money input { flex: 1; width: 100%; min-width: 0; }
-.pm-field select, .pm-pickers select, .pm-last input, .pm-search {
+.pm-field select, .pm-title input, .pm-pickers select, .pm-last input, .pm-search {
   min-height: 42px; box-sizing: border-box; padding: 5px 10px; border: 1.5px solid rgba(245, 197, 66, 0.8); border-radius: 10px;
   background: #170a28; color: #fff; font: inherit; font-size: 16px; font-weight: 700; color-scheme: dark;
 }
-.pm-field select { width: 100%; }
+.pm-field select, .pm-title input { width: 100%; }
+.pm-title { margin-top: 16px; }
+.pm-title input::placeholder { color: #a993c4; font-weight: 500; }
 
 .pm-choice { min-width: 0; margin: 16px 0 0; padding: 0; border: 0; }
 .pm-choice legend { padding: 0; margin-bottom: 7px; }

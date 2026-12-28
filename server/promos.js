@@ -42,9 +42,12 @@ const ENDED_FULL = 'All places taken';
 const REASON_ORDER = ['new', 'full', 'other_promo', 'refunded', 'removed', 'not_completed', 'too_late', 'too_early', 'too_small', 'outside_hours'];
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 
+// The staff's own title for players. Empty: the title is made from the settings.
+const MAX_TITLE = 60;
+
 const DEFAULTS = {
-  first_players: { players: 300, minDeposit: 100, points: 1000, times: 1, approval: false },
-  happy_hour: { players: 0, minDeposit: 50, points: 3000, times: 1, approval: false, fromHour: 20, toHour: 21, days: ALL_DAYS, lastDay: null },
+  first_players: { players: 300, minDeposit: 100, points: 1000, times: 1, approval: false, title: '' },
+  happy_hour: { players: 0, minDeposit: 50, points: 3000, times: 1, approval: false, title: '', fromHour: 20, toHour: 21, days: ALL_DAYS, lastDay: null },
 };
 
 const wall = (date) => toEasternWallTime(date.toISOString());
@@ -60,13 +63,16 @@ const whole = (value, min, max) => Number.isSafeInteger(value) && value >= min &
 // The settings from the form, or what is wrong with them.
 function readSettings(kind, body, today = easternDateString()) {
   if (typeof body?.enabled !== 'boolean') return { error: 'Choose whether the promo is on or off.' };
-  const rules = { players: body.players, minDeposit: body.minDeposit, points: body.points, times: body.times, approval: body.approval };
+  const rules = { players: body.players, minDeposit: body.minDeposit, points: body.points, times: body.times, approval: body.approval, title: body.title ?? '' };
   if (kind === 'first_players' && !whole(rules.players, 1, 100000)) return { error: 'The number of players must be a whole number from 1 to 100,000.' };
   if (kind === 'happy_hour' && !whole(rules.players, 0, 100000)) return { error: 'The most players a day must be a whole number up to 100,000, or empty for no limit.' };
   if (!whole(rules.minDeposit, 1, 100000)) return { error: 'The minimum deposit must be a whole dollar amount from $1 to $100,000.' };
   if (!whole(rules.points, 1, 1000000)) return { error: 'The points must be a whole number from 1 to 1,000,000.' };
   if (![0, 1, 2].includes(rules.times)) return { error: 'Choose how often each player gets it.' };
   if (typeof rules.approval !== 'boolean') return { error: 'Choose how the points are given.' };
+  if (typeof rules.title !== 'string') return { error: 'The title must be text.' };
+  rules.title = rules.title.replace(/\s+/g, ' ').trim();
+  if ([...rules.title].length > MAX_TITLE) return { error: `The title can have at most ${MAX_TITLE} characters.` };
   if (kind === 'happy_hour') {
     if (!whole(body.fromHour, 0, 23) || !whole(body.toHour, 1, 24) || body.toHour <= body.fromHour) return { error: 'The end of the happy hour must be after its start.' };
     const days = Array.isArray(body.days) ? ALL_DAYS.filter((day) => body.days.includes(day)) : [];
@@ -472,7 +478,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
         continue;
       }
       promos.push({
-        kind, picture: pictures[kind] || null, players: rules.players, minDeposit: rules.minDeposit, points: rules.points, times: rules.times,
+        kind, picture: pictures[kind] || null, title: rules.title, players: rules.players, minDeposit: rules.minDeposit, points: rules.points, times: rules.times,
         placesLeft: rules.players ? Math.max(0, rules.players - await placesTaken(db, gameRoomId, promo, today)) : null,
         ...(next ? { fromHour: rules.fromHour, toHour: rules.toHour, days: rules.days, lastDay: rules.lastDay, ...next } : {}),
         mine: mine.map((award) => ({ status: award.status, points: Number(award.points), deposit: Number(award.deposit), at: easternIso(award.at) })),

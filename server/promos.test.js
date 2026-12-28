@@ -136,3 +136,15 @@ test('settings are checked', () => {
   assert.ok(readSettings('happy_hour', { ...h, lastDay: '2027-01-04' }, '2027-01-05').error);
   assert.equal(readSettings('happy_hour', { ...h, enabled: false, lastDay: '2027-01-04' }, '2027-01-05').error, undefined);
 });
+
+test("the staff's own title: tidied, at most 60 characters, empty by default", () => {
+  const body = { enabled: true, ...DEFAULTS.first_players };
+  assert.equal(readSettings('first_players', body).rules.title, '');
+  assert.equal(readSettings('first_players', { ...body, title: undefined }).rules.title, '');
+  assert.equal(readSettings('first_players', { ...body, title: '  New   Year\n party 🎉 ' }).rules.title, 'New Year party 🎉');
+  assert.equal(readSettings('first_players', { ...body, title: 'x'.repeat(60) }).error, undefined);
+  assert.ok(readSettings('first_players', { ...body, title: 'x'.repeat(61) }).error);
+  assert.ok(readSettings('first_players', { ...body, title: 5 }).error);
+  // The same order as the saved settings, so saving without a change starts no new version.
+  assert.deepEqual(Object.keys(readSettings('happy_hour', { enabled: true, ...DEFAULTS.happy_hour }).rules), Object.keys(DEFAULTS.happy_hour));
+});
