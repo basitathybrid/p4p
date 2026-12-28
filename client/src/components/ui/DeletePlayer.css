@@ -15,8 +15,9 @@
   font-weight: 700;
   cursor: pointer;
 }
-.player-delete-open { margin-top: 18px; }
-.player-delete-open svg { width: 17px; height: 17px; }
+.player-delete-open { min-height: 34px; padding: 4px 12px; font-size: 13px; white-space: nowrap; }
+.player-delete-open svg { width: 15px; height: 15px; }
+.player-delete-open:disabled { opacity: 0.55; cursor: default; }
 
 .player-delete {
   display: grid;
@@ -35,6 +36,5 @@
 .player-delete button:disabled { opacity: 0.6; cursor: wait; }
 
 @media (max-width: 640px) {
-  .player-delete-open { width: 100%; }
   .player-delete button { flex: 1 1 auto; }
 }

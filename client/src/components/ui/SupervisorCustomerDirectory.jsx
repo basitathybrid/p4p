@@ -9,6 +9,7 @@ import { EMPTY_PLAYER_FILTERS } from '../../playerFilters'
 import { Icon, StatusBadge, TierBadge } from './Icon'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import './DeletePlayer.css'
+import './PlayerList.css'
 
 function formatPhone(phone) {
   const digits = String(phone || '').replace(/\D/g, '')
@@ -77,13 +78,12 @@ function downloadCustomersCsv(customers) {
 }
 
 // `titled` is off on the Player Details page, which already has the name as its heading.
-// At the end of a player's record, for the master account only.
-function DeletePlayer({ customer, onDeleted }) {
-  const [asking, setAsking] = useState(false)
+// The question after "Delete player" in a player's record, for the master account only.
+function DeletePlayer({ customer, onDeleted, onClose }) {
   const [deleting, setDeleting] = useState(false)
   const [error, setError] = useState('')
   const boxRef = useRef(null)
-  useEffect(() => { if (asking) boxRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [asking])
+  useEffect(() => { boxRef.current?.scrollIntoView({ block: 'nearest' }) }, [])
 
   const remove = async () => {
     setDeleting(true)
@@ -102,9 +102,6 @@ function DeletePlayer({ customer, onDeleted }) {
     }
   }
 
-  if (!asking) {
-    return <button type="button" className="player-delete-open" onClick={() => setAsking(true)}><Icon name="trash" /> Delete player</button>
-  }
   return (
     <div className="player-delete" role="alertdialog" aria-label={`Delete ${customer.name}`} ref={boxRef}>
       <p>
@@ -114,7 +111,7 @@ function DeletePlayer({ customer, onDeleted }) {
       {error && <p className="player-delete-error" role="alert">{error}</p>}
       <div>
         <button type="button" className="is-delete" onClick={remove} disabled={deleting}>{deleting ? 'Deleting...' : 'Yes, delete'}</button>
-        <button type="button" onClick={() => setAsking(false)} disabled={deleting}>Cancel</button>
+        <button type="button" onClick={onClose} disabled={deleting}>Cancel</button>
       </div>
     </div>
   )
@@ -133,6 +130,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
   const [profileStatus, setProfileStatus] = useState({ type: 'idle', message: '' })
   const [changingStatus, setChangingStatus] = useState(false)
   const [deletedName, setDeletedName] = useState('')
+  const [askingDelete, setAskingDelete] = useState(false)
   const isMaster = useIsMasterSupervisor()
   const selectedCustomer = customers.find((customer) => customer.phone === selectedPhone) || null
   const canEditProfile = selectedCustomer?.status === 'approved'
@@ -145,6 +143,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
       playerId: selectedCustomer?.playerId || '',
     })
     setProfileStatus({ type: 'idle', message: '' })
+    setAskingDelete(false)
   }, [selectedPhone])
 
   useEffect(() => {
@@ -351,12 +350,14 @@ export function SupervisorCustomerDirectory({ titled = true }) {
                       {changingStatus ? 'Updating...' : selectedCustomer.status === 'approved' ? 'Mark Rejected' : 'Mark Approved'}
                     </button>
                   )}
+                  {isMaster && <button type="button" className="player-delete-open" onClick={() => setAskingDelete(true)} disabled={askingDelete}><Icon name="trash" /> Delete player</button>}
                 </div>
               </div>
               <button type="button" className="supervisor-customer-detail-close" aria-label="Close player details" onClick={() => setSelectedPhone('')}>
                 <Icon name="x" />
               </button>
             </header>
+            {isMaster && askingDelete && <DeletePlayer customer={selectedCustomer} onDeleted={onDeleted} onClose={() => setAskingDelete(false)} />}
             {canEditProfile && (
               <div className="supervisor-profile-edit">
                 <label className="supervisor-profile-edit-field"><span>Name</span><input name="name" autoComplete="name" value={editForm.name} onChange={(event) => updateEditForm('name', event.target.value)} /></label>
@@ -371,7 +372,6 @@ export function SupervisorCustomerDirectory({ titled = true }) {
             {profileStatus.message && <div className={`status-banner ${profileStatus.type}`} role="alert">{profileStatus.message}</div>}
             <CustomerUsageProfile phone={selectedCustomer.phone} role="supervisor" />
             <SupervisorMissionRewards key={selectedCustomer.phone} phone={selectedCustomer.phone} />
-            {isMaster && <DeletePlayer key={`delete-${selectedCustomer.phone}`} customer={selectedCustomer} onDeleted={onDeleted} />}
           </section>
         </div>
       )}
