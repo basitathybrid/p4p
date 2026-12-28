@@ -10,7 +10,7 @@ function PlayLink({ game, className }) {
   if (game.slug) {
     return (
       <Link to={`/customer/games/${game.slug}`} className={className} aria-label={`Play ${game.name} now in the lounge`}>
-        <span>Play now in Lounge</span>
+        <span>{game.opensApart ? 'Play & Chat in Lounge' : 'Play now in Lounge'}</span>
         <span aria-hidden="true">→</span>
       </Link>
     )

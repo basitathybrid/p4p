@@ -11,8 +11,11 @@ import fourKingPokerImg from '../assets/games/four-king-poker.jpg'
 // This is the usual order; a room's owner can change it (see gameOrder.js). Keep each `id` as it is:
 // the saved orders use it.
 export const POPULAR_GAMES = [
-  // `slug` means the game plays inside our site with a player lounge, at /customer/games/<slug>.
-  { id: 'golden-dragon', name: 'Golden Dragon', slug: 'golden-dragon', image: goldenDragonImg, size: [1000, 394], effect: 'embers', url: 'https://playgd.mobi' },
+  // `slug` means the game has a player lounge, at /customer/games/<slug>. It plays inside our page there,
+  // unless `opensApart`: Golden Dragon cannot sign players in inside another website. Before each
+  // message to its server its code reads window.parent.gdDevice, which browsers forbid there, so OK
+  // stayed grey for ever. Take `opensApart` away only after its makers have fixed that.
+  { id: 'golden-dragon', name: 'Golden Dragon', slug: 'golden-dragon', opensApart: true, image: goldenDragonImg, size: [1000, 394], effect: 'embers', url: 'https://playgd.mobi' },
   { id: 'magic-city', name: 'Magic City', image: magicCityImg, size: [640, 252], effect: 'magic', url: 'https://www.magiccity777.com' },
   { id: 'ultrathunder', name: 'Ultrathunder', image: ultraPandaImg, size: [640, 320], effect: 'leaves', url: 'https://www.ultrathunder.mobi' },
   { id: 'dragon-fury', name: 'Dragon Fury', image: vblinkImg, size: [640, 247], effect: 'neon', url: 'https://www.dragonfury.club' },

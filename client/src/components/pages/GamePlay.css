@@ -694,3 +694,70 @@
     transition: none;
   }
 }
+
+/* ---------- The game opens on its own page: a Play button, and the chat beside or under it ---------- */
+.game-play-page.is-apart .game-play-body { grid-template-rows: minmax(0, 1fr); }
+
+.game-play-start {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  min-width: 0;
+  padding: 20px;
+  background: radial-gradient(70% 80% at 50% 30%, #5a1a96, #1c0a30 75%);
+  text-align: center;
+}
+
+.game-play-start img { width: min(100%, 460px); height: auto; min-height: 0; object-fit: contain; }
+
+.game-play-start a {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 50px;
+  padding: 10px 28px;
+  border: 1.5px solid #f5c542;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #ffe27a, #f0a91c);
+  box-shadow: 0 0 18px #f6b73c66;
+  color: #2a1145;
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.game-play-start a:hover { box-shadow: 0 0 26px #f6b73caa; }
+.game-play-start p { margin: 0; color: #d9c6f0; font-size: .82rem; }
+
+@media (max-width: 860px), (max-height: 500px) {
+  .game-play-page.is-apart .game-play-lounge {
+    position: static;
+    height: auto;
+    visibility: visible;
+    transform: none;
+    transition: none;
+  }
+
+  .game-play-page.is-apart.lounge-open .game-play-body { grid-template-columns: minmax(0, 1fr) var(--chat, 44vw); }
+
+  .game-play-start { gap: 9px; padding: 12px 16px; }
+  .game-play-start a { min-height: 44px; padding: 8px 24px; font-size: 1rem; }
+}
+
+/* Upright phones and small tablets: the button on top, the chat under it. */
+@media (max-width: 860px) and (orientation: portrait) {
+  .game-play-page.is-apart.lounge-open .game-play-body { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+  .lounge-open .game-play-start img { width: min(62%, 300px); }
+}
+
+/* Phones on their side: little height, so a smaller picture and a tighter chat. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .game-play-page.is-apart { --chat: 44vw; }
+  .game-play-page.is-apart .game-play-bar { min-height: 42px; padding: 4px 12px; }
+  .game-play-start img { width: min(80%, 260px); }
+  .game-play-page.is-apart .game-lounge { border-top: 0; border-left: 1.5px solid rgba(245, 197, 66, 0.8); border-radius: 0; }
+  .game-play-page.is-apart .game-lounge-head { padding: 6px 12px; }
+  .game-play-page.is-apart .game-lounge-rules { display: none; }
+}

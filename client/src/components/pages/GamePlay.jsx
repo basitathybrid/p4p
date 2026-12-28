@@ -43,7 +43,39 @@ function SizeIcon({ smaller = false }) {
 export function CustomerGamePlayPage() {
   const { slug } = useParams()
   const game = getLoungeGame(slug)
-  useEffect(() => { if (game) trackEvent('open_game', { game_name: game.name, where: 'lounge' }) }, [game])
+  if (!game) return <Navigate to="/customer/games" replace />
+  return game.opensApart ? <GameApart game={game} /> : <GameInside game={game} />
+}
+
+// The game opens on its own page, from the Play button; the lounge chat stays here.
+function GameApart({ game }) {
+  const { features } = useRoomFeatures('customer')
+  const loungeOn = isOn(features, 'game_lounge')
+  return (
+    <div className={`game-play-page is-apart${loungeOn ? ' lounge-open' : ''}`}>
+      <header className="game-play-bar">
+        <Link to="/customer/games" className="game-play-back" aria-label="Back to games">
+          ←<span> Back to games</span>
+        </Link>
+        <h1>{game.name}</h1>
+        <span className="game-play-live"><i aria-hidden="true" />Live</span>
+      </header>
+      <div className="game-play-body">
+        <div className="game-play-start">
+          <img src={game.image} width={game.size[0]} height={game.size[1]} alt="" />
+          <a href={game.url} target="_blank" rel="noopener noreferrer" onClick={() => trackEvent('open_game', { game_name: game.name, where: 'lounge' })}>
+            Play {game.name} <span aria-hidden="true">→</span>
+          </a>
+          <p>Opens on its own page.{loungeOn && ' Come back to chat.'}</p>
+        </div>
+        {loungeOn && <div className="game-play-lounge"><GameLounge game={game} visible /></div>}
+      </div>
+    </div>
+  )
+}
+
+function GameInside({ game }) {
+  useEffect(() => { trackEvent('open_game', { game_name: game.name, where: 'lounge' }) }, [game])
   const isMobile = useMedia(MOBILE_QUERY)
   const portrait = useMedia('(orientation: portrait)')
   const touch = useMedia('(pointer: coarse)')
@@ -94,8 +126,6 @@ export function CustomerGamePlayPage() {
   }, [maximized])
 
   useEffect(() => () => { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}) }, [])
-
-  if (!game) return <Navigate to="/customer/games" replace />
 
   function handleNewMessages(count, visible) {
     if (!visible) setUnread((value) => value + count)
