@@ -17,7 +17,7 @@
   font-synthesis: style weight;
   text-decoration: none;
 }
-.ask-account:hover { border-color: #e3a6ff; }
+@media (hover: hover) { .ask-account:hover { border-color: #e3a6ff; } }
 .ask-account:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .ask-account-dragon { position: absolute; bottom: 0; left: 4px; width: 45%; max-width: 190px; height: auto; border-bottom-left-radius: 16px; }
 .ask-account-copy { grid-column: 2; display: grid; justify-items: center; gap: 8px; min-width: 0; text-align: center; }

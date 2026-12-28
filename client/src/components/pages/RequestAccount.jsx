@@ -3,9 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import config from '../../config'
 import dragon from '../../assets/dragon/request.webp'
 import { trackEvent } from '../../analytics'
-import { gamePicture } from '../../data/popularGames'
+import { POPULAR_GAMES } from '../../data/popularGames'
 import { AppLayout } from '../layout/AppLayout'
-import { GlobalLoader } from '../ui/GlobalLoader'
 import { Icon } from '../ui/Icon'
 import { requestJson } from './GameCredit'
 import './RequestAccount.css'
@@ -48,17 +47,16 @@ function Field({ icon, label, ...input }) {
 
 function RequestAccount() {
   const navigate = useNavigate()
-  const [data, setData] = useState(null)
   const [form, setForm] = useState({ game: '', accountType: 'new', fullName: '', email: '', phone: '' })
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
   const [sent, setSent] = useState(null)
 
+  // The form is there at once; what we know about the player fills the boxes still empty.
   useEffect(() => {
-    requestJson(API.Me, 'customer').then((loaded) => {
-      setData(loaded)
-      setForm((now) => ({ ...now, ...loaded.contact }))
+    requestJson(API.Me, 'customer').then(({ contact }) => {
+      setForm((now) => ({ ...now, fullName: now.fullName || contact.fullName, email: now.email || contact.email, phone: now.phone || contact.phone }))
     }).catch((problem) => setLoadError(problem.message))
   }, [])
 
@@ -84,8 +82,6 @@ function RequestAccount() {
     }
   }
 
-  if (!data && !loadError) return <GlobalLoader />
-
   return (
     <div className="ra-page">
       <header className="ra-hero">
@@ -106,7 +102,7 @@ function RequestAccount() {
           <button type="button" className="ra-submit" onClick={() => navigate('/customer')}>Done</button>
           <button type="button" className="ra-again" onClick={() => setSent(null)}>Ask for another account</button>
         </section>
-      ) : data && (
+      ) : (
         <>
           <ul className="ra-points">
             <li><Icon name="bolt" /> Quick Request</li>
@@ -116,9 +112,9 @@ function RequestAccount() {
           <form className="ra-card" onSubmit={submit}>
             <Step number="1" title="Select game / platform">
               <div className="ra-games">
-                {data.games.map((name) => (
-                  <Choice key={name} name="game" value={name} className="ra-game" checked={form.game === name} onPick={set('game')}>
-                    <span className="ra-mark"><img src={gamePicture(name)} alt="" /></span><span>{name}</span>
+                {POPULAR_GAMES.map(({ id, name, image }) => (
+                  <Choice key={id} name="game" value={name} className="ra-game" checked={form.game === name} onPick={set('game')}>
+                    <span className="ra-mark"><img src={image} alt="" /></span><span>{name}</span>
                   </Choice>
                 ))}
               </div>
