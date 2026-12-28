@@ -5,15 +5,16 @@
 // When a deposit is first counted, the rules of that moment (rates, tier amounts, limit, dates
 // that count) are locked in with it in cashback_deposits, so new settings only touch new
 // deposits. A refund or a late deposit works the player's deposits out again with those rules.
-// Payments are separate rows that cover the oldest cashback first, so what is still owed is
-// always "earned less paid", and a refund after payment comes off the next cashback.
+// Cashback goes straight into the player's points: getPointsSummary counts it from these rows.
+// Until 2026-12 staff loaded it into the game by hand. Those payments are kept, cover the oldest
+// cashback first and never become points, and a refund after one comes off the next cashback.
 //
 // During Diamond Welcome Month every deposit earns the Diamond rate, the tier everyone is shown.
 //
-// Cashback never touches points, missions or tiers.
+// Cashback never touches missions or tiers.
 const { addDays, easternDateString } = require('./easternTime');
 const { getTierThresholds } = require('./tierService');
-const { notifySupervisors } = require('./notificationService');
+const { createNotification } = require('./notificationService');
 const { isFeatureOn } = require('./roomFeatures');
 const { getWelcomeWindow, getPeriodLengths, assignPeriods, COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
 
@@ -108,35 +109,25 @@ function settle(deposits, paid) {
 
 const parseJson = (value) => (typeof value === 'string' ? JSON.parse(value) : value);
 
-// Supervisors hear once that a player has cashback to load, and again only after they loaded
-// some. More deposits meanwhile only raise the amount on the page. When a refund leaves nothing
-// to load, the notification goes too.
-async function tellSupervisors(conn, phone, gameRoomId) {
+// The player hears about the cashback of their new deposits, once.
+async function tellPlayer(conn, phone, gameRoomId, added) {
   const [[state]] = await conn.query(
-    `SELECT a.name, g.game_name,
-       (SELECT COALESCE(SUM(amount), 0) FROM cashback_deposits WHERE game_room_id = a.game_room_id AND phone = a.phone)
-         - (SELECT COALESCE(SUM(amount), 0) FROM cashback_payments WHERE game_room_id = a.game_room_id AND phone = a.phone AND undone_at_utc IS NULL) AS due,
-       (SELECT COALESCE(MAX(id), 0) FROM cashback_payments WHERE game_room_id = a.game_room_id AND phone = a.phone AND undone_at_utc IS NULL) AS last_payment
-     FROM applications a LEFT JOIN cashback_games g ON g.phone = a.phone AND g.game_room_id = a.game_room_id
-     WHERE a.phone = ? AND a.game_room_id = ? AND a.status = 'approved'`,
-    [phone, gameRoomId],
+    `SELECT (SELECT COALESCE(SUM(amount), 0) FROM cashback_deposits WHERE phone = ? AND game_room_id = ?)
+          - (SELECT COALESCE(SUM(amount), 0) FROM cashback_payments WHERE phone = ? AND game_room_id = ? AND undone_at_utc IS NULL) AS due,
+       COALESCE((SELECT points_per_dollar FROM game_credit_settings WHERE game_room_id = ?), 1000) AS points_per_dollar`,
+    [phone, gameRoomId, phone, gameRoomId, gameRoomId],
   );
-  if (!state) return;
-  const eventKey = `cashback-due:${phone}:${state.last_payment}`;
-  if (cents(state.due) <= 0) {
-    await conn.query("DELETE FROM notifications WHERE recipient_role = 'supervisor' AND game_room_id = ? AND event_key = ?", [gameRoomId, eventKey]);
-    return;
-  }
-  const [told] = await conn.query("SELECT 1 FROM notifications WHERE recipient_role = 'supervisor' AND game_room_id = ? AND event_key = ? LIMIT 1", [gameRoomId, eventKey]);
-  if (told.length || !(await isFeatureOn(gameRoomId, 'cashback', conn))) return;
-  await notifySupervisors({
-    connection: conn,
-    gameRoomId,
-    title: 'Cashback to load',
-    message: `${state.name} has $${dollars(cents(state.due)).toFixed(2)} cashback to load${state.game_name ? ` into ${state.game_name}` : '. They have not chosen a game yet'}.`,
-    eventKey,
-    actionUrl: '/supervisor/cashback',
-    metadata: { kind: 'cashback_due', phone, actionLabel: 'Open Cashback' },
+  const total = added.reduce((sum, row) => sum + cents(row.cashback), 0);
+  // After a refund of cashback that was already loaded, the next cashback makes up for it first.
+  if (cents(state.due) < total || !(await isFeatureOn(gameRoomId, 'cashback', conn))) return;
+  const points = Math.floor((total * Number(state.points_per_dollar)) / 100);
+  if (!points) return;
+  await createNotification({
+    connection: conn, gameRoomId, recipientRole: 'customer', recipientId: phone, type: 'success',
+    title: 'Cashback added to your points',
+    message: `You earned $${dollars(total).toFixed(2)} cashback on ${added.length === 1 ? 'your deposit' : `your ${added.length} deposits`}: +${points.toLocaleString('en-US')} ${points === 1 ? 'point' : 'points'}.`,
+    eventKey: `cashback:points:${added.at(-1).id}`,
+    actionUrl: '/customer/cashback',
   });
 }
 
@@ -168,7 +159,7 @@ async function refreshPlayerCashback(conn, phone, gameRoomId, { tell = true } = 
     return { ...row, rules: old ? parseJson(old.rules) : rulesNow && row.at >= rulesNow.from ? rulesNow : null };
   });
   const results = workOut(deposits, await getWelcomeWindow(conn, gameRoomId), await getPeriodLengths(conn, gameRoomId));
-  let changed = false;
+  const added = [];
   for (const [index, { id, amount, at, rules }] of deposits.entries()) {
     if (!rules) continue;
     const { cashback, limited, parts } = results[index];
@@ -176,7 +167,7 @@ async function refreshPlayerCashback(conn, phone, gameRoomId, { tell = true } = 
     stored.delete(id);
     if (old && cents(old.amount) === cents(cashback) && cents(old.deposit) === cents(amount)
       && Boolean(Number(old.limited)) === limited && JSON.stringify(parseJson(old.parts).map((part) => [part.tier, part.amount])) === JSON.stringify(parts.map((part) => [part.tier, part.amount]))) continue;
-    changed = true;
+    if (!old && cashback > 0) added.push({ id, cashback });
     await conn.query(
       `INSERT INTO cashback_deposits (game_room_id, transaction_id, phone, deposited_at, deposit, amount, limited, parts, rules)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -190,8 +181,20 @@ async function refreshPlayerCashback(conn, phone, gameRoomId, { tell = true } = 
   if (gone.length) {
     await conn.query("UPDATE cashback_deposits SET amount = 0, limited = 0, parts = '[]' WHERE game_room_id = ? AND phone = ? AND transaction_id IN (?)", [gameRoomId, phone, gone]);
   }
-  if (tell && (changed || gone.length)) await tellSupervisors(conn, phone, gameRoomId);
+  if (tell && added.length) await tellPlayer(conn, phone, gameRoomId, added);
 }
+
+// One player's cashback as points, a row for each deposit: takes [phone, gameRoomId]. The part staff
+// loaded by hand, the oldest first, is left out, as in settle().
+const CASHBACK_POINTS_SQL = `SELECT * FROM (
+  SELECT transaction_id, deposited_at, created_at, deposit, FLOOR(LEAST(amount, running - paid) * rate) AS points FROM (
+    SELECT d.transaction_id, d.deposited_at, d.created_at, d.deposit, d.amount,
+      SUM(d.amount) OVER (ORDER BY d.deposited_at, d.transaction_id) AS running,
+      (SELECT COALESCE(SUM(p.amount), 0) FROM cashback_payments p WHERE p.phone = d.phone AND p.game_room_id = d.game_room_id AND p.undone_at_utc IS NULL) AS paid,
+      COALESCE((SELECT s.points_per_dollar FROM game_credit_settings s WHERE s.game_room_id = d.game_room_id), 1000) AS rate
+    FROM cashback_deposits d WHERE d.phone = ? AND d.game_room_id = ?
+  ) counted
+) cashback_points WHERE points > 0`;
 
 // Each player's deposits that earned cashback, oldest first: Map(phone -> rows).
 async function readEarned(conn, gameRoomId, phone = null) {
@@ -238,5 +241,5 @@ function readSettings(body, current, today = easternDateString()) {
 
 module.exports = {
   TIERS, cents, dollars, getSettings, getWelcomeWindow, buildRules, workOut, settle,
-  refreshPlayerCashback, readEarned, readSettings,
+  refreshPlayerCashback, readEarned, readSettings, CASHBACK_POINTS_SQL,
 };

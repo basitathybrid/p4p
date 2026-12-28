@@ -32,9 +32,10 @@ export function cashbackNote(current) {
   return `You're ${current.tier}, so you earn ${current.rateNow}% on your next deposit.`
 }
 
-export function waitingText(due) {
-  return due > 0 ? `${formatCashback(due)} is on its way to your game account.` : ''
-}
+// $1.05 at 100 points for $1 is 105 points, as the server counts them.
+export const cashbackPoints = (value, pointsPerDollar) => Math.floor((Math.round(Number(value || 0) * 100) * Number(pointsPerDollar || 0)) / 100)
+
+const formatPoints = (points) => `${points.toLocaleString('en-US')} ${points === 1 ? 'point' : 'points'}`
 
 // How a deposit's cashback came about: "5%", or "$2,000 at 1% + $500 at 2%" when it crossed tiers.
 export function rateText(row) {
@@ -42,9 +43,11 @@ export function rateText(row) {
   return row.limited ? `${parts}, up to the limit` : parts
 }
 
-export function depositStatus(row) {
-  if (row.due <= 0) return { text: 'Loaded', tone: 'completed' }
-  return { text: row.due < row.cashback ? `${formatCashback(row.due)} on its way` : 'On its way', tone: 'pending' }
+// `due` is the part that became points; the rest was loaded into the game by staff, as before.
+export function depositStatus(row, pointsPerDollar) {
+  const points = `+${formatPoints(cashbackPoints(row.due, pointsPerDollar))}`
+  if (row.due <= 0) return 'Loaded into your game'
+  return row.due < row.cashback ? `${points}, the rest was loaded` : points
 }
 
 // ---------- Settings form (everything typed is text) ----------

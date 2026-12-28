@@ -1,5 +1,6 @@
 // The numbers behind the four boxes on a player's home page, for one game room.
 const { getPointsSummary, loadConfig } = require('./gameCredit');
+const { claimWindow } = require('./claimDay');
 const { easternDateString, easternIso } = require('./easternTime');
 const { COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
 
@@ -54,6 +55,7 @@ async function getHomeSummary(phone, gameRoomId, conn, { now = new Date() } = {}
   return {
     points: points.available,
     pointsPerDollar: creditConfig.pointsPerDollar,
+    claim: claimWindow(creditConfig.claimDay, now),
     rewards: { total: Number(rewards.total), thisMonth: Number(rewards.this_month) },
     periodDeposits: { amount: Number(deposits?.amount || 0), count: Number(deposits?.deposits || 0) },
     lastDeposit: last

@@ -1629,6 +1629,19 @@ const MIGRATIONS = [
       }
     },
   },
+  {
+    // Points can be claimed on one day of the week: 0 (Sunday) to 6, empty for every day. Monday
+    // for every room. And cashback goes into points now, so nobody has any left to load.
+    id: '062_claim_day',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT 1 FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'game_credit_settings' AND column_name = 'claim_day' LIMIT 1`,
+      );
+      if (!columns.length) await conn.query('ALTER TABLE game_credit_settings ADD COLUMN claim_day TINYINT UNSIGNED NULL DEFAULT 1 AFTER points_per_dollar');
+      await conn.query("DELETE FROM notifications WHERE recipient_role = 'supervisor' AND event_key LIKE 'cashback-due:%'");
+    },
+  },
 ];
 
 async function migrateDatabase() {

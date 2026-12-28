@@ -18,7 +18,7 @@ import { AccountSettings } from '../pages/AccountSettings'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { warmGamePictures } from '../../gamePictures'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
-import { useAccountsWaiting, useCashbackWaiting } from '../../waitingNumbers'
+import { useAccountsWaiting } from '../../waitingNumbers'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import { useBellRing, useLogoShine } from '../../liveliness'
 import { warmUpPlayerPages } from '../../warmUp'
@@ -74,7 +74,7 @@ function ShiningPicture({ src, alt = '', className = '', shining, onShone }) {
   )
 }
 
-const AppLayoutContext = createContext({ unreadChatCount: 0, cashbackWaiting: 0, accountsWaiting: 0, setHomeBanner: () => {} })
+const AppLayoutContext = createContext({ unreadChatCount: 0, accountsWaiting: 0, setHomeBanner: () => {} })
 
 export function useAppLayout() {
   return useContext(AppLayoutContext)
@@ -225,7 +225,6 @@ function AppShell({ route, children }) {
   const [expandedNotification, setExpandedNotification] = useState(null)
   const [notificationError, setNotificationError] = useState('')
   const [unreadChatCount, setUnreadChatCount] = useState(0)
-  const cashbackWaiting = useCashbackWaiting(route === 'supervisor' && roomFeatures?.cashback === true, location.pathname)
   const accountsWaiting = useAccountsWaiting(route === 'supervisor' && roomFeatures?.game_accounts === true, location.pathname)
   const [unreadChatError, setUnreadChatError] = useState('')
   const scrolled = useScrolled(route === 'customer')
@@ -755,9 +754,6 @@ function AppShell({ route, children }) {
                 {item.label === 'Game Accounts' && accountsWaiting > 0 && (
                   <span className="chat-unread-badge" aria-label={`${accountsWaiting} game account requests waiting`}>{accountsWaiting > 99 ? '99+' : accountsWaiting}</span>
                 )}
-                {item.label === 'Cashback' && cashbackWaiting > 0 && (
-                  <span className="chat-unread-badge" aria-label={`${cashbackWaiting} players with cashback to load`}>{cashbackWaiting > 99 ? '99+' : cashbackWaiting}</span>
-                )}
               </NavLink>
             )
           })}
@@ -901,7 +897,7 @@ function AppShell({ route, children }) {
               <span>Home</span>
             </Link>
           )}
-          <AppLayoutContext.Provider value={{ unreadChatCount, cashbackWaiting, accountsWaiting, setHomeBanner }}>
+          <AppLayoutContext.Provider value={{ unreadChatCount, accountsWaiting, setHomeBanner }}>
           {location.pathname.endsWith('/settings') && ['customer', 'supervisor', 'basic'].includes(route)
             ? (
               <AccountSettings

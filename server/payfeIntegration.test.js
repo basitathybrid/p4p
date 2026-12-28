@@ -58,10 +58,12 @@ if (!enabled || !safeName) {
   const one = async (sql, params) => (await db.query(sql, params))[0][0];
   const usage = (phone) => one('SELECT lifetime_transaction_volume AS volume, send_total, receive_total, reward_tier AS tier, transaction_count FROM customer_usage WHERE phone = ? AND game_room_id = 1', [phone]);
   const points = async (phone) => Number((await one('SELECT COALESCE(SUM(points), 0) AS p FROM customer_points_ledger WHERE phone = ? AND game_room_id = 1', [phone])).p);
+  // 100 points for $1, so a point for each cent.
+  const cashback = async (phone) => Number((await one('SELECT COALESCE(SUM(amount), 0) * 100 AS p FROM cashback_deposits WHERE phone = ? AND game_room_id = 1', [phone])).p);
   const rewardRows = async () => (await db.query("SELECT transaction_id, phone, transaction_amount, transaction_status, source FROM transactions WHERE game_room_id = 1 ORDER BY transaction_id"))[0];
 
   // Independent check: every player's stored volume equals the sum of their completed room sends,
-  // no transaction is stored twice, and points earned equal the ledger.
+  // no transaction is stored twice, and points earned equal the ledger and the cashback.
   async function reconcile() {
     const [mismatches] = await db.query(`
       SELECT u.phone, u.game_room_id, u.lifetime_transaction_volume AS kept_volume,
@@ -73,7 +75,7 @@ if (!enabled || !safeName) {
     const [[payfeDupes]] = await db.query("SELECT COUNT(*) AS n FROM (SELECT transaction_id FROM payfe_transactions WHERE kind = 'payment' AND transaction_type = 'send' GROUP BY game_room_id, transaction_id HAVING COUNT(*) > 1) d");
     for (const phone of [A, B]) {
       const summary = await getPointsSummary(phone, 1);
-      assert.equal(summary.earned, await points(phone), `points summary matches the ledger for ${phone}`);
+      assert.equal(summary.earned, await points(phone) + await cashback(phone), `points summary matches the ledger and the cashback for ${phone}`);
     }
     assert.deepEqual(mismatches, [], 'every stored volume matches its transactions');
     assert.equal(Number(dupes.n), 0, 'no transaction stored twice');
@@ -83,7 +85,7 @@ if (!enabled || !safeName) {
   test.before(async () => {
     // Mission points only go to recent mission days, so the tests run on a fixed date.
     mock.timers.enable({ apis: ['Date'], now: new Date('2026-12-22T12:00:00Z') });
-    for (const table of ['customer_points_ledger', 'game_credit_requests', 'notifications', 'transactions', 'customer_usage',
+    for (const table of ['customer_points_ledger', 'cashback_deposits', 'cashback_payments', 'game_credit_requests', 'notifications', 'transactions', 'customer_usage',
       'payfe_transactions', 'payfe_sync_runs', 'game_room_payfe_rewards', 'daily_missions', 'applications', 'customers']) {
       await db.query(`DELETE FROM ${table}`);
     }
@@ -104,7 +106,9 @@ if (!enabled || !safeName) {
     await db.query(`INSERT INTO daily_missions (title, description, mission_type, target, reward_points, status, game_room_id) VALUES
       ('FAKE one deposit', 'test', 'Transaction Count', 1, 100, 'Active', 1),
       ('FAKE three deposits', 'test', 'Transaction Count', 3, 300, 'Active', 1)`);
-    await db.query('UPDATE game_credit_settings SET points_per_dollar = 100 WHERE game_room_id = 1');
+    await db.query('UPDATE game_credit_settings SET points_per_dollar = 100, claim_day = NULL WHERE game_room_id = 1');
+    await db.query(`INSERT INTO cashback_settings (game_room_id, enabled, bronze_rate, start_date) VALUES (1, 1, 1, '2026-12-01')
+      ON DUPLICATE KEY UPDATE enabled = 1, bronze_rate = 1, start_date = '2026-12-01'`);
   });
 
   test.after(async () => { mock.timers.reset(); await db.end(); });
@@ -353,7 +357,7 @@ if (!enabled || !safeName) {
   });
 
   test('10. points cannot be spent twice by two requests at the same moment', async () => {
-    // A has 500 points; at 100 points per dollar a $5 credit costs 500.
+    // A has 500 points from missions and less than 500 from cashback; at 100 points per dollar a $5 credit costs 500.
     const token = signCustomerToken(A, 1);
     const server = app.listen(0, '127.0.0.1');
     await new Promise((resolve) => server.once('listening', resolve));
@@ -366,7 +370,8 @@ if (!enabled || !safeName) {
       const statuses = await Promise.all([ask(), ask(), ask()]);
       assert.deepEqual(statuses.sort(), [201, 409, 409]);
       const summary = await getPointsSummary(A, 1);
-      assert.deepEqual([summary.earned, summary.held, summary.available], [500, 500, 0]);
+      assert.deepEqual([summary.held, summary.available], [500, await cashback(A)]);
+      assert.ok(await cashback(A) > 0);
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }

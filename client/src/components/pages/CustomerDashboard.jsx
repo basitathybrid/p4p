@@ -507,6 +507,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           profileImage={profileImage}
           pointsBalance={pointsNow}
           pointsPerDollar={summary?.pointsPerDollar}
+          claim={summary?.claim}
           missions={missionState.missions}
           onReload={onReload}
           onSpinWon={onSpinWon}
@@ -557,7 +558,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           </div>
           <div className="welcome-earn">
             <EarnHomeCard key={usage?.reward_tier} />
-            <ClaimRewardsButton />
+            <ClaimRewardsButton claim={summary?.claim} />
           </div>
         </section>
 

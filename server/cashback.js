@@ -1,12 +1,11 @@
-// Cashback pages: what a player sees, the staff list of cashback to load, and the settings.
+// Cashback pages: what a player sees, the staff's list of who earned what, and the settings.
 // The sums are in cashbackService.js.
 const express = require('express');
 const db = require('./db');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
-const { createNotification } = require('./notificationService');
 const { requestRoomId } = require('./gameRooms');
-const { GAMES } = require('./gameCredit');
+const { loadConfig } = require('./gameCredit');
 const { easternDateString, toEasternWallTime } = require('./easternTime');
 const { COUNTED_DEPOSIT_SQL, getPeriodLengths, getPeriodDays, lengthAt } = require('./tierPeriod');
 const { TIER_RANK } = require('./tierService');
@@ -14,7 +13,6 @@ const service = require('./cashbackService');
 
 const LIST_LIMIT = 100;
 
-const money = (value) => `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const actorName = (req) => String(req.user.name || req.user.username || 'Supervisor').slice(0, 255);
 const nowWall = () => toEasternWallTime(new Date().toISOString());
 const sum = (rows, key) => service.dollars(rows.reduce((total, row) => total + service.cents(row[key]), 0));
@@ -30,7 +28,7 @@ const serverError = (res, what, error) => {
   return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Something went wrong. Please try again.' });
 };
 
-// One player's cashback: every deposit that earned some, and what is still to be loaded.
+// One player's cashback: every deposit that earned some, and what of it (`due`) is in their points.
 async function readPlayer(conn, phone, gameRoomId) {
   const deposits = (await service.readEarned(conn, gameRoomId, phone)).get(phone) || [];
   const [[{ paid }]] = await conn.query(
@@ -86,73 +84,36 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
         since: usage?.period_from?.slice(0, 10) || null, welcomeUntil: welcome?.active ? welcome.endsOn : null,
       };
     }
-    const [[game]] = await db.query('SELECT game_name, game_username FROM cashback_games WHERE phone = ? AND game_room_id = ?', [phone, gameRoomId]);
+    const { pointsPerDollar } = await loadConfig(db, gameRoomId);
     return res.json({
-      success: true, enabled: settings.enabled, current, due: player.due, takenBack: player.over,
+      success: true, enabled: settings.enabled, current, pointsPerDollar, earned: sum(player.deposits, 'cashback'), due: player.due, takenBack: player.over,
       deposits: player.deposits.slice(-LIST_LIMIT).reverse(),
-      game: game ? { name: game.game_name, username: game.game_username } : null,
-      games: GAMES,
     });
   } catch (error) {
     return serverError(res, 'load cashback', error);
   }
 });
 
-// Where the player wants their cashback loaded.
-router.put('/me/game', requireCustomerAuth, express.json({ limit: '2kb' }), async (req, res) => {
-  const game = GAMES.find((name) => name === req.body?.game);
-  const username = String(req.body?.username ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').replace(/\s+/g, ' ').trim();
-  if (!game) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose a game.' });
-  if (!username || username.length > 100) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Enter your Mobile ID in that game.' });
-  try {
-    await db.query(
-      `INSERT INTO cashback_games (phone, game_room_id, game_name, game_username) VALUES (?, ?, ?, ?)
-       ON DUPLICATE KEY UPDATE game_name = VALUES(game_name), game_username = VALUES(game_username)`,
-      [req.customerPhone, requestRoomId(req), game, username],
-    );
-    return res.json({ success: true, game: { name: game, username } });
-  } catch (error) {
-    return serverError(res, 'save cashback game', error);
-  }
-});
-
-// How many players have cashback to load, for the number on the menu.
-router.get('/summary', requireSupervisorAuth, async (req, res) => {
-  try {
-    const gameRoomId = requestRoomId(req);
-    const [[row]] = await db.query(
-      `SELECT COUNT(*) AS waiting FROM (
-         SELECT d.phone, SUM(d.amount) AS earned FROM cashback_deposits d
-         JOIN applications a ON a.phone = d.phone AND a.game_room_id = d.game_room_id AND a.status = 'approved'
-         WHERE d.game_room_id = ? GROUP BY d.phone
-       ) e LEFT JOIN (
-         SELECT phone, SUM(amount) AS paid FROM cashback_payments WHERE game_room_id = ? AND undone_at_utc IS NULL GROUP BY phone
-       ) p ON p.phone = e.phone
-       WHERE e.earned > COALESCE(p.paid, 0)`,
-      [gameRoomId, gameRoomId],
-    );
-    return res.json({ success: true, waiting: Number(row.waiting) });
-  } catch (error) {
-    return serverError(res, 'load cashback summary', error);
-  }
-});
-
-// The staff page: who has cashback to load, what was loaded lately, and the settings.
+// The staff page: the settings, who earned cashback, and what staff loaded when that was done by hand.
 router.get('/manage', requireSupervisorAuth, async (req, res) => {
   try {
     const gameRoomId = requestRoomId(req);
     const settings = await service.getSettings(db, gameRoomId);
     const welcome = await service.getWelcomeWindow(db, gameRoomId);
     const rules = await service.buildRules(db, gameRoomId, settings);
-    const [earned, [people], [paidRows], [loaded]] = await Promise.all([
-      service.readEarned(db, gameRoomId),
+    const [[earners], [[totals]], [loaded]] = await Promise.all([
       db.query(
-        `SELECT a.phone, a.name, g.game_name, g.game_username FROM applications a
-         LEFT JOIN cashback_games g ON g.phone = a.phone AND g.game_room_id = a.game_room_id
-         WHERE a.game_room_id = ? AND a.status = 'approved'`,
+        `SELECT d.phone, a.name, COUNT(*) AS deposits, SUM(d.deposit) AS deposited, SUM(d.amount) AS earned, DATE_FORMAT(MAX(d.deposited_at), '%Y-%m-%d') AS last_day
+         FROM cashback_deposits d JOIN applications a ON a.phone = d.phone AND a.game_room_id = d.game_room_id
+         WHERE d.game_room_id = ? AND d.amount > 0 GROUP BY d.phone, a.name ORDER BY MAX(d.deposited_at) DESC, d.phone LIMIT ${LIST_LIMIT}`,
         [gameRoomId],
       ),
-      db.query('SELECT phone, SUM(amount) AS paid FROM cashback_payments WHERE game_room_id = ? AND undone_at_utc IS NULL GROUP BY phone', [gameRoomId]),
+      db.query(
+        `SELECT COALESCE(SUM(d.amount), 0) AS earned, COUNT(DISTINCT d.phone) AS players
+         FROM cashback_deposits d JOIN applications a ON a.phone = d.phone AND a.game_room_id = d.game_room_id
+         WHERE d.game_room_id = ? AND d.amount > 0`,
+        [gameRoomId],
+      ),
       db.query(
         `SELECT p.id, p.phone, a.name, p.amount, p.game_name, p.game_username, p.paid_by, DATE_FORMAT(p.paid_at_utc, '%Y-%m-%dT%H:%i:%sZ') AS paid_at
          FROM cashback_payments p JOIN applications a ON a.phone = p.phone AND a.game_room_id = p.game_room_id
@@ -160,25 +121,13 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
         [gameRoomId],
       ),
     ]);
-    const paidBy = new Map(paidRows.map((row) => [row.phone, Number(row.paid)]));
-    const players = [];
-    for (const person of people) {
-      const paid = paidBy.get(person.phone) || 0;
-      const settled = service.settle(earned.get(person.phone) || [], paid);
-      if (settled.due <= 0) continue;
-      players.push({
-        phone: person.phone, name: person.name, game: person.game_name || '', gameUsername: person.game_username || '',
-        due: settled.due, paid, deposits: settled.deposits.filter((row) => row.due > 0),
-      });
-    }
-    // Whoever has waited longest comes first.
-    players.sort((a, b) => a.deposits[0].day.localeCompare(b.deposits[0].day) || b.due - a.due || a.name.localeCompare(b.name));
     return res.json({
       success: true, settings, today: easternDateString(), periodDays: await getPeriodDays(db, gameRoomId),
       minimums: Object.fromEntries(rules.steps.map((step) => [step.tier, step.minimum])),
       welcome: welcome?.active ? { endsOn: welcome.endsOn } : null,
       earnsFrom: settings.enabled ? settings.startDate : null,
-      players, due: sum(players, 'due'),
+      earned: Number(totals.earned), players: Number(totals.players),
+      earners: earners.map((row) => ({ phone: row.phone, name: row.name, deposits: Number(row.deposits), deposited: Number(row.deposited), earned: Number(row.earned), lastDay: row.last_day })),
       loaded: loaded.map((row) => ({
         id: Number(row.id), phone: row.phone, name: row.name, amount: Number(row.amount), paidAt: row.paid_at, paidBy: row.paid_by || '',
         game: row.game_name || '', gameUsername: row.game_username || '',
@@ -232,85 +181,9 @@ router.put('/settings', requireSupervisorAuth, express.json({ limit: '4kb' }), a
   }
 });
 
-// Mark as loaded. The page sends what it showed: the amount, and all that was loaded before it.
-// A deposit since then stays on the list; a refund, or someone else marking it first, is noticed.
-router.post('/payments', requireSupervisorAuth, express.json({ limit: '2kb' }), async (req, res) => {
-  const gameRoomId = requestRoomId(req);
-  const phone = String(req.body?.phone || '');
-  const amount = req.body?.amount;
-  const paidBefore = req.body?.paid;
-  if (typeof amount !== 'number' || !(amount > 0) || typeof paidBefore !== 'number') {
-    return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Refresh the page and try again.' });
-  }
-  const conn = await db.getConnection();
-  const refuse = async (status, code, message) => {
-    await conn.rollback();
-    return res.status(status).json({ success: false, code, message });
-  };
-  try {
-    await conn.beginTransaction();
-    // One payment at a time per player, and never while their deposits are being updated.
-    await conn.query('SELECT phone FROM customer_usage WHERE phone = ? AND game_room_id = ? FOR UPDATE', [phone, gameRoomId]);
-    const [[person]] = await conn.query(
-      `SELECT a.name, g.game_name, g.game_username FROM applications a
-       LEFT JOIN cashback_games g ON g.phone = a.phone AND g.game_room_id = a.game_room_id
-       WHERE a.phone = ? AND a.game_room_id = ? AND a.status = 'approved'`,
-      [phone, gameRoomId],
-    );
-    if (!person) return await refuse(404, 'NOT_FOUND', 'This player was not found.');
-    const player = await readPlayer(conn, phone, gameRoomId);
-    if (service.cents(player.paid) !== service.cents(paidBefore)) return await refuse(409, 'ALREADY_PAID', 'Someone else just changed this. The list is up to date now.');
-    if (service.cents(player.due) < service.cents(amount)) {
-      return await refuse(409, 'AMOUNT_CHANGED', player.due > 0 ? `A deposit was refunded. The amount is now ${money(player.due)}.` : 'A deposit was refunded. There is nothing to load any more.');
-    }
-    const [added] = await conn.query(
-      `INSERT INTO cashback_payments (game_room_id, phone, amount, game_name, game_username, paid_by, paid_at_utc)
-       VALUES (?, ?, ?, ?, ?, ?, UTC_TIMESTAMP())`,
-      [gameRoomId, phone, service.dollars(service.cents(amount)), person.game_name || null, person.game_username || null, actorName(req)],
-    );
-    await writeAuditLog(req.user, 'cashback_paid', 'customer', phone, { amount, game: person.game_name || '' }, conn);
-    await createNotification({
-      connection: conn, gameRoomId, recipientRole: 'customer', recipientId: phone, type: 'success',
-      title: 'Your cashback is here 🎉',
-      message: `${money(amount)} cashback was loaded into ${person.game_name || 'your game account'}.`,
-      eventKey: `cashback:payment:${added.insertId}`, actionUrl: '/customer/cashback',
-    });
-    await conn.commit();
-    return res.json({ success: true });
-  } catch (error) {
-    await conn.rollback().catch(() => {});
-    return serverError(res, 'mark cashback as loaded', error);
-  } finally {
-    conn.release();
-  }
-});
-
-// For a payment marked by mistake. The row stays, with who undid it.
-router.post('/payments/:id/undo', requireSupervisorAuth, async (req, res) => {
-  const gameRoomId = requestRoomId(req);
-  const id = Number(req.params.id);
-  const conn = await db.getConnection();
-  try {
-    await conn.beginTransaction();
-    const [[payment]] = Number.isSafeInteger(id) && id > 0
-      ? await conn.query('SELECT phone, amount FROM cashback_payments WHERE id = ? AND game_room_id = ? AND undone_at_utc IS NULL FOR UPDATE', [id, gameRoomId])
-      : [[]];
-    if (!payment) {
-      await conn.rollback();
-      return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'This payment was not found, or was already undone.' });
-    }
-    await conn.query('UPDATE cashback_payments SET undone_at_utc = UTC_TIMESTAMP(), undone_by = ? WHERE id = ?', [actorName(req), id]);
-    // The player's "it was loaded" message is no longer true.
-    await conn.query("DELETE FROM notifications WHERE event_key = ? AND recipient_role = 'customer' AND recipient_id = ?", [`cashback:payment:${id}`, payment.phone]);
-    await writeAuditLog(req.user, 'cashback_payment_undone', 'customer', payment.phone, { amount: Number(payment.amount) }, conn);
-    await conn.commit();
-    return res.json({ success: true });
-  } catch (error) {
-    await conn.rollback().catch(() => {});
-    return serverError(res, 'undo cashback payment', error);
-  } finally {
-    conn.release();
-  }
-});
+// A staff page still open from before cashback went into points must not pay it a second time.
+router.post(['/payments', '/payments/:id/undo'], requireSupervisorAuth, (req, res) => res.status(410).json({
+  success: false, code: 'GONE', message: 'Please don’t load cashback any more: it now goes into the player’s points by itself. Refresh this page.',
+}));
 
 module.exports = { router };

@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
 import config from './config'
 
-// Sent when a supervisor marks cashback as loaded (or undoes it), so the menu number updates.
-export const CASHBACK_CHANGED_EVENT = 'p4p:cashback-changed'
 // Sent when a supervisor finishes a game account request.
 export const ACCOUNTS_CHANGED_EVENT = 'p4p:game-accounts-changed'
 
@@ -31,5 +29,4 @@ function useWaiting(url, changedEvent, enabled, refreshKey) {
   return enabled ? waiting : 0
 }
 
-export const useCashbackWaiting = (enabled, refreshKey) => useWaiting(config.REST_API.Cashback.Summary, CASHBACK_CHANGED_EVENT, enabled, refreshKey)
 export const useAccountsWaiting = (enabled, refreshKey) => useWaiting(config.REST_API.GameAccounts.Summary, ACCOUNTS_CHANGED_EVENT, enabled, refreshKey)

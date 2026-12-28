@@ -588,6 +588,18 @@
 
 .gc-config.is-readonly { display: block; max-width: 760px; }
 
+/* When players can claim, above the amounts. */
+.gc-when { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 9px 14px; border: 1px solid rgba(245, 197, 66, 0.6); border-radius: 14px; background: linear-gradient(100deg, #3a1174, #240b45); color: #e9d5ff; font-size: .85rem; line-height: 1.4; }
+.gc-options > .gc-small { margin: 2px 0 10px; }
+.gc-when b { color: #ffd84d; }
+.gc-when.is-open { border-color: rgba(74, 222, 128, 0.6); }
+.gc-when.is-open b { color: #9ff0bf; }
+
+.gc-claim-day { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin: 12px 0; }
+.gc-claim-day span { display: grid; flex: 1 1 240px; gap: 2px; }
+.gc-claim-day small { color: #cdb7e6; font-size: .78rem; }
+.gc-claim-day select { min-height: 42px; padding: 6px 12px; border: 1px solid rgba(181, 110, 255, 0.5); border-radius: 10px; background: #1a0b2d; color: #fff; font: inherit; font-size: 16px; }
+
 .gc-rate {
   display: flex;
   flex-wrap: wrap;

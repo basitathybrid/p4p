@@ -12,6 +12,8 @@
 
 .claim-rewards { display: inline-flex; flex: none; align-items: center; gap: 5px; min-height: 40px; box-sizing: border-box; padding: 4px 8px 4px 7px; border: 1.5px solid #ffcf55; border-radius: 999px; background: linear-gradient(180deg, #4b1a85, #240b45); box-shadow: 0 0 12px rgba(255, 190, 60, 0.45); color: #fff; font-size: 12.5px; font-weight: 800; text-decoration: none; white-space: nowrap; }
 .claim-rewards img { width: 25px; height: 25px; }
+.claim-rewards-text { display: grid; line-height: 1.2; }
+.claim-rewards small { color: #e9d5ff; font-size: .74em; font-weight: 600; }
 .claim-rewards em { color: #ffd84d; font-style: italic; }
 .claim-rewards svg { width: 13px; height: 13px; }
 .earn-strip:focus-visible, .claim-rewards:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }

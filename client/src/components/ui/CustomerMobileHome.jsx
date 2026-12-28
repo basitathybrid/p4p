@@ -130,7 +130,7 @@ function ScrollingTiles({ count, children }) {
   )
 }
 
-export function CustomerMobileHome({ application, usage, profileImage, pointsBalance, pointsPerDollar, missions, onReload, onSpinWon, children }) {
+export function CustomerMobileHome({ application, usage, profileImage, pointsBalance, claim, pointsPerDollar, missions, onReload, onSpinWon, children }) {
   const { unreadChatCount } = useAppLayout()
   const { features } = useRoomFeatures('customer')
   const birthday = useBirthdayStatus(features.birthday_freeplay !== false)
@@ -212,7 +212,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
             <span className={memberClass({ tier, welcome })}><MemberLabel tier={welcome ? 'Diamond' : tier} /></span>
           </span>
           </Link>
-          <ClaimRewardsButton />
+          <ClaimRewardsButton claim={claim} />
         </div>
         <EarnHomeCard key={usage?.reward_tier} />
         <Link to="/customer/tiers" className="cm-summary-more">

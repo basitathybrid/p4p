@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cashbackNote, depositStatus, draftProblem, fromDraft, rateText, shortDate, toDraft, waitingText } from './cashback.js'
+import { cashbackNote, cashbackPoints, depositStatus, draftProblem, fromDraft, rateText, shortDate, toDraft } from './cashback.js'
 import { tierGuide, tierProgress } from './tierProgress.js'
 import { afterWelcomeText } from './tierWelcome.js'
 
@@ -23,14 +23,13 @@ test('what the player reads', () => {
   assert.equal(cashbackNote({ ...current, tier: 'Diamond', rateNow: 5, welcomeUntil: '2027-01-31' }), 'Welcome Month: every deposit earns 5% until January 31.')
   assert.match(cashbackNote({ ...current, counting: false, startsOn: '2027-02-15' }), /starts on February 15/)
   assert.match(cashbackNote({ ...current, limited: true, limit: 500, endsOn: '2027-02-18' }), /limit of \$500 for now\. You earn again after February 18/)
-  assert.equal(waitingText(0), '')
-  assert.equal(waitingText(30.1), '$30.10 is on its way to your game account.')
+  assert.deepEqual([cashbackPoints(1.05, 100), cashbackPoints(4.35, 100), cashbackPoints(0.01, 10)], [105, 435, 0])
   const parts = [{ rate: 1, amount: 2000 }, { rate: 2, amount: 500 }]
   assert.equal(rateText({ parts }), '$2,000 at 1% + $500 at 2%')
   assert.equal(rateText({ parts: [parts[1]], limited: true }), '2%, up to the limit')
-  assert.equal(depositStatus({ cashback: 5, due: 0 }).text, 'Loaded')
-  assert.equal(depositStatus({ cashback: 5, due: 5 }).text, 'On its way')
-  assert.equal(depositStatus({ cashback: 15, due: 5 }).text, '$5.00 on its way')
+  assert.equal(depositStatus({ cashback: 5, due: 0 }, 100), 'Loaded into your game')
+  assert.equal(depositStatus({ cashback: 0.01, due: 0.01 }, 100), '+1 point')
+  assert.equal(depositStatus({ cashback: 15, due: 5 }, 100), '+500 points, the rest was loaded')
   assert.deepEqual([shortDate('2026-12-31', '2027-01-02'), shortDate('2027-01-01', '2027-01-02')], ['Dec 31, 2026', 'Jan 1'])
 })
 
@@ -56,10 +55,10 @@ test('the Tiers page explains only what is true for this player', () => {
   const usage = { original_reward_tier: 'Silver', period_ends: '2027-02-18', tier_welcome: { active: false } }
   const cashback = { counting: true, tier: 'Silver', rateNow: 2 }
   const on = text(usage, { cashback, loungeOn: true })
-  assert.match(on, /You're Silver, so you get 2% back: \$2\.00 for every \$100/)
+  assert.match(on, /You're Silver, so you get 2% back in points: \$2\.00 for every \$100/)
   assert.match(on, /Game Lounge/)
   assert.match(on, /add up until Feb 18/)
-  assert.match(on, /goes back to \$0 and you start again at Bronze.*points and the cashback you earned stay yours/)
+  assert.match(on, /goes back to \$0 and you start again at Bronze.*points, with the cashback in them, stay yours/)
   assert.doesNotMatch(on, /Points on/)
   // No cashback in this room: it is not mentioned.
   assert.doesNotMatch(text(usage), /cashback|Lounge/)

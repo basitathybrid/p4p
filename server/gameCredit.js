@@ -5,10 +5,12 @@ const { requireAuth, requireCustomerAuth, requireSupervisorAuth } = require('./a
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { requestRoomId } = require('./gameRooms');
+const { DAY_NAMES, DEFAULT_CLAIM_DAY, claimWindow, isClaimDay } = require('./claimDay');
 
 // The games a player can ask for credit in: the Popular Games.
 const GAMES = ['Golden Dragon', 'Magic City', 'Ultrathunder', 'Dragon Fury', '4 King Poker'];
 
+const DEFAULT_RATE = 1000;
 const MAX_RATE = 1000000;
 const MAX_AMOUNT = 10000;
 const MAX_OPTIONS = 20;
@@ -43,8 +45,10 @@ function cleanText(value, maxLength) {
   return text.length > maxLength ? null : text;
 }
 
-// My Points in one game room = points earned there from missions, deposits, promos, daily spins, comment rewards and referrals, minus points held by
+// My Points in one game room = points earned there from missions, deposits, promos, daily spins, comment rewards, referrals and cashback, minus points held by
 // pending requests and used by completed ones there. Each room's points are separate.
+// Cashback stays stored in dollars and cents and is turned into points here, at the rate of now:
+// what a player earned, less what staff loaded into their game when that was still done by hand.
 async function getPointsSummary(phone, gameRoomId, executor = db) {
   if (!gameRoomId) throw new Error('getPointsSummary needs the game room.');
   const [[row]] = await executor.query(
@@ -55,10 +59,14 @@ async function getPointsSummary(phone, gameRoomId, executor = db) {
          + (SELECT COALESCE(SUM(points), 0) FROM deposit_points WHERE phone = ? AND game_room_id = ?)
          + (SELECT COALESCE(SUM(points), 0) FROM promo_awards WHERE phone = ? AND game_room_id = ? AND status = 'given')
          + (SELECT COALESCE(SUM(points), 0) FROM daily_spins WHERE phone = ? AND game_room_id = ?)
-         + (SELECT COALESCE(SUM(points), 0) FROM feed_comment_awards WHERE phone = ? AND game_room_id = ? AND status = 'given') AS earned,
+         + (SELECT COALESCE(SUM(points), 0) FROM feed_comment_awards WHERE phone = ? AND game_room_id = ? AND status = 'given')
+         + (SELECT FLOOR(GREATEST(0,
+              (SELECT COALESCE(SUM(amount), 0) FROM cashback_deposits WHERE phone = ? AND game_room_id = ?)
+              - (SELECT COALESCE(SUM(amount), 0) FROM cashback_payments WHERE phone = ? AND game_room_id = ? AND undone_at_utc IS NULL)
+            ) * COALESCE((SELECT points_per_dollar FROM game_credit_settings WHERE game_room_id = ?), ${DEFAULT_RATE}))) AS earned,
        (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'pending') AS held,
        (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'completed') AS used`,
-    Array(9).fill([phone, gameRoomId]).flat(),
+    [...Array(9).fill([phone, gameRoomId]).flat(), gameRoomId, ...Array(2).fill([phone, gameRoomId]).flat()],
   );
   const earned = Number(row.earned) || 0;
   const held = Number(row.held) || 0;
@@ -68,6 +76,7 @@ async function getPointsSummary(phone, gameRoomId, executor = db) {
 
 // $1 now equals another number of points: every stored number of points in the room is converted,
 // so what players have keeps its value in dollars. Earned points round up, in their favor.
+// Cashback needs nothing: it is stored in dollars.
 // What missions and promos give from now on is set by the supervisors.
 async function convertPoints(conn, gameRoomId, from, to) {
   await conn.query('UPDATE customer_points_ledger SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
@@ -91,16 +100,17 @@ async function convertPoints(conn, gameRoomId, from, to) {
 // One game room's rate and credit amounts.
 async function loadConfig(executor, gameRoomId) {
   const [[settings]] = await executor.query(
-    'SELECT points_per_dollar, updated_at, updated_by FROM game_credit_settings WHERE game_room_id = ?',
+    'SELECT points_per_dollar, claim_day, updated_at, updated_by FROM game_credit_settings WHERE game_room_id = ?',
     [gameRoomId],
   );
   const [options] = await executor.query(
     'SELECT amount_dollars, is_active FROM game_credit_options WHERE game_room_id = ? ORDER BY amount_dollars ASC',
     [gameRoomId],
   );
-  const pointsPerDollar = Number(settings?.points_per_dollar) || 1000;
+  const pointsPerDollar = Number(settings?.points_per_dollar) || DEFAULT_RATE;
   return {
     pointsPerDollar,
+    claimDay: !settings ? DEFAULT_CLAIM_DAY : settings.claim_day === null ? null : Number(settings.claim_day),
     updatedAt: settings?.updated_at || null,
     updatedBy: settings?.updated_by || null,
     options: options.map((option) => ({
@@ -153,6 +163,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
       pointsPerDollar: config.pointsPerDollar,
       options: config.options.filter((option) => option.active).map(({ amount, points: cost }) => ({ amount, points: cost })),
       points,
+      claim: claimWindow(config.claimDay),
       games: GAMES,
       requests: rows.map((row) => formatRequest(row)),
     });
@@ -196,6 +207,15 @@ router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }),
     }
 
     const config = await loadConfig(conn, requestRoomId(req));
+    if (!claimWindow(config.claimDay).open) {
+      await conn.rollback();
+      const [opens, closes] = [config.claimDay, (config.claimDay + 1) % 7].map((day) => DAY_NAMES[day]);
+      return res.status(409).json({
+        success: false,
+        code: 'CLAIMS_CLOSED',
+        message: `You can claim every ${opens}, from 5 AM until ${closes} 5 AM Eastern time. Your points stay safe until then.`,
+      });
+    }
     const option = config.options.find((item) => item.active && item.amount === amount);
     if (!option) {
       await conn.rollback();
@@ -424,6 +444,11 @@ router.put('/config', requireSupervisorAuth, express.json({ limit: '8kb' }), asy
   if (!Number.isSafeInteger(pointsPerDollar) || pointsPerDollar < 1 || pointsPerDollar > MAX_RATE) {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: `$1 must equal a whole number of points from 1 to ${MAX_RATE.toLocaleString('en-US')}.` });
   }
+  // A page from before there was a claim day does not send one: then it stays as it is.
+  const newClaimDay = req.body?.claimDay;
+  if (newClaimDay !== undefined && !isClaimDay(newClaimDay)) {
+    return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose the day players can claim.' });
+  }
   if (!options || options.length === 0 || options.length > MAX_OPTIONS) {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: `Add between 1 and ${MAX_OPTIONS} credit amounts.` });
   }
@@ -446,11 +471,12 @@ router.put('/config', requireSupervisorAuth, express.json({ limit: '8kb' }), asy
     await conn.beginTransaction();
     const gameRoomId = requestRoomId(req);
     const before = await loadConfig(conn, gameRoomId);
+    const claimDay = newClaimDay === undefined ? before.claimDay : newClaimDay;
     await conn.query(
-      `INSERT INTO game_credit_settings (game_room_id, points_per_dollar, updated_at, updated_by)
-       VALUES (?, ?, NOW(), ?)
-       ON DUPLICATE KEY UPDATE points_per_dollar = VALUES(points_per_dollar), updated_at = NOW(), updated_by = VALUES(updated_by)`,
-      [gameRoomId, pointsPerDollar, actorName(req)],
+      `INSERT INTO game_credit_settings (game_room_id, points_per_dollar, claim_day, updated_at, updated_by)
+       VALUES (?, ?, ?, NOW(), ?)
+       ON DUPLICATE KEY UPDATE points_per_dollar = VALUES(points_per_dollar), claim_day = VALUES(claim_day), updated_at = NOW(), updated_by = VALUES(updated_by)`,
+      [gameRoomId, pointsPerDollar, claimDay, actorName(req)],
     );
     if (before.pointsPerDollar !== pointsPerDollar) await convertPoints(conn, gameRoomId, before.pointsPerDollar, pointsPerDollar);
     await conn.query('DELETE FROM game_credit_options WHERE game_room_id = ?', [gameRoomId]);
@@ -460,8 +486,8 @@ router.put('/config', requireSupervisorAuth, express.json({ limit: '8kb' }), asy
     );
     const after = await loadConfig(conn, gameRoomId);
     await writeAuditLog(req.user, 'game_credit_config_updated', 'settings', 'game_credit', {
-      before: { pointsPerDollar: before.pointsPerDollar, options: before.options.map(({ amount, active }) => ({ amount, active })) },
-      after: { pointsPerDollar: after.pointsPerDollar, options: after.options.map(({ amount, active }) => ({ amount, active })) },
+      before: { pointsPerDollar: before.pointsPerDollar, claimDay: before.claimDay, options: before.options.map(({ amount, active }) => ({ amount, active })) },
+      after: { pointsPerDollar: after.pointsPerDollar, claimDay: after.claimDay, options: after.options.map(({ amount, active }) => ({ amount, active })) },
     }, conn);
     await conn.commit();
     return res.json({ success: true, config: after, canEdit: true });

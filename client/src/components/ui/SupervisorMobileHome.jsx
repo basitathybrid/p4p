@@ -23,7 +23,7 @@ export const SUPERVISOR_HOME_TILES = [
   { label: 'Game Accounts', picture: 'complete', to: '/supervisor/game-accounts', tone: 'purple', badge: 'accounts' },
   { label: 'Promos', picture: 'promos', to: '/supervisor/promos', tone: 'gold' },
   { label: 'Daily Spin', picture: 'spin', to: '/supervisor/daily-spin', tone: 'purple' },
-  { label: 'Cashback', picture: 'cashback', to: '/supervisor/cashback', tone: 'green', badge: 'cashback' },
+  { label: 'Cashback', picture: 'cashback', to: '/supervisor/cashback', tone: 'green' },
   { label: 'Audit Logs', picture: 'audit', to: '/supervisor/audit-logs', tone: 'orange' },
   { label: 'Support Chat', picture: 'chat', to: '/supervisor/chat', tone: 'cyan', badge: 'chat' },
   { label: 'Lounge Reports', picture: 'reports', to: '/supervisor/lounge-reports', tone: 'orange' },
@@ -37,7 +37,7 @@ export const SUPERVISOR_HOME_TILES = [
 ]
 
 export function SupervisorMobileHome({ stats }) {
-  const { unreadChatCount, cashbackWaiting, accountsWaiting } = useAppLayout()
+  const { unreadChatCount, accountsWaiting } = useAppLayout()
   const isMaster = useIsMasterSupervisor()
   const { features, platformOwner } = useRoomFeatures('supervisor')
 
@@ -76,11 +76,6 @@ export function SupervisorMobileHome({ stats }) {
             {tile.badge === 'accounts' && accountsWaiting > 0 && (
               <span className="supervisor-mobile-tile-badge" aria-label={`${accountsWaiting} game account requests waiting`}>
                 {accountsWaiting > 99 ? '99+' : accountsWaiting}
-              </span>
-            )}
-            {tile.badge === 'cashback' && cashbackWaiting > 0 && (
-              <span className="supervisor-mobile-tile-badge" aria-label={`${cashbackWaiting} players with cashback to load`}>
-                {cashbackWaiting > 99 ? '99+' : cashbackWaiting}
               </span>
             )}
           </Link>

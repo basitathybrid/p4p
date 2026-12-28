@@ -19,7 +19,7 @@ const FEATURES = [
   { key: 'referrals', label: 'Refer a Friend', description: 'Players invite friends and get points when the friend signs up and deposits.' },
   { key: 'promos', label: 'Promos', description: 'The first players bonus, the happy hour and the comment reward. Switching this off also ends a promo that is on.' },
   { key: 'daily_spin', label: 'Daily Spin', description: 'A wheel players can turn once a day to win points.' },
-  { key: 'cashback', label: 'Cashback', description: 'Players earn a part of every deposit back.' },
+  { key: 'cashback', label: 'Cashback', description: 'Players earn a part of every deposit back, as points.' },
   { key: 'game_lounge', label: 'Game Lounge chat', description: 'The chat beside each game, and its reports.' },
   { key: 'community_feed', label: 'Community Feed', description: 'Posts, comments and likes between players and staff.' },
   { key: 'support_chat', label: 'Support Chat', description: 'Players and visitors chat with the staff.' },

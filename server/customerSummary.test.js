@@ -16,7 +16,7 @@ function fakeConn({ last = [] } = {}) {
     async query(sql, params) {
       queries.push({ sql, params });
       if (sql.includes('AS earned')) return [[{ earned: '5000', held: '1000', used: '500' }]];
-      if (sql.includes('FROM game_credit_settings')) return [[{ points_per_dollar: 500 }]];
+      if (sql.includes('FROM game_credit_settings')) return [[{ points_per_dollar: 500, claim_day: 1 }]];
       if (sql.includes('FROM game_credit_options')) return [[]];
       if (sql.includes('birthday_freeplay_grants')) return [[{ total: '35.50', this_month: '10.00' }]];
       if (sql.includes('AS deposits')) return [[{ amount: '240.00', deposits: 6 }]];
@@ -32,6 +32,7 @@ test('the summary holds points, rewards, this month and the last deposit of one 
   assert.deepEqual(summary, {
     points: 3500,
     pointsPerDollar: 500,
+    claim: { day: 1, open: false, opensAt: '2026-12-28T10:00:00.000Z', closesAt: null },
     rewards: { total: 35.5, thisMonth: 10 },
     periodDeposits: { amount: 240, count: 6 },
     lastDeposit: { amount: 45, status: 'Pending', at: '2026-12-22T09:14:00-05:00' },

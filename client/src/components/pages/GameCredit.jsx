@@ -11,6 +11,8 @@ import './GameCredit.css'
 import { openLiveChat } from '../../liveChat'
 import { isChatLocked, useRoomFeatures } from '../../roomFeatures'
 import { trackEvent } from '../../analytics'
+import { DAY_NAMES, claimHours, isClaimOpen, timeLeft } from '../../claimDay'
+import { useNow } from '../../useNow'
 import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
 
 
@@ -91,9 +93,12 @@ function PlayerGameCredit() {
 
   useEffect(() => { load() }, [load])
 
+  const now = useNow()
+  const claim = data?.claim
+  const claimOpen = isClaimOpen(claim, now)
   const available = data?.points.available ?? 0
   const pendingRequests = data?.requests.filter((request) => request.status === 'pending') || []
-  const option = data?.options.find((item) => item.amount === selected) || null
+  const option = (claimOpen && data?.options.find((item) => item.amount === selected)) || null
   const history = (data?.requests || []).filter((request) => filter === 'all' || (filter === 'closed' ? ['cancelled', 'rejected'].includes(request.status) : request.status === filter))
 
   const choose = (amount) => {
@@ -174,12 +179,23 @@ function PlayerGameCredit() {
         </ol>
       </div>
 
+      {claim && claim.day !== null && (
+        <p className={`gc-when${claimOpen ? ' is-open' : ''}`} role="status">
+          <Coin name={claimOpen ? 'check' : 'pending'} size="sm" />
+          <span>
+            <b>{claimOpen ? 'Claims are open now' : `Claims open in ${timeLeft(claim.opensAt, now)}`}</b>
+            {` · Every ${claimHours(claim.day)}.${claimOpen ? '' : ' Your points keep adding up until then.'}`}
+          </span>
+        </p>
+      )}
+
       <div className="gc-work">
         <section className="gc-options" aria-label="Game credit amounts">
           <div className="gc-section-head">
             <h2>Choose an amount <span>· {formatPoints(data.pointsPerDollar)} {data.pointsPerDollar === 1 ? 'point' : 'points'} = $1</span></h2>
             <a className="gc-jump" href="#gc-history">My requests</a>
           </div>
+          <p className="gc-muted gc-small">You claim round dollar amounts. What is left over, cents too, stays in your points and keeps adding up.</p>
           {data.options.length === 0 ? (
             <p className="gc-muted">Game credit isn’t available right now. Please check back later.</p>
           ) : (
@@ -192,7 +208,7 @@ function PlayerGameCredit() {
                     key={item.amount}
                     type="button"
                     className={`gc-tile ${selected === item.amount ? 'is-selected' : ''}`}
-                    disabled={!affordable}
+                    disabled={!affordable || !claimOpen}
                     aria-pressed={selected === item.amount}
                     onClick={() => choose(item.amount)}
                   >
@@ -200,7 +216,7 @@ function PlayerGameCredit() {
                     <b>${item.amount}</b>
                     <span>{formatPoints(item.points)} points</span>
                     {affordable
-                      ? <em>{selected === item.amount ? '✓ Chosen' : 'Choose'}</em>
+                      ? <em>{!claimOpen ? `Opens ${DAY_NAMES[claim.day]}` : selected === item.amount ? '✓ Chosen' : 'Choose'}</em>
                       : <small>Need {formatPoints(short)} more points</small>}
                   </button>
                 )
@@ -213,7 +229,7 @@ function PlayerGameCredit() {
           {!option ? (
             <div className="gc-panel-empty">
               <TilePicture name="games" className="is-row" />
-              <p>Choose an amount to start your request.</p>
+              <p>{claimOpen ? 'Choose an amount to start your request.' : `You can send a request on ${DAY_NAMES[claim.day]}.`}</p>
             </div>
           ) : (
             <form onSubmit={submit} noValidate>
@@ -497,6 +513,7 @@ function SupervisorRequests() {
 let draftKey = 0
 const toDraft = (settings) => ({
   rate: String(settings.pointsPerDollar),
+  claimDay: settings.claimDay === null ? '' : String(settings.claimDay),
   options: settings.options.map((option) => ({ key: ++draftKey, amount: String(option.amount), active: option.active })),
 })
 
@@ -531,8 +548,8 @@ function GameCreditConfig({ role }) {
       .catch((error_) => setError(error_.message))
   }, [role])
 
-  const savedDraft = useMemo(() => (saved ? JSON.stringify({ rate: String(saved.pointsPerDollar), options: saved.options.map((o) => [String(o.amount), o.active]) }) : ''), [saved])
-  const dirty = draft && JSON.stringify({ rate: draft.rate, options: draft.options.map((o) => [o.amount, o.active]) }) !== savedDraft
+  const savedDraft = useMemo(() => (saved ? JSON.stringify({ rate: String(saved.pointsPerDollar), claimDay: saved.claimDay === null ? '' : String(saved.claimDay), options: saved.options.map((o) => [String(o.amount), o.active]) }) : ''), [saved])
+  const dirty = draft && JSON.stringify({ rate: draft.rate, claimDay: draft.claimDay, options: draft.options.map((o) => [o.amount, o.active]) }) !== savedDraft
   const problem = draft ? validateDraft(draft) : ''
   const rate = /^\d+$/.test(draft?.rate || '') ? Number(draft.rate) : 0
   // Unique amounts only: while typing, two rows can briefly hold the same amount.
@@ -553,11 +570,11 @@ function GameCreditConfig({ role }) {
     try {
       const result = await requestJson(API.Config, 'supervisor', {
         method: 'PUT',
-        body: JSON.stringify({ pointsPerDollar: Number(draft.rate), options: draft.options.map((option) => ({ amount: Number(option.amount), active: option.active })) }),
+        body: JSON.stringify({ pointsPerDollar: Number(draft.rate), claimDay: draft.claimDay === '' ? null : Number(draft.claimDay), options: draft.options.map((option) => ({ amount: Number(option.amount), active: option.active })) }),
       })
       setSaved(result.config)
       setDraft(toDraft(result.config))
-      setStatus('Saved. Players now see these amounts.')
+      setStatus('Saved. Players now see these settings.')
       notifyAuditLogUpdated()
     } catch (error_) {
       setError(error_.message)
@@ -573,6 +590,7 @@ function GameCreditConfig({ role }) {
       <div className="gc-config is-readonly">
         <div className="gc-lock"><Coin name="lock" size="sm" />View only. Only supervisors can change Game Credit settings.</div>
         <div className="gc-rate"><TilePicture name="points" className="is-row" />$1 = <b>{formatPoints(saved.pointsPerDollar)}</b> points</div>
+        <p className="gc-muted">{saved.claimDay === null ? 'Players can claim every day.' : `Players can claim every ${claimHours(saved.claimDay)}.`}</p>
         <table className="data-table gc-config-table">
           <thead><tr><th>Credit</th><th>Costs</th><th>Shown to players</th></tr></thead>
           <tbody>
@@ -596,8 +614,15 @@ function GameCreditConfig({ role }) {
           <span>points</span>
         </label>
         {rate > 0 && rate !== saved.pointsPerDollar && !problem && (
-          <p className="gc-rate-note">Players keep the value of their points: {formatPoints(saved.pointsPerDollar)} points become {formatPoints(rate)}, still worth $1. The points your missions and big deposits give do not change by themselves, so check them in Daily Missions after saving.</p>
+          <p className="gc-rate-note">Players keep the value of their points: {formatPoints(saved.pointsPerDollar)} points become {formatPoints(rate)}, still worth $1. The points your missions give do not change by themselves, so check them in Daily Missions after saving.</p>
         )}
+        <label className="gc-claim-day">
+          <span><b>Claim day</b><small>{draft.claimDay === '' ? 'Players can claim any time.' : `Players can claim every ${claimHours(Number(draft.claimDay))}. You can complete their requests on any day.`}</small></span>
+          <select value={draft.claimDay} onChange={(event) => { setStatus(''); setDraft({ ...draft, claimDay: event.target.value }) }}>
+            <option value="">Every day</option>
+            {DAY_NAMES.map((name, day) => <option key={name} value={day}>{name}</option>)}
+          </select>
+        </label>
         <table className="data-table gc-config-table">
           <thead><tr><th>Credit</th><th>Costs (worked out)</th><th>Shown to players</th><th /></tr></thead>
           <tbody>
@@ -664,7 +689,7 @@ export function SupervisorGameCreditPage() {
       <p className="gc-intro">
         {tab === 'requests'
           ? 'Check requests, add the credit in the game, then mark them completed.'
-          : 'Set how many points $1 of game credit costs and which amounts players can choose.'}
+          : 'Set how many points $1 of game credit costs, the day players can claim, and which amounts they can choose.'}
       </p>
       <section className="supervisor-audit-panel card-light gc-supervisor">
         <div className="gc-tabs" role="tablist">

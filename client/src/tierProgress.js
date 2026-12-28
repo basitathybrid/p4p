@@ -43,7 +43,7 @@ export function tierGuide(usage, { cashback = null, loungeOn = false } = {}) {
   } else if (cashback.welcomeUntil) {
     guide.push({ icon: 'money', title: 'What your tier does', text: `It sets how much cashback you get on every deposit. During Welcome Month that is ${cashback.rateNow}%: ${formatCashback(cashback.rateNow)} for every $100. After it, the tier your deposits earned decides.${names}` })
   } else {
-    guide.push({ icon: 'money', title: 'What your tier does', text: `It sets how much cashback you get on every deposit. You're ${cashback.tier}, so you get ${cashback.rateNow}% back: ${formatCashback(cashback.rateNow)} for every $100.${names}` })
+    guide.push({ icon: 'money', title: 'What your tier does', text: `It sets how much cashback you get on every deposit. You're ${cashback.tier}, so you get ${cashback.rateNow}% back in points: ${formatCashback(cashback.rateNow)} for every $100.${names}` })
   }
 
   if (usage?.tier_override) {
@@ -59,6 +59,6 @@ export function tierGuide(usage, { cashback = null, loungeOn = false } = {}) {
       ? `Your deposits add up until ${shortDate(usage.period_ends)}, the last day of your ${days} days.`
       : `They start with your next deposit. Everything you deposit in those ${days} days adds up.` })
   }
-  guide.push({ icon: 'refresh', title: welcome ? 'After that' : `After ${days} days`, text: `Your total goes back to $0${tier === 'Bronze' && !welcome ? '' : ' and you start again at Bronze'}. Your next deposit starts a new ${nextDays} days. Your points${cashback ? ' and the cashback you earned' : ''} stay yours.` })
+  guide.push({ icon: 'refresh', title: welcome ? 'After that' : `After ${days} days`, text: `Your total goes back to $0${tier === 'Bronze' && !welcome ? '' : ' and you start again at Bronze'}. Your next deposit starts a new ${nextDays} days. Your points${cashback ? ', with the cashback in them,' : ''} stay yours.` })
   return guide
 }

@@ -3,7 +3,6 @@
 
 .ref-page .ref-card h2 { margin: 0 0 12px; color: #fff; font-size: 1.05rem; }
 .cb-taken { color: #ffcf78; }
-.cb-ok { margin: 10px 0 0; color: #9ff0bf; font-size: .85rem; }
 
 .cb-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .cb-column { display: grid; gap: 16px; min-width: 0; }
@@ -24,11 +23,6 @@
 .cb-rates b { color: #fff; font-size: 1.35rem; font-weight: 900; line-height: 1.1; }
 .cb-rates small { color: #cdb7e6; font-size: .75rem; }
 
-.cb-game-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr) auto; gap: 12px; align-items: end; }
-.cb-game-fields label { display: grid; gap: 6px; min-width: 0; }
-.cb-game-fields label span { color: #cdb7e6; font-size: .8rem; }
-.cb-game-fields select,
-.cb-game-fields input,
 .cb-setting input[type='date'] {
   width: 100%;
   min-height: 44px;
@@ -44,9 +38,7 @@
 }
 
 .cb-row-right { flex: 0 0 auto; text-align: right; }
-.cb-actions .gc-link { padding: 10px 4px; text-decoration: underline; }
 .cb-row-right small.is-completed { color: #9ff0bf; }
-.cb-row-right small.is-pending { color: #ffcf78; }
 
 /* ---------- Supervisor ---------- */
 .cb-lead { margin: 0 0 14px; }
@@ -59,9 +51,6 @@
 .cb-totals .is-due dd { color: #ffcf55; }
 
 .cb-amount { color: #ffcf55; }
-.cb-actions { text-align: right; }
-.cb-actions .ref-confirm { justify-content: flex-end; }
-.cb-pay { min-height: 40px; padding: 0 16px; font-size: .85rem; white-space: nowrap; }
 
 .cb-settings-title { margin: 18px 0 10px; }
 .cb-rate-input {
@@ -94,10 +83,5 @@
   .cb-tabs.cb-tabs { flex-wrap: nowrap; gap: 0; }
   .cb-tabs.cb-tabs button { flex: 1 1 auto; min-width: 0; padding-inline: 6px; white-space: nowrap; }
   .cb-rates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cb-game-fields { grid-template-columns: minmax(0, 1fr); }
   .cb-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .cb-actions,
-  .cb-pay,
-  .cb-actions .ref-confirm { width: 100%; }
-  .cb-actions .ref-confirm .gc-btn { flex: 1; }
-  }
+}
