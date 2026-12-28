@@ -1,6 +1,7 @@
 import { initials } from '../../initials'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
+import { LoungeNicknameBar } from './LoungeNickname'
 
 export const LOUNGE_REFRESH_INTERVAL_MS = 3000
 const MAX_MESSAGE_LENGTH = 300
@@ -20,7 +21,7 @@ function formatTime(value) {
   return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })
 }
 
-export function GameLounge({ game, visible = true, onNewMessages, onClose }) {
+export function GameLounge({ game, visible = true, onNewMessages, onClose, closeLabel }) {
   const [messages, setMessages] = useState([])
   const [online, setOnline] = useState(null)
   const [blockedReason, setBlockedReason] = useState(null)
@@ -112,6 +113,15 @@ export function GameLounge({ game, visible = true, onNewMessages, onClose }) {
     if (list && stickToBottom.current) list.scrollTop = list.scrollHeight
   }, [messages, muted, visible])
 
+  // The newest message stays in view when the space changes, for example with the keyboard open.
+  useEffect(() => {
+    const list = listRef.current
+    if (!list || !window.ResizeObserver) return undefined
+    const observer = new ResizeObserver(() => { if (stickToBottom.current) list.scrollTop = list.scrollHeight })
+    observer.observe(list)
+    return () => observer.disconnect()
+  }, [])
+
   useEffect(() => {
     if (!notice) return undefined
     const timer = setTimeout(() => setNotice(null), 4000)
@@ -175,9 +185,11 @@ export function GameLounge({ game, visible = true, onNewMessages, onClose }) {
           <p><i aria-hidden="true" />{online == null ? 'Connecting…' : `${online} ${online === 1 ? 'player' : 'players'} online`}</p>
         </div>
         {onClose && (
-          <button type="button" className="game-lounge-close" onClick={onClose} aria-label="Close lounge">×</button>
+          <button type="button" className={`game-lounge-close${closeLabel ? ' has-label' : ''}`} onClick={onClose} aria-label={closeLabel || 'Close lounge'}>{closeLabel || '×'}</button>
         )}
       </header>
+
+      {!blockedReason && <LoungeNicknameBar />}
 
       <div className="game-lounge-messages" ref={listRef} onScroll={handleScroll} aria-live="polite">
         {loadError && !messages.length && <p className="game-lounge-empty">{loadError}</p>}
@@ -254,7 +266,8 @@ export function GameLounge({ game, visible = true, onNewMessages, onClose }) {
               maxLength={MAX_MESSAGE_LENGTH}
               aria-label="Message the other players"
             />
-            <button type="submit" disabled={sending || !text.trim()}>Send</button>
+            {/* Pressing Send leaves the box active, so the phone's keyboard stays for the next message. */}
+            <button type="submit" onMouseDown={(event) => event.preventDefault()} disabled={sending || !text.trim()}>Send</button>
           </form>
         )}
         <p className="game-lounge-rules">Be respectful. Messages can be reported<span className="game-lounge-wide"> to supervisors</span>.</p>

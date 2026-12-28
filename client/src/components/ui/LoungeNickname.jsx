@@ -6,14 +6,15 @@ import { requestJson } from '../pages/GameCredit'
 import { TilePicture } from './PageTitle'
 import './LoungeNickname.css'
 
-// Settings: an optional nickname, only for the Golden Dragon Lounge.
-// Not there while the lounge is switched off for the room.
+// An optional nickname, only for the Golden Dragon Lounge.
+// Players choose it in the lounge itself or in Settings. Not there while the lounge is switched off for the room.
 export function LoungeNickname() {
   const { features } = useRoomFeatures('customer')
   return isOn(features, 'game_lounge') ? <NicknameCard /> : null
 }
 
-function NicknameCard() {
+// The player's nickname: loading it, typing a new one, saving it.
+function useNickname() {
   const [saved, setSaved] = useState(null)
   const [text, setText] = useState('')
   const [saving, setSaving] = useState(false)
@@ -27,13 +28,11 @@ function NicknameCard() {
     return () => { alive = false }
   }, [])
 
-  // Players who are not approved yet cannot use the lounge, so nothing to set.
-  if (!saved) return null
-
   const typed = text.replace(/\s+/g, ' ').trim()
-  const shown = typed || saved.realName
 
+  // Gives back whether it was saved.
   async function save(nickname) {
+    if (saving) return false
     setSaving(true)
     setStatus(null)
     try {
@@ -41,12 +40,75 @@ function NicknameCard() {
       setSaved(data)
       setText(data.nickname)
       setStatus({ type: 'success', message: data.nickname ? 'Nickname saved.' : 'Nickname removed. Players see your real name.' })
+      return true
     } catch (error) {
       setStatus({ type: 'error', message: error.message })
+      return false
     } finally {
       setSaving(false)
     }
   }
+
+  function type(value) {
+    setText(value)
+    setStatus(null)
+  }
+
+  return { saved, text, typed, saving, status, save, type }
+}
+
+// Inside the lounge: one line with the name the others see, and a button to choose or change it.
+export function LoungeNicknameBar() {
+  const { saved, text, typed, saving, status, save, type } = useNickname()
+  const [open, setOpen] = useState(false)
+  if (!saved) return null
+
+  async function saveAndClose(nickname) {
+    if (await save(nickname)) setOpen(false)
+  }
+
+  if (!open) {
+    return (
+      <div className="lounge-nick">
+        <p><span>Others see </span><b>{saved.nickname || saved.realName}</b></p>
+        <button type="button" className={saved.nickname ? '' : 'is-new'} onClick={() => { type(saved.nickname); setOpen(true) }}>
+          {saved.nickname ? 'Change' : 'Add nickname'}
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <form className="lounge-nick is-open" onSubmit={(event) => { event.preventDefault(); if (typed && typed !== saved.nickname) saveAndClose(typed) }}>
+      <input
+        autoFocus
+        value={text}
+        maxLength={saved.maxLength}
+        placeholder="Your nickname"
+        aria-label="Lounge nickname"
+        autoComplete="off"
+        autoCorrect="off"
+        spellCheck="false"
+        enterKeyHint="done"
+        onChange={(event) => type(event.target.value)}
+      />
+      {status?.type === 'error' && <p className="lounge-nick-error" role="alert">{status.message}</p>}
+      {/* Pressing a button leaves the box active, so the phone's keyboard stays if the name is refused. */}
+      <div onMouseDown={(event) => event.preventDefault()}>
+        <button type="submit" className="is-new" disabled={saving || !typed || typed === saved.nickname}>{saving ? 'Saving...' : 'Save'}</button>
+        <button type="button" disabled={saving} onClick={() => setOpen(false)}>Cancel</button>
+        {saved.nickname && <button type="button" className="is-plain" disabled={saving} onClick={() => saveAndClose('')}>Use my real name</button>}
+      </div>
+    </form>
+  )
+}
+
+function NicknameCard() {
+  const { saved, text, typed, saving, status, save, type } = useNickname()
+
+  // Players who are not approved yet cannot use the lounge, so nothing to set.
+  if (!saved) return null
+  const shown = typed || saved.realName
 
   return (
     <section className="account-settings-card">
@@ -66,7 +128,7 @@ function NicknameCard() {
             autoCorrect="off"
             spellCheck="false"
             disabled={saving}
-            onChange={(event) => { setText(event.target.value); setStatus(null) }}
+            onChange={(event) => type(event.target.value)}
           />
         </label>
         <div className="lounge-nickname-preview">

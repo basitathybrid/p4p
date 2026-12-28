@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { getLoungeGame } from '../../data/popularGames'
 import { GameLounge } from '../ui/GameLounge'
@@ -68,6 +68,43 @@ export function CustomerGamePlayPage() {
   const loungeOn = isOn(features, 'game_lounge')
   const loungeOpen = loungeOn && (drawer ? drawerOpen : !chatHidden)
 
+  // The phone's keyboard always follows the phone, never our turned page. So while the player
+  // types, the chat alone stands upright over the game, above the keyboard; afterwards
+  // it goes back beside the game. The game itself is not touched, so it never reloads.
+  const loungeRef = useRef(null)
+  const [typing, setTyping] = useState(false)
+  const typingUpright = sideways && loungeOpen && typing
+  useEffect(() => {
+    const lounge = loungeRef.current
+    if (!typingUpright || !lounge) return undefined
+    const view = window.visualViewport
+    let keyboardSeen = false
+    const fit = () => {
+      // Android closes the keyboard but leaves the box active: that also ends the typing.
+      const covered = view ? document.documentElement.clientHeight - view.height : 0
+      if (covered > 120) keyboardSeen = true
+      else if (keyboardSeen && covered < 60) return stopTyping()
+      lounge.style.setProperty('--view-high', `${view ? view.height : window.innerHeight}px`)
+      lounge.style.setProperty('--view-top', `${view ? view.offsetTop : 0}px`)
+      return undefined
+    }
+    fit()
+    view?.addEventListener('resize', fit)
+    view?.addEventListener('scroll', fit)
+    // Looked at regularly: a box that is taken off the page gives no sign that typing ended.
+    const timer = setInterval(() => { if (!lounge.contains(document.activeElement)) setTyping(false) }, 300)
+    return () => {
+      view?.removeEventListener('resize', fit)
+      view?.removeEventListener('scroll', fit)
+      clearInterval(timer)
+    }
+  }, [typingUpright])
+
+  function stopTyping() {
+    document.activeElement?.blur?.()
+    setTyping(false)
+  }
+
   function showLounge(open) {
     if (drawer) return setDrawerOpen(open)
     setChatHidden(!open)
@@ -119,7 +156,7 @@ export function CustomerGamePlayPage() {
   }
 
   return (
-    <div className={`game-play-page${loungeOpen ? ' lounge-open' : ''}${maximized ? ' is-maximized' : ''}${landscape ? ' is-landscape' : ''}${sideways ? ' is-sideways' : ''}`}>
+    <div className={`game-play-page${loungeOpen ? ' lounge-open' : ''}${maximized ? ' is-maximized' : ''}${landscape ? ' is-landscape' : ''}${sideways ? ' is-sideways' : ''}${typingUpright ? ' is-typing' : ''}`}>
       <header className="game-play-bar">
         <Link to="/customer/games" className="game-play-back" aria-label="Back to games">
           ←<span> Back to games</span>
@@ -148,12 +185,18 @@ export function CustomerGamePlayPage() {
         </div>
 
         {loungeOn && (
-          <div className="game-play-lounge">
+          <div
+            className="game-play-lounge"
+            ref={loungeRef}
+            onFocus={(event) => { if (event.target.matches('input')) setTyping(true) }}
+            onBlur={(event) => { if (!typingUpright && event.target.matches('input')) setTyping(false) }}
+          >
             <GameLounge
               game={game}
               visible={loungeOpen}
               onNewMessages={handleNewMessages}
-              onClose={() => showLounge(false)}
+              onClose={typingUpright ? stopTyping : () => showLounge(false)}
+              closeLabel={typingUpright ? 'Back to game' : undefined}
             />
           </div>
         )}

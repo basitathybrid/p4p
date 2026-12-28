@@ -5,3 +5,18 @@
 .lounge-nickname-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; grid-column: 1 / -1; }
 .lounge-nickname-remove { min-height: 44px; padding: 0 4px; border: 0; background: none; color: #f5c542; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
 .lounge-nickname-remove:disabled { opacity: .55; }
+
+/* Inside the lounge, under its title. */
+.lounge-nick { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 10px; padding: 6px 14px; border-bottom: 1px solid rgba(245, 197, 66, .32); }
+.lounge-nick > p { min-width: 0; margin: 0; overflow: hidden; color: #cdb7e6; font-size: .76rem; text-overflow: ellipsis; white-space: nowrap; }
+.lounge-nick > p b { color: #fff; }
+.lounge-nick button { min-height: 32px; padding: 4px 12px; border: 1px solid rgba(245, 197, 66, .8); border-radius: 999px; background: #2a1145; color: #fff; font: inherit; font-size: .76rem; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.lounge-nick button.is-new { border-color: #f5c542; background: #f5c542; color: #1a0b2d; }
+.lounge-nick button.is-plain { padding: 4px 2px; border: 0; background: none; color: #f5c542; }
+.lounge-nick button:disabled { opacity: .5; cursor: default; }
+.lounge-nick.is-open { display: grid; gap: 8px; justify-content: stretch; padding: 10px 14px; }
+.lounge-nick input { width: 100%; min-width: 0; min-height: 40px; box-sizing: border-box; padding: 6px 12px; border: 1.5px solid rgba(245, 197, 66, .8); border-radius: 12px; outline: none; background: #170a28; color: #fff; font: inherit; font-size: 16px; }
+.lounge-nick input::placeholder { color: #cdb7e6aa; }
+.lounge-nick > .lounge-nick-error { color: #ffb3c4; white-space: normal; }
+.lounge-nick > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+@media (pointer: coarse) { .lounge-nick button { min-height: 36px; } }
