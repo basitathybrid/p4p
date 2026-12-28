@@ -19,6 +19,19 @@ export function activeFilterCount(filters, fields = FILTER_FIELDS) {
   return fields.filter((keys) => keys.some((key) => filters[key] !== '')).length
 }
 
+// The buttons above the supervisor's list, each with its own number. "Left" (deleted the room from
+// their list) only shows when there is somebody in it.
+export function statusChips(players, chosen = '') {
+  const count = (value) => playersWithStatus(players, value).length
+  return [['', 'All'], ['pending_review', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['left', 'Left']]
+    .map(([value, label]) => ({ value, label, count: count(value) }))
+    .filter((chip) => chip.value !== 'left' || chip.count > 0 || chosen === 'left')
+}
+
+export function playersWithStatus(players, status) {
+  return status ? players.filter((player) => player.status === status) : players
+}
+
 // Colour for a transaction's status in a player's history.
 export function transactionTone(status) {
   const value = String(status || '').trim().toLowerCase()

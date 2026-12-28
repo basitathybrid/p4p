@@ -1,12 +1,13 @@
-import { Fragment, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { useIsMasterSupervisor } from '../../bannerAccess'
 import { notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
 import { CustomerUsageProfile } from './CustomerUsageProfile'
 import { SupervisorMissionRewards } from './SupervisorMissionRewards'
-import { PlayerFilters } from './PlayerFilters'
-import { EMPTY_PLAYER_FILTERS } from '../../playerFilters'
-import { Icon, StatusBadge, TierBadge } from './Icon'
+import { PlayerFilterFields } from './PlayerFilters'
+import { EMPTY_PLAYER_FILTERS, activeFilterCount, playersWithStatus, statusChips } from '../../playerFilters'
+import { initials } from '../../initials'
+import { Icon, StatusBadge } from './Icon'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import './DeletePlayer.css'
 import './PlayerList.css'
@@ -18,12 +19,18 @@ function formatPhone(phone) {
     : phone || '—'
 }
 
-function formatCurrency(value) {
-  return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+// "$30,700", with the cents only when there are any.
+function shortCurrency(value) {
+  const amount = Number(value || 0)
+  return `$${amount.toLocaleString('en-US', { minimumFractionDigits: amount % 1 ? 2 : 0, maximumFractionDigits: 2 })}`
 }
 
-function formatDate(value) {
-  return value ? new Date(value).toLocaleDateString(undefined, { timeZone: EASTERN_TIME_ZONE }) : '—'
+// "Dec 4", with the year only when it is not this one.
+function shortDate(value) {
+  if (!value) return '—'
+  const year = (date) => date.toLocaleDateString('en-US', { timeZone: EASTERN_TIME_ZONE, year: 'numeric' })
+  const date = new Date(value)
+  return date.toLocaleDateString('en-US', { timeZone: EASTERN_TIME_ZONE, month: 'short', day: 'numeric', ...(year(date) === year(new Date()) ? {} : { year: 'numeric' }) })
 }
 
 function statusLabel(value) {
@@ -121,6 +128,9 @@ export function SupervisorCustomerDirectory({ titled = true }) {
   const [customers, setCustomers] = useState([])
   const [selectedPhone, setSelectedPhone] = useState('')
   const [filters, setFilters] = useState(EMPTY_PLAYER_FILTERS)
+  // The status is picked here, not by the server, so every button can show its own number.
+  const [status, setStatus] = useState('')
+  const [filtersOpen, setFiltersOpen] = useState(false)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [exporting, setExporting] = useState('')
@@ -133,6 +143,8 @@ export function SupervisorCustomerDirectory({ titled = true }) {
   const [askingDelete, setAskingDelete] = useState(false)
   const isMaster = useIsMasterSupervisor()
   const selectedCustomer = customers.find((customer) => customer.phone === selectedPhone) || null
+  const shown = playersWithStatus(customers, status)
+  const activeFilters = activeFilterCount(filters)
   const canEditProfile = selectedCustomer?.status === 'approved'
 
   useEffect(() => {
@@ -263,8 +275,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.message || 'Unable to download the player list.')
-      const rows = data.customers || []
-      downloadCustomersCsv(rows)
+      downloadCustomersCsv(playersWithStatus(data.customers || [], status))
     } catch (exportFailure) {
       setExportError(exportFailure.message || 'Unable to download the player list.')
     } finally {
@@ -274,61 +285,75 @@ export function SupervisorCustomerDirectory({ titled = true }) {
 
   return (
     <section className="supervisor-customer-directory" aria-label="Player Details">
-      <div className="supervisor-directory-panel card-light">
-          <div className="supervisor-directory-heading">
-            <div>
-              {titled && <h3>Player Details</h3>}
-              <p className="supervisor-directory-intro">Find a player to see their deposits, tier and history.</p>
-            </div>
-            <div className="supervisor-directory-actions">
-              <span className="secondary-badge">{loading ? 'Loading' : customers.length}</span>
-              <button type="button" className="ghost-link" onClick={exportCustomers} disabled={loading || Boolean(exporting)}>
-                {exporting ? 'Downloading...' : 'Download player list'}
-              </button>
-            </div>
-          </div>
-          {deletedName && <div className="status-banner success" role="status">{deletedName} was deleted.</div>}
-          {exportError && <div className="status-banner error" role="alert">{exportError}</div>}
-          <PlayerFilters idPrefix="supervisor-player" filters={filters} onChange={updateFilter} onClear={clearFilters} />
-          <div className="data-table-header">
-            {loading ? 'Loading players...' : `Showing ${customers.length} player${customers.length === 1 ? '' : 's'}`}
-          </div>
-          {error && <div className="status-banner error">{error}</div>}
-          <div className="table-scroll supervisor-directory-scroll">
-            <table className="data-table supervisor-directory-table">
-              <thead><tr><th>Name</th><th>Phone Number</th><th>Current Tier</th><th>Approval Status</th><th>Deposits, Tier Period</th><th>All-Time Deposits</th><th>Transactions</th><th>Last Activity</th><th>Signup Date</th></tr></thead>
-              <tbody>
-                {!loading && !error && customers.length === 0 && <tr><td colSpan="9">No players match these filters.</td></tr>}
-                {customers.map((customer) => (
-                  <Fragment key={customer.phone}>
-                    <tr
-                      className="supervisor-directory-customer-row"
-                      tabIndex={0}
-                      aria-selected={selectedPhone === customer.phone}
-                      onClick={() => { setDeletedName(''); setSelectedPhone(customer.phone) }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
-                          event.preventDefault()
-                          setSelectedPhone(customer.phone)
-                        }
-                      }}
-                    >
-                      <td>{customer.name}</td>
-                      <td>{formatPhone(customer.phone)}</td>
-                      <td><TierBadge label={customer.rewardTier} /></td>
-                      <td><StatusBadge text={statusLabel(customer.status)} tone={customer.status === 'approved' ? 'green' : customer.status === 'rejected' ? 'red' : 'info'} /></td>
-                      <td>{formatCurrency(customer.periodVolume)}</td>
-                      <td>{formatCurrency(customer.lifetimeVolume)}</td>
-                      <td>{customer.transactionCount}</td>
-                      <td>{formatDate(customer.lastActivityAt)}</td>
-                      <td>{formatDate(customer.submittedAt)}</td>
-                    </tr>
-                  </Fragment>
-                ))}
-              </tbody>
-            </table>
-          </div>
+      {titled && <h3 className="pl-title">Player Details</h3>}
+      <div className="pl-top">
+        <div className="pl-tools">
+          <label className="pl-search">
+            <Icon name="search" />
+            <input type="search" name="player-search" autoComplete="off" aria-label="Search by name or phone" placeholder="Name or phone" value={filters.search} onChange={(event) => updateFilter('search', event.target.value)} />
+          </label>
+          <button type="button" className="pl-round" aria-label={activeFilters ? `Filters, ${activeFilters} in use` : 'Filters'} title="Filters" aria-expanded={filtersOpen} aria-controls="pl-filters" onClick={() => setFiltersOpen((open) => !open)}>
+            <Icon name="filter" />
+            {activeFilters > 0 && <span className="pl-round-count" aria-hidden="true">{activeFilters}</span>}
+          </button>
+          <button type="button" className={`pl-round ${exporting ? 'is-busy' : ''}`} aria-label={exporting ? 'Downloading the player list' : 'Download player list'} title="Download player list" onClick={exportCustomers} disabled={loading || Boolean(exporting)}>
+            <Icon name="download" />
+          </button>
+        </div>
+        <div className="pl-chips" role="group" aria-label="Show players by status">
+          {statusChips(customers, status).map((chip) => (
+            <button key={chip.value} type="button" className={chip.value === status ? 'is-on' : ''} aria-pressed={chip.value === status} onClick={() => setStatus(chip.value)}>
+              {chip.label} <span>{loading && !customers.length ? '…' : chip.count}</span>
+            </button>
+          ))}
+        </div>
       </div>
+      {filtersOpen && (
+        <div id="pl-filters" className="supervisor-directory-panel card-light pl-filters">
+          <div className="player-filters filters-bar"><PlayerFilterFields idPrefix="supervisor-player" filters={filters} onChange={updateFilter} onClear={clearFilters} withStatus={false} open /></div>
+        </div>
+      )}
+      {deletedName && <div className="status-banner success" role="status">{deletedName} was deleted.</div>}
+      {exportError && <div className="status-banner error" role="alert">{exportError}</div>}
+      {error && <div className="status-banner error" role="alert">{error}</div>}
+      <p className="pl-sr" role="status">{loading ? 'Loading players' : `Showing ${shown.length} player${shown.length === 1 ? '' : 's'}`}</p>
+      {shown.length === 0 && !error && <p className="pl-empty">{loading ? 'Loading players...' : 'No players here.'}</p>}
+      {shown.length > 0 && (
+        <table className="pl-table">
+          <thead><tr><th>Player</th><th>Tier</th><th>Status</th><th>This tier period</th><th>All-time deposits</th><th>Transactions</th><th>Last activity</th><th>Signed up</th><th aria-hidden="true" /></tr></thead>
+          <tbody>
+            {shown.map((customer) => (
+              <tr
+                key={customer.phone}
+                className="pl-row"
+                data-tier={customer.rewardTier}
+                tabIndex={0}
+                aria-selected={selectedPhone === customer.phone}
+                onClick={() => { setDeletedName(''); setSelectedPhone(customer.phone) }}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    setSelectedPhone(customer.phone)
+                  }
+                }}
+              >
+                <td className="pl-player">
+                  <span className="pl-avatar" aria-hidden="true">{initials(customer.name)}</span>
+                  <span className="pl-name"><b>{customer.name}</b><small>{formatPhone(customer.phone)}</small></span>
+                </td>
+                <td className="pl-tier">{customer.rewardTier}</td>
+                <td className="pl-status" data-status={customer.status}><span>{customer.status === 'pending_review' ? 'Pending' : statusLabel(customer.status)}</span></td>
+                <td>{shortCurrency(customer.periodVolume)}</td>
+                <td>{shortCurrency(customer.lifetimeVolume)}</td>
+                <td>{customer.transactionCount}</td>
+                <td>{shortDate(customer.lastActivityAt)}</td>
+                <td>{shortDate(customer.submittedAt)}</td>
+                <td className="pl-go" aria-hidden="true"><Icon name="chevron" /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
       {selectedCustomer && (
         <div className="supervisor-customer-detail-overlay" onClick={() => setSelectedPhone('')}>
           <section

@@ -4478,11 +4478,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 }
 
 .supervisor-directory-panel { min-width: 0; padding: 16px; border-radius: 16px; }
-.supervisor-directory-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 12px; }
-.supervisor-directory-heading h3 { margin: 4px 0 0; color: #f6ebff; }
-.supervisor-directory-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; flex-wrap: wrap; }
-.supervisor-directory-actions .ghost-link { padding: 7px 9px; border: 1px solid rgba(245, 197, 66, 0.32); border-radius: 6px; white-space: nowrap; }
-.supervisor-directory-actions .ghost-link:disabled { cursor: wait; opacity: 0.55; }
 .supervisor-directory-panel .filters-bar { border-color: rgba(245, 197, 66, 0.32); gap: 8px; padding-bottom: 10px; }
 .supervisor-directory-panel .filter-row { gap: 8px; }
 .supervisor-directory-panel .field { gap: 4px; }
@@ -4492,14 +4487,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .supervisor-directory-panel .filter-row.date-ranges { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .supervisor-directory-panel .date-range-field .mini-inputs { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 5px; }
 .supervisor-directory-panel .clear-button { height: 34px; border-color: rgba(245, 197, 66, 0.8); background: linear-gradient(135deg, #8e23ee, #bb42ff); color: #fff; font-size: 0.68rem; }
-.supervisor-directory-panel .data-table-header { color: rgba(228, 214, 255, 0.72); }
-.supervisor-directory-table { min-width: 880px; }
-.supervisor-directory-scroll { height: 420px; overflow: auto; }
-.supervisor-directory-scroll .supervisor-directory-table thead th { position: sticky; top: 0; z-index: 2; background: #160b29; }
-.supervisor-shell .supervisor-directory-panel .data-table thead { background: rgba(7, 1, 25, 0.68); }
-.supervisor-shell .supervisor-directory-panel .data-table th, .supervisor-shell .supervisor-directory-panel .data-table td { border-bottom-color: rgba(245, 197, 66, 0.32); color: #eee4ff; }
-.supervisor-shell .supervisor-directory-panel .data-table tbody tr:hover { background: rgba(124, 34, 213, 0.16); }
-.supervisor-directory-customer-row { cursor: pointer; }
 .supervisor-customer-detail-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 20px; background: rgba(5, 1, 14, 0.78); backdrop-filter: blur(5px); }
 .supervisor-customer-detail-dialog { width: min(1080px, 100%); max-height: min(88vh, 900px); overflow: auto; padding: 22px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 14px; background: linear-gradient(180deg, #23133e, #0f091d); box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55); }
 .supervisor-customer-detail-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
@@ -4586,8 +4573,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .player-filters-more .field.is-range, .player-filters-more .field.is-type,
   .player-filters .field.is-type ~ .field.is-range, .player-filters .clear-button { grid-column: 1 / -1; }
   .player-filters .is-range input[type="date"] { padding: 0 6px; font-size: 14px; }
-  .supervisor-directory-heading { flex-direction: column; align-items: stretch; }
-  .supervisor-directory-actions { justify-content: space-between; }
   .internal-history-table th, .internal-history-table td { padding: 8px 3px; }
   .transactions-table th, .transactions-table td { padding: 10px 5px; }
   .internal-history-table .status-badge { padding: 4px 6px; font-size: 0.66rem; }
@@ -4624,7 +4609,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .upload-history-counts b { color: #f4c542; }
 .upload-history-counts .is-problem b { color: #ff9aa6; }
 
-.supervisor-directory-intro, .basic-section-intro { margin: 4px 0 0; color: rgba(228, 214, 255, 0.72); font-size: 0.82rem; }
+.basic-section-intro { margin: 4px 0 0; color: rgba(228, 214, 255, 0.72); font-size: 0.82rem; }
 .basic-section-intro { margin: 0 0 12px; }
 .internal-usage-grid > div small { display: block; margin-top: 3px; color: #f4c542; font-size: 0.66rem; }
 .internal-totals-title { margin: 14px 0 0; color: #f6ebff; font-size: 0.8rem; }

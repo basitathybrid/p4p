@@ -38,6 +38,8 @@ export function Icon({ name, className = '' }) {
     copy: (<svg {...common}><rect x="8.5" y="8.5" width="11.5" height="11.5" rx="2.5" /><path d="M15.5 8.5V6A2 2 0 0 0 13.5 4H6a2 2 0 0 0-2 2v7.5a2 2 0 0 0 2 2h2.5" /></svg>),
     snow: (<svg {...common}><path d="M12 3v18M4.2 7.5l15.6 9M19.8 7.5l-15.6 9" /><path d="m9.5 4.5 2.5 2 2.5-2M9.5 19.5l2.5-2 2.5 2" /></svg>),
     plus: (<svg {...common}><path d="M12 5v14M5 12h14" /></svg>),
+    filter: (<svg {...common}><path d="M4 7h16M7 12h10M10 17h4" /></svg>),
+    download: (<svg {...common}><path d="M12 4v11M7 10l5 5 5-5M5 20h14" /></svg>),
     search: (<svg {...common}><circle cx="11" cy="11" r="5.5" /><path d="M16 16l4 4" /></svg>),
     calendar: (<svg {...common}><rect x="3.5" y="5.5" width="17" height="15" rx="2" /><path d="M8 3.5v4M16 3.5v4M3.5 9.5h17" /></svg>),
     camera: (<svg {...common}><path d="M4 8h3l1.6-2.5h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" /><circle cx="12" cy="13" r="3.4" /></svg>),
