@@ -6,6 +6,8 @@ import { UsFlag } from '../ui/UsFlag'
 import { askForGameRoom } from '../../roomChoice'
 import { AuthField, AuthPage, PasswordEye } from '../layout/AuthPage'
 import { trackEvent } from '../../analytics'
+import { shouldOfferPasskey } from '../../passkey'
+import { PasskeyOffer, PasskeySignIn } from '../ui/Passkey'
 import { ForgotPassword } from './ForgotPassword'
 
 const sanitizePhoneInput = (value) => {
@@ -30,6 +32,20 @@ export function CustomerLoginPage() {
   })
   useEffect(() => { window.sessionStorage.removeItem('p4p_login_notice') }, [])
   const [loading, setLoading] = useState(false)
+  // Where to go after "Sign in faster next time", which is offered after a password sign-in.
+  const [offerThen, setOfferThen] = useState(null)
+
+  // Keeps the sign-in and returns the page to open.
+  const signedIn = (data, method) => {
+    localStorage.setItem('p4p_user_role', data.role)
+    localStorage.setItem('p4p_customer_token', data.token)
+    localStorage.setItem('p4p_customer_phone', data.phone)
+    trackEvent('login', { method })
+    // Every sign-in asks which game room to open (unless no room has the player as a member).
+    const chooseRoom = data.role === 'customer' && Boolean(data.needsRoomChoice)
+    askForGameRoom(chooseRoom)
+    return chooseRoom ? '/customer/choose-room' : '/customer'
+  }
 
   const handleChange = (event) => {
     const { name, value } = event.target
@@ -83,20 +99,17 @@ export function CustomerLoginPage() {
         return
       }
 
-      localStorage.setItem('p4p_user_role', data.role)
-      localStorage.setItem('p4p_customer_token', data.token)
-      localStorage.setItem('p4p_customer_phone', data.phone)
-      trackEvent('login', { method: 'phone' })
-      // Every sign-in asks which game room to open (unless no room has the player as a member).
-      const chooseRoom = data.role === 'customer' && Boolean(data.needsRoomChoice)
-      askForGameRoom(chooseRoom)
-      navigate(chooseRoom ? '/customer/choose-room' : '/customer')
+      const page = signedIn(data, 'phone')
+      if (data.role === 'customer' && await shouldOfferPasskey().catch(() => false)) setOfferThen(page)
+      else navigate(page)
     } catch (error) {
       setStatus({ type: 'error', message: 'Something went wrong while logging in.' })
     } finally {
       setLoading(false)
     }
   }
+
+  if (offerThen) return <PasskeyOffer onDone={() => navigate(offerThen)} />
 
   if (showPasswordReset) {
     return (
@@ -125,6 +138,7 @@ export function CustomerLoginPage() {
           </AuthField>
         </div>
         <button type="submit" className="auth-button" disabled={loading}><span>{loading ? 'Logging in...' : 'Log In'}</span><Icon name="arrowRight" /></button>
+        <PasskeySignIn disabled={loading} onSignedIn={(data) => navigate(signedIn(data, 'passkey'))} onProblem={(message) => setStatus({ type: message ? 'error' : 'idle', message })} />
         <button type="button" className="auth-link" onClick={() => { setShowPasswordReset(true); setFieldErrors({}); setStatus({ type: 'idle', message: '' }) }}>Forgot password?</button>
       </form>
       <p className="auth-switch">New here? <Link to="/signup">Create an account</Link></p>

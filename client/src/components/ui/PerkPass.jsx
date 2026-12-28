@@ -1,14 +1,14 @@
-import { useEffect, useId, useMemo, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import config from '../../config'
 import { initials } from '../../initials'
-import { nameLines, passLink, qrDrawing, socialLink } from '../../perkPass'
+import { nameLines, passLink, screenLink, socialLink } from '../../perkPass'
 import { shareText } from '../../referrals'
 import { useRemembered } from '../../useRemembered'
 import { requestJson } from '../pages/GameCredit'
 import lion from '../../assets/perk-lion.svg'
-import logo from '../../assets/play4perks-icon.png'
 import { PictureButton } from './PictureButton'
 import { Popup } from './Popup'
+import { QrCode } from './QrCode'
 import './PerkPass.css'
 
 // Everything on the card is drawn (SVG), not a picture, so it is sharp on every screen.
@@ -88,23 +88,6 @@ function TierBadge({ tier }) {
   )
 }
 
-function QrCode({ text, label }) {
-  const { size, squares, eyes, logo: middle } = useMemo(() => qrDrawing(text), [text])
-  return (
-    <svg className="pp-qr" viewBox={`-3 -3 ${size + 6} ${size + 6}`} role="img" aria-label={label}>
-      <rect x="-3" y="-3" width={size + 6} height={size + 6} rx="3" fill="#fff" />
-      <path d={squares} fill="#0d0118" shapeRendering="crispEdges" />
-      {eyes.map(([x, y]) => (
-        <g key={`${x}-${y}`} transform={`translate(${x} ${y})`} fill="#0d0118">
-          <path fillRule="evenodd" d="M1.5 0h4A1.5 1.5 0 0 1 7 1.5v4A1.5 1.5 0 0 1 5.5 7h-4A1.5 1.5 0 0 1 0 5.5v-4A1.5 1.5 0 0 1 1.5 0zM1.5 1a.5.5 0 0 0-.5.5v4a.5.5 0 0 0 .5.5h4a.5.5 0 0 0 .5-.5v-4a.5.5 0 0 0-.5-.5z" />
-          <rect x="2" y="2" width="3" height="3" rx=".6" />
-        </g>
-      ))}
-      <image href={logo} x={middle.at + 0.3} y={middle.at + 0.3} width={middle.wide - 0.6} height={middle.wide - 0.6} />
-    </svg>
-  )
-}
-
 const PICTURES = {
   link: <path d="M10 14a4 4 0 0 0 5.7 0l3.2-3.2a4 4 0 0 0-5.7-5.7l-1.2 1.2M14 10a4 4 0 0 0-5.7 0l-3.2 3.2a4 4 0 0 0 5.7 5.7l1.2-1.2" />,
   share: <path d="M12 15V3.5M8 7l4-3.5L16 7M7.5 10.5H5.5v10h13v-10h-2" />,
@@ -177,18 +160,29 @@ function ShareButtons({ link, pass }) {
   )
 }
 
+const MARK_REFRESH_MS = 4 * 60 * 1000
+
 export function PerkPass({ application, tier, profileImage }) {
   const [pass, setPass] = useRemembered('perk-pass')
   const [failed, setFailed] = useState(false)
   const [open, setOpen] = useState('')
   const [saved, setSaved] = useState(null)
   useEffect(() => {
-    requestJson(config.REST_API.Customer.PerkPass, 'customer').then((data) => { setPass(data); setFailed(false) }).catch(() => setFailed(true))
+    const load = () => {
+      if (document.visibilityState === 'hidden') return
+      requestJson(config.REST_API.Customer.PerkPass, 'customer').then((data) => { setPass(data); setFailed(false) }).catch(() => setFailed(true))
+    }
+    load()
+    // The mark in the QR code is only good for some minutes, so it is renewed while the pass is open.
+    const timer = window.setInterval(load, MARK_REFRESH_MS)
+    document.addEventListener('visibilitychange', load)
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', load) }
   }, [setPass])
 
   const player = { ...application, ...saved }
   const [first, rest] = nameLines(player.name)
   const link = pass && passLink(window.location.origin, pass)
+  const onScreen = pass && screenLink(link, pass.mark)
   // The longest part of a name decides its size, so it always fits on its line.
   const fit = (text) => ({ '--letters': Math.max(6, text.length) })
 
@@ -213,7 +207,7 @@ export function PerkPass({ application, tier, profileImage }) {
         <div className="pp-invite">
           <div className="pp-earn"><Drawing name="friends" /><b>{pass && !pass.referrals ? <>Play<br />together</> : <>Refer<br />&amp; earn</>}</b></div>
           {link
-            ? <button type="button" className="pp-qr-button" aria-label="Show my QR code bigger" onClick={() => setOpen('qr')}><QrCode text={link} label="My QR code" /></button>
+            ? <button type="button" className="pp-qr-button" aria-label="Show my QR code bigger" onClick={() => setOpen('qr')}><QrCode text={onScreen} label="My QR code" /></button>
             : <span className="pp-qr-button is-empty">{failed ? 'No connection' : ''}</span>}
           {link ? <ShareButtons link={link} pass={pass} /> : <div className="pp-share" />}
         </div>
@@ -249,8 +243,8 @@ export function PerkPass({ application, tier, profileImage }) {
       {open === 'qr' && (
         <Popup className="pp-big" labelledBy="pp-big-title" onClose={() => setOpen('')}>
           <h2 id="pp-big-title">{first}’s Perk Pass</h2>
-          <QrCode text={link} label="My QR code" />
-          <p>A friend can scan this with their phone’s camera to join your game room.</p>
+          <QrCode text={onScreen} label="My QR code" />
+          <p>A friend can scan this with their phone’s camera to join your game room. Staff of another game room can scan it to sign you up there.</p>
         </Popup>
       )}
     </div>

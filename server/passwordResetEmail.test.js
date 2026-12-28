@@ -29,6 +29,7 @@ test('a code by email changes the password, once, and only for the right account
     if (sql.includes('SELECT DISTINCT LOWER')) return [(emails[params[0]] || []).map((email) => ({ email }))];
     if (sql.includes('SELECT 1 FROM customers')) return [emails[params[0]] ? [{ 1: 1 }] : []];
     if (sql.includes('UPDATE customers SET password_hash')) { saved.set(params[1], params[0]); return [{ affectedRows: 1 }]; }
+    if (sql.includes('DELETE FROM player_passkeys WHERE phone = ?')) { return [{ affectedRows: 1 }]; }
     throw new Error(`Unexpected query: ${sql}`);
   });
   const server = app.listen(0);

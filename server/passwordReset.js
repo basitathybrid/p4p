@@ -147,6 +147,8 @@ router.post('/reset', async (req, res) => {
       return res.status(400).json({ success: false, code: 'CODE_INVALID', message: 'This code is wrong or has expired. Check it, or ask for a new one.' });
     }
     await updateCustomerPassword(phone, password);
+    // Whoever knew the old password may have added their own face or finger. The owner turns it on again.
+    await db.query('DELETE FROM player_passkeys WHERE phone = ?', [phone]);
     emailCodes.delete(phone);
     tryLimit.clear(phone);
     codeLimit.clear(phone);

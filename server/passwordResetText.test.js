@@ -24,13 +24,16 @@ const { createLimiter, MAX_CODES, MAX_TRIES, WINDOW_MS } = require('./passwordRe
 
 const AVA = '19195550147';
 
+const passkeysRemoved = []; // players whose face or fingerprint sign-in was switched off
 async function start(t) {
+  passkeysRemoved.length = 0;
   const accounts = new Map([[AVA, 'old'], ['19195550148', 'old'], ['19195550149', 'old']]);
   sent.length = 0; checked.length = 0; rightCode = ''; twilioDown = false;
   t.mock.method(console, 'error', () => {});
   t.mock.method(db, 'query', async (sql, params = []) => {
     if (sql.includes('SELECT 1 FROM customers')) return [accounts.has(params[0]) ? [{ 1: 1 }] : []];
     if (sql.includes('UPDATE customers SET password_hash = ? WHERE phone = ?')) { accounts.set(params[1], params[0]); return [{ affectedRows: 1 }]; }
+    if (sql.includes('DELETE FROM player_passkeys WHERE phone = ?')) { passkeysRemoved.push(params[0]); return [{ affectedRows: 1 }]; }
     throw new Error(`Unexpected query: ${sql}`);
   });
   const server = app.listen(0);
@@ -62,6 +65,7 @@ test('a player gets a code by text and chooses a new password with it', async (t
   const right = await post('reset', { phone: '9195550147', code: '123456', password: 'my-new-password' });
   assert.equal(right.status, 200);
   assert.equal(await bcrypt.compare('my-new-password', accounts.get(AVA)), true);
+  assert.deepEqual(passkeysRemoved, [AVA], 'only once, and not for the wrong tries before');
 
   const saved = accounts.get(AVA);
   assert.equal((await post('reset', { phone: '9195550147', code: '123456', password: 'someone-else' })).body.code, 'CODE_INVALID', 'a code works once');

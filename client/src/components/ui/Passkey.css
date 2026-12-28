@@ -1,0 +1,35 @@
+/* Sign in with face or fingerprint (Passkey.jsx). */
+.passkey-icons { display: inline-flex; flex: none; align-items: center; gap: 6px; color: #ffd95a; }
+.passkey-icons svg { width: 22px; height: 22px; }
+.auth-second.passkey-sign-in { font-size: 15.5px; line-height: 1.2; }
+.passkey-or { display: flex; align-items: center; gap: 12px; color: #cbb6e4; font-size: 13px; }
+.passkey-or::before, .passkey-or::after { content: ''; flex: 1; height: 1px; background: rgba(245, 197, 66, .35); }
+
+.passkey-offer { display: grid; justify-items: center; gap: 14px; width: 100%; }
+.passkey-offer .passkey-icons { gap: 16px; padding: 16px 26px; border: 1.5px solid rgba(245, 197, 66, .6); border-radius: 22px; background: linear-gradient(145deg, rgba(49, 0, 75, .92), rgba(17, 0, 30, .94)); }
+.passkey-offer .passkey-icons svg { width: 54px; height: 54px; }
+.passkey-offer ul { display: grid; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.passkey-offer li { display: flex; align-items: flex-start; gap: 9px; color: #fff; font-size: 14.5px; line-height: 1.4; }
+.passkey-offer li svg { flex: none; width: 17px; height: 17px; margin-top: 2px; color: #7ee8a8; }
+.passkey-offer .auth-link { min-height: 44px; padding: 0 18px; }
+.passkey-offer p { margin: -6px 0 0; color: #cbb6e4; font-size: 12.5px; text-align: center; }
+
+.passkey-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.passkey-list li { display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 6px 6px 6px 14px; border: 1px solid rgba(245, 197, 66, .3); border-radius: 13px; background: rgba(13, 4, 32, .4); }
+.passkey-list li > span { flex: 1; min-width: 0; }
+.passkey-list b { display: block; color: #fff; font-size: 15px; }
+.passkey-list small { color: #cdbcf0; font-size: 12.5px; }
+.passkey-list button { flex: none; min-height: 44px; padding: 0 12px; border: 0; background: none; color: #ff9db5; font: 700 14px 'Manrope', Arial, sans-serif; cursor: pointer; }
+.passkey-list button:disabled { opacity: .6; }
+.passkey-settings .edit-btn { margin-top: 12px; }
+
+@media (max-height: 480px) {
+  .passkey-offer { gap: 10px; }
+  .passkey-offer .passkey-icons { padding: 8px 20px; }
+  .passkey-offer .passkey-icons svg { width: 38px; height: 38px; }
+}
+@media (max-width: 350px) {
+  .auth-second.passkey-sign-in { gap: 7px; padding: 8px 10px; font-size: 14px; }
+  .passkey-sign-in .passkey-icons { gap: 3px; }
+  .passkey-sign-in .passkey-icons svg { width: 19px; height: 19px; }
+}

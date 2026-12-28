@@ -8,6 +8,10 @@ export function passLink(origin, { roomCode, code, referrals }) {
   return referrals ? referralLink(origin, roomCode, code) : `${origin}/signup?room=${encodeURIComponent(roomCode)}&pass=${encodeURIComponent(code)}`
 }
 
+// The QR code on the player's own screen also holds the mark that lets staff add them (the server's
+// signupScan.js). The link they copy or share never has it.
+export const screenLink = (link, mark) => (mark ? `${link}&t=${encodeURIComponent(mark)}` : link)
+
 const LOGO_PART = 0.24 // the lion covers this part of the width; level H can lose 30% of the squares
 
 // The QR code as one drawing, sharp at every size: { size, squares, eyes, logo } in squares.

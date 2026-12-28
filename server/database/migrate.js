@@ -1764,6 +1764,27 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Sign in with face or fingerprint: the public half of each player's keys (passkeys.js).
+    id: '070_player_passkeys',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS player_passkeys (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        phone VARCHAR(20) NOT NULL,
+        credential_hash CHAR(64) NOT NULL,
+        credential_id VARCHAR(1400) CHARACTER SET ascii NOT NULL,
+        public_key VARCHAR(1200) CHARACTER SET ascii NOT NULL,
+        algorithm SMALLINT NOT NULL,
+        site VARCHAR(100) NOT NULL,
+        sign_count BIGINT UNSIGNED NOT NULL DEFAULT 0,
+        device VARCHAR(20) NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        last_used_at DATETIME NULL,
+        UNIQUE KEY uq_player_passkeys_credential (credential_hash),
+        KEY idx_player_passkeys_phone (phone)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

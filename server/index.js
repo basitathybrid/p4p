@@ -53,6 +53,7 @@ const referrals = require('./referrals');
 const promos = require('./promos');
 const dailySpin = require('./dailySpin');
 const pushNotifications = require('./pushNotifications');
+const passkeys = require('./passkeys');
 const { rewardMissions } = require('./commentRewards');
 const { router: cashbackRouter } = require('./cashback');
 const { CASHBACK_POINTS_SQL } = require('./cashbackService');
@@ -429,6 +430,33 @@ app.post('/api/signup/verify', async (req, res) => {
   }
 });
 
+// What a player gets once we know it is them, by password or by passkey: { status, body }.
+async function openCustomerSession(phone) {
+  // One login, possibly several game rooms: open the room they used last.
+  const choice = await pickLoginRoom(phone);
+  if (!choice.gameRoomId) {
+    if (await playsInFrozenRoom(phone)) return { status: 403, body: { success: false, code: 'ROOM_FROZEN', message: FROZEN_MESSAGE } };
+    if (await leftEveryRoom(phone)) return { status: 403, body: { success: false, code: 'NO_GAME_ROOM', message: 'You have no game room right now. To play again, sign up with a game room ID.' } };
+    return { status: 401, body: { success: false, code: 'INVALID_CREDENTIALS', message: 'Phone number or password is incorrect.' } };
+  }
+  await recordCustomerLogin(phone, choice.gameRoomId);
+  await rememberCustomerRoom(phone, choice.gameRoomId);
+  const application = await getApplication(phone, choice.gameRoomId);
+  return {
+    status: 200,
+    body: {
+      success: true,
+      token: signCustomerToken(phone, choice.gameRoomId),
+      role: 'customer',
+      phone,
+      status: application ? application.status : null,
+      gameRoomId: choice.gameRoomId,
+      gameRooms: choice.memberships,
+      needsRoomChoice: choice.needsRoomChoice,
+    },
+  };
+}
+
 app.post('/api/auth/login', async (req, res) => {
   try {
     const { phone, email, username, identifier, password, portal } = req.body || {};
@@ -437,28 +465,8 @@ app.post('/api/auth/login', async (req, res) => {
     const customerResult = await loginCustomer(loginIdentifier, password);
 
     if (customerResult.success) {
-      // One login, possibly several game rooms: open the room they used last.
-      const choice = await pickLoginRoom(customerResult.phone);
-      if (!choice.gameRoomId) {
-        if (await playsInFrozenRoom(customerResult.phone)) return res.status(403).json({ success: false, code: 'ROOM_FROZEN', message: FROZEN_MESSAGE });
-        if (await leftEveryRoom(customerResult.phone)) return res.status(403).json({ success: false, code: 'NO_GAME_ROOM', message: 'You have no game room right now. To play again, sign up with a game room ID.' });
-        return res.status(401).json({ success: false, code: 'INVALID_CREDENTIALS', message: 'Phone number or password is incorrect.' });
-      }
-      await recordCustomerLogin(customerResult.phone, choice.gameRoomId);
-      await rememberCustomerRoom(customerResult.phone, choice.gameRoomId);
-      const application = await getApplication(customerResult.phone, choice.gameRoomId);
-      const token = signCustomerToken(customerResult.phone, choice.gameRoomId);
-
-      return res.status(200).json({
-        success: true,
-        token,
-        role: 'customer',
-        phone: customerResult.phone,
-        status: application ? application.status : null,
-        gameRoomId: choice.gameRoomId,
-        gameRooms: choice.memberships,
-        needsRoomChoice: choice.needsRoomChoice,
-      });
+      const { status, body } = await openCustomerSession(customerResult.phone);
+      return res.status(status).json(body);
     }
 
     if (customerResult.code === 'SIGNUP_LOCKED') {
@@ -513,8 +521,10 @@ app.post('/api/auth/login', async (req, res) => {
 
 app.use('/api/auth/forgot-password', require('./passwordReset').router);
 app.use('/api/auth/set-password', roomOwner.publicRouter);
+app.use('/api/auth/passkey', passkeys.signInRouter(openCustomerSession));
 app.use('/api/supervisor/game-rooms', roomOwner.router);
 app.use('/api/supervisor/players', require('./playerRemoval').router);
+app.use('/api/supervisor/scan', require('./signupScan').router);
 
 app.get('/api/auth/session', requireAuth(), (req, res) => {
   if (!['customer', 'basic', 'supervisor'].includes(req.user.role)) {
@@ -552,6 +562,7 @@ app.use('/api/customer/game-rooms', require('./roomExit').router);
 app.use('/api/customer/details', require('./playerDetails').router);
 app.use('/api/customer/perk-pass', require('./perkPass').router);
 app.use('/api/customer/social-links', require('./socialLinks').router);
+app.use('/api/customer/passkeys', passkeys.router);
 
 app.get('/api/customer/game-rooms', requireCustomerAuth, async (req, res) => {
   try {

@@ -7,6 +7,7 @@ const { requireCustomerAuth } = require('./auth');
 const { requestRoomId } = require('./gameRooms');
 const { isFeatureOn } = require('./roomFeatures');
 const { getOrCreateCode, getSettings } = require('./referrals');
+const { passMark } = require('./signupScan');
 
 const router = express.Router();
 
@@ -20,7 +21,9 @@ router.get('/', requireCustomerAuth, async (req, res) => {
       isFeatureOn(gameRoomId, 'referrals'),
     ]);
     const referrals = settings.enabled && featureOn;
-    return res.json({ success: true, code: await getOrCreateCode(req.customerPhone, gameRoomId), roomCode: String(room.room_code), referrals, friendReward: referrals ? settings.friendReward : 0 });
+    const code = await getOrCreateCode(req.customerPhone, gameRoomId);
+    // `mark` is only for the QR code on the screen (signupScan.js), never for the link they share.
+    return res.json({ success: true, code, mark: passMark(code), roomCode: String(room.room_code), referrals, friendReward: referrals ? settings.friendReward : 0 });
   } catch (error) {
     console.error('load perk pass failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Something went wrong. Please try again.' });

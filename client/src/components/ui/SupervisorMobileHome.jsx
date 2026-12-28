@@ -10,6 +10,7 @@ import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 export const SUPERVISOR_HOME_TILES = [
   { label: 'Home', picture: 'home', to: '/supervisor', tone: 'home', current: true },
   { label: 'Members Approval', picture: 'approvals', to: '/supervisor/approvals', tone: 'blue' },
+  { label: 'Sign Up Scanner', picture: 'scanner', to: '/supervisor/scan', tone: 'gold' },
   { label: 'Player Details', picture: 'players', to: '/supervisor/customers', tone: 'cyan' },
   { label: 'All Transactions', picture: 'transactions', to: '/supervisor/transactions', tone: 'green' },
   { label: 'P3M Manual Upload', picture: 'upload', to: '/supervisor/uploads', tone: 'purple' },

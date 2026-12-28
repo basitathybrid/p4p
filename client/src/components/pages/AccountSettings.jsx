@@ -6,6 +6,7 @@ import { PageTitle, StaffTitle, TilePicture } from '../ui/PageTitle'
 import { initials } from '../../initials'
 import { FeedTierSwitch } from '../feed/FeedTierSwitch'
 import { PushSettings } from '../ui/PushApp'
+import { PasskeySettings } from '../ui/Passkey'
 import { LoungeNickname } from '../ui/LoungeNickname'
 
 const ACCOUNT_CONFIG = {
@@ -254,6 +255,8 @@ export function AccountSettings({ role, onProfileChange, displayUser }) {
       )}
 
       {role === 'customer' && <PushSettings />}
+
+      {role === 'customer' && <PasskeySettings />}
 
       {role === 'customer' && <LoungeNickname />}
 

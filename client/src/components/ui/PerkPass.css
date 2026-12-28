@@ -53,7 +53,6 @@
 .pp-earn b { color: #fff; font-size: 12px; font-weight: 800; line-height: 1.2; text-transform: uppercase; }
 .pp-qr-button { display: block; box-sizing: border-box; width: 34cqw; max-width: 158px; aspect-ratio: 1; padding: 0; border: 0; border-radius: 12px; background: none; box-shadow: 0 0 0 2px rgba(255, 201, 60, .55); }
 .pp-qr-button.is-empty { display: grid; place-items: center; background: rgba(255, 255, 255, .1); color: #cdbcf0; font-size: 12px; }
-.pp-qr { width: 100%; height: auto; }
 .pp-share { display: grid; gap: 8px; min-width: 0; }
 .pp-share h3 { color: #fff; font-size: 12px; font-weight: 800; letter-spacing: .02em; line-height: 1.2; text-align: center; text-transform: uppercase; }
 .pp-share button { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 8px; border: 1.5px solid #ffc93c; border-radius: 99px; background: rgba(13, 1, 24, .7); color: #fff; font-size: 13.5px; font-weight: 700; white-space: nowrap; }
@@ -123,7 +122,7 @@
 
 .pp-big .popup-card, .pp-form .popup-card { padding: 22px 20px 20px; text-align: center; }
 .pp-big h2, .pp-form h2 { margin: 0 34px; overflow-wrap: anywhere; color: #ffd95a; font-size: 20px; line-height: 1.25; }
-.pp-big .pp-qr { display: block; width: min(290px, 100%, calc(100dvh - 190px)); margin: 14px auto 0; }
+.pp-big .qr-code { display: block; width: min(290px, 100%, calc(100dvh - 190px)); margin: 14px auto 0; }
 .pp-big p, .pp-form p { margin: 10px 0 0; color: #d9cbf3; font-size: 13.5px; line-height: 1.4; text-wrap: balance; }
 .pp-form form { display: grid; gap: 11px; margin-top: 14px; text-align: left; }
 .pp-form label { display: grid; gap: 4px; color: #dda6ff; font-size: 13px; font-weight: 700; }

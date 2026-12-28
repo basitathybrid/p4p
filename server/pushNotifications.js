@@ -31,7 +31,7 @@ const easternHour = (now) => Number(toEasternWallTime(now.toISOString()).slice(1
 const isQuiet = (now) => easternHour(now) >= QUIET.from || easternHour(now) < QUIET.to;
 
 // The answer to something the player just did or asked for: also sent at night.
-const RIGHT_AWAY = /^(game-credit|game-account|birthday-(verified|rejected|freeplay-given)|feed-review|comment-reward|promo|cashback):/;
+const RIGHT_AWAY = /^(game-credit|game-account|birthday-(verified|rejected|freeplay-given)|feed-review|comment-reward|promo|cashback|room-scan|passkey-added):/;
 // Written when the player opens the app, so they are looking at it already.
 const SEEN_ALREADY = /^daily-reward:/;
 

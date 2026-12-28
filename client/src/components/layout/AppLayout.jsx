@@ -161,6 +161,7 @@ function AppShell({ route, children }) {
     'Player Details': PICTURES.players,
     'Rewards & Tiers': PICTURES.tiers,
     'Members Approval': PICTURES.approvals,
+    'Sign Up Scanner': PICTURES.scanner,
     'Game Credit': PICTURES.claim,
     'Game Accounts': PICTURES.complete,
     'Game Credit Configuration': PICTURES.creditSettings,
@@ -186,6 +187,7 @@ function AppShell({ route, children }) {
   }
   const supervisorPaths = {
     'Members Approval': '/supervisor/approvals',
+    'Sign Up Scanner': '/supervisor/scan',
     'Player Details': '/supervisor/customers',
     'Audit Logs': '/supervisor/audit-logs',
     'All Transactions': '/supervisor/transactions',
