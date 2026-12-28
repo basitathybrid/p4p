@@ -1703,6 +1703,23 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // The picture behind a promo's alert box, chosen by the room's staff (promoPicture.js).
+    id: '066_promo_pictures',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS promo_pictures (
+        game_room_id INT UNSIGNED NOT NULL,
+        kind VARCHAR(20) NOT NULL,
+        image_type VARCHAR(20) NOT NULL,
+        image_data MEDIUMBLOB NOT NULL,
+        version CHAR(16) NOT NULL,
+        updated_by VARCHAR(120) NULL,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        PRIMARY KEY (game_room_id, kind),
+        CONSTRAINT fk_promo_pictures_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

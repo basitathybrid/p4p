@@ -62,6 +62,8 @@ const config = {
       Run: (id, day) => `${ROOT_URL}promos/runs/${id}${day ? `?day=${day}` : ''}`,
       ApproveAll: (id) => `${ROOT_URL}promos/runs/${id}/approve`,
       Award: (id, action) => `${ROOT_URL}promos/awards/${id}/${action}`,
+      Picture: (kind) => `${ROOT_URL}promo-picture/${kind}`,
+      Image: (kind, { room, version }) => `${ROOT_URL}promo-picture/${room}/${kind}/image?v=${encodeURIComponent(version)}`,
     },
     DailySpin: {
       Me: `${ROOT_URL}spin/me`,

@@ -8,6 +8,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import { PageTitle, StaffTitle, TilePicture } from '../ui/PageTitle'
 import { PromoCard, useMyPromos } from '../ui/PromoCard'
+import { PromoPictureEditor } from '../ui/PromoPictureEditor'
 import { CommentPromo, CommentWinners, useCommentRewards } from './CommentPromo'
 import { SettingSuggestions } from '../ui/SettingSuggestions'
 import './GameCredit.css'
@@ -191,6 +192,7 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
         </div>
         {promo.updatedBy && <p className="gc-muted gc-small">Last changed by {promo.updatedBy}</p>}
       </form>
+      <PromoPictureEditor promo={promo} onSaved={onSaved} />
     </section>
   )
 }

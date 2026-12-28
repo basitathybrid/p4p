@@ -123,6 +123,24 @@ export async function makeCover({ file, image, width, height }, view) {
   return { blob, type: 'image/jpeg' }
 }
 
+// Returns { blob, type } of the picture behind a promo: its shape stays, and it is shrunk so it
+// loads fast. The box cuts off what does not fit.
+export async function makePromoPicture(file) {
+  const { image, width, height } = await openBannerImage(file)
+  const canvas = document.createElement('canvas')
+  Object.assign(canvas, fitWidth(width, height, 1000))
+  const context = canvas.getContext('2d')
+  context.fillStyle = '#1a0a2e'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.imageSmoothingQuality = 'high'
+  context.drawImage(image, 0, 0, canvas.width, canvas.height)
+  for (const quality of [0.8, 0.65, 0.5]) {
+    const blob = await toBlob(canvas, quality)
+    if (blob && blob.size <= 1024 * 1024) return { blob, type: 'image/jpeg' }
+  }
+  throw new Error('That picture could not be saved. Please pick a different one.')
+}
+
 export const LOGO_SIZE = 320
 
 // A logo's size after shrinking: its longest side is at most LOGO_SIZE, its shape stays.

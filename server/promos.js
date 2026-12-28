@@ -22,6 +22,7 @@ const { requestRoomId } = require('./gameRooms');
 const { loadConfig } = require('./gameCredit');
 const { addDays, easternDateString, easternIso, toEasternWallTime } = require('./easternTime');
 const { isFeatureOn } = require('./roomFeatures');
+const { promoPictures } = require('./promoPicture');
 
 const KINDS = ['first_players', 'happy_hour'];
 const NAMES = { first_players: 'First players bonus', happy_hour: 'Happy hour' };
@@ -456,6 +457,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
     const now = new Date();
     const today = easternDateString(now);
     const promos = [];
+    const pictures = await promoPictures(gameRoomId);
     for (const promo of await getPromos(db, gameRoomId)) {
       const { rules, kind } = promo;
       const next = promo.enabled && kind === 'happy_hour' ? nextHappyHour(rules, now) : null;
@@ -470,7 +472,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
         continue;
       }
       promos.push({
-        kind, players: rules.players, minDeposit: rules.minDeposit, points: rules.points, times: rules.times,
+        kind, picture: pictures[kind] || null, players: rules.players, minDeposit: rules.minDeposit, points: rules.points, times: rules.times,
         placesLeft: rules.players ? Math.max(0, rules.players - await placesTaken(db, gameRoomId, promo, today)) : null,
         ...(next ? { fromHour: rules.fromHour, toHour: rules.toHour, days: rules.days, lastDay: rules.lastDay, ...next } : {}),
         mine: mine.map((award) => ({ status: award.status, points: Number(award.points), deposit: Number(award.deposit), at: easternIso(award.at) })),
@@ -486,7 +488,7 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
   try {
     const gameRoomId = requestRoomId(req);
     const today = easternDateString();
-    const [[runRows], [totals], { pointsPerDollar }, promos] = await Promise.all([
+    const [[runRows], [totals], { pointsPerDollar }, promos, pictures] = await Promise.all([
       db.query(`${RUN_SQL} WHERE game_room_id = ? ORDER BY id DESC LIMIT 40`, [gameRoomId]),
       db.query(
         `SELECT run_id, COUNT(DISTINCT CASE WHEN status IN ('given', 'waiting', 'checking') THEN phone END) AS players,
@@ -496,6 +498,7 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
       ),
       loadConfig(db, gameRoomId),
       getPromos(db, gameRoomId),
+      promoPictures(gameRoomId),
     ]);
     const totalOf = new Map(totals.map((row) => [Number(row.run_id), row]));
     const runs = runRows.map(readRun).map((run) => ({
@@ -503,6 +506,7 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
       players: Number(totalOf.get(run.id)?.players || 0), points: Number(totalOf.get(run.id)?.points || 0), waiting: Number(totalOf.get(run.id)?.waiting || 0),
     }));
     for (const promo of promos) {
+      promo.picture = pictures[promo.kind] || null;
       promo.taken = promo.enabled ? await placesTaken(db, gameRoomId, promo, today) : 0;
       if (promo.enabled && promo.kind === 'happy_hour') promo.next = nextHappyHour(promo.rules, new Date());
       if (!promo.enabled || (promo.kind === 'happy_hour' && !promo.next)) promo.endedUntil = (await endedPromo(db, gameRoomId, promo, new Date()))?.until || null;

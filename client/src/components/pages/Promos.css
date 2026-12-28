@@ -92,3 +92,9 @@
   .pm-comments td[data-label='Comment'], .pm-comments td.gc-view-cell { grid-column: 1 / -1; }
   .pm-comments td[data-label='Comment'] { color: #f0e4ff; text-align: left; }
 }
+
+/* The picture behind the alert box (PromoPictureEditor.jsx). */
+.pm-look { display: grid; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid rgba(245, 197, 66, 0.32); }
+.pm-look > b { color: #fff; }
+.pm-look > small { color: #a993c4; font-size: .78rem; }
+.pm-look-buttons { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -51,6 +51,11 @@ export function PromoCard({ promo, onOver, detailed = false }) {
   // The hour is over: ask for the next one.
   useEffect(() => { if (state.over) over.current?.() }, [state.over])
 
+  // The staff's own picture, if any, goes behind the text.
+  const look = promo.picture
+    ? { className: ' promo-backed', style: { '--promo-picture': `url("${config.REST_API.Promos.Image(promo.kind, promo.picture)}")` } }
+    : { className: '' }
+
   const content = (
     <>
       <TilePicture name={PROMO_PICTURES[promo.kind]} className={`promo-picture${timed ? '' : ' is-megaphone'}`} />
@@ -66,8 +71,8 @@ export function PromoCard({ promo, onOver, detailed = false }) {
     </>
   )
   return detailed
-    ? <section className="promo-card is-detailed" aria-label={offer.title}>{content}</section>
-    : <Link to="/customer/promos" className="promo-card">{content}<Icon name="chevron" className="promo-go" /></Link>
+    ? <section className={`promo-card is-detailed${look.className}`} style={look.style} aria-label={offer.title}>{content}</section>
+    : <Link to="/customer/promos" className={`promo-card${look.className}`} style={look.style}>{content}<Icon name="chevron" className="promo-go" /></Link>
 }
 
 // For a day after a promo has ended.

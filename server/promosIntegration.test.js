@@ -203,6 +203,29 @@ test('Promos, from switching on to points, refunds and removal', { skip: !ready 
   assert.equal((await seen(fay)).filter((promo) => promo.ended).length, 2);
   assert.equal((await call('PUT', 'promos/happy_hour', staff, happy)).status, 200);
 
+  // ----- The staff's own picture behind the alert box -----
+  const base = `http://127.0.0.1:${server.address().port}/api/promo-picture`;
+  const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), Buffer.from('promo')]);
+  const send = async (token, method, kind, body, type = 'image/png') => {
+    const response = await fetch(`${base}/${kind}`, { method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(body ? { 'Content-Type': type } : {}) }, body });
+    return { status: response.status, body: await response.json() };
+  };
+  const pictureOf = async () => (await seen(fay)).find((promo) => promo.kind === 'happy_hour').picture;
+  assert.equal(await pictureOf(), null);
+  assert.equal((await send(null, 'PUT', 'happy_hour', png)).status, 401);
+  assert.equal((await send(player, 'PUT', 'happy_hour', png)).status, 403);
+  assert.equal((await send(staff, 'PUT', 'nothing', png)).status, 404);
+  assert.equal((await send(staff, 'PUT', 'happy_hour', 'not a picture')).status, 400);
+  assert.equal((await send(staff, 'PUT', 'happy_hour', '<svg/>', 'image/svg+xml')).status, 400);
+  const { picture } = (await send(staff, 'PUT', 'happy_hour', png)).body;
+  assert.deepEqual(await pictureOf(), picture);
+  assert.deepEqual((await call('GET', 'promos/manage', staff)).body.promos.map((promo) => promo.picture), [null, picture]);
+  const image = await fetch(`${base}/1/happy_hour/image?v=${picture.version}`);
+  assert.deepEqual([image.headers.get('content-type'), Buffer.from(await image.arrayBuffer()).equals(png)], ['image/png', true]);
+  assert.equal((await fetch(`${base}/2/happy_hour/image`)).status, 404, "another room's box stays plain");
+  assert.equal((await send(staff, 'DELETE', 'happy_hour')).body.picture, null);
+  assert.equal(await pictureOf(), null);
+
   // The platform owner switches Promos off for the room: running promos end.
   await db.query("INSERT INTO game_room_features (game_room_id, feature_key, enabled) VALUES (1, 'promos', 0) ON DUPLICATE KEY UPDATE enabled = 0");
   assert.equal((await call('GET', 'promos/me', player)).status, 403);

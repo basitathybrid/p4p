@@ -8,6 +8,11 @@
   border: 1.5px solid #ffc83d; border-radius: 20px;
   background: radial-gradient(70% 90% at 100% 0%, rgba(162, 60, 255, 0.3), transparent 70%), linear-gradient(140deg, #3a1468, #1a0a2e);
 }
+/* The staff's own picture: darkened, most behind the text, so it always reads. */
+.promo-card.promo-backed { background: linear-gradient(90deg, rgba(18, 7, 31, 0.8), rgba(18, 7, 31, 0.68) 60%, rgba(18, 7, 31, 0.38)), var(--promo-picture) center / cover, #1a0a2e; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85); }
+.promo-card.promo-backed .promo-copy > span { color: #f7efff; }
+.promo-card.promo-backed .promo-copy .promo-mine { color: #ffcf78; }
+.promo-card.promo-backed .promo-copy .promo-mine.is-ok { color: #6fe39a; }
 a.promo-card:hover { border-color: #ffe08a; }
 a.promo-card:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .promo-card .promo-picture { flex: none; width: 48px; height: 48px; }
