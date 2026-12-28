@@ -151,6 +151,7 @@ const config = {
       Mine: `${ROOT_URL}customer/game-rooms`,
       Switch: (id) => `${ROOT_URL}customer/game-rooms/${encodeURIComponent(id)}/switch`,
       Join: `${ROOT_URL}customer/game-rooms/join`,
+      Leave: (id) => `${ROOT_URL}customer/game-rooms/${encodeURIComponent(id)}/leave`,
     },
     OwnerRooms: {
       List: `${ROOT_URL}supervisor/game-rooms`,

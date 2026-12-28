@@ -30,7 +30,7 @@ async function listMemberships(phone, conn = db) {
   const [rows] = await conn.query(
     `SELECT a.game_room_id, a.status, a.submitted_at, r.name, r.room_code
      FROM applications a JOIN game_rooms r ON r.id = a.game_room_id
-     WHERE a.phone = ? AND r.is_active = 1
+     WHERE a.phone = ? AND r.is_active = 1 AND a.left_at IS NULL
      ORDER BY a.submitted_at, a.game_room_id`,
     [phone],
   );
@@ -73,6 +73,12 @@ async function isRoomFrozen(roomId, conn = db) {
   return Boolean(rows[0]) && !Number(rows[0].is_active);
 }
 
+// When a player last deleted this room from their list (roomExit.js), long ago for everyone else:
+// what they earned until then no longer counts. `clock` is the column's own clock: left_at (the
+// database's), left_at_utc or left_at_eastern. `phone` and `room` are columns of the outer query.
+const leftSql = (clock, phone, room) => `COALESCE((SELECT room_exit.${clock} FROM player_room_exits room_exit
+  WHERE room_exit.phone = ${phone} AND room_exit.game_room_id = ${room}), '1000-01-01')`;
+
 // True when the player is a current member of the room: approved, or waiting for approval.
 // A player the room turned down is no longer a member, so an old sign-in opens nothing there.
 async function isActiveMember(phone, roomId, conn = db) {
@@ -113,5 +119,6 @@ module.exports = {
   isActiveMember,
   isRoomFrozen,
   OWNER_IN_ROOM_SQL,
+  leftSql,
   FROZEN_MESSAGE,
 };

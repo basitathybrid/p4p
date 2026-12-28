@@ -40,7 +40,8 @@ function mapApplicationRow(row) {
     facebook: row.facebook,
     instagram: row.instagram,
     telegram: row.telegram,
-    status: row.status,
+    // 'left': the player deleted the room from their list (roomExit.js).
+    status: row.left_at ? 'left' : row.status,
     submittedAt: row.submitted_at ? new Date(row.submitted_at).getTime() : null,
     reviewedAt: row.reviewed_at ? new Date(row.reviewed_at).getTime() : null,
     review: row.review_decision
@@ -99,6 +100,12 @@ async function playsInFrozenRoom(phone, conn = db) {
     [phone],
   );
   return rows.length > 0;
+}
+
+// For the message at sign-in: they deleted every game room they had.
+async function leftEveryRoom(phone, conn = db) {
+  const [[row]] = await conn.query('SELECT COUNT(*) AS total, SUM(left_at IS NOT NULL) AS left_rooms FROM applications WHERE phone = ?', [phone]);
+  return Number(row.left_rooms) > 0 && Number(row.left_rooms) === Number(row.total);
 }
 
 async function loginCustomer(phone, password) {
@@ -308,7 +315,7 @@ async function verifySignupOtp(phone, otpCode, twilioVerified = false) {
          player_mobile_id = VALUES(player_mobile_id), player_id = VALUES(player_id), facebook = VALUES(facebook),
          instagram = VALUES(instagram), telegram = VALUES(telegram),
          status = 'pending_review', submitted_at = NOW(), signed_up_at_utc = UTC_TIMESTAMP(),
-         reviewed_at = NULL, review_decision = NULL, review_reviewer = NULL`,
+         left_at = NULL, reviewed_at = NULL, review_decision = NULL, review_reviewer = NULL`,
       [
         normalizedPhone, gameRoomId, session.profile_id, session.name, session.email, session.player_mobile_id,
         session.player_id, session.facebook, session.instagram, session.telegram,
@@ -377,7 +384,7 @@ async function joinGameRoom(phone, { roomCode, playerId, playerMobileId }, fromR
        ON DUPLICATE KEY UPDATE
          player_mobile_id = VALUES(player_mobile_id), player_id = VALUES(player_id),
          status = 'pending_review', submitted_at = NOW(), signed_up_at_utc = UTC_TIMESTAMP(),
-         reviewed_at = NULL, review_decision = NULL, review_reviewer = NULL`,
+         left_at = NULL, reviewed_at = NULL, review_decision = NULL, review_reviewer = NULL`,
       [
         normalizedPhone, room.id, current.profile_id, current.name, current.email, mobileId, numericPlayerId || null,
         current.facebook, current.instagram, current.telegram,
@@ -490,6 +497,7 @@ module.exports = {
   decideApplication,
   pickLoginRoom,
   playsInFrozenRoom,
+  leftEveryRoom,
   joinGameRoom,
   loginCustomer,
   updateCustomerPassword,

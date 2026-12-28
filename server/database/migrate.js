@@ -1681,6 +1681,28 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // A player deletes a game room from their list (roomExit.js).
+    id: '065_player_room_exits',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT 1 FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'applications' AND column_name = 'left_at' LIMIT 1`,
+      );
+      if (!columns.length) await conn.query('ALTER TABLE applications ADD COLUMN left_at DATETIME NULL');
+      // The last time they left, on each clock the reward tables use.
+      await conn.query(`CREATE TABLE IF NOT EXISTS player_room_exits (
+        phone VARCHAR(20) NOT NULL,
+        game_room_id INT UNSIGNED NOT NULL,
+        left_at DATETIME NOT NULL,
+        left_at_utc DATETIME NOT NULL,
+        left_at_eastern DATETIME NOT NULL,
+        points_lost BIGINT UNSIGNED NOT NULL DEFAULT 0,
+        PRIMARY KEY (phone, game_room_id),
+        CONSTRAINT fk_player_room_exits_member FOREIGN KEY (phone, game_room_id) REFERENCES applications(phone, game_room_id) ON DELETE CASCADE
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

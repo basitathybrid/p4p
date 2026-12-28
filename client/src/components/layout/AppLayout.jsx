@@ -43,6 +43,8 @@ import birthdayPicture from '../../assets/gold/birthday.png'
 import referFriendPicture from '../../assets/gold/refer.png'
 import settingsPicture from '../../assets/gold/settings.png'
 import { useScrolled } from './useScrolled'
+import { askForGameRoom } from '../../roomChoice'
+import { useSwipeLeft } from '../../swipeLeft'
 import { useHoldPageStill } from './holdPageStill'
 import './PlayerHeader.css'
 import './PlayerTheme.css'
@@ -114,6 +116,10 @@ function AppShell({ route, children }) {
   const location = useLocation()
   const onPlayerHome = isPlayerHome(location.pathname)
   const navigate = useNavigate()
+  // The lion, or a swipe to the left, leaves the game room for the player's list of game rooms.
+  const leaveRoom = () => askForGameRoom(true)
+  const swipe = useSwipeLeft(route === 'customer' && !/^\/customer\/(chat|games\/.)/.test(location.pathname)
+    ? () => { leaveRoom(); navigate('/customer/choose-room') } : null)
   // Features the platform owner switched off for this game room are left out of the menus;
   // Game Room Features itself is only for the platform owner.
   const { features: roomFeatures, platformOwner } = useRoomFeatures(route)
@@ -658,8 +664,7 @@ function AppShell({ route, children }) {
           <div className="brand-stack">
             <div className="brand-mark">
               {route === 'customer' ? (
-                // The way home from every page; on the home page itself it goes back to the top.
-                <Link to="/customer" className="brand-home" aria-label="Play4Perks, go to Home" onClick={() => { setMobileNavOpen(false); window.scrollTo({ top: 0 }) }}>
+                <Link to="/customer/choose-room" className="brand-home" aria-label="Play4Perks, go to your game rooms" onClick={leaveRoom}>
                   <span className="brand-emblem">
                     <ShiningPicture src={play4PerksIcon} shining={shining} onShone={onShone} />
                     <ShiningPicture src={play4PerksWord} shining={shining} />
@@ -897,7 +902,7 @@ function AppShell({ route, children }) {
           </div>
         </header>
 
-        <div className="content-area">
+        <div className="content-area" {...swipe}>
           {/* One place for all pages, so the banner stays still when the page under it changes. */}
           {route === 'customer' && (onPlayerHome ? homeBanner ?? cachedSession?.status === 'approved' : showsPageBanner(location.pathname)) && <HomeBannerCarousel onPage={!onPlayerHome} />}
           {isStaffPortal && (location.pathname !== currentRole.path || location.hash) && (

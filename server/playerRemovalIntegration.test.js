@@ -16,7 +16,7 @@ test('The master deletes a player from their own room, and nobody else loses any
   const count = async (table, where, params) => Number((await one(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`, params)).n);
   // Whatever an earlier run left, also when it stopped halfway.
   const clean = async () => {
-    for (const table of ['lounge_reports', 'lounge_messages', 'support_messages', 'feed_likes', 'feed_comments', 'feed_posts', 'referrals', 'customer_points_ledger', 'notifications', 'audit_logs']) await run(`DELETE FROM ${table}`);
+    for (const table of ['lounge_reports', 'lounge_messages', 'support_messages', 'feed_likes', 'feed_comments', 'feed_posts', 'referrals', 'customer_points_ledger', 'notifications', 'audit_logs', 'daily_spins', 'game_credit_requests']) await run(`DELETE FROM ${table}`);
     await resetSignupState();
   };
   await clean();
@@ -102,11 +102,49 @@ test('The master deletes a player from their own room, and nobody else loses any
   assert.equal((await session(friend, 1)).body.pointsBalance, friendPoints, 'the inviter keeps what they earned');
   assert.ok(friendPoints >= 500);
 
+  // ---------- A player deletes a room from their own list ----------
+  const leave = (method, phone, room, token) => call(method, `/customer/game-rooms/${room}/leave`, token || signCustomerToken(phone, room));
+  await run("UPDATE customer_points_ledger SET created_at = '2026-01-02 12:00:00' WHERE phone = ?", [both]);
+  await run("INSERT INTO daily_spins (game_room_id, phone, spin_day, points, drawn_points, created_at) VALUES (77, ?, '2026-01-02', 40, 40, '2026-01-02 12:00:00')", [both]);
+  const both1 = (await session(both, 1)).body.pointsBalance;
+  const had = (await leave('GET', both, 77)).body;
+  assert.ok(had.points >= 45);
+  assert.equal(had.creditWaiting, false);
+  // Not while a game credit is waiting, and nobody else's room.
+  await run("INSERT INTO game_credit_requests (customer_phone, game_room_id, points, amount_dollars, points_per_dollar, game_name, game_username, status) VALUES (?, 77, 5, 1, 5, 'g', 'u', 'pending')", [both]);
+  assert.equal((await leave('POST', both, 77)).status, 409);
+  await run('DELETE FROM game_credit_requests WHERE customer_phone = ?', [both]);
+  assert.equal((await leave('POST', friend, 77, signCustomerToken(friend, 1))).status, 404);
+  const left = (await leave('POST', both, 77)).body;
+  assert.deepEqual([left.success, left.pointsLost, left.gameRoomId, left.gameRooms.length], [true, had.points, 1, 1]);
+  assert.ok(left.token);
+  assert.equal((await session(both, 77)).status, 401);
+  assert.equal((await session(both, 1)).body.pointsBalance, both1, 'the other room keeps its points');
+  assert.equal(await count('notifications', "game_room_id = 77 AND recipient_role = 'supervisor' AND title = 'A player left'", []) >= 1, true);
+  // Staff see that they left, and cannot approve them behind their back.
+  const seen = (await call('GET', '/supervisor/customers', otherMaster)).body.customers.find((item) => item.phone === both);
+  assert.equal(seen.status, 'left');
+  const approve = await fetch(`http://127.0.0.1:${server.address().port}/api/internal/customers/${both}/status`, { method: 'POST', headers: { Authorization: `Bearer ${otherMaster}`, 'Content-Type': 'application/json' }, body: '{"status":"approved"}' });
+  assert.equal(approve.status, 409);
+  // Back again: a new request, no old points, and the old spin still counts as had.
+  const { joinGameRoom } = require('./signupService');
+  assert.equal((await joinGameRoom(both, { roomCode: '7777777', playerMobileId: 'D77' }, 1)).success, true);
+  await run("UPDATE applications SET status = 'approved' WHERE phone = ? AND game_room_id = 77", [both]);
+  assert.ok((await leave('GET', both, 77)).body.points < had.points);
+  assert.equal(await count('daily_spins', 'phone = ? AND game_room_id = 77', [both]), 1);
+  const before77b = await other77();
+
   // ---------- A player of two rooms stays in the other ----------
   assert.equal((await remove(both, master)).status, 200);
-  assert.deepEqual(await other77(), before77);
+  assert.deepEqual(await other77(), before77b);
   assert.equal((await session(both, 77)).status, 200);
   assert.equal((await session(both, 1)).status, 401);
+
+  // ---------- Deleting the only room ends the sign-in, and says so ----------
+  assert.equal((await leave('POST', both, 77)).body.gameRoomId, null);
+  const signIn = await fetch(`http://127.0.0.1:${server.address().port}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ phone: both, password: 'TestOnly123' }) });
+  assert.equal((await signIn.json()).code, 'NO_GAME_ROOM');
+  await signUp(both, 'Both Back');
 
   // ---------- The same phone can sign up again, as new ----------
   await signUp(gone, 'Gone Again');

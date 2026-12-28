@@ -74,6 +74,7 @@ const {
   decideApplication,
   pickLoginRoom,
   playsInFrozenRoom,
+  leftEveryRoom,
   joinGameRoom,
   loginCustomer,
   updateCustomerPassword,
@@ -436,6 +437,7 @@ app.post('/api/auth/login', async (req, res) => {
       const choice = await pickLoginRoom(customerResult.phone);
       if (!choice.gameRoomId) {
         if (await playsInFrozenRoom(customerResult.phone)) return res.status(403).json({ success: false, code: 'ROOM_FROZEN', message: FROZEN_MESSAGE });
+        if (await leftEveryRoom(customerResult.phone)) return res.status(403).json({ success: false, code: 'NO_GAME_ROOM', message: 'You have no game room right now. To play again, sign up with a game room ID.' });
         return res.status(401).json({ success: false, code: 'INVALID_CREDENTIALS', message: 'Phone number or password is incorrect.' });
       }
       await recordCustomerLogin(customerResult.phone, choice.gameRoomId);
@@ -541,6 +543,8 @@ app.get('/api/game-rooms/:code', async (req, res) => {
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to look up the game room.' });
   }
 });
+
+app.use('/api/customer/game-rooms', require('./roomExit').router);
 
 app.get('/api/customer/game-rooms', requireCustomerAuth, async (req, res) => {
   try {
@@ -1521,7 +1525,7 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
     const [customers] = await db.query(
           `SELECT a.profile_id AS profileId, a.name, a.phone, a.email,
               a.player_mobile_id AS playerMobileId, a.player_id AS playerId,
-            a.facebook, a.instagram, a.telegram, a.status,
+            a.facebook, a.instagram, a.telegram, IF(a.left_at IS NULL, a.status, 'left') AS status,
             a.submitted_at AS submittedAt, a.reviewed_at AS reviewedAt,
             a.review_decision AS reviewDecision, a.review_reviewer AS reviewReviewer,
               ${shownTierSql('u')} AS rewardTier,
@@ -1716,7 +1720,7 @@ app.get('/api/internal/customers/:phone/profile', requireAuth(), requirePlayerIn
   try {
     const [applicationRows] = await db.query(
       `SELECT name, phone, email, player_mobile_id AS playerMobileId,
-              player_id AS playerId, status
+              player_id AS playerId, IF(left_at IS NULL, status, 'left') AS status
        FROM applications WHERE phone = ? AND game_room_id = ? LIMIT 1`,
       [phone, requestRoomId(req)]
     );
@@ -1793,9 +1797,12 @@ app.all('/api/internal/customers/:phone/status', (req, res, next) => (
   const phone = normalizePhone(req.params.phone);
   try {
     const roomId = requestRoomId(req);
-    const [rows] = await db.query('SELECT status FROM applications WHERE phone = ? AND game_room_id = ? LIMIT 1', [phone, roomId]);
+    const [rows] = await db.query('SELECT status, left_at FROM applications WHERE phone = ? AND game_room_id = ? LIMIT 1', [phone, roomId]);
     if (!rows[0]) {
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Customer profile not found.' });
+    }
+    if (rows[0].left_at) {
+      return res.status(409).json({ success: false, code: 'PLAYER_LEFT', message: 'This player deleted your game room. They can ask to join again.' });
     }
     if (rows[0].status === status) {
       return res.status(200).json({ success: true, status });

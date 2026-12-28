@@ -4,7 +4,7 @@ const express = require('express');
 const db = require('./db');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
-const { requestRoomId } = require('./gameRooms');
+const { leftSql, requestRoomId } = require('./gameRooms');
 const { loadConfig } = require('./gameCredit');
 const { easternDateString, toEasternWallTime } = require('./easternTime');
 const { COUNTED_DEPOSIT_SQL, getPeriodLengths, getPeriodDays, lengthAt } = require('./tierPeriod');
@@ -32,7 +32,8 @@ const serverError = (res, what, error) => {
 async function readPlayer(conn, phone, gameRoomId) {
   const deposits = (await service.readEarned(conn, gameRoomId, phone)).get(phone) || [];
   const [[{ paid }]] = await conn.query(
-    'SELECT COALESCE(SUM(amount), 0) AS paid FROM cashback_payments WHERE phone = ? AND game_room_id = ? AND undone_at_utc IS NULL',
+    `SELECT COALESCE(SUM(amount), 0) AS paid FROM cashback_payments p WHERE phone = ? AND game_room_id = ? AND undone_at_utc IS NULL
+       AND paid_at_utc > ${leftSql('left_at_utc', 'p.phone', 'p.game_room_id')}`,
     [phone, gameRoomId],
   );
   return { paid: Number(paid), ...service.settle(deposits, paid) };

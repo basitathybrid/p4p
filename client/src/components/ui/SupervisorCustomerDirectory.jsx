@@ -346,9 +346,11 @@ export function SupervisorCustomerDirectory({ titled = true }) {
                 <div className="supervisor-customer-detail-meta">
                   <span>{formatPhone(selectedCustomer.phone)}</span>
                   <StatusBadge text={statusLabel(selectedCustomer.status)} tone={selectedCustomer.status === 'approved' ? 'green' : selectedCustomer.status === 'rejected' ? 'red' : 'info'} />
-                  <button type="button" className="supervisor-status-toggle" onClick={changeCustomerStatus} disabled={changingStatus}>
-                    {changingStatus ? 'Updating...' : selectedCustomer.status === 'approved' ? 'Mark Rejected' : 'Mark Approved'}
-                  </button>
+                  {selectedCustomer.status !== 'left' && (
+                    <button type="button" className="supervisor-status-toggle" onClick={changeCustomerStatus} disabled={changingStatus}>
+                      {changingStatus ? 'Updating...' : selectedCustomer.status === 'approved' ? 'Mark Rejected' : 'Mark Approved'}
+                    </button>
+                  )}
                 </div>
               </div>
               <button type="button" className="supervisor-customer-detail-close" aria-label="Close player details" onClick={() => setSelectedPhone('')}>

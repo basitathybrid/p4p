@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
@@ -35,10 +35,77 @@ function useMyRooms() {
   return [state, setState]
 }
 
-// Shown at every sign-in, before anything else: which game room to open. It has no menu, so
+// Before a room is deleted: what the player loses, with their own points.
+function DeleteRoom({ room, isOnly, onClose, onDeleted }) {
+  const [check, setCheck] = useState(null)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState('')
+  const keepRef = useRef(null)
+
+  useEffect(() => {
+    const controller = new AbortController()
+    keepRef.current?.focus()
+    fetch(config.REST_API.GameRooms.Leave(room.gameRoomId), { headers: authHeaders(), signal: controller.signal })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}))
+        if (!response.ok) throw new Error(data.message || 'Unable to check this game room. Please try again.')
+        setCheck(data)
+      })
+      .catch((problem) => { if (!controller.signal.aborted) setError(problem.message) })
+    return () => controller.abort()
+  }, [room.gameRoomId])
+  useEffect(() => {
+    const onKey = (event) => { if (event.key === 'Escape' && !deleting) onClose() }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose, deleting])
+
+  const remove = async () => {
+    setDeleting(true)
+    setError('')
+    try {
+      const response = await fetch(config.REST_API.GameRooms.Leave(room.gameRoomId), { method: 'POST', headers: authHeaders() })
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok) throw new Error(data.message || 'Unable to delete this game room. Please try again.')
+      onDeleted(room, data)
+    } catch (problem) {
+      setError(problem.message)
+      setDeleting(false)
+    }
+  }
+
+  const points = Number(check?.points || 0)
+  return (
+    <div className="delete-room-backdrop" onMouseDown={(event) => { if (event.target === event.currentTarget && !deleting) onClose() }}>
+      <div className="delete-room" role="alertdialog" aria-modal="true" aria-labelledby="delete-room-title" aria-describedby="delete-room-text">
+        <h2 id="delete-room-title">Delete {room.name}?</h2>
+        {check?.creditWaiting ? (
+          <p id="delete-room-text">You have a game credit request waiting there. Cancel it, or wait until staff finish it, and then delete the room.</p>
+        ) : (
+          <div id="delete-room-text">
+            <p className="delete-room-loss">
+              {points > 0 ? <>You will lose all your points: <b>{points.toLocaleString('en-US')}</b></> : 'You will lose all your points'}
+            </p>
+            <p>Your tier and progress in this game room are lost too. This cannot be undone. To come back, you must ask to join again.</p>
+            {isOnly && <p>This is your only game room, so you will also be signed out.</p>}
+          </div>
+        )}
+        {error && <p className="game-rooms-error" role="alert">{error}</p>}
+        <div className="delete-room-buttons">
+          <button type="button" ref={keepRef} onClick={onClose} disabled={deleting}>{check?.creditWaiting ? 'Close' : 'Keep it'}</button>
+          {!check?.creditWaiting && <button type="button" className="is-delete" onClick={remove} disabled={deleting || !check}>{deleting ? 'Deleting…' : 'Yes, delete'}</button>}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Shown at every sign-in, and after a tap on the lion: which game room to open. It has no menu, so
 // the player picks a room first; the room used last is at the top.
 export function ChooseGameRoomPage() {
-  const [{ loading, rooms, currentId, error }] = useMyRooms()
+  const [{ loading, rooms, currentId, error }, setMine] = useMyRooms()
+  const [deleting, setDeleting] = useState(null)
+  const [deleted, setDeleted] = useState('')
   const [busyId, setBusyId] = useState(null)
   const [switchError, setSwitchError] = useState('')
   const navigate = useNavigate()
@@ -61,6 +128,18 @@ export function ChooseGameRoomPage() {
     navigate('/login', { replace: true })
   }
 
+  const onDeleted = (room, data) => {
+    setDeleting(null)
+    if (!data.gameRoomId) {
+      window.sessionStorage.setItem('p4p_login_notice', `${room.name} was deleted. You have no game room now. To play again, sign up with a game room ID.`)
+      signOut()
+      return
+    }
+    if (data.token) localStorage.setItem('p4p_customer_token', data.token)
+    setDeleted(room.name)
+    setMine((current) => ({ ...current, rooms: current.rooms.filter((item) => item.gameRoomId !== room.gameRoomId), currentId: data.gameRoomId }))
+  }
+
   return (
     <main className="choose-room-shell">
       <section className="choose-room">
@@ -70,32 +149,40 @@ export function ChooseGameRoomPage() {
         {loading && <p className="choose-room-intro" role="status">Loading your game rooms…</p>}
         {(error || switchError) && <p className="game-rooms-error" role="alert">{error || switchError}</p>}
         {error && <button type="button" className="choose-room-join" onClick={() => window.location.reload()}>Try again</button>}
+        {deleted && <p className="choose-room-deleted" role="status">{deleted} was deleted.</p>}
         {choices.map((room) => {
           const isLast = room.gameRoomId === currentId
           const note = busyId === room.gameRoomId
             ? 'Opening…'
             : ROOM_STATUS_LABELS[room.status] || (isLast && choices.length > 1 ? 'Last opened' : '')
           return (
-            <button
-              type="button"
-              key={room.gameRoomId}
-              className={`choose-room-card${isLast ? ' is-last' : ''}`}
-              onClick={() => open(room)}
-              disabled={busyId !== null}
-            >
-              <RoomLogo gameRoomId={room.gameRoomId} version={room.logo}><TilePicture name="games" className="is-row" /></RoomLogo>
-              <span className="choose-room-text">
-                <span className="choose-room-name">{room.name}</span>
-                <span className="choose-room-id">Game room ID: {room.roomCode}</span>
-                {note && <span className="choose-room-note">{note}</span>}
-              </span>
-              <Icon name="chevron" />
-            </button>
+            // On touch screens Delete waits behind a swipe to the left; with a mouse it is always there.
+            <div className="choose-room-row" key={room.gameRoomId}>
+              <button
+                type="button"
+                className={`choose-room-card${isLast ? ' is-last' : ''}`}
+                onClick={() => open(room)}
+                disabled={busyId !== null}
+              >
+                <RoomLogo gameRoomId={room.gameRoomId} version={room.logo}><TilePicture name="games" className="is-row" /></RoomLogo>
+                <span className="choose-room-text">
+                  <span className="choose-room-name">{room.name}</span>
+                  <span className="choose-room-id">Game room ID: {room.roomCode}</span>
+                  {note && <span className="choose-room-note">{note}</span>}
+                </span>
+                <Icon name="chevron" />
+              </button>
+              <button type="button" className="choose-room-delete" aria-label={`Delete ${room.name}`} onClick={() => setDeleting(room)} disabled={busyId !== null}>
+                <Icon name="trash" /><span>Delete</span>
+              </button>
+            </div>
           )
         })}
+        {choices.length > 0 && <p className="choose-room-hint">Swipe a room to the left to delete it.</p>}
         {!loading && !error && <Link to="/customer/join-room" className="choose-room-join"><Icon name="plus" /> Add Gameroom</Link>}
         <button type="button" className="choose-room-signout" onClick={signOut}>Sign out</button>
       </section>
+      {deleting && <DeleteRoom room={deleting} isOnly={choices.length === 1} onClose={() => setDeleting(null)} onDeleted={onDeleted} />}
     </main>
   )
 }

@@ -18,6 +18,7 @@
 const db = require('./db');
 const { easternDateString, addDays, toEasternWallTime } = require('./easternTime');
 const { getTierThresholds, tierForVolume } = require('./tierService');
+const { leftSql } = require('./gameRooms');
 
 const CHECK_SECONDS = 60;
 const DEFAULT_DAYS = 30;
@@ -115,7 +116,8 @@ async function recountPlayers(conn, gameRoomId, { phone = null, now = new Date()
   if (!players.length) return [];
   const [rows] = await conn.query(
     `SELECT phone, transaction_amount AS amount, DATE_FORMAT(transaction_datetime, '%Y-%m-%d %H:%i:%s') AS at FROM transactions
-     WHERE game_room_id = ?${only} AND ${COUNTED_DEPOSIT_SQL} ORDER BY transaction_datetime, transaction_id`,
+     WHERE game_room_id = ?${only} AND ${COUNTED_DEPOSIT_SQL}
+       AND transaction_datetime > ${leftSql('left_at_eastern', 'transactions.phone', 'transactions.game_room_id')} ORDER BY transaction_datetime, transaction_id`,
     params,
   );
   const deposits = new Map(players.map((player) => [player.phone, []]));

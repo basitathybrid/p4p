@@ -4,7 +4,7 @@ const { shownTierSql } = require('./tierWelcome');
 const { requireAuth, requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
-const { requestRoomId } = require('./gameRooms');
+const { leftSql, requestRoomId } = require('./gameRooms');
 const { DAY_NAMES, DEFAULT_CLAIM_DAY, claimWindow, isClaimDay } = require('./claimDay');
 
 // The games a player can ask for credit in: the Popular Games.
@@ -46,26 +46,27 @@ function cleanText(value, maxLength) {
 }
 
 // My Points in one game room = points earned there from missions, deposits, promos, daily spins, comment rewards, referrals and cashback, minus points held by
-// pending requests and used by completed ones there. Each room's points are separate.
+// pending requests and used by completed ones there. Each room's points are separate, and those from
+// before the player last deleted the room from their list are gone.
 // Cashback stays stored in dollars and cents and is turned into points here, at the rate of now:
 // what a player earned, less what staff loaded into their game when that was still done by hand.
 async function getPointsSummary(phone, gameRoomId, executor = db) {
   if (!gameRoomId) throw new Error('getPointsSummary needs the game room.');
   const [[row]] = await executor.query(
     `SELECT
-       (SELECT COALESCE(SUM(points), 0) FROM customer_points_ledger WHERE phone = ? AND game_room_id = ?)
-         + (SELECT COALESCE(SUM(inviter_points), 0) FROM referrals WHERE inviter_phone = ? AND game_room_id = ? AND status = 'rewarded')
-         + (SELECT COALESCE(SUM(friend_points), 0) FROM referrals WHERE friend_phone = ? AND game_room_id = ? AND status = 'rewarded')
-         + (SELECT COALESCE(SUM(points), 0) FROM deposit_points WHERE phone = ? AND game_room_id = ?)
-         + (SELECT COALESCE(SUM(points), 0) FROM promo_awards WHERE phone = ? AND game_room_id = ? AND status = 'given')
-         + (SELECT COALESCE(SUM(points), 0) FROM daily_spins WHERE phone = ? AND game_room_id = ?)
-         + (SELECT COALESCE(SUM(points), 0) FROM feed_comment_awards WHERE phone = ? AND game_room_id = ? AND status = 'given')
+       (SELECT COALESCE(SUM(points), 0) FROM customer_points_ledger WHERE phone = ? AND game_room_id = ? AND created_at > ${leftSql('left_at', 'customer_points_ledger.phone', 'customer_points_ledger.game_room_id')})
+         + (SELECT COALESCE(SUM(inviter_points), 0) FROM referrals WHERE inviter_phone = ? AND game_room_id = ? AND COALESCE(rewarded_at_utc, joined_at_utc) > ${leftSql('left_at_utc', 'referrals.inviter_phone', 'referrals.game_room_id')} AND status = 'rewarded')
+         + (SELECT COALESCE(SUM(friend_points), 0) FROM referrals WHERE friend_phone = ? AND game_room_id = ? AND COALESCE(rewarded_at_utc, joined_at_utc) > ${leftSql('left_at_utc', 'referrals.friend_phone', 'referrals.game_room_id')} AND status = 'rewarded')
+         + (SELECT COALESCE(SUM(points), 0) FROM deposit_points WHERE phone = ? AND game_room_id = ? AND created_at > ${leftSql('left_at', 'deposit_points.phone', 'deposit_points.game_room_id')})
+         + (SELECT COALESCE(SUM(points), 0) FROM promo_awards WHERE phone = ? AND game_room_id = ? AND created_at > ${leftSql('left_at', 'promo_awards.phone', 'promo_awards.game_room_id')} AND status = 'given')
+         + (SELECT COALESCE(SUM(points), 0) FROM daily_spins WHERE phone = ? AND game_room_id = ? AND created_at > ${leftSql('left_at', 'daily_spins.phone', 'daily_spins.game_room_id')})
+         + (SELECT COALESCE(SUM(points), 0) FROM feed_comment_awards WHERE phone = ? AND game_room_id = ? AND created_at > ${leftSql('left_at', 'feed_comment_awards.phone', 'feed_comment_awards.game_room_id')} AND status = 'given')
          + (SELECT FLOOR(GREATEST(0,
-              (SELECT COALESCE(SUM(amount), 0) FROM cashback_deposits WHERE phone = ? AND game_room_id = ?)
-              - (SELECT COALESCE(SUM(amount), 0) FROM cashback_payments WHERE phone = ? AND game_room_id = ? AND undone_at_utc IS NULL)
+              (SELECT COALESCE(SUM(amount), 0) FROM cashback_deposits WHERE phone = ? AND game_room_id = ? AND deposited_at > ${leftSql('left_at_eastern', 'cashback_deposits.phone', 'cashback_deposits.game_room_id')})
+              - (SELECT COALESCE(SUM(amount), 0) FROM cashback_payments WHERE phone = ? AND game_room_id = ? AND paid_at_utc > ${leftSql('left_at_utc', 'cashback_payments.phone', 'cashback_payments.game_room_id')} AND undone_at_utc IS NULL)
             ) * COALESCE((SELECT points_per_dollar FROM game_credit_settings WHERE game_room_id = ?), ${DEFAULT_RATE}))) AS earned,
-       (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'pending') AS held,
-       (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'completed') AS used`,
+       (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND created_at > ${leftSql('left_at', 'game_credit_requests.customer_phone', 'game_credit_requests.game_room_id')} AND status = 'pending') AS held,
+       (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND created_at > ${leftSql('left_at', 'game_credit_requests.customer_phone', 'game_credit_requests.game_room_id')} AND status = 'completed') AS used`,
     [...Array(9).fill([phone, gameRoomId]).flat(), gameRoomId, ...Array(2).fill([phone, gameRoomId]).flat()],
   );
   const earned = Number(row.earned) || 0;

@@ -16,6 +16,7 @@ const { addDays, easternDateString } = require('./easternTime');
 const { getTierThresholds } = require('./tierService');
 const { createNotification } = require('./notificationService');
 const { isFeatureOn } = require('./roomFeatures');
+const { leftSql } = require('./gameRooms');
 const { getWelcomeWindow, getPeriodLengths, assignPeriods, COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
 
 const TIERS = ['Bronze', 'Silver', 'Gold', 'Diamond'];
@@ -112,8 +113,8 @@ const parseJson = (value) => (typeof value === 'string' ? JSON.parse(value) : va
 // The player hears about the cashback of their new deposits, once.
 async function tellPlayer(conn, phone, gameRoomId, added) {
   const [[state]] = await conn.query(
-    `SELECT (SELECT COALESCE(SUM(amount), 0) FROM cashback_deposits WHERE phone = ? AND game_room_id = ?)
-          - (SELECT COALESCE(SUM(amount), 0) FROM cashback_payments WHERE phone = ? AND game_room_id = ? AND undone_at_utc IS NULL) AS due,
+    `SELECT (SELECT COALESCE(SUM(amount), 0) FROM cashback_deposits WHERE phone = ? AND game_room_id = ? AND deposited_at > ${leftSql('left_at_eastern', 'cashback_deposits.phone', 'cashback_deposits.game_room_id')})
+          - (SELECT COALESCE(SUM(amount), 0) FROM cashback_payments p WHERE phone = ? AND game_room_id = ? AND undone_at_utc IS NULL AND p.paid_at_utc > ${leftSql('left_at_utc', 'p.phone', 'p.game_room_id')}) AS due,
        COALESCE((SELECT points_per_dollar FROM game_credit_settings WHERE game_room_id = ?), 1000) AS points_per_dollar`,
     [phone, gameRoomId, phone, gameRoomId, gameRoomId],
   );
@@ -190,9 +191,9 @@ const CASHBACK_POINTS_SQL = `SELECT * FROM (
   SELECT transaction_id, deposited_at, created_at, deposit, FLOOR(LEAST(amount, running - paid) * rate) AS points FROM (
     SELECT d.transaction_id, d.deposited_at, d.created_at, d.deposit, d.amount,
       SUM(d.amount) OVER (ORDER BY d.deposited_at, d.transaction_id) AS running,
-      (SELECT COALESCE(SUM(p.amount), 0) FROM cashback_payments p WHERE p.phone = d.phone AND p.game_room_id = d.game_room_id AND p.undone_at_utc IS NULL) AS paid,
+      (SELECT COALESCE(SUM(p.amount), 0) FROM cashback_payments p WHERE p.phone = d.phone AND p.game_room_id = d.game_room_id AND p.undone_at_utc IS NULL AND p.paid_at_utc > ${leftSql('left_at_utc', 'p.phone', 'p.game_room_id')}) AS paid,
       COALESCE((SELECT s.points_per_dollar FROM game_credit_settings s WHERE s.game_room_id = d.game_room_id), 1000) AS rate
-    FROM cashback_deposits d WHERE d.phone = ? AND d.game_room_id = ?
+    FROM cashback_deposits d WHERE d.phone = ? AND d.game_room_id = ? AND d.deposited_at > ${leftSql('left_at_eastern', 'd.phone', 'd.game_room_id')}
   ) counted
 ) cashback_points WHERE points > 0`;
 
@@ -200,7 +201,7 @@ const CASHBACK_POINTS_SQL = `SELECT * FROM (
 async function readEarned(conn, gameRoomId, phone = null) {
   const [rows] = await conn.query(
     `SELECT phone, DATE_FORMAT(deposited_at, '%Y-%m-%d %H:%i:%s') AS at, deposit, amount, limited, parts FROM cashback_deposits
-     WHERE game_room_id = ? AND amount > 0${phone ? ' AND phone = ?' : ''} ORDER BY deposited_at, transaction_id`,
+     WHERE game_room_id = ? AND amount > 0 AND deposited_at > ${leftSql('left_at_eastern', 'cashback_deposits.phone', 'cashback_deposits.game_room_id')}${phone ? ' AND phone = ?' : ''} ORDER BY deposited_at, transaction_id`,
     [gameRoomId, ...(phone ? [phone] : [])],
   );
   const players = new Map();
