@@ -5,6 +5,7 @@ import { Icon } from '../ui/Icon'
 import { PageTitle, StaffTitle, TilePicture } from '../ui/PageTitle'
 import { initials } from '../../initials'
 import { FeedTierSwitch } from '../feed/FeedTierSwitch'
+import { LoungeNickname } from '../ui/LoungeNickname'
 
 const ACCOUNT_CONFIG = {
   customer: {
@@ -250,6 +251,8 @@ export function AccountSettings({ role, onProfileChange, displayUser }) {
         </form>
       </section>
       )}
+
+      {role === 'customer' && <LoungeNickname />}
 
       {role === 'customer' && <FeedTierSwitch name={form.name} photo={profileImage} />}
 

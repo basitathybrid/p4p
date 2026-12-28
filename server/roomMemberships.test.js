@@ -37,7 +37,7 @@ function fakeDatabase({ memberships = [], account = { last_game_room_id: null, c
       const activeOnly = sql.includes("status <> 'rejected'");
       return [state.memberships.some((row) => row.game_room_id === params[1] && (!activeOnly || row.status !== 'rejected')) ? [{ found: 1 }] : []];
     }
-    if (sql.includes('FROM lounge_messages WHERE id = ?')) {
+    if (sql.includes('FROM lounge_messages m') && sql.includes('WHERE m.id = ?')) {
       return [[{ id: params[0], customer_phone: PHONE, sender_name: 'Ava', sender_tier: 'Bronze', body: 'hello', created_at: new Date() }]];
     }
     if (sql.includes('LEFT JOIN lounge_bans b ON')) {

@@ -86,6 +86,8 @@ const config = {
     Lounge: {
       Games: `${ROOT_URL}lounge/games`,
       Messages: `${ROOT_URL}lounge/messages`,
+      Nickname: `${ROOT_URL}lounge/nickname`,
+      PlayerNickname: (phone) => `${ROOT_URL}lounge/nicknames/${encodeURIComponent(phone)}`,
       Reports: `${ROOT_URL}lounge/reports`,
       ResolveReport: (messageId) => `${ROOT_URL}lounge/reports/${encodeURIComponent(messageId)}/resolve`,
       Ban: (phone) => `${ROOT_URL}lounge/bans/${encodeURIComponent(phone)}`,

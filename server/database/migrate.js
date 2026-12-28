@@ -1614,6 +1614,21 @@ const MIGRATIONS = [
       ) CHARACTER SET utf8mb4`);
     },
   },
+  {
+    // The name a player goes by in the game lounge of that room, if they chose one.
+    id: '061_lounge_nickname',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT COUNT(*) AS count FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'applications' AND column_name = 'lounge_nickname'`,
+      );
+      if (!columns[0].count) {
+        await conn.query(`ALTER TABLE applications
+          ADD COLUMN lounge_nickname VARCHAR(20) CHARACTER SET utf8mb4 NULL,
+          ADD UNIQUE INDEX uq_application_lounge_nickname (game_room_id, lounge_nickname)`);
+      }
+    },
+  },
 ];
 
 async function migrateDatabase() {

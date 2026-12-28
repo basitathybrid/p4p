@@ -5,6 +5,7 @@ const { shownTierSql } = require('./tierWelcome');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { requestRoomId } = require('./gameRooms');
+const { MAX_LENGTH, cleanNickname, nicknameProblem, nicknameTaken } = require('./loungeNickname');
 
 // Games that have a player lounge. Golden Dragon only for now.
 const LOUNGE_GAMES = new Set(['golden-dragon']);
@@ -51,10 +52,15 @@ function positiveId(value) {
   return Number.isSafeInteger(id) && id > 0 ? id : null;
 }
 
+// Messages with the sender's nickname of today, so choosing one also covers older messages.
+const MESSAGE_SELECT = `SELECT m.id, m.customer_phone, m.sender_name, m.sender_tier, m.body, m.created_at, n.lounge_nickname
+  FROM lounge_messages m
+  LEFT JOIN applications n ON n.phone = m.customer_phone AND n.game_room_id = m.game_room_id`;
+
 function mapMessage(row, phone) {
   return {
     id: Number(row.id),
-    senderName: row.sender_name,
+    senderName: row.lounge_nickname || row.sender_name,
     senderTier: row.sender_tier,
     senderKey: senderKey(row.customer_phone),
     own: row.customer_phone === phone,
@@ -86,6 +92,49 @@ function postBlockReason(player) {
 
 // ---------- Players ----------
 
+// The player's own nickname, for the game room they are in. Empty: back to their real name.
+async function sendNickname(req, res) {
+  const [[row]] = await db.query(
+    'SELECT name, status, lounge_nickname FROM applications WHERE phone = ? AND game_room_id = ?',
+    [req.customerPhone, requestRoomId(req)],
+  );
+  if (row?.status !== 'approved') return res.status(403).json({ success: false, code: 'NOT_APPROVED', message: postBlockReason(row) });
+  return res.json({ success: true, nickname: row.lounge_nickname || '', realName: row.name, maxLength: MAX_LENGTH });
+}
+
+router.get('/nickname', requireCustomerAuth, async (req, res) => {
+  try {
+    return await sendNickname(req, res);
+  } catch (error) {
+    console.error('load lounge nickname failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load your nickname.' });
+  }
+});
+
+router.put('/nickname', requireCustomerAuth, express.json({ limit: '1kb' }), async (req, res) => {
+  const phone = req.customerPhone;
+  const gameRoomId = requestRoomId(req);
+  const nickname = cleanNickname(req.body?.nickname);
+  const problem = nickname ? nicknameProblem(nickname) : null;
+  if (typeof req.body?.nickname !== 'string' || problem) {
+    return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: problem || 'Write a nickname.' });
+  }
+  const taken = () => res.status(409).json({ success: false, code: 'NICKNAME_TAKEN', message: 'This name is already used here. Please choose another one.' });
+  try {
+    if (nickname && await nicknameTaken(db, nickname, phone, gameRoomId)) return taken();
+    await db.query(
+      "UPDATE applications SET lounge_nickname = ? WHERE phone = ? AND game_room_id = ? AND status = 'approved'",
+      [nickname || null, phone, gameRoomId],
+    );
+    return await sendNickname(req, res);
+  } catch (error) {
+    // Two players chose the same one at the same moment.
+    if (error.code === 'ER_DUP_ENTRY') return taken();
+    console.error('save lounge nickname failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to save your nickname.' });
+  }
+});
+
 router.get('/games/:game/messages', requireCustomerAuth, requireLoungeGame, async (req, res) => {
   try {
     const { game } = req.params;
@@ -102,14 +151,14 @@ router.get('/games/:game/messages', requireCustomerAuth, requireLoungeGame, asyn
 
     const [rows] = after
       ? await db.query(
-        `SELECT id, customer_phone, sender_name, sender_tier, body, created_at FROM lounge_messages
-         WHERE game_room_id = ? AND game = ? AND id > ? AND deleted_at IS NULL ORDER BY id ASC LIMIT 200`,
+        `${MESSAGE_SELECT}
+         WHERE m.game_room_id = ? AND m.game = ? AND m.id > ? AND m.deleted_at IS NULL ORDER BY m.id ASC LIMIT 200`,
         [requestRoomId(req), game, after],
       )
       : await db.query(
         `SELECT * FROM (
-           SELECT id, customer_phone, sender_name, sender_tier, body, created_at FROM lounge_messages
-           WHERE game_room_id = ? AND game = ? AND deleted_at IS NULL ORDER BY id DESC LIMIT ?
+           ${MESSAGE_SELECT}
+           WHERE m.game_room_id = ? AND m.game = ? AND m.deleted_at IS NULL ORDER BY m.id DESC LIMIT ?
          ) latest ORDER BY id ASC`,
         [requestRoomId(req), game, INITIAL_MESSAGE_COUNT],
       );
@@ -163,10 +212,7 @@ router.post('/games/:game/messages', requireCustomerAuth, requireLoungeGame, exp
       'INSERT INTO lounge_messages (game, customer_phone, sender_name, sender_tier, body, game_room_id) VALUES (?, ?, ?, ?, ?, ?)',
       [game, phone, player.name, player.tier, body, requestRoomId(req)],
     );
-    const [rows] = await db.query(
-      'SELECT id, customer_phone, sender_name, sender_tier, body, created_at FROM lounge_messages WHERE id = ?',
-      [result.insertId],
-    );
+    const [rows] = await db.query(`${MESSAGE_SELECT} WHERE m.id = ?`, [result.insertId]);
     markOnline(`${requestRoomId(req)}:${game}`, phone);
     return res.status(201).json({ success: true, message: mapMessage(rows[0], phone) });
   } catch (error) {
@@ -213,12 +259,13 @@ router.get('/reports', requireSupervisorAuth, async (req, res) => {
   try {
     const [rows] = await db.query(
       `SELECT m.id, m.game, m.customer_phone, m.sender_name, m.body, m.created_at,
-              COUNT(r.id) AS report_count, MAX(r.created_at) AS last_reported_at,
+              MAX(sa.lounge_nickname) AS sender_nickname, COUNT(r.id) AS report_count, MAX(r.created_at) AS last_reported_at,
               GROUP_CONCAT(DISTINCT COALESCE(ra.name, r.reporter_phone) ORDER BY r.id SEPARATOR ', ') AS reporters,
               GROUP_CONCAT(r.reason ORDER BY r.id SEPARATOR '\n') AS reasons,
               b.customer_phone IS NOT NULL AS sender_banned
        FROM lounge_reports r
        JOIN lounge_messages m ON m.id = r.message_id
+       LEFT JOIN applications sa ON sa.phone = m.customer_phone AND sa.game_room_id = m.game_room_id
        LEFT JOIN applications ra ON ra.phone = r.reporter_phone AND ra.game_room_id = m.game_room_id
        LEFT JOIN lounge_bans b ON b.customer_phone = m.customer_phone AND b.game_room_id = m.game_room_id
        WHERE m.game_room_id = ? AND r.status = 'open'
@@ -241,6 +288,7 @@ router.get('/reports', requireSupervisorAuth, async (req, res) => {
         messageId: Number(row.id),
         game: row.game,
         senderName: row.sender_name,
+        senderNickname: row.sender_nickname || null,
         senderPhone: row.customer_phone,
         senderBanned: Boolean(Number(row.sender_banned)),
         body: row.body,
@@ -333,6 +381,22 @@ router.delete('/bans/:phone', requireSupervisorAuth, async (req, res) => {
   } catch (error) {
     console.error('lift lounge block failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to lift the block.' });
+  }
+});
+
+// A nickname that should not be seen: the player goes back to their real name.
+router.delete('/nicknames/:phone', requireSupervisorAuth, async (req, res) => {
+  const phone = String(req.params.phone || '');
+  const gameRoomId = requestRoomId(req);
+  try {
+    const [[row]] = await db.query('SELECT lounge_nickname FROM applications WHERE phone = ? AND game_room_id = ?', [phone, gameRoomId]);
+    if (!row?.lounge_nickname) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'This player has no nickname.' });
+    await db.query('UPDATE applications SET lounge_nickname = NULL WHERE phone = ? AND game_room_id = ?', [phone, gameRoomId]);
+    await writeAuditLog(req.user, 'lounge_nickname_removed', 'customer', phone, { nickname: row.lounge_nickname });
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('remove lounge nickname failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to remove the nickname.' });
   }
 });
 

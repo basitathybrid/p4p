@@ -84,6 +84,23 @@ export function SupervisorLoungeReportsPage() {
     }
   }
 
+  async function removeNickname(report) {
+    setBusy(report.messageId)
+    setStatus(null)
+    try {
+      const response = await fetch(config.REST_API.Lounge.PlayerNickname(report.senderPhone), { method: 'DELETE', headers: supervisorHeaders() })
+      const data = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(data?.message || 'Unable to remove the nickname.')
+      setStatus({ type: 'success', text: `Nickname removed. Players see ${report.senderName} again.` })
+      notifyAuditLogUpdated()
+    } catch (removeError) {
+      setStatus({ type: 'error', text: removeError.message })
+    } finally {
+      setBusy(null)
+      load()
+    }
+  }
+
   async function liftBlock(ban) {
     setBusy(ban.phone)
     setStatus(null)
@@ -125,7 +142,7 @@ export function SupervisorLoungeReportsPage() {
               <div className="lounge-report-top">
                 <div>
                   <strong>{report.senderName}</strong>
-                  <span className="lounge-report-meta">{report.senderPhone} · {gameName(report.game)} lounge · sent {formatDate(report.sentAt)}</span>
+                  <span className="lounge-report-meta">{report.senderNickname && <>Nickname: {report.senderNickname} · </>}{report.senderPhone} · {gameName(report.game)} lounge · sent {formatDate(report.sentAt)}</span>
                 </div>
                 <span className="lounge-report-count">{report.reportCount} {report.reportCount === 1 ? 'report' : 'reports'}</span>
               </div>
@@ -149,6 +166,7 @@ export function SupervisorLoungeReportsPage() {
                   <>
                     <button type="button" disabled={busy === report.messageId} onClick={() => resolve(report, 'dismiss')}>Dismiss</button>
                     <button type="button" disabled={busy === report.messageId} onClick={() => resolve(report, 'remove')}>Remove message</button>
+                    {report.senderNickname && <button type="button" disabled={busy === report.messageId} onClick={() => removeNickname(report)}>Remove nickname</button>}
                     {!report.senderBanned && (
                       <button type="button" className="danger" disabled={busy === report.messageId} onClick={() => setConfirmBlock(report.messageId)}>Remove and block player</button>
                     )}

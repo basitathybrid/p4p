@@ -1,0 +1,7 @@
+.lounge-nickname-preview { display: flex; align-items: center; gap: 8px; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 5px 12px; border-radius: 12px; background: #1a0d30; color: #fff; font-size: 15px; }
+.lounge-nickname-preview small { flex: none; color: #b9aedb; font-size: 12px; }
+.lounge-nickname-preview span { display: grid; width: 30px; height: 30px; flex: none; place-items: center; border: 1px solid #f5c542; border-radius: 50%; background: #3b1670; font-size: 11px; font-weight: 800; }
+.lounge-nickname-preview b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lounge-nickname-buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; grid-column: 1 / -1; }
+.lounge-nickname-remove { min-height: 44px; padding: 0 4px; border: 0; background: none; color: #f5c542; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.lounge-nickname-remove:disabled { opacity: .55; }
