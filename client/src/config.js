@@ -95,6 +95,9 @@ const config = {
     Customer: {
       Session: `${ROOT_URL}customer/session`,
       HomeScreen: `${ROOT_URL}customer/home-screen`,
+      Push: `${ROOT_URL}push`,
+      PerkPass: `${ROOT_URL}customer/perk-pass`,
+      SocialLinks: `${ROOT_URL}customer/social-links`,
       Transactions: `${ROOT_URL}customer/transactions`,
       Details: `${ROOT_URL}customer/details`,
       Profile: `${ROOT_URL}customer/profile`,

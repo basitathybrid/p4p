@@ -313,6 +313,7 @@ async function eraseRoom(conn, roomId) {
   await deleteInRounds(await column(tablesWithRoom, []), (table) => conn.query('DELETE FROM ?? WHERE game_room_id = ?', [table, roomId]));
   if (onlyHere.length) {
     await conn.query('DELETE FROM customer_home_screen WHERE phone IN (?)', [onlyHere]);
+    await conn.query('DELETE FROM push_subscriptions WHERE phone IN (?)', [onlyHere]);
     await conn.query('DELETE FROM customers WHERE phone IN (?)', [onlyHere]);
   }
   await conn.query('UPDATE customers SET last_game_room_id = NULL WHERE last_game_room_id = ?', [roomId]);

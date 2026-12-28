@@ -8,7 +8,9 @@ import { welcomeFor, countdownFor, setupSteps, shortDate, elapsedPercent, daysLe
 import { useBirthdayStatus } from '../../useBirthdayStatus'
 import { DiamondCountdown } from '../ui/DiamondCountdown'
 import { installKnown } from '../../installApp'
-import { InstallLine } from '../ui/InstallApp'
+import { loadPush } from '../../pushApp'
+import { HomeLine } from '../ui/PushApp'
+import { PerkPass } from '../ui/PerkPass'
 import { MemberLabel, memberClass } from '../ui/MemberLabel'
 import { tierProgress } from '../../tierProgress'
 import { useMyCashback } from './Cashback'
@@ -77,8 +79,6 @@ function formatActivityDateParts(value) {
   }
 }
 
-const OVERVIEW_CARDS = ['profile', 'status', 'tier']
-
 function TierSection({ usage, children }) {
   const { features } = useRoomFeatures('customer')
   const { data } = useMyCashback(features.cashback === true)
@@ -93,8 +93,7 @@ function TierSection({ usage, children }) {
   )
 }
 
-function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_CARDS }) {
-  const show = (card) => cards.includes(card)
+function CustomerOverview({ application, usage, profileImage }) {
   const tier = usage?.reward_tier || 'Bronze'
   const welcome = welcomeFor(usage)
   const earnedTier = welcome ? welcome.earnedTier : tier
@@ -105,8 +104,7 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
   const avatarText = initials(profileName, '')
 
   return (
-    <div className={`customer-overview${cards === OVERVIEW_CARDS ? '' : ' customer-overview-section'}`}>
-      {show('profile') && (
+    <div className="customer-overview">
       <div className="profile-summary-card panel-card">
         <div className="profile-summary-heading">
           <div className="profile-summary-heading-title">
@@ -173,9 +171,7 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
           </div>
         </div>
       </div>
-      )}
 
-      {show('status') && (
       <div className="verification-card panel-card">
         <div className="verification-heading">
           <div className="verification-heading-title">
@@ -195,9 +191,7 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
           </span>
         </div>
       </div>
-      )}
 
-      {show('tier') && (
       <div className="tier-card panel-card">
         <div className="verification-heading">
           <div className="verification-heading-title">
@@ -235,7 +229,6 @@ function CustomerOverview({ application, usage, profileImage, cards = OVERVIEW_C
           </>
         )}
       </div>
-      )}
     </div>
   )
 }
@@ -491,7 +484,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
       <div className={`customer-dashboard-shell customer-section-page${section === 'tiers' ? ' customer-tiers-page' : ''}`}>
         <div className="dashboard-inner">
           <PageTitle picture={section} title={SECTION_TITLES[section]} />
-          {section === 'profile' && <CustomerOverview application={application} usage={usage} profileImage={profileImage} cards={['profile', 'status']} />}
+          {section === 'profile' && <PerkPass application={application} tier={usage?.reward_tier || 'Bronze'} profileImage={profileImage} />}
           {section === 'tiers' && (
             <TierSection usage={usage}>{statsSection}</TierSection>
           )}
@@ -531,7 +524,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
     <>
     <div className="customer-dashboard-shell">
       <div className="dashboard-inner">
-        <InstallLine />
+        <HomeLine />
         {countdown && <DesktopCountdown planned={countdown} profileImage={profileImage} onReload={onReload} />}
         <DailySpinHome onWon={onSpinWon} />
         <AskAccountBanner />
@@ -713,6 +706,7 @@ export function CustomerDashboard({ section = null }) {
 
         rememberCustomerData('session', data)
         installKnown(data.homeScreen)
+        if (data.status === 'approved') loadPush()
         setState(dashboardStateFromSession(data))
       })
       .catch(() => {

@@ -1,0 +1,24 @@
+/* Notifications (PushApp.jsx): the line on Home shares its look with "Add to Home Screen". */
+.push-line-bell { display: grid; place-items: center; flex: none; width: 36px; height: 36px; border-radius: 9px; background: linear-gradient(180deg, #ffe08a, #f5a81c); color: #2a0d4f; }
+.push-line-bell svg { width: 21px; height: 21px; }
+.install-line-add:disabled { opacity: .7; }
+
+.push-switch { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 4px 0; cursor: pointer; }
+.push-switch + .push-switch { margin-top: 6px; padding-top: 10px; border-top: 1px solid rgba(245, 197, 66, .22); }
+.push-switch > span { flex: 1; min-width: 0; }
+.push-switch b { display: block; color: #fff; font-size: 15px; }
+.push-switch small { display: block; margin-top: 1px; color: #cdbcf0; font-size: 12.5px; line-height: 1.35; }
+.push-switch input { position: absolute; opacity: 0; pointer-events: none; }
+.push-switch i { position: relative; flex: none; width: 48px; height: 27px; border-radius: 999px; background: #4a3a5c; transition: background .15s; }
+.push-switch i::after { content: ''; position: absolute; top: 3px; left: 3px; width: 21px; height: 21px; border-radius: 50%; background: #fff; transition: transform .15s; }
+.push-switch input:checked + i { background: #3ee07a; }
+.push-switch input:checked + i::after { transform: translateX(21px); }
+.push-switch input:disabled + i { opacity: .6; }
+.push-switch input:focus-visible + i { outline: 2px solid #ffd95a; outline-offset: 2px; }
+
+.push-note { margin: 0; color: #e5daf8; font-size: 14px; line-height: 1.45; }
+.push-steps { display: grid; gap: 7px; margin: 10px 0 0; padding: 0; list-style: none; counter-reset: step; }
+.push-steps li { display: flex; align-items: flex-start; gap: 10px; color: #fff; font-size: 14px; line-height: 1.5; counter-increment: step; }
+.push-steps li::before { content: counter(step); display: grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: linear-gradient(180deg, #ffe08a, #f5a81c); color: #2a0d4f; font-size: 12.5px; font-weight: 800; }
+.push-settings .edit-btn { margin-top: 14px; }
+.push-problem { margin: 10px 0 0; color: #ff9da6; font-size: 13.5px; }

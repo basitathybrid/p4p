@@ -9,9 +9,11 @@ import './touch.css'
 import { initAnalytics } from './analytics'
 import config from './config'
 import { watchInstall } from './installApp'
+import { watchPush } from './pushApp'
 
 initAnalytics()
 watchInstall(config.REST_API.Customer.HomeScreen)
+watchPush(config.REST_API.Customer.Push)
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

@@ -52,6 +52,7 @@ const { getHomeSummary } = require('./customerSummary');
 const referrals = require('./referrals');
 const promos = require('./promos');
 const dailySpin = require('./dailySpin');
+const pushNotifications = require('./pushNotifications');
 const { rewardMissions } = require('./commentRewards');
 const { router: cashbackRouter } = require('./cashback');
 const { CASHBACK_POINTS_SQL } = require('./cashbackService');
@@ -103,6 +104,7 @@ app.get('/api/referrals/code/:code', referrals.lookUpCode);
 app.use('/api/referrals', requireFeature('referrals'), referrals.router);
 app.use('/api/promos', requireFeature('promos'), promos.router);
 app.use('/api/promo-picture', require('./promoPicture').router);
+app.use('/api/push', pushNotifications.router);
 app.use('/api/spin', requireFeature('daily_spin'), dailySpin.router);
 app.use('/api/cashback', requireFeature('cashback'), cashbackRouter);
 app.use('/api/banners', homeBannersRouter);
@@ -548,6 +550,8 @@ app.get('/api/game-rooms/:code', async (req, res) => {
 
 app.use('/api/customer/game-rooms', require('./roomExit').router);
 app.use('/api/customer/details', require('./playerDetails').router);
+app.use('/api/customer/perk-pass', require('./perkPass').router);
+app.use('/api/customer/social-links', require('./socialLinks').router);
 
 app.get('/api/customer/game-rooms', requireCustomerAuth, async (req, res) => {
   try {
@@ -2242,6 +2246,7 @@ async function startServer() {
   startPayfeSync();
   referrals.startReferralJobs();
   promos.startPromoJobs();
+  pushNotifications.startPushJobs();
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });

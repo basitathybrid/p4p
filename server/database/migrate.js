@@ -1739,6 +1739,31 @@ const MIGRATIONS = [
       if (!columns.length) await conn.query('ALTER TABLE applications ADD COLUMN details_sent_at DATETIME NULL');
     },
   },
+  {
+    // Phones and computers on which a player switched notifications on, and what was already sent
+    // to them (pushNotifications.js).
+    id: '069_phone_notifications',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS push_subscriptions (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        phone VARCHAR(20) NOT NULL,
+        endpoint_hash CHAR(64) NOT NULL,
+        endpoint VARCHAR(1000) NOT NULL,
+        p256dh VARCHAR(120) NOT NULL,
+        auth VARCHAR(40) NOT NULL,
+        promos TINYINT(1) NOT NULL DEFAULT 1,
+        active TINYINT(1) NOT NULL DEFAULT 1,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_push_subscriptions_endpoint (endpoint_hash),
+        KEY idx_push_subscriptions_phone (phone, active)
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS push_log (
+        push_key VARCHAR(100) PRIMARY KEY,
+        sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_push_log_sent (sent_at)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

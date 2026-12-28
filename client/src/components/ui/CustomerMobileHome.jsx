@@ -30,7 +30,7 @@ import { welcomeFor, countdownFor, setupSteps, shortDate, elapsedPercent, daysLe
 import { useBirthdayStatus } from '../../useBirthdayStatus'
 import { MemberLabel, memberClass } from './MemberLabel'
 import { DiamondCountdown } from './DiamondCountdown'
-import { InstallLine } from './InstallApp'
+import { HomeLine } from './PushApp'
 import { tierProgress } from '../../tierProgress'
 import { ClaimRewardsButton, EarnHomeCard } from './EarnHomeCard'
 import { cashValue, pointsRate } from '../../homeStats'
@@ -197,7 +197,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
 
   return (
     <div className="customer-mobile-home">
-      <InstallLine />
+      <HomeLine />
       {countdown && <DiamondCountdown planned={countdown} title="You'll be Diamond in" steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />}
       <DailySpinHome onWon={onSpinWon} />
       <AskAccountBanner />

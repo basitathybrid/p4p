@@ -617,7 +617,7 @@ async function lookUpCode(req, res) {
 }
 
 module.exports = {
-  router, lookUpCode, startReferralJobs, processReferrals, findCode, recordReferral, cleanCode,
+  router, getOrCreateCode, getSettings, lookUpCode, startReferralJobs, processReferrals, findCode, recordReferral, cleanCode,
   // For tests.
   nextStep, readSettings, stageOf,
 };

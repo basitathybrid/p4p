@@ -22,6 +22,7 @@ import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { warmGamePictures } from '../../gamePictures'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
 import { installKnown } from '../../installApp'
+import { loadPush, pausePush } from '../../pushApp'
 import { useAccountsWaiting } from '../../waitingNumbers'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import { useBellRing, useLogoShine } from '../../liveliness'
@@ -506,6 +507,7 @@ function AppShell({ route, children }) {
         }
         rememberCustomerData('session', data)
         installKnown(data.homeScreen)
+        if (data.status === 'approved') loadPush()
         setDisplayUser(customerDisplayUser(data, currentRole.user) || nextDisplayUser)
       })
       .catch(() => { if (!remembered) setDisplayUser(nextDisplayUser) })
@@ -532,6 +534,7 @@ function AppShell({ route, children }) {
 
   // Signs out of this dashboard only; other dashboards open in other tabs stay signed in.
   const handleLogout = () => {
+    if (route === 'customer') pausePush()
     const keys = {
       supervisor: ['p4p_supervisor_token', 'p4p_supervisor_name', 'p4p_supervisor_email'],
       basic: ['p4p_basic_token', 'p4p_basic_username', 'p4p_basic_email'],

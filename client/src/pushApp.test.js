@@ -1,0 +1,36 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { keyBytes, lineHidden, pushWay } from './pushApp.js'
+
+const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
+const ANDROID = 'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'
+const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36'
+
+test('An iPhone needs the Home Screen first', () => {
+  assert.equal(pushWay({ userAgent: IPHONE }), 'install')
+  assert.equal(pushWay({ userAgent: IPHONE, standalone: true, supported: true }), 'ask')
+  assert.equal(pushWay({ userAgent: IPHONE, standalone: true }), 'update')
+  assert.equal(pushWay({ userAgent: IPHONE, standalone: true, supported: true, permission: 'denied' }), 'blocked')
+  assert.equal(pushWay({ userAgent: MAC, touchPoints: 5 }), 'install', 'an iPad says it is a Mac')
+  assert.equal(pushWay({ userAgent: `${IPHONE} [FBAN/FBIOS]` }), 'inapp')
+})
+
+test('Android and computers switch them on in the browser', () => {
+  assert.equal(pushWay({ userAgent: ANDROID, supported: true }), 'ask')
+  assert.equal(pushWay({ userAgent: ANDROID, supported: true, permission: 'denied' }), 'blocked')
+  assert.equal(pushWay({ userAgent: MAC, supported: true }), 'ask')
+  assert.equal(pushWay({ userAgent: MAC }), null)
+})
+
+test('The line stays away for a month, and the key is read right', () => {
+  assert.ok(lineHidden(1000, 2000))
+  assert.ok(!lineHidden(1000, 1000 + 31 * 86400000))
+  assert.ok(!lineHidden(null))
+  assert.deepEqual([...keyBytes('BP_-')], [4, 255, 254])
+})
+
+test('The service worker never keeps pages or files', () => {
+  const code = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8')
+  assert.ok(!/addEventListener\('fetch'|caches\./.test(code))
+})

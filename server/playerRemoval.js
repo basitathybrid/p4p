@@ -73,6 +73,7 @@ async function removePlayer(conn, phone, roomId, actor) {
   } else {
     files.profile = await column('SELECT profile_image_key AS value FROM customers WHERE phone = ? AND profile_image_key IS NOT NULL', [phone]);
     await conn.query('DELETE FROM customer_home_screen WHERE phone = ?', [phone]);
+    await conn.query('DELETE FROM push_subscriptions WHERE phone = ?', [phone]);
     await conn.query('DELETE FROM customers WHERE phone = ?', [phone]);
   }
   await writeAuditLog(actor, 'player_deleted', 'customer', phone, { name: player.name, playerMobileId: player.player_mobile_id }, conn);
