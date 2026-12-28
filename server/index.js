@@ -508,6 +508,7 @@ app.post('/api/auth/login', async (req, res) => {
 app.use('/api/auth/forgot-password', require('./passwordReset').router);
 app.use('/api/auth/set-password', roomOwner.publicRouter);
 app.use('/api/supervisor/game-rooms', roomOwner.router);
+app.use('/api/supervisor/players', require('./playerRemoval').router);
 
 app.get('/api/auth/session', requireAuth(), (req, res) => {
   if (!['customer', 'basic', 'supervisor'].includes(req.user.role)) {

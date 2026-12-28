@@ -237,6 +237,36 @@ router.post('/:id/keep', change(async (room, conn, req) => {
 const tablesWithRoom = `SELECT table_name AS value FROM information_schema.columns
   WHERE table_schema = DATABASE() AND column_name = 'game_room_id' AND table_name <> 'game_rooms'`;
 
+// Runs `remove` for every table. One that other tables still point to waits for the next round.
+async function deleteInRounds(tables, remove) {
+  let left = tables;
+  while (left.length) {
+    const waiting = [];
+    for (const table of left) {
+      try {
+        await remove(table);
+      } catch (error) {
+        if (error.code !== 'ER_ROW_IS_REFERENCED_2') throw error;
+        waiting.push(table);
+      }
+    }
+    if (waiting.length === left.length) throw new Error(`Cannot delete from ${waiting.map((table) => table.name || table).join(', ')}`);
+    left = waiting;
+  }
+}
+
+// `files` holds the names of stored pictures and attachments, by kind.
+async function removeFiles(files) {
+  const removers = {
+    feed: require('./services/feedImageStorage').removeFeedImage,
+    chat: require('./services/chatAttachmentStorage').removeChatAttachment,
+    profile: require('./services/profileImageStorage').removeProfileImage,
+  };
+  for (const [kind, keys] of Object.entries(files)) {
+    for (const key of keys) await removers[kind](key).catch((error) => console.error(`remove ${kind} file failed:`, error.message));
+  }
+}
+
 // Everything of the room, in one database transaction. Players who also belong to another room
 // keep their login and everything in that room. Returns the stored files to remove, or null
 // when the room must not be erased (any more).
@@ -277,25 +307,10 @@ async function eraseRoom(conn, roomId) {
   await conn.query('DELETE FROM lounge_reports WHERE message_id IN (SELECT id FROM lounge_messages WHERE game_room_id = ?)', [roomId]);
   await conn.query('DELETE FROM game_room_freezes WHERE game_room_id = ?', [roomId]);
   if (staff.length) await conn.query('DELETE FROM staff_password_links WHERE supervisor_id IN (?)', [staff]);
-  const seen = [...staff.map((id) => `s:${id}`), ...onlyHere.map((phone) => `c:${phone}`)];
-  if (seen.length) await conn.query('DELETE FROM feed_seen WHERE viewer_key IN (?)', [seen]);
+  await conn.query('DELETE FROM feed_seen WHERE viewer_key LIKE ?', [`%@${roomId}`]);
 
-  // Every table with the room's number, so one added later is not forgotten. A table that others
-  // still point to waits for the next round.
-  let left = await column(tablesWithRoom, []);
-  while (left.length) {
-    const waiting = [];
-    for (const table of left) {
-      try {
-        await conn.query('DELETE FROM ?? WHERE game_room_id = ?', [table, roomId]);
-      } catch (error) {
-        if (error.code !== 'ER_ROW_IS_REFERENCED_2') throw error;
-        waiting.push(table);
-      }
-    }
-    if (waiting.length === left.length) throw new Error(`Cannot erase game room ${roomId}: ${waiting.join(', ')}`);
-    left = waiting;
-  }
+  // Every table with the room's number, so one added later is not forgotten.
+  await deleteInRounds(await column(tablesWithRoom, []), (table) => conn.query('DELETE FROM ?? WHERE game_room_id = ?', [table, roomId]));
   if (onlyHere.length) {
     await conn.query('DELETE FROM customer_home_screen WHERE phone IN (?)', [onlyHere]);
     await conn.query('DELETE FROM customers WHERE phone IN (?)', [onlyHere]);
@@ -324,15 +339,7 @@ async function eraseDueRooms() {
     } finally {
       conn.release();
     }
-    if (!files) continue;
-    const removers = {
-      feed: require('./services/feedImageStorage').removeFeedImage,
-      chat: require('./services/chatAttachmentStorage').removeChatAttachment,
-      profile: require('./services/profileImageStorage').removeProfileImage,
-    };
-    for (const [kind, keys] of Object.entries(files)) {
-      for (const key of keys) await removers[kind](key).catch((error) => console.error(`remove ${kind} file failed:`, error.message));
-    }
+    if (files) await removeFiles(files);
   }
 }
 
@@ -347,4 +354,4 @@ const whileFrozenSql = (roomSql, utcTime) => `EXISTS (SELECT 1 FROM game_room_fr
   WHERE freeze.game_room_id = ${roomSql} AND ${utcTime} >= freeze.frozen_at
     AND (freeze.unfrozen_at IS NULL OR ${utcTime} < freeze.unfrozen_at))`;
 
-module.exports = { router, publicRouter, listRooms, createPasswordLink, eraseDueRooms, startRoomJobs, whileFrozenSql };
+module.exports = { router, publicRouter, listRooms, createPasswordLink, eraseDueRooms, startRoomJobs, whileFrozenSql, deleteInRounds, removeFiles };

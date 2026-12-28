@@ -108,6 +108,7 @@ const config = {
       Profile: `${ROOT_URL}supervisor/profile`,
       ProfilePicture: `${ROOT_URL}supervisor/profile-picture`,
       Customers: `${ROOT_URL}supervisor/customers`,
+      DeletePlayer: (phone) => `${ROOT_URL}supervisor/players/${encodeURIComponent(phone)}`,
       MissionRewards: (phone) => `${ROOT_URL}supervisor/customers/${encodeURIComponent(phone)}/mission-rewards`,
       AuditLogs: `${ROOT_URL}supervisor/audit-logs`,
       Transactions: `${ROOT_URL}supervisor/transactions`,

@@ -1,0 +1,40 @@
+.player-delete-open,
+.player-delete button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 1px solid rgba(255, 120, 130, 0.7);
+  border-radius: 11px;
+  background: rgba(190, 30, 55, 0.3);
+  color: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.player-delete-open { margin-top: 18px; }
+.player-delete-open svg { width: 17px; height: 17px; }
+
+.player-delete {
+  display: grid;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 14px 16px;
+  border: 1px solid rgba(255, 120, 130, 0.6);
+  border-radius: 14px;
+  background: rgba(150, 25, 45, 0.22);
+}
+.player-delete p { margin: 0; color: #fff; font-size: 14.5px; line-height: 1.5; }
+.player-delete .player-delete-error { color: #ffb3b3; }
+.player-delete > div { display: flex; flex-wrap: wrap; gap: 10px; }
+.player-delete button { border-color: rgba(245, 197, 66, 0.55); background: rgba(123, 32, 255, 0.22); }
+.player-delete button.is-delete { border-color: rgba(255, 120, 130, 0.8); background: #b3203d; }
+.player-delete button:disabled { opacity: 0.6; cursor: wait; }
+
+@media (max-width: 640px) {
+  .player-delete-open { width: 100%; }
+  .player-delete button { flex: 1 1 auto; }
+}

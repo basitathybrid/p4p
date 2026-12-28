@@ -1,5 +1,6 @@
-import { Fragment, useEffect, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import config from '../../config'
+import { useIsMasterSupervisor } from '../../bannerAccess'
 import { notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
 import { CustomerUsageProfile } from './CustomerUsageProfile'
 import { SupervisorMissionRewards } from './SupervisorMissionRewards'
@@ -7,6 +8,7 @@ import { PlayerFilters } from './PlayerFilters'
 import { EMPTY_PLAYER_FILTERS } from '../../playerFilters'
 import { Icon, StatusBadge, TierBadge } from './Icon'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
+import './DeletePlayer.css'
 
 function formatPhone(phone) {
   const digits = String(phone || '').replace(/\D/g, '')
@@ -75,6 +77,49 @@ function downloadCustomersCsv(customers) {
 }
 
 // `titled` is off on the Player Details page, which already has the name as its heading.
+// At the end of a player's record, for the master account only.
+function DeletePlayer({ customer, onDeleted }) {
+  const [asking, setAsking] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [error, setError] = useState('')
+  const boxRef = useRef(null)
+  useEffect(() => { if (asking) boxRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [asking])
+
+  const remove = async () => {
+    setDeleting(true)
+    setError('')
+    try {
+      const response = await fetch(config.REST_API.Supervisor.DeletePlayer(customer.phone), {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${localStorage.getItem('p4p_supervisor_token')}` },
+      })
+      const data = await response.json().catch(() => null)
+      if (!response.ok) throw new Error(data?.message || 'Unable to delete the player.')
+      onDeleted(customer)
+    } catch (problem) {
+      setError(problem.message)
+      setDeleting(false)
+    }
+  }
+
+  if (!asking) {
+    return <button type="button" className="player-delete-open" onClick={() => setAsking(true)}><Icon name="trash" /> Delete player</button>
+  }
+  return (
+    <div className="player-delete" role="alertdialog" aria-label={`Delete ${customer.name}`} ref={boxRef}>
+      <p>
+        Delete <b>{customer.name}</b> ({formatPhone(customer.phone)}) for good? Their points, history, chats and posts in this game room are erased
+        {Number(customer.lifetimeVolume) > 0 && <>, with <b>{formatCurrency(customer.lifetimeVolume)}</b> of deposits</>}. This cannot be undone. They can sign up again as a new player.
+      </p>
+      {error && <p className="player-delete-error" role="alert">{error}</p>}
+      <div>
+        <button type="button" className="is-delete" onClick={remove} disabled={deleting}>{deleting ? 'Deleting...' : 'Yes, delete'}</button>
+        <button type="button" onClick={() => setAsking(false)} disabled={deleting}>Cancel</button>
+      </div>
+    </div>
+  )
+}
+
 export function SupervisorCustomerDirectory({ titled = true }) {
   const [customers, setCustomers] = useState([])
   const [selectedPhone, setSelectedPhone] = useState('')
@@ -87,6 +132,8 @@ export function SupervisorCustomerDirectory({ titled = true }) {
   const [savingProfile, setSavingProfile] = useState(false)
   const [profileStatus, setProfileStatus] = useState({ type: 'idle', message: '' })
   const [changingStatus, setChangingStatus] = useState(false)
+  const [deletedName, setDeletedName] = useState('')
+  const isMaster = useIsMasterSupervisor()
   const selectedCustomer = customers.find((customer) => customer.phone === selectedPhone) || null
   const canEditProfile = selectedCustomer?.status === 'approved'
 
@@ -196,6 +243,14 @@ export function SupervisorCustomerDirectory({ titled = true }) {
     }
   }
 
+  const onDeleted = (customer) => {
+    setSelectedPhone('')
+    setCustomers((current) => current.filter((item) => item.phone !== customer.phone))
+    setDeletedName(customer.name)
+    notifyAuditLogUpdated()
+    notifyCustomerStatusUpdated()
+  }
+
   const exportCustomers = async () => {
     setExporting('table')
     setExportError('')
@@ -233,6 +288,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
               </button>
             </div>
           </div>
+          {deletedName && <div className="status-banner success" role="status">{deletedName} was deleted.</div>}
           {exportError && <div className="status-banner error" role="alert">{exportError}</div>}
           <PlayerFilters idPrefix="supervisor-player" filters={filters} onChange={updateFilter} onClear={clearFilters} />
           <div className="data-table-header">
@@ -250,7 +306,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
                       className="supervisor-directory-customer-row"
                       tabIndex={0}
                       aria-selected={selectedPhone === customer.phone}
-                      onClick={() => setSelectedPhone(customer.phone)}
+                      onClick={() => { setDeletedName(''); setSelectedPhone(customer.phone) }}
                       onKeyDown={(event) => {
                         if (event.key === 'Enter' || event.key === ' ') {
                           event.preventDefault()
@@ -313,6 +369,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
             {profileStatus.message && <div className={`status-banner ${profileStatus.type}`} role="alert">{profileStatus.message}</div>}
             <CustomerUsageProfile phone={selectedCustomer.phone} role="supervisor" />
             <SupervisorMissionRewards key={selectedCustomer.phone} phone={selectedCustomer.phone} />
+            {isMaster && <DeletePlayer key={`delete-${selectedCustomer.phone}`} customer={selectedCustomer} onDeleted={onDeleted} />}
           </section>
         </div>
       )}
