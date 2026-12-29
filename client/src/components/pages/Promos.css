@@ -121,7 +121,7 @@
 .pm-types .pm-menu-button { border-color: #ffc83d; box-shadow: 0 0 12px rgba(255, 180, 60, .25); }
 .pm-chevron { flex: none; width: 22px; height: 22px; color: #fff; transition: transform .2s; }
 .is-open > .pm-menu-button .pm-chevron, .pm-card.is-open > .pm-top .pm-chevron { transform: rotate(180deg); }
-.pm-menu ul { position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; min-width: 100%; margin: 0; padding: 4px 10px; box-sizing: border-box; border: 1.5px solid #ffc83d; border-radius: 12px; background: #1a0636; box-shadow: 0 14px 34px rgba(0, 0, 0, .6); list-style: none; }
+.pm-menu ul { position: absolute; z-index: 5; top: calc(100% + 4px); right: 0; width: max-content; min-width: 100%; max-width: calc(100vw - 24px); margin: 0; padding: 4px 10px; box-sizing: border-box; border: 1.5px solid #ffc83d; border-radius: 12px; background: #1a0636; box-shadow: 0 14px 34px rgba(0, 0, 0, .6); list-style: none; }
 .pm-menu li + li { border-top: 1px solid rgba(190, 140, 255, .22); }
 .pm-menu li button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 4px; border: 0; background: none; color: #fff; font-size: 14.5px; font-weight: 600; text-align: left; white-space: nowrap; cursor: pointer; }
 .pm-menu li button:hover, .pm-menu li button.is-on { color: #ffd873; }
