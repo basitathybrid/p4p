@@ -242,6 +242,9 @@ test('Promos, from switching on to points, refunds and removal', { skip: !ready 
   assert.equal((await call('PUT', 'promos/happy_hour', staff, { ...listed, lastDay: null, enabled: true })).status, 200);
   const awards = await count('promo_awards');
   assert.equal((await call('POST', 'promos/happy_hour/remove', player)).status, 403);
+  assert.equal((await call('POST', 'promos/happy_hour/remove', staff)).body.code, 'STILL_ON');
+  assert.deepEqual([(await inList()).removed, (await inList()).enabled], [false, true]);
+  assert.equal((await call('PUT', 'promos/happy_hour', staff, { ...listed, lastDay: null, enabled: false })).status, 200);
   assert.equal((await call('POST', 'promos/happy_hour/remove', staff)).status, 200);
   const gone = await inList();
   assert.deepEqual([gone.removed, gone.enabled, gone.rules], [true, false, { ...listed, lastDay: null }]);

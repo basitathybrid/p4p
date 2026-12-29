@@ -136,6 +136,8 @@ test('Referral Championship, from switching on to the winner', { skip: !ready &&
   await db.query('UPDATE supervisors SET is_master = 1 WHERE id = ?', [supervisor.id]);
   assert.equal((await call('DELETE', `supervisor/players/${BOB}`, staff)).status, 200);
   assert.equal(Number((await one('SELECT COUNT(*) AS n FROM championship_exclusions WHERE phone = ?', [BOB])).n), 0);
+  assert.equal((await call('POST', 'championship/remove', staff)).body.code, 'STILL_ON');
+  await call('PUT', 'championship/settings', staff, { ...rules, start: addDays(today, -6), end: addDays(today, 20), enabled: false });
   assert.equal((await call('POST', 'championship/remove', staff)).body.contest.removed, true);
   assert.equal((await call('GET', 'championship/me', token(ANN))).status, 404);
   assert.equal(await one('SELECT 1 AS found FROM referral_codes WHERE code = ?', [mine.code]).then((found) => Boolean(found)), true);

@@ -4,7 +4,7 @@ import { notifyAuditLogUpdated } from '../../auditEvents'
 import { contestDays, contestLine, contestProblem, referralLabel, shortDay } from '../../championship'
 import { formatPoints, matchesSearch } from '../../promos'
 import { Icon } from '../ui/Icon'
-import { PromoShell, PromoTiles } from './PromoShell'
+import { OFF_FIRST, PromoShell, PromoTiles } from './PromoShell'
 
 // Promos page: the Referral Championship. Its card (days, numbers, on and off) and the leaderboard
 // where staff check the referrals, take one out and announce the winner.
@@ -76,7 +76,8 @@ export function ChampionshipPromo({ contest, send, open, onOpen, edit, onBoard, 
       setEditing(false)
     })
   }
-  const remove = () => run(async () => { await send(API.Remove, 'POST'); setRemoving(false); setFlipped(false); onRemoved() })
+  const takeOff = async () => { await send(API.Remove, 'POST'); setRemoving(false); setFlipped(false); onRemoved() }
+  const remove = () => run(takeOff)
 
   const card = flipped
     ? { label: enabled ? 'Live' : 'Hidden', tone: 'wait', line: enabled ? 'Still live. Press Switch off to stop it.' : 'Not live yet. Press Switch on to start it.' }
@@ -86,7 +87,7 @@ export function ChampionshipPromo({ contest, send, open, onOpen, edit, onBoard, 
   )
 
   return (
-    <PromoShell id="championship" picture="trophy" title="Referral Championship" about={ABOUT} state={card} open={open} onOpen={onOpen} on={on} onSwitch={(value) => { setStatus(''); setError(''); setRemoving(false); setFlipped(value !== enabled) }}>
+    <PromoShell id="championship" picture="trophy" title="Referral Championship" about={ABOUT} state={card} open={open} onOpen={onOpen} on={on} onSwitch={(value) => { setStatus(''); setError(''); setRemoving(false); setFlipped(value !== enabled) }} live={enabled} onRemove={takeOff}>
       <form onSubmit={save} noValidate>
         {flipped && (
           <div className="pm-confirm">
@@ -111,9 +112,10 @@ export function ChampionshipPromo({ contest, send, open, onOpen, edit, onBoard, 
               <button type="button" className="is-wide" onClick={onBoard}><Icon name="trophy" /> View Leaderboard</button>
               <button type="button" className="is-red" onClick={() => { setStatus(''); setRemoving(true) }}><Icon name="trash" /> Remove</button>
             </div>
-            {removing && (
+            {removing && enabled && <p className="pm-note" role="alert">{OFF_FIRST}</p>}
+            {removing && !enabled && (
               <div className="pm-confirm is-red" role="alert">
-                <p><b>Remove Referral Championship?</b> {enabled ? 'It is switched off and leaves this list.' : 'It leaves this list.'} The referrals are kept. You can add it again at any time.</p>
+                <p><b>Remove Referral Championship?</b> It leaves this list. The referrals are kept. You can add it again at any time.</p>
                 <div>
                   <button type="button" className="gc-btn is-no" disabled={saving} onClick={remove}>{saving ? 'Removing…' : 'Yes, remove'}</button>
                   <button type="button" className="gc-btn" disabled={saving} onClick={() => setRemoving(false)}>Cancel</button>

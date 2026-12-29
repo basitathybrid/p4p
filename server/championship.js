@@ -231,10 +231,11 @@ router.put('/settings', requireSupervisorAuth, json, (req, res) => {
   });
 });
 
-// Off and off the staff's list. The referrals and what staff decided stay.
+// Off the staff's list; it must be switched off first. The referrals and what staff decided stay.
 router.post('/remove', requireSupervisorAuth, (req, res) => change(req, res, 'remove championship', async (conn, before, gameRoomId) => {
-  await conn.query('UPDATE championships SET enabled = 0, removed = 1, updated_by = ? WHERE game_room_id = ?', [actorName(req), gameRoomId]);
-  await writeAuditLog(req.user, 'promo_removed', 'settings', 'championship', { promo: 'Referral Championship', wasOn: before.enabled }, conn);
+  if (before.enabled) return { refused: [409, 'STILL_ON', 'Switch the promo off first. Only a hidden promo can be removed.'] };
+  await conn.query('UPDATE championships SET removed = 1, updated_by = ? WHERE game_room_id = ?', [actorName(req), gameRoomId]);
+  await writeAuditLog(req.user, 'promo_removed', 'settings', 'championship', { promo: 'Referral Championship' }, conn);
   return null;
 }));
 

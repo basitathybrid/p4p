@@ -589,7 +589,7 @@ router.put('/:kind', requireSupervisorAuth, express.json({ limit: '4kb' }), asyn
 });
 
 // Who won in one run (for a happy hour: on one day), and who did not and why.
-// Takes a promo off the staff's list, and ends it when it is on. Its winners and its settings stay.
+// Takes a promo off the staff's list; it must be switched off first. Its winners and its settings stay.
 router.post('/:kind/remove', requireSupervisorAuth, async (req, res, next) => {
   const { kind } = req.params;
   if (!KINDS.includes(kind)) return next();
@@ -599,15 +599,16 @@ router.post('/:kind/remove', requireSupervisorAuth, async (req, res, next) => {
     const done = await withRoomLock(gameRoomId, 5, async (conn) => {
       const before = await getPromo(conn, gameRoomId, kind);
       if (before.removed) return true;
-      if (before.enabled) await endRun(conn, gameRoomId, before, wall(new Date()), actor);
+      if (before.enabled) return 'on';
       await conn.query(
         `INSERT INTO promo_settings (game_room_id, kind, enabled, rules, run_id, updated_by) VALUES (?, ?, 0, ?, ?, ?)
          ON DUPLICATE KEY UPDATE enabled = 0, rules = VALUES(rules), updated_by = VALUES(updated_by)`,
         [gameRoomId, kind, JSON.stringify({ ...before.rules, removed: true }), before.runId, actor],
       );
-      await writeAuditLog(req.user, 'promo_removed', 'settings', kind, { promo: NAMES[kind], wasOn: before.enabled }, conn);
+      await writeAuditLog(req.user, 'promo_removed', 'settings', kind, { promo: NAMES[kind] }, conn);
       return true;
     });
+    if (done === 'on') return refuse(res, 409, 'STILL_ON', 'Switch the promo off first. Only a hidden promo can be removed.');
     return done ? res.json({ success: true }) : busy(res);
   } catch (error) {
     return serverError(res, 'remove promo', error);

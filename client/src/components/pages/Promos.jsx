@@ -13,7 +13,7 @@ import { PromoCard, useMyPromos } from '../ui/PromoCard'
 import { PromoPictureEditor } from '../ui/PromoPictureEditor'
 import { CommentPromo, CommentWinners, useCommentRewards } from './CommentPromo'
 import { ChampionshipBoard, ChampionshipPromo, useChampionship } from './ChampionshipPromo'
-import { CreatePromo, PromoListHead, PromoShell, PromoTiles, PromosHero } from './PromoShell'
+import { OFF_FIRST, CreatePromo, PromoListHead, PromoShell, PromoTiles, PromosHero } from './PromoShell'
 import { BonusNotice } from '../ui/BonusRules'
 import { SettingSuggestions } from '../ui/SettingSuggestions'
 import './GameCredit.css'
@@ -140,13 +140,16 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
       setSaving(false)
     }
   }
+  const takeOff = async () => {
+    await request(API.Remove(kind), { method: 'POST' })
+    notifyAuditLogUpdated()
+    await onRemoved(kind)
+  }
   const remove = async () => {
     setSaving(true)
     setError('')
     try {
-      await request(API.Remove(kind), { method: 'POST' })
-      notifyAuditLogUpdated()
-      await onRemoved(kind)
+      await takeOff()
     } catch (problem_) {
       setError(problem_.message)
       setSaving(false)
@@ -157,7 +160,7 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
   if (switching) state = { ...state, tone: 'wait', line: draft.enabled ? 'Not live yet. Press Switch on to start it.' : 'Still live. Press Switch off to stop it.' }
 
   return (
-    <PromoShell id={kind} picture={PROMO_PICTURES[kind]} title={PROMO_NAMES[kind]} about={ABOUT[kind]} state={state} open={open} onOpen={onOpen} on={draft.enabled} onSwitch={(enabled) => change({ enabled })}>
+    <PromoShell id={kind} picture={PROMO_PICTURES[kind]} title={PROMO_NAMES[kind]} about={ABOUT[kind]} state={state} open={open} onOpen={onOpen} on={draft.enabled} onSwitch={(enabled) => change({ enabled })} live={promo.enabled} onRemove={takeOff}>
       <form onSubmit={save} noValidate>
         {switching && (
           <div className="pm-confirm">
@@ -178,9 +181,10 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
               <button type="button" className="is-red" onClick={() => { setStatus(''); setRemoving(true) }}><Icon name="trash" /> Remove</button>
             </div>
             {latestRun?.waiting > 0 && <button type="button" className="gc-link pm-waiting" onClick={() => onWinners(latestRun.id)}>{formatPoints(latestRun.waiting)} to approve →</button>}
-            {removing && (
+            {removing && promo.enabled && <p className="pm-note" role="alert">{OFF_FIRST}</p>}
+            {removing && !promo.enabled && (
               <div className="pm-confirm is-red" role="alert">
-                <p><b>Remove {PROMO_NAMES[kind]}?</b> {promo.enabled ? 'It is switched off and leaves this list.' : 'It leaves this list.'} Players keep the points they won. You can add it again at any time.</p>
+                <p><b>Remove {PROMO_NAMES[kind]}?</b> It leaves this list. Players keep the points they won. You can add it again at any time.</p>
                 <div>
                   <button type="button" className="gc-btn is-no" disabled={saving} onClick={remove}>{saving ? 'Removing…' : 'Yes, remove'}</button>
                   <button type="button" className="gc-btn" disabled={saving} onClick={() => setRemoving(false)}>Cancel</button>
@@ -451,7 +455,7 @@ function SupervisorPromos() {
   }
   const removed = async (kind) => {
     setAsked((current) => ({ ...current, [kind]: 0 }))
-    setChosen(null)
+    setChosen((current) => (current === kind ? null : current))
     await load()
   }
 
@@ -470,6 +474,7 @@ function SupervisorPromos() {
             : <CommentPromo key={key} {...card} rewards={comments.data.rewards} pointsPerDollar={comments.data.pointsPerDollar} onSaved={comments.load} onWinners={chooseComments} />
         })}
         {!shown.length && <p className="gc-muted">{cards.length ? 'No promo found.' : 'No promos yet. Add one above.'}</p>}
+        {shown.some((card) => !card.on && card.key !== 'comment') && <p className="gc-muted gc-small pm-swipe-tip">Swipe a hidden promo to the right to remove it.</p>}
       </div>
     </div>
   )

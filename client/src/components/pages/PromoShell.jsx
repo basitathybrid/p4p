@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../ui/Icon'
 import { TilePicture } from '../ui/PageTitle'
+import { REVEAL, swipeEnd, swipeKind, swipeOffset } from '../../swipeRemove'
 
 // The parts of the staff's Promos page (Damian's design, 2026-12-29): the title, the box that adds
 // a promo, and the card every promo opens and closes in.
@@ -69,27 +70,114 @@ export function PromoListHead({ count, search, setSearch, show, setShow }) {
   )
 }
 
+export const OFF_FIRST = 'Switch it off first. Only a hidden promo can be removed.'
+
+// Swiping a promo to the right (or dragging it with a mouse) shows Remove. `onRemove` takes it off
+// the list and throws when that fails; without it the promo cannot be swiped.
+function useSwipeRemove(live, onRemove) {
+  const [x, setX] = useState(0)
+  const [held, setHeld] = useState(false)
+  const [note, setNote] = useState('')
+  const [busy, setBusy] = useState(false)
+  const box = useRef(null)
+  const finger = useRef(null)
+  const swiped = useRef(false)
+  const shown = x === REVEAL && !held
+
+  useEffect(() => {
+    if (!shown) return undefined
+    const close = (event) => { if (event.key === 'Escape' || (event.type === 'pointerdown' && !box.current?.contains(event.target))) setX(0) }
+    document.addEventListener('pointerdown', close)
+    document.addEventListener('keydown', close)
+    return () => { document.removeEventListener('pointerdown', close); document.removeEventListener('keydown', close) }
+  }, [shown])
+  useEffect(() => {
+    if (!note) return undefined
+    const timer = setTimeout(() => setNote(''), 5000)
+    return () => clearTimeout(timer)
+  }, [note])
+
+  const across = (event) => event.clientX - finger.current.x
+  const stop = (event, lifted) => {
+    if (finger.current?.id !== event.pointerId) return
+    if (finger.current.swiping) {
+      const { rest, refused } = swipeEnd(finger.current.from, lifted ? across(event) : 0, !live)
+      setX(rest)
+      setHeld(false)
+      if (refused) setNote(OFF_FIRST)
+      // The click that follows a swipe must not open the card.
+      swiped.current = true
+      setTimeout(() => { swiped.current = false }, 60)
+    }
+    finger.current = null
+  }
+  const handlers = !onRemove ? {} : {
+    onPointerDown: (event) => {
+      if (busy || !event.isPrimary || event.button !== 0 || event.target.closest('.pm-power')) return
+      finger.current = { id: event.pointerId, x: event.clientX, y: event.clientY, from: x, swiping: false }
+    },
+    onPointerMove: (event) => {
+      if (finger.current?.id !== event.pointerId) return
+      if (!finger.current.swiping) {
+        const kind = swipeKind(across(event), event.clientY - finger.current.y)
+        if (!kind) return
+        if (kind === 'scroll') { finger.current = null; return }
+        finger.current.swiping = true
+        event.currentTarget.setPointerCapture(event.pointerId)
+        setNote('')
+        setHeld(true)
+      }
+      setX(swipeOffset(finger.current.from, across(event), !live))
+    },
+    onPointerUp: (event) => stop(event, true),
+    onPointerCancel: (event) => stop(event, false),
+    onDragStart: (event) => event.preventDefault(),
+  }
+  const onClickCapture = (event) => {
+    if (!swiped.current && !shown) return
+    event.preventDefault()
+    event.stopPropagation()
+    if (!swiped.current) setX(0)
+  }
+  const remove = async () => {
+    setBusy(true)
+    try {
+      await onRemove()
+    } catch (problem) {
+      setNote(problem.message)
+      setX(0)
+    }
+    setBusy(false)
+  }
+  return { x, held, note, busy, box, handlers, onClickCapture, remove }
+}
+
 // One promo. Closed: its name, what it does and a pill. Open: its state, the switch and the rest.
 // `state` is { label, tone: 'on' | 'off' | 'wait', line }.
-export function PromoShell({ id, picture, title, about, state, open, onOpen, on, onSwitch, children }) {
+export function PromoShell({ id, picture, title, about, state, open, onOpen, on, onSwitch, live, onRemove, children }) {
+  const swipe = useSwipeRemove(live, onRemove)
   return (
-    <section className={`gc-supervisor pm-card is-${state.tone}${open ? ' is-open' : ''}`} id={`promo-${id}`}>
-      <div className="pm-top">
-        <TilePicture name={picture} className="pm-picture" />
-        <div className="pm-words">
-          <h3><button type="button" aria-expanded={open} onClick={onOpen}>{title}</button></h3>
-          <p className={open ? 'pm-line' : undefined}>{open ? state.line : about}</p>
+    <div className={`pm-swipe${swipe.x ? ' is-swiped' : ''}${swipe.held ? ' is-held' : ''}`} ref={swipe.box}>
+      {swipe.x > 0 && !live && <button type="button" className="pm-swipe-remove" style={{ width: REVEAL - 8 }} disabled={swipe.busy} aria-label={`Remove ${title}`} onClick={swipe.remove}><Icon name="trash" />{swipe.busy ? 'Removing…' : 'Remove'}</button>}
+      <section className={`gc-supervisor pm-card is-${state.tone}${open ? ' is-open' : ''}`} id={`promo-${id}`} style={swipe.x ? { transform: `translateX(${swipe.x}px)` } : undefined} onClickCapture={swipe.onClickCapture}>
+        <div className={`pm-top${onRemove ? ' can-swipe' : ''}`} {...swipe.handlers}>
+          <TilePicture name={picture} className="pm-picture" />
+          <div className="pm-words">
+            <h3><button type="button" aria-expanded={open} onClick={onOpen}>{title}</button></h3>
+            <p className={open ? 'pm-line' : undefined}>{open ? state.line : about}</p>
+          </div>
+          {open ? (
+            <label className="gc-toggle pm-power">
+              <input type="checkbox" checked={on} aria-label={`${title} on or off`} onChange={(event) => onSwitch(event.target.checked)} />
+              <span aria-hidden="true" />
+            </label>
+          ) : <span className="pm-pill">{state.tone === 'off' && <Icon name="eyeOff" />}{state.label}</span>}
+          <Icon name="chevron-down" className="pm-chevron" />
         </div>
-        {open ? (
-          <label className="gc-toggle pm-power">
-            <input type="checkbox" checked={on} aria-label={`${title} on or off`} onChange={(event) => onSwitch(event.target.checked)} />
-            <span aria-hidden="true" />
-          </label>
-        ) : <span className="pm-pill">{state.tone === 'off' && <Icon name="eyeOff" />}{state.label}</span>}
-        <Icon name="chevron-down" className="pm-chevron" />
-      </div>
-      {open && <div className="pm-body">{children}</div>}
-    </section>
+        {swipe.note && <p className="pm-note" role="status">{swipe.note}</p>}
+        {open && <div className="pm-body">{children}</div>}
+      </section>
+    </div>
   )
 }
 
