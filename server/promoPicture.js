@@ -13,7 +13,7 @@ const { requireFeature } = require('./roomFeatures');
 const MAX_PICTURE_BYTES = 1024 * 1024;
 const PICTURE_TYPES = new Set(['image/png', 'image/jpeg']);
 // 'championship' is the picture of its prize: a PNG stands free, a JPG gets a frame.
-const KINDS = ['first_players', 'happy_hour', 'championship'];
+const KINDS = ['first_players', 'happy_hour', 'login_bonus', 'championship'];
 
 const router = express.Router();
 const staffOnly = [requireSupervisorAuth, requireFeature('promos')];

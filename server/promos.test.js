@@ -148,3 +148,11 @@ test("the staff's own title: tidied, at most 60 characters, empty by default", (
   // The same order as the saved settings, so saving without a change starts no new version.
   assert.deepEqual(Object.keys(readSettings('happy_hour', { enabled: true, ...DEFAULTS.happy_hour }).rules), Object.keys(DEFAULTS.happy_hour));
 });
+
+test('the login bonus needs only players and points: no deposit, once, by itself', () => {
+  const { rules, error } = readSettings('login_bonus', { enabled: true, players: 25, points: 300, minDeposit: 80, times: 0, approval: true, title: '' });
+  assert.equal(error, undefined);
+  assert.deepEqual(rules, { players: 25, minDeposit: 0, points: 300, times: 1, approval: false, title: '' });
+  assert.deepEqual(Object.keys(rules), Object.keys(DEFAULTS.login_bonus));
+  for (const wrong of [{ players: 0 }, { points: 0 }, { players: 1.5 }, { points: 1000001 }]) assert.ok(readSettings('login_bonus', { enabled: true, players: 25, points: 300, ...wrong }).error);
+});

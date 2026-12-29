@@ -1806,7 +1806,7 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
         points: Number(reward.points),
         activityDate: reward.activityDate,
         awardedAt: reward.awardedAt,
-        description: reward.promo === 'daily_spin' ? 'Daily Spin' : reward.promo === 'comment_reward' ? 'Reward for commenting on a post' : reward.promo === 'cashback' ? `Cashback on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}` : reward.promo ? `${promos.NAMES[reward.promo]} on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}` : reward.deposit == null ? `Daily Mission Reward - ${reward.missionTitle}` : `Points on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}`,
+        description: reward.promo === 'daily_spin' ? 'Daily Spin' : reward.promo === 'comment_reward' ? 'Reward for commenting on a post' : reward.promo === 'cashback' ? `Cashback on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}` : reward.promo === 'login_bonus' ? promos.NAMES.login_bonus : reward.promo ? `${promos.NAMES[reward.promo]} on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}` : reward.deposit == null ? `Daily Mission Reward - ${reward.missionTitle}` : `Points on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}`,
         usesCurrentMissionTitle: Boolean(reward.usesCurrentMissionTitle),
       })),
       pagination: { page, pageSize, pageCount, total: Number(total) },

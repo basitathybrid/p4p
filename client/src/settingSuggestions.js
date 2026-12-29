@@ -27,6 +27,11 @@ export const SUGGESTIONS = {
     { name: 'Recommended', note: '300 points for the first 100 players', values: { players: '100', minDeposit: '100', points: '300', times: 1, approval: false } },
     { name: 'Generous', note: '1,000 points for the first 300 players', values: { players: '300', minDeposit: '100', points: '1000', times: 1, approval: false } },
   ],
+  login_bonus: [
+    { name: 'Careful', note: '200 points for the first 25 players', values: { players: '25', points: '200' } },
+    { name: 'Recommended', note: '500 points for the first 50 players', values: { players: '50', points: '500' } },
+    { name: 'Generous', note: '1,000 points for the first 100 players', values: { players: '100', points: '1000' } },
+  ],
   happy_hour: [
     { name: 'Careful', note: '100 points, at most 20 players a day', values: { players: '20', minDeposit: '100', points: '100', times: 1, approval: true } },
     { name: 'Recommended', note: '200 points, at most 50 players a day', values: { players: '50', minDeposit: '50', points: '200', times: 1, approval: false } },

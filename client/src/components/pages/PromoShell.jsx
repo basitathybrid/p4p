@@ -183,7 +183,7 @@ export function PromoShell({ id, picture, title, about, state, open, onOpen, on,
 
 export function PromoTiles({ tiles }) {
   return (
-    <dl className={`pm-tiles${tiles[0].icon === 'calendar' ? ' is-time' : ''}`}>
+    <dl className={`pm-tiles${tiles[0].icon === 'calendar' ? ' is-time' : tiles.length === 3 ? ' is-three' : ''}`}>
       {tiles.map(({ icon, label, value, note }) => <div key={label}><Icon name={icon} /><dt>{label}</dt><dd>{value}{note && <small>{note}</small>}</dd></div>)}
     </dl>
   )

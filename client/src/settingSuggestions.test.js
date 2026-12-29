@@ -6,7 +6,7 @@ import { draftProblem } from './promos.js'
 
 test('every suggestion fills the form with settings that can be saved', () => {
   for (const { name, values } of SUGGESTIONS.spin) assert.equal(spin.draftProblem({ enabled: true, ...values }), '', name)
-  for (const kind of ['first_players', 'happy_hour']) {
+  for (const kind of ['first_players', 'happy_hour', 'login_bonus']) {
     for (const { name, values } of SUGGESTIONS[kind]) {
       assert.equal(draftProblem(kind, { enabled: true, fromHour: 20, toHour: 21, days: [1], lastDay: '', ...values }, '2026-12-28') || '', '', `${kind} ${name}`)
     }

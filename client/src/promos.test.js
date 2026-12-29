@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cardState, clockLabel, entriesText, costText, daysText, draftProblem, endedText, fromDraft, groupWinners, matchesSearch, mineText, offerText, previewOf, promoState, reasonText, shortTime, toDraft } from './promos.js'
+import { cardState, clockLabel, entriesText, costText, daysText, dollarsToPoints, draftProblem, endedText, fromDraft, groupWinners, matchesSearch, mineText, offerText, pointsToDollars, previewOf, promoState, reasonText, shortTime, toDraft } from './promos.js'
 
 const first = { kind: 'first_players', players: 300, minDeposit: 100, points: 1000, times: 1, placesLeft: 213, mine: [] }
 const happy = { kind: 'happy_hour', players: 0, minDeposit: 50, points: 3000, times: 1, fromHour: 20, toHour: 21, days: [0, 1, 2, 3, 4, 5, 6], lastDay: null, placesLeft: null, startsAt: '2027-01-05T20:00:00-05:00', endsAt: '2027-01-05T21:00:00-05:00', mine: [] }
@@ -120,4 +120,26 @@ test("a promo's card for staff: its state and its number of entries", () => {
   assert.equal(entriesText({ enabled: false, rules }, { players: 1200 }), '1,200')
   assert.equal(entriesText({ enabled: true, rules: { players: 0 } }), '0')
   assert.equal(clockLabel(13), '1:00 PM')
+})
+
+test('the login bonus: words, amounts, checks and cost', () => {
+  const promo = { kind: 'login_bonus', enabled: true, taken: 10, players: 50, points: 500, minDeposit: 0, times: 1, placesLeft: 40, title: '', mine: [] }
+  assert.deepEqual(offerText(promo), { title: 'First 50 players to log in get 500 points each', text: 'Just for logging in. One time for each player.', often: '' })
+  assert.equal(offerText({ ...promo, title: 'Welcome back' }).text, 'First 50 players to log in get 500 points each. Just for logging in. One time for each player.')
+  assert.equal(promoState(promo).label, '40 of 50 spots left')
+  assert.equal(mineText(promo), null)
+  assert.equal(mineText({ ...promo, held: 'locked' }).text, 'Load $25 in total to get this bonus.')
+  assert.equal(mineText({ ...promo, held: 'locked', placesLeft: 0 }), null)
+  assert.equal(mineText({ ...promo, mine: [{ status: 'given', points: 500 }] }).text, 'You got 500 points')
+  assert.match(endedText({ kind: 'login_bonus', players: 50, mine: [] }).text, /All 50 spots/)
+
+  assert.equal(pointsToDollars('500', 100), 5)
+  assert.equal(dollarsToPoints('7.5', 100), '750')
+  assert.equal(dollarsToPoints('', 100), '')
+
+  const draft = toDraft({ enabled: true, rules: { players: 50, minDeposit: 0, points: 500, times: 1, approval: false, title: '' } })
+  assert.equal(draftProblem('login_bonus', draft, '2027-01-05'), '')
+  assert.notEqual(draftProblem('login_bonus', { ...draft, players: '' }, '2027-01-05'), '')
+  assert.notEqual(draftProblem('login_bonus', { ...draft, points: '' }, '2027-01-05'), '')
+  assert.match(costText('login_bonus', draft, 100), /50 × 500 points = \$250/)
 })

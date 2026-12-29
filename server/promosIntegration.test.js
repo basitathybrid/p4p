@@ -229,7 +229,7 @@ test('Promos, from switching on to points, refunds and removal', { skip: !ready 
   assert.equal((await send(staff, 'PUT', 'happy_hour', '<svg/>', 'image/svg+xml')).status, 400);
   const { picture } = (await send(staff, 'PUT', 'happy_hour', png)).body;
   assert.deepEqual(await pictureOf(), picture);
-  assert.deepEqual((await call('GET', 'promos/manage', staff)).body.promos.map((promo) => promo.picture), [null, picture]);
+  assert.deepEqual((await call('GET', 'promos/manage', staff)).body.promos.map((promo) => promo.picture), [null, picture, null]);
   const image = await fetch(`${base}/1/happy_hour/image?v=${picture.version}`);
   assert.deepEqual([image.headers.get('content-type'), Buffer.from(await image.arrayBuffer()).equals(png)], ['image/png', true]);
   assert.equal((await fetch(`${base}/2/happy_hour/image`)).status, 404, "another room's box stays plain");
@@ -251,6 +251,61 @@ test('Promos, from switching on to points, refunds and removal', { skip: !ready 
   assert.equal(await count("promo_runs WHERE kind = 'happy_hour' AND ended_at IS NULL"), 0);
   assert.equal(await count('promo_awards'), awards);
   assert.equal((await call('PUT', 'promos/happy_hour', staff, { ...gone.rules, enabled: true })).body.promo.removed, false);
+
+  // The login bonus: points for opening the app, for the first players only, and once in a room.
+  {
+    const login = async (phone) => (await call('GET', 'promos/me', signCustomerToken(phone, 1))).body.promos.find((promo) => promo.kind === 'login_bonus');
+    const loginNow = async () => (await call('GET', 'promos/manage', staff)).body.promos.find((promo) => promo.kind === 'login_bonus');
+    const wins = (phone) => count("promo_awards WHERE kind = 'login_bonus' AND phone = ? AND status = 'given'", [phone]);
+    const switchLogin = (body) => call('PUT', 'promos/login_bonus', staff, { enabled: true, players: 2, points: 750, title: '', ...body });
+    assert.equal(await login(ana), undefined, 'nothing while it is off');
+    assert.equal(await wins(ana), 0);
+    assert.equal((await switchLogin({ players: 0 })).status, 400);
+    assert.equal((await switchLogin({ points: 0 })).status, 400);
+    assert.equal((await switchLogin()).status, 200);
+    const rules = require('./bonusRules');
+    const free = rules.readPlayer;
+    // Not loaded $25 yet: no points, no place taken, and the player reads why.
+    rules.readPlayer = async (conn, phone, ...rest) => ({ ...await free(conn, phone, ...rest), ...(phone === ana ? { loaded: 5 } : {}) });
+    const held = await login(ana);
+    assert.deepEqual([held.held, held.placesLeft, await wins(ana)], ['locked', 2, 0]);
+    rules.readPlayer = free;
+    // Opened in several places at the same moment: still one time.
+    const before = await points(ana);
+    await Promise.all([1, 2, 3, 4].map(() => login(ana)));
+    assert.deepEqual([await points(ana) - before, await wins(ana)], [750, 1]);
+    const mine = await login(ana);
+    assert.deepEqual([mine.placesLeft, mine.mine.map((item) => item.points)], [1, [750]]);
+    // Three at once for the last place: one gets it, and it switches itself off.
+    await Promise.all([ben, cara, dan].map(login));
+    assert.equal(await count("promo_awards WHERE kind = 'login_bonus' AND status = 'given'"), 2);
+    assert.equal((await loginNow()).enabled, false);
+    assert.equal((await login(ana)).ended, true, 'players read for a day that it is over');
+    assert.equal(await count("notifications WHERE recipient_role = 'supervisor' AND title = 'Login bonus is finished'") > 0, true);
+    // The timed check of the deposits leaves it alone: there is no deposit that could be refunded.
+    await check(2750);
+    assert.equal(await wins(ana), 1);
+    // Changed and on again: new places, but never a second time for the same player.
+    assert.equal((await switchLogin({ players: 5, points: 100 })).status, 200);
+    assert.equal(await login(ana), undefined);
+    assert.equal(await wins(ana), 1);
+    assert.equal((await login(eva)).mine[0].points, 100);
+    // Staff see the winner, take the points back, and can undo that.
+    const { runId: loginRun } = await loginNow();
+    const winners = async () => (await call('GET', `promos/runs/${loginRun}`, staff)).body;
+    const [winner] = (await winners()).winners;
+    assert.deepEqual([winner.phone, winner.points, winner.place], [eva, 100, 1]);
+    assert.equal((await call('POST', `promos/awards/${winner.id}/remove`, staff)).status, 200);
+    assert.equal(await login(eva), undefined, 'does not get it again after a removal');
+    assert.deepEqual([(await winners()).winners.length, (await winners()).removed.length, await wins(eva)], [0, 1, 0]);
+    assert.equal((await call('POST', `promos/awards/${winner.id}/restore`, staff)).status, 200);
+    assert.equal(await wins(eva), 1);
+    // Fewer places than already taken: it is full, and the timed check ends it.
+    assert.equal((await switchLogin({ players: 1, points: 100 })).status, 200);
+    await check(2755);
+    assert.equal((await loginNow()).enabled, false);
+    assert.equal((await switchLogin({ players: 5, points: 100 })).status, 200);
+  }
 
   // The platform owner switches Promos off for the room: running promos end.
   await db.query("INSERT INTO game_room_features (game_room_id, feature_key, enabled) VALUES (1, 'promos', 0) ON DUPLICATE KEY UPDATE enabled = 0");

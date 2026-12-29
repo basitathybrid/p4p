@@ -18,7 +18,7 @@ const FEATURES = [
   { key: 'game_accounts', label: 'Game Account Requests', description: 'Players ask the staff for an account in a game, from the banner on their home page.' },
   { key: 'birthday_freeplay', label: 'Birthday Freeplay', description: 'Birthday freeplay and the ID check that comes with it.', givesRewards: true },
   { key: 'referrals', label: 'Refer a Friend', description: 'Players invite friends and get points when the friend signs up and deposits.', givesRewards: true },
-  { key: 'promos', label: 'Promos', description: 'The first players bonus, the happy hour, the comment reward and the Referral Championship. Switching this off also ends a promo that is on.', givesRewards: true },
+  { key: 'promos', label: 'Promos', description: 'The first players bonus, the happy hour, the login bonus, the comment reward and the Referral Championship. Switching this off also ends a promo that is on.', givesRewards: true },
   { key: 'daily_spin', label: 'Daily Spin', description: 'A wheel players can turn once a day to win points.', givesRewards: true },
   { key: 'cashback', label: 'Cashback', description: 'Players earn a part of every deposit back, as points.', givesRewards: true },
   { key: 'game_lounge', label: 'Game Lounge chat', description: 'The chat beside each game, and its reports.' },

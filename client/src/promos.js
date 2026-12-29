@@ -1,7 +1,7 @@
 // Promos: the words, sums and form checks for the player and supervisor pages.
 
-export const PROMO_NAMES = { first_players: 'First Players Bonus', happy_hour: 'Happy Hour' }
-export const PROMO_PICTURES = { first_players: 'promos', happy_hour: 'happyHour' }
+export const PROMO_NAMES = { first_players: 'First Players Bonus', happy_hour: 'Happy Hour', login_bonus: 'Login Bonus' }
+export const PROMO_PICTURES = { first_players: 'promos', happy_hour: 'happyHour', login_bonus: 'rewards' }
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export const TIMES = [{ value: 1, label: 'Once' }, { value: 2, label: 'Twice' }, { value: 0, label: 'Every deposit' }]
 
@@ -44,6 +44,9 @@ export function offerText(promo) {
 
 export function usualOffer(promo) {
   const { kind, points, minDeposit, players, times } = promo
+  if (kind === 'login_bonus') {
+    return { title: players === 1 ? `The first player to log in gets ${number(points)} points` : `First ${number(players)} players to log in get ${number(points)} points each`, text: 'Just for logging in. One time for each player.', often: '' }
+  }
   const send = `Deposit ${formatMoney(minDeposit)} or more at once`
   if (kind === 'first_players') {
     return { title: players === 1 ? `The first player gets ${number(points)} points` : `First ${number(players)} players get ${number(points)} points each`, text: promo.placesLeft === 0 ? `${send}.` : `${send} to claim your spot.`, often: oftenText(kind, times) }
@@ -69,7 +72,7 @@ export function shortTime(milliseconds) {
 // `over` means the hour that was shown has ended, so the page should load the next one.
 export function promoState(promo, now = Date.now()) {
   const full = promo.placesLeft === 0
-  if (promo.kind === 'first_players') {
+  if (promo.kind !== 'happy_hour') {
     const taken = promo.players - promo.placesLeft
     return {
       label: full ? `All ${number(promo.players)} spots are taken` : `${number(promo.placesLeft)} of ${number(promo.players)} spots left`,
@@ -91,6 +94,7 @@ export function mineText(promo) {
   const given = promo.mine.filter((item) => item.status === 'given').reduce((sum, item) => sum + item.points, 0)
   if (given) return { text: `You got ${number(given)} points${promo.kind === 'happy_hour' ? ' today' : ''}`, tone: 'ok' }
   if (promo.mine.some((item) => item.status === 'waiting')) return { text: 'You got a spot. Our team is approving your points.', tone: 'wait' }
+  if (promo.held && promo.placesLeft > 0) return { text: promo.held === 'locked' ? 'Load $25 in total to get this bonus.' : 'You already got your $25 of free rewards for now.', tone: 'wait' }
   if (promo.mine.length) return { text: 'We are checking your deposit. This takes about 10 minutes.', tone: 'wait' }
   return null
 }
@@ -100,7 +104,7 @@ export function endedText({ kind, players, mine, today }) {
   const sum = (status) => mine.filter((item) => item.status === status).reduce((total, item) => total + item.points, 0)
   const [given, waiting] = [sum('given'), sum('waiting')]
   const thanks = 'Thank you for playing with us.'
-  if (kind === 'first_players') {
+  if (kind !== 'happy_hour') {
     const winner = players === 1 ? 'You were the first player' : `You were one of the first ${number(players)} players`
     if (given) return { title: 'You made it! 🎉', text: `${winner} and got ${number(given)} points. ${thanks}` }
     if (waiting) return { title: 'You made it! 🎉', text: `${winner}. Our team is approving your ${number(waiting)} points.` }
@@ -124,7 +128,7 @@ export const nextText = (value) => {
 export function cardState(promo) {
   if (promo.endedUntil) return { label: 'Finished', tone: 'off', line: `Finished. Players see a thank-you message until ${nextText(promo.endedUntil)}` }
   if (!promo.enabled) return { label: 'Hidden', tone: 'off', line: 'OFF • Hidden from players' }
-  if (promo.kind === 'first_players') return { label: 'Live', tone: 'on', line: `ON • ${number(promo.taken)} of ${number(promo.rules.players)} spots taken` }
+  if (promo.kind !== 'happy_hour') return { label: 'Live', tone: 'on', line: `ON • ${number(promo.taken)} of ${number(promo.rules.players)} spots taken` }
   if (promo.next?.live) return { label: 'Live', tone: 'on', line: `ON NOW • ${number(promo.taken)} ${promo.taken === 1 ? 'player' : 'players'} so far` }
   return promo.next ? { label: 'On', tone: 'on', line: `ON • Next: ${nextText(promo.next.startsAt)}` } : { label: 'Over', tone: 'wait', line: 'ON, but its last day is over' }
 }
@@ -153,16 +157,20 @@ export function previewOf(promo, typed = promo.rules) {
   const saved = promo.rules
   const rules = {
     ...typed, minDeposit: typed.minDeposit || saved.minDeposit, points: typed.points || saved.points,
-    players: promo.kind === 'first_players' ? typed.players || saved.players : typed.players,
+    players: promo.kind !== 'happy_hour' ? typed.players || saved.players : typed.players,
   }
   const times = ({ fromHour, toHour, days, lastDay }) => JSON.stringify([fromHour, toHour, days, lastDay || null])
   const clock = promo.next && times(rules) === times(saved) ? { startsAt: promo.next.startsAt, endsAt: promo.next.endsAt } : {}
   return { kind: promo.kind, ...rules, ...clock, picture: promo.picture, placesLeft: rules.players ? Math.max(0, rules.players - (promo.taken || 0)) : null, mine: [] }
 }
 
+// Points and dollars are the same prize: staff may type either one.
+export const pointsToDollars = (points, pointsPerDollar) => Math.round((Number(points || 0) / pointsPerDollar) * 100) / 100
+export const dollarsToPoints = (dollars, pointsPerDollar) => String(Math.min(9999999, Math.round(Number(dollars || 0) * pointsPerDollar)) || '')
+
 export function draftProblem(kind, draft, today) {
-  if (kind === 'first_players' && !(Number(draft.players) >= 1 && Number(draft.players) <= 100000)) return 'Fill in how many players can get it.'
-  if (!(Number(draft.minDeposit) >= 1 && Number(draft.minDeposit) <= 100000)) return 'The minimum deposit must be from $1 to $100,000.'
+  if (kind !== 'happy_hour' && !(Number(draft.players) >= 1 && Number(draft.players) <= 100000)) return 'Fill in how many players can get it.'
+  if (kind !== 'login_bonus' && !(Number(draft.minDeposit) >= 1 && Number(draft.minDeposit) <= 100000)) return 'The minimum deposit must be from $1 to $100,000.'
   if (!(Number(draft.points) >= 1 && Number(draft.points) <= 1000000)) return 'The points must be from 1 to 1,000,000.'
   if (kind === 'happy_hour') {
     if (draft.toHour <= draft.fromHour) return 'The end must be after the start.'

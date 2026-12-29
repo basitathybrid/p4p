@@ -27,5 +27,6 @@ test('The words for promos', () => {
   assert.deepEqual(promoMessage('first_players', DEFAULTS.first_players), { title: 'First players bonus 🎉', body: 'The first 300 players: deposit $100 or more and get 1,000 points.' });
   const monday = { ...DEFAULTS.happy_hour, fromHour: 13, toHour: 14, days: [1], title: 'Monday Madness' };
   assert.deepEqual(promoMessage('happy_hour', monday), { title: 'Monday Madness 🎉', body: 'Monday, 1 PM to 2 PM ET: deposit $50 or more and get 3,000 points.' });
+  assert.equal(promoMessage('login_bonus', DEFAULTS.login_bonus).body, 'The first 50 players who log in get 500 points.');
   assert.equal(promoMessage('happy_hour', monday, { live: true }).body, 'Until 2 PM ET: deposit $50 or more and get 3,000 points.');
 });

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
-import { DAY_NAMES, MAX_TITLE, PROMO_NAMES, PROMO_PICTURES, TIMES, cardState, clockLabel, costText, daysText, draftProblem, entriesText, formatMoney, formatPoints, fromDraft, groupWinners, hourLabel, matchesSearch, reasonText, toDraft, usualOffer } from '../../promos'
+import { DAY_NAMES, MAX_TITLE, PROMO_NAMES, PROMO_PICTURES, TIMES, cardState, clockLabel, costText, daysText, dollarsToPoints, draftProblem, entriesText, formatMoney, formatPoints, fromDraft, groupWinners, hourLabel, matchesSearch, pointsToDollars, reasonText, toDraft, usualOffer } from '../../promos'
 import { useRoomFeatures, isOn } from '../../roomFeatures'
 import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
@@ -48,9 +48,9 @@ export function CustomerPromosPage() {
         <div className="promo-page">
           {championship && <ChampionshipBanner championship={championship} />}
           <div className="promo-list">{promos.map((promo) => <PromoCard key={promo.kind} promo={promo} onOver={reload} detailed />)}</div>
-          {promos.length > 0 && <p className="promo-note">
+          {promos.some((promo) => promo.kind !== 'login_bonus') && <p className="promo-note">
             <b>How it works.</b> Points come by themselves after we check your deposit, usually within 15 minutes. The time PayFe received your deposit decides who was first.
-            {promos.length > 1 && ' A deposit that fits two promos gets the bigger one.'} A refunded deposit does not count. <Link to="/customer/game-credit">Claim game credit →</Link>
+            {promos.filter((promo) => promo.kind !== 'login_bonus').length > 1 && ' A deposit that fits two promos gets the bigger one.'} A refunded deposit does not count. <Link to="/customer/game-credit">Claim game credit →</Link>
           </p>}
         </div>
       )}
@@ -87,16 +87,35 @@ function NumberField({ label, hint, money, value, onChange, max = 6, placeholder
   )
 }
 
+// The points again, in dollars. What is typed stays as typed while it means the same points.
+function AmountField({ points, pointsPerDollar, onChange }) {
+  const [typed, setTyped] = useState('')
+  const shown = typed && dollarsToPoints(typed, pointsPerDollar) === points ? typed : points ? String(pointsToDollars(points, pointsPerDollar)) : ''
+  const type = (value) => {
+    const text = value.replace(/[^\d.]/g, '').replace(/^(\d*\.?\d{0,2}).*$/, '$1').slice(0, 9)
+    setTyped(text)
+    onChange(dollarsToPoints(text, pointsPerDollar))
+  }
+  return (
+    <label className="pm-field">
+      <b>Amount in dollars</b>
+      <span className="gc-money"><span>$</span><input inputMode="decimal" value={shown} onChange={(event) => type(event.target.value)} /></span>
+      <small>Changes with the points</small>
+    </label>
+  )
+}
+
 const ABOUT = {
   first_players: 'Give bonus points to the first players who make the minimum deposit.',
   happy_hour: 'Give bonus points for deposits made during the hours you choose.',
+  login_bonus: 'Give bonus points to the first players who log in. No deposit needed.',
 }
 
 function promoTiles({ kind, rules, taken, enabled }, pointsPerDollar, today) {
   const deposit = { icon: 'wallet', label: 'Min Deposit', value: formatMoney(rules.minDeposit) }
   const points = { icon: 'coins', label: 'Points', value: formatPoints(rules.points), note: `Worth ${formatMoney(Math.round((rules.points / pointsPerDollar) * 100) / 100)}` }
-  if (kind === 'first_players') {
-    return [{ icon: 'users', label: 'Players', value: formatPoints(rules.players) }, deposit, points, { icon: 'check', label: 'Spots Left', value: enabled ? formatPoints(Math.max(0, rules.players - taken)) : '–' }]
+  if (kind !== 'happy_hour') {
+    return [{ icon: 'users', label: 'Players', value: formatPoints(rules.players) }, ...(kind === 'login_bonus' ? [] : [deposit]), points, { icon: 'check', label: 'Spots Left', value: enabled ? formatPoints(Math.max(0, rules.players - taken)) : '–' }]
   }
   return [
     { icon: 'calendar', label: 'Time', value: `${clockLabel(rules.fromHour)} – ${rules.toHour === 24 ? 'Midnight' : clockLabel(rules.toHour)}`, note: daysText(rules, today) },
@@ -132,7 +151,7 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
       await onSaved()
       setDraft(toDraft(saved))
       setEditing(false)
-      setStatus(!switching ? 'Saved. New deposits follow the new settings.' : saved.enabled ? 'Switched on. Players can see it now.' : 'Switched off. Players no longer see it.')
+      setStatus(!switching ? kind === 'login_bonus' ? 'Saved. Players who log in now follow the new settings.' : 'Saved. New deposits follow the new settings.' : saved.enabled ? 'Switched on. Players can see it now.' : 'Switched off. Players no longer see it.')
       notifyAuditLogUpdated()
     } catch (problem_) {
       setError(problem_.message)
@@ -164,7 +183,7 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
       <form onSubmit={save} noValidate>
         {switching && (
           <div className="pm-confirm">
-            <p>{draft.enabled ? 'Check the settings below first. Players will see it as soon as you switch it on.' : 'Players will stop seeing it. They keep the points they already won.'}</p>
+            <p>{draft.enabled ? `Check the settings below first. Players will see it as soon as you switch it on.${kind === 'login_bonus' && latestRun ? ' Players who already got it do not get it again.' : ''}` : 'Players will stop seeing it. They keep the points they already won.'}</p>
             {problem && <p className="gc-error" role="alert">{problem}</p>}
             <div>
               <button type="submit" className="gc-primary" disabled={saving || Boolean(problem)}>{saving ? 'Saving…' : draft.enabled ? 'Switch on' : 'Switch off'}</button>
@@ -196,8 +215,8 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
         {editing && (
           <>
             <SettingSuggestions kind={kind} draft={draft} onChoose={change} />
-            <div className="pm-fields">
-              {kind === 'first_players' && <NumberField label="How many players" value={draft.players} onChange={(players) => change({ players })} />}
+            <div className={`pm-fields is-${kind}`}>
+              {kind !== 'happy_hour' && <NumberField label="How many players" value={draft.players} onChange={(players) => change({ players })} />}
               {kind === 'happy_hour' && ['fromHour', 'toHour'].map((key) => (
                 <label className="pm-field" key={key}>
                   <b>{key === 'fromHour' ? 'From' : 'Until'}</b>
@@ -206,8 +225,9 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
                   </select>
                 </label>
               ))}
-              <NumberField label="Minimum deposit" money value={draft.minDeposit} onChange={(minDeposit) => change({ minDeposit })} />
-              <NumberField label="Points" hint={Number(draft.points) ? `Worth ${formatMoney(Math.round((Number(draft.points) / pointsPerDollar) * 100) / 100)}` : ''} max={7} value={draft.points} onChange={(points) => change({ points })} />
+              {kind !== 'login_bonus' && <NumberField label="Minimum deposit" money value={draft.minDeposit} onChange={(minDeposit) => change({ minDeposit })} />}
+              <NumberField label="Points" hint={kind === 'login_bonus' ? 'For each player' : Number(draft.points) ? `Worth ${formatMoney(Math.round((Number(draft.points) / pointsPerDollar) * 100) / 100)}` : ''} max={7} value={draft.points} onChange={(points) => change({ points })} />
+              {kind === 'login_bonus' && <AmountField points={draft.points} pointsPerDollar={pointsPerDollar} onChange={(points) => change({ points })} />}
               {kind === 'happy_hour' && <NumberField label="Most players a day" hint="Empty means no limit" placeholder="No limit" value={draft.players} onChange={(players) => change({ players })} />}
             </div>
             {kind === 'happy_hour' && (
@@ -222,8 +242,8 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
                 <small>{draft.days.length ? `${daysText(draft, today)}${draft.lastDay ? '' : ', until you switch it off'}` : ''}</small>
               </fieldset>
             )}
-            <Choice label={kind === 'happy_hour' ? 'Each player gets it, per day' : 'Each player gets it'} options={TIMES} value={draft.times} onChange={(times) => change({ times })} />
-            <Choice label="Give the points" options={[{ value: false, label: 'Automatically' }, { value: true, label: 'After approval' }]} value={draft.approval} onChange={(approval) => change({ approval })} />
+            {kind !== 'login_bonus' && <Choice label={kind === 'happy_hour' ? 'Each player gets it, per day' : 'Each player gets it'} options={TIMES} value={draft.times} onChange={(times) => change({ times })} />}
+            {kind !== 'login_bonus' && <Choice label="Give the points" options={[{ value: false, label: 'Automatically' }, { value: true, label: 'After approval' }]} value={draft.approval} onChange={(approval) => change({ approval })} />}
             <label className="pm-field pm-title">
               <b>Title players see</b>
               <input type="text" maxLength={MAX_TITLE} placeholder={problem ? 'Your own title' : usualOffer({ kind, ...fromDraft(kind, draft) }).title} value={draft.title} onChange={(event) => change({ title: event.target.value })} />
@@ -241,7 +261,7 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
         {error && <p className="gc-error" role="alert">{error}</p>}
         {editing && promo.updatedBy && <p className="gc-muted gc-small">Last changed by {promo.updatedBy}</p>}
       </form>
-      {editing && <p className="gc-muted gc-small pm-foot">Only deposits sent while a promo is on count, before fees, from players who signed up. Times are US Eastern. A deposit is checked for about 10 minutes before the points are given. A refund takes the points back. A deposit that fits both promos gets the bigger one.</p>}
+      {editing && <p className="gc-muted gc-small pm-foot">{kind === 'login_bonus' ? 'Points come by themselves when a player opens the app, one time for each player. Only approved players get it. A player who has not loaded $25 yet, or a Bronze player who already got $25 in their 30 days, does not get it and takes no spot. It switches itself off when all spots are taken.' : 'Only deposits sent while a promo is on count, before fees, from players who signed up. Times are US Eastern. A deposit is checked for about 10 minutes before the points are given. A refund takes the points back. A deposit that fits both promos gets the bigger one.'}</p>}
       {editing && <PromoPictureEditor promo={promo} rules={fromDraft(kind, draft)} onSaved={onSaved} />}
     </PromoShell>
   )
@@ -312,7 +332,9 @@ function Winners({ runId, runs, onChoose, onChanged }) {
   if (!data) return error ? <div className="status-banner error" role="alert">{error}</div> : <p className="gc-muted">Loading…</p>
   const { run } = data
   const daily = run.kind === 'happy_hour'
+  const login = run.kind === 'login_bonus'
   const places = !daily || run.rules.players > 0
+  const when = login ? 'Logged in (US Eastern)' : 'Sent (US Eastern)'
   const given = players.reduce((sum, player) => sum + player.points, 0)
   const waiting = data.winners.filter((award) => award.status === 'waiting')
   const missed = [...data.missed, ...data.removed.map((award) => ({ ...award, reason: 'removed' }))]
@@ -351,9 +373,9 @@ function Winners({ runId, runs, onChoose, onChanged }) {
         ))}
       </div>
       <input type="search" className="pm-search" placeholder="Search name or phone" aria-label="Search name or phone" value={search} onChange={(event) => { setSearch(event.target.value); setLimit(SHOWN) }} />
-      {list.length === 0 ? <p className="gc-muted">{search ? 'Nobody found.' : tab === 'winners' ? 'No winners yet. A new deposit shows here a few minutes after it is sent.' : 'Nobody missed it.'}</p> : (
+      {list.length === 0 ? <p className="gc-muted">{search ? 'Nobody found.' : tab === 'winners' ? login ? 'No winners yet. Players show here as soon as they open the app.' : 'No winners yet. A new deposit shows here a few minutes after it is sent.' : 'Nobody missed it.'}</p> : (
         <table className="data-table gc-table pm-table">
-          <thead><tr>{tab === 'winners' && places && <th>Place</th>}<th>Player</th><th>Deposit</th><th>Sent (US Eastern)</th><th>Result</th><th /></tr></thead>
+          <thead><tr>{tab === 'winners' && places && <th>Place</th>}<th>Player</th>{!login && <th>Deposit</th>}<th>{when}</th><th>Result</th><th /></tr></thead>
           {tab === 'winners' ? (
             <tbody>
               {winnersShown.slice(0, limit).map((player) => {
@@ -364,8 +386,8 @@ function Winners({ runId, runs, onChoose, onChanged }) {
                   <tr key={player.phone}>
                     {places && <td data-label="Place" className="pm-place"><b>{player.place ?? '–'}</b></td>}
                     <td data-label="Player"><b>{player.name}</b><small>{player.phone}</small></td>
-                    <td data-label="Deposit">{many ? `${player.awards.length} deposits` : formatMoney(award.deposit)}</td>
-                    <td data-label="Sent (US Eastern)">{many ? `First ${formatTime(award.at)}` : formatTime(award.at)}</td>
+                    {!login && <td data-label="Deposit">{many ? `${player.awards.length} deposits` : formatMoney(award.deposit)}</td>}
+                    <td data-label={when}>{many ? `First ${formatTime(award.at)}` : formatTime(award.at)}</td>
                     <td data-label="Result"><Pill status={player.status} points={player.points} />{!many && award.decidedBy && <small>By {award.decidedBy}</small>}</td>
                     <td className="gc-view-cell">{many
                       ? <button type="button" className="gc-btn" aria-expanded={open === player.phone} onClick={() => setOpen(open === player.phone ? null : player.phone)}>{open === player.phone ? 'Hide deposits' : 'See deposits'}</button>
@@ -389,8 +411,8 @@ function Winners({ runId, runs, onChoose, onChanged }) {
               {missedShown.slice(0, limit).map((row, index) => (
                 <tr key={`${row.phone}-${row.at}-${index}`}>
                   <td data-label="Player"><b>{row.name}</b><small>{row.phone}</small></td>
-                  <td data-label="Deposit">{formatMoney(row.deposit)}</td>
-                  <td data-label="Sent (US Eastern)">{formatTime(row.at)}</td>
+                  {!login && <td data-label="Deposit">{formatMoney(row.deposit)}</td>}
+                  <td data-label={when}>{formatTime(row.at)}</td>
                   <td data-label="Result">{reasonText(row)}{row.decidedBy && <small>By {row.decidedBy}</small>}</td>
                   <td className="gc-view-cell">{row.id && <button type="button" className="gc-btn" disabled={busy} onClick={() => act(row.id, 'restore')}>Give back</button>}</td>
                 </tr>
@@ -441,6 +463,7 @@ function SupervisorPromos() {
   const types = [
     { key: 'first_players', label: PROMO_NAMES.first_players, icon: 'present' },
     { key: 'happy_hour', label: PROMO_NAMES.happy_hour, icon: 'clock' },
+    { key: 'login_bonus', label: PROMO_NAMES.login_bonus, icon: 'spark' },
     ...(comments.data ? [{ key: 'comment', label: 'Comment Reward', icon: 'message' }] : []),
     ...(isOn(features, 'referrals') ? [{ key: 'referrals', label: 'Referral Bonus', icon: 'users' }] : []),
     ...(contest ? [{ key: 'championship', label: 'Referral Championship', icon: 'trophy' }] : []),

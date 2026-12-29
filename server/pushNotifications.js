@@ -64,6 +64,7 @@ const earn = (rules) => `deposit $${count(rules.minDeposit)} or more and get ${c
 function promoMessage(kind, rules, { live = false, today = false } = {}) {
   const title = rules.title || NAMES[kind];
   if (kind === 'first_players') return { title: `${title} 🎉`, body: `The first ${count(rules.players)} players: ${earn(rules)}.` };
+  if (kind === 'login_bonus') return { title: `${title} 🎉`, body: `The first ${count(rules.players)} players who log in get ${count(rules.points)} points.` };
   if (live) return { title: `${title} is on now 🎉`, body: `Until ${hourLabel(rules.toHour)} ET: ${earn(rules)}.` };
   const days = today ? 'Today' : rules.days.length === 7 ? 'Every day' : rules.days.map((day) => DAYS[day]).join(', ');
   return { title: `${title} 🎉`, body: `${days}, ${hours(rules)}: ${earn(rules)}.` };
