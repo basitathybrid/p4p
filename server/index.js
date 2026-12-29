@@ -606,6 +606,7 @@ app.use('/api/auth/passkey', passkeys.signInRouter(openCustomerSession));
 app.use('/api/supervisor/game-rooms', roomOwner.router);
 app.use('/api/supervisor/players', require('./playerRemoval').router);
 app.use('/api/supervisor/scan', require('./signupScan').router);
+app.use('/api/supervisor/messages', require('./masterMessages').router);
 app.use('/api/supervisor/push', require('./staffPush').router);
 app.use('/api/basic/push', require('./staffPush').basicRouter);
 

@@ -57,6 +57,7 @@ import LiveChatButton from './components/ui/LiveChatButton'
 import { openLiveChat } from './liveChat'
 import { SupervisorFeaturesPage } from './components/pages/SupervisorFeatures'
 import { SupervisorPayfeSyncPage } from './components/pages/SupervisorPayfeSync'
+import { SupervisorMessagesPage } from './components/pages/SupervisorMessages'
 import { SupervisorStaffPage } from './components/pages/SupervisorStaff'
 
 // A client's room link, /r/<game room ID>: remembered, then on to sign-up for that room.
@@ -279,6 +280,7 @@ function App() {
       <Route path="/supervisor/promos" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPromosPage /></ProtectedRoute>} />
       <Route path="/supervisor/daily-spin" element={<ProtectedRoute allowedRole="supervisor"><SupervisorDailySpinPage /></ProtectedRoute>} />
       <Route path="/supervisor/referrals" element={<ProtectedRoute allowedRole="supervisor"><SupervisorReferralsPage /></ProtectedRoute>} />
+      <Route path="/supervisor/messages" element={<ProtectedRoute allowedRole="supervisor"><SupervisorMessagesPage /></ProtectedRoute>} />
       <Route path="/supervisor/staff" element={<ProtectedRoute allowedRole="supervisor"><SupervisorStaffPage /></ProtectedRoute>} />
       <Route path="/supervisor/features" element={<ProtectedRoute allowedRole="supervisor"><SupervisorFeaturesPage /></ProtectedRoute>} />
       <Route path="/supervisor/payfe-sync" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPayfeSyncPage /></ProtectedRoute>} />

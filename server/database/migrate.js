@@ -1939,6 +1939,25 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // What the master account sent to its players (masterMessages.js). request_key: one press, one message.
+    id: '079_master_messages',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS master_messages (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        game_room_id INT UNSIGNED NOT NULL,
+        request_key VARCHAR(64) NOT NULL,
+        title VARCHAR(255) NOT NULL,
+        message VARCHAR(1000) NOT NULL,
+        audience VARCHAR(32) NOT NULL,
+        page VARCHAR(32) NULL,
+        players INT UNSIGNED NOT NULL DEFAULT 0,
+        sent_by VARCHAR(255) NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_master_message_request (game_room_id, request_key)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

@@ -11,7 +11,7 @@ import { Popup } from './Popup'
 import { SpinWinPopup } from './SpinWin'
 import './DailySpin.css'
 import { useRefreshes } from '../../live'
-import { setupGate } from '../../setupRules'
+import { setupGate, verifyGate } from '../../setupRules'
 
 const API = config.REST_API.DailySpin
 const SPIN_MS = 5000 // as long as the turn in DailySpin.css
@@ -160,9 +160,10 @@ export function DailySpinHome({ onWon }) {
   const [missionsNext, setMissionsNext] = useState(false)
   const [missions, setMissions] = useState([])
   const here = useRef(false)
-  // The "Get the best experience" pop-up goes first; the wheel opens when that one is closed.
-  const clear = useSyncExternalStore(setupGate.subscribe, setupGate.isClear)
-  const wheel = open && clear
+  // "Get the best experience" and "Please verify your birthday again" go first; the wheel opens when they are closed.
+  const setupClear = useSyncExternalStore(setupGate.subscribe, setupGate.isClear)
+  const verifyClear = useSyncExternalStore(verifyGate.subscribe, verifyGate.isClear)
+  const wheel = open && setupClear && verifyClear
   const load = useCallback(() => request(API.Me).then((data) => {
     // An answer from just before the spin was saved must not hide what was won.
     setSpin((current) => (current?.mine && data.spin && !data.spin.mine && data.spin.day === current.day ? current : data.spin))

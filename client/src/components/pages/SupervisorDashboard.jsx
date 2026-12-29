@@ -105,7 +105,9 @@ function buildApprovedCustomersWorkbook(XLSX, rows) {
   return workbook
 }
 
-const DASHBOARD_SECTIONS = ['approvals', 'workflow', 'customers', 'audit', 'uploads', 'tiers']
+// P3M Manual Upload is not on the dashboard or in a menu (deposits come from PayFe). Its page still
+// works at /supervisor/uploads, in case a file has to be uploaded by hand.
+const DASHBOARD_SECTIONS = ['approvals', 'workflow', 'customers', 'audit', 'tiers']
 const MAIN_SECTIONS = ['approvals', 'workflow', 'customers', 'audit']
 const SIDE_SECTIONS = ['uploads', 'tiers']
 

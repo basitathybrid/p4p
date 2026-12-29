@@ -1,0 +1,19 @@
+/* "Please verify your birthday again" on the player's home page. */
+.verify-again { background: radial-gradient(90% 60% at 50% 0%, #7a1fd0, transparent 75%), linear-gradient(170deg, #35086b, #14032b 65%, #0d0119); box-shadow: 0 0 0 4px rgba(255, 200, 61, .14), 0 0 46px rgba(213, 60, 255, .6); }
+.verify-again .popup-card { padding: 22px 22px 14px; }
+.verify-again-gift { display: block; width: min(168px, 46vw); height: auto; margin: 0 auto 8px; }
+.verify-again h2 { margin: 0; outline: 0; font-size: clamp(20px, 6vw, 24px); font-weight: 800; line-height: 1.15; text-wrap: balance; }
+.verify-again h2 b { display: block; background: linear-gradient(180deg, #fff6cf 15%, #ffcf45 50%, #f08c10 90%); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 1.22em; font-weight: 900; }
+.verify-again p { margin: 10px auto 16px; max-width: 320px; color: #e9dcff; font-size: 14.5px; line-height: 1.45; }
+.verify-again-go { width: 100%; min-height: 50px; border: 0; border-radius: 99px; background: linear-gradient(180deg, #ffe88f, #fccb3b 50%, #eda21a); box-shadow: 0 8px 22px rgba(255, 180, 40, .28), inset 0 1px 0 rgba(255, 255, 255, .7); color: #1c0440; font: 800 18px/1.1 'Manrope', Arial, sans-serif; cursor: pointer; }
+.verify-again-later { min-height: 44px; margin-top: 4px; padding: 0 24px; border: 0; background: none; color: #d9c6f2; font: 700 15px 'Manrope', Arial, sans-serif; cursor: pointer; }
+.verify-again button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+/* A phone held sideways: the gift beside the words. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .verify-again { width: min(620px, calc(100vw - 32px)); }
+  .verify-again .popup-card { display: grid; grid-template-columns: 190px minmax(0, 1fr); align-items: center; gap: 20px; padding: 16px 24px 8px; }
+  .verify-again-gift { width: 100%; margin: 0; }
+  .verify-again h2 { padding: 0 34px; }
+  .verify-again p { max-width: none; margin: 8px 0 12px; }
+}

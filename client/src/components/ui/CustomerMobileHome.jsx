@@ -39,6 +39,7 @@ import { PICTURES } from './PageTitle'
 import { ChampionshipHome, PromoHomeCards } from './PromoCard'
 import { DailySpinHome } from './DailySpin'
 import { SetupPopup } from './SetupPopup'
+import { VerifyAgainPopup } from './VerifyAgainPopup'
 import { isChatLocked, isPathOn, useRoomFeatures } from '../../roomFeatures'
 
 // Phone and tablet home screen for customers: a summary card, at most one prompt,
@@ -204,6 +205,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
       {countdown && <DiamondCountdown planned={countdown} title="You'll be Diamond in" steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />}
       <BonusNotice where="home" />
       <SetupPopup />
+      <VerifyAgainPopup />
       <DailySpinHome onWon={onSpinWon} />
       <AskAccountBanner />
       <PromoHomeCards />

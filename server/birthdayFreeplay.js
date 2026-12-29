@@ -8,6 +8,7 @@ const { validateFile } = require('./supportChat');
 const { requestRoomId } = require('./gameRooms');
 const { LOCKED_TEXT, bonusStatus, dayText, limitText, money: dollars, refusal, staffRefusal } = require('./bonusRules');
 const { featureOnSql } = require('./roomFeatures');
+const { mustVerifyAgain } = require('./birthdayAgain');
 const { createIdChecks, webhook: diditWebhook } = require('./birthdayIdCheck');
 
 // Birthdays are decided in US Eastern time for everyone.
@@ -311,6 +312,16 @@ router.get('/options', (req, res) => {
     states: [...US_STATES],
     rejectReasons: Object.entries(REJECT_REASONS).map(([value, text]) => ({ value, text })),
   });
+});
+
+// Asked on the home page, to show "Please verify your birthday again" or not.
+router.get('/me/again', requireCustomerAuth, async (req, res) => {
+  try {
+    return res.json({ success: true, again: await mustVerifyAgain(req.customerPhone, requestRoomId(req)) });
+  } catch (error) {
+    console.error('look up birthday to verify again failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load your birthday freeplay.' });
+  }
 });
 
 router.get('/me', requireCustomerAuth, async (req, res) => {

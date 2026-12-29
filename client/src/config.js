@@ -26,6 +26,7 @@ const config = {
     Birthday: {
       Options: `${ROOT_URL}birthday/options`,
       Me: `${ROOT_URL}birthday/me`,
+      Again: `${ROOT_URL}birthday/me/again`,
       Upload: `${ROOT_URL}birthday/me/verification`,
       StartCheck: `${ROOT_URL}birthday/me/id-check/start`,
       RefreshCheck: `${ROOT_URL}birthday/me/id-check/refresh`,
@@ -202,6 +203,7 @@ const config = {
       Transactions: (roomId) => `${ROOT_URL}payfe-sync/transactions?roomId=${encodeURIComponent(roomId)}&limit=50`,
       Rewards: (roomId) => `${ROOT_URL}payfe-sync/rooms/${encodeURIComponent(roomId)}/rewards`,
     },
+    Messages: `${ROOT_URL}supervisor/messages`,
     Staff: {
       List: `${ROOT_URL}staff`,
       RoomLink: `${ROOT_URL}staff/room-link`,

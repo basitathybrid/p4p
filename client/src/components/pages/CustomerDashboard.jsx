@@ -22,6 +22,7 @@ import { ClaimRewardsButton, EarnHomeCard } from '../ui/EarnHomeCard'
 import { ChampionshipHome, PromoHomeCards } from '../ui/PromoCard'
 import { DailySpinHome } from '../ui/DailySpin'
 import { SetupPopup } from '../ui/SetupPopup'
+import { VerifyAgainPopup } from '../ui/VerifyAgainPopup'
 import { PictureButton } from '../ui/PictureButton'
 import { initials } from '../../initials'
 import { AppLayout, useAppLayout, useIsCompactLayout } from '../layout/AppLayout'
@@ -533,6 +534,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
         {countdown && <DesktopCountdown planned={countdown} profileImage={profileImage} onReload={onReload} />}
         <BonusNotice where="home" />
         <SetupPopup />
+        <VerifyAgainPopup />
         <DailySpinHome onWon={onSpinWon} />
         <AskAccountBanner />
         <PromoHomeCards />

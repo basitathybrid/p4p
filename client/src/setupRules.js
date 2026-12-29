@@ -26,17 +26,22 @@ export function isDue(mark, token, now = Date.now()) {
 }
 
 // ---------- One pop-up at a time ----------
-// The Daily Spin wheel, which also opens by itself, waits until this one is closed or not needed.
+// The home page's pop-ups open by themselves in this order: this one, "Please verify your birthday
+// again", the Daily Spin wheel. Each waits until those before it are closed or not needed.
 
-let clear = false
-const listeners = new Set()
-
-export const setupGate = {
-  subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) },
-  isClear: () => clear,
-  set(next) {
-    if (clear === next) return
-    clear = next
-    listeners.forEach((listener) => listener())
-  },
+function createGate() {
+  let clear = false
+  const listeners = new Set()
+  return {
+    subscribe(listener) { listeners.add(listener); return () => listeners.delete(listener) },
+    isClear: () => clear,
+    set(next) {
+      if (clear === next) return
+      clear = next
+      listeners.forEach((listener) => listener())
+    },
+  }
 }
+
+export const setupGate = createGate()
+export const verifyGate = createGate()

@@ -175,6 +175,7 @@ function AppShell({ route, messengerOnly, children }) {
     'Arrange Games': PICTURES.games,
     'Community Feed': PICTURES.feed,
     'Daily Missions': PICTURES.missions,
+    'Send a Message': PICTURES.message,
     'Audit Logs': PICTURES.audit,
     'Support Chat': PICTURES.chat,
     'Lounge Reports': PICTURES.reports,
@@ -194,6 +195,7 @@ function AppShell({ route, messengerOnly, children }) {
     'Sign Up Problems': '/supervisor/signup-problems',
     'Sign Up Scanner': '/supervisor/scan',
     'Player Details': '/supervisor/customers',
+    'Send a Message': '/supervisor/messages',
     'Audit Logs': '/supervisor/audit-logs',
     'All Transactions': '/supervisor/transactions',
     'Tier Configuration': '/supervisor/tiers',
@@ -220,7 +222,7 @@ function AppShell({ route, messengerOnly, children }) {
     'Birthday Freeplay': '/basic-user/birthday-freeplay',
     'ID Verifications': '/basic-user/id-verifications',
   }
-  // Home Banners, Arrange Games and Staff are only for the room's master supervisor account.
+  // Home Banners, Arrange Games, Send a Message and Staff are only for the room's master supervisor account.
   const isMasterSupervisor = useIsMasterSupervisor(route === 'supervisor')
   const chatLocked = route === 'customer' && isChatLocked(roomFeatures)
   const supportChatOn = isOn(roomFeatures, 'support_chat') && !chatLocked
@@ -720,7 +722,7 @@ function AppShell({ route, messengerOnly, children }) {
           {(route === 'customer'
             ? customerSidebar
             : currentRole.sidebar
-              .filter((item) => !['Home Banners', 'Arrange Games', 'Staff'].includes(item) || (route === 'supervisor' && isMasterSupervisor))
+              .filter((item) => !['Home Banners', 'Arrange Games', 'Send a Message', 'Staff'].includes(item) || (route === 'supervisor' && isMasterSupervisor))
               .filter((item) => (item !== 'Game Room Features' && item !== 'PayFe Sync') || (route === 'supervisor' && platformOwner))
               .map((item, index) => ({
               label: index === 0 ? 'Home' : item,
