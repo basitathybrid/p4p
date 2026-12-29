@@ -58,7 +58,7 @@ export const roles = {
   supervisor: {
     name: 'Supervisor',
     path: '/supervisor',
-    sidebar: ['Dashboard', 'Members Approval', 'Sign Up Scanner', 'Player Details', 'All Transactions', 'Tier Configuration', 'Home Banners', 'Arrange Games', 'Community Feed', 'Daily Missions', 'Game Credit', 'Game Accounts', 'Promos', 'Daily Spin', 'Cashback', 'Audit Logs', 'Support Chat', 'Lounge Reports', 'ID Verifications', 'Birthday Freeplay', 'Refer a Friend', 'Staff', 'Game Room Features', 'PayFe Sync', 'Settings'],
+    sidebar: ['Dashboard', 'Members Approval', 'Sign Up Problems', 'Sign Up Scanner', 'Player Details', 'All Transactions', 'Tier Configuration', 'Home Banners', 'Arrange Games', 'Community Feed', 'Daily Missions', 'Game Credit', 'Game Accounts', 'Promos', 'Daily Spin', 'Cashback', 'Audit Logs', 'Support Chat', 'Lounge Reports', 'ID Verifications', 'Birthday Freeplay', 'Refer a Friend', 'Staff', 'Game Room Features', 'PayFe Sync', 'Settings'],
     user: { name: 'Maria Rodriguez', role: 'Supervisor' },
     stats: [
       { title: 'Waiting for Approval', value: '0', note: 'Queue is clear', tone: 'blue', picture: 'waiting', to: '/supervisor/approvals' },

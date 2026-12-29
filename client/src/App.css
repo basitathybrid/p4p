@@ -334,7 +334,11 @@ button {
   transform: translateY(-1px);
 }
 
+/* On a narrow menu the name takes two lines, so the number stays inside. */
+.nav-item .nav-label:has(+ .chat-unread-badge) { min-width: 0; white-space: normal; }
+
 .nav-item .chat-unread-badge {
+  flex: none;
   margin-left: auto;
   min-width: 20px;
   padding: 3px 6px;

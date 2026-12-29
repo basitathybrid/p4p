@@ -3,6 +3,8 @@ import config from './config'
 
 // Sent when a supervisor finishes a game account request.
 export const ACCOUNTS_CHANGED_EVENT = 'p4p:game-accounts-changed'
+// Sent when a supervisor marks someone on Sign Up Problems.
+export const PROBLEMS_CHANGED_EVENT = 'p4p:signup-problems-changed'
 
 // A number on the supervisor's menu and tiles: how many players wait for something.
 function useWaiting(url, changedEvent, enabled, refreshKey) {
@@ -30,3 +32,4 @@ function useWaiting(url, changedEvent, enabled, refreshKey) {
 }
 
 export const useAccountsWaiting = (enabled, refreshKey) => useWaiting(config.REST_API.GameAccounts.Summary, ACCOUNTS_CHANGED_EVENT, enabled, refreshKey)
+export const useProblemsWaiting = (enabled, refreshKey) => useWaiting(config.REST_API.SignupProblems.Summary, PROBLEMS_CHANGED_EVENT, enabled, refreshKey)

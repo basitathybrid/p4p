@@ -143,6 +143,11 @@ const config = {
       Verify: `${ROOT_URL}signup/verify`,
       Resend: `${ROOT_URL}signup/resend`,
     },
+    SignupProblems: {
+      List: `${ROOT_URL}signup-problems`,
+      Summary: `${ROOT_URL}signup-problems/summary`,
+      Contacted: `${ROOT_URL}signup-problems/contacted`,
+    },
     Review: {
       Applications: `${ROOT_URL}review/applications`,
       GetApplicationByPhone: (phone) => `${ROOT_URL}review/applications/${phone}`,

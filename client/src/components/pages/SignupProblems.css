@@ -1,0 +1,14 @@
+/* Sign Up Problems: one card per person, two or three beside each other where there is room. */
+.sp-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px; }
+.sp-person { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 13px; border: 1px solid rgba(245, 197, 66, .45); border-radius: 14px; background: #1a0b2d; }
+.sp-who { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; }
+.sp-who b { min-width: 0; color: #fff; font-size: 1.02rem; overflow-wrap: anywhere; }
+.sp-who span { color: #ffd56b; font-size: .88rem; font-weight: 700; white-space: nowrap; }
+.sp-events { display: grid; gap: 8px; }
+.sp-event { display: flex; gap: 8px; color: #e9dcff; font-size: .88rem; line-height: 1.35; }
+.sp-event svg { flex: none; width: 17px; height: 17px; margin-top: 1px; color: #ffc83d; }
+.sp-event small { display: block; margin-top: 2px; color: #b9a3d6; font-size: .78rem; }
+.sp-done { display: flex; align-items: center; gap: 6px; margin: 0; color: #8df0b4; font-size: .82rem; }
+.sp-done svg { flex: none; width: 16px; height: 16px; }
+.sp-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: auto; }
+.sp-buttons .gc-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 0; min-height: 44px; padding-inline: 8px; text-decoration: none; white-space: nowrap; }

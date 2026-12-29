@@ -86,6 +86,7 @@ const {
 } = require('./signupService');
 const { flagPlayerForPayfeRewards } = require('./payfeRewards');
 const passwordReset = require('./passwordReset');
+const signupProblems = require('./signupProblems');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -105,6 +106,7 @@ app.use('/api/lounge', requireFeature('game_lounge'), gameLoungeRouter);
 app.post('/api/didit/webhook', diditWebhook);
 app.use('/api/birthday', requireFeature('birthday_freeplay'), birthdayRouter);
 app.use('/api/game-credit', requireFeature('game_credit'), gameCreditRouter);
+app.use('/api/signup-problems', signupProblems.router);
 app.use('/api/game-accounts', requireFeature('game_accounts'), require('./gameAccounts').router);
 app.use('/api/supervisor/tier-welcome', requireFeature('welcome_month'), tierWelcomeRouter);
 // The code lookup is public and checks the code's own room, so it sits before the room's switch.
@@ -374,6 +376,7 @@ app.post('/api/signup/request', async (req, res) => {
     }, { takeText: signupTexts.take });
 
     if (!created.success) {
+      if (REFUSED[created.code]) signupProblems.noteRefused(payload, REFUSED[created.code]);
       if (created.code === 'TOO_MANY_TRIES') return tooManyTexts(res, created.retryAfterSeconds);
       const statusCode = ['PHONE_EXISTS', 'ACCOUNT_EXISTS'].includes(created.code) ? 409 : created.code === 'SIGNUP_LOCKED' ? 423 : 400;
       const message = created.code === 'INVALID_PASSWORD'
@@ -392,7 +395,10 @@ app.post('/api/signup/request', async (req, res) => {
       return res.status(statusCode).json({ ...created, message });
     }
 
-    const verificationResult = await startOtpVerification(phone);
+    const verificationResult = await startOtpVerification(phone).catch((error) => {
+      signupProblems.noteRefused(payload, 'text_failed');
+      throw error;
+    });
 
     return res.status(200).json({
       success: true,
@@ -423,6 +429,10 @@ function signupStopped(res, { code, retryAfterSeconds }) {
   }
   return res.status(410).json({ success: false, code: 'SIGNUP_OVER', message: 'This sign-up is no longer open. Please fill in the form again and we will text you a new code.' });
 }
+
+// Why a sign-up was turned away, for the supervisors' Sign Up Problems page. Mistakes in the form
+// are left out: the person sees them at once. A locked sign-up is on the page anyway.
+const REFUSED = { PHONE_EXISTS: 'has_account', ACCOUNT_EXISTS: 'has_account_elsewhere', TOO_MANY_TRIES: 'too_many_texts' };
 
 // Another code for the sign-up on this device. The first one works for 10 minutes only.
 app.post('/api/signup/resend', async (req, res) => {
@@ -474,6 +484,7 @@ app.post('/api/signup/verify', async (req, res) => {
     const result = await verifySignupOtp(phone, otpCode, true, signupKey);
 
     if (!result.success) return signupStopped(res, result);
+    signupProblems.solved(phone);
 
     return res.status(200).json({
       success: true,
@@ -499,6 +510,7 @@ async function openCustomerSession(phone) {
   }
   await recordCustomerLogin(phone, choice.gameRoomId);
   await rememberCustomerRoom(phone, choice.gameRoomId);
+  signupProblems.solved(phone);
   const application = await getApplication(phone, choice.gameRoomId);
   return {
     status: 200,
@@ -2318,6 +2330,7 @@ async function startServer() {
   await startTierDayJobs();
   startChatRetention();
   startFeedCleanup();
+  signupProblems.startProblemCleanup();
   startBirthdayJobs();
   roomOwner.startRoomJobs();
   await startWelcomeMonthJobs();

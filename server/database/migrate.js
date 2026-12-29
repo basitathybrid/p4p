@@ -1885,6 +1885,29 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // People who were turned away at sign-up or could not reset their password, and whom staff
+    // have contacted (signupProblems.js). Kept for 30 days.
+    id: '076_signup_problems',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS signup_problems (
+        game_room_id INT UNSIGNED NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        name VARCHAR(255) NULL,
+        refused_reason VARCHAR(30) NULL,
+        refused_at DATETIME NULL,
+        refused_times INT UNSIGNED NOT NULL DEFAULT 0,
+        reset_reason VARCHAR(30) NULL,
+        reset_at DATETIME NULL,
+        reset_times INT UNSIGNED NOT NULL DEFAULT 0,
+        contacted_at DATETIME NULL,
+        contacted_by VARCHAR(255) NULL,
+        PRIMARY KEY (game_room_id, phone),
+        INDEX idx_signup_problems_phone (phone),
+        CONSTRAINT fk_signup_problems_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

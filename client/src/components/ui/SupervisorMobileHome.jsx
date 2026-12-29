@@ -10,6 +10,7 @@ import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 export const SUPERVISOR_HOME_TILES = [
   { label: 'Home', picture: 'home', to: '/supervisor', tone: 'home', current: true },
   { label: 'Members Approval', picture: 'approvals', to: '/supervisor/approvals', tone: 'blue' },
+  { label: 'Sign Up Problems', picture: 'waiting', to: '/supervisor/signup-problems', tone: 'orange', badge: 'problems' },
   { label: 'Sign Up Scanner', picture: 'scanner', to: '/supervisor/scan', tone: 'gold' },
   { label: 'Player Details', picture: 'players', to: '/supervisor/customers', tone: 'cyan' },
   { label: 'All Transactions', picture: 'transactions', to: '/supervisor/transactions', tone: 'green' },
@@ -38,7 +39,7 @@ export const SUPERVISOR_HOME_TILES = [
 ]
 
 export function SupervisorMobileHome({ stats }) {
-  const { unreadChatCount, accountsWaiting } = useAppLayout()
+  const { unreadChatCount, accountsWaiting, problemsWaiting } = useAppLayout()
   const isMaster = useIsMasterSupervisor()
   const { features, platformOwner } = useRoomFeatures('supervisor')
 
@@ -72,6 +73,11 @@ export function SupervisorMobileHome({ stats }) {
             {tile.badge === 'chat' && unreadChatCount > 0 && (
               <span className="supervisor-mobile-tile-badge" aria-label={`${unreadChatCount} unread chat messages`}>
                 {unreadChatCount > 99 ? '99+' : unreadChatCount}
+              </span>
+            )}
+            {tile.badge === 'problems' && problemsWaiting > 0 && (
+              <span className="supervisor-mobile-tile-badge" aria-label={`${problemsWaiting} people to contact`}>
+                {problemsWaiting > 99 ? '99+' : problemsWaiting}
               </span>
             )}
             {tile.badge === 'accounts' && accountsWaiting > 0 && (

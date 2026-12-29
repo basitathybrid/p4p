@@ -23,7 +23,7 @@ import { warmGamePictures } from '../../gamePictures'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
 import { installKnown } from '../../installApp'
 import { loadPush, pausePush } from '../../pushApp'
-import { useAccountsWaiting } from '../../waitingNumbers'
+import { useAccountsWaiting, useProblemsWaiting } from '../../waitingNumbers'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import { useBellRing, useLogoShine } from '../../liveliness'
 import { warmUpPlayerPages } from '../../warmUp'
@@ -81,7 +81,7 @@ function ShiningPicture({ src, alt = '', className = '', shining, onShone }) {
   )
 }
 
-const AppLayoutContext = createContext({ unreadChatCount: 0, accountsWaiting: 0, setHomeBanner: () => {} })
+const AppLayoutContext = createContext({ unreadChatCount: 0, accountsWaiting: 0, problemsWaiting: 0, setHomeBanner: () => {} })
 
 export function useAppLayout() {
   return useContext(AppLayoutContext)
@@ -161,6 +161,7 @@ function AppShell({ route, children }) {
     'Player Details': PICTURES.players,
     'Rewards & Tiers': PICTURES.tiers,
     'Members Approval': PICTURES.approvals,
+    'Sign Up Problems': PICTURES.waiting,
     'Sign Up Scanner': PICTURES.scanner,
     'Game Credit': PICTURES.claim,
     'Game Accounts': PICTURES.complete,
@@ -187,6 +188,7 @@ function AppShell({ route, children }) {
   }
   const supervisorPaths = {
     'Members Approval': '/supervisor/approvals',
+    'Sign Up Problems': '/supervisor/signup-problems',
     'Sign Up Scanner': '/supervisor/scan',
     'Player Details': '/supervisor/customers',
     'Audit Logs': '/supervisor/audit-logs',
@@ -244,6 +246,7 @@ function AppShell({ route, children }) {
   const [notificationError, setNotificationError] = useState('')
   const [unreadChatCount, setUnreadChatCount] = useState(0)
   const accountsWaiting = useAccountsWaiting(route === 'supervisor' && roomFeatures?.game_accounts === true, location.pathname)
+  const problemsWaiting = useProblemsWaiting(route === 'supervisor', location.pathname)
   const [unreadChatError, setUnreadChatError] = useState('')
   const scrolled = useScrolled(route === 'customer')
   useHoldPageStill()
@@ -773,6 +776,9 @@ function AppShell({ route, children }) {
                 {(item.label === 'Support Chat' || item.label === 'Chat With Us') && unreadChatCount > 0 && (
                   <span className="chat-unread-badge" aria-label={`${unreadChatCount} unread chat messages`}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>
                 )}
+                {item.label === 'Sign Up Problems' && problemsWaiting > 0 && (
+                  <span className="chat-unread-badge" aria-label={`${problemsWaiting} people to contact`}>{problemsWaiting > 99 ? '99+' : problemsWaiting}</span>
+                )}
                 {item.label === 'Game Accounts' && accountsWaiting > 0 && (
                   <span className="chat-unread-badge" aria-label={`${accountsWaiting} game account requests waiting`}>{accountsWaiting > 99 ? '99+' : accountsWaiting}</span>
                 )}
@@ -924,7 +930,7 @@ function AppShell({ route, children }) {
               <span>Home</span>
             </Link>
           )}
-          <AppLayoutContext.Provider value={{ unreadChatCount, accountsWaiting, setHomeBanner }}>
+          <AppLayoutContext.Provider value={{ unreadChatCount, accountsWaiting, problemsWaiting, setHomeBanner }}>
           {location.pathname.endsWith('/settings') && ['customer', 'supervisor', 'basic'].includes(route)
             ? (
               <AccountSettings

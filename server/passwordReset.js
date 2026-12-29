@@ -3,6 +3,7 @@ const express = require('express');
 const db = require('./db');
 const twilioService = require('./services/twilioService');
 const emailService = require('./services/emailService');
+const { noteResetTrouble, solved } = require('./signupProblems');
 const { MIN_PASSWORD_LENGTH, isValidUsPhone, normalizePhone, updateCustomerPassword } = require('./signupService');
 
 // Forgot password: the player enters their sign-up phone number and gets a code, by text (from
@@ -104,14 +105,14 @@ router.post('/code', async (req, res) => {
       const email = await accountEmail(phone);
       if (email) {
         emailService.sendPasswordCodeEmail({ email, code: makeEmailCode(phone), minutes: EMAIL_CODE_MINUTES })
-          .catch((error) => console.error('password reset email failed:', error.message));
-      }
+          .catch((error) => { console.error('password reset email failed:', error.message); noteResetTrouble(phone, 'email_failed'); });
+      } else noteResetTrouble(phone, 'no_email');
       return res.json({ success: true, message: 'If this number has an account, we have sent a code to its email. Check your spam folder too.' });
     }
     if (await hasAccount(phone)) {
       // Not waited for: a slower answer would give away that the number has an account.
       twilioService.startOtpVerification(phone)
-        .catch((error) => console.error('password reset text failed:', error.code || '', error.message));
+        .catch((error) => { console.error('password reset text failed:', error.code || '', error.message); noteResetTrouble(phone, 'text_failed'); });
     }
     return res.json({ success: true, message: 'If this number has an account, we have sent it a code by text message.' });
   } catch (error) {
@@ -135,7 +136,10 @@ router.post('/reset', async (req, res) => {
 
   const phone = normalizePhone(req.body.phone);
   const allowed = tryLimit.take(phone);
-  if (!allowed.ok) return tooMany(res, allowed);
+  if (!allowed.ok) {
+    noteResetTrouble(phone, 'too_many_tries');
+    return tooMany(res, allowed);
+  }
 
   try {
     const check = byEmail ? { ok: useEmailCode(phone, cleanCode) } : await twilioService.checkOtpVerification(phone, cleanCode).catch((error) => {
@@ -144,6 +148,7 @@ router.post('/reset', async (req, res) => {
       throw error;
     });
     if (!check.ok || !(await hasAccount(phone))) {
+      noteResetTrouble(phone, 'wrong_code');
       return res.status(400).json({ success: false, code: 'CODE_INVALID', message: 'This code is wrong or has expired. Check it, or ask for a new one.' });
     }
     await updateCustomerPassword(phone, password);
@@ -152,6 +157,7 @@ router.post('/reset', async (req, res) => {
     emailCodes.delete(phone);
     tryLimit.clear(phone);
     codeLimit.clear(phone);
+    solved(phone);
     return res.json({ success: true, message: 'Your password has been changed. Log in with your new password.' });
   } catch (error) {
     console.error('password reset failed:', error);

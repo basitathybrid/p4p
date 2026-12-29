@@ -3,7 +3,7 @@ import { Icon } from './Icon'
 import './CopyButton.css'
 
 // Older browsers and pages without https have no clipboard: copy through a hidden box instead.
-async function copyText(text) {
+export async function copyText(text) {
   try {
     await navigator.clipboard.writeText(text)
   } catch {
