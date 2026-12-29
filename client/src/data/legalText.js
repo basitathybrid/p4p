@@ -4,7 +4,7 @@
 // the words change.
 
 export const DRAFT = false
-export const UPDATED = 'December 28, 2026'
+export const UPDATED = 'December 29, 2026'
 
 export const LEGAL_PARTS = [
   {
@@ -28,6 +28,18 @@ export const LEGAL_PARTS = [
         'Only eligible deposits successfully completed after your Play4Perks account is created count toward rewards.',
         'Pending, failed, reversed or refunded deposits do not qualify. If a deposit is later refunded, reversed or found to be ineligible, we may remove or adjust the points, cashback or tier progress earned from it.',
         'Points are promotional rewards, not money. They have no cash value, cannot be withdrawn, sold, transferred or gifted to another player, and may only be used as permitted by Play4Perks.',
+      ] },
+      // As server/bonusRules.js does it (Damian, 2026-12-29).
+      { title: 'Unlocking Free Rewards', text: [
+        'Free rewards are unlocked in a game room once you have loaded $25 in total there. Until then you cannot:',
+        [
+          'Receive bonus points, such as from daily missions, the Daily Spin, promotions and referrals.',
+          'Receive Birthday Freeplay.',
+          'Request game credit for your points.',
+        ],
+        'The $25 can be one deposit or several. Deposits you completed before you signed up count toward this $25 only. Refunded deposits do not count.',
+        'While your tier is Bronze, you can receive up to $25 in free rewards every 30 days in each game room. Bonus points and Birthday Freeplay count together toward this limit. The 30 days are counted from the day you signed up to that game room.',
+        'This limit does not apply from Silver up. Cashback does not count toward it.',
       ] },
       { title: 'Tiers & Cashback', text: [
         'Your tier is based on the total amount of eligible deposits made during your personal 30-day qualification period.',
