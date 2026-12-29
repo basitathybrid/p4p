@@ -9,10 +9,13 @@ import { useRemembered } from '../../useRemembered'
 import { Icon } from '../ui/Icon'
 import { cleanThresholdInput } from '../../tierThresholds'
 import './BirthdayFreeplay.css'
-import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
+import { TilePicture, StaffTitle } from '../ui/PageTitle'
 import { BonusNotice, useBonus } from '../ui/BonusRules'
 import { birthdayLimit } from '../../bonusRules'
 import { TierPicture } from '../ui/TierPicture'
+import giftPicture from '../../assets/gold/birthday-gift.svg'
+import { easternMidnight } from '../../easternTime'
+import { timeUntil } from '../../tierWelcome'
 
 function formatMoney(amount) {
   return Number(amount).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
@@ -72,7 +75,7 @@ function TierBadge({ tier }) {
 
 function StatusPill({ status }) {
   const labels = { none: 'Not set up', pending: 'Under review', verified: 'Verified', rejected: 'Not approved' }
-  return <span className={`bday-pill is-${status}`}>{labels[status] || status}</span>
+  return <span className={`bday-pill is-${status}`}>{status === 'verified' && <Icon name="check" />}{labels[status] || status}</span>
 }
 
 function VerificationForm({ name, rejected, onSubmitted }) {
@@ -237,15 +240,54 @@ const BIRTHDAY_AMOUNTS = [['Bronze', 25], ['Silver', 50], ['Gold', 75], ['Diamon
 
 function BirthdayAmounts() {
   return (
-    <section className="bday-card bday-amounts" aria-labelledby="bday-amounts-title">
-      <h2 id="bday-amounts-title">Your birthday gift</h2>
-      <p className="bday-sub">Free play every year. The higher your tier on your birthday, the more you get.</p>
-      <ul>
-        {BIRTHDAY_AMOUNTS.map(([tier, amount]) => (
-          <li key={tier}><TierPicture tier={tier} /><span>{tier}</span><b>${amount}</b></li>
-        ))}
-      </ul>
-    </section>
+    <ul className="bday-amounts" aria-label="Birthday free play for each tier">
+      {BIRTHDAY_AMOUNTS.map(([tier, amount]) => (
+        <li key={tier}><TierPicture tier={tier} /><span>{tier}</span><b>${amount}</b></li>
+      ))}
+    </ul>
+  )
+}
+
+// The top of the page, instead of the home banner: the name, what it is, and the gift.
+function BirthdayHero() {
+  return (
+    <header className="bday-hero">
+      <svg className="bday-waves" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        <defs>
+          <linearGradient id="bday-wave" gradientUnits="userSpaceOnUse" x1="236" x2="400"><stop offset="0" stopColor="#f0a6ff" stopOpacity="0" /><stop offset=".3" stopColor="#f0a6ff" /><stop offset=".8" stopColor="#ffc9f4" /><stop offset="1" stopColor="#f0a6ff" stopOpacity=".2" /></linearGradient>
+        </defs>
+        <path d="M236 120C276 84 316 104 350 112 376 116 392 98 400 78" />
+      </svg>
+      <div>
+        <h1>Birthday <em>Rewards</em></h1>
+        <p>Free play every year. The higher your tier on your birthday, the more you get.</p>
+      </div>
+      <img src={giftPicture} alt="" width="340" height="300" />
+    </header>
+  )
+}
+
+// Days, hours, minutes and seconds to the start of the birthday, US Eastern time.
+// onEnd is called when it starts.
+function BirthdayCountdown({ date, onEnd }) {
+  const [now, setNow] = useState(() => Date.now())
+  const left = timeUntil(easternMidnight(date), now)
+  const over = !left
+  const end = useRef(onEnd)
+  end.current = onEnd
+
+  useEffect(() => {
+    if (over) { end.current(); return undefined }
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [over])
+
+  if (over) return null
+  const parts = [['Days', left.days], ['Hours', left.hours], ['Min', left.minutes], ['Sec', left.seconds]]
+  return (
+    <div className="bday-countdown" role="timer" aria-label={`${left.days} days and ${left.hours} hours left`}>
+      {parts.map(([unit, value]) => <span key={unit} aria-hidden="true"><b>{String(value).padStart(2, '0')}</b>{unit}</span>)}
+    </div>
   )
 }
 
@@ -291,7 +333,7 @@ function BirthdayFreeplayCard() {
 
   return (
     <section className="bday-card" aria-labelledby="bday-title">
-      <h2 id="bday-title">{canVerify ? 'Verify your birthday' : 'Your birthday'} <StatusPill status={canVerify && checking ? 'pending' : state.status} /></h2>
+      <h2 id="bday-title">{canVerify ? 'Verify Your Birthday' : 'Your Birthday'} <StatusPill status={canVerify && checking ? 'pending' : state.status} /></h2>
 
       {canVerify && checking && (
         <div className="bday-checking" role="status">
@@ -337,16 +379,17 @@ function BirthdayFreeplayCard() {
             </div>
           ) : (
             <>
-              <p className="bday-sub">You're all set. Your free play is added on your birthday every year.</p>
+              <p className="bday-sub">You're all set! Your birthday free play is added to your account every year.</p>
               <div className="bday-big">
-                <span>Your next birthday freeplay</span>
+                <span className="bday-next">Next birthday freeplay</span>
                 <b>{formatDay(state.nextBirthday.date)}</b>
-                <span>in {state.nextBirthday.daysUntil} {state.nextBirthday.daysUntil === 1 ? 'day' : 'days'}</span>
+                <span className="bday-days">in {state.nextBirthday.daysUntil} {state.nextBirthday.daysUntil === 1 ? 'day' : 'days'}</span>
+                <BirthdayCountdown date={state.nextBirthday.date} onEnd={load} />
               </div>
             </>
           )}
-          <div className="bday-info"><span>Date of birth</span><b>{formatDay(state.dateOfBirth)}</b><em><Icon name="lock" /> Locked</em></div>
-          <p className="bday-note">Need to fix your birth date? Contact support. Only a supervisor can change it.</p>
+          <div className="bday-dob"><Icon name="calendar" /><div><span>Date of Birth</span><b>{formatDay(state.dateOfBirth)}</b></div><em><Icon name="lock" /> Locked</em></div>
+          <p className="bday-help"><Icon name="headset" /><span>Need to fix your birth date? Contact support. Only a supervisor can change it.</span></p>
         </>
       )}
     </section>
@@ -356,10 +399,12 @@ function BirthdayFreeplayCard() {
 export function CustomerBirthdayPage() {
   return (
     <AppLayout route="customer">
-      <PageTitle picture="birthday" title="Birthday Freeplay" />
-      <BonusNotice />
-      <BirthdayAmounts />
-      <BirthdayFreeplayCard />
+      <div className="bday-page">
+        <BirthdayHero />
+        <BonusNotice />
+        <BirthdayAmounts />
+        <BirthdayFreeplayCard />
+      </div>
     </AppLayout>
   )
 }

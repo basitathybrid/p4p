@@ -14,9 +14,9 @@ test('games follow the order the owner chose', () => {
   assert.equal(games.map((game) => game.id).join(''), 'abcd', 'the list itself is not changed')
 })
 
-test('the banner is on every player page except the chat, the profile and Add Gameroom', () => {
+test('the banner is on every player page except the chat, the profile, Add Gameroom and Birthday Rewards', () => {
   for (const path of ['/customer/games', '/customer/missions', '/customer/feed/12', '/customer/settings', '/customer/tiers/']) assert.equal(showsPageBanner(path), true, path)
-  for (const path of ['/customer/chat', '/customer/join-room', '/customer/profile', '/customer/profile/', '/customer', '/supervisor/banners', '/basic-user']) assert.equal(showsPageBanner(path), false, path)
+  for (const path of ['/customer/chat', '/customer/join-room', '/customer/birthday', '/customer/profile', '/customer/profile/', '/customer', '/supervisor/banners', '/basic-user']) assert.equal(showsPageBanner(path), false, path)
 })
 
 test('the home page is known by its address, and only that one', () => {

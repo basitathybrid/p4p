@@ -40,7 +40,7 @@
 
 /* Cards */
 .customer-shell.customer-shell.customer-shell :is(
-  .ref-card, .ref-hero, .gc-stat, .gc-how, .gc-panel, .gc-history, .bday-card, .account-settings-card,
+  .ref-card, .ref-hero, .gc-stat, .gc-how, .gc-panel, .gc-history, .account-settings-card,
   .mission-card, .cm-tx-card, .transactions-card, .game-rooms-form, .popular-games-featured, .popular-games-card,
   .tier-now, .tier-all, .tier-how
 ),
@@ -52,7 +52,7 @@
 }
 
 .customer-shell :is(.ref-page, .cb-columns, .cb-column, .ref-columns, .gc-stats, .popular-games-page, .popular-games-grid) { gap: 14px; }
-.customer-shell :is(.ref-card, .ref-hero, .bday-card, .account-settings-card) { padding: 16px; }
+.customer-shell :is(.ref-card, .ref-hero, .account-settings-card) { padding: 16px; }
 .customer-shell .ref-hero h2 { font-size: 18px; }
 
 /* Tier boxes on Cashback and Daily Missions: the same medals as Tiers & Rewards. */
@@ -142,10 +142,6 @@
 .customer-shell .account-settings-page .edit-btn:disabled { opacity: 0.55; }
 
 /* Birthday Freeplay */
-.bday-info em { display: inline-flex; align-items: center; gap: 4px; }
-.bday-info em svg { width: 14px; height: 14px; }
-.customer-shell .bday-card { max-width: 640px; }
-.customer-shell .bday-card h2 { font-size: 17px; }
 .customer-shell .bday-big .stat-picture { justify-self: center; }
 
 /* Nothing here yet */
