@@ -105,7 +105,7 @@ export const LEGAL_PARTS = [
           'Other violations of these rules.',
         ],
         'Where appropriate, we may request additional information or give you an opportunity to explain before making a final decision. We may act immediately when necessary to protect players, game rooms or the integrity of the program.',
-        'To voluntarily close your account, contact us through Live Chat.',
+        'To voluntarily close your account, contact us through Chat With Us or Live Chat.',
         'Before closing your account, review any available points and pending reward requests.',
         'When your account is closed, unused points are forfeited. Pending rewards may be cancelled if eligibility requirements have not been met.',
       ] },
@@ -117,7 +117,7 @@ export const LEGAL_PARTS = [
         'Please check the app and this page regularly for current rules, offers and reward terms.',
       ] },
       { title: 'Questions?', plain: true, text: [
-        'If you have questions about your account, points, rewards or eligibility, contact the Play4Perks team through Live Chat.',
+        'If you have questions about your account, points, rewards or eligibility, contact the Play4Perks team through Chat With Us or Live Chat.',
       ] },
     ],
   },
@@ -170,7 +170,7 @@ export const LEGAL_PARTS = [
       ] },
       { title: 'Who sees it', text: [
         'Our team and the services that help us run the app, such as PayFe for payments, Twilio for text messages, Didit for ID checks and Amazon for storage. Other P4P members can see what you post. We do not sell your information.',
-        'Live Chat is provided by LiveChat, which receives the messages and details you share there.',
+        'Some gamerooms use Live Chat, which is provided by LiveChat. LiveChat receives the messages and details you share there.',
       ] },
       { title: 'How long we keep it', text: [[
         'ID photos we receive: deleted once checked, or after 30 days if nobody has checked them.',
@@ -178,7 +178,7 @@ export const LEGAL_PARTS = [
         'Other details: kept while your account is open.',
       ]] },
       { title: 'Your choices and contact', text: [
-        'To see, correct or delete your information, contact our support team through ‘Live Chat.’',
+        'To see, correct or delete your information, contact our support team through ‘Chat With Us’ or ‘Live Chat.’',
       ] },
     ],
   },
