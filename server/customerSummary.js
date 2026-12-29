@@ -40,7 +40,7 @@ async function getHomeSummary(phone, gameRoomId, conn, { now = new Date() } = {}
       // The player's current period, as for their tier.
       `SELECT period_volume AS amount, (
          SELECT COUNT(*) FROM transactions t WHERE t.phone = u.phone AND t.game_room_id = u.game_room_id
-           AND t.transaction_datetime >= u.period_from AND ${COUNTED_DEPOSIT_SQL}
+           AND t.transaction_datetime >= u.counting_from AND ${COUNTED_DEPOSIT_SQL}
        ) AS deposits FROM customer_usage u WHERE u.phone = ? AND u.game_room_id = ?`,
       [phone, gameRoomId],
     ),

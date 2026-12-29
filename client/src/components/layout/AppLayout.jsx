@@ -524,7 +524,7 @@ function AppShell({ route, messengerOnly, children }) {
           return
         }
         rememberCustomerData('session', data)
-        installKnown(data.homeScreen)
+        installKnown(data.homeScreen, data.homeScreenOpened)
         if (data.status === 'approved') loadPush()
         setDisplayUser(customerDisplayUser(data, currentRole.user) || nextDisplayUser)
       })

@@ -5,7 +5,7 @@ import { notifyAuditLogUpdated } from '../../auditEvents'
 const MIN_DAYS = 7
 const MAX_DAYS = 365
 
-// How many days each player's deposits add up before their tier starts again. The server keeps
+// How many days a player keeps a tier, and how long their deposits add up. The server keeps
 // the period every player is in, so a change never moves an end date a player was shown.
 export function TierPeriodForm({ days, onSaved }) {
   const [draft, setDraft] = useState(String(days))
@@ -42,7 +42,7 @@ export function TierPeriodForm({ days, onSaved }) {
     <form className="tier-period" onSubmit={save} noValidate>
       <label htmlFor="tier-period-days">
         <b>How long a tier lasts</b>
-        <small>A player&apos;s days start with a deposit. When they are over, tier and deposits start again from $0. Cashback follows the same days.</small>
+        <small>A player keeps a tier for this many days from the day they reach it. What they deposit in those days decides the next ones. Cashback follows the same days.</small>
       </label>
       <div className="tier-period-controls">
         <input

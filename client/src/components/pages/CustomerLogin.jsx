@@ -8,6 +8,7 @@ import { AuthField, AuthPage, PasswordEye } from '../layout/AuthPage'
 import { openSignup } from '../../openSignup'
 import { trackEvent } from '../../analytics'
 import { shouldOfferPasskey } from '../../passkey'
+import { signedInHere } from '../../installApp'
 import { PasskeyOffer, PasskeySignIn } from '../ui/Passkey'
 import { ForgotPassword } from './ForgotPassword'
 
@@ -45,6 +46,7 @@ export function CustomerLoginPage() {
     localStorage.setItem('p4p_user_role', data.role)
     localStorage.setItem('p4p_customer_token', data.token)
     localStorage.setItem('p4p_customer_phone', data.phone)
+    signedInHere()
     trackEvent('login', { method })
     // Every sign-in asks which game room to open (unless no room has the player as a member).
     const chooseRoom = data.role === 'customer' && Boolean(data.needsRoomChoice)

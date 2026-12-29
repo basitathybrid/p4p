@@ -66,20 +66,15 @@ export function setupSteps({ hasPhoto, birthday }) {
   return steps
 }
 
-// How long a free tier lasts, as the staff page asks for it: a number of days, or of months that
-// end on the same day of a later month (Jan 1 and 1 month: until Feb 1), as they always have.
+// How long a free tier lasts for each player, as the staff page asks for it: days, or months of 30 days.
 export const MAX_LENGTH = { days: 92, months: 3 }
+export const MONTH_DAYS = 30
 
-export function endAfter(startsOn, amount, unit) {
+export const lengthInDays = (amount, unit) => (unit === 'months' ? amount * MONTH_DAYS : amount)
+export const lengthOf = (days) => (days % MONTH_DAYS === 0 ? { amount: days / MONTH_DAYS, unit: 'months' } : { amount: days, unit: 'days' })
+
+// The last of `days` days that start on `startsOn`.
+export function endAfter(startsOn, days) {
   const [year, month, day] = startsOn.split('-').map(Number)
-  if (unit === 'days') return new Date(Date.UTC(year, month - 1, day + amount - 1)).toISOString().slice(0, 10)
-  const lastDay = new Date(Date.UTC(year, month - 1 + amount + 1, 0)).getUTCDate()
-  return new Date(Date.UTC(year, month - 1 + amount, Math.min(day, lastDay))).toISOString().slice(0, 10)
-}
-
-export function lengthBetween(startsOn, endsOn) {
-  for (let amount = 1; amount <= MAX_LENGTH.months; amount += 1) {
-    if (endAfter(startsOn, amount, 'months') === endsOn) return { amount, unit: 'months' }
-  }
-  return { amount: Math.round((Date.parse(endsOn) - Date.parse(startsOn)) / 86400000) + 1, unit: 'days' }
+  return new Date(Date.UTC(year, month - 1, day + days - 1)).toISOString().slice(0, 10)
 }

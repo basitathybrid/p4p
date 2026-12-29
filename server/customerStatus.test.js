@@ -27,6 +27,7 @@ test('internal users can manually change customer status and the change is audit
       payfeFlags.push(params);
       return [{ affectedRows: 0 }];
     }
+    if (sql.includes('FROM tier_welcome_month')) return [[]]; // no free tier is on
     if (sql.includes('INSERT INTO audit_logs')) {
       auditInserts.push(params);
       return [{ affectedRows: 1 }];

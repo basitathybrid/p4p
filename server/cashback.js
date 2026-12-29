@@ -10,6 +10,7 @@ const { loadConfig } = require('./gameCredit');
 const { easternDateString, toEasternWallTime } = require('./easternTime');
 const { COUNTED_DEPOSIT_SQL, getPeriodLengths, getPeriodDays, lengthAt } = require('./tierPeriod');
 const { TIER_RANK } = require('./tierService');
+const { customerWelcomeStatus } = require('./tierWelcome');
 const service = require('./cashbackService');
 
 const LIST_LIMIT = 100;
@@ -64,28 +65,27 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
     let current = null;
     if (settings.enabled) {
       const rules = await service.buildRules(db, gameRoomId, settings);
-      const welcome = await service.getWelcomeWindow(db, gameRoomId);
-      const lift = await service.getLift(db, gameRoomId);
+      const free = await customerWelcomeStatus(phone, gameRoomId);
       const [[usage]] = await db.query(
-        `SELECT reward_tier, tier_override, DATE_FORMAT(period_from, '%Y-%m-%d %H:%i:%s') AS period_from, DATE_FORMAT(period_ends, '%Y-%m-%d') AS period_ends
+        `SELECT reward_tier, tier_override, DATE_FORMAT(period_from, '%Y-%m-%d %H:%i:%s') AS period_from, DATE_FORMAT(period_ends, '%Y-%m-%d') AS period_ends,
+           DATE_FORMAT(counting_from, '%Y-%m-%d %H:%i:%s') AS counting_from
          FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
         [phone, gameRoomId],
       );
       // The tier on the player's own screens: a tier set by hand can only hold it down.
       const earned = usage?.reward_tier || 'Bronze';
-      const lifted = lift?.active && TIER_RANK[lift.tier] > TIER_RANK[earned];
-      const shown = welcome?.active ? 'Diamond' : lifted ? lift.tier : earned;
+      const shown = free.active ? free.tier : earned;
       const tier = usage?.tier_override && TIER_RANK[usage.tier_override] < TIER_RANK[shown] ? usage.tier_override : shown;
       const counting = nowWall() >= rules.from;
-      // What they earned in the period they are in.
-      const amount = usage?.period_from ? sum(player.deposits.filter((row) => row.at >= usage.period_from), 'cashback') : 0;
+      const earnedSince = (from) => (from ? sum(player.deposits.filter((row) => row.at >= from), 'cashback') : 0);
       current = {
-        amount, tier, counting, endsOn: usage?.period_ends || null, days: lengthAt(await getPeriodLengths(db, gameRoomId), usage?.period_from || nowWall()), steps: rules.steps, limit: rules.limit,
+        // With what they earned on the way up to this tier; the limit is for each period.
+        amount: earnedSince(usage?.counting_from), tier, counting, endsOn: usage?.period_ends || null, days: lengthAt(await getPeriodLengths(db, gameRoomId), usage?.period_from || nowWall()), steps: rules.steps, limit: rules.limit,
         rateNow: rules.steps.find((step) => step.tier === tier).rate,
-        limited: rules.limit !== null && amount >= rules.limit,
+        limited: rules.limit !== null && earnedSince(usage?.period_from) >= rules.limit,
         startsOn: counting ? null : settings.startDate,
-        // The first day of the player's current period, and Welcome Month while it is on.
-        since: usage?.period_from?.slice(0, 10) || null, welcomeUntil: welcome?.active ? welcome.endsOn : null,
+        // The first day that counts in that amount, and Welcome Month while it is on.
+        since: usage?.counting_from?.slice(0, 10) || null, welcomeUntil: free.active && free.restarts ? free.endsOn : null,
       };
     }
     const { pointsPerDollar } = await loadConfig(db, gameRoomId);
@@ -105,8 +105,7 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
   try {
     const gameRoomId = requestRoomId(req);
     const settings = await service.getSettings(db, gameRoomId);
-    const welcome = await service.getWelcomeWindow(db, gameRoomId);
-    const lift = await service.getLift(db, gameRoomId);
+    const [[free]] = await db.query("SELECT tier, DATE_FORMAT(ends_on, '%Y-%m-%d') AS endsOn FROM tier_welcome_month WHERE game_room_id = ? AND enabled = 1 AND ends_at > UTC_TIMESTAMP()", [gameRoomId]);
     const rules = await service.buildRules(db, gameRoomId, settings);
     const [[earners], [[totals]], [loaded]] = await Promise.all([
       db.query(
@@ -131,7 +130,7 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
     return res.json({
       success: true, settings, today: easternDateString(), periodDays: await getPeriodDays(db, gameRoomId),
       minimums: Object.fromEntries(rules.steps.map((step) => [step.tier, step.minimum])),
-      welcome: welcome?.active ? { tier: 'Diamond', endsOn: welcome.endsOn } : lift?.active ? { tier: lift.tier, endsOn: lift.endsOn } : null,
+      welcome: free || null,
       earnsFrom: settings.enabled ? settings.startDate : null,
       earned: Number(totals.earned), players: Number(totals.players),
       earners: earners.map((row) => ({ phone: row.phone, name: row.name, ...playerIds(row), deposits: Number(row.deposits), deposited: Number(row.deposited), earned: Number(row.earned), lastDay: row.last_day })),

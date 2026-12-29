@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, countdownFor, timeUntil, setupSteps, endAfter, lengthBetween, welcomeName } from './tierWelcome.js'
+import { welcomeFor, shortDate, elapsedPercent, daysLeftLabel, countdownFor, timeUntil, setupSteps, endAfter, lengthInDays, lengthOf, welcomeName } from './tierWelcome.js'
 
 test('welcome month shows only when active and no tier was set by hand', () => {
   const welcome = { active: true, earnedTier: 'Silver' }
@@ -41,9 +41,7 @@ test('the setup list ticks off what is done', () => {
 })
 
 test('a free tier lasts days or months', () => {
-  assert.deepEqual([endAfter('2027-01-01', 1, 'days'), endAfter('2027-01-01', 7, 'days'), endAfter('2027-01-01', 1, 'months'), endAfter('2027-01-31', 1, 'months'), endAfter('2026-12-15', 3, 'months')],
-    ['2027-01-01', '2027-01-07', '2027-02-01', '2027-02-28', '2027-03-15'])
-  assert.deepEqual(lengthBetween('2027-01-01', '2027-02-01'), { amount: 1, unit: 'months' })
-  assert.deepEqual(lengthBetween('2027-01-01', '2027-01-07'), { amount: 7, unit: 'days' })
+  assert.deepEqual([endAfter('2027-01-01', 1), endAfter('2027-01-01', 30), lengthInDays(1, 'months'), lengthInDays(7, 'days')], ['2027-01-01', '2027-01-30', 30, 7])
+  assert.deepEqual([lengthOf(30), lengthOf(7)], [{ amount: 1, unit: 'months' }, { amount: 7, unit: 'days' }])
   assert.deepEqual([welcomeName({}), welcomeName({ name: 'Silver Days' })], ['Welcome Month', 'Silver Days'])
 })

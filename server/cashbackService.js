@@ -1,6 +1,6 @@
-// Cashback on deposits. Each deposit earns the rate of the player's tier at that moment. It is
-// stacked on top of the other deposits of their period (see tierPeriod.js), like tax bands: with Silver from $2,000, a first
-// deposit of $2,500 earns the Bronze rate on $2,000 and the Silver rate on $500.
+// Cashback on deposits. Each deposit earns the rate of the tier the player has (see tierPeriod.js).
+// The part that takes them into a higher tier earns the higher rate, like tax bands: with Silver from
+// $2,000, a first deposit of $2,500 earns the Bronze rate on $2,000 and the Silver rate on $500.
 //
 // When a deposit is first counted, the rules of that moment (rates, tier amounts, limit, dates
 // that count) are locked in with it in cashback_deposits, so new settings only touch new
@@ -9,8 +9,7 @@
 // Until 2026-12 staff loaded it into the game by hand. Those payments are kept, cover the oldest
 // cashback first and never become points, and a refund after one comes off the next cashback.
 //
-// During Diamond Welcome Month every deposit earns the Diamond rate, the tier everyone is shown. While
-// another tier is free, a deposit earns at least the rate of that tier.
+// During a player's own free days a deposit earns at least the rate of the free tier.
 //
 // Cashback never touches missions or tiers.
 const { addDays, easternDateString } = require('./easternTime');
@@ -18,7 +17,7 @@ const { getTierThresholds } = require('./tierService');
 const { createNotification } = require('./notificationService');
 const { isFeatureOn } = require('./roomFeatures');
 const { leftSql } = require('./gameRooms');
-const { getWelcomeWindow, getLift, getPeriodLengths, assignPeriods, COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
+const { getFreeDays, getPeriodLengths, walkPeriods, COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
 
 const TIERS = ['Bronze', 'Silver', 'Gold', 'Diamond'];
 const DEFAULT_RATES = { Bronze: 1, Silver: 2, Gold: 3, Diamond: 5 };
@@ -45,8 +44,7 @@ async function getSettings(conn, gameRoomId) {
 
 // Everything needed to work out a deposit, in one plain object that can be locked in with it.
 async function buildRules(conn, gameRoomId, settings, tierCap = null) {
-  const [thresholds, welcome] = [await getTierThresholds(conn, gameRoomId), await getWelcomeWindow(conn, gameRoomId)];
-  const lift = await getLift(conn, gameRoomId);
+  const thresholds = await getTierThresholds(conn, gameRoomId);
   return {
     steps: TIERS.map((tier, index) => ({
       tier,
@@ -56,8 +54,6 @@ async function buildRules(conn, gameRoomId, settings, tierCap = null) {
     })),
     limit: settings.monthlyLimit,
     from: `${settings.startDate} 00:00:00`,
-    welcome: welcome ? { from: welcome.from, to: welcome.to, keptUntil: welcome.keptUntil } : null,
-    ...(lift ? { lift: { tier: lift.tier, from: lift.from, to: lift.to } } : {}),
     // A tier set by hand holds the player down, here as on their screen.
     cap: tierCap,
   };
@@ -65,36 +61,32 @@ async function buildRules(conn, gameRoomId, settings, tierCap = null) {
 
 // Pure: the cashback of each deposit. `deposits` are all of one player's counted deposits,
 // { id, amount, at, rules }, oldest first; without rules they earn nothing, but like every
-// deposit they still count toward the period that sets the rate. `welcome` is the room's last
-// Welcome Month; rules locked in during an earlier one know that one themselves.
-function workOut(deposits, welcome = null, lengths = []) {
-  const welcomeOf = ({ rules }) => (rules?.welcome && rules.welcome.from !== welcome?.from ? rules.welcome : welcome);
-  const periods = assignPeriods(deposits, welcomeOf, lengths);
-  const totals = new Map(); // period -> { deposits, cashback }, in cents
-  return deposits.map((deposit, index) => {
-    const { id, amount, at, rules } = deposit;
-    if (!totals.has(periods[index])) totals.set(periods[index], { deposits: 0, cashback: 0 });
-    const total = totals.get(periods[index]);
-    const before = total.deposits;
-    total.deposits += cents(amount);
+// deposit they still count toward their tier. freeDays are the player's own (see tierPeriod.js).
+function workOut(deposits, freeDays = [], lengths = []) {
+  // A deposit from before cashback counts with the tier amounts of the first one that earned.
+  const first = deposits.find(({ rules }) => rules)?.rules;
+  if (!first) return deposits.map(({ id }) => ({ id, cashback: 0, limited: false, parts: [] }));
+  const { rows } = walkPeriods(deposits, { freeDays, lengths, stepsOf: (deposit) => (deposit.rules || first).steps });
+  const given = new Map(); // period -> cashback so far, in cents
+  return deposits.map(({ id, amount, at, rules }, index) => {
+    const { period, before, held } = rows[index];
     const result = { id, cashback: 0, limited: false, parts: [] };
     if (!rules || at < rules.from) return result;
     const { steps } = rules;
-    const cap = rules.cap ? steps.findIndex((step) => step.tier === rules.cap) : steps.length - 1;
+    const placeOf = (tier) => steps.findIndex((step) => step.tier === tier);
+    const cap = rules.cap ? placeOf(rules.cap) : steps.length - 1;
+    const least = Math.max(held, ...freeDays.filter((free) => at >= free.from && at < free.to).map((free) => placeOf(free.tier)));
+    const total = before + cents(amount);
     const amounts = steps.map(() => 0);
-    const { lift } = rules;
-    const least = lift && at >= lift.from && at < lift.to ? steps.findIndex((step) => step.tier === lift.tier) : 0;
-    const welcomeNow = welcomeOf(deposit);
-    if (welcomeNow && at >= welcomeNow.from && at < welcomeNow.to) amounts[cap] = cents(amount);
-    else steps.forEach((step, tier) => {
+    steps.forEach((step, tier) => {
       const end = tier + 1 < steps.length ? cents(steps[tier + 1].minimum) : Infinity;
-      amounts[Math.min(Math.max(tier, least), cap)] += Math.max(0, Math.min(total.deposits, end) - Math.max(before, cents(step.minimum)));
+      amounts[Math.min(Math.max(tier, least), cap)] += Math.max(0, Math.min(total, end) - Math.max(before, cents(step.minimum)));
     });
     result.parts = steps.map((step, tier) => ({ tier: step.tier, rate: step.rate, amount: dollars(amounts[tier]) })).filter((part) => part.amount > 0);
     // Rates have up to two decimals, so rate x 100 is a whole number.
     const earned = Math.round(steps.reduce((sum, step, tier) => sum + amounts[tier] * Math.round(step.rate * 100), 0) / 10000);
-    const allowed = rules.limit === null ? earned : Math.min(earned, Math.max(0, cents(rules.limit) - total.cashback));
-    total.cashback += allowed;
+    const allowed = rules.limit === null ? earned : Math.min(earned, Math.max(0, cents(rules.limit) - (given.get(period) || 0)));
+    given.set(period, (given.get(period) || 0) + allowed);
     return { ...result, cashback: dollars(allowed), limited: allowed < earned };
   });
 }
@@ -164,7 +156,7 @@ async function refreshPlayerCashback(conn, phone, gameRoomId, { tell = true } = 
     const old = stored.get(row.id);
     return { ...row, rules: old ? parseJson(old.rules) : rulesNow && row.at >= rulesNow.from ? rulesNow : null };
   });
-  const results = workOut(deposits, await getWelcomeWindow(conn, gameRoomId), await getPeriodLengths(conn, gameRoomId));
+  const results = workOut(deposits, (await getFreeDays(conn, gameRoomId, [phone])).get(phone), await getPeriodLengths(conn, gameRoomId));
   const added = [];
   for (const [index, { id, amount, at, rules }] of deposits.entries()) {
     if (!rules) continue;
@@ -246,6 +238,6 @@ function readSettings(body, current, today = easternDateString()) {
 }
 
 module.exports = {
-  TIERS, cents, dollars, getSettings, getWelcomeWindow, getLift, buildRules, workOut, settle,
+  TIERS, cents, dollars, getSettings, buildRules, workOut, settle,
   refreshPlayerCashback, readEarned, readSettings, CASHBACK_POINTS_SQL,
 };

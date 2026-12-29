@@ -107,7 +107,7 @@ async function readPlayer(conn, phone, gameRoomId, now) {
     [...player, ...player, ...player, ...player, ...player, gameRoomId, ...Array(7).fill([...player, fromUtc]).flat()],
   );
   // A player who has not deposited since signing up may have no customer_usage row.
-  const tier = row.tier || await freeTierNow(conn, gameRoomId) || 'Bronze';
+  const tier = row.tier || await freeTierNow(conn, gameRoomId, phone) || 'Bronze';
   return {
     loaded: Number(row.loaded), byHand: Boolean(Number(row.by_hand)), tier,
     usedPoints: Number(row.points), birthdayDollars: Number(row.birthday), pointsPerDollar: Number(row.rate) || DEFAULT_RATE, resetsOn,

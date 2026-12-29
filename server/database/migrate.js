@@ -2021,8 +2021,7 @@ const MIGRATIONS = [
   {
     // The free tier can be Silver, Gold or Diamond, for days or months (Damian, 2026-12-30).
     // restarts = 1 is the Diamond Welcome Month, where everyone's deposits start from $0. With 0
-    // players are only lifted; the last month that did restart them is then kept in counted_*,
-    // because it can still decide the tier they are in.
+    // players are only lifted.
     id: '082_free_tier',
     async up(conn) {
       const [columns] = await conn.query("SHOW COLUMNS FROM tier_welcome_month LIKE 'restarts'");
@@ -2030,10 +2029,70 @@ const MIGRATIONS = [
       await conn.query(`ALTER TABLE tier_welcome_month
         ADD COLUMN tier ENUM('Bronze','Silver','Gold','Diamond') NOT NULL DEFAULT 'Diamond',
         ADD COLUMN restarts TINYINT(1) NOT NULL DEFAULT 1,
-        ADD COLUMN planned_tier ENUM('Bronze','Silver','Gold','Diamond') NOT NULL DEFAULT 'Diamond',
-        ADD COLUMN counted_started_at DATETIME NULL,
-        ADD COLUMN counted_ended_at DATETIME NULL,
-        ADD COLUMN counted_ends_on DATE NULL`);
+        ADD COLUMN planned_tier ENUM('Bronze','Silver','Gold','Diamond') NOT NULL DEFAULT 'Diamond'`);
+    },
+  },
+  {
+    // Damian's rolling 30 days (2026-12-30): tierPeriod.js. Every player gets their own free days
+    // (free_tier_players); a free tier in tier_welcome_month is how many days it gives, and until when
+    // new players still get them (ends_on). Everyone is counted again once (tier_day = '').
+    id: '083_rolling_30_days',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS free_tier_players (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        game_room_id INT UNSIGNED NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        program_started_at DATETIME NOT NULL,
+        tier ENUM('Bronze','Silver','Gold','Diamond') NOT NULL,
+        restarts TINYINT(1) NOT NULL,
+        days SMALLINT UNSIGNED NOT NULL,
+        from_eastern DATETIME NOT NULL,
+        to_eastern DATETIME NOT NULL,
+        ends_on DATE NOT NULL,
+        starts_at DATETIME NOT NULL,
+        ends_at DATETIME NOT NULL,
+        reminded_at DATETIME NULL,
+        ended_told_at DATETIME NULL,
+        UNIQUE KEY uq_free_tier_player (game_room_id, phone, program_started_at),
+        KEY idx_free_tier_ends (ends_at),
+        CONSTRAINT fk_free_tier_member FOREIGN KEY (phone, game_room_id) REFERENCES applications(phone, game_room_id) ON DELETE CASCADE
+      )`);
+      const [columns] = await conn.query("SHOW COLUMNS FROM tier_welcome_month LIKE 'planned_days'");
+      if (!columns.length) {
+        await conn.query('ALTER TABLE tier_welcome_month ADD COLUMN days SMALLINT UNSIGNED NOT NULL DEFAULT 30, ADD COLUMN planned_days SMALLINT UNSIGNED NOT NULL DEFAULT 30');
+        await conn.query('ALTER TABLE customer_usage ADD COLUMN period_renew DECIMAL(18, 2) NOT NULL DEFAULT 0 AFTER period_volume, ADD COLUMN counting_from DATETIME NULL AFTER period_ends');
+        // A month becomes 30 days for each player; anything shorter keeps its length.
+        await conn.query('UPDATE tier_welcome_month SET planned_days = LEAST(30, GREATEST(1, DATEDIFF(planned_ends_on, planned_starts_on) + 1)) WHERE planned_starts_on IS NOT NULL');
+      }
+      // One that is on, or was the last: the players it has had keep the dates they were shown.
+      const { toEasternWallTime } = require('../easternTime');
+      const [rooms] = await conn.query(`SELECT game_room_id AS room, tier, restarts, DATE_FORMAT(started_at, '%Y-%m-%d %H:%i:%s') AS started, DATE_FORMAT(ends_on, '%Y-%m-%d') AS ends_on,
+          DATE_FORMAT(LEAST(COALESCE(ended_at, ends_at), ends_at), '%Y-%m-%d %H:%i:%s') AS ended, GREATEST(1, DATEDIFF(ends_on, started_at) + 1) AS days, enabled
+        FROM tier_welcome_month WHERE started_at IS NOT NULL AND ends_at IS NOT NULL AND ends_on IS NOT NULL`);
+      for (const room of rooms) {
+        const [from, to] = [room.started, room.ended].map((at) => toEasternWallTime(`${at.replace(' ', 'T')}Z`));
+        // Its last day: the one before the midnight it ended at, or the day it was stopped.
+        const lastDay = to.endsWith('00:00:00') ? room.ends_on : to.slice(0, 10);
+        await conn.query(
+          `INSERT IGNORE INTO free_tier_players (game_room_id, phone, program_started_at, tier, restarts, days, from_eastern, to_eastern, ends_on, starts_at, ends_at, reminded_at, ended_told_at)
+           SELECT game_room_id, phone, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM applications WHERE game_room_id = ? AND status = 'approved'`,
+          [room.started, room.tier, room.restarts, room.days, from, to, lastDay, room.started, room.ended, Number(room.enabled) ? null : room.ended, Number(room.enabled) ? null : room.ended, room.room],
+        );
+        await conn.query('UPDATE tier_welcome_month SET days = ? WHERE game_room_id = ?', [Math.min(30, room.days), room.room]);
+      }
+      await conn.query(`INSERT IGNORE INTO customer_usage (phone, game_room_id) SELECT DISTINCT phone, game_room_id FROM free_tier_players`);
+      await conn.query("UPDATE customer_usage SET tier_day = ''");
+    },
+  },
+  {
+    // When the app was last opened from its icon (UTC): a deleted icon is never reported, so the
+    // Home Screen pop-up comes back once this is old (homeScreen.js).
+    id: '084_home_screen_opened',
+    async up(conn) {
+      const [columns] = await conn.query("SHOW COLUMNS FROM customer_home_screen LIKE 'opened_at'");
+      if (columns.length) return;
+      await conn.query('ALTER TABLE customer_home_screen ADD COLUMN opened_at DATETIME NULL');
+      await conn.query('UPDATE customer_home_screen SET opened_at = UTC_TIMESTAMP()');
     },
   },
 ];

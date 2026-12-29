@@ -5,12 +5,12 @@ import { notifyAuditLogUpdated } from '../../auditEvents'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
 import { TierPicture } from './TierPicture'
-import { MAX_LENGTH, endAfter, lengthBetween, shortDate } from '../../tierWelcome'
+import { MAX_LENGTH, endAfter, lengthInDays, lengthOf, shortDate } from '../../tierWelcome'
 
 // The free tier: a master account picks Silver, Gold or Diamond, a start date and how many days or
-// months, and every player is at least that tier until then. With today as the start it begins at
-// once. Diamond for a month is the Diamond Welcome Month: deposits made during it decide each
-// player's tier when it ends.
+// months. Every player gets their own days: from the start date, or from the day they are approved.
+// With today as the start it begins at once. Diamond for a month is the Diamond Welcome Month: what a
+// player deposits in it decides their tier for the days after it.
 
 const TIERS = ['Diamond', 'Gold', 'Silver', 'Bronze']
 const FREE_TIERS = ['Silver', 'Gold', 'Diamond']
@@ -58,7 +58,7 @@ function WelcomeMonthPanel() {
     const { settings } = data
     setStartsOn(settings.planned?.startsOn || data.today)
     setEndsOn(settings.active ? settings.endsOn : '')
-    const length = settings.planned ? lengthBetween(settings.planned.startsOn, settings.planned.endsOn) : { amount: 1, unit: 'months' }
+    const length = settings.planned ? lengthOf(settings.planned.days) : { amount: 1, unit: 'months' }
     setAmount(String(length.amount))
     setUnit(length.unit)
     setTier(settings.planned?.tier || 'Silver')
@@ -114,20 +114,21 @@ function WelcomeMonthPanel() {
     return <section className="welcome-month card-light"><p role="status">Loading the free tier...</p></section>
   }
 
-  const { settings, players, earnedCounts, today, tierUntilLabel } = view
+  const { settings, players, earnedCounts, today, periodDays } = view
   const count = /^\d+$/.test(amount) ? Number(amount) : 0
   const lengthOk = count >= 1 && count <= MAX_LENGTH[unit]
-  const lastDay = lengthOk && startsOn ? endAfter(startsOn, count, unit) : ''
+  const days = lengthOk ? lengthInDays(count, unit) : 0
+  const lastDay = days && startsOn ? endAfter(startsOn, days) : ''
   const dateChanged = active && endsOn && endsOn !== settings.endsOn
-  const planChanged = planned && lastDay && (startsOn !== planned.startsOn || lastDay !== planned.endsOn || tier !== planned.tier)
+  const planChanged = planned && lastDay && (startsOn !== planned.startsOn || days !== planned.days || tier !== planned.tier)
   const startsLater = startsOn > today
   const name = active ? settings.name : planned?.name || 'Free Tier'
   const are = /s$/.test(name) ? 'are' : 'is'
   // Diamond for a month starts everyone's deposits from $0, so it is said before it starts.
-  const restarts = tier === 'Diamond' && lastDay && daysBetween(startsOn, lastDay) >= 27
+  const restarts = tier === 'Diamond' && days >= 28
   const state = active ? 'ON' : planned ? 'PLANNED' : 'OFF'
 
-  const saveDates = () => send(config.REST_API.Tiers.WelcomeStart, 'POST', { tier, startsOn, endsOn: lastDay },
+  const saveDates = () => send(config.REST_API.Tiers.WelcomeStart, 'POST', { tier, startsOn, days },
     startsLater ? 'Saved. It starts by itself on the start date.' : `${tier} is on. Players have been notified.`)
 
   const dateFields = (
@@ -155,10 +156,10 @@ function WelcomeMonthPanel() {
         </div>
       </div>
       <p className={`welcome-month-until${lengthOk ? '' : ' is-wrong'}`} role="status">
-        {!lengthOk ? `Enter 1 to ${MAX_LENGTH[unit]} ${unit}.` : lastDay && <><b>{tier} for everyone</b> {lastDay === startsOn ? `on ${shortDate(startsOn)}, until midnight` : `from ${shortDate(startsOn)} to the end of ${shortDate(lastDay)}`} (US Eastern).</>}
+        {!lengthOk ? `Enter 1 to ${MAX_LENGTH[unit]} ${unit}.` : lastDay && <><b>{tier} for {days} {days === 1 ? 'day' : 'days'}</b> {lastDay === startsOn ? `on ${shortDate(startsOn)}, until midnight` : `from ${shortDate(startsOn)} to the end of ${shortDate(lastDay)}`} (US Eastern). New players approved by {shortDate(planned && !planChanged ? planned.endsOn : lastDay)} get their own {days === 1 ? 'day' : `${days} days`}, from the day they are approved.</>}
       </p>
       <p className="welcome-month-rule">{restarts
-        ? "Everyone's deposits start from $0 on the first day, and what they deposit during it decides their tier afterwards."
+        ? `Everyone's deposits start from $0 on their first day. What they deposit in their ${days} days decides their tier for the next ${periodDays}.`
         : `Players who earned ${tier === 'Silver' ? 'Gold or Diamond keep it' : tier === 'Gold' ? 'Diamond keep it' : 'Diamond stay Diamond'}. Deposits count as always, and afterwards everyone goes back to the tier they earned.`}</p>
     </div>
   )
@@ -171,9 +172,9 @@ function WelcomeMonthPanel() {
           <h3 id="welcome-month-title">{name} {are} {state}</h3>
           <p>
             {active
-              ? `Switched on ${dayLabel(settings.startedAt)}${settings.startedBy ? ` by ${settings.startedBy}` : ''}. Every player is ${settings.restarts ? '' : 'at least '}${settings.tier} until ${settings.endsOnLabel}.`
+              ? `Switched on ${dayLabel(settings.startedAt)}${settings.startedBy ? ` by ${settings.startedBy}` : ''}. Each player gets their own ${settings.days === 1 ? 'day' : `${settings.days} days`} of ${settings.tier}.`
               : planned
-                ? `${planned.tier} starts by itself on ${planned.startsOnLabel} and runs until the end of ${planned.endsOnLabel} (US Eastern)${planned.by ? `. Set by ${planned.by}` : ''}. Until then tiers and rewards stay as they are.`
+                ? `${planned.tier} starts by itself on ${planned.startsOnLabel} (US Eastern), ${planned.days} ${planned.days === 1 ? 'day' : 'days'} for each player. New players get it until ${planned.endsOnLabel}${planned.by ? `. Set by ${planned.by}` : ''}. Until then tiers and rewards stay as they are.`
                 : 'Give every player Silver, Gold or Diamond for free, for as many days or months as you choose.'}
           </p>
         </div>
@@ -190,18 +191,18 @@ function WelcomeMonthPanel() {
               <strong>{dayLabel(settings.startedAt)}</strong>
             </div>
             <div className="welcome-month-field">
-              <label htmlFor="welcome-month-end">Ends on</label>
+              <label htmlFor="welcome-month-end">New players until</label>
               <input id="welcome-month-end" type="date" value={endsOn} min={today} max={addDays(today, 92)} onChange={(event) => setEndsOn(event.target.value)} />
               {dateChanged && (
                 <button type="button" className="welcome-month-btn is-gold" disabled={busy}
-                  onClick={() => send(config.REST_API.Tiers.Welcome, 'PUT', { endsOn }, 'End date saved.')}>
-                  {busy ? 'Saving...' : 'Save end date'}
+                  onClick={() => send(config.REST_API.Tiers.Welcome, 'PUT', { endsOn }, 'Last day saved.')}>
+                  {busy ? 'Saving...' : 'Save last day'}
                 </button>
               )}
             </div>
             <div className="welcome-month-stat">
-              <span>Time left</span>
-              <strong>{settings.daysLeft} {settings.daysLeft === 1 ? 'day' : 'days'}</strong>
+              <span>Players with free days</span>
+              <strong>{players.free.toLocaleString('en-US')}</strong>
             </div>
             <div className="welcome-month-stat">
               <span>Players shown as {settings.tier} · live</span>
@@ -211,8 +212,8 @@ function WelcomeMonthPanel() {
           </div>
 
           <div className="welcome-month-after">
-            <h4>What happens after {settings.endsOnLabel}</h4>
-            <p>{settings.restarts ? <>Deposits made during Welcome Month decide each player&apos;s tier. They keep at least that tier until {tierUntilLabel}, then start again from $0. So far:</> : 'Everyone goes back to the tier their deposits earned. So far:'}</p>
+            <h4>When a player&apos;s days are over</h4>
+            <p>{settings.restarts ? `What they deposited in them decides their tier for the next ${periodDays} days. So far:` : 'They go back to the tier their deposits earned. So far:'}</p>
             <ul>
               {TIERS.map((item) => (
                 <li key={item} className={`welcome-month-tier tier-${item.toLowerCase()}`}>
@@ -227,7 +228,7 @@ function WelcomeMonthPanel() {
 
           {confirming === 'stop' ? (
             <div className="welcome-month-confirm" role="alertdialog" aria-labelledby="welcome-month-stop-title">
-              <p id="welcome-month-stop-title"><b>Switch off now?</b> Every player moves to the tier they earned straight away and gets a notification.</p>
+              <p id="welcome-month-stop-title"><b>Switch off now?</b> Everyone&apos;s free days end. Every player moves to the tier they earned straight away and gets a notification.</p>
               <div>
                 <button type="button" className="welcome-month-btn is-danger" disabled={busy}
                   onClick={() => send(config.REST_API.Tiers.WelcomeStop, 'POST', null, `${settings.name} switched off.`)}>
@@ -238,7 +239,7 @@ function WelcomeMonthPanel() {
             </div>
           ) : (
             <div className="welcome-month-actions">
-              <span>Players are told when it ends. Every change is saved in the audit log.</span>
+              <span>Players are told when their days end. Every change is saved in the audit log.</span>
               <button type="button" className="welcome-month-btn is-danger-outline" onClick={() => setConfirming('stop')}>Switch off now</button>
             </div>
           )}

@@ -4,6 +4,7 @@
 export const HIDE_DAYS = 30
 const HIDDEN_KEY = 'p4p_install_hidden_at'
 const INSTALLED_KEY = 'p4p_installed'
+const SIGNED_IN_KEY = 'p4p_signed_in_at'
 
 // 'iphone', 'ipad', 'android', or null for a computer.
 export function deviceOf({ userAgent = '', touchPoints = 0 }) {
@@ -37,6 +38,16 @@ export function lineHidden(hiddenAt, now = Date.now()) {
   return at > 0 && now - at < HIDE_DAYS * 24 * 60 * 60 * 1000
 }
 
+// Whether the icon is still there, as far as anyone can know: a phone never tells a website that it was
+// deleted. It counts while the app was opened from it in the last days, and not from before this
+// browser signed in: who signs in here again may well have deleted it.
+// secondsAgo: since it was last opened from the icon; signedInAt: this browser's last sign-in, or 0.
+export const TRUST_DAYS = 3
+export function iconCounts({ secondsAgo, signedInAt = 0 }, now = Date.now()) {
+  if (!Number.isFinite(secondsAgo)) return false
+  return secondsAgo < TRUST_DAYS * 86400 && now - secondsAgo * 1000 >= Number(signedInAt || 0)
+}
+
 const read = (key) => { try { return window.localStorage.getItem(key) } catch { return null } }
 const write = (key, value) => {
   try { value === null ? window.localStorage.removeItem(key) : window.localStorage.setItem(key, value) } catch { /* private window */ }
@@ -44,7 +55,8 @@ const write = (key, value) => {
 
 let prompt = null
 let homeScreenUrl = ''
-let onAccount = null // the devices the player's account knows it is on; null until it is loaded
+let onAccount = null // the devices the player's account has had it on; null until it is loaded
+let openedAt = {} // and when it was last opened from the icon there
 // known: the account is loaded. added: it is on this device. onPhone: on a phone or tablet of this player.
 let state = { known: false, way: null, added: false, onPhone: false, hidden: false, computer: false, guide: null }
 const listeners = new Set()
@@ -55,11 +67,14 @@ function update(change = {}) {
   const { userAgent, maxTouchPoints } = window.navigator
   const device = deviceOf({ userAgent, touchPoints: maxTouchPoints })
   // Until the account is loaded it counts as added, so the line never shows and then goes away.
-  const installed = read(INSTALLED_KEY) === '1' || !onAccount || onAccount.includes(device)
+  const here = Boolean(device && onAccount?.includes(device) && iconCounts({ secondsAgo: (Date.now() - openedAt[device]) / 1000, signedInAt: read(SIGNED_IN_KEY) }))
+    // Only Android's browsers take this back when it is deleted.
+    || (read(INSTALLED_KEY) === '1' && !['iphone', 'ipad'].includes(device))
+  const installed = !onAccount || here
   state = {
     ...state,
     known: Boolean(onAccount),
-    added: isStandalone() || read(INSTALLED_KEY) === '1' || Boolean(onAccount?.includes(device)),
+    added: isStandalone() || here,
     onPhone: Boolean(onAccount?.length),
     way: installWay({ userAgent, touchPoints: maxTouchPoints, standalone: isStandalone(), hasPrompt: Boolean(prompt), installed }),
     hidden: lineHidden(read(HIDDEN_KEY)),
@@ -102,8 +117,9 @@ function tellAccount() {
   const token = read('p4p_customer_token')
   const { userAgent, maxTouchPoints } = window.navigator
   const device = deviceOf({ userAgent, touchPoints: maxTouchPoints })
-  if (!token || !device || onAccount?.includes(device)) return
-  onAccount = [...(onAccount || []), device]
+  if (!token || !device || Date.now() - openedAt[device] < 60 * 60 * 1000) return
+  onAccount = [...new Set([...(onAccount || []), device])]
+  openedAt[device] = Date.now()
   fetch(homeScreenUrl, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -111,15 +127,26 @@ function tellAccount() {
   }).catch(() => { /* told again the next time it is opened */ })
 }
 
-// With every load of the player's account.
-export function installKnown(devices) {
+// With every load of the player's account: its devices, and how many seconds ago each was opened from the icon.
+export function installKnown(devices, opened = {}) {
   onAccount = Array.isArray(devices) ? devices : []
+  openedAt = Object.fromEntries(onAccount.map((device) => [device, Date.now() - Number(opened?.[device] || 0) * 1000]))
   if (isStandalone()) tellAccount()
+  update()
+}
+
+// A new sign-in in the browser asks again; opening the app from its icon settles it.
+export function signedInHere() {
+  if (isStandalone()) return
+  write(SIGNED_IN_KEY, String(Date.now()))
+  write(INSTALLED_KEY, null)
   update()
 }
 
 export function sayInstalled() {
   write(INSTALLED_KEY, '1')
+  write(SIGNED_IN_KEY, null)
+  openedAt = {}
   tellAccount()
   update()
 }

@@ -715,7 +715,7 @@ export function CustomerDashboard({ section = null }) {
         }
 
         rememberCustomerData('session', data)
-        installKnown(data.homeScreen)
+        installKnown(data.homeScreen, data.homeScreenOpened)
         if (data.status === 'approved') loadPush()
         setState(dashboardStateFromSession(data))
       })

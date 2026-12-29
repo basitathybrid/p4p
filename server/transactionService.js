@@ -168,7 +168,7 @@ async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, trans
   // While a tier is free, a change below it is not seen, so it is not news: the message at the
   // end tells each player.
   if (change) {
-    const free = await freeTierNow(conn, gameRoomId);
+    const free = await freeTierNow(conn, gameRoomId, phone);
     const [previousTier, newTier] = [liftedTier(change.previousTier, free), liftedTier(change.tier, free)];
     if (previousTier !== newTier) await createTierChangeNotification({ connection: conn, phone, gameRoomId, previousTier, newTier });
   }

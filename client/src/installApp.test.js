@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { deviceOf, HIDE_DAYS, installWay, lineHidden } from './installApp.js'
+import { deviceOf, HIDE_DAYS, iconCounts, installWay, lineHidden } from './installApp.js'
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Safari/605.1.15'
@@ -40,6 +40,17 @@ test('nor for a player who added it to an iPhone or iPad, also inside Facebook',
   assert.equal(installWay({ userAgent: `${IPHONE} [FBAN/FBIOS;FBAV/490.0]`, touchPoints: 5, installed: true }), null)
   assert.deepEqual([IPHONE, MAC, ANDROID].map((userAgent) => deviceOf({ userAgent, touchPoints: 5 })), ['iphone', 'ipad', 'android'])
   assert.equal(deviceOf({ userAgent: MAC }), null)
+})
+
+test('a deleted icon is never reported, so it only counts while it is used', () => {
+  const now = Date.UTC(2027, 0, 31)
+  const hour = 3600
+  assert.equal(iconCounts({ secondsAgo: hour }, now), true)
+  assert.equal(iconCounts({ secondsAgo: 71 * hour }, now), true)
+  assert.equal(iconCounts({ secondsAgo: 73 * hour }, now), false, 'not opened from the icon for 3 days')
+  assert.equal(iconCounts({ secondsAgo: hour, signedInAt: now - 60000 }, now), false, 'signed in again here since')
+  assert.equal(iconCounts({ secondsAgo: 30, signedInAt: now - 60000 }, now), true, 'and opened from the icon after that')
+  assert.equal(iconCounts({ secondsAgo: NaN }, now), false)
 })
 
 test('the X hides the line for a month', () => {

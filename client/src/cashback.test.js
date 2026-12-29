@@ -9,9 +9,12 @@ const thresholds = [['Bronze', '300.00'], ['Silver', '2000.00'], ['Gold', '9000.
 test('tier progress uses the current 30 days and never asks a new player to reach Bronze', () => {
   const start = tierProgress({ period_volume: '0.00', lifetime_transaction_volume: '20000.00', original_reward_tier: 'Bronze', tier_thresholds: thresholds })
   assert.deepEqual([start.next.name, start.toGo, start.percent, start.periodText], ['Silver', 2000, 0, 'Your 30 days start with your next deposit.'])
-  const silver = tierProgress({ period_volume: '5500', original_reward_tier: 'Silver', period_ends: '2027-02-18', tier_thresholds: thresholds })
+  const silver = tierProgress({ period_volume: '5500', period_renew: '500', original_reward_tier: 'Silver', period_ends: '2027-02-18', tier_thresholds: thresholds })
   assert.deepEqual([silver.next.name, silver.toGo, silver.percent], ['Gold', 3500, 50])
-  assert.equal(silver.periodText, 'Your 30 days end on Feb 18. Then deposits start again from $0.')
+  assert.equal(silver.periodText, 'You keep Silver until Feb 18. Deposit $1,500 more by then to stay Silver.')
+  const renewed = tierProgress({ period_volume: '0', period_renew: '0', original_reward_tier: 'Gold', period_ends: '2027-02-18', tier_thresholds: thresholds })
+  assert.deepEqual([renewed.next.name, renewed.toGo, renewed.percent, renewed.keep], ['Diamond', 15000, 0, 9000])
+  assert.match(tierProgress({ period_volume: 9000, period_renew: 9000, original_reward_tier: 'Gold', period_ends: '2027-02-18', tier_thresholds: thresholds }).periodText, /until Feb 18, and you have already earned it/)
   const top = tierProgress({ period_volume: 15000, original_reward_tier: 'Diamond', tier_thresholds: thresholds })
   assert.deepEqual([top.next, top.percent], [null, 100])
   assert.equal(tierProgress(null).next, null)
@@ -52,13 +55,13 @@ test('after Welcome Month the tier it earned is kept for a while', () => {
 
 test('the Tiers page explains only what is true for this player', () => {
   const text = (usage, options) => tierGuide(usage, options).map((item) => `${item.title}: ${item.text}`).join('\n')
-  const usage = { original_reward_tier: 'Silver', period_ends: '2027-02-18', tier_welcome: { active: false } }
+  const usage = { original_reward_tier: 'Silver', period_ends: '2027-02-18', tier_thresholds: thresholds, tier_welcome: { active: false } }
   const cashback = { counting: true, tier: 'Silver', rateNow: 2 }
   const on = text(usage, { cashback, loungeOn: true })
   assert.match(on, /You're Silver, so you get 2% back in points: \$2\.00 for every \$100/)
   assert.match(on, /Game Lounge/)
-  assert.match(on, /add up until Feb 18/)
-  assert.match(on, /goes back to \$0 and you start again at Bronze.*points, with the cashback in them, stay yours/)
+  assert.match(on, /You keep Silver until Feb 18\. Deposit \$2,000 more/)
+  assert.match(on, /decides your next 30 days.*points, with the cashback in them, stay yours/)
   assert.doesNotMatch(on, /Points on/)
   // No cashback in this room: it is not mentioned.
   assert.doesNotMatch(text(usage), /cashback|Lounge/)
@@ -66,14 +69,14 @@ test('the Tiers page explains only what is true for this player', () => {
   const during = text({ ...usage, tier_welcome: { active: true, endsOn: '2027-01-31', tierUntil: '2027-03-01' } }, { cashback: { ...cashback, tier: 'Diamond', rateNow: 5, welcomeUntil: '2027-01-31' } })
   assert.match(during, /During Welcome Month that is 5%: \$5\.00 for every \$100/)
   assert.match(text(usage, { cashback: { ...cashback, counting: false, startsOn: '2027-02-01' } }), /Cashback starts on Feb 1/)
-  assert.match(during, /Everyone is Diamond until Jan 31.*keep it until Mar 1/)
+  assert.match(during, /You are Diamond until Jan 31.*keep it until Mar 1/)
   const byHand = tierGuide({ ...usage, tier_override: 'Bronze' }, { cashback: { ...cashback, tier: 'Bronze', rateNow: 1 } })
   assert.deepEqual(byHand.map((item) => item.title), ['What your tier does', 'Your tier right now'])
 })
 
 test('another length shows everywhere, and the next one may differ', () => {
-  const usage = { original_reward_tier: 'Silver', period_ends: '2027-02-18', period_days: 30, next_period_days: 60 }
+  const usage = { original_reward_tier: 'Silver', period_ends: '2027-02-18', period_days: 30, next_period_days: 60, tier_thresholds: thresholds }
   const text = tierGuide(usage).map((item) => item.text).join(' ')
-  assert.match(text, /last day of your 30 days.*starts a new 60 days/)
+  assert.match(text, /for 60 days from that day.*your next 60 days/)
   assert.equal(tierProgress({ period_days: 60 }).periodText, 'Your 60 days start with your next deposit.')
 })

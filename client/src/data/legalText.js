@@ -4,7 +4,7 @@
 // the words change.
 
 export const DRAFT = false
-export const UPDATED = 'December 29, 2026'
+export const UPDATED = 'December 30, 2026'
 
 export const LEGAL_PARTS = [
   {
@@ -42,9 +42,9 @@ export const LEGAL_PARTS = [
         'This limit does not apply from Silver up. Cashback does not count toward it.',
       ] },
       { title: 'Tiers & Cashback', text: [
-        'Your tier is based on the total amount of eligible deposits made during your personal 30-day qualification period.',
+        'Your tier is based on the total amount of eligible deposits made during your own 30-day periods. Your first eligible deposit starts one. As soon as your total reaches a higher tier, you move up and a new 30-day period begins on that day.',
         // As the app works: the next period waits for the player's next deposit.
-        'Your period begins on the date and time of your first eligible deposit and ends 30 days later. A new period then begins with your next eligible deposit, and your qualifying deposit total and tier calculation reset.',
+        'You keep a tier for its full 30 days. The eligible deposits you make after reaching it decide your tier for the next 30 days: the same tier, or a lower one. If they do not reach any tier above Bronze, you return to Bronze and your next eligible deposit starts a new period. A deposit counts toward one period only, except while you are moving up, when your deposits add up.',
         'Eligible deposit amounts are counted after applicable payment fees.',
         'Your tier determines the cashback rate available to you when the cashback program is active.',
         'Cashback is calculated according to the applicable program terms and added to your points automatically. You can then exchange those points for game credit.',
