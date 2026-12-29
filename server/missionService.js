@@ -96,11 +96,18 @@ async function awardCompletedMissions(conn, phone, gameRoomId, activity, { notif
   );
   const credited = [];
   let bonus = null;
+  const [paid] = missionsToCheck.length ? await conn.query(
+    'SELECT mission_id FROM customer_points_ledger WHERE phone = ? AND game_room_id = ? AND activity_date = ?',
+    [phone, gameRoomId, activity.today],
+  ) : [[]];
+  // Already in the player's month: it must not be taken off what is left once more.
+  const paidIds = new Set((paid || []).map((row) => String(row.mission_id)));
 
   for (const mission of missionsToCheck) {
     const progress = getMissionProgress(mission, activity);
     if (progress < Number(mission.target)) continue;
     if (mission.mission_type === 'Login Streak' && !activity.loginDates.includes(activity.today)) continue;
+    if (paidIds.has(String(mission.id))) continue;
 
     // Locked, or this month's limit is reached: no points. While the day lasts it is tried again,
     // so a deposit that unlocks the player still brings today's points.

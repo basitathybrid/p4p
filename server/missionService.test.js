@@ -21,6 +21,7 @@ test('mission awards are only inserted when the corresponding target is reached'
   const awards = [];
   const conn = {
     async query(sql, params) {
+      if (sql.startsWith('SELECT mission_id FROM customer_points_ledger')) return [awards.filter((award) => award[3] === params[2]).map((award) => ({ mission_id: award[1] }))];
       if (sql.includes('FROM daily_missions')) {
         return [[
           { id: 1, title: 'Transactions', mission_type: 'Transaction Count', target: 3, reward_points: 250 },
@@ -59,6 +60,7 @@ test('streak cycles award once on the final login day and restart independently'
   let today;
   const conn = {
     async query(sql, params) {
+      if (sql.startsWith('SELECT mission_id FROM customer_points_ledger')) return [awards.filter((award) => award.date === params[2]).map((award) => ({ mission_id: award.missionId }))];
       if (sql.includes('SELECT COUNT(*) AS transaction_count')) return [[{ transaction_count: 0 }]];
       if (sql.includes('FROM customer_login_days')) return [loginDates.map((date) => ({ activity_date: date }))];
       if (sql.includes('FROM customer_points_ledger')) {
@@ -113,6 +115,7 @@ test('a missed day breaks mission progress and yesterday alone cannot trigger an
   const awards = [];
   const conn = {
     async query(sql, params) {
+      if (sql.startsWith('SELECT mission_id FROM customer_points_ledger')) return [awards.filter((award) => award[3] === params[2]).map((award) => ({ mission_id: award[1] }))];
       if (sql.includes('FROM daily_missions')) return [[mission]];
       if (sql.includes('INSERT INTO customer_points_ledger')) {
         awards.push(params);
@@ -164,6 +167,7 @@ test('the 5 AM upload credits transaction missions for the mission days in the f
   const notifications = [];
   const conn = {
     async query(sql, params) {
+      if (sql.startsWith('SELECT mission_id FROM customer_points_ledger')) return [ledger.filter((row) => row.day === params[2]).map((row) => ({ mission_id: row.missionId }))];
       if (sql.includes('SELECT COUNT(*) AS transaction_count')) {
         countQueries.push({ sql, params });
         return [[{ transaction_count: sendsPerDay[params[2].slice(0, 10)] || 0 }]];

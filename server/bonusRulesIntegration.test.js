@@ -181,6 +181,21 @@ test('The $25 rules, in everything that gives something free', { skip: !ready &&
   await processPromos();
   assert.equal(Number((await one("SELECT SUM(points) AS n FROM promo_awards WHERE phone = ? AND status = 'given'", [BEN])).n), 4000);
 
+  // ---------- Two missions near the limit: the one already paid is not taken off again ----------
+  const DEE = '12125550604';
+  if (!(await one('SELECT phone FROM applications WHERE phone = ?', [DEE]))) {
+    const created = await createSignupSession({ roomCode: room.room_code, name: 'Dee', phone: DEE, email: `b${DEE}@example.test`, password: 'TestOnly123', playerMobileId: 'B-125550604' });
+    assert.equal((await verifySignupOtp(DEE, created.otpCode)).success, true);
+  }
+  await db.query("UPDATE applications SET status = 'approved' WHERE phone = ?", [DEE]);
+  await payfe(DEE, 30);
+  await db.query("UPDATE daily_missions SET reward_points = 10 WHERE title = 'Sign in'");
+  await recordCustomerLogin(DEE, 1);
+  assert.equal((await call('POST', `birthday/freeplay/${await grant(DEE)}/give`, staff, { amount: 24.85 })).status, 200);
+  await db.query("INSERT INTO daily_missions (title, description, mission_type, target, reward_points, status, game_room_id) VALUES ('Sign in too', 'x', 'Login Streak', 1, 20, 'Active', 1)");
+  await recordCustomerLogin(DEE, 1);
+  assert.deepEqual((await db.query('SELECT points FROM customer_points_ledger WHERE phone = ? ORDER BY id', [DEE]))[0].map((row) => Number(row.points)), [10, 5]);
+
   // ---------- A new month starts from zero ----------
   assert.equal((await status(CAT)).left, 0);
   await db.query("UPDATE birthday_freeplay_grants SET given_at = DATE_SUB(given_at, INTERVAL 40 DAY) WHERE customer_phone = ?", [CAT]);
