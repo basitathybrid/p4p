@@ -324,7 +324,12 @@ function startPayfeSync({ env = process.env } = {}) {
     console.log('PayFe sync is not started: the PayFe keys are not in .env.');
     return { started: false, reason: 'not_configured' };
   }
-  const tick = () => { runPayfeSync().catch((error) => console.error('PayFe sync failed:', safeError(error))); };
+  // Then the deposits from before the sync began, until all are in (only for the $25 rule).
+  const { fillPastDeposits } = require('./payfePastDeposits');
+  const tick = async () => {
+    await runPayfeSync().catch((error) => console.error('PayFe sync failed:', safeError(error)));
+    await fillPastDeposits().catch((error) => console.error('PayFe past deposits failed:', safeError(error)));
+  };
   // The first check waits a minute so a restart is not slowed down.
   setTimeout(tick, MINUTE).unref();
   timer = setInterval(tick, TICK_MS);

@@ -53,15 +53,21 @@ const staffRefusal = (status, name) => (!status.unlocked
 const REFUNDED_SQL = `EXISTS (SELECT 1 FROM payfe_transactions refund WHERE refund.refund_of_reference_id = p.reference_id
   AND refund.kind = 'refund' AND LOWER(refund.transaction_status) = 'completed')`;
 
-// Everything the player ever sent to the room: PayFe's own record, which goes back to before the
-// sign-up, and deposits that came in another way (the old CSV upload). Before PayFe's fees.
+// Everything the player ever sent to the room: PayFe's record since our sync began (also from before
+// the sign-up), the deposits from before the sync (payfePastDeposits.js), and deposits that came in
+// another way (the old CSV upload). Each once, and before PayFe's fees.
 const LOADED_SQL = `(SELECT COALESCE(SUM(COALESCE(p.amount_usd, p.net_amount_usd)), 0) FROM payfe_transactions p
     WHERE p.phone = ? AND p.game_room_id = ? AND p.kind = 'payment' AND LOWER(p.transaction_type) = 'send'
       AND LOWER(TRIM(p.transaction_status)) = 'completed' AND NULLIF(TRIM(p.gr_name), '') IS NOT NULL AND NOT ${REFUNDED_SQL})
+  + (SELECT COALESCE(SUM(past.amount_usd), 0) FROM payfe_past_deposits past
+    WHERE past.phone = ? AND past.game_room_id = ? AND past.refunded = 0
+      AND NOT EXISTS (SELECT 1 FROM payfe_transactions same WHERE same.game_room_id = past.game_room_id
+        AND (same.reference_id = past.reference_id OR (same.transaction_id = past.transaction_id AND same.kind = 'refund' AND LOWER(same.transaction_status) = 'completed'))))
   + (SELECT COALESCE(SUM(COALESCE(t.amount_before_fees, t.transaction_amount)), 0) FROM transactions t
     WHERE t.phone = ? AND t.game_room_id = ? AND t.transaction_type = 'send' AND LOWER(TRIM(t.transaction_status)) = 'completed'
       AND NULLIF(TRIM(t.gr_name), '') IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM payfe_transactions same WHERE same.transaction_id = t.transaction_id AND same.game_room_id = t.game_room_id))`;
+      AND NOT EXISTS (SELECT 1 FROM payfe_transactions same WHERE same.transaction_id = t.transaction_id AND same.game_room_id = t.game_room_id)
+      AND NOT EXISTS (SELECT 1 FROM payfe_past_deposits same WHERE same.transaction_id = t.transaction_id AND same.game_room_id = t.game_room_id))`;
 
 async function readPlayer(conn, phone, gameRoomId, now) {
   const { shownTierSql, isWelcomeMonthActive } = require('./tierWelcome'); // loaded here: it needs the missions, which need this file
@@ -81,7 +87,7 @@ async function readPlayer(conn, phone, gameRoomId, now) {
          + (SELECT COALESCE(SUM(inviter_points), 0) FROM referrals WHERE inviter_phone = ? AND game_room_id = ? AND rewarded_at_utc >= ? AND status = 'rewarded')
          + (SELECT COALESCE(SUM(friend_points), 0) FROM referrals WHERE friend_phone = ? AND game_room_id = ? AND rewarded_at_utc >= ? AND status = 'rewarded') AS points,
        (SELECT COALESCE(SUM(amount), 0) FROM birthday_freeplay_grants WHERE customer_phone = ? AND game_room_id = ? AND given_at >= ${local} AND status = 'given') AS birthday`,
-    [...player, ...player, ...player, ...player, gameRoomId, ...Array(7).fill([...player, monthUtc]).flat()],
+    [...player, ...player, ...player, ...player, ...player, gameRoomId, ...Array(7).fill([...player, monthUtc]).flat()],
   );
   // A player who has not deposited since signing up may have no customer_usage row.
   const tier = row.tier || (await isWelcomeMonthActive(conn, gameRoomId) ? 'Diamond' : 'Bronze');

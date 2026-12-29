@@ -1,7 +1,7 @@
 // Deleting a player from a game room for good (Damian, 2026-12-28). Only the room's master
 // account and the platform owner can. Everything the player had in this room goes: sign-up,
 // points, deposits in the app, chats, posts. Their other rooms are not touched, and they can
-// sign up again as a new player. PayFe's own record of each payment stays (payfe_transactions),
+// sign up again as a new player. PayFe's own record of each payment stays (payfe_transactions, payfe_past_deposits),
 // and so do the audit log and what other players earned for inviting them.
 const express = require('express');
 const db = require('./db');
@@ -12,7 +12,7 @@ const { normalizePhone } = require('./signupService');
 const { writeAuditLog } = require('./auditLog');
 const { deleteInRounds, removeFiles } = require('./roomOwner');
 
-const KEEP = ['payfe_transactions', 'referrals', 'customers'];
+const KEEP = ['payfe_transactions', 'payfe_past_deposits', 'referrals', 'customers'];
 
 async function removePlayer(conn, phone, roomId, actor) {
   const [[player]] = await conn.query('SELECT name, player_mobile_id FROM applications WHERE phone = ? AND game_room_id = ? FOR UPDATE', [phone, roomId]);

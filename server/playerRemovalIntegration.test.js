@@ -87,7 +87,7 @@ test('The master deletes a player from their own room, and nobody else loses any
   // ---------- Gone, with everything ----------
   assert.deepEqual((await remove(gone, master)).body, { success: true, name: 'Gone Player' });
   assert.equal((await remove(gone, master)).status, 404);
-  const phoneColumns = await run("SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE() AND column_name IN ('phone', 'customer_phone', 'inviter_phone', 'friend_phone', 'reporter_phone') AND table_name <> 'payfe_transactions'");
+  const phoneColumns = await run("SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE() AND column_name IN ('phone', 'customer_phone', 'inviter_phone', 'friend_phone', 'reporter_phone') AND table_name NOT IN ('payfe_transactions', 'payfe_past_deposits')");
   for (const { t: table, c } of phoneColumns) assert.equal(await count(table, `${c} = ?`, [gone]), 0, `${table}.${c}`);
   for (const table of ['feed_posts', 'feed_comments']) assert.equal(await count(table, 'author_id = ?', [gone]), 0, table);
   assert.equal(await count('feed_likes', 'liker_key = ?', [`c:${gone}`]), 0);

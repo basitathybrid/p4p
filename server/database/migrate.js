@@ -1834,6 +1834,31 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Deposits from before the PayFe sync began, only for the $25 that unlocks free rewards
+    // (payfePastDeposits.js), and how far each game room's have been fetched.
+    id: '074_payfe_past_deposits',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS payfe_past_deposits (
+        reference_id VARCHAR(100) NOT NULL PRIMARY KEY,
+        transaction_id VARCHAR(100) NOT NULL,
+        game_room_id INT UNSIGNED NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        amount_usd DECIMAL(18, 2) NOT NULL,
+        occurred_at_utc DATETIME NOT NULL,
+        refunded TINYINT(1) NOT NULL DEFAULT 0,
+        INDEX idx_past_deposits_player (game_room_id, phone),
+        INDEX idx_past_deposits_transaction (transaction_id),
+        CONSTRAINT fk_past_deposits_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS payfe_past_progress (
+        game_room_id INT UNSIGNED NOT NULL PRIMARY KEY,
+        next_from_utc DATETIME NOT NULL,
+        finished_at DATETIME NULL,
+        CONSTRAINT fk_past_progress_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

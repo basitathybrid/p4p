@@ -20,7 +20,7 @@ test('The $25 rules, in everything that gives something free', { skip: !ready &&
   const one = async (sql, params) => (await db.query(sql, params))[0][0];
   const points = async (phone) => (await getPointsSummary(phone, 1)).available;
   const clean = async () => {
-    for (const table of ['bonus_unlocks', 'daily_spins', 'promo_awards', 'promo_settings', 'promo_runs', 'feed_comment_awards', 'feed_comment_rewards', 'feed_comments', 'feed_posts', 'customer_points_ledger', 'customer_login_days', 'birthday_freeplay_grants', 'customer_birthdays', 'game_credit_requests', 'referrals', 'payfe_transactions', 'transactions', 'customer_usage', 'tier_welcome_month', 'daily_missions', 'notifications']) await db.query(`DELETE FROM ${table}`);
+    for (const table of ['bonus_unlocks', 'payfe_past_deposits', 'payfe_past_progress', 'daily_spins', 'promo_awards', 'promo_settings', 'promo_runs', 'feed_comment_awards', 'feed_comment_rewards', 'feed_comments', 'feed_posts', 'customer_points_ledger', 'customer_login_days', 'birthday_freeplay_grants', 'customer_birthdays', 'game_credit_requests', 'referrals', 'payfe_transactions', 'transactions', 'customer_usage', 'tier_welcome_month', 'daily_missions', 'notifications']) await db.query(`DELETE FROM ${table}`);
     await resetSignupState();
   };
   await clean();
@@ -83,6 +83,69 @@ test('The $25 rules, in everything that gives something free', { skip: !ready &&
   assert.equal((await status(ANN)).loaded, 10);
   await db.query("INSERT INTO transactions (transaction_id, phone, transaction_type, transaction_datetime, transaction_amount, transaction_status, gr_name, game_room_id, source) VALUES ('it-bonus-csv', ?, 'send', NOW(), 5, 'Completed', '6326749', 1, 'csv')", [ANN]);
   assert.equal((await status(ANN)).loaded, 15);
+
+  // ---------- Deposits from before the PayFe sync: only for the $25 ----------
+  const { fillPastDeposits } = require('./payfePastDeposits');
+  const EVE = '12125550605';
+  const [now, asked] = [new Date('2026-10-20T00:00:00Z'), []];
+  const row = (referenceId, at, amountUsd, more = {}) => ({
+    phoneNumber: `+${EVE}`, transactionId: referenceId, referenceId, transactionType: 'Send', isFee: false, transactionDateTime: at, amountUsd,
+    amountSats: 1, transactionStatus: 'Completed', transactionSystem: 'BCS', grName: room.room_code, ...more,
+  });
+  const report = [
+    row('it-past-1', '2026-10-02 10:00:00', 20),
+    row('it-past-fee', '2026-10-02 10:00:01', 1, { transactionId: 'it-past-1', transactionType: 'Security Fee', isFee: true, transactionSystem: 'PayFe', grName: null }),
+    row('it-past-2', '2026-10-03 10:00:00', 40, { transactionStatus: 'Failed' }),
+    row('it-past-3', '2026-10-03 11:00:00', 40, { grName: '7654321' }),
+    row('it-past-4', '2026-10-04 10:00:00', 40, { transactionType: 'Receive' }),
+    row('it-past-5', '2026-10-05 10:00:00', 30),
+    row('it-past-5b', '2026-10-12 10:00:00', 30, { transactionId: 'it-past-5', transactionType: 'Refund', grName: null }), // a week later
+    row('it-past-6', '2026-10-15 00:00:00', 4), // on the edge of two weeks: in both answers
+    row('it-past-7', '2026-10-18 10:00:00', 7), // also in the sync's own record
+  ];
+  const answer = (rows) => ({ ok: true, status: 200, text: async () => JSON.stringify({ isSucceed: true, status: 'Success', statusCode: 200, apiData: { count: rows.length, transactions: rows } }) });
+  let down = false;
+  const payfeFetch = async (url, { body }) => {
+    const { startDateTime, endDateTime } = JSON.parse(body);
+    asked.push(startDateTime.slice(0, 10));
+    if (down) return { ok: false, status: 503, text: async () => '' };
+    return answer(report.filter((item) => item.transactionDateTime >= startDateTime && item.transactionDateTime <= endDateTime));
+  };
+  const fill = (options) => fillPastDeposits({ env: { PAYFE_API_KEY: 'fake', PAYFE_REPORT_SIGNING_SECRET: 'fake' }, now, fetch: payfeFetch, ...options });
+  assert.deepEqual(await fill({ budgetMs: 0 }), { ok: true, weeks: 1, finished: false });
+  assert.equal((await status(EVE)).loaded, 50);
+  down = true;
+  assert.equal((await fill()).ok, false);
+  down = false;
+  assert.deepEqual(await fill(), { ok: true, weeks: 2, finished: true }); // goes on where it stopped
+  assert.deepEqual(asked, ['2026-10-01', '2026-10-08', '2026-10-08', '2026-10-15']);
+  assert.deepEqual([(await status(EVE)).loaded, (await status(EVE)).unlocked], [31, true]); // 20 + 4 + 7, the 30 was refunded
+  assert.deepEqual(await fill(), { ok: true, weeks: 0, finished: true });
+  assert.equal(asked.length, 4);
+  // Signing up later gives the old deposits nothing but the unlock.
+  const late = await createSignupSession({ roomCode: room.room_code, name: 'Eve', phone: EVE, email: `b${EVE}@example.test`, password: 'TestOnly123', playerMobileId: 'B-EVE' });
+  assert.equal((await verifySignupOtp(EVE, late.otpCode)).success, true);
+  await db.query("UPDATE applications SET status = 'approved' WHERE phone = ?", [EVE]);
+  // The same deposit in the sync's record, or in the old upload, counts once.
+  const synced = (reference, id, kind, amount) => db.query(
+    `INSERT INTO payfe_transactions (reference_id, transaction_id, game_room_id, phone, transaction_type, kind, transaction_status, gr_name, occurred_at_utc, occurred_at_eastern, amount_usd)
+     VALUES (?, ?, 1, ?, 'send', ?, 'Completed', ?, '2026-10-18 10:00:00', '2026-10-18 06:00:00', ?)`, [reference, id, EVE, kind, room.room_code, amount]);
+  await synced('it-past-7', 'it-past-7', 'payment', 7);
+  await db.query("INSERT INTO transactions (transaction_id, phone, transaction_type, transaction_datetime, transaction_amount, transaction_status, gr_name, game_room_id, source) VALUES ('it-past-1', ?, 'send', NOW(), 20, 'Completed', '6326749', 1, 'csv')", [EVE]);
+  assert.equal((await status(EVE)).loaded, 31);
+  // A refund that only the sync saw takes the old deposit off again.
+  await synced('it-past-6b', 'it-past-6', 'refund', 4);
+  assert.deepEqual([(await status(EVE)).loaded, (await status(EVE)).tier, await points(EVE)], [27, 'Bronze', 0]);
+  await db.query("DELETE FROM transactions WHERE transaction_id = 'it-past-1'");
+  const { applyPayfeRewards } = require('./payfeRewards');
+  await db.query("INSERT INTO game_room_payfe_rewards (game_room_id, enabled, start_date, updated_by) VALUES (1, 1, '2026-10-01', 'it') ON DUPLICATE KEY UPDATE enabled = 1, start_date = '2026-10-01'");
+  const rewardsConn = await db.getConnection();
+  await applyPayfeRewards(rewardsConn, 1, { full: true });
+  rewardsConn.release();
+  await db.query('DELETE FROM game_room_payfe_rewards WHERE game_room_id = 1');
+  assert.deepEqual([(await status(EVE)).unlocked, (await status(EVE)).tier, await points(EVE)], [true, 'Bronze', 0]);
+  assert.equal((await one('SELECT COUNT(*) AS n FROM transactions WHERE phone = ?', [EVE])).n, 0);
+  await db.query("DELETE FROM transactions WHERE source = 'payfe'");
 
   // ---------- Locked: nothing free ----------
   const prizes = [5, 50, 10, 25, 15, 100, 20, 30].map((value, index) => ({ points: value, chance: [28, 4, 24, 8, 16, 2, 12, 6][index] }));
