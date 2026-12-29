@@ -19,6 +19,6 @@ export function earlyPicturesScript(urls) {
   const auth = AUTH_PICTURES.map((file) => urls[file])
   return `(function(){var a=${JSON.stringify(all)},t=location.pathname.toLowerCase().replace(/\\/+$/,''),p;`
     + `if(t===''||t==='/home'||t==='/freeplaykingz'){var s=Math.floor(Math.random()*a.length),n=a.length;window.p4pHomeStart=s;p=[a[s],a[(s+n-1)%n],a[(s+1)%n]]}`
-    + `else if(t==='/signup'||t==='/login')p=${JSON.stringify(auth)};else return;`
+    + `else if(t==='/signup'||t==='/login'||t==='/join'||t==='/join/gameroom')p=${JSON.stringify(auth)};else return;`
     + `p.concat('/images/p4p-logo.png').forEach(function(u){var l=document.createElement('link');l.rel='preload';l.as='image';l.href=u;document.head.appendChild(l)})})()`
 }

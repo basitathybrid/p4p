@@ -112,6 +112,7 @@
   background: #123a26;
   box-shadow: 0 12px 34px rgba(0, 0, 0, 0.6);
 }
+.room-status.room-status.success { background: #0c3323; }
 .room-status.room-status.error { background: #4a1220; }
 
 .room-controls { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid rgba(245, 197, 66, 0.25); }

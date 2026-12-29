@@ -1958,6 +1958,46 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Owners who ask for a gameroom of their own (gameroomRequests.js), and what game rooms ask us
+    // to build (featureRequests.js). waiting_phone: one open request per phone number.
+    id: '080_gameroom_and_feature_requests',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS gameroom_requests (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        owner_name VARCHAR(255) NOT NULL,
+        room_name VARCHAR(120) NOT NULL,
+        room_code VARCHAR(32) NOT NULL,
+        phone VARCHAR(32) NOT NULL,
+        email VARCHAR(255) NOT NULL,
+        note VARCHAR(500) NOT NULL DEFAULT '',
+        status ENUM('pending', 'approved', 'rejected') NOT NULL DEFAULT 'pending',
+        waiting_phone VARCHAR(32) GENERATED ALWAYS AS (CASE WHEN status = 'pending' THEN phone END) STORED,
+        created_room_id INT UNSIGNED NULL,
+        decided_by VARCHAR(255) NULL,
+        decided_at DATETIME NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_gameroom_request_waiting (waiting_phone),
+        KEY idx_gameroom_request_status (status, id),
+        KEY idx_gameroom_request_created (created_at),
+        CONSTRAINT fk_gameroom_request_room FOREIGN KEY (created_room_id) REFERENCES game_rooms(id) ON DELETE CASCADE
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS feature_requests (
+        id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        game_room_id INT UNSIGNED NOT NULL,
+        request_key VARCHAR(64) NOT NULL,
+        title VARCHAR(80) NOT NULL,
+        details VARCHAR(1000) NOT NULL,
+        status ENUM('new', 'planned', 'done', 'not_now') NOT NULL DEFAULT 'new',
+        requested_by VARCHAR(255) NOT NULL,
+        answered_at DATETIME NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_feature_request (game_room_id, request_key),
+        KEY idx_feature_request_status (status, id),
+        CONSTRAINT fk_feature_request_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id) ON DELETE CASCADE
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

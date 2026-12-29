@@ -9,6 +9,7 @@ import { Icon } from '../ui/Icon'
 import { StaffTitle, TilePicture } from '../ui/PageTitle'
 import { changeRoom, longDate, openOwnerRoom, ownerRoomsChanged, passwordLinkFor, useOwnerRooms } from '../../ownerRooms'
 import { typedRoomCode } from '../../roomCode'
+import { GameroomRequests } from '../ui/GameroomRequests'
 
 // The platform owner (Damian's master account) switches features on or off for each game
 // room. The server checks every change; this page only shows the switches.
@@ -324,6 +325,7 @@ function SupervisorFeatures() {
       {status.message && (
         <p className={`status-banner room-status ${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.message}</p>
       )}
+      <GameroomRequests onApproved={onCreated} />
       {state.rooms.map((room) => (
         <RoomCard
           key={room.id}

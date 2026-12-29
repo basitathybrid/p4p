@@ -32,6 +32,7 @@ import waitingPicture from '../../assets/gold/waiting.png'
 import approvedPicture from '../../assets/gold/approved.png'
 import rulesPicture from '../../assets/gold/rules.svg'
 import scannerPicture from '../../assets/gold/scanner.svg'
+import ideaPicture from '../../assets/gold/idea.svg'
 import messagePicture from '../../assets/gold/message.svg'
 import trophyPicture from '../../assets/gold/trophy.svg'
 import spinPicture from '../../assets/gold/spin.svg'
@@ -77,6 +78,7 @@ export const PICTURES = {
   spin: spinPicture,
   scanner: scannerPicture,
   message: messagePicture,
+  idea: ideaPicture,
 }
 
 export function TilePicture({ name, className = '' }) {

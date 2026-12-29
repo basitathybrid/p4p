@@ -113,6 +113,28 @@ html:root:has(.auth-page), html:root:has(.auth-page) body { background: #0c0014;
 .auth-page input.auth-code::placeholder { color: #8d76aa; }
 .auth-page input.auth-code:focus { outline: 3px solid rgba(255, 217, 90, .6); }
 
+/* Sign up as a player or as a gameroom. */
+.auth-choices { display: grid; gap: 14px; margin: auto 0; padding: 12px 0; }
+.auth-choice {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px; padding: 15px 16px;
+  border: 1.5px solid rgba(245, 197, 66, .8); border-radius: 20px; background: linear-gradient(145deg, rgba(74, 0, 116, .95), rgba(17, 0, 30, .95));
+  color: #fff; text-align: left; text-decoration: none; transition: border-color .2s, box-shadow .2s;
+}
+.auth-choice:hover, .auth-choice:active { border-color: #ffd95a; box-shadow: 0 0 18px rgba(200, 40, 255, .55); }
+.auth-choice-icon { display: grid; place-items: center; width: 50px; height: 50px; border: 1.5px solid #f5c542; border-radius: 50%; background: linear-gradient(135deg, #8a00ff, #d500ff); color: #ffe27a; }
+.auth-choice-icon svg { width: 26px; height: 26px; }
+.auth-choice b { display: block; font-size: 17.5px; font-weight: 800; line-height: 1.25; }
+.auth-choice small { display: block; margin-top: 3px; color: #d9c6f0; font-size: 13px; font-weight: 500; line-height: 1.35; }
+.auth-choice > svg { width: 20px; height: 20px; color: #ffd95a; }
+
+.auth-box.is-tall { height: auto; padding-top: 10px; padding-bottom: 10px; }
+.auth-page .auth-box textarea, .auth-page .auth-box textarea:focus {
+  display: block; width: 100%; min-height: 44px; margin: 0; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; resize: vertical;
+  color: #fff; font: 500 16px/1.4 'Manrope', Arial, sans-serif;
+}
+.auth-page .auth-box textarea::placeholder { color: #a994c4; font-size: 15px; opacity: 1; }
+.auth-page .auth-trap { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+
 /* Very small phones: one box under the other, so the writing stays easy to read. */
 @media (max-width: 349px) {
   .auth-fields { grid-template-columns: minmax(0, 1fr); }
@@ -132,6 +154,11 @@ html:root:has(.auth-page), html:root:has(.auth-page) body { background: #0c0014;
   .auth-intro { margin-bottom: 18px; font-size: 16px; }
   .auth-form { gap: 16px; }
   .auth-fields { gap: 15px 18px; }
+  .auth-choice { padding: 22px; gap: 20px; }
+  .auth-choice-icon { width: 64px; height: 64px; }
+  .auth-choice-icon svg { width: 32px; height: 32px; }
+  .auth-choice b { font-size: 21px; }
+  .auth-choice small { font-size: 15px; }
   .auth-field { font-size: 14.5px; }
   .auth-box { height: 54px; padding: 0 14px; border-radius: 17px; }
   .auth-more { padding: 12px 16px; font-size: 15.5px; }
@@ -203,8 +230,13 @@ html:root:has(.auth-page), html:root:has(.auth-page) body { background: #0c0014;
   .auth-box { height: 44px; padding: 0 11px; }
   .auth-button, .auth-second { min-height: 48px; font-size: 17px; }
   .auth-switch { font-size: 14.5px; }
+  .auth-choices { gap: 10px; padding: 4px 0 8px; }
+  .auth-choice { padding: 11px 14px; gap: 14px; }
+  .auth-choice-icon { width: 44px; height: 44px; }
+  .auth-choice b { font-size: 17px; }
+  .auth-choice small { font-size: 12.5px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .auth-more > svg { transition: none; }
+  .auth-more > svg, .auth-choice { transition: none; }
 }

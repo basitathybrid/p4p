@@ -9,7 +9,7 @@
 const MEASUREMENT_ID_PATTERN = /^G-[A-Z0-9]{4,20}$/
 
 // Pages that are counted. Everything else (supervisor, staff, their login pages) is not.
-const TRACKED_PREFIXES = ['/customer', '/login', '/signup']
+const TRACKED_PREFIXES = ['/customer', '/login', '/signup', '/join']
 
 export function readMeasurementId(appConfig) {
   const id = String(appConfig?.GA_MEASUREMENT_ID || '').trim().toUpperCase()

@@ -60,6 +60,18 @@ async function notifySupervisors({ connection = db, gameRoomId, title, message, 
   );
 }
 
+// Tells only the platform owner: about the platform itself, not about one room's players. The
+// alert is kept in their own game room.
+async function notifyPlatformOwner({ connection = db, title, message, eventKey, actionUrl, metadata }) {
+  await connection.query(
+    `INSERT INTO notifications
+       (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata, game_room_id)
+     SELECT 'supervisor', CAST(id AS CHAR), ?, ?, 'info', ?, ?, ?, game_room_id
+     FROM supervisors WHERE is_active = 1 AND is_platform_owner = 1`,
+    [title, message, eventKey, actionUrl, JSON.stringify(metadata)],
+  );
+}
+
 // A sign-up (or a request to join another room) waiting for that room's supervisors.
 async function notifySignupPending(connection, phone, gameRoomId) {
   await connection.query(
@@ -269,6 +281,7 @@ function recipientFromUser(user) {
 module.exports = {
   createNotification,
   notifySupervisors,
+  notifyPlatformOwner,
   notifySignupPending,
   notifyMissionChange,
   createTierChangeNotification,

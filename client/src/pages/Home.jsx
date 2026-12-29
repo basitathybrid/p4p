@@ -163,14 +163,14 @@ export default function Home() {
 
           {/* Always there, so that it can also close smoothly; hidden it cannot be tapped or reached. */}
           <nav className={`p4p-menu${menuOpen ? ' is-open' : ''}`} ref={menuRef} aria-label="Account">
-            <Link to="/signup">Create Account</Link>
+            <Link to="/join">Create Account</Link>
             <Link to="/login">Sign In</Link>
           </nav>
         </header>
 
         <div className="p4p-actions">
           <Link to="/login" className="p4p-signin">Sign In</Link>
-          <Link to="/signup" className="p4p-signup">Sign Up</Link>
+          <Link to="/join" className="p4p-signup">Sign Up</Link>
         </div>
 
         <section className={`p4p-showcase${launching ? ' has-countdown' : ''}`} aria-label="Featured games and rewards">
@@ -377,7 +377,7 @@ export default function Home() {
           {full && <HomeChat boxed />}
         </section>
 
-        <Link to="/signup" className="p4p-gift-banner">
+        <Link to="/join" className="p4p-gift-banner">
           <img src={gift} alt="Gift box" />
           <div>
             <h2>Get Started Today</h2>

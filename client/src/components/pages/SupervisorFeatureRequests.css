@@ -1,0 +1,14 @@
+/* Request a Feature. The form and the list come from SupervisorMessages.css. */
+.fr-list p { white-space: pre-line; }
+.fr-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.fr-head strong { min-width: 0; }
+.fr-head em { flex: none; padding: 3px 10px; border: 1px solid currentColor; border-radius: 99px; color: #ffd86b; font-size: .76rem; font-style: normal; font-weight: 700; }
+.fr-head em.is-planned { color: #b9a0ff; }
+.fr-head em.is-done { color: #7ee8a8; }
+.fr-head em.is-not_now { color: #ff9db5; }
+.fr-answers { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 7px; }
+.fr-answers button { min-height: 40px; padding: 6px 16px; border: 1.5px solid rgba(245, 197, 66, .7); border-radius: 99px; background: #170a28; color: #fff; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
+.fr-answers button[aria-pressed='true'] { border-color: #ffe08a; background: linear-gradient(135deg, #8d32ff, #b04bff); }
+.fr-answers button:disabled { opacity: .6; cursor: default; }
+.fr-answers button:focus-visible { outline: 2px solid #ffe08a; outline-offset: 2px; }
+@media (max-width: 420px) { .fr-answers button { flex: 1; padding-inline: 8px; } }

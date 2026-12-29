@@ -111,7 +111,7 @@ async function isPlatformOwner(supervisorId) {
 async function requirePlatformOwner(req, res, next) {
   try {
     if (await isPlatformOwner(req.user.id)) return next();
-    return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Only the platform owner can change features.' });
+    return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Only the platform owner can do this.' });
   } catch (error) {
     console.error('check platform owner failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to check your account.' });
@@ -294,73 +294,77 @@ function readNewRoom(body) {
   return { name, roomCode, masterName, masterUsername, masterEmail };
 }
 
-// The platform owner adds a client's game room, with its own master supervisor. The room
-// starts with standard settings and everything that gives players something switched off
-// (givesRewards). The master chooses their own password with a private link; the owner can
-// make a new link at any time, so nothing is lost when this one is.
-router.post('/rooms', requireSupervisorAuth, requirePlatformOwner, express.json({ limit: '4kb' }), async (req, res) => {
-  const room = readNewRoom(req.body);
-  if (room.error) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: room.error });
+// Creates the room with its master supervisor inside the caller's transaction. Returns the room and
+// the secret of the password link, or { refused: [status, code, message] }. The room starts with
+// standard settings and everything that gives players something switched off (givesRewards). The
+// master chooses their own password with a private link; the owner can make a new link at any time,
+// so nothing is lost when this one is. Also used when a gameroom's own request is approved.
+async function createRoom(conn, user, room) {
+  const [[codeTaken]] = await conn.query('SELECT id FROM game_rooms WHERE room_code = ? FOR UPDATE', [room.roomCode]);
+  if (codeTaken) return { refused: [409, 'ROOM_CODE_TAKEN', 'Another game room already uses this game room ID.'] };
+  // Staff sign in with a username or email, so it must not belong to anyone else.
+  const [[loginTaken]] = await conn.query(
+    `SELECT 1 AS taken FROM supervisors WHERE LOWER(username) IN (LOWER(?), LOWER(?)) OR LOWER(email) IN (LOWER(?), LOWER(?))
+     UNION SELECT 1 FROM basic_users WHERE LOWER(username) IN (LOWER(?), LOWER(?)) OR LOWER(email) IN (LOWER(?), LOWER(?))
+     LIMIT 1`,
+    Array(4).fill([room.masterUsername, room.masterEmail]).flat(),
+  );
+  if (loginTaken) return { refused: [409, 'LOGIN_TAKEN', 'That username or email is already used by another staff account.'] };
 
   // Nobody knows this one: it only keeps the account closed until the link is used.
   const passwordHash = await bcrypt.hash(crypto.randomBytes(32).toString('base64url'), 10);
+  const [created] = await conn.query('INSERT INTO game_rooms (room_code, name) VALUES (?, ?)', [room.roomCode, room.name]);
+  const gameRoomId = Number(created.insertId);
+  for (const [tier, minimum] of NEW_ROOM_TIERS) {
+    await conn.query('INSERT INTO tier_thresholds (game_room_id, tier_name, minimum_volume) VALUES (?, ?, ?)', [gameRoomId, tier, minimum]);
+  }
+  await conn.query(
+    'INSERT INTO game_credit_settings (game_room_id, points_per_dollar, updated_by) VALUES (?, ?, ?)',
+    [gameRoomId, NEW_ROOM_POINTS_PER_DOLLAR, 'New game room'],
+  );
+  for (const amount of NEW_ROOM_CREDIT_AMOUNTS) {
+    await conn.query('INSERT INTO game_credit_options (game_room_id, amount_dollars, is_active) VALUES (?, ?, 1)', [gameRoomId, amount]);
+  }
+  await conn.query(
+    "INSERT INTO site_settings (game_room_id, setting_key, setting_value, updated_by) VALUES (?, 'community_name', ?, ?)",
+    [gameRoomId, room.name, 'New game room'],
+  );
+  for (const feature of FEATURES.filter((item) => item.givesRewards)) {
+    await conn.query('INSERT INTO game_room_features (game_room_id, feature_key, enabled, updated_by) VALUES (?, ?, 0, ?)', [gameRoomId, feature.key, user.id]);
+  }
+  const [master] = await conn.query(
+    `INSERT INTO supervisors (full_name, username, email, password_hash, is_master, is_platform_owner, game_room_id)
+     VALUES (?, ?, ?, ?, 1, 0, ?)`,
+    [room.masterName, room.masterUsername, room.masterEmail, passwordHash, gameRoomId],
+  );
+  const passwordToken = await createPasswordLink(conn, Number(master.insertId));
+  await writeAuditLog(user, 'game_room_created', 'game_room', gameRoomId, {
+    room: room.name, roomCode: room.roomCode, master: room.masterUsername,
+  }, conn);
+  return {
+    room: {
+      id: gameRoomId, roomCode: room.roomCode, name: room.name, isActive: true, frozenAt: null, deleteAfter: null, isHome: false,
+      master: { name: room.masterName, username: room.masterUsername }, features: await roomFeatures(gameRoomId, conn),
+    },
+    passwordToken,
+  };
+}
+
+// The platform owner adds a client's game room.
+router.post('/rooms', requireSupervisorAuth, requirePlatformOwner, express.json({ limit: '4kb' }), async (req, res) => {
+  const room = readNewRoom(req.body);
+  if (room.error) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: room.error });
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const [[codeTaken]] = await conn.query('SELECT id FROM game_rooms WHERE room_code = ? FOR UPDATE', [room.roomCode]);
-    if (codeTaken) {
+    const { refused, ...created } = await createRoom(conn, req.user, room);
+    if (refused) {
       await conn.rollback();
-      return res.status(409).json({ success: false, code: 'ROOM_CODE_TAKEN', message: 'Another game room already uses this game room ID.' });
+      const [status, code, message] = refused;
+      return res.status(status).json({ success: false, code, message });
     }
-    // Staff sign in with a username or email, so it must not belong to anyone else.
-    const [[loginTaken]] = await conn.query(
-      `SELECT 1 AS taken FROM supervisors WHERE LOWER(username) IN (LOWER(?), LOWER(?)) OR LOWER(email) IN (LOWER(?), LOWER(?))
-       UNION SELECT 1 FROM basic_users WHERE LOWER(username) IN (LOWER(?), LOWER(?)) OR LOWER(email) IN (LOWER(?), LOWER(?))
-       LIMIT 1`,
-      Array(4).fill([room.masterUsername, room.masterEmail]).flat(),
-    );
-    if (loginTaken) {
-      await conn.rollback();
-      return res.status(409).json({ success: false, code: 'LOGIN_TAKEN', message: 'That username or email is already used by another staff account.' });
-    }
-
-    const [created] = await conn.query('INSERT INTO game_rooms (room_code, name) VALUES (?, ?)', [room.roomCode, room.name]);
-    const gameRoomId = Number(created.insertId);
-    for (const [tier, minimum] of NEW_ROOM_TIERS) {
-      await conn.query('INSERT INTO tier_thresholds (game_room_id, tier_name, minimum_volume) VALUES (?, ?, ?)', [gameRoomId, tier, minimum]);
-    }
-    await conn.query(
-      'INSERT INTO game_credit_settings (game_room_id, points_per_dollar, updated_by) VALUES (?, ?, ?)',
-      [gameRoomId, NEW_ROOM_POINTS_PER_DOLLAR, 'New game room'],
-    );
-    for (const amount of NEW_ROOM_CREDIT_AMOUNTS) {
-      await conn.query('INSERT INTO game_credit_options (game_room_id, amount_dollars, is_active) VALUES (?, ?, 1)', [gameRoomId, amount]);
-    }
-    await conn.query(
-      "INSERT INTO site_settings (game_room_id, setting_key, setting_value, updated_by) VALUES (?, 'community_name', ?, ?)",
-      [gameRoomId, room.name, 'New game room'],
-    );
-    for (const feature of FEATURES.filter((item) => item.givesRewards)) {
-      await conn.query('INSERT INTO game_room_features (game_room_id, feature_key, enabled, updated_by) VALUES (?, ?, 0, ?)', [gameRoomId, feature.key, req.user.id]);
-    }
-    const [master] = await conn.query(
-      `INSERT INTO supervisors (full_name, username, email, password_hash, is_master, is_platform_owner, game_room_id)
-       VALUES (?, ?, ?, ?, 1, 0, ?)`,
-      [room.masterName, room.masterUsername, room.masterEmail, passwordHash, gameRoomId],
-    );
-    const passwordToken = await createPasswordLink(conn, Number(master.insertId));
-    await writeAuditLog(req.user, 'game_room_created', 'game_room', gameRoomId, {
-      room: room.name, roomCode: room.roomCode, master: room.masterUsername,
-    }, conn);
     await conn.commit();
-    return res.status(201).json({
-      success: true,
-      room: {
-        id: gameRoomId, roomCode: room.roomCode, name: room.name, isActive: true, frozenAt: null, deleteAfter: null, isHome: false,
-        master: { name: room.masterName, username: room.masterUsername }, features: await roomFeatures(gameRoomId),
-      },
-      passwordToken,
-    });
+    return res.status(201).json({ success: true, ...created });
   } catch (error) {
     await conn.rollback().catch(() => {});
     console.error('create game room failed:', error);
@@ -378,6 +382,9 @@ module.exports = {
   readFeatureRows,
   isFeatureOn,
   isPlatformOwner,
+  requirePlatformOwner,
+  readNewRoom,
+  createRoom,
   requireFeature,
   lockPlayerChat,
 };

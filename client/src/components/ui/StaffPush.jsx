@@ -14,6 +14,8 @@ const KINDS = [
   { kind: 'chat', label: 'Chat messages', note: 'A player wrote and nobody has read it yet', path: '/supervisor/chat' },
   { kind: 'birthday', label: 'Birthday Freeplay', note: 'A birthday today, or an ID to check', path: '/supervisor/birthday-freeplay' },
   { kind: 'referrals', label: 'Referral bonuses', note: 'A bonus is ready for your approval', path: '/supervisor/referrals' },
+  { kind: 'gamerooms', label: 'Gameroom requests', note: 'A gameroom wants to join Play4Perks', path: '/supervisor/features', ownerOnly: true },
+  { kind: 'features', label: 'Feature requests', note: 'A game room asks for something new', path: '/supervisor/feature-requests', ownerOnly: true },
 ]
 const NIGHT = { from: 22, to: 7 }
 const HOURS = Array.from({ length: 24 }, (_, hour) => ({ hour, label: `${hour % 12 || 12} ${hour < 12 ? 'AM' : 'PM'}` }))
@@ -64,7 +66,7 @@ export function StaffPushSettings({ role = 'supervisor' }) {
           {on && (
             <>
               {role !== 'basic' && <div className="staff-push-kinds">
-                {KINDS.filter(({ path }) => isPathOn(features, path)).map(({ kind, label, note }) => (
+                {KINDS.filter(({ path, ownerOnly }) => (!ownerOnly || platformOwner) && isPathOn(features, path)).map(({ kind, label, note }) => (
                   <Switch key={kind} label={label} note={note} checked={!off.includes(kind)} disabled={busy} onChange={(next) => choosePush({ off: next ? off.filter((item) => item !== kind) : [...off, kind] })} />
                 ))}
               </div>}

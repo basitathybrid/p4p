@@ -33,7 +33,9 @@ export const SUPERVISOR_HOME_TILES = [
   { label: 'Birthday Freeplay', picture: 'birthday', to: '/supervisor/birthday-freeplay', tone: 'pink' },
   { label: 'Refer a Friend', picture: 'refer', to: '/supervisor/referrals', tone: 'purple' },
   { label: 'Staff', picture: 'staff', to: '/supervisor/staff', tone: 'blue', masterOnly: true },
+  { label: 'Request a Feature', picture: 'idea', to: '/supervisor/feature-requests', tone: 'gold', masterOnly: true, notOwner: true },
   { label: 'Game Room Features', picture: 'features', to: '/supervisor/features', tone: 'purple', ownerOnly: true },
+  { label: 'Feature Requests', picture: 'idea', to: '/supervisor/feature-requests', tone: 'gold', ownerOnly: true },
   { label: 'PayFe Sync', picture: 'sync', to: '/supervisor/payfe-sync', tone: 'green', ownerOnly: true },
   { label: 'Settings', picture: 'settings', to: '/supervisor/settings', tone: 'slate' },
 ]
@@ -60,7 +62,7 @@ export function SupervisorMobileHome({ stats }) {
 
       <nav className="supervisor-mobile-tiles" aria-label="Supervisor features">
         {SUPERVISOR_HOME_TILES
-          .filter((tile) => (!tile.masterOnly || isMaster) && (!tile.ownerOnly || platformOwner) && isPathOn(features, tile.to))
+          .filter((tile) => (!tile.masterOnly || isMaster) && (!tile.ownerOnly || platformOwner) && !(tile.notOwner && platformOwner) && isPathOn(features, tile.to))
           .map((tile) => (
           <Link
             key={tile.label}

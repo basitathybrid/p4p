@@ -13,7 +13,7 @@ let everywhere = 0;
 // Saved many times a day and nothing players' pages show, or with its own way to arrive.
 const QUIET = /^\/api\/(support|push|supervisor\/push|notifications|auth|updates|lounge|supervisor\/scan|[a-z-]+\/notifications)(\/|$)/;
 // The platform owner changes these for any room, not only the one that is open.
-const ALL_ROOMS = /^\/api\/(features|supervisor\/game-rooms)(\/|$)/;
+const ALL_ROOMS = /^\/api\/(features|supervisor\/(game-rooms|feature-requests))(\/|$)/;
 
 // Pure: which marks a finished request moves: 'all', a room's ID, or null.
 function changedRoom({ method, url, status, role, gameRoomId }) {

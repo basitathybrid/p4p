@@ -204,6 +204,12 @@ const config = {
       Rewards: (roomId) => `${ROOT_URL}payfe-sync/rooms/${encodeURIComponent(roomId)}/rewards`,
     },
     Messages: `${ROOT_URL}supervisor/messages`,
+    GameroomRequests: {
+      Send: `${ROOT_URL}gameroom-requests`,
+      List: `${ROOT_URL}supervisor/gameroom-requests`,
+      Answer: (id, answer) => `${ROOT_URL}supervisor/gameroom-requests/${encodeURIComponent(id)}/${answer}`,
+    },
+    FeatureRequests: `${ROOT_URL}supervisor/feature-requests`,
     Staff: {
       List: `${ROOT_URL}staff`,
       RoomLink: `${ROOT_URL}staff/room-link`,

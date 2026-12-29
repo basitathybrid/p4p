@@ -1,0 +1,33 @@
+/* Gameroom requests on Game Room Features. The buttons and questions come from SupervisorFeatures.css. */
+.gr-card { display: grid; gap: 12px; padding: 14px; border: 1.5px solid rgba(245, 197, 66, .75); border-radius: 18px; background: linear-gradient(150deg, rgba(74, 27, 134, .55), rgba(23, 10, 40, .85)); }
+.gr-card h2 { display: flex; align-items: center; gap: 9px; margin: 0; color: #fff; font-size: 1.1rem; }
+.gr-card h2 span { min-width: 24px; padding: 2px 7px; border-radius: 99px; background: #ff3d8b; color: #fff; font-size: .82rem; text-align: center; }
+.gr-card ul { margin: 0; padding: 0; list-style: none; }
+.gr-list { display: grid; gap: 10px; }
+.gr-request { display: grid; gap: 10px; min-width: 0; padding: 13px 14px; border-radius: 14px; background: rgba(10, 4, 22, .55); }
+.gr-head { display: grid; gap: 2px; }
+.gr-head b { color: #fff; font-size: 1.02rem; line-height: 1.3; overflow-wrap: anywhere; }
+.gr-head small { color: #c9bfe3; font-size: .8rem; }
+.gr-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.gr-facts li { display: flex; align-items: center; gap: 7px; min-width: 0; color: #fff; font-size: .9rem; overflow-wrap: anywhere; }
+.gr-facts svg { flex: none; width: 16px; height: 16px; color: #ffd975; }
+.gr-facts a { padding: 4px 0; color: #ffe08a; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.gr-facts a:hover { text-decoration: underline; }
+.gr-note { margin: 0; padding-left: 11px; border-left: 3px solid #b04bff; color: #e5d8f7; font-size: .88rem; line-height: 1.45; overflow-wrap: anywhere; }
+.gr-actions { display: flex; gap: 8px; }
+.gr-none { margin: 0; color: #c9bfe3; font-size: .9rem; }
+.gr-old summary { display: flex; align-items: center; gap: 6px; padding: 6px 0; color: #ffd975; font-size: .88rem; font-weight: 700; list-style: none; cursor: pointer; }
+.gr-old summary::-webkit-details-marker { display: none; }
+.gr-old summary svg { width: 16px; height: 16px; transition: transform .2s; }
+.gr-old[open] summary svg { transform: rotate(180deg); }
+.gr-old li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid rgba(245, 197, 66, .2); }
+.gr-old li span { display: grid; min-width: 0; }
+.gr-old b { color: #fff; font-size: .9rem; overflow-wrap: anywhere; }
+.gr-old small { color: #c9bfe3; font-size: .78rem; font-weight: 500; }
+.gr-old em { display: grid; flex: none; color: #ff9db5; font-size: .84rem; font-style: normal; font-weight: 700; text-align: right; }
+.gr-old em.is-approved { color: #7ee8a8; }
+@media (max-width: 560px) {
+  .gr-card { padding: 12px 10px; }
+  .gr-facts { display: grid; }
+  .gr-actions .room-btn { flex: 1; }
+}

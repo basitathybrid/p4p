@@ -29,6 +29,9 @@ const KINDS = {
   chat: { events: null, one: 'chat message', many: 'chat messages', url: '/supervisor/chat' },
   birthday: { events: /^birthday-(freeplay-day|id|id-check):/, one: 'birthday', many: 'birthdays', url: '/supervisor/birthday-freeplay' },
   referrals: { events: /^referral:\d+:approve:/, one: 'referral bonus', many: 'referral bonuses', url: '/supervisor/referrals' },
+  // Only the platform owner gets these alerts.
+  gamerooms: { events: /^gameroom-request:new:/, one: 'gameroom request', many: 'gameroom requests', url: '/supervisor/features' },
+  features: { events: /^feature-request:new:/, one: 'feature request', many: 'feature requests', url: '/supervisor/feature-requests' },
 };
 const KIND_NAMES = Object.keys(KINDS);
 const kindOf = (eventKey) => KIND_NAMES.find((kind) => KINDS[kind].events?.test(eventKey || '')) || null;
