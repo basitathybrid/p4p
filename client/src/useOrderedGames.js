@@ -2,9 +2,11 @@ import { useEffect, useMemo, useState } from 'react'
 import config from './config'
 import { recallCustomerData, rememberCustomerData } from './customerCache'
 import { orderGames } from './gameOrder'
+import { useRefreshes } from './live'
 
 export function useOrderedGames(games) {
   const [order, setOrder] = useState(() => recallCustomerData('gameOrder') || [])
+  const refreshes = useRefreshes()
   useEffect(() => {
     const controller = new AbortController()
     fetch(config.REST_API.Games.Order, { headers: { Authorization: `Bearer ${window.localStorage.getItem('p4p_customer_token')}` }, cache: 'no-store', signal: controller.signal })
@@ -16,6 +18,6 @@ export function useOrderedGames(games) {
       })
       .catch(() => {})
     return () => controller.abort()
-  }, [])
+  }, [refreshes])
   return useMemo(() => orderGames(games, order), [games, order])
 }

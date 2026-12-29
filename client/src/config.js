@@ -180,6 +180,8 @@ const config = {
       List: `${ROOT_URL}supervisor/game-rooms`,
       Action: (id, action) => `${ROOT_URL}supervisor/game-rooms/${encodeURIComponent(id)}/${action}`,
     },
+    // Moves when staff change something in the game room (src/live.js).
+    Updates: `${ROOT_URL}updates`,
     Features: {
       Mine: `${ROOT_URL}features`,
       Rooms: `${ROOT_URL}features/rooms`,

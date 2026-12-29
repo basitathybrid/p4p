@@ -90,6 +90,9 @@ const profileImageBodyParser = express.raw({ type: '*/*', limit: MAX_PROFILE_IMA
 
 // Browsers may remember for a day that the website can call this API, instead of asking before every request.
 app.use(cors({ maxAge: 86400 }));
+const roomChanges = require('./roomChanges');
+app.use(roomChanges.watchChanges);
+app.use('/api/updates', roomChanges.router);
 app.use('/api/features', roomFeaturesRouter);
 app.use('/api/staff', require('./staff').router);
 app.use('/api/payfe-sync', payfeSyncRouter);

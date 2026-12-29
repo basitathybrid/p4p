@@ -7,6 +7,7 @@ import { Icon } from '../ui/Icon'
 import { PageTitle } from '../ui/PageTitle'
 import { requestJson } from './GameCredit'
 import './GameLogins.css'
+import { useRefreshes } from '../../live'
 
 const API = config.REST_API.GameAccounts
 
@@ -56,9 +57,10 @@ function Login({ login }) {
 function GameLogins() {
   const [logins, setLogins] = useState(null)
   const [error, setError] = useState('')
+  const refreshes = useRefreshes()
   useEffect(() => {
     requestJson(API.Logins, 'customer').then((data) => setLogins(data.logins)).catch((problem) => setError(problem.message))
-  }, [])
+  }, [refreshes])
   return (
     <div className="gl-page">
       <PageTitle picture="complete" title="My Game Logins" note="Keep these private. Never share your password." />

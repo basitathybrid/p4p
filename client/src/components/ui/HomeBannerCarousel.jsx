@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
+import { useRefreshes } from '../../live'
 
 // Banners the master account chose, sliding right to left on their own every few seconds.
 // Players can swipe too; a swipe restarts the timer. Shows nothing when there are no banners.
@@ -62,6 +63,7 @@ export function HomeBannerCarousel({ onPage = false }) {
   const widthRef = useRef(0)
   const [drawnWidth, setDrawnWidth] = useState(0)
 
+  const refreshes = useRefreshes()
   useEffect(() => {
     const controller = new AbortController()
     const token = window.localStorage.getItem('p4p_customer_token')
@@ -71,12 +73,15 @@ export function HomeBannerCarousel({ onPage = false }) {
         if (!Array.isArray(data?.banners)) return
         const latest = { banners: data.banners, communityName: String(data.communityName || '').trim() }
         rememberCustomerData('banners', latest)
-        setBanners(latest.banners)
+        // The same ones again: nothing on the screen moves.
+        setBanners((now) => (JSON.stringify(now) === JSON.stringify(latest.banners) ? now : latest.banners))
+        setCurrent((now) => Math.min(now, Math.max(0, latest.banners.length - 1)))
+        setMoving((now) => Math.min(now, Math.max(0, latest.banners.length - 1)))
         setCommunityName(latest.communityName)
       })
       .catch(() => {})
     return () => controller.abort()
-  }, [])
+  }, [refreshes])
 
   function goTo(index, smooth = true) {
     const track = trackRef.current

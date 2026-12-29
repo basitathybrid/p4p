@@ -14,6 +14,7 @@ import './Referrals.css'
 import './Cashback.css'
 import { PageTitle, StaffTitle } from '../ui/PageTitle'
 import { TierPicture } from '../ui/TierPicture'
+import { useRefreshes } from '../../live'
 
 const API = config.REST_API.Cashback
 
@@ -38,6 +39,7 @@ const shortDay = (value) => new Date(value).toLocaleDateString('en-US', { timeZo
 export function useMyCashback(enabled = true) {
   const [data, setData] = useState(() => (enabled ? recallCustomerData('cashback') : null))
   const [error, setError] = useState('')
+  const refreshes = useRefreshes()
   useEffect(() => {
     if (!enabled) return undefined
     let active = true
@@ -45,7 +47,7 @@ export function useMyCashback(enabled = true) {
       .then((result) => { rememberCustomerData('cashback', result); if (active) { setData(result); setError('') } })
       .catch((problem) => { if (active) setError(problem.message) })
     return () => { active = false }
-  }, [enabled])
+  }, [enabled, refreshes])
   return { data: enabled ? data : null, error }
 }
 

@@ -61,7 +61,12 @@ test('Referral Championship, from switching on to the winner', { skip: !ready &&
 
   // On, even though Refer a Friend (the paid bonus) is off.
   await db.query('UPDATE referral_settings SET enabled = 0 WHERE game_room_id = 1');
+  // Open apps see that something changed, and fetch it without a reload.
+  const mark = async () => (await call('GET', 'updates', token(ANN))).body.mark;
+  const before = await mark();
+  assert.equal(await mark(), before);
   assert.equal((await call('PUT', 'championship/settings', staff, { ...rules, enabled: true })).status, 200);
+  assert.notEqual(await mark(), before);
   assert.equal((await call('GET', 'features', token(ANN))).body.features?.promos ?? true, true);
   const mine = (await call('GET', 'championship/me', token(ANN))).body;
   assert.deepEqual([mine.state, mine.me.rank, mine.top.length, mine.code.length], ['on', null, 0, 7]);

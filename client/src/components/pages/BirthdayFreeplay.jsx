@@ -16,6 +16,7 @@ import { TierPicture } from '../ui/TierPicture'
 import giftPicture from '../../assets/gold/birthday-gift.svg'
 import { easternMidnight } from '../../easternTime'
 import { timeUntil } from '../../tierWelcome'
+import { useRefreshes } from '../../live'
 
 function formatMoney(amount) {
   return Number(amount).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
@@ -295,6 +296,7 @@ function BirthdayFreeplayCard() {
   const bonus = useBonus()
   const locked = bonus?.unlocked === false
   const [state, setState] = useRemembered('birthdayPage')
+  const refreshes = useRefreshes()
   const [error, setError] = useState('')
 
   // Back from the ID check, Didit adds its own words to the address. They are only a reason to
@@ -314,7 +316,7 @@ function BirthdayFreeplayCard() {
     }
   }, [setState])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load() }, [load, refreshes])
 
   // The result can take a moment after the player is back.
   const checking = Boolean(state?.idCheck?.checking)

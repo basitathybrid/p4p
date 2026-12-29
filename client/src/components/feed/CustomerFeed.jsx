@@ -11,6 +11,7 @@ import { notifyAuditLogUpdated } from '../../auditEvents'
 import { FeedEmpty, FeedPageHead, FeedPicture } from './FeedPicture'
 import { CommentComposer, FeedAvatar, FeedComment, FeedGallery, FeedPost, LoadMore, PostComposer } from './Feed'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
+import { useRefreshes } from '../../live'
 
 const ROLE = 'customer'
 
@@ -68,6 +69,7 @@ function FeedHomeSectionContent({ role }) {
   const [waiting, setWaiting] = useState(0)
   const viewer = useViewer(role)
   const photoChanges = usePhotoChanges()
+  const refreshes = useRefreshes()
   const isStaff = role === 'supervisor'
   const feedLink = isStaff ? '/supervisor/community' : '/customer/feed'
 
@@ -82,7 +84,7 @@ function FeedHomeSectionContent({ role }) {
       .then((data) => { if (alive) setState({ loading: false, posts: data.posts, newCount: data.newCount, hasMore: data.hasMore, error: '' }) })
       .catch((error) => { if (alive) setState((previous) => (previous.loading ? { ...previous, loading: false, error: error.message } : previous)) })
     return () => { alive = false }
-  }, [role, photoChanges, setState])
+  }, [role, photoChanges, setState, refreshes])
 
   if (state.error) return null
   const [latest, ...rest] = state.posts
@@ -148,6 +150,9 @@ function CustomerFeed() {
   }, [])
 
   useEffect(() => { load(0) }, [load])
+  // Changed meanwhile: only for a player at the top, so nobody loses their place in the list.
+  const refreshes = useRefreshes()
+  useEffect(() => { if (refreshes && window.scrollY < 300) load(0) }, [refreshes, load])
   useEffect(() => {
     feedRequest(ROLE, '/my-posts').then((data) => setWaiting(data.posts.filter((post) => post.status === 'pending').length)).catch(() => {})
   }, [])

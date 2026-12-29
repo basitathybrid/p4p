@@ -10,8 +10,10 @@ import { initAnalytics } from './analytics'
 import config from './config'
 import { watchInstall } from './installApp'
 import { watchPush } from './pushApp'
+import { watchLive } from './live'
 
 initAnalytics()
+watchLive()
 watchInstall(config.REST_API.Customer.HomeScreen)
 watchPush({ customer: config.REST_API.Customer.Push, supervisor: config.REST_API.Supervisor.Push })
 

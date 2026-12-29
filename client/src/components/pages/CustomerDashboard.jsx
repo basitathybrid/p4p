@@ -19,7 +19,7 @@ import myDepositsPicture from '../../assets/gold/deposits.png'
 import myPointsPicture from '../../assets/gold/points.png'
 import myRewardsPicture from '../../assets/gold/rewards.png'
 import { ClaimRewardsButton, EarnHomeCard } from '../ui/EarnHomeCard'
-import { PromoHomeCards } from '../ui/PromoCard'
+import { ChampionshipHome, PromoHomeCards } from '../ui/PromoCard'
 import { DailySpinHome } from '../ui/DailySpin'
 import { PictureButton } from '../ui/PictureButton'
 import { initials } from '../../initials'
@@ -45,6 +45,7 @@ import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
 import { buildHomeStats } from '../../homeStats'
 import { PageTitle, TilePicture } from '../ui/PageTitle'
+import { useRefreshes } from '../../live'
 
 // The boxes with a picture of their own; the others keep a gold icon.
 const STAT_PICTURES = { points: myPointsPicture, rewards: myRewardsPicture, period: myDepositsPicture }
@@ -338,6 +339,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
   // Bumped by the refresh button on the phone mission card to load the missions again.
   const [missionsReload, setMissionsReload] = useState(0)
   const [missionsRefreshing, setMissionsRefreshing] = useState(false)
+  const refreshes = useRefreshes()
   // Daily Missions can be switched off for this game room by the platform owner.
   const { features } = useRoomFeatures('customer')
   const missionsOn = isOn(features, 'daily_missions')
@@ -365,7 +367,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
       .finally(() => { if (!controller.signal.aborted) setMissionsRefreshing(false) })
 
     return () => controller.abort()
-  }, [missionsReload, missionsOn])
+  }, [missionsReload, missionsOn, refreshes])
 
   const pointsNow = missionState.pointsBalance ?? pointsBalance
   // After a Daily Spin: the balance above comes with the missions, the rest with the account.
@@ -525,6 +527,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
     <>
     <div className="customer-dashboard-shell">
       <div className="dashboard-inner">
+        <ChampionshipHome />
         <HomeLine />
         {countdown && <DesktopCountdown planned={countdown} profileImage={profileImage} onReload={onReload} />}
         <BonusNotice where="home" />
@@ -680,6 +683,7 @@ export function CustomerDashboard({ section = null }) {
   // Bumped when the Welcome Month countdown runs out, to load the account again.
   const [reloads, setReloads] = useState(0)
   const reload = () => setReloads((count) => count + 1)
+  const refreshes = useRefreshes()
 
   useEffect(() => {
     const token = localStorage.getItem('p4p_customer_token')
@@ -714,7 +718,7 @@ export function CustomerDashboard({ section = null }) {
       .catch(() => {
         setState((current) => (current.loading ? { loading: false, error: 'Unable to load account status.', status: null, application: null, usage: null, transactions: [] } : current))
       })
-  }, [navigate, reloads])
+  }, [navigate, reloads, refreshes])
 
   // The banner at the top belongs to the page's frame, which can't know this by itself.
   const { setHomeBanner } = useAppLayout()
@@ -749,6 +753,7 @@ function CustomerTransactions() {
   const navigate = useNavigate()
   const isCompact = useIsCompactLayout()
   const [page, setPage] = useState(1)
+  const refreshes = useRefreshes()
   // The first page is remembered, so coming back shows it at once.
   const [state, setState] = useState(() => recallCustomerData('transactions') || { loading: true, error: '', status: null, application: null, transactions: [], pagination: null })
 
@@ -778,7 +783,7 @@ function CustomerTransactions() {
       })
 
     return () => controller.abort()
-  }, [navigate, page])
+  }, [navigate, page, refreshes])
 
   if (state.loading) return <GlobalLoader message="Loading transactions..." />
 

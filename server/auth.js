@@ -43,7 +43,7 @@ const ROOM_FROZEN = { success: false, code: 'ROOM_FROZEN', message: gameRooms.FR
 // All a player can use in a room whose staff have not approved them yet: see that they are waiting,
 // send their details, write to the staff, ask them for a game account, and go to their other game rooms. Everything
 // else there stays closed.
-const WAITING_PATHS = /^\/api\/(auth\/session|customer\/session|customer\/game-rooms|customer\/details|customer\/passkeys|features|support|game-accounts\/me)(\/|$)/;
+const WAITING_PATHS = /^\/api\/(auth\/session|customer\/session|customer\/game-rooms|customer\/details|customer\/passkeys|features|updates|support|game-accounts\/me)(\/|$)/;
 const mayUseWhileWaiting = (req) => WAITING_PATHS.test(String(req.originalUrl || '').split('?')[0].toLowerCase());
 
 function requireAuth(requiredRole) {

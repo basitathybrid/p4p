@@ -48,6 +48,7 @@ import { HOME_PATH, isFullScreenPage, isHomePath, OLD_HOME_PATHS, waitingRedirec
 import { AppLayout, PlainLayout } from './components/layout/AppLayout'
 import { GlobalLoader } from './components/ui/GlobalLoader'
 import { trackPageView } from './analytics'
+import { pageOpened } from './live'
 import { WaitingRoomPage } from './components/pages/WaitingRoom'
 import { isChatLocked, isPathOn, useRoomFeatures } from './roomFeatures'
 import LiveChatButton from './components/ui/LiveChatButton'
@@ -84,8 +85,11 @@ function ProtectedRoute({ children, allowedRole }) {
       return undefined
     }
 
+    // Only the server's own "no" signs a person out. While it does not answer (no connection, or a new
+    // version is being installed) it is asked again.
+    let again = 0
     const controller = new AbortController()
-    fetch(config.REST_API.Auth.Session, {
+    const check = () => fetch(config.REST_API.Auth.Session, {
       headers: { Authorization: `Bearer ${token}` },
       signal: controller.signal,
     })
@@ -94,11 +98,12 @@ function ProtectedRoute({ children, allowedRole }) {
         // The room's master switched this staff account off, or the game room was frozen: say so
         // on the login page.
         if (response.status === 401 && ['ACCOUNT_OFF', 'ROOM_FROZEN'].includes(data?.code)) window.sessionStorage.setItem('p4p_login_notice', data.message)
-        if (!response.ok || data?.role !== allowedRole) throw new Error('Invalid dashboard session.')
-        setWaiting(Boolean(data.waiting))
-        setAuthStatus('valid')
-      })
-      .catch(() => {
+        if (response.ok && data?.role === allowedRole) {
+          setWaiting(Boolean(data.waiting))
+          setAuthStatus('valid')
+          return
+        }
+        if (![401, 403].includes(response.status) && !(response.ok && data?.role)) throw new Error('No answer.')
         if (controller.signal.aborted) return
         localStorage.removeItem(tokenKey)
         if (localStorage.getItem('p4p_user_role') === allowedRole) {
@@ -106,8 +111,10 @@ function ProtectedRoute({ children, allowedRole }) {
         }
         setAuthStatus('invalid')
       })
+      .catch(() => { if (!controller.signal.aborted) again = window.setTimeout(check, 3000) })
+    check()
 
-    return () => controller.abort()
+    return () => { controller.abort(); window.clearTimeout(again) }
   }, [allowedRole, token, tokenKey])
 
   if (authStatus === 'invalid') return <Navigate to={loginPath} replace />
@@ -198,6 +205,7 @@ function App() {
   // Count each screen the player opens (does nothing without a GA_MEASUREMENT_ID).
   useEffect(() => {
     trackPageView(pathname)
+    pageOpened()
   }, [pathname])
 
   return (

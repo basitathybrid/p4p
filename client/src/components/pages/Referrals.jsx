@@ -12,6 +12,7 @@ import { SettingSuggestions } from '../ui/SettingSuggestions'
 import './GameCredit.css'
 import './Referrals.css'
 import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
+import { useRefreshes } from '../../live'
 
 const API = config.REST_API.Referrals
 
@@ -92,11 +93,12 @@ function InviteCard({ invite, rules }) {
 
 function PlayerReferrals() {
   const [data, setData] = useRemembered('referrals')
+  const refreshes = useRefreshes()
   const [error, setError] = useState('')
 
   useEffect(() => {
     requestJson(API.Me, 'customer').then(setData).catch((problem) => setError(problem.message))
-  }, [setData])
+  }, [setData, refreshes])
 
   if (error && !data) return <div className="status-banner error" role="alert">{error}</div>
   if (!data) return <GlobalLoader message="Loading..." />

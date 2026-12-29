@@ -8,7 +8,8 @@ import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import { Icon } from '../ui/Icon'
 import { PageTitle, TilePicture } from '../ui/PageTitle'
-import { ChampionshipCard, PromoCard, useMyPromos } from '../ui/PromoCard'
+import { ChampionshipBanner } from '../ui/ChampionshipBanner'
+import { PromoCard, useMyPromos } from '../ui/PromoCard'
 import { PromoPictureEditor } from '../ui/PromoPictureEditor'
 import { CommentPromo, CommentWinners, useCommentRewards } from './CommentPromo'
 import { ChampionshipBoard, ChampionshipPromo, useChampionship } from './ChampionshipPromo'
@@ -45,7 +46,8 @@ export function CustomerPromosPage() {
       <BonusNotice />
       {!promos ? <GlobalLoader message="Loading..." /> : (
         <div className="promo-page">
-          <div className="promo-list">{championship && <ChampionshipCard championship={championship} />}{promos.map((promo) => <PromoCard key={promo.kind} promo={promo} onOver={reload} detailed />)}</div>
+          {championship && <ChampionshipBanner championship={championship} />}
+          <div className="promo-list">{promos.map((promo) => <PromoCard key={promo.kind} promo={promo} onOver={reload} detailed />)}</div>
           {promos.length > 0 && <p className="promo-note">
             <b>How it works.</b> Points come by themselves after we check your deposit, usually within 15 minutes. The time PayFe received your deposit decides who was first.
             {promos.length > 1 && ' A deposit that fits two promos gets the bigger one.'} A refunded deposit does not count. <Link to="/customer/game-credit">Claim game credit →</Link>

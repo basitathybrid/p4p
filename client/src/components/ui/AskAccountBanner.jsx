@@ -7,6 +7,7 @@ import { requestJson } from '../pages/GameCredit'
 import { Icon } from './Icon'
 import { TilePicture } from './PageTitle'
 import './AskAccountBanner.css'
+import { useRefreshes } from '../../live'
 
 // Home page, under the Daily Spin: the way to the Request a Game Account form, and to the logins
 // once the staff approved an account.
@@ -14,14 +15,14 @@ export function AskAccountBanner() {
   const { features } = useRoomFeatures('customer')
   const on = isPathOn(features, '/customer/request-account')
   const [logins, setLogins] = useState([])
+  const refreshes = useRefreshes()
   useEffect(() => {
     if (!on) return undefined
     let gone = false
     const load = () => { if (!document.hidden) requestJson(config.REST_API.GameAccounts.Logins, 'customer').then((data) => { if (!gone) setLogins(data.logins) }).catch(() => {}) }
     load()
-    document.addEventListener('visibilitychange', load)
-    return () => { gone = true; document.removeEventListener('visibilitychange', load) }
-  }, [on])
+    return () => { gone = true }
+  }, [on, refreshes])
   if (!on) return null
   return (
     <div className="ask-account-home">

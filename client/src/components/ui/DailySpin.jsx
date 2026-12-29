@@ -10,6 +10,7 @@ import { MissionsPopup, loadTodaysMissions } from './MissionsPopup'
 import { Popup } from './Popup'
 import { SpinWinPopup } from './SpinWin'
 import './DailySpin.css'
+import { useRefreshes } from '../../live'
 
 const API = config.REST_API.DailySpin
 const SPIN_MS = 5000 // as long as the turn in DailySpin.css
@@ -173,6 +174,11 @@ export function DailySpinHome({ onWon }) {
     if (on) offer()
     return () => { here.current = false }
   }, [on, offer])
+  // Staff may have changed the prizes; an open wheel stays as it is.
+  const refreshes = useRefreshes()
+  const wheelOpen = useRef(false)
+  wheelOpen.current = open
+  useEffect(() => { if (on && refreshes && !wheelOpen.current) load() }, [on, refreshes, load])
   // Remembered once it is really on the screen, not when the player left the page before that.
   useEffect(() => { if (open && spin) shownFor = visit(spin.day) }, [open, spin])
   useEffect(() => {

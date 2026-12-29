@@ -5,12 +5,14 @@ import { useRemembered } from '../../useRemembered'
 import { Icon } from './Icon'
 import { RoomMenu } from './RoomMenu'
 import { ROOM_STATUS_LABELS, switchGameRoom } from '../../gameRooms'
+import { useRefreshes } from '../../live'
 
 // The name of the game room the player has open, at the top of every player page. A tap
 // lists their other rooms (with any still waiting for approval) and "Add Gameroom".
 export function GameRoomSwitcher() {
   const { pathname } = useLocation()
   const [{ rooms, currentId }, setMine] = useRemembered('gameRooms', { rooms: [], currentId: null })
+  const refreshes = useRefreshes()
 
   useEffect(() => {
     const token = localStorage.getItem('p4p_customer_token')
@@ -25,7 +27,7 @@ export function GameRoomSwitcher() {
       .catch(() => {})
     return () => controller.abort()
     // Again on every page: a room may have been added or approved.
-  }, [pathname, setMine])
+  }, [pathname, setMine, refreshes])
 
   return (
     <RoomMenu

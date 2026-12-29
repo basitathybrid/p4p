@@ -9,6 +9,7 @@ import { MissionIcon, MissionTitle } from '../ui/MissionIcon'
 import { PageTitle, StaffTitle } from '../ui/PageTitle'
 import { BonusNotice } from '../ui/BonusRules'
 import { SettingSuggestions } from '../ui/SettingSuggestions'
+import { useRefreshes } from '../../live'
 
 function MissionProgress({ mission }) {
   const percent = Math.min(100, (mission.progress / mission.target) * 100)
@@ -27,6 +28,7 @@ function CustomerMissions() {
   // The same answer the home page uses, so the missions are there at once.
   const [data, setData] = useRemembered('missions')
   const [missionError, setMissionError] = useState('')
+  const refreshes = useRefreshes()
 
   useEffect(() => {
     const controller = new AbortController()
@@ -47,7 +49,7 @@ function CustomerMissions() {
       })
 
     return () => controller.abort()
-  }, [setData])
+  }, [setData, refreshes])
 
   const loading = !data && !missionError
   const missions = data?.missions || []

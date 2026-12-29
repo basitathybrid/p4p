@@ -123,7 +123,8 @@ async function loadStandings(conn, gameRoomId, rules) {
 async function contestCard(conn, gameRoomId) {
   const contest = await getContest(conn, gameRoomId);
   if (!contest?.enabled) return null;
-  return { state: contestState(contest.rules), ...contestTimes(contest.rules), winner: contest.winner };
+  const { start, end } = contest.rules;
+  return { state: contestState(contest.rules), ...contestTimes(contest.rules), rules: { start, end }, winner: contest.winner };
 }
 
 // ---------- Routes ----------

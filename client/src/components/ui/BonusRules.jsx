@@ -6,6 +6,7 @@ import { POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import { useRemembered } from '../../useRemembered'
 import { Icon } from './Icon'
 import './BonusRules.css'
+import { useRefreshes } from '../../live'
 
 const API = config.REST_API.Bonus
 
@@ -22,13 +23,14 @@ async function request(url, role, options = {}) {
 // Where the signed-in player stands; null until known, or when there is nothing to say.
 export function useBonus() {
   const [bonus, setBonus] = useRemembered('bonus')
+  const refreshes = useRefreshes()
   useEffect(() => {
     let open = true
     const load = () => request(API.Me, 'customer').then((next) => { if (open) setBonus(next) }).catch(() => {})
     load()
     window.addEventListener(POINTS_CHANGED_EVENT, load)
     return () => { open = false; window.removeEventListener(POINTS_CHANGED_EVENT, load) }
-  }, [setBonus])
+  }, [setBonus, refreshes])
   return bonus
 }
 

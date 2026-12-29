@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import config from './config'
 import { linkedRoomCode } from './gameRooms'
+import { REFRESH_EVENT } from './live'
 
 // Features the platform owner switches on or off for each game room. The server blocks a
 // switched-off feature; this only decides which menus, tiles and pages to show.
@@ -61,6 +62,9 @@ function load(token) {
 
 const CHANGED_EVENT = 'p4p:room-features-changed'
 
+// The platform owner may have switched something: ask once more, while the menus stay as they are.
+if (typeof window !== 'undefined') window.addEventListener(REFRESH_EVENT, () => { pending.clear(); window.dispatchEvent(new Event(CHANGED_EVENT)) })
+
 // After the platform owner changes a switch, so this browser's menus catch up at once.
 export function forgetRoomFeatures() {
   pending.clear()
@@ -81,7 +85,7 @@ export function useRoomFeatures(role) {
   useEffect(() => {
     let active = true
     const refresh = () => load(token).then((value) => {
-      if (active && value) setState(value)
+      if (active && value) setState((now) => (JSON.stringify(now) === JSON.stringify(value) ? now : value))
     })
     refresh()
     window.addEventListener(CHANGED_EVENT, refresh)

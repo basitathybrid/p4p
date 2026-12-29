@@ -16,6 +16,7 @@ import { trackEvent } from '../../analytics'
 import { DAY_NAMES, claimHours, isClaimOpen, timeLeft } from '../../claimDay'
 import { useNow } from '../../useNow'
 import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
+import { useRefreshes } from '../../live'
 
 
 const API = config.REST_API.GameCredit
@@ -70,6 +71,7 @@ export function Modal({ label, onClose, children }) {
 function PlayerGameCredit() {
   const navigate = useNavigate()
   const [data, setData] = useRemembered('gameCredit')
+  const refreshes = useRefreshes()
   const [loadError, setLoadError] = useState('')
   const [selected, setSelected] = useState(null)
   const [form, setForm] = useState({ game: '', gameUsername: null, note: '' })
@@ -93,7 +95,7 @@ function PlayerGameCredit() {
     }
   }, [setData])
 
-  useEffect(() => { load() }, [load])
+  useEffect(() => { load() }, [load, refreshes])
 
   const now = useNow()
   const claim = data?.claim

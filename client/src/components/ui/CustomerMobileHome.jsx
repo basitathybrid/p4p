@@ -36,7 +36,7 @@ import { tierProgress } from '../../tierProgress'
 import { ClaimRewardsButton, EarnHomeCard } from './EarnHomeCard'
 import { cashValue, pointsRate } from '../../homeStats'
 import { PICTURES } from './PageTitle'
-import { PromoHomeCards } from './PromoCard'
+import { ChampionshipHome, PromoHomeCards } from './PromoCard'
 import { DailySpinHome } from './DailySpin'
 import { isChatLocked, isPathOn, useRoomFeatures } from '../../roomFeatures'
 
@@ -198,6 +198,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
 
   return (
     <div className="customer-mobile-home">
+      <ChampionshipHome />
       <HomeLine />
       {countdown && <DiamondCountdown planned={countdown} title="You'll be Diamond in" steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />}
       <BonusNotice where="home" />
