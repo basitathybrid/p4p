@@ -69,6 +69,8 @@ const { router: tierWelcomeRouter, shownTierSql, overrideAppliesSql, isWelcomeMo
 const {
   createSignupSession,
   verifySignupOtp,
+  checkSignupKey,
+  renewSignup,
   normalizePhone,
   isValidUsPhone,
   getApplication,
@@ -83,6 +85,7 @@ const {
   updateCustomerPassword,
 } = require('./signupService');
 const { flagPlayerForPayfeRewards } = require('./payfeRewards');
+const passwordReset = require('./passwordReset');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -318,6 +321,17 @@ app.get('/api/health', async (req, res) => {
   }
 });
 
+const MAX_SIGNUP_TEXTS = 4;
+// Texts a phone number can get in half an hour by signing up, new codes included.
+const signupTexts = passwordReset.createLimiter(MAX_SIGNUP_TEXTS);
+
+const tooManyTexts = (res, retryAfterSeconds) => res.status(429).json({
+  success: false,
+  code: 'TOO_MANY_TRIES',
+  retryAfterSeconds,
+  message: `We have already texted this number several codes. Please try again in ${Math.max(1, Math.ceil(retryAfterSeconds / 60))} minutes.`,
+});
+
 app.post('/api/signup/request', async (req, res) => {
   try {
     const payload = req.body || {};
@@ -357,9 +371,10 @@ app.post('/api/signup/request', async (req, res) => {
       telegram: payload.telegram || '',
       roomCode: payload.roomCode,
       referralCode: payload.referralCode,
-    });
+    }, { takeText: signupTexts.take });
 
     if (!created.success) {
+      if (created.code === 'TOO_MANY_TRIES') return tooManyTexts(res, created.retryAfterSeconds);
       const statusCode = ['PHONE_EXISTS', 'ACCOUNT_EXISTS'].includes(created.code) ? 409 : created.code === 'SIGNUP_LOCKED' ? 423 : 400;
       const message = created.code === 'INVALID_PASSWORD'
         ? 'Password must be at least 8 characters.'
@@ -386,6 +401,7 @@ app.post('/api/signup/request', async (req, res) => {
       sms: verificationResult,
       expiresInMinutes: created.expiresInMinutes,
       sessionId: created.sessionId,
+      signupKey: created.signupKey,
       gameRoom: created.gameRoom,
     });
   } catch (error) {
@@ -393,18 +409,57 @@ app.post('/api/signup/request', async (req, res) => {
       return res.status(400).json({ success: false, code: 'INVALID_PHONE', message: error.message });
     }
 
+    if (Number(error.code) === 60203) return tooManyTexts(res, 10 * 60);
+
     console.error('signup request failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to create signup request.', error: error.message });
+  }
+});
+
+// The answer when a code cannot be checked or sent for this sign-up.
+function signupStopped(res, { code, retryAfterSeconds }) {
+  if (code === 'LOCKED') {
+    return res.status(423).json({ success: false, code, locked: true, retryAfterSeconds, message: 'Signup is temporarily locked after too many incorrect OTP attempts.' });
+  }
+  return res.status(410).json({ success: false, code: 'SIGNUP_OVER', message: 'This sign-up is no longer open. Please fill in the form again and we will text you a new code.' });
+}
+
+// Another code for the sign-up on this device. The first one works for 10 minutes only.
+app.post('/api/signup/resend', async (req, res) => {
+  try {
+    const { phone, signupKey } = req.body || {};
+    const open = await checkSignupKey(phone, signupKey);
+    if (!open.ok) return signupStopped(res, open);
+    const text = signupTexts.take(open.phone);
+    if (!text.ok) return tooManyTexts(res, text.retryAfterSeconds);
+    await startOtpVerification(open.phone);
+    await renewSignup(open.phone);
+    return res.json({ success: true, message: 'We have texted you a new code.' });
+  } catch (error) {
+    if (Number(error.code) === 60203) return tooManyTexts(res, 10 * 60);
+    console.error('signup resend failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'We could not send a code right now. Please try again in a minute.' });
   }
 });
 
 app.post('/api/signup/verify', async (req, res) => {
   try {
     const { phone, otpCode } = req.body || {};
-    const verificationResult = await checkOtpVerification(phone, otpCode);
+    const signupKey = String(req.body?.signupKey || '');
+    const open = await checkSignupKey(phone, signupKey);
+    if (!open.ok) return signupStopped(res, open);
+
+    let verificationResult;
+    try {
+      verificationResult = await checkOtpVerification(phone, otpCode);
+    } catch (error) {
+      // Twilio has no code waiting for this number: too old, or already used. Not a wrong guess.
+      if (Number(error.status) !== 404) throw error;
+      return res.status(400).json({ success: false, code: 'OTP_EXPIRED', message: 'This code has expired. Tap "Send a new code".' });
+    }
 
     if (!verificationResult.ok) {
-      const failedAttempt = await verifySignupOtp(phone, otpCode);
+      const failedAttempt = await verifySignupOtp(phone, otpCode, false, signupKey);
       if (failedAttempt.locked) {
         return res.status(423).json(failedAttempt);
       }
@@ -412,16 +467,13 @@ app.post('/api/signup/verify', async (req, res) => {
       return res.status(400).json({
         success: false,
         code: 'OTP_INVALID',
-        message: 'The OTP is invalid or has expired.',
+        message: 'This code is wrong. Check the text message, or ask for a new code.',
       });
     }
 
-    const result = await verifySignupOtp(phone, otpCode, true);
+    const result = await verifySignupOtp(phone, otpCode, true, signupKey);
 
-    if (!result.success) {
-      const statusCode = result.code === 'LOCKED' ? 423 : result.code === 'OTP_EXPIRED' ? 410 : 400;
-      return res.status(statusCode).json(result);
-    }
+    if (!result.success) return signupStopped(res, result);
 
     return res.status(200).json({
       success: true,
@@ -512,6 +564,14 @@ app.post('/api/auth/login', async (req, res) => {
       return res.status(403).json({ success: false, code: 'ROOM_FROZEN', message: FROZEN_MESSAGE });
     }
 
+    if (customerResult.code === 'SIGNUP_UNFINISHED') {
+      return res.status(409).json({
+        success: false,
+        code: 'SIGNUP_UNFINISHED',
+        message: 'You did not finish signing up: the code from the text message was never entered. Please sign up again and we will text you a new code.',
+      });
+    }
+
     return res.status(401).json({
       success: false,
       code: 'INVALID_CREDENTIALS',
@@ -525,7 +585,7 @@ app.post('/api/auth/login', async (req, res) => {
   }
 });
 
-app.use('/api/auth/forgot-password', require('./passwordReset').router);
+app.use('/api/auth/forgot-password', passwordReset.router);
 app.use('/api/auth/set-password', roomOwner.publicRouter);
 app.use('/api/auth/passkey', passkeys.signInRouter(openCustomerSession));
 app.use('/api/supervisor/game-rooms', roomOwner.router);

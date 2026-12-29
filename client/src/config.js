@@ -141,6 +141,7 @@ const config = {
     Signup: {
       Request: `${ROOT_URL}signup/request`,
       Verify: `${ROOT_URL}signup/verify`,
+      Resend: `${ROOT_URL}signup/resend`,
     },
     Review: {
       Applications: `${ROOT_URL}review/applications`,

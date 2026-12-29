@@ -5,6 +5,7 @@ import { Icon } from '../ui/Icon'
 import { UsFlag } from '../ui/UsFlag'
 import { askForGameRoom } from '../../roomChoice'
 import { AuthField, AuthPage, PasswordEye } from '../layout/AuthPage'
+import { openSignup } from '../../openSignup'
 import { trackEvent } from '../../analytics'
 import { shouldOfferPasskey } from '../../passkey'
 import { PasskeyOffer, PasskeySignIn } from '../ui/Passkey'
@@ -28,7 +29,9 @@ export function CustomerLoginPage() {
   // Shown once to a player whose game room was frozen while they were signed in.
   const [status, setStatus] = useState(() => {
     const notice = window.sessionStorage.getItem('p4p_login_notice')
-    return notice ? { type: 'error', message: notice } : { type: 'idle', message: '' }
+    if (notice) return { type: 'error', message: notice }
+    // They left the sign-up page to read the text.
+    return openSignup() ? { type: 'success', message: 'Your sign-up is waiting for the code from the text message.', signupLink: 'Enter the code' } : { type: 'idle', message: '' }
   })
   useEffect(() => { window.sessionStorage.removeItem('p4p_login_notice') }, [])
   const [loading, setLoading] = useState(false)
@@ -95,7 +98,7 @@ export function CustomerLoginPage() {
           return
         }
 
-        setStatus({ type: 'error', message: data.message || 'Login failed.' })
+        setStatus({ type: 'error', message: data.message || 'Login failed.', signupLink: data.code === 'SIGNUP_UNFINISHED' && 'Sign up again' })
         return
       }
 

@@ -1,3 +1,4 @@
+const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('./db');
 const { notifySignupPending } = require('./notificationService');
@@ -103,6 +104,20 @@ async function playsInFrozenRoom(phone, conn = db) {
   return rows.length > 0;
 }
 
+// Proves that a code is typed on the device that filled in this very sign-up. Without it, someone
+// could start a second sign-up for your number with their own password, and your code would
+// open the account for them. The stored password hash has a random salt, so every sign-up has
+// its own key and nothing more has to be stored.
+function signupKeyFor(phone, passwordHash) {
+  return crypto.createHmac('sha256', String(passwordHash)).update(`signup:${phone}`).digest('hex');
+}
+
+function isSignupKey(key, phone, passwordHash) {
+  const given = Buffer.from(String(key || ''));
+  const right = Buffer.from(signupKeyFor(phone, passwordHash));
+  return given.length === right.length && crypto.timingSafeEqual(given, right);
+}
+
 // For the message at sign-in: they deleted every game room they had.
 async function leftEveryRoom(phone, conn = db) {
   const [[row]] = await conn.query('SELECT COUNT(*) AS total, SUM(left_at IS NOT NULL) AS left_rooms FROM applications WHERE phone = ?', [phone]);
@@ -132,7 +147,10 @@ async function loginCustomer(phone, password) {
   const [rows] = await db.query('SELECT password_hash FROM customers WHERE phone = ?', [normalizedPhone]);
 
   if (!rows[0]) {
-    return { success: false, code: 'INVALID_CREDENTIALS' };
+    // They never typed their sign-up code. Only said to someone who knows the password they chose.
+    const [[unfinished]] = await db.query('SELECT password_hash FROM signup_sessions WHERE phone = ?', [normalizedPhone]);
+    const theirs = unfinished?.password_hash && await bcrypt.compare(String(password), unfinished.password_hash);
+    return { success: false, code: theirs ? 'SIGNUP_UNFINISHED' : 'INVALID_CREDENTIALS' };
   }
 
   const passwordMatches = await bcrypt.compare(String(password), rows[0].password_hash);
@@ -149,7 +167,9 @@ async function updateCustomerPassword(phone, password) {
   await db.query('UPDATE customers SET password_hash = ? WHERE phone = ?', [passwordHash, normalizePhone(phone)]);
 }
 
-async function createSignupSession(payload) {
+// takeText (optional) counts the text about to be sent: { ok, retryAfterSeconds }. It is asked last,
+// so a refused sign-up neither counts nor replaces anything.
+async function createSignupSession(payload, { takeText } = {}) {
   if (!isValidUsPhone(payload.phone)) {
     return { success: false, code: 'INVALID_PHONE' };
   }
@@ -213,13 +233,19 @@ async function createSignupSession(payload) {
     await conn.beginTransaction();
     // A finished lockout is forgotten.
     await conn.query('DELETE FROM signup_sessions WHERE phone = ? AND locked_until IS NOT NULL AND locked_until <= NOW()', [phone]);
-    const [[session]] = await conn.query('SELECT phone FROM signup_sessions WHERE phone = ? FOR UPDATE', [phone]);
+    const [[session]] = await conn.query(
+      `SELECT attempts, locked_until IS NOT NULL AS is_locked,
+              GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), locked_until)) AS retry_after_seconds,
+              TIMESTAMPDIFF(SECOND, otp_created_at, NOW()) AS age_seconds
+       FROM signup_sessions WHERE phone = ? FOR UPDATE`,
+      [phone],
+    );
     const memberships = await listMemberships(phone, conn);
     const inThisRoom = memberships.find((membership) => membership.gameRoomId === room.id);
     const activeElsewhere = memberships.some((membership) => membership.gameRoomId !== room.id && membership.status !== 'rejected');
 
     let code = 'OK';
-    if ((inThisRoom && inThisRoom.status !== 'rejected') || session) code = 'PHONE_EXISTS';
+    if (inThisRoom && inThisRoom.status !== 'rejected') code = 'PHONE_EXISTS';
     // One login per phone: someone who already plays in another room signs in and joins
     // this room from inside the app instead of making a second account.
     else if (activeElsewhere) code = 'ACCOUNT_EXISTS';
@@ -229,15 +255,31 @@ async function createSignupSession(payload) {
       return { success: false, code, gameRoom: { name: room.name, roomCode: room.roomCode } };
     }
 
+    // Locked by wrong codes a moment ago, in another request.
+    if (session && Number(session.is_locked)) {
+      await conn.rollback();
+      return { success: false, code: 'SIGNUP_LOCKED', retryAfterSeconds: Number(session.retry_after_seconds) || 0 };
+    }
+    const text = takeText ? takeText(phone) : { ok: true };
+    if (!text.ok) {
+      await conn.rollback();
+      return { success: false, code: 'TOO_MANY_TRIES', retryAfterSeconds: text.retryAfterSeconds };
+    }
+
+    // An unfinished sign-up is replaced: nobody has proved that the number is theirs yet. Wrong
+    // codes typed in the last half hour still count, so starting again gives no extra guesses.
+    const attempts = session && Number(session.age_seconds) <= SESSION_TTL_SECONDS ? Number(session.attempts) || 0 : 0;
+    if (session) await conn.query('DELETE FROM signup_sessions WHERE phone = ?', [phone]);
+
     await conn.query(
       `INSERT INTO signup_sessions (
          phone, profile_id, name, email, player_mobile_id, player_id,
          facebook, instagram, telegram, password_hash, otp_code, otp_created_at,
          attempts, locked_until, status, referral_code, game_room_id
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 0, NULL, 'otp_pending', ?, ?)`,
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, NULL, 'otp_pending', ?, ?)`,
       [
         phone, `profile-${phone}`, payload.name || '', payload.email || '', payload.playerMobileId || '', playerId || null,
-        payload.facebook || '', payload.instagram || '', payload.telegram || '', passwordHash, otpCode, referralCode, room.id,
+        payload.facebook || '', payload.instagram || '', payload.telegram || '', passwordHash, otpCode, attempts, referralCode, room.id,
       ],
     );
     await conn.commit();
@@ -248,6 +290,7 @@ async function createSignupSession(payload) {
       otpCode,
       expiresInMinutes: 30,
       sessionId: phone,
+      signupKey: signupKeyFor(phone, passwordHash),
       gameRoom: { name: room.name, roomCode: room.roomCode },
     };
   } catch (error) {
@@ -258,7 +301,29 @@ async function createSignupSession(payload) {
   }
 }
 
-async function verifySignupOtp(phone, otpCode, twilioVerified = false) {
+// Before a code is checked or another is sent: is this the sign-up filled in on this device, and
+// is it still open? Nothing is counted here, so a stranger cannot lock someone's sign-up.
+async function checkSignupKey(phone, signupKey) {
+  const normalizedPhone = normalizePhone(phone);
+  const [[session]] = await db.query(
+    `SELECT password_hash, TIMESTAMPDIFF(SECOND, otp_created_at, NOW()) AS age_seconds,
+            locked_until IS NOT NULL AND NOW() < locked_until AS is_locked,
+            GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), locked_until)) AS retry_after_seconds
+     FROM signup_sessions WHERE phone = ?`,
+    [normalizedPhone],
+  );
+  if (!session || !isSignupKey(signupKey, normalizedPhone, session.password_hash)) return { ok: false, code: 'SIGNUP_OVER' };
+  if (Number(session.is_locked)) return { ok: false, code: 'LOCKED', locked: true, retryAfterSeconds: Number(session.retry_after_seconds) || 0 };
+  if (Number(session.age_seconds) > SESSION_TTL_SECONDS) return { ok: false, code: 'SIGNUP_OVER' };
+  return { ok: true, phone: normalizedPhone };
+}
+
+// A new code for the same sign-up gives it another half hour.
+async function renewSignup(phone) {
+  await db.query('UPDATE signup_sessions SET otp_created_at = NOW() WHERE phone = ?', [normalizePhone(phone)]);
+}
+
+async function verifySignupOtp(phone, otpCode, twilioVerified = false, signupKey = undefined) {
   const normalizedPhone = normalizePhone(phone);
   const conn = await db.getConnection();
 
@@ -277,6 +342,8 @@ async function verifySignupOtp(phone, otpCode, twilioVerified = false) {
     };
 
     if (!session) return fail({ code: 'NO_SESSION' });
+    // Replaced by another sign-up while the code was being checked.
+    if (signupKey !== undefined && !isSignupKey(signupKey, normalizedPhone, session.password_hash)) return fail({ code: 'SIGNUP_OVER' });
     const attempts = Number(session.attempts) || 0;
     if (Number(session.is_locked)) {
       return fail({ code: 'LOCKED', attempts, locked: true, retryAfterSeconds: Number(session.retry_after_seconds) || 0 });
@@ -492,6 +559,8 @@ module.exports = {
   normalizePhone,
   isValidUsPhone,
   createSignupSession,
+  checkSignupKey,
+  renewSignup,
   verifySignupOtp,
   getApplication,
   listApplications,

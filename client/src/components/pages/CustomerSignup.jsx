@@ -7,6 +7,7 @@ import { UsFlag } from '../ui/UsFlag'
 import { DiamondCountdown } from '../ui/DiamondCountdown'
 import { trackEvent } from '../../analytics'
 import { cleanReferralCode, forgetReferralCode, isFullReferralCode, linkedReferralCode } from '../../referrals'
+import { forgetSignup, keepSignup, openSignup } from '../../openSignup'
 import { linkedRoomCode } from '../../gameRooms'
 import { cleanRoomCode, roomProblem, typedRoomCode } from '../../roomCode'
 import { RoomChoice, useRoomChoice } from '../ui/RoomChoice'
@@ -34,6 +35,8 @@ const sanitizePhoneInput = (value) => {
 
   return normalized.startsWith('+') ? `+${digits}` : digits
 }
+
+const RESEND_SECONDS = 30
 
 const REQUIRED_SIGNUP_FIELDS = ['name', 'phone', 'email', 'password', 'confirmPassword']
 
@@ -98,7 +101,10 @@ export function CustomerSignupPage() {
   const [otpError, setOtpError] = useState('')
   // Open from the start for a friend's invite link, so the code in it is seen.
   const [showMore, setShowMore] = useState(() => Boolean(form.referralCode))
-  const [step, setStep] = useState('form')
+  // The sign-up waiting for its code; still here after leaving the page to read the text.
+  const [waiting, setWaiting] = useState(() => (location.state?.locked ? null : openSignup()))
+  const [wait, setWait] = useState(0)
+  const [step, setStep] = useState(() => (waiting ? 'otp' : 'form'))
   const [status, setStatus] = useState({ type: 'idle', message: '' })
   const [loading, setLoading] = useState(false)
   const [lockoutRemaining, setLockoutRemaining] = useState(location.state?.locked ? location.state.retryAfterSeconds || 1800 : 0)
@@ -140,6 +146,36 @@ export function CustomerSignupPage() {
 
     return () => clearInterval(timer)
   }, [step, lockoutRemaining])
+
+  useEffect(() => {
+    if (!wait) return undefined
+    const timer = setTimeout(() => setWait(wait - 1), 1000)
+    return () => clearTimeout(timer)
+  }, [wait])
+
+  const stopWaiting = () => {
+    forgetSignup()
+    setWaiting(null)
+    setOtpCode('')
+  }
+
+  // The answer when the code cannot be used any more; true when the page has moved on.
+  const movedOn = (data) => {
+    if (data.locked) {
+      stopWaiting()
+      setLockoutRemaining(data.retryAfterSeconds || 1800)
+      setStatus({ type: 'error', message: `Too many incorrect attempts. Please wait ${Math.ceil((data.retryAfterSeconds || 1800) / 60)} minutes before restarting signup.` })
+      setStep('locked')
+      return true
+    }
+    if (data.code === 'SIGNUP_OVER') {
+      stopWaiting()
+      setStatus({ type: 'error', message: data.message })
+      setStep('form')
+      return true
+    }
+    return false
+  }
 
   const handleChange = (event) => {
     const { name, value } = event.target
@@ -186,7 +222,7 @@ export function CustomerSignupPage() {
         }
 
         if (data.code === 'PHONE_EXISTS') {
-          setStatus({ type: 'error', message: 'This phone number is already registered in P4P.' })
+          setStatus({ type: 'error', message: 'This phone number already has an account.', loginLink: true })
         } else if (data.code === 'INVALID_GAME_ROOM') {
           setFieldErrors({ roomCode: data.message })
         } else if (data.code === 'INVALID_REFERRAL_CODE') {
@@ -199,6 +235,11 @@ export function CustomerSignupPage() {
         return
       }
 
+      const next = { phone: form.phone, signupKey: data.signupKey, roomName: data.gameRoom?.name }
+      keepSignup(next)
+      setWaiting(next)
+      setOtpCode('')
+      setWait(RESEND_SECONDS)
       setStep('otp')
       setStatus({ type: 'success', message: 'A one-time passcode has been sent to your phone.' })
     } catch (error) {
@@ -224,25 +265,20 @@ export function CustomerSignupPage() {
       const response = await fetch(config.REST_API.Signup.Verify, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ phone: form.phone, otpCode }),
+        body: JSON.stringify({ phone: waiting.phone, signupKey: waiting.signupKey, otpCode }),
       })
 
       const data = await response.json()
 
       if (!response.ok) {
-        if (data.locked) {
-          setLockoutRemaining(data.retryAfterSeconds || 1800)
-          setStatus({ type: 'error', message: `Too many incorrect attempts. Please wait ${Math.ceil((data.retryAfterSeconds || 1800) / 60)} minutes before restarting signup.` })
-          setStep('locked')
-          return
-        }
-
+        if (movedOn(data)) return
         setStatus({ type: 'error', message: data.message || 'The OTP is invalid.' })
         return
       }
 
       setStatus({ type: 'success', message: 'OTP verified. Your application is now pending review.' })
       setStep('success')
+      forgetSignup()
       forgetReferralCode(window.sessionStorage)
       trackEvent('sign_up', { method: 'phone' })
     } catch (error) {
@@ -252,7 +288,31 @@ export function CustomerSignupPage() {
     }
   }
 
+  const handleResend = async () => {
+    setOtpError('')
+    setLoading(true)
+    try {
+      const response = await fetch(config.REST_API.Signup.Resend, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: waiting.phone, signupKey: waiting.signupKey }),
+      })
+      const data = await response.json()
+      if (response.ok) {
+        keepSignup(waiting)
+        setOtpCode('')
+        setWait(RESEND_SECONDS)
+        setStatus({ type: 'success', message: data.message })
+      } else if (!movedOn(data)) setStatus({ type: 'error', message: data.message || 'We could not send a code right now.' })
+    } catch (error) {
+      setStatus({ type: 'error', message: 'We could not send a code right now.' })
+    } finally {
+      setLoading(false)
+    }
+  }
+
   const startOver = () => {
+    stopWaiting()
     setForm({ ...emptyForm, roomCode: form.roomCode })
     setFieldErrors({})
     setOtpCode('')
@@ -337,12 +397,13 @@ export function CustomerSignupPage() {
 
       {step === 'otp' && (
         <form onSubmit={handleVerifyOtp} className="auth-step" noValidate>
-          <p>Enter the 6-digit OTP sent to {form.phone}</p>
+          <p>Enter the 6-digit OTP sent to {waiting.phone}</p>
           <input
             className="auth-code otp-input"
             aria-label="6-digit OTP"
             aria-invalid={Boolean(otpError)}
             inputMode="numeric"
+            autoComplete="one-time-code"
             maxLength={6}
             value={otpCode}
             onChange={(event) => {
@@ -353,6 +414,8 @@ export function CustomerSignupPage() {
           />
           {otpError && <span className="auth-error">{otpError}</span>}
           <button type="submit" className="auth-button" disabled={loading}>{loading ? 'Verifying...' : 'Verify OTP'}</button>
+          <button type="button" className="auth-link" onClick={handleResend} disabled={loading || wait > 0}>{wait ? `Send a new code in ${wait}s` : 'Send a new code'}</button>
+          <p className="auth-agree">You can leave to read the text and come back here. The code works for 10 minutes.</p>
           <button type="button" className="auth-second" onClick={startOver}>Restart Signup</button>
         </form>
       )}
@@ -368,7 +431,7 @@ export function CustomerSignupPage() {
       {step === 'success' && (
         <div className="auth-step">
           <h2>Application Submitted</h2>
-          <p>Your signup has passed SMS verification and is now in Pending Review{room ? ` with ${room.name}` : ''}.</p>
+          <p>Your signup has passed SMS verification and is now in Pending Review{waiting?.roomName || room ? ` with ${waiting?.roomName || room.name}` : ''}.</p>
           <Link to="/login" className="auth-button">Go to Login</Link>
           <button type="button" className="auth-second" onClick={startOver}>Create Another Application</button>
         </div>

@@ -26,6 +26,7 @@ export function AuthPage({ title, accent, intro, status, keepForm = false, child
           <div className={`auth-status is-${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>
             {status.message}
             {status.loginLink && <> <Link to="/login">Go to Login</Link></>}
+            {status.signupLink && <> <Link to="/signup">{status.signupLink}</Link></>}
           </div>
         )}
         {children}

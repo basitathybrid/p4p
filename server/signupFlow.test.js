@@ -83,7 +83,7 @@ test('createSignupSession rejects a non-numeric player ID', async () => {
   assert.equal(result.code, 'INVALID_PLAYER_ID');
 });
 
-test('createSignupSession stores a six digit OTP and rejects duplicate phone numbers', async () => {
+test('createSignupSession stores a six digit OTP, and an unfinished sign-up is replaced by a new one', async () => {
   const first = await createSignupSession({
     roomCode: ROOM_CODE,
     name: 'Ava Johnson',
@@ -105,8 +105,15 @@ test('createSignupSession stores a six digit OTP and rejects duplicate phone num
     playerMobileId: 'M-999',
   });
 
-  assert.equal(second.success, false);
-  assert.equal(second.code, 'PHONE_EXISTS');
+  assert.equal(second.success, true);
+  assert.notEqual(second.signupKey, first.signupKey);
+  assert.equal((await verifySignupOtp('+14155550133', second.otpCode)).success, true);
+
+  // Once the code was right the number has an account.
+  const third = await createSignupSession({
+    roomCode: ROOM_CODE, name: 'Third User', phone: '+14155550133', email: 'third@example.com', password: 'ThirdSecret1',
+  });
+  assert.equal(third.code, 'PHONE_EXISTS');
 });
 
 test('verifySignupOtp increments attempts and locks after three invalid attempts', async () => {
