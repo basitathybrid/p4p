@@ -111,7 +111,7 @@ async function isPlatformOwner(supervisorId) {
 async function requirePlatformOwner(req, res, next) {
   try {
     if (await isPlatformOwner(req.user.id)) return next();
-    return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Only the platform owner can do this.' });
+    return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Only a grandmaster can do this.' });
   } catch (error) {
     console.error('check platform owner failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to check your account.' });

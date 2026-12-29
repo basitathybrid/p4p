@@ -76,11 +76,13 @@ function staffMessage(items, room) {
 // ---------- Sending ----------
 
 async function loadDevices(staff) {
-  const [people, isOwner] = staff === SUPERVISORS ? ['supervisors', 's.is_platform_owner'] : ['basic_users', '0'];
+  // Basic users only hear of chat messages, so only those who may open the chat.
+  const [people, isOwner, may] = staff === SUPERVISORS
+    ? ['supervisors', 's.is_platform_owner', ''] : ['basic_users', '0', " AND (s.access_areas IS NULL OR FIND_IN_SET('chat', s.access_areas))"];
   const [rows] = await db.query(
     `SELECT d.id, d.${staff.idColumn} AS staffId, d.endpoint, d.p256dh, d.auth, d.off_kinds AS offKinds, d.quiet_from AS quietFrom, d.quiet_to AS quietTo,
        d.time_zone AS timeZone, UNIX_TIMESTAMP(d.created_at) AS since, s.game_room_id AS roomId, ${isOwner} AS isOwner
-     FROM ${staff.table} d JOIN ${people} s ON s.id = d.${staff.idColumn} AND s.is_active = 1 WHERE d.active = 1`,
+     FROM ${staff.table} d JOIN ${people} s ON s.id = d.${staff.idColumn} AND s.is_active = 1${may} WHERE d.active = 1`,
   );
   return rows.map((row) => ({ ...row, staff, off: String(row.offKinds).split(','), since: Number(row.since), roomId: Number(row.roomId), isOwner: Boolean(Number(row.isOwner)) }));
 }

@@ -9,7 +9,7 @@ export function OwnerRoomSwitcher() {
   return (
     <RoomMenu
       label="Your game rooms"
-      tag="Platform Owner"
+      tag="Grandmaster"
       currentId={currentId}
       rooms={rooms.map((room) => ({ ...room, note: room.deleteAfter ? 'Being deleted' : room.isActive ? '' : 'Frozen' }))}
       onOpen={openOwnerRoom}

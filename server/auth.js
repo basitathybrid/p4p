@@ -1,6 +1,8 @@
 const jwt = require('jsonwebtoken');
 const gameRooms = require('./gameRooms');
 
+const { mayOpen } = require('./staffAccess');
+
 const { roomIdFromPayload } = gameRooms;
 
 const JWT_SECRET = process.env.JWT_SECRET;
@@ -80,6 +82,11 @@ function requireAuth(requiredRole) {
       return gameRooms.isActiveStaff(req.user.role, req.user.id, req.gameRoomId).then(async (active) => {
         if (active) {
           req.isMessengerOnly = active === 'messenger';
+          // A basic user for whom the room's master chose what they may open.
+          req.staffAccess = Array.isArray(active) ? active : null;
+          if (req.staffAccess && !mayOpen(req.staffAccess, req.originalUrl)) {
+            return res.status(403).json({ success: false, code: 'NO_ACCESS', message: 'Your account has no access to this. Please ask your game room’s master.' });
+          }
           if (!req.isMessengerOnly || mayUseWithMessengerOnly(req)) return next();
           return res.status(403).json({ success: false, code: 'MESSENGER_ONLY', message: 'Your account can only use the messenger.' });
         }

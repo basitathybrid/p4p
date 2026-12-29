@@ -2095,6 +2095,14 @@ const MIGRATIONS = [
       await conn.query('UPDATE customer_home_screen SET opened_at = UTC_TIMESTAMP()');
     },
   },
+  {
+    // What a basic user may open, chosen by the game room's master (staffAccess.js). NULL is everything.
+    id: '085_basic_user_access',
+    async up(conn) {
+      const [columns] = await conn.query("SHOW COLUMNS FROM basic_users LIKE 'access_areas'");
+      if (!columns.length) await conn.query('ALTER TABLE basic_users ADD COLUMN access_areas VARCHAR(255) NULL');
+    },
+  },
 ];
 
 async function migrateDatabase() {

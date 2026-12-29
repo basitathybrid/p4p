@@ -2,12 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { notifyAuditLogUpdated } from '../../auditEvents'
+import { STAFF_AREAS, toggleArea } from '../../staffAccess'
 import { RoomLinkBox } from '../ui/RoomLinkBox'
 import './SupervisorStaff.css'
 import { StaffTitle } from '../ui/PageTitle'
 
 // The room's master supervisor adds and manages the room's own staff. The server decides the
-// room from the master's sign-in, so a new account always belongs to this room.
+// room from the master's sign-in, so a new account always belongs to this room. A grandmaster
+// (over every room) also chooses here who is a master of the open room.
 
 function token() {
   return window.localStorage.getItem('p4p_supervisor_token')
@@ -49,7 +51,7 @@ function PasswordNotice({ notice, onDone }) {
   )
 }
 
-function AddStaffForm({ onAdded }) {
+function AddStaffForm({ canSetMaster, onAdded }) {
   const [open, setOpen] = useState(false)
   const [form, setForm] = useState(EMPTY)
   const [saving, setSaving] = useState(false)
@@ -94,6 +96,12 @@ function AddStaffForm({ onAdded }) {
           <input type="radio" name="role" value="supervisor" checked={form.role === 'supervisor'} onChange={change} />
           <span><b>Supervisor</b><small>Full supervisor dashboard for this room, without master settings</small></span>
         </label>
+        {canSetMaster && (
+          <label>
+            <input type="radio" name="role" value="master" checked={form.role === 'master'} onChange={change} />
+            <span><b>Master</b><small>Full control of this game room only: promos, bonuses, settings and staff</small></span>
+          </label>
+        )}
       </fieldset>
       <div className="staff-add-fields">
         <label>Full name<input name="name" value={form.name} onChange={change} maxLength={255} autoComplete="off" required /></label>
@@ -108,25 +116,68 @@ function AddStaffForm({ onAdded }) {
   )
 }
 
-function StaffRow({ person, busy, onReset, onSwitch, onDelete }) {
-  const locked = person.isMaster
+// Which pages this basic user can open. Home and Settings are always there.
+function AccessForm({ person, busy, onSave, onClose }) {
+  const [chosen, setChosen] = useState(person.access)
+  const all = chosen.length === STAFF_AREAS.length
+  return (
+    <form className="staff-access" aria-label={`Access for ${person.name}`} onSubmit={(event) => { event.preventDefault(); onSave(person, chosen) }}>
+      <div className="staff-access-head">
+        <b>What {person.name} can open</b>
+        <button type="button" onClick={() => setChosen(all ? [] : STAFF_AREAS.map((area) => area.id))}>{all ? 'Clear all' : 'Choose all'}</button>
+      </div>
+      <div className="staff-access-list">
+        {STAFF_AREAS.map((area) => (
+          <label key={area.id}>
+            <input type="checkbox" checked={chosen.includes(area.id)} disabled={busy} onChange={() => setChosen((current) => toggleArea(current, area.id))} />
+            <span><b>{area.label}</b><small>{area.note}</small></span>
+          </label>
+        ))}
+      </div>
+      {!chosen.length && <p className="staff-access-none">Choose at least one. To stop someone completely, use Switch off.</p>}
+      <div className="staff-add-actions">
+        <button type="submit" className="primary-btn" disabled={busy || !chosen.length}>Save access</button>
+        <button type="button" className="secondary-btn" disabled={busy} onClick={onClose}>Cancel</button>
+      </div>
+    </form>
+  )
+}
+
+const accessLine = (person) => STAFF_AREAS.filter((area) => person.access.includes(area.id)).map((area) => area.label).join(', ')
+
+function StaffRow({ person, busy, canSetMaster, onReset, onSwitch, onDelete, onMaster, onAccess }) {
+  const [editing, setEditing] = useState(false)
+  const limited = person.role === 'basic' && !person.messengerOnly && person.access.length < STAFF_AREAS.length
+  const locked = person.isMaster || person.isGrandmaster
   return (
     <li className={`staff-row${person.isActive ? '' : ' is-off'}`}>
       <div className="staff-person">
         <b>
           {person.name}
-          {person.isMaster && <span className="master-badge">Master</span>}
+          {(person.isMaster || person.isGrandmaster) && <span className="master-badge">{person.isGrandmaster ? 'Grandmaster' : 'Master'}</span>}
           {person.isYou && <span className="staff-you">You</span>}
         </b>
         <small>{person.username} · {person.email}</small>
+        {limited && <small className="staff-access-line">Can open: {accessLine(person)}</small>}
       </div>
       <span className={`staff-role staff-role-${person.role}`}>{roleName(person)}</span>
       <span className={`staff-state${person.isActive ? '' : ' is-off'}`}>{person.isActive ? 'On' : 'Switched off'}</span>
       <div className="staff-actions">
         {locked ? (
-          <small className="staff-locked">{person.isYou ? 'Change your password in Account Settings' : 'Master account'}</small>
+          <>
+            {person.isYou && <small className="staff-locked">Change your password in Account Settings</small>}
+            {canSetMaster && !person.isGrandmaster
+              ? <button type="button" className="danger-btn" disabled={busy} onClick={() => onMaster(person, false)}>Remove master</button>
+              : !person.isYou && <small className="staff-locked">{person.isGrandmaster ? 'Controls every game room' : 'Master account'}</small>}
+          </>
         ) : (
           <>
+            {canSetMaster && person.role === 'supervisor' && person.isActive && (
+              <button type="button" className="secondary-btn" disabled={busy} onClick={() => onMaster(person, true)}>Make master</button>
+            )}
+            {person.role === 'basic' && (
+              <button type="button" className="secondary-btn" disabled={busy} aria-expanded={editing} onClick={() => setEditing(!editing)}>Edit access</button>
+            )}
             <button type="button" className="secondary-btn" disabled={busy} onClick={() => onReset(person)}>Reset password</button>
             <button type="button" className={person.isActive ? 'danger-btn' : 'secondary-btn'} disabled={busy} onClick={() => onSwitch(person, !person.isActive)}>
               {person.isActive ? 'Switch off' : 'Switch on'}
@@ -135,12 +186,20 @@ function StaffRow({ person, busy, onReset, onSwitch, onDelete }) {
           </>
         )}
       </div>
+      {editing && (
+        <AccessForm
+          person={person}
+          busy={busy}
+          onClose={() => setEditing(false)}
+          onSave={async (who, access) => { if (await onAccess(who, access)) setEditing(false) }}
+        />
+      )}
     </li>
   )
 }
 
 function SupervisorStaff() {
-  const [state, setState] = useState({ loading: true, error: '', staff: [] })
+  const [state, setState] = useState({ loading: true, error: '', staff: [], canSetMaster: false })
   const [busy, setBusy] = useState('')
   const [status, setStatus] = useState({ type: '', message: '' })
   const [notice, setNotice] = useState(null)
@@ -148,9 +207,9 @@ function SupervisorStaff() {
   const load = useCallback(async () => {
     try {
       const data = await send(config.REST_API.Staff.List, 'GET')
-      setState({ loading: false, error: '', staff: data.staff || [] })
+      setState({ loading: false, error: '', staff: data.staff || [], canSetMaster: Boolean(data.canSetMaster) })
     } catch (error) {
-      setState({ loading: false, error: error.message, staff: [] })
+      setState({ loading: false, error: error.message, staff: [], canSetMaster: false })
     }
   }, [])
 
@@ -193,6 +252,42 @@ function SupervisorStaff() {
     }
   }
 
+  async function onMaster(person, master) {
+    const question = master
+      ? `Make ${person.name} a master of this game room?\n\nThey can then change its promos, bonuses, settings and staff, and delete players. They get no access to other game rooms.`
+      : `Remove master from ${person.name}?\n\nThey stay a supervisor here, but promos, bonuses and settings become view only at once.`
+    if (!window.confirm(question)) return
+    setBusy(key(person))
+    setStatus({ type: '', message: '' })
+    try {
+      const data = await send(config.REST_API.Staff.Master(person.id), 'PUT', { master })
+      replace(data.staff)
+      setStatus({ type: 'success', message: master ? `${person.name} is now a master of this game room.` : `${person.name} is no longer a master.` })
+      notifyAuditLogUpdated()
+    } catch (error) {
+      setStatus({ type: 'error', message: error.message })
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function onAccess(person, access) {
+    setBusy(key(person))
+    setStatus({ type: '', message: '' })
+    try {
+      const data = await send(config.REST_API.Staff.Access(person.id), 'PUT', { access })
+      replace(data.staff)
+      setStatus({ type: 'success', message: `Access for ${person.name} is saved. It counts at once.` })
+      notifyAuditLogUpdated()
+      return true
+    } catch (error) {
+      setStatus({ type: 'error', message: error.message })
+      return false
+    } finally {
+      setBusy('')
+    }
+  }
+
   async function onDelete(person) {
     const question = `Delete ${person.name} (${person.username}) for good?\n\n`
       + 'They are signed out at once and their login is removed. This cannot be undone; '
@@ -226,6 +321,7 @@ function SupervisorStaff() {
       <p className="staff-intro">
         Add the people who help run your game room. Everyone you add works in this room only.
         Switching someone off signs them out at once and you can switch them back on later; deleting removes their login for good.
+        With Edit access you choose which pages a basic user can open.
       </p>
       <RoomLinkBox />
       {status.message && (
@@ -235,6 +331,7 @@ function SupervisorStaff() {
         <PasswordNotice notice={notice} onDone={() => setNotice(null)} />
       ) : (
         <AddStaffForm
+          canSetMaster={state.canSetMaster}
           onAdded={(person, password) => {
             setState((current) => ({ ...current, staff: [...current.staff, person] }))
             setNotice({ title: `${person.name} is added`, name: person.name, role: person.role, username: person.username, password })
@@ -251,7 +348,7 @@ function SupervisorStaff() {
             ) : (
               <ul className="staff-list">
                 {people.map((person) => (
-                  <StaffRow key={key(person)} person={person} busy={Boolean(busy)} onReset={onReset} onSwitch={onSwitch} onDelete={onDelete} />
+                  <StaffRow key={key(person)} person={person} busy={Boolean(busy)} canSetMaster={state.canSetMaster} onMaster={onMaster} onAccess={onAccess} onReset={onReset} onSwitch={onSwitch} onDelete={onDelete} />
                 ))}
               </ul>
             )}

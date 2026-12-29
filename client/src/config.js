@@ -215,6 +215,8 @@ const config = {
       List: `${ROOT_URL}staff`,
       RoomLink: `${ROOT_URL}staff/room-link`,
       ResetPassword: (role, id) => `${ROOT_URL}staff/${encodeURIComponent(role)}/${encodeURIComponent(id)}/reset-password`,
+      Access: (id) => `${ROOT_URL}staff/basic/${encodeURIComponent(id)}/access`,
+      Master: (id) => `${ROOT_URL}staff/supervisor/${encodeURIComponent(id)}/master`,
       Active: (role, id) => `${ROOT_URL}staff/${encodeURIComponent(role)}/${encodeURIComponent(id)}/active`,
       Item: (role, id) => `${ROOT_URL}staff/${encodeURIComponent(role)}/${encodeURIComponent(id)}`,
     },

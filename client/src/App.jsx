@@ -50,7 +50,8 @@ import { MESSENGER_HOME, isMessengerPage } from './messengerOnly'
 import { AppLayout, PlainLayout } from './components/layout/AppLayout'
 import { GlobalLoader } from './components/ui/GlobalLoader'
 import { trackPageView } from './analytics'
-import { pageOpened } from './live'
+import { pageOpened, useRefreshes } from './live'
+import { StaffAccessContext, mayOpenPage } from './staffAccess'
 import { WaitingRoomPage } from './components/pages/WaitingRoom'
 import { isChatLocked, isPathOn, useRoomFeatures } from './roomFeatures'
 import LiveChatButton from './components/ui/LiveChatButton'
@@ -84,6 +85,10 @@ function ProtectedRoute({ children, allowedRole }) {
   const [authStatus, setAuthStatus] = useState(token ? 'checking' : 'invalid')
   const [waiting, setWaiting] = useState(false)
   const [messengerOnly, setMessengerOnly] = useState(false)
+  // What the room's master lets this basic user open; asked again when the master changes something.
+  const [access, setAccess] = useState(null)
+  const refreshes = useRefreshes()
+  const accessChecks = allowedRole === 'basic' ? refreshes : 0
   const loginPath = allowedRole === 'supervisor' ? '/supervisorlogin' : allowedRole === 'basic' ? '/basicuserlogin' : '/login'
 
   useEffect(() => {
@@ -108,6 +113,7 @@ function ProtectedRoute({ children, allowedRole }) {
         if (response.ok && data?.role === allowedRole) {
           setWaiting(Boolean(data.waiting))
           setMessengerOnly(Boolean(data.messengerOnly))
+          setAccess((current) => (String(current || '') === String(data.access || '') ? current : data.access || null))
           setAuthStatus('valid')
           return
         }
@@ -123,7 +129,7 @@ function ProtectedRoute({ children, allowedRole }) {
     check()
 
     return () => { controller.abort(); window.clearTimeout(again) }
-  }, [allowedRole, token, tokenKey])
+  }, [allowedRole, token, tokenKey, accessChecks])
 
   if (authStatus === 'invalid') return <Navigate to={loginPath} replace />
   if (authStatus !== 'valid') return <GlobalLoader message="Loading..." />
@@ -151,12 +157,13 @@ function ProtectedRoute({ children, allowedRole }) {
   }
 
   if (messengerOnly && !isMessengerPage(pathname)) return <Navigate to={MESSENGER_HOME} replace />
+  if (!mayOpenPage(access, pathname)) return <Navigate to="/basic-user" replace />
 
   // One header and menu for all pages of a dashboard: they stay put while the page inside changes.
   return (
-    <FeatureGate role={allowedRole}>
+    <StaffAccessContext.Provider value={access}><FeatureGate role={allowedRole}>
       {isFullScreenPage(pathname) ? children : <AppLayout key={allowedRole} route={allowedRole} messengerOnly={messengerOnly}>{children}</AppLayout>}
-    </FeatureGate>
+    </FeatureGate></StaffAccessContext.Provider>
   )
 }
 

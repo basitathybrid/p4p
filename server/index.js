@@ -619,7 +619,7 @@ app.get('/api/auth/session', requireAuth(), (req, res) => {
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied.' });
   }
 
-  return res.status(200).json({ success: true, role: req.user.role, ...(req.isWaiting ? { waiting: true } : {}), ...(req.isMessengerOnly ? { messengerOnly: true } : {}) });
+  return res.status(200).json({ success: true, role: req.user.role, ...(req.isWaiting ? { waiting: true } : {}), ...(req.isMessengerOnly ? { messengerOnly: true } : {}), ...(req.staffAccess ? { access: req.staffAccess } : {}) });
 });
 
 // ---------- Game rooms for players ----------

@@ -1,6 +1,7 @@
 import { choosePush, hidePushLine, turnOffPush, turnOnPush } from '../../pushApp'
 import { openInstallGuide } from '../../installApp'
 import { isPathOn, useRoomFeatures } from '../../roomFeatures'
+import { mayUse, useStaffAccess } from '../../staffAccess'
 import { Icon } from './Icon'
 import { Help, Switch, usePush } from './PushApp'
 import './InstallApp.css'
@@ -23,7 +24,9 @@ const HOURS = Array.from({ length: 24 }, (_, hour) => ({ hour, label: `${hour % 
 // The slim line at the top of the supervisor's or basic user's home page, and of the basic user's chat.
 export function StaffPushLine({ role = 'supervisor' }) {
   const { known, way, on, hidden, busy } = usePush()
-  if (!known || on || hidden || !['ask', 'install'].includes(way)) return null
+  // Basic users only hear of chat messages.
+  const chat = mayUse(useStaffAccess(), 'chat')
+  if (!chat || !known || on || hidden || !['ask', 'install'].includes(way)) return null
   const ask = way === 'ask'
   return (
     <section className="install-line staff-push-line" aria-label="Notifications">
@@ -53,7 +56,8 @@ function HourChoice({ label, value, other, disabled, onChange }) {
 export function StaffPushSettings({ role = 'supervisor' }) {
   const { known, way, on, off, quiet, busy, problem } = usePush()
   const { features, platformOwner } = useRoomFeatures(role)
-  if (!known || !way) return null
+  const chat = mayUse(useStaffAccess(), 'chat')
+  if (!chat || !known || !way) return null
   return (
     <section className="account-settings-card push-settings">
       <div className="account-settings-card-title">

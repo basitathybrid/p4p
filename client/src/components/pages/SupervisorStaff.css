@@ -204,10 +204,59 @@
 
 .staff-actions .danger-btn:disabled { opacity: .6; cursor: default; }
 
-@media (max-width: 720px) {
-  .staff-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .staff-person { grid-column: 1 / -1; }
-  .staff-role { justify-self: start; }
+.staff-person .staff-access-line { color: #ffe08a; }
+
+.staff-access {
+  display: grid;
+  grid-column: 1 / -1;
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(245, 197, 66, 0.2);
+}
+
+.staff-access-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: #fff; }
+.staff-access-head b { min-width: 0; overflow-wrap: anywhere; }
+
+.staff-access-head button {
+  flex: none;
+  min-height: 40px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: #ffd76a;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.staff-access-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 210px), 1fr));
+  gap: 8px;
+}
+
+.staff-access-list label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border: 1px solid rgba(245, 197, 66, 0.2);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+}
+
+.staff-access-list label:has(input:checked) { border-color: rgba(245, 197, 66, 0.7); background: rgba(196, 92, 255, 0.14); }
+.staff-access-list input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: #c45cff; }
+.staff-access-list span { display: grid; gap: 1px; min-width: 0; }
+.staff-access-list b { color: #fff; font-size: 14px; }
+.staff-access-list small { color: #c9bfe3; font-size: 12.5px; line-height: 1.3; }
+.staff-access-none { margin: 0; color: #ffc2c2; font-size: 13px; }
+
+/* Names keep their room: the buttons go under them on anything narrower than a wide computer. */
+@media (max-width: 1240px) {
+  .staff-row { grid-template-columns: minmax(0, 1fr) auto auto; }
   .staff-actions { grid-column: 1 / -1; justify-content: flex-start; }
   .staff-locked { text-align: left; }
 }
@@ -216,5 +265,10 @@
   .staff-add, .staff-notice, .staff-group { padding: 16px; }
   .staff-notice dl { grid-template-columns: 1fr; }
   .staff-notice dd { margin-bottom: 6px; }
-  .staff-actions button { flex: 1 1 auto; }
+  .staff-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .staff-person { grid-column: 1 / -1; }
+  .staff-role { justify-self: start; }
+  .staff-actions { display: grid; grid-template-columns: 1fr 1fr; }
+  .staff-actions button { padding: 8px 6px; font-size: 14px; }
+  .staff-actions .staff-locked { grid-column: 1 / -1; }
 }

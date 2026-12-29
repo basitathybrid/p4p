@@ -5,6 +5,8 @@ const db = require('./db');
 const { requireSupervisorAuth } = require('./auth');
 const { requestRoomId } = require('./gameRooms');
 const { isMasterSupervisor } = require('./homeBanners');
+const { isPlatformOwner } = require('./roomFeatures');
+const { effectiveAreas, readAreas, toColumns } = require('./staffAccess');
 const { writeAuditLog } = require('./auditLog');
 const { removeProfileImage } = require('./services/profileImageStorage');
 
@@ -12,12 +14,15 @@ const { removeProfileImage } = require('./services/profileImageStorage');
 // Everything here is limited to the master's own game room, which comes from their sign-in, so
 // a new account always belongs to that room and staff of other rooms are never listed or changed.
 // Master accounts themselves are not changed here (they use Account Settings for their password).
+// Only a grandmaster (the platform owner, who works in every room) chooses who is a master, always
+// for one game room. Nothing here makes a grandmaster.
 
 const router = express.Router();
 
 const TABLES = { supervisor: 'supervisors', basic: 'basic_users' };
 const ROLE_LABEL = { supervisor: 'supervisor', basic: 'basic user' };
-const labelOf = (role, messengerOnly) => (messengerOnly ? 'messenger only' : ROLE_LABEL[role]);
+const labelOf = ({ role, messengerOnly, master }) => (messengerOnly ? 'messenger only' : master ? 'master' : ROLE_LABEL[role]);
+const GRANDMASTER_ONLY = { success: false, code: 'GRANDMASTER_ONLY', message: 'Only a grandmaster can choose who is a master.' };
 
 async function requireRoomMaster(req, res, next) {
   try {
@@ -41,7 +46,9 @@ function mapStaff(row, role, callerId) {
     username: row.username,
     email: row.email,
     isMaster: role === 'supervisor' && Boolean(Number(row.is_master)),
+    isGrandmaster: role === 'supervisor' && Boolean(Number(row.is_platform_owner)),
     messengerOnly: role === 'basic' && Boolean(Number(row.messenger_only)),
+    ...(role === 'basic' ? { access: effectiveAreas(row) } : {}),
     isActive: Boolean(Number(row.is_active)),
     isYou: role === 'supervisor' && Number(row.id) === Number(callerId),
     createdAt: row.created_at,
@@ -56,7 +63,9 @@ function readRole(value) {
 function readNewStaff(body) {
   // 'messenger': a basic user who can open nothing but the messenger.
   const messengerOnly = body?.role === 'messenger';
-  const role = messengerOnly ? 'basic' : readRole(body?.role);
+  // 'master': a supervisor who is also a master of this game room.
+  const master = body?.role === 'master';
+  const role = messengerOnly ? 'basic' : master ? 'supervisor' : readRole(body?.role);
   const name = String(body?.name ?? '').replace(/\s+/g, ' ').trim();
   const username = String(body?.username ?? '').trim();
   const email = String(body?.email ?? '').trim().toLowerCase();
@@ -67,14 +76,14 @@ function readNewStaff(body) {
     return { error: 'The username needs 3 to 100 letters, numbers, dots, dashes or underscores, with at least one letter.' };
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) return { error: 'Enter a valid email address.' };
-  return { role, messengerOnly, name, username, email };
+  return { role, messengerOnly, master, name, username, email };
 }
 
 const LOGIN_TAKEN = { success: false, code: 'LOGIN_TAKEN', message: 'That username or email is already used by another staff account.' };
 
 // Finds one staff account in the caller's own room; null for any other room's account.
 async function findRoomStaff(role, id, gameRoomId, conn = db) {
-  const masterColumn = role === 'supervisor' ? 'is_master' : '0 AS is_master, messenger_only';
+  const masterColumn = role === 'supervisor' ? 'is_master, is_platform_owner' : '0 AS is_master, messenger_only, access_areas';
   const [[row]] = await conn.query(
     `SELECT id, full_name, username, email, ${masterColumn}, is_active, created_at
        FROM ${TABLES[role]} WHERE id = ? AND game_room_id = ?`,
@@ -99,17 +108,18 @@ router.get('/', requireSupervisorAuth, requireRoomMaster, async (req, res) => {
   try {
     const gameRoomId = requestRoomId(req);
     const [supervisors] = await db.query(
-      `SELECT id, full_name, username, email, is_master, is_active, created_at
+      `SELECT id, full_name, username, email, is_master, is_platform_owner, is_active, created_at
          FROM supervisors WHERE game_room_id = ? ORDER BY is_master DESC, is_active DESC, full_name`,
       [gameRoomId],
     );
     const [basicUsers] = await db.query(
-      `SELECT id, full_name, username, email, 0 AS is_master, messenger_only, is_active, created_at
+      `SELECT id, full_name, username, email, 0 AS is_master, messenger_only, access_areas, is_active, created_at
          FROM basic_users WHERE game_room_id = ? ORDER BY is_active DESC, full_name`,
       [gameRoomId],
     );
     return res.json({
       success: true,
+      canSetMaster: await isPlatformOwner(req.user.id),
       staff: [
         ...supervisors.map((row) => mapStaff(row, 'supervisor', req.user.id)),
         ...basicUsers.map((row) => mapStaff(row, 'basic', req.user.id)),
@@ -126,10 +136,12 @@ router.post('/', requireSupervisorAuth, requireRoomMaster, express.json({ limit:
   if (staff.error) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: staff.error });
 
   const gameRoomId = requestRoomId(req);
-  const password = temporaryPassword();
-  const passwordHash = await bcrypt.hash(password, 10);
-  const conn = await db.getConnection();
+  let conn;
   try {
+    if (staff.master && !(await isPlatformOwner(req.user.id))) return res.status(403).json(GRANDMASTER_ONLY);
+    const password = temporaryPassword();
+    const passwordHash = await bcrypt.hash(password, 10);
+    conn = await db.getConnection();
     await conn.beginTransaction();
     // Staff sign in with a username or email, so neither may belong to any other staff account,
     // in any room.
@@ -144,26 +156,28 @@ router.post('/', requireSupervisorAuth, requireRoomMaster, express.json({ limit:
       return res.status(409).json(LOGIN_TAKEN);
     }
     const columns = staff.role === 'supervisor'
-      ? '(full_name, username, email, password_hash, is_master, is_platform_owner, game_room_id) VALUES (?, ?, ?, ?, 0, 0, ?)'
+      ? '(full_name, username, email, password_hash, is_master, is_platform_owner, game_room_id) VALUES (?, ?, ?, ?, ?, 0, ?)'
       : '(full_name, username, email, password_hash, game_room_id, messenger_only) VALUES (?, ?, ?, ?, ?, ?)';
     const [created] = await conn.query(
       `INSERT INTO ${TABLES[staff.role]} ${columns}`,
-      [staff.name, staff.username, staff.email, passwordHash, gameRoomId, ...(staff.role === 'basic' ? [staff.messengerOnly ? 1 : 0] : [])],
+      staff.role === 'supervisor'
+        ? [staff.name, staff.username, staff.email, passwordHash, staff.master ? 1 : 0, gameRoomId]
+        : [staff.name, staff.username, staff.email, passwordHash, gameRoomId, staff.messengerOnly ? 1 : 0],
     );
     const id = Number(created.insertId);
     await writeAuditLog(req.user, 'staff_account_created', staff.role === 'supervisor' ? 'supervisor' : 'basic_user', id, {
-      role: labelOf(staff.role, staff.messengerOnly), name: staff.name, username: staff.username,
+      role: labelOf(staff), name: staff.name, username: staff.username,
     }, conn);
     await conn.commit();
     const row = await findRoomStaff(staff.role, id, gameRoomId);
     return res.status(201).json({ success: true, staff: mapStaff(row, staff.role, req.user.id), temporaryPassword: password });
   } catch (error) {
-    await conn.rollback().catch(() => {});
+    await conn?.rollback().catch(() => {});
     if (error?.code === 'ER_DUP_ENTRY') return res.status(409).json(LOGIN_TAKEN);
     console.error('create staff failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to add the staff account.' });
   } finally {
-    conn.release();
+    conn?.release();
   }
 });
 
@@ -181,7 +195,7 @@ async function loadTarget(req, res) {
     res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Staff account not found.' });
     return null;
   }
-  if (role === 'supervisor' && Number(row.is_master)) {
+  if (role === 'supervisor' && (Number(row.is_master) || Number(row.is_platform_owner))) {
     res.status(403).json({ success: false, code: 'MASTER_ACCOUNT', message: 'Master accounts change their own password in Account Settings and cannot be switched off or deleted here.' });
     return null;
   }
@@ -231,6 +245,67 @@ router.put('/:role/:id/active', requireSupervisorAuth, requireRoomMaster, expres
   } catch (error) {
     console.error('switch staff account failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to change the account.' });
+  }
+});
+
+// A grandmaster makes a supervisor a master of the open game room, or an ordinary supervisor again.
+// Every master step reads is_master from the database, so it counts at once, without signing in again.
+router.put('/supervisor/:id/master', requireSupervisorAuth, express.json({ limit: '1kb' }), async (req, res) => {
+  const master = req.body?.master;
+  const gameRoomId = requestRoomId(req);
+  let conn;
+  try {
+    if (!(await isPlatformOwner(req.user.id))) return res.status(403).json(GRANDMASTER_ONLY);
+    if (typeof master !== 'boolean') return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Say whether this person is a master.' });
+    const id = Number(req.params.id);
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+    const row = Number.isSafeInteger(id) && id > 0 ? await findRoomStaff('supervisor', id, gameRoomId, conn) : null;
+    const refuse = async (status, code, message) => { await conn.rollback(); return res.status(status).json({ success: false, code, message }); };
+    if (!row) return await refuse(404, 'NOT_FOUND', 'Staff account not found.');
+    if (Number(row.is_platform_owner)) return await refuse(409, 'GRANDMASTER', 'A grandmaster already controls every game room.');
+    if (master && !Number(row.is_active)) return await refuse(409, 'SWITCHED_OFF', 'Switch this account on first.');
+    if (Boolean(Number(row.is_master)) !== master) {
+      await conn.query('UPDATE supervisors SET is_master = ? WHERE id = ? AND game_room_id = ? AND is_platform_owner = 0', [master ? 1 : 0, id, gameRoomId]);
+      await writeAuditLog(req.user, master ? 'staff_master_given' : 'staff_master_removed', 'supervisor', id, { name: row.full_name, username: row.username }, conn);
+    }
+    await conn.commit();
+    return res.json({ success: true, staff: mapStaff({ ...row, is_master: master ? 1 : 0 }, 'supervisor', req.user.id) });
+  } catch (error) {
+    await conn?.rollback().catch(() => {});
+    console.error('change master account failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to change the account.' });
+  } finally {
+    conn?.release();
+  }
+});
+
+// The master chooses what a basic user of their room may open. It counts at once (requireAuth asks
+// the database on every request).
+router.put('/basic/:id/access', requireSupervisorAuth, requireRoomMaster, express.json({ limit: '1kb' }), async (req, res) => {
+  const areas = readAreas(req.body?.access);
+  if (!areas) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose at least one page. To stop someone completely, use Switch off.' });
+  let conn;
+  try {
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+    const id = Number(req.params.id);
+    const row = Number.isSafeInteger(id) && id > 0 ? await findRoomStaff('basic', id, requestRoomId(req), conn) : null;
+    if (!row) {
+      await conn.rollback();
+      return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Staff account not found.' });
+    }
+    const { messengerOnly, accessAreas } = toColumns(areas);
+    await conn.query('UPDATE basic_users SET messenger_only = ?, access_areas = ? WHERE id = ? AND game_room_id = ?', [messengerOnly, accessAreas, row.id, requestRoomId(req)]);
+    await writeAuditLog(req.user, 'staff_access_changed', 'basic_user', row.id, { username: row.username, before: effectiveAreas(row).join(', '), after: areas.join(', ') }, conn);
+    await conn.commit();
+    return res.json({ success: true, staff: mapStaff({ ...row, messenger_only: messengerOnly, access_areas: accessAreas }, 'basic', req.user.id) });
+  } catch (error) {
+    await conn?.rollback().catch(() => {});
+    console.error('change staff access failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to change the access.' });
+  } finally {
+    conn?.release();
   }
 });
 

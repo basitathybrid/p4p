@@ -7,6 +7,7 @@ import { CUSTOMER_STATUS_UPDATED_EVENT, notifyAuditLogUpdated, notifyCustomerSta
 import { staffStats } from '../../staffSummary'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
+import { mayUse, useStaffAccess } from '../../staffAccess'
 import { BasicMobileHome } from '../ui/SupervisorMobileHome'
 import { Icon, StatusBadge, TierBadge } from '../ui/Icon'
 import { CustomerUsageProfile } from '../ui/CustomerUsageProfile'
@@ -124,8 +125,10 @@ function BasicUserTable() {
   const [profileStatus, setProfileStatus] = useState({ type: 'idle', message: '' })
   const [changingStatus, setChangingStatus] = useState(false)
   const selectedCustomer = customers.find((customer) => customer.phone === selectedPhone) || null
-  const canEditProfile = selectedCustomer?.status === 'approved'
-  const canChangeStatus = selectedCustomer && selectedCustomer.status !== 'pending_review'
+  // The room's master may let this person see players without changing them.
+  const mayEdit = mayUse(useStaffAccess(), 'edit_players')
+  const canEditProfile = mayEdit && selectedCustomer?.status === 'approved'
+  const canChangeStatus = mayEdit && selectedCustomer && selectedCustomer.status !== 'pending_review'
 
   useEffect(() => {
     setEditForm({
@@ -340,6 +343,7 @@ function BasicUserTable() {
 const TIER_ORDER = ['Bronze', 'Silver', 'Gold', 'Diamond']
 
 export function BasicUserDashboard() {
+  const access = useStaffAccess()
   const stats = useStaffStats()
   const { profileImage } = useProfilePicture('basic')
   const [profileImageFailed, setProfileImageFailed] = useState(false)
@@ -377,16 +381,21 @@ export function BasicUserDashboard() {
           </div>
         ))}
       </div>
-      <div className="view-only-alert">
-        <Icon name="info" /> Select an approved player to edit their details.
-      </div>
-      <BasicUserTable />      <BasicTierThresholds />    </>
+      {mayUse(access, 'edit_players') && (
+        <div className="view-only-alert">
+          <Icon name="info" /> Select an approved player to edit their details.
+        </div>
+      )}
+      {mayUse(access, 'players') && <BasicUserTable />}
+      {mayUse(access, 'tiers') && <BasicTierThresholds />}
+</>
   )
 }
 
 // Phones and tablets get the supervisor-style tile home; the desktop home shows everything
 // on one dashboard. Player Details and Rewards & Tiers also open on their own screen on every device.
 export function BasicUserPage({ section }) {
+  const mayEdit = mayUse(useStaffAccess(), 'edit_players')
   const isCompact = useIsCompactLayout()
   let content = <BasicUserDashboard />
   if (section === 'customers') {
@@ -394,9 +403,11 @@ export function BasicUserPage({ section }) {
       <>
         <StaffTitle picture="players" className="basic-section-title">Player Details</StaffTitle>
         <p className="basic-section-intro">Find a player to see their deposits, tier and history.</p>
-        <div className="view-only-alert">
-          <Icon name="info" /> Select an approved player to edit their details.
-        </div>
+        {mayEdit && (
+          <div className="view-only-alert">
+            <Icon name="info" /> Select an approved player to edit their details.
+          </div>
+        )}
         <BasicUserTable />
       </>
     )

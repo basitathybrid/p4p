@@ -1,4 +1,5 @@
 const db = require('./db');
+const { storedAreas } = require('./staffAccess');
 
 // Each client is a game room with its own staff, players and settings. Freeplay Kingz
 // (game room ID 6326749) is room 1 and owns everything created before rooms existed.
@@ -96,16 +97,18 @@ async function isActiveMember(phone, roomId, conn = db) {
 // Takes the room: the platform owner works in any room that exists.
 const OWNER_IN_ROOM_SQL = 'is_platform_owner = 1 AND EXISTS (SELECT 1 FROM game_rooms any_room WHERE any_room.id = ?)';
 const STAFF_TABLES = { supervisor: 'supervisors', basic: 'basic_users' };
-// False, true, or 'messenger' for a staff account that may only use the messenger (see requireAuth).
+// False, true, 'messenger' for a staff account that may only use the messenger, or the list of areas
+// a basic user may open (staffAccess.js; see requireAuth).
 async function isActiveStaff(role, id, roomId, conn = db) {
   const table = STAFF_TABLES[role];
   if (!table) return false;
   const [rows] = await conn.query(
-    `SELECT ${role === 'basic' ? 'messenger_only, ' : ''}1 AS found FROM ${table} WHERE id = ? AND is_active = 1
+    `SELECT ${role === 'basic' ? 'messenger_only, access_areas, ' : ''}1 AS found FROM ${table} WHERE id = ? AND is_active = 1
        AND ((game_room_id = ? AND ${ROOM_OPEN_SQL})${role === 'supervisor' ? ` OR (${OWNER_IN_ROOM_SQL})` : ''}) LIMIT 1`,
     role === 'supervisor' ? [id, roomId, roomId] : [id, roomId],
   );
-  return rows[0] && Number(rows[0].messenger_only) ? 'messenger' : Boolean(rows[0]);
+  if (!rows[0]) return false;
+  return Number(rows[0].messenger_only) ? 'messenger' : storedAreas(rows[0]) || true;
 }
 
 module.exports = {

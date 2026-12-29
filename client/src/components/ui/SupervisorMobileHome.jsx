@@ -1,3 +1,4 @@
+import { mayOpenPage, useStaffAccess } from '../../staffAccess'
 import { Link } from 'react-router-dom'
 import { TilePicture } from './PageTitle'
 import { TierPicture } from './TierPicture'
@@ -119,6 +120,7 @@ const BASIC_STAT_ITEMS = [
 export function BasicMobileHome({ stats }) {
   const { unreadChatCount } = useAppLayout()
   const { features } = useRoomFeatures('basic')
+  const access = useStaffAccess()
 
   return (
     <div className="supervisor-mobile-home">
@@ -134,7 +136,7 @@ export function BasicMobileHome({ stats }) {
       </section>
 
       <nav className="supervisor-mobile-tiles" aria-label="Staff features">
-        {BASIC_HOME_TILES.filter((tile) => isPathOn(features, tile.to)).map((tile) => (
+        {BASIC_HOME_TILES.filter((tile) => isPathOn(features, tile.to) && mayOpenPage(access, tile.to)).map((tile) => (
           <Link
             key={tile.label}
             to={tile.to}

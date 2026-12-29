@@ -702,9 +702,9 @@ export function SupervisorDashboard() {
           <div className="page-header-copy">
             <div className="supervisor-banner-tags">
               <span className="page-header-kicker">Executive oversight</span>
-              {isMaster && <span className="master-badge">Master account</span>}
+              {isMaster && <span className="master-badge">{platformOwner ? 'All game rooms' : 'Master account'}</span>}
             </div>
-            <h1>{platformOwner ? 'Platform Owner' : 'CK Manager'}</h1>
+            <h1>{platformOwner ? 'Grandmaster' : 'CK Manager'}</h1>
             <p>Review applications, audits and player details.</p>
           </div>
         </div>

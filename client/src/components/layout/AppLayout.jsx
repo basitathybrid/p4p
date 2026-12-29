@@ -14,6 +14,7 @@ import { TopbarPanel } from '../ui/TopbarPanel'
 import roles from '../../data/roles'
 import { isChatLocked, isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
 import { MESSENGER_HOME, isMessengerPage } from '../../messengerOnly'
+import { mayOpenPage, mayUse, useStaffAccess } from '../../staffAccess'
 import config from '../../config'
 import { TASK_DONE_EVENT } from '../../taskDone'
 import { useProfilePicture } from '../../useProfilePicture'
@@ -117,6 +118,7 @@ export function PlainLayout({ route, children }) {
 
 function AppShell({ route, messengerOnly, children }) {
   const currentRole = roles[route]
+  const access = useStaffAccess()
   // Customers: start from the account loaded earlier, so the name and avatar don't blink to
   // placeholders when the player comes back from a game.
   const cachedSession = route === 'customer' ? recallCustomerData('session') : null
@@ -229,7 +231,7 @@ function AppShell({ route, messengerOnly, children }) {
   // Home Banners, Arrange Games, Send a Message, Request a Feature and Staff are only for the room's master supervisor account.
   const isMasterSupervisor = useIsMasterSupervisor(route === 'supervisor')
   const chatLocked = route === 'customer' && isChatLocked(roomFeatures)
-  const supportChatOn = isOn(roomFeatures, 'support_chat') && !chatLocked
+  const supportChatOn = isOn(roomFeatures, 'support_chat') && !chatLocked && mayUse(access, 'chat')
   // Supervisors and staff (basic users) share the same phone header, tiles and Home link.
   const isStaffPortal = route === 'supervisor' || route === 'basic'
   const [menuOpen, setMenuOpen] = useState(false)
@@ -476,7 +478,7 @@ function AppShell({ route, messengerOnly, children }) {
     }
 
     if (route === 'basic') {
-      loadPush('basic')
+      if (mayUse(access, 'chat')) loadPush('basic')
       const name = localStorage.getItem('p4p_basic_username')
       const email = localStorage.getItem('p4p_basic_email')
       if (name) {
@@ -530,7 +532,7 @@ function AppShell({ route, messengerOnly, children }) {
       })
       .catch(() => { if (!remembered) setDisplayUser(nextDisplayUser) })
     // Players: again on every page, so points and status stay current.
-  }, [route, currentRole.user, route === 'customer' ? location.pathname : ''])
+  }, [route, currentRole.user, route === 'customer' ? location.pathname : '', mayUse(access, 'chat')])
 
   // Game credit requests hold and use points, so keep the remembered session's points current.
   useEffect(() => {
@@ -746,7 +748,7 @@ function AppShell({ route, messengerOnly, children }) {
                 ? `${currentRole.path}/missions`
                 : currentRole.path,
             }))
-          ).filter((item) => isPathOn(roomFeatures, item.to) && (!messengerOnly || isMessengerPage(item.to))).map((item, index, items) => {
+          ).filter((item) => isPathOn(roomFeatures, item.to) && mayOpenPage(access, item.to) && (!messengerOnly || isMessengerPage(item.to))).map((item, index, items) => {
             const isSettingsPage = location.pathname.endsWith('/settings')
             // Several items still share a page (e.g. not-yet-built ones point at Home), so only the
             // first item for an address counts as the current page; the others highlight on hover only.
@@ -919,7 +921,7 @@ function AppShell({ route, messengerOnly, children }) {
                 <div className="toolbar-user-text">
                   <div className="toolbar-name">
                     {knownName}
-                    {route === 'supervisor' && isMasterSupervisor && <span className="master-badge" title="Master account: can change the home banners">Master</span>}
+                    {route === 'supervisor' && isMasterSupervisor && <span className="master-badge" title={platformOwner ? 'Controls every game room' : 'Master account of this game room'}>{platformOwner ? 'Grandmaster' : 'Master'}</span>}
                   </div>
                   <div className="toolbar-role">{route === 'supervisor' ? displayUser.email : knownName && (displayUser.email || displayUser.role)}</div>
                 </div>

@@ -33,6 +33,7 @@ function fakeDatabase() {
     if (sql.startsWith('SELECT (is_master = 1 OR is_platform_owner = 1) AS is_master FROM supervisors')) {
       return [tables.supervisors.filter((r) => r.id === params[0] && r.game_room_id === params[1] && r.is_active)];
     }
+    if (sql.startsWith('SELECT is_platform_owner FROM supervisors')) return [tables.supervisors.filter((r) => r.id === Number(params[0]) && r.is_active)];
     if (sql.includes('AS found FROM supervisors') || sql.includes('AS found FROM basic_users')) {
       const t = tableOf(sql);
       return [tables[t].filter((r) => r.id === Number(params[0]) && r.game_room_id === params[1] && r.is_active).map((r) => ({ found: 1, messenger_only: r.messenger_only }))];
@@ -45,8 +46,9 @@ function fakeDatabase() {
     if (sql.startsWith('INSERT INTO supervisors') || sql.startsWith('INSERT INTO basic_users')) {
       const t = tableOf(sql);
       const id = Math.max(...tables[t].map((r) => r.id)) + 1;
-      const [fullName, username, email, passwordHash, gameRoomId, messengerOnly] = params;
-      tables[t].push({ id, full_name: fullName, username, email, password_hash: passwordHash, is_master: 0, is_active: 1, game_room_id: gameRoomId, messenger_only: messengerOnly });
+      const [fullName, username, email, passwordHash] = params;
+      const [isMaster, gameRoomId, messengerOnly] = t === 'supervisors' ? [params[4], params[5]] : [0, params[4], params[5]];
+      tables[t].push({ id, full_name: fullName, username, email, password_hash: passwordHash, is_master: isMaster, is_active: 1, game_room_id: gameRoomId, messenger_only: messengerOnly });
       return [{ insertId: id }];
     }
     if (/^\s*SELECT id, full_name/.test(sql) && sql.includes('WHERE id = ? AND game_room_id = ?')) {
@@ -177,7 +179,8 @@ test('a username or email used by any staff account, in any room, is refused', a
       r = await call(base, sup(3, 2), 'POST', { role: 'basic', name: 'Digits', username: '5551234567', email: 'd@example.test' });
       assert.equal(r.status, 400, 'a username of digits only looks like a phone number');
       r = await call(base, sup(3, 2), 'POST', { role: 'master', name: 'Nope', username: 'nope', email: 'n@example.test' });
-      assert.equal(r.status, 400);
+      assert.equal(r.json.code, 'GRANDMASTER_ONLY', 'a master cannot add another master');
+      assert.ok(!fake.tables.supervisors.some((u) => u.username === 'nope'));
     });
   } finally {
     fake.restore();
@@ -279,6 +282,37 @@ test("a master gets their own room's player link; other staff get nothing", asyn
     });
   } finally {
     fake.restore();
+  }
+});
+
+test('what a basic user may open: only what is chosen, and nothing unknown', () => {
+  const { AREAS, mayOpen, readAreas, storedAreas, toColumns, effectiveAreas } = require('./staffAccess');
+  const opens = {
+    players: ['basic/customers', 'supervisor/customers?q=1', 'bonus/players/1919', 'internal/customers/1919/profile?page=1'],
+    edit_players: ['review/applications/1919', 'internal/customers/1919/status'],
+    tiers: ['tier-thresholds'],
+    game_credit: ['game-credit/config'],
+    missions: ['supervisor/missions'],
+    birthday: ['birthday/freeplay', 'birthday/birthdays'],
+    ids: ['birthday/verifications', 'birthday/verifications/1/image'],
+    chat: ['support/conversations', 'basic/push'],
+  };
+  assert.deepEqual(Object.keys(opens), AREAS);
+  for (const area of AREAS) {
+    for (const [other, paths] of Object.entries(opens)) for (const path of paths) assert.equal(mayOpen([area], `/api/${path}`), area === other, `${area}: ${path}`);
+    for (const path of ['auth/session', 'features', 'basic/profile', 'basic/summary', 'notifications']) assert.equal(mayOpen([area], `/api/${path}`), true);
+  }
+  for (const path of ['staff', 'supervisor/anything', 'feed/posts', 'something-new', 'birthday']) assert.equal(mayOpen(AREAS, `/api/${path}`), false, path);
+  assert.equal(readAreas([]), null);
+  assert.equal(readAreas(['staff']), null);
+  assert.equal(readAreas(['edit_players', 'chat']), null, 'changing players needs seeing them');
+  assert.deepEqual(readAreas(['chat', 'players']), ['players', 'chat']);
+  assert.deepEqual(toColumns(['chat']), { messengerOnly: 1, accessAreas: null });
+  assert.deepEqual(toColumns(AREAS), { messengerOnly: 0, accessAreas: null });
+  assert.equal(storedAreas({ access_areas: null }), null);
+  for (const areas of [['chat'], AREAS, ['players', 'tiers']]) {
+    const kept = toColumns(areas);
+    assert.deepEqual(effectiveAreas({ messenger_only: kept.messengerOnly, access_areas: kept.accessAreas }), areas);
   }
 });
 
