@@ -5,7 +5,7 @@ import { Icon } from './Icon'
 import { SupportAttachment } from './SupportAttachment'
 import { SupportFieldIcon } from './SupportFieldIcon'
 import { clearAnonymousSupportSession, SESSION_DETAILS_KEY, SESSION_ID_KEY, SESSION_TOKEN_KEY } from '../../anonymousSupportSession'
-import { formatSupportTime, getSupportAttachmentError, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, supportMessageTime, withSupportMessageTimes } from '../../supportChat'
+import { sendSupportFile, supportSendingText, formatSupportTime, getSupportAttachmentError, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, supportMessageTime, withSupportMessageTimes } from '../../supportChat'
 import { useGrowingBox, useKeyboardFit } from './chatFit'
 import './AnonymousSupportWidget.css'
 import { linkedRoomCode } from '../../gameRooms'
@@ -37,17 +37,16 @@ function readSession() {
   }
 }
 
-// Hidden while the platform owner has Support Chat switched off for this game room (the
-// public home page follows Freeplay Kingz). `boxed`: the button is a box of the page, drawn in `slot`. `label`: a wide
-// button with these words instead, also in `slot`.
-export default function AnonymousSupportWidget({ role = 'anonymous', boxed = false, slot = null, label = '', startOpen = false }) {
+// Hidden while the platform owner has Support Chat switched off for this game room.
+// `label`: a wide button with these words, drawn in `slot`, instead of the round one.
+export default function AnonymousSupportWidget({ role = 'anonymous', slot = null, label = '', startOpen = false }) {
   const { features } = useRoomFeatures(role === 'customer' ? 'customer' : undefined)
   // With LiveChat on, its button takes this one's place; signed-in players see ours locked in their menu.
   if (!isOn(features, 'support_chat') || isChatLocked(features)) return null
-  return <SupportWidget role={role} boxed={boxed} slot={slot} label={label} startOpen={startOpen} />
+  return <SupportWidget role={role} slot={slot} label={label} startOpen={startOpen} />
 }
 
-function SupportWidget({ role, boxed, slot, label, startOpen }) {
+function SupportWidget({ role, slot, label, startOpen }) {
   const isCustomer = role === 'customer'
   const [open, setOpen] = useState(startOpen)
   const [session, setSession] = useState(() => isCustomer
@@ -61,6 +60,9 @@ function SupportWidget({ role, boxed, slot, label, startOpen }) {
   const [error, setError] = useState('')
   const [connection, setConnection] = useState('Connecting')
   const [sending, setSending] = useState(false)
+  // Why a message was not sent. Kept apart from `error`, which every refresh clears.
+  const [sendError, setSendError] = useState('')
+  const [sentPercent, setSentPercent] = useState(null)
   const widgetBox = useRef(null)
   const messageBox = useRef(null)
   const [starting, setStarting] = useState(false)
@@ -342,7 +344,7 @@ function SupportWidget({ role, boxed, slot, label, startOpen }) {
     const message = text.trim()
     if ((!message && !file) || sending || !conversationUrl || fileError) return
     setSending(true)
-    setError('')
+    setSendError('')
     try {
       if (message) {
         await request(`${conversationUrl}/messages`, {
@@ -353,22 +355,17 @@ function SupportWidget({ role, boxed, slot, label, startOpen }) {
         setText('')
       }
       if (file) {
-        await request(`${conversationUrl}/attachments`, {
-          method: 'POST',
-          headers: {
-            'Content-Type': file.type || 'application/octet-stream',
-            'X-File-Name': encodeURIComponent(file.name),
-          },
-          body: file,
-        })
+        setSentPercent(0)
+        await sendSupportFile({ url: `${conversationUrl}/attachments`, token: session.token, file, onProgress: setSentPercent })
         setFile(null)
         if (fileInput.current) fileInput.current.value = ''
       }
       setRevision((value) => value + 1)
-    } catch (sendError) {
-      setError(sendError.message)
+    } catch (problem) {
+      setSendError(problem.message)
     } finally {
       setSending(false)
+      setSentPercent(null)
     }
   }
 
@@ -390,12 +387,12 @@ function SupportWidget({ role, boxed, slot, label, startOpen }) {
   const launcher = (
     <button
       type="button"
-      className={label ? 'game-rooms-submit' : boxed ? 'p4p-feature-card p4p-chat-card' : 'anonymous-support-launcher'}
+      className={label ? 'game-rooms-submit' : 'anonymous-support-launcher'}
       onClick={() => setOpen((value) => !value)}
       aria-label={`${open ? 'Close support chat' : label || 'Chat with us'}${unreadCount > 0 ? `, ${unreadCount} unread messages` : ''}${unreadError ? ', unread count unavailable' : ''}`}
       aria-expanded={open}
     >
-      {label ? <><Icon name="message" /><span>{label}</span></> : boxed ? <><span aria-hidden="true">💬</span><strong>Chat</strong></> : open ? <span aria-hidden="true">×</span> : <Icon name="message" />}
+      {label ? <><Icon name="message" /><span>{label}</span></> : open ? <span aria-hidden="true">×</span> : <Icon name="message" />}
       {unreadCount > 0 && <em className={label ? 'waiting-unread' : 'anonymous-support-unread'} aria-hidden="true">{unreadCount > 99 ? '99+' : unreadCount}</em>}
     </button>
   )
@@ -439,14 +436,15 @@ function SupportWidget({ role, boxed, slot, label, startOpen }) {
           {error && <p className="anonymous-support-error" role="alert">{error}</p>}
           <form className="anonymous-support-compose" onSubmit={send}>
             {fileError && <p id="anonymous-support-file-error" className="anonymous-support-error" role="alert">{fileError}</p>}
-            {file && <div className="anonymous-support-file"><Icon name="paperclip" /><span>{file.name}</span><button type="button" disabled={sending} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = '' }}>Remove</button></div>}
+            {sendError && <p className="anonymous-support-error" role="alert">{sendError}</p>}
+            {file && <div className="anonymous-support-file"><Icon name="paperclip" /><span>{file.name}</span>{sentPercent === null ? <button type="button" disabled={sending} onClick={() => { setFile(null); setSendError(''); if (fileInput.current) fileInput.current.value = '' }}>Remove</button> : <span className="support-file-sending" role="status">{supportSendingText(sentPercent)}</span>}{sentPercent !== null && <i style={{ width: `${sentPercent}%` }} />}</div>}
             <input
               ref={fileInput}
               id="anonymous-support-file"
               className="visually-hidden"
               type="file"
               accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v"
-              onChange={(event) => setFile(event.target.files[0] || null)}
+              onChange={(event) => { setFile(event.target.files[0] || null); setSendError('') }}
               aria-invalid={Boolean(fileError)}
               aria-describedby={fileError ? 'anonymous-support-file-error' : undefined}
               disabled={connection !== 'Connected' || sending}
@@ -494,8 +492,8 @@ function SupportWidget({ role, boxed, slot, label, startOpen }) {
           </>}
         </section>
       )}
-      {!boxed && !label && launcher}
-      {(boxed || label) && slot && createPortal(launcher, slot)}
+      {!label && launcher}
+      {label && slot && createPortal(launcher, slot)}
     </div>
   )
 }

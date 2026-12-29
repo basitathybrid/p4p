@@ -6,7 +6,7 @@ import { Icon } from '../ui/Icon'
 import { ROOM_STATUS_LABELS, linkedRoomCode, switchGameRoom } from '../../gameRooms'
 import { cleanRoomCode, roomProblem, typedRoomCode } from '../../roomCode'
 import { RoomChoice, useRoomChoice } from '../ui/RoomChoice'
-import { askForGameRoom, findRooms, needsRoomSearch, roomsToChoose } from '../../roomChoice'
+import { askForGameRoom, findRooms, needsRoomSearch, pageOfChosenRoom, roomsToChoose } from '../../roomChoice'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import './CustomerGameRooms.css'
 import { PageTitle, TilePicture } from '../ui/PageTitle'
@@ -120,7 +120,7 @@ export function ChooseGameRoomPage() {
     setBusyId(room.gameRoomId)
     setSwitchError('')
     try {
-      await switchGameRoom(room.gameRoomId)
+      await switchGameRoom(room.gameRoomId, pageOfChosenRoom(room))
     } catch (openError) {
       setSwitchError(openError.message)
       setBusyId(null)

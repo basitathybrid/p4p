@@ -40,6 +40,9 @@
   font-size: .85rem;
 }
 
+.support-attachment button.support-attachment-placeholder { padding: 10px; border: 1px solid #ffffff2e; box-shadow: none; cursor: pointer; }
+.support-attachment .support-attachment-note { margin: 0; color: #d3c4e8; font-size: .85rem; }
+
 .support-attachment .support-attachment-download {
   max-width: 100%;
   overflow-wrap: anywhere;

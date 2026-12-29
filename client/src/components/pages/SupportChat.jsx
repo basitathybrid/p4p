@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import config from '../../config'
-import { formatSupportTime, leaveSupportChat, formatSupportWaiting, getSupportAttachmentError, getSupportSenderName, getSupportWaitLevel, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED, supportMessageTime, withSupportMessageTimes } from '../../supportChat'
+import { sendSupportFile, supportSendingText, formatSupportTime, leaveSupportChat, formatSupportWaiting, getSupportAttachmentError, getSupportSenderName, getSupportWaitLevel, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED, supportMessageTime, withSupportMessageTimes } from '../../supportChat'
 import { useNavigate } from 'react-router-dom'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
@@ -82,6 +82,9 @@ export function SupportChatPage({ role }) {
   const [file, setFile] = useState(null)
   const fileError = getSupportAttachmentError(file)
   const [sending, setSending] = useState(false)
+  // Why a message was not sent. Kept apart from `error`, which every refresh clears.
+  const [sendError, setSendError] = useState('')
+  const [sentPercent, setSentPercent] = useState(null)
   const [revision, setRevision] = useState(0)
   const [conversationActive, setConversationActive] = useState(null)
   const [prechatDetails, setPrechatDetails] = useState(null)
@@ -197,6 +200,7 @@ export function SupportChatPage({ role }) {
     setPrechatDetails(null)
     setLoading(Boolean(phone))
     setFile(null)
+    setSendError('')
     if (fileInput.current) fileInput.current.value = ''
     pinnedToBottom.current = true
   }, [phone])
@@ -342,7 +346,7 @@ export function SupportChatPage({ role }) {
     event.preventDefault()
     if (sending || fileError || (!text.trim() && !file)) return
     setSending(true)
-    setError('')
+    setSendError('')
     pinnedToBottom.current = true
     try {
       if (text.trim()) {
@@ -350,19 +354,20 @@ export function SupportChatPage({ role }) {
         setText('')
       }
       if (file) {
-        await request(`${conversationUrl}/attachments`, { method: 'POST', headers: { 'Content-Type': file.type || 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) }, body: file })
+        setSentPercent(0)
+        await sendSupportFile({ url: `${conversationUrl}/attachments`, token, file, onProgress: setSentPercent })
         setFile(null)
         if (fileInput.current) fileInput.current.value = ''
       }
       if (isCustomer) trackEvent('chat_message_sent', { with_file: Boolean(file) })
       setRevision((value) => value + 1)
     } catch (err) {
-      setError(err.message)
+      if (openPhone.current === phone) setSendError(err.message)
       if (err.status === 409) {
         setConversationActive(false)
         setRevision((value) => value + 1)
       }
-    } finally { setSending(false) }
+    } finally { setSending(false); setSentPercent(null) }
   }
 
   // Puts a saved reply in the message box, to be read, changed and sent like any other message.
@@ -517,7 +522,7 @@ export function SupportChatPage({ role }) {
               {!isCustomer && phone.startsWith('anon:') && conversationActive === false && <p role="status">This visitor is no longer connected. Replies are disabled.</p>}
               <form className="support-compose" onSubmit={send}>
                 <label htmlFor="support-message" className="support-sr-only">Message</label>
-                <input ref={fileInput} id="support-file" className="support-sr-only" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v" onChange={(event) => setFile(event.target.files[0] || null)} aria-invalid={Boolean(fileError)} aria-describedby={fileError ? 'support-file-error' : undefined} disabled={repliesOff} />
+                <input ref={fileInput} id="support-file" className="support-sr-only" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v" onChange={(event) => { setFile(event.target.files[0] || null); setSendError('') }} aria-invalid={Boolean(fileError)} aria-describedby={fileError ? 'support-file-error' : undefined} disabled={repliesOff || sending} />
                 <label htmlFor="support-file" className="support-round-button support-attach-button" title={`Attach a photo, video or PDF, up to ${SUPPORT_MAX_ATTACHMENT_LABEL}`}><Icon name="paperclip" /><span className="support-sr-only">Attachment (images, PDF, MP4, MOV, 3GP or WebM, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</span></label>
                 {!isCustomer && <button type="button" className="support-round-button" title="Saved replies" aria-label="Saved replies" disabled={repliesOff} onClick={() => setSavedOpen(true)}><Icon name="saved-reply" /></button>}
                 {slashList.length > 0 && !repliesOff && (
@@ -532,7 +537,8 @@ export function SupportChatPage({ role }) {
                 )}
                 <textarea id="support-message" ref={messageBox} value={text} onChange={onMessageChange} onKeyDown={onMessageKey} aria-controls={slashList.length ? 'support-slash' : undefined} aria-activedescendant={slashList.length ? `support-slash-${slashList[slashIndex].id}` : undefined} enterKeyHint="send" maxLength={4000} rows={1} placeholder={isCustomer ? 'Type a message' : 'Message or /'} title={isCustomer ? undefined : 'Type / for a saved reply'} disabled={repliesOff} />
                 {fileError && <div id="support-file-error" className="status-banner error" role="alert">{fileError}</div>}
-                {file && <div className="support-file-chip"><Icon name={file.fromSavedReply ? 'image' : 'paperclip'} /><span className="support-file-name">{file.name}</span><button type="button" disabled={sending} onClick={() => { setFile(null); if (fileInput.current) fileInput.current.value = '' }}>Remove</button></div>}
+                {sendError && <div className="status-banner error" role="alert">{sendError}</div>}
+                {file && <div className="support-file-chip"><Icon name={file.fromSavedReply ? 'image' : 'paperclip'} /><span className="support-file-name">{file.name}</span>{sentPercent === null ? <button type="button" disabled={sending} onClick={() => { setFile(null); setSendError(''); if (fileInput.current) fileInput.current.value = '' }}>Remove</button> : <span className="support-file-sending" role="status">{supportSendingText(sentPercent)}</span>}{sentPercent !== null && <i style={{ width: `${sentPercent}%` }} />}</div>}
                 <button type="submit" className="support-round-button" title="Send" aria-label={sending ? 'Sending' : 'Send'} disabled={sending || Boolean(fileError) || repliesOff || (!text.trim() && !file)}><Icon name="send" /></button>
               </form>
             </>}

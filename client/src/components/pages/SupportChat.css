@@ -80,7 +80,7 @@
 
 @media (min-width: 701px) and (min-height: 501px) {
   .support-chat-layout:has(.support-inbox) {
-    height: clamp(500px, 70vh, 800px);
+    height: clamp(500px, 66vh, 800px);
     grid-template-rows: minmax(0, 1fr);
   }
   .support-inbox { display: flex; flex-direction: column; min-height: 0; }
@@ -203,6 +203,7 @@
 
 /* Message bubbles: name and time on one line, then the text. */
 .support-messages {
+  position: relative; /* holds its hidden labels, which otherwise make the page itself endless */
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -308,9 +309,13 @@
 /* A chosen file and its error go on their own line above the message box. */
 .support-compose .support-file-chip,
 .support-compose .status-banner { flex: 1 0 100%; order: -1; box-sizing: border-box; margin: 0; }
+.support-compose .status-banner.error { padding: 7px 12px; border: 1px solid #ff6b8a66; border-radius: 10px; background: #3a0d26; color: #ffb3c4; font-size: .85rem; line-height: 1.35; }
 .support-file-chip { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 0 6px; }
 .support-file-chip > svg { flex: none; width: 18px; height: 18px; color: #ffd95a; }
 .support-file-name { flex: 1; min-width: 0; overflow: hidden; color: #e2d4f1; font-size: .85rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.support-file-chip { position: relative; }
+.support-file-chip > .support-file-sending { flex: none; color: #ffd95a; font-size: .82rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.support-file-chip > i { position: absolute; bottom: -4px; left: 0; height: 3px; border-radius: 3px; background: linear-gradient(90deg, #a600ff, #ffd95a); transition: width .25s linear; }
 .support-chat .support-file-chip button { flex: none; padding: 5px 10px; font-size: .82rem; }
 
 @media (max-width: 700px), (max-height: 500px) {
@@ -530,3 +535,8 @@
 
 /* The staff have not approved this player yet. */
 .support-conversation-list button .support-waiting { color: #ffc27a; font-weight: 700; }
+
+/* Computers: a chosen file takes its room from the list, so the send button stays on the screen. */
+@media (min-width: 1025px) and (min-height: 501px) {
+  .support-chat-customer .support-messages:has(~ .support-compose .support-file-chip) { max-height: calc(55vh - 100px); }
+}

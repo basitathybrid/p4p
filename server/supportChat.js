@@ -121,6 +121,18 @@ function validateFile(type, data) {
   return null;
 }
 
+// The type a chat file really has. Phones and computers go by the name's ending, and pictures
+// saved from a website often have the wrong one (or none), so the file itself decides.
+const CHAT_FILE_TYPES = ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf', 'video/3gpp', 'video/3gpp2', 'video/quicktime', 'video/mp4', 'video/webm'];
+
+function chatFileType(type, data) {
+  if (Buffer.isBuffer(data) && data.length >= 12 && /^ftyp(hei|hev|mif1|msf1)/.test(data.toString('ascii', 4, 12))) return 'image/heic';
+  if (!validateFile(type, data)) return type;
+  // For .mov, validateFile also takes an MP4: only a real one is called that here.
+  const isMp4 = !validateFile('video/mp4', data);
+  return CHAT_FILE_TYPES.find((other) => !(other === 'video/quicktime' && isMp4) && !validateFile(other, data)) || type;
+}
+
 // A player still waiting for approval may ask the staff questions too; one who was turned down may not.
 const CHAT_STATUSES = "('approved', 'pending_review')";
 
@@ -501,9 +513,9 @@ router.post('/conversations/:phone/messages', authorizeConversation, express.jso
 router.post('/conversations/:phone/attachments', authorizeConversation,
   express.raw({ type: () => true, limit: MAX_ATTACHMENT_BYTES }),
   async (req, res) => {
-    const type = String(req.header('content-type') || '').toLowerCase().split(';')[0];
+    const type = chatFileType(String(req.header('content-type') || '').toLowerCase().split(';')[0], req.body);
     const error = validateFile(type, req.body);
-    if (error) return res.status(400).json({ success: false, message: error });
+    if (error) return res.status(400).json({ success: false, message: /declared type/.test(error) ? 'This file can’t be opened. Please choose a photo, a video or a PDF.' : error });
     let name;
     try { name = decodeURIComponent(String(req.header('x-file-name') || 'attachment')); } catch {
       return res.status(400).json({ success: false, message: 'Invalid file name.' });
@@ -575,4 +587,4 @@ function startChatRetention() {
   timer.unref();
 }
 
-module.exports = { router, startChatRetention, deleteExpiredMessages, validateFile };
+module.exports = { router, startChatRetention, deleteExpiredMessages, validateFile, chatFileType };

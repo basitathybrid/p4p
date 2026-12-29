@@ -14,6 +14,8 @@ export function SupportAttachment({ message, load, onDownload, onResize }) {
   const [state, setState] = useState('idle')
   const [visible, setVisible] = useState(false)
   const [full, setFull] = useState(false)
+  // Some computers have no player for iPhone videos: they give an error, or sound without a picture.
+  const [unplayable, setUnplayable] = useState(false)
 
   useEffect(() => () => { if (urlRef.current) URL.revokeObjectURL(urlRef.current) }, [])
 
@@ -60,13 +62,14 @@ export function SupportAttachment({ message, load, onDownload, onResize }) {
           ? <button type="button" className="support-attachment-image" onClick={() => setFull(true)} aria-label={`View ${message.attachmentName} full size`}>
               <img src={url} alt={message.attachmentName} onLoad={onResize} />
             </button>
-          : <div className="support-attachment-placeholder" role="status">
-              {state === 'failed' ? 'Photo could not be shown' : 'Loading photo…'}
-            </div>
+          : state === 'failed'
+            ? <button type="button" className="support-attachment-placeholder" onClick={fetchPreview}>Photo could not be shown. Tap to try again</button>
+            : <div className="support-attachment-placeholder" role="status">Loading photo…</div>
       )}
-      {kind === 'video' && (
+      {kind === 'video' && unplayable && <p className="support-attachment-note" role="status">This device can’t play this video here. Download it to watch it.</p>}
+      {kind === 'video' && !unplayable && (
         state === 'ready'
-          ? <video src={url} controls playsInline autoPlay onLoadedMetadata={onResize} aria-label={message.attachmentName} />
+          ? <video src={url} controls playsInline autoPlay onError={() => setUnplayable(true)} onLoadedMetadata={(event) => { if (!event.currentTarget.videoWidth) setUnplayable(true); onResize?.() }} aria-label={message.attachmentName} />
           : <button type="button" className="support-attachment-play" onClick={fetchPreview} disabled={state === 'loading'}>
               {state === 'loading' ? 'Loading video…' : state === 'failed' ? 'Video could not be loaded. Try again' : '▶ Play video'}
             </button>

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { askForGameRoom, findRooms, mustChooseGameRoom, needsRoomSearch } from './roomChoice.js'
+import { askForGameRoom, findRooms, mustChooseGameRoom, needsRoomSearch, pageOfChosenRoom } from './roomChoice.js'
 
 const storage = () => {
   const kept = new Map()
@@ -17,6 +17,18 @@ test('after signing in, every player page waits until a game room is opened', ()
   assert.equal(mustChooseGameRoom('/customer/join-room/', kept), false)
   askForGameRoom(false, kept)
   assert.equal(mustChooseGameRoom('/customer', kept), false)
+})
+
+test('coming from the home page\'s Chat button, the chosen room opens on its chat', () => {
+  const kept = storage()
+  askForGameRoom(true, kept)
+  assert.equal(pageOfChosenRoom({ status: 'approved' }, kept), '/customer')
+  askForGameRoom(true, kept, true)
+  assert.equal(mustChooseGameRoom('/customer/chat', kept), true)
+  assert.equal(pageOfChosenRoom({ status: 'approved' }, kept), '/customer/chat')
+  assert.equal(pageOfChosenRoom({ status: 'pending_review' }, kept), '/customer/waiting?chat=1')
+  askForGameRoom(true, kept)
+  assert.equal(pageOfChosenRoom({ status: 'approved' }, kept), '/customer')
 })
 
 test('game rooms are found by words of the name in any order, or by part of the ID', () => {

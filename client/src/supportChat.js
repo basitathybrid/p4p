@@ -12,7 +12,7 @@ export function isHeicFile(file) {
 export function getSupportAttachmentError(file) {
   if (isHeicFile(file)) return SUPPORT_HEIC_MESSAGE
   return file && file.size > SUPPORT_MAX_ATTACHMENT_BYTES
-    ? `Attachments must be ${SUPPORT_MAX_ATTACHMENT_LABEL} or smaller. Please choose another file.`
+    ? `This file is too big (${Math.ceil(file.size / 1024 / 1024)} MB). The limit is ${SUPPORT_MAX_ATTACHMENT_LABEL}.${/^video\//.test(file.type || '') ? ' Please trim the video or send a shorter one.' : ' Please choose a smaller one.'}`
     : ''
 }
 
@@ -93,4 +93,31 @@ export function supportMessageTime(message) {
 export function leaveSupportChat(navigate, historyState = typeof window === 'undefined' ? null : window.history.state) {
   if (historyState && historyState.idx > 0) navigate(-1)
   else navigate('/customer')
+}
+
+export const SUPPORT_UPLOAD_LOST = 'The file was not sent: the connection was lost. Please try again.'
+
+// Sends a chat file and says how much of it has gone out (0 to 100), which fetch cannot do.
+export function sendSupportFile({ url, token, file, onProgress, Request = window.XMLHttpRequest }) {
+  return new Promise((resolve, reject) => {
+    const request = new Request()
+    request.open('POST', url)
+    request.setRequestHeader('Authorization', `Bearer ${token}`)
+    request.setRequestHeader('Content-Type', file.type || 'application/octet-stream')
+    request.setRequestHeader('X-File-Name', encodeURIComponent(file.name))
+    request.upload.onprogress = (event) => { if (event.lengthComputable) onProgress(Math.floor((event.loaded / event.total) * 100)) }
+    request.onerror = () => reject(new Error(SUPPORT_UPLOAD_LOST))
+    request.onload = () => {
+      if (request.status >= 200 && request.status < 300) { resolve(); return }
+      let message = ''
+      try { message = JSON.parse(request.responseText).message } catch { /* not an answer of our server */ }
+      reject(Object.assign(new Error(message || `The file was not sent (${request.status}). Please try again.`), { status: request.status }))
+    }
+    request.send(file)
+  })
+}
+
+// Next to the file's name while it goes out. At 100 the server is still putting it away.
+export function supportSendingText(percent) {
+  return percent >= 100 ? 'Almost done…' : `Sending ${percent}%`
 }

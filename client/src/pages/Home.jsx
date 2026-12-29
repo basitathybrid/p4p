@@ -7,8 +7,7 @@ import '../assets/homeExtras.css'
 import city from '../assets/play4perks-extracted/city-artwork.jpg'
 import diamond from '../assets/play4perks-extracted/diamond-artwork.jpg'
 import gift from '../assets/play4perks-extracted/gift-box-artwork.jpg'
-import AnonymousSupportWidget from '../components/ui/AnonymousSupportWidget'
-import { LiveChatBox } from '../components/ui/LiveChatButton'
+import { HomeChat } from '../components/ui/HomeChat'
 import { HOME_PATH } from '../routes'
 import rulesPicture from '../assets/gold/rules.svg'
 import { HOME_INFO, LAUNCH_AT } from '../data/homeInfo'
@@ -29,7 +28,6 @@ export default function Home() {
   const [launching, setLaunching] = useState(() => Boolean(timeUntil(LAUNCH_AT)))
   const [info, setInfo] = useState(null)
   const [full, setFull] = useState(() => window.matchMedia(FULL_SCREEN).matches)
-  const [chatSlot, setChatSlot] = useState(null)
   const stageRef = useRef(null)
   const frameRef = useRef(null)
   const menuRef = useRef(null)
@@ -376,7 +374,7 @@ export default function Home() {
             </button>
           ))}
           {/* Chat is the fourth box here, so no floating button covers the page. */}
-          {full && <><div className="p4p-chat-slot" ref={setChatSlot} /><LiveChatBox /></>}
+          {full && <HomeChat boxed />}
         </section>
 
         <Link to="/signup" className="p4p-gift-banner">
@@ -391,7 +389,7 @@ export default function Home() {
       </div>
       </div>
       {info && <HomeInfoPopup info={info} onClose={() => setInfo(null)} />}
-      <AnonymousSupportWidget boxed={full} slot={chatSlot} />
+      {!full && <HomeChat />}
     </main>
   )
 }

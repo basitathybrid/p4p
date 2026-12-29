@@ -1,11 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { formatSupportTime, formatSupportWaiting, getSupportAttachmentError, getSupportPreviewKind, getSupportSenderName, getSupportWaitLevel, leaveSupportChat, SUPPORT_MAX_ATTACHMENT_BYTES, supportMessageTime, withSupportMessageTimes } from './supportChat.js'
+import { formatSupportTime, formatSupportWaiting, getSupportAttachmentError, getSupportPreviewKind, getSupportSenderName, getSupportWaitLevel, leaveSupportChat, SUPPORT_MAX_ATTACHMENT_BYTES, supportMessageTime, withSupportMessageTimes, sendSupportFile, supportSendingText } from './supportChat.js'
 
 test('support attachments show a validation message only above the size limit', () => {
   assert.equal(getSupportAttachmentError(null), '')
   assert.equal(getSupportAttachmentError({ size: SUPPORT_MAX_ATTACHMENT_BYTES }), '')
   assert.match(getSupportAttachmentError({ size: SUPPORT_MAX_ATTACHMENT_BYTES + 1 }), /50 MB/)
+  assert.match(getSupportAttachmentError({ size: 80 * 1024 * 1024, type: 'video/mp4' }), /too big \(80 MB\).*trim the video/)
 })
 
 test('anonymous support messages use the visitor name when available', () => {
@@ -71,4 +72,26 @@ test('leaving the chat goes back to the previous page, or to the dashboard when 
   leaveSupportChat(navigate, { idx: 0 })
   leaveSupportChat(navigate, null)
   assert.deepEqual(calls, [-1, '/customer', '/customer'])
+})
+
+test('sending a file says how far it is, and why it was not sent', async () => {
+  const send = async (finish) => {
+    const seen = { headers: {}, percent: [] }
+    class Request {
+      upload = {}
+      open(method, url) { seen.url = `${method} ${url}` }
+      setRequestHeader(name, value) { seen.headers[name] = value }
+      send() { this.upload.onprogress({ lengthComputable: true, loaded: 45.9, total: 100 }); finish(this) }
+    }
+    seen.error = await sendSupportFile({ url: '/x', token: 't', file: { name: 'my video.mov', type: '' }, onProgress: (value) => seen.percent.push(value), Request }).then(() => null, (error) => error)
+    return seen
+  }
+  const answer = (status, responseText) => (request) => { Object.assign(request, { status, responseText }); request.onload() }
+  const sent = await send(answer(201, '{}'))
+  assert.deepEqual([sent.error, sent.percent, sent.url, sent.headers['Content-Type'], sent.headers['X-File-Name']], [null, [45], 'POST /x', 'application/octet-stream', 'my%20video.mov'])
+  const refused = await send(answer(400, '{"message":"Too big."}'))
+  assert.deepEqual([refused.error.message, refused.error.status], ['Too big.', 400])
+  assert.match((await send(answer(404, '<html>'))).error.message, /not sent \(404\)/)
+  assert.match((await send((request) => request.onerror())).error.message, /connection was lost/)
+  assert.deepEqual([supportSendingText(45), supportSendingText(100)], ['Sending 45%', 'Almost done…'])
 })

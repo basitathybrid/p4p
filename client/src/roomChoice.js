@@ -1,15 +1,23 @@
 // Set at every sign-in and cleared once the player opens a room, so the game room screen
 // can't be skipped with the back button, a refresh or by reopening the app.
 const CHOICE_KEY = 'p4p_choose_room'
+const CHAT = 'chat'
 const CHOICE_PATHS = ['/customer/choose-room', '/customer/join-room']
 
-export function askForGameRoom(ask, storage = window.localStorage) {
-  if (ask) storage.setItem(CHOICE_KEY, '1')
+// `forChat`: they came from the home page's Chat button, so the room opens on its chat.
+export function askForGameRoom(ask, storage = window.localStorage, forChat = false) {
+  if (ask) storage.setItem(CHOICE_KEY, forChat ? CHAT : '1')
   else storage.removeItem(CHOICE_KEY)
 }
 
+// The page a chosen room opens on.
+export function pageOfChosenRoom(room, storage = window.localStorage) {
+  if (storage.getItem(CHOICE_KEY) !== CHAT) return '/customer'
+  return room.status === 'approved' ? '/customer/chat' : '/customer/waiting?chat=1'
+}
+
 export function mustChooseGameRoom(pathname, storage = window.localStorage) {
-  return storage.getItem(CHOICE_KEY) === '1' && !CHOICE_PATHS.includes(pathname.replace(/\/+$/, ''))
+  return Boolean(storage.getItem(CHOICE_KEY)) && !CHOICE_PATHS.includes(pathname.replace(/\/+$/, ''))
 }
 
 // The rooms a player can open, the one used last first.

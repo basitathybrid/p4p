@@ -14,10 +14,27 @@ require('./gameRooms').isActiveStaff = async () => true; // staff accounts here 
 require('./roomFeatures').readFeatureRows = async () => [];
 const { app } = require('./index');
 const { signCustomerToken, signSupervisorToken, signBasicUserToken, signAnonymousSupportToken } = require('./auth');
-const { validateFile, deleteExpiredMessages } = require('./supportChat');
+const { validateFile, chatFileType, deleteExpiredMessages } = require('./supportChat');
 
 const prechatDetails = { facebookName: 'Player Name', currentIssue: 'Need help', groupName: 'My Group' };
 const startChatOptions = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(prechatDetails) };
+
+test('a chat file is what it holds, whatever its name says', () => {
+  const jpeg = Buffer.from([255, 216, 255, 224]);
+  const mp4 = Buffer.from('0000ftypisom');
+  const mov = Buffer.from('0000ftypqt  ');
+  assert.equal(chatFileType('image/png', jpeg), 'image/jpeg');
+  assert.equal(chatFileType('application/octet-stream', jpeg), 'image/jpeg');
+  assert.equal(chatFileType('image/jpeg', jpeg), 'image/jpeg');
+  assert.equal(chatFileType('application/octet-stream', mp4), 'video/mp4');
+  assert.equal(chatFileType('video/mp4', mov), 'video/quicktime');
+  assert.equal(chatFileType('video/quicktime', mov), 'video/quicktime');
+  assert.equal(chatFileType('application/octet-stream', Buffer.from('0000ftyp3gp4')), 'video/3gpp');
+  // An iPhone photo with a .jpg name still gets the iPhone photo message.
+  assert.equal(chatFileType('image/jpeg', Buffer.from('0000ftypheic')), 'image/heic');
+  assert.match(validateFile(chatFileType('image/png', Buffer.from('hello')), Buffer.from('hello')), /does not match/);
+  assert.match(validateFile(chatFileType('text/html', Buffer.from('<html>')), Buffer.from('<html>')), /Only/);
+});
 
 test('unread counts and read receipts are scoped to each recipient and shared by staff', async () => {
   const originalQuery = db.query;

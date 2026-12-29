@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { Icon } from '../ui/Icon'
 import { UsFlag } from '../ui/UsFlag'
@@ -22,6 +22,8 @@ const sanitizePhoneInput = (value) => {
 
 export function CustomerLoginPage() {
   const navigate = useNavigate()
+  // From the home page's Chat button: straight to the chat once a game room is chosen.
+  const forChat = Boolean(useLocation().state?.chat)
   const [form, setForm] = useState({ identifier: '', password: '' })
   const [fieldErrors, setFieldErrors] = useState({})
   const [showPasswordReset, setShowPasswordReset] = useState(false)
@@ -46,8 +48,8 @@ export function CustomerLoginPage() {
     trackEvent('login', { method })
     // Every sign-in asks which game room to open (unless no room has the player as a member).
     const chooseRoom = data.role === 'customer' && Boolean(data.needsRoomChoice)
-    askForGameRoom(chooseRoom)
-    return chooseRoom ? '/customer/choose-room' : '/customer'
+    askForGameRoom(chooseRoom, undefined, forChat)
+    return chooseRoom ? '/customer/choose-room' : forChat ? '/customer/chat' : '/customer'
   }
 
   const handleChange = (event) => {

@@ -31,8 +31,7 @@
   line-height: 1;
 }
 
-.anonymous-support-launcher > .anonymous-support-unread,
-.p4p-chat-card > .anonymous-support-unread {
+.anonymous-support-launcher > .anonymous-support-unread {
   position: absolute;
   top: -5px;
   right: -5px;
@@ -543,3 +542,8 @@
 .anonymous-support.is-typing .anonymous-support-panel { max-height: 100%; margin-bottom: 0; }
 .anonymous-support.is-typing .anonymous-support-panel.is-chat { height: 100%; }
 .anonymous-support.is-tight .anonymous-support-header { display: none; }
+
+/* How much of a file has gone out. */
+.anonymous-support-file { position: relative; }
+.anonymous-support-file > .support-file-sending { flex: none; color: #ffd95a; font-size: .82rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.anonymous-support-file > i { position: absolute; bottom: -4px; left: 0; height: 3px; border-radius: 3px; background: linear-gradient(90deg, #a600ff, #ffd95a); transition: width .25s linear; }
