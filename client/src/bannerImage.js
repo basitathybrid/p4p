@@ -25,7 +25,7 @@ function loadImage(file) {
   })
 }
 
-function toBlob(canvas, quality) {
+export function toBlob(canvas, quality) {
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality))
 }
 
@@ -167,7 +167,7 @@ export function solidArea(data, width, height) {
   return right < 0 ? { x: 0, y: 0, width, height } : { x: left, y: top, width: right - left + 1, height: bottom - top + 1 }
 }
 
-function drawPart(image, part, size) {
+export function drawPart(image, part, size) {
   const canvas = document.createElement('canvas')
   Object.assign(canvas, size)
   const context = canvas.getContext('2d')

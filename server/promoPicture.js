@@ -12,7 +12,8 @@ const { requireFeature } = require('./roomFeatures');
 
 const MAX_PICTURE_BYTES = 1024 * 1024;
 const PICTURE_TYPES = new Set(['image/png', 'image/jpeg']);
-const KINDS = ['first_players', 'happy_hour'];
+// 'championship' is the picture of its prize: a PNG stands free, a JPG gets a frame.
+const KINDS = ['first_players', 'happy_hour', 'championship'];
 
 const router = express.Router();
 const staffOnly = [requireSupervisorAuth, requireFeature('promos')];
@@ -26,6 +27,16 @@ async function promoPictures(gameRoomId) {
   } catch (error) {
     console.error('load promo pictures failed:', error);
     return {};
+  }
+}
+
+async function prizePicture(gameRoomId) {
+  try {
+    const [[row]] = await db.query("SELECT version, image_type FROM promo_pictures WHERE game_room_id = ? AND kind = 'championship'", [gameRoomId]);
+    return row ? { room: gameRoomId, version: row.version, cutout: row.image_type === 'image/png' } : null;
+  } catch (error) {
+    console.error('load prize picture failed:', error);
+    return null;
   }
 }
 
@@ -87,4 +98,4 @@ router.get('/:roomId/:kind/image', async (req, res) => {
   }
 });
 
-module.exports = { router, promoPictures };
+module.exports = { router, promoPictures, prizePicture };

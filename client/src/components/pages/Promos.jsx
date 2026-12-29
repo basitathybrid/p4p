@@ -470,7 +470,7 @@ function SupervisorPromos() {
           const card = { open: open === key, onOpen: () => setChosen(open === key ? null : key) }
           return promo
             ? <PromoSettings key={key} {...card} promo={promo} edit={asked[key]} pointsPerDollar={data.pointsPerDollar} today={data.today} latestRun={data.runs.find((run) => run.kind === key)} onSaved={load} onWinners={choose} onRemoved={removed} />
-            : key === 'championship' ? <ChampionshipPromo key={key} {...card} contest={contest} send={sendContest} edit={asked[key]} onBoard={() => choose(1, 'leaderboard')} onRemoved={() => removed(key)} />
+            : key === 'championship' ? <ChampionshipPromo key={key} {...card} contest={contest} send={sendContest} edit={asked[key]} onBoard={() => choose(1, 'leaderboard')} onReload={loadContest} onRemoved={() => removed(key)} />
             : <CommentPromo key={key} {...card} rewards={comments.data.rewards} pointsPerDollar={comments.data.pointsPerDollar} onSaved={comments.load} onWinners={chooseComments} />
         })}
         {!shown.length && <p className="gc-muted">{cards.length ? 'No promo found.' : 'No promos yet. Add one above.'}</p>}

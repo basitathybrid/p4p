@@ -21,7 +21,8 @@
 .tv-banner strong { position: relative; display: grid; font-style: italic; font-synthesis: style; font-weight: 800; letter-spacing: -.04em; line-height: 1.02; text-transform: uppercase; white-space: nowrap; }
 .tv-banner strong > span { font-size: clamp(17px, 6cqw, 40px); text-shadow: 0 2px 0 rgba(20, 0, 50, .6); }
 .tv-banner strong em { color: #ff8df0; font-style: inherit; }
-.tv-banner strong > b { padding-right: .12em; background: linear-gradient(100deg, #ffc629 30%, #fffbe0 47%, #fff 50%, #fffbe0 53%, #ffb318 70%) 100% 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; font-size: clamp(21px, 7.7cqw, 52px); font-weight: 800; animation: tv-shine 4.5s ease-in-out infinite; }
+.tv-banner strong > b { padding-right: .12em; background: linear-gradient(100deg, #ffc629 30%, #fffbe0 47%, #fff 50%, #fffbe0 53%, #ffb318 70%) 100% 0 / 300% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; font-size: calc(clamp(21px, 7.7cqw, 52px) * var(--fit, 1)); font-weight: 800; animation: tv-shine 4.5s ease-in-out infinite; }
+.tv-banner strong > b > span { display: block; }
 .tv-how { color: #f3e6ff; font-size: clamp(10.6px, 3.1cqw, 19px); font-weight: 600; letter-spacing: -.02em; line-height: 1.25; }
 .tv-how b { color: #ffd34f; }
 .tv-row { display: flex; align-items: center; gap: 9px; margin-top: 2px; white-space: nowrap; }

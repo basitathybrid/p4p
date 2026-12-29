@@ -4,7 +4,10 @@ const { addDays, easternIso } = require('./easternTime');
 
 // The official rules name Freeplay Kingz and its sponsor, so only that room can hold it.
 const CONTEST_ROOM_ID = 1;
-const DEFAULTS = { start: '2027-01-01', end: '2027-01-30', loginDays: 5, minReferrals: 20 };
+// The prize has a short name for the pictures and a full name and a value (US dollars) for the
+// official rules. Its picture is kept with the promos' pictures (promoPicture.js).
+const DEFAULTS = { start: '2027-01-01', end: '2027-01-30', loginDays: 5, minReferrals: 20, prizeName: '55” Smart TV', prizeFull: 'Samsung 55-inch Smart TV', prizeValue: 599 };
+const PRIZE = ['prizeName', 'prizeFull', 'prizeValue'];
 
 const parseJson = (value) => (typeof value === 'string' ? JSON.parse(value) : value);
 
@@ -39,4 +42,4 @@ async function isContestRunning(conn, gameRoomId) {
   return require('./roomFeatures').isFeatureOn(gameRoomId, 'promos', conn);
 }
 
-module.exports = { CONTEST_ROOM_ID, DEFAULTS, contestTimes, contestState, getContest, isContestShown, isContestRunning };
+module.exports = { CONTEST_ROOM_ID, DEFAULTS, PRIZE, contestTimes, contestState, getContest, isContestShown, isContestRunning };

@@ -15,7 +15,7 @@ test('Referral Championship, from switching on to the winner', { skip: !ready &&
 
   const [ANN, BOB] = ['12125550201', '12125550202'];
   const one = async (sql, params) => (await db.query(sql, params))[0][0];
-  const clean = async () => { await db.query('DELETE FROM championships'); await db.query('DELETE FROM championship_exclusions'); await db.query("DELETE FROM push_subscriptions WHERE phone LIKE '121255502%'"); await db.query("DELETE FROM push_log WHERE push_key LIKE 'championship:%'"); await resetSignupState(); };
+  const clean = async () => { await db.query('DELETE FROM championships'); await db.query("DELETE FROM promo_pictures WHERE kind = 'championship'"); await db.query("DELETE FROM notifications WHERE event_key LIKE '%promo:champion%'"); await db.query('DELETE FROM championship_exclusions'); await db.query("DELETE FROM push_subscriptions WHERE phone LIKE '121255502%'"); await db.query("DELETE FROM push_log WHERE push_key LIKE 'championship:%'"); await resetSignupState(); };
   await clean();
   await db.query("INSERT INTO supervisors (username, email, password_hash, full_name, game_room_id, is_active) VALUES ('it-champ', 'it-champ@example.test', 'x', 'IT Super', 1, 1) ON DUPLICATE KEY UPDATE is_active = 1");
   const supervisor = await one("SELECT id FROM supervisors WHERE username = 'it-champ'");
@@ -75,6 +75,18 @@ test('Referral Championship, from switching on to the winner', { skip: !ready &&
   const looked = await call('GET', `referrals/code/${mine.code}`);
   assert.deepEqual([looked.status, looked.body.friendReward], [200, 0]);
 
+  // The prize: a TV until staff change it, before the first day only; its picture can change at any time.
+  assert.equal(mine.rules.prizeName, '55” Smart TV');
+  const ps5 = { prizeName: 'PS5', prizeFull: 'Sony PlayStation 5', prizeValue: 499.99 };
+  assert.equal((await call('PUT', 'championship/settings', staff, { ...rules, ...ps5, enabled: true })).body.code, 'RUNNING');
+  assert.equal((await call('PUT', 'championship/settings', staff, { ...rules, ...ps5, prizeValue: 0, enabled: false })).status, 400);
+  const upload = (type, bytes) => fetch(`http://127.0.0.1:${server.address().port}/api/promo-picture/championship`, { method: 'PUT', headers: { Authorization: `Bearer ${staff}`, 'Content-Type': type }, body: Buffer.from(bytes, 'base64') });
+  assert.equal((await upload('image/png', 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==')).status, 200);
+  const pictured = (await call('GET', 'championship/me', token(ANN))).body.picture;
+  assert.equal(pictured.cutout, true);
+  assert.equal((await fetch(`http://127.0.0.1:${server.address().port}/api/promo-picture/1/championship/image?v=${pictured.version}`)).headers.get('content-type'), 'image/png');
+  assert.deepEqual((await call('GET', 'promos/me', token(ANN))).body.championship.picture, pictured);
+
   // One phone notification, a minute after it was switched on.
   await db.query("INSERT INTO push_subscriptions (phone, endpoint_hash, endpoint, p256dh, auth, promos) VALUES (?, REPEAT('c', 64), 'https://fcm.googleapis.com/x', 'k', 'a', 1) ON DUPLICATE KEY UPDATE phone = VALUES(phone), active = 1", [ANN]);
   const told = async () => { const titles = []; await processPush({ send: async (device, message) => { titles.push(message.title); return 'sent'; } }); return titles.filter((title) => title.includes('Smart TV')).length; };
@@ -116,7 +128,7 @@ test('Referral Championship, from switching on to the winner', { skip: !ready &&
 
   // The winner: only after the end, only the first, only with enough referrals.
   assert.equal((await call('POST', 'championship/winner', staff, { phone: ANN })).status, 409);
-  const over = (changes) => db.query('UPDATE championships SET rules = ? WHERE game_room_id = 1', [JSON.stringify({ ...rules, start: addDays(today, -8), end: addDays(today, -1), ...changes })]);
+  const over = (changes) => db.query('UPDATE championships SET rules = ? WHERE game_room_id = 1', [JSON.stringify({ ...rules, ...ps5, start: addDays(today, -8), end: addDays(today, -1), ...changes })]);
   // Everything a day earlier, so that it lies inside the days that are over.
   await db.query("UPDATE referrals SET joined_at_eastern = joined_at_eastern - INTERVAL 6 DAY, joined_at_utc = joined_at_utc - INTERVAL 6 DAY WHERE inviter_phone IN (?, ?)", [ANN, BOB]);
   await db.query('UPDATE applications SET reviewed_at = reviewed_at - INTERVAL 6 DAY WHERE phone LIKE ?', ['121255502%']);
@@ -129,6 +141,14 @@ test('Referral Championship, from switching on to the winner', { skip: !ready &&
   assert.equal((await call('POST', 'championship/winner', staff, { phone: ANN })).status, 409);
   assert.deepEqual((await call('GET', 'championship/me', token(BOB))).body.winner, { name: 'Ann E.', qualified: 2 });
   assert.equal((await one("SELECT COUNT(*) AS n FROM notifications WHERE recipient_id = ? AND event_key LIKE '%promo:champion%'", [ANN])).n, 1);
+  assert.equal((await one("SELECT title FROM notifications WHERE recipient_id = ? AND event_key LIKE '%promo:champion%'", [ANN])).title, 'You won the PS5! 🏆');
+  // A finished contest keeps its prize; the next one can have another.
+  const done = { ...rules, start: addDays(today, -8), end: addDays(today, -1) };
+  assert.equal((await call('PUT', 'championship/settings', staff, { ...done, ...ps5, prizeName: 'iPhone', enabled: true })).body.code, 'FINISHED');
+  const next = (await call('PUT', 'championship/settings', staff, { ...rules, start: addDays(today, 1), end: addDays(today, 20), ...ps5, prizeName: ' Apple  iPhone ', enabled: false })).body.contest;
+  assert.deepEqual([next.rules.prizeName, next.rules.prizeValue, next.winner], ['Apple iPhone', 499.99, null]);
+  // An app that is still an older version sends no prize: it stays.
+  assert.equal((await call('PUT', 'championship/settings', staff, { ...rules, start: addDays(today, 1), end: addDays(today, 21), enabled: false })).body.contest.rules.prizeName, 'Apple iPhone');
 
   // Deleting a player leaves nothing of them behind; removing the contest hides it.
   await call('PUT', 'championship/settings', staff, { ...rules, start: addDays(today, -6), end: addDays(today, 20), enabled: true });

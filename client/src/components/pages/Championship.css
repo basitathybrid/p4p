@@ -16,6 +16,7 @@
 .champ-words h1 { background: linear-gradient(180deg, #fff 25%, #c9a6ff); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: clamp(17.5px, 5.5vw, 44px); font-style: italic; font-synthesis: style; font-weight: 800; letter-spacing: -.045em; word-spacing: .1em; line-height: 1.08; text-transform: uppercase; white-space: nowrap; }
 .champ-words h1 em { display: block; padding-right: .1em; background: linear-gradient(180deg, #fff0b0, #ffc629 55%, #f29a13); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .champ-prize { padding: 4px 8px !important; border-radius: 4px; background: linear-gradient(90deg, rgba(122, 43, 224, .25), #6a1fd0 25%, #6a1fd0 75%, rgba(122, 43, 224, .1)); font-size: clamp(12px, 3.6vw, 23px); font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+.champ-prize.is-long { white-space: normal; text-wrap: balance; line-height: 1.2; }
 .champ-motto { white-space: nowrap; color: #f0e4ff; font-size: clamp(11.5px, 3.2vw, 18px); font-style: italic; font-synthesis: style; }
 .champ-motto span, .champ-foot b span { display: inline-flex; align-items: center; gap: 8px; }
 .champ-motto span::before, .champ-motto span::after, .champ-foot b span::before, .champ-foot b span::after { width: 20px; height: 1.5px; background: linear-gradient(90deg, transparent, #ffc83d); content: ''; }

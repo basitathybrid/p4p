@@ -14,7 +14,7 @@ const { requireCustomerAuth } = require('./auth');
 const { featureOnSql } = require('./roomFeatures');
 const { easternDateString, easternIso, missionDayString, toEasternWallTime } = require('./easternTime');
 const { DEFAULTS, NAMES, nextHappyHour } = require('./promos');
-const { contestState } = require('./championshipState');
+const { DEFAULTS: CONTEST_DEFAULTS, contestState } = require('./championshipState');
 const { hash, claim, deliver, usedElsewhere, answer, refuse } = require('./pushTools');
 const { staffNews } = require('./staffPush');
 
@@ -183,11 +183,11 @@ async function promoNews(now, send) {
     [PROMO_LOOK_BACK_MINUTES, PROMO_WAIT_SECONDS],
   );
   for (const { roomId, rules: stored, switchedOn } of contests) {
-    const rules = parseJson(stored);
+    const rules = { ...CONTEST_DEFAULTS, ...parseJson(stored) };
     const state = contestState(rules, now);
     if (state === 'over' || !await claim(`championship:${roomId}:${switchedOn}`)) continue;
     const from = new Date(`${rules.start}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'long', day: 'numeric' });
-    sent += await tellRoom(roomId, { title: 'Win a FREE 55” Smart TV 🏆', body: `${state === 'soon' ? `From ${from}: invite` : 'Invite'} the most friends in our Referral Championship. No purchase necessary.`, url: '/customer/championship', tag: 'championship' }, send);
+    sent += await tellRoom(roomId, { title: `Win a FREE ${rules.prizeName} 🏆`, body: `${state === 'soon' ? `From ${from}: invite` : 'Invite'} the most friends in our Referral Championship. No purchase necessary.`, url: '/customer/championship', tag: 'championship' }, send);
   }
 
   const [posts] = await db.query(

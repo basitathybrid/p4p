@@ -93,6 +93,16 @@
 .pm-look > small { color: #a993c4; font-size: .78rem; }
 .pm-look-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 
+.pm-prize { margin: 4px 0 0; padding: 0; border: 0; }
+.pm-prize > .pm-fields { margin-top: 2px; }
+.pm-prize > .pm-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pm-prize > .pm-fields > :nth-child(2) { grid-column: 1 / -1; order: 3; }
+.pm-look-buttons .pm-cut { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; color: #fff; font-size: .85rem; font-weight: 600; cursor: pointer; }
+.pm-cut input { width: 18px; height: 18px; accent-color: #ffc83d; }
+.pm-page .pm-prize-line { display: flex; align-items: center; gap: 6px; margin: 9px 0 0; color: #dccbf5; font-size: 13.5px; }
+.pm-prize-line svg { flex: none; width: 18px; height: 18px; color: #ffc83d; }
+.pm-prize-line b { color: #fff; }
+
 /* ===== The staff's list of promos (Damian's design, 2026-12-29; PromoShell.jsx). ===== */
 .pm-page { --pm-gold: linear-gradient(180deg, #ffd97a, #a8702c 45%, #ffc24d); --pm-violet: linear-gradient(180deg, #d08bff, #7a3fd0 45%, #b45cff); --pm-fill: linear-gradient(180deg, #2c0d55, #160531); width: 100%; max-width: 760px; margin: 0 auto; }
 .pm-page button { font-family: inherit; }

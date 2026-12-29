@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { contestDays, contestLine, contestProblem, countdown, neededText, officialRules, qualifiedPoints, referralLabel } from './championship.js'
+import { TV, prizeLines, contestDays, contestLine, contestProblem, countdown, neededText, officialRules, qualifiedPoints, referralLabel } from './championship.js'
 
 const rules = { start: '2027-01-01', end: '2027-01-30', loginDays: 5, minReferrals: 20 }
 const times = { startsAt: '2027-01-01T00:00:00-05:00', endsAt: '2027-01-31T00:00:00-05:00' }
@@ -31,11 +31,24 @@ test('the official rules follow the settings, and the page says the same', () =>
 })
 
 test("the staff's form", () => {
-  const draft = { start: '2027-01-01', end: '2027-01-30', loginDays: '5', minReferrals: '20' }
+  const draft = { start: '2027-01-01', end: '2027-01-30', loginDays: '5', minReferrals: '20', prizeName: 'PS5', prizeFull: 'Sony PlayStation 5', prizeValue: '499.99' }
   assert.equal(contestProblem(draft, '2026-12-29'), '')
   assert.match(contestProblem({ ...draft, end: '2026-12-01' }), /after the first/)
   assert.match(contestProblem({ ...draft, end: '2027-01-03' }), /shorter/)
   assert.match(contestProblem({ ...draft, minReferrals: '' }), /least/)
   assert.match(contestProblem(draft, '2027-02-01'), /already over/)
+  assert.match(contestProblem({ ...draft, prizeName: ' ' }), /name of the prize/)
+  assert.match(contestProblem({ ...draft, prizeValue: '' }), /retail value/)
   assert.equal(referralLabel({ stage: 'active', days: 3 }, rules).label, '3 of 5 days')
+})
+
+test('another prize: the rules name it, and its name fits the banner', () => {
+  const text = JSON.stringify(officialRules({ ...rules, prizeName: 'PS5', prizeFull: 'Sony PlayStation 5', prizeValue: 499.99 }))
+  assert.ok(text.includes('One Sony PlayStation 5. Retail Value: $499.99.') && text.includes('Amazon and the maker of the prize are not'))
+  assert.ok(!/TV|Samsung/.test(text))
+  assert.ok(JSON.stringify(officialRules(rules)).includes('One Samsung 55-inch Smart TV. Retail Value: $599.00.'))
+  assert.deepEqual(prizeLines(TV.prizeName), { lines: ['55” Smart TV'], size: 1 })
+  assert.deepEqual(prizeLines('PS5'), { lines: ['PS5'], size: 1 })
+  assert.deepEqual(prizeLines('Apple iPhone 17 Pro Max').lines, ['Apple iPhone', '17 Pro Max'])
+  assert.ok(prizeLines('Supercalifragilistic').size < .7)
 })

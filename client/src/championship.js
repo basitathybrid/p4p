@@ -1,5 +1,22 @@
 // The Referral Championship (Damian, 2026-12-29): its countdown, its words and its official rules.
 
+// What the contest gives away until staff change it. An answer from before it could be changed has no prize.
+export const TV = { prizeName: '55” Smart TV', prizeFull: 'Samsung 55-inch Smart TV', prizeValue: 599 }
+export const prizeName = (rules) => rules?.prizeName || TV.prizeName
+export const isTv = (rules) => prizeName(rules) === TV.prizeName
+
+// The name in big letters: on one line, or on two of about the same length, and how much smaller
+// than the TV's name it has to be to fit.
+export function prizeLines(name) {
+  let lines = [name]
+  if (name.length > 13) {
+    const splits = [...name.matchAll(/ /g)].map(({ index }) => [name.slice(0, index), name.slice(index + 1)])
+    const longest = (pair) => Math.max(...pair.map((line) => line.length))
+    if (splits.length) lines = splits.reduce((best, pair) => (longest(pair) < longest(best) ? pair : best))
+  }
+  return { lines, size: Math.min(1, 12 / Math.max(...lines.map((line) => line.length))) }
+}
+
 const DAY = 86400000
 const WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
 const day = (value) => new Date(`${value}T12:00:00Z`)
@@ -55,13 +72,18 @@ export function contestProblem(draft, today) {
   if (!(days >= 1 && days <= 60)) return 'The days a friend must sign in must be from 1 to 60.'
   if (days > length) return 'The contest is shorter than the days a friend must sign in.'
   if (!(least >= 1 && least <= 1000)) return 'The least referrals to win must be from 1 to 1,000.'
-  return today && draft.end < today ? 'The last day is already over.' : ''
+  if (today && draft.end < today) return 'The last day is already over.'
+  if (!draft.prizeName.trim()) return 'Type the name of the prize.'
+  if (!draft.prizeFull.trim()) return 'Type the full name of the prize for the official rules.'
+  const value = Number(draft.prizeValue)
+  return value >= 1 && value <= 100000 ? '' : 'Type the retail value of the prize.'
 }
 
 // The official rules as Damian sent them. The days and numbers follow the contest's settings, so
 // the text and the counting never disagree.
 export function officialRules(rules) {
-  const { start, end, loginDays, minReferrals } = rules
+  const { start, end, loginDays, minReferrals, prizeFull, prizeValue } = { ...TV, ...rules }
+  const value = prizeValue.toLocaleString('en-US', { minimumFractionDigits: 2 })
   return {
     title: `Freeplay Kingz ${contestDays(rules)} Day Referral Championship`,
     lead: 'NO PURCHASE OR DEPOSIT NECESSARY TO ENTER OR WIN.',
@@ -72,11 +94,11 @@ export function officialRules(rules) {
       { title: 'Qualified Referrals', text: ['A referral qualifies when the referred individual:', ['Is a brand-new, eligible Play4Perks member.', "Registers using the participant's unique referral link or code.", 'Successfully verifies their account.', `Logs into Play4Perks on at least ${numberWord(loginDays)} separate day${loginDays === 1 ? '' : 's'} during the contest period.`, 'Maintains an account in good standing.'], 'Each eligible individual may count as one qualified referral.'] },
       { title: 'Minimum Requirement', text: [`Participants must obtain at least ${minReferrals} qualified referrals to be eligible to win. If no participant reaches ${minReferrals} qualified referrals, no prize will be awarded, subject to applicable law.`] },
       { title: 'Winner Selection', text: ['The eligible participant with the highest number of qualified referrals at the end of the contest wins. In the event of a tie, the participant who first reached the winning number of qualified referrals wins. Winner selection is based on verified referral performance, not a random drawing.'] },
-      { title: 'Grand Prize', text: ['One Samsung 55-inch Smart TV. Retail Value: $599.00. The prize will be ordered through Amazon and delivered to the verified winner at no cost, within 10 days of the official winner announcement. The winner is responsible for any applicable taxes.'] },
+      { title: 'Grand Prize', text: [`One ${prizeFull}. Retail Value: $${value}. The prize will be ordered through Amazon and delivered to the verified winner at no cost, within 10 days of the official winner announcement. The winner is responsible for any applicable taxes.`] },
       { title: 'Fraud and Abuse', text: ['The following activities are prohibited:', ['Fake or duplicate accounts.', 'Self-referrals.', 'Automated registrations.', 'Account manipulation.', 'Misleading advertising or unsolicited spam.', 'Any fraudulent activity intended to manipulate the leaderboard.'], 'Violations may result in referral removal or disqualification.'] },
       { title: 'Leaderboard and Verification', text: ['Leaderboard rankings are provisional until all referrals have been reviewed and verified by OPOS Solutions LLC.'] },
       { title: 'Independent Promotion', text: ['This contest is separate from all paid referral bonuses, cashback programs and other Play4Perks promotions. Purchases, deposits, gameplay and spending do not affect eligibility, qualification or leaderboard rankings.'] },
-      { title: 'General Conditions', text: ['Participation constitutes acceptance of these official rules. The promotion is subject to applicable federal, state and local laws. Amazon and Samsung are not sponsors or administrators of this promotion.', 'VOID WHERE PROHIBITED BY LAW.', 'WWW.PLAY4PERKS.COM'] },
+      { title: 'General Conditions', text: [`Participation constitutes acceptance of these official rules. The promotion is subject to applicable federal, state and local laws. Amazon and ${prizeFull === TV.prizeFull ? 'Samsung' : 'the maker of the prize'} are not sponsors or administrators of this promotion.`, 'VOID WHERE PROHIBITED BY LAW.', 'WWW.PLAY4PERKS.COM'] },
     ],
   }
 }

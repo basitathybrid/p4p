@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import config from '../../config'
-import { contestDays, countdown, neededText, officialRules, qualifiedPoints, shortDay } from '../../championship'
+import { contestDays, countdown, isTv, neededText, officialRules, prizeName, qualifiedPoints, shortDay } from '../../championship'
 import { referralLink } from '../../referrals'
 import { useNow } from '../../useNow'
 import { useRemembered } from '../../useRemembered'
 import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import { Icon } from '../ui/Icon'
-import { PrizeTv } from '../ui/PrizeTv'
+import { Prize } from '../ui/Prize'
 import './Championship.css'
 import { useRefreshes } from '../../live'
 
@@ -94,6 +94,7 @@ function OfficialRules({ rules }) {
 function Contest({ data }) {
   const { me, rules, top, state } = data
   const running = state !== 'over'
+  const prize = prizeName(rules)
   return (
     <div className="champ-page">
       <header className="champ-hero">
@@ -101,11 +102,11 @@ function Contest({ data }) {
         <div className="champ-words">
           <span className="champ-pill"><Icon name="crown" /> Play4Perks Exclusive</span>
           <h1>{contestDays(rules)}-Day Referral <em>Championship</em></h1>
-          <p className="champ-prize">Win a FREE 55” Smart TV</p>
+          <p className={`champ-prize${prize.length > 12 ? ' is-long' : ''}`}>Win a FREE {prize}</p>
           <p className="champ-motto"><span>Invite. Compete. Win.</span></p>
         </div>
-        <PrizeTv className="champ-tv" />
-        <p className="champ-lead">The member with the most qualified referrals wins a <b>FREE SMART TV.</b></p>
+        <Prize rules={rules} picture={data.picture} className="champ-tv" />
+        <p className="champ-lead">The member with the most qualified referrals wins a <b>FREE {isTv(rules) ? 'SMART TV' : prize}.</b></p>
         <Clock data={data} />
       </header>
 
@@ -143,7 +144,7 @@ function Contest({ data }) {
         <ol className="champ-steps">
           <li><i><Icon name="upload" /></i>Share your referral link</li>
           <li><i><Icon name="users" /></i>Friends join and verify</li>
-          <li><i><Icon name="crown" /></i>The most qualified referrals wins the TV</li>
+          <li><i><Icon name="crown" /></i>The most qualified referrals wins the {isTv(rules) ? 'TV' : prize}</li>
         </ol>
       </section>
 

@@ -1,5 +1,5 @@
 // The 30 Day Referral Championship (Damian, 2026-12-29): the player with the most qualified
-// referrals wins a TV. Everything is counted from what the app stores, each time it is asked, so
+// referrals wins the prize, at first a TV. Everything is counted from what the app stores, each time it is asked, so
 // nothing can run out of step. Purchases, deposits and play are never read here: the official
 // rules say that they do not matter.
 //
@@ -14,7 +14,8 @@ const { createNotification } = require('./notificationService');
 const { requestRoomId } = require('./gameRooms');
 const { getOrCreateCode } = require('./referrals');
 const { addDays } = require('./easternTime');
-const { contestTimes, contestState, getContest } = require('./championshipState');
+const { PRIZE, contestTimes, contestState, getContest } = require('./championshipState');
+const { prizePicture } = require('./promoPicture');
 
 const TOP = 4;
 const STAFF_TOP = 200;
@@ -26,6 +27,17 @@ const isDay = (value) => /^\d{4}-\d{2}-\d{2}$/.test(value) && addDays(value, 0) 
 const whole = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
 const daysIn = ({ start, end }) => Math.round((Date.parse(end) - Date.parse(start)) / 86400000) + 1;
 
+// The prize as the staff typed it. An app opened before prizes could change sends none: it stays.
+function readPrize(body) {
+  if (PRIZE.every((key) => body?.[key] === undefined)) return { prize: {} };
+  const [prizeName, prizeFull] = [body.prizeName, body.prizeFull].map((value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : ''));
+  const { prizeValue } = body;
+  if (!prizeName || prizeName.length > 30) return { error: 'The prize needs a name of 30 letters at most.' };
+  if (!prizeFull || prizeFull.length > 80) return { error: 'The full name of the prize can have 80 letters at most.' };
+  if (typeof prizeValue !== 'number' || !(prizeValue >= 1 && prizeValue <= 100000) || Math.abs(prizeValue * 100 - Math.round(prizeValue * 100)) > 1e-6) return { error: 'The retail value must be from $1 to $100,000.' };
+  return { prize: { prizeName, prizeFull, prizeValue } };
+}
+
 function readRules(body) {
   const { start, end, loginDays, minReferrals } = body || {};
   if (typeof start !== 'string' || typeof end !== 'string' || !isDay(start) || !isDay(end)) return { error: 'Choose the first and the last day.' };
@@ -35,7 +47,8 @@ function readRules(body) {
   if (!whole(loginDays, 1, 60)) return { error: 'The days a friend must sign in must be from 1 to 60.' };
   if (loginDays > length) return { error: 'The contest is shorter than the days a friend must sign in.' };
   if (!whole(minReferrals, 1, 1000)) return { error: 'The least referrals to win must be from 1 to 1,000.' };
-  return { rules: { start, end, loginDays, minReferrals } };
+  const { prize, error } = readPrize(body);
+  return error ? { error } : { rules: { start, end, loginDays, minReferrals, ...prize } };
 }
 
 // "Mike J.": other players see no more than this.
@@ -123,8 +136,8 @@ async function loadStandings(conn, gameRoomId, rules) {
 async function contestCard(conn, gameRoomId) {
   const contest = await getContest(conn, gameRoomId);
   if (!contest?.enabled) return null;
-  const { start, end } = contest.rules;
-  return { state: contestState(contest.rules), ...contestTimes(contest.rules), rules: { start, end }, winner: contest.winner };
+  const { start, end, prizeName } = contest.rules;
+  return { state: contestState(contest.rules), ...contestTimes(contest.rules), rules: { start, end, prizeName }, picture: await prizePicture(gameRoomId), winner: contest.winner };
 }
 
 // ---------- Routes ----------
@@ -159,7 +172,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
     const top = ranked.slice(0, TOP).map(line);
     if (mine?.rank > TOP) top.push(line(mine));
     return res.json({
-      success: true, state: contestState(contest.rules), ...contestTimes(contest.rules), rules: contest.rules, winner: contest.winner,
+      success: true, state: contestState(contest.rules), ...contestTimes(contest.rules), rules: contest.rules, picture: await prizePicture(gameRoomId), winner: contest.winner,
       me: { qualified: mine?.qualified || 0, pending: mine?.pending || 0, rank: mine?.rank || null, out: Boolean(out) },
       top, code: await getOrCreateCode(phone, gameRoomId), roomCode: String(me.room_code),
     });
@@ -171,7 +184,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
 const forStaff = async (conn, gameRoomId) => {
   const contest = await getContest(conn, gameRoomId);
   if (!contest) return { contest: null };
-  return { contest: { ...contest, state: contestState(contest.rules), ...contestTimes(contest.rules), players: contest.removed ? [] : (await loadStandings(conn, gameRoomId, contest.rules)).slice(0, STAFF_TOP) } };
+  return { contest: { ...contest, picture: await prizePicture(gameRoomId), state: contestState(contest.rules), ...contestTimes(contest.rules), players: contest.removed ? [] : (await loadStandings(conn, gameRoomId, contest.rules)).slice(0, STAFF_TOP) } };
 };
 
 router.get('/manage', requireSupervisorAuth, async (req, res) => {
@@ -208,14 +221,16 @@ async function change(req, res, what, work) {
 const json = express.json({ limit: '4kb' });
 
 router.put('/settings', requireSupervisorAuth, json, (req, res) => {
-  const { rules, error } = readRules(req.body);
+  const { rules: sent, error } = readRules(req.body);
   const enabled = req.body?.enabled;
   if (error || typeof enabled !== 'boolean') return refuse(res, 400, 'VALIDATION_ERROR', error || 'Choose on or off.');
   return change(req, res, 'save championship', async (conn, before, gameRoomId) => {
+    const rules = { ...before.rules, ...sent };
     const changed = JSON.stringify(Object.entries(rules).sort()) !== JSON.stringify(Object.entries(before.rules).sort());
     // Players joined under these rules, so they stay as they are while it runs.
     if (changed && before.enabled && contestState(before.rules) === 'on') return { refused: [409, 'RUNNING', 'The contest has started, so its rules can no longer change.'] };
     if (enabled && !before.enabled && contestState(rules) === 'over') return { refused: [400, 'VALIDATION_ERROR', 'The last day is already over. Choose later days first.'] };
+    if (before.winner && rules.start === before.rules.start && PRIZE.some((key) => rules[key] !== before.rules[key])) return { refused: [409, 'FINISHED', 'This contest already has its winner. For a new prize, choose the first day of the next contest too.'] };
     // Other dates are a new contest, which has no winner yet.
     const winner = changed && rules.start !== before.rules.start ? null : before.winner;
     await conn.query(
@@ -263,7 +278,7 @@ router.post('/winner', requireSupervisorAuth, json, (req, res) => change(req, re
   if (first.phone !== req.body?.phone) return { refused: [409, 'ALREADY_CHANGED', 'The ranking has changed. Reload the page and look again.'] };
   await conn.query('UPDATE championships SET winner = ?, updated_by = ? WHERE game_room_id = ?', [JSON.stringify({ name: shortName(first.name), qualified: first.qualified }), actorName(req), gameRoomId]);
   await createNotification({
-    connection: conn, gameRoomId, recipientRole: 'customer', recipientId: first.phone, type: 'success', title: 'You won the Smart TV! 🏆',
+    connection: conn, gameRoomId, recipientRole: 'customer', recipientId: first.phone, type: 'success', title: `You won the ${contest.rules.prizeName}! 🏆`,
     message: `You had the most qualified referrals (${first.qualified}) in the Referral Championship. Our team will contact you about the delivery.`,
     eventKey: `promo:champion:${contest.rules.start}`, actionUrl: '/customer/championship', metadata: { kind: 'promo', actionLabel: 'See the results' },
   });
@@ -271,4 +286,4 @@ router.post('/winner', requireSupervisorAuth, json, (req, res) => change(req, re
   return null;
 }));
 
-module.exports = { router, readRules, shortName, referralStage, standings, loadStandings, contestCard };
+module.exports = { router, readRules, readPrize, shortName, referralStage, standings, loadStandings, contestCard };

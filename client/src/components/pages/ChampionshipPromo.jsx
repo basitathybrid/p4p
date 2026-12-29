@@ -1,7 +1,10 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
-import { contestDays, contestLine, contestProblem, referralLabel, shortDay } from '../../championship'
+import { BANNER_TYPES } from '../../bannerImage'
+import { contestDays, contestLine, contestProblem, isTv, referralLabel, shortDay } from '../../championship'
+import { makePrizePicture } from '../../prizePicture'
+import { ChampionshipBanner } from '../ui/ChampionshipBanner'
 import { formatPoints, matchesSearch } from '../../promos'
 import { Icon } from '../ui/Icon'
 import { OFF_FIRST, PromoShell, PromoTiles } from './PromoShell'
@@ -34,11 +37,70 @@ export function useChampionship() {
   return { contest, load, send }
 }
 
-const ABOUT = 'The player with the most qualified referrals wins a Smart TV.'
-const toDraft = ({ rules }) => ({ start: rules.start, end: rules.end, loginDays: String(rules.loginDays), minReferrals: String(rules.minReferrals) })
-const fromDraft = (draft) => ({ ...draft, loginDays: Number(draft.loginDays), minReferrals: Number(draft.minReferrals) })
+// Saves the prize's picture, or takes it away.
+async function sendPicture(picture) {
+  const response = await fetch(config.REST_API.Promos.Picture('championship'), {
+    method: picture ? 'PUT' : 'DELETE', body: picture?.blob,
+    headers: { ...(picture ? { 'Content-Type': picture.type } : {}), Authorization: `Bearer ${localStorage.getItem('p4p_supervisor_token')}` },
+  })
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(data?.message || 'The picture could not be saved. Please try again.')
+}
 
-export function ChampionshipPromo({ contest, send, open, onOpen, edit, onBoard, onRemoved }) {
+// The prize in the staff's form: its names, its value and its picture, with the banner as players
+// will see it. `picture` is undefined while it is not touched, null when it is taken away.
+function PrizeFields({ contest, draft, change, field, fixed, picture, setPicture, onError }) {
+  const [busy, setBusy] = useState(false)
+  const fileRef = useRef(null)
+  const shown = picture === undefined ? contest.picture : picture
+  const renamed = draft.prizeName.trim() !== contest.rules.prizeName
+  const make = async (file, keepBackground) => {
+    setBusy(true)
+    onError('')
+    try {
+      setPicture(await makePrizePicture(file, keepBackground))
+    } catch (problem) {
+      onError(problem.message)
+    }
+    setBusy(false)
+  }
+  const picked = (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (file) make(file, false)
+  }
+  // The official rules must never keep the old prize: a new name starts the other two again.
+  const rename = (event) => {
+    const prizeName = event.target.value.slice(0, 30)
+    const { rules } = contest
+    const same = prizeName.trim() === rules.prizeName
+    const touched = ![rules.prizeFull, draft.prizeName].includes(draft.prizeFull)
+    change({ prizeName, prizeFull: same ? rules.prizeFull : touched ? draft.prizeFull : prizeName, prizeValue: same ? String(rules.prizeValue) : draft.prizeName.trim() === rules.prizeName ? '' : draft.prizeValue })
+  }
+  return (
+    <div className="pm-look pm-prize">
+      <b>Prize</b>
+      <div aria-hidden="true"><ChampionshipBanner preview championship={{ ...contest, state: contest.state === 'over' ? 'soon' : contest.state, rules: { ...contest.rules, prizeName: draft.prizeName.trim() || 'Prize' }, picture: shown }} /></div>
+      <input ref={fileRef} type="file" accept={BANNER_TYPES.join(',')} aria-label="Prize picture file" hidden onChange={picked} />
+      <div className="pm-look-buttons">
+        <button type="button" className="gc-btn" disabled={busy} onClick={() => fileRef.current?.click()}><Icon name="upload" /> {busy ? 'Working…' : shown ? 'Change picture' : 'Upload picture'}</button>
+        {shown && <button type="button" className="gc-btn is-no" disabled={busy} onClick={() => setPicture(null)}>Remove picture</button>}
+        {picture?.plain && <label className="pm-cut"><input type="checkbox" checked={picture.cutout} disabled={busy} onChange={(event) => make(picture.file, !event.target.checked)} /> Cut out the background</label>}
+      </div>
+      <small>{renamed && picture === undefined && shown ? 'This is still the old picture. Upload one of the new prize.' : 'Best: a photo of the item on a plain white or see-through background.'}</small>
+      <div className="pm-fields">
+        <label className="pm-field"><b>Prize name</b><span className="gc-money"><input value={draft.prizeName} maxLength={30} placeholder="PS5" disabled={fixed} onChange={rename} /></span></label>
+        {field('prizeFull', 'Full name, for the rules', { type: 'text', maxLength: 80, placeholder: 'Sony PlayStation 5' })}
+        <label className="pm-field"><b>Retail value</b><span className="gc-money"><span>$</span><input inputMode="decimal" value={draft.prizeValue} disabled={fixed} placeholder="499.99" onChange={(event) => { if (/^\d{0,6}(\.\d{0,2})?$/.test(event.target.value)) change({ prizeValue: event.target.value }) }} /></span></label>
+      </div>
+    </div>
+  )
+}
+const toDraft = ({ rules }) => ({ start: rules.start, end: rules.end, loginDays: String(rules.loginDays), minReferrals: String(rules.minReferrals), prizeName: rules.prizeName, prizeFull: rules.prizeFull, prizeValue: String(rules.prizeValue) })
+const fromDraft = (draft) => ({ ...draft, loginDays: Number(draft.loginDays), minReferrals: Number(draft.minReferrals), prizeName: draft.prizeName.trim(), prizeFull: draft.prizeFull.trim(), prizeValue: Number(draft.prizeValue) })
+
+export function ChampionshipPromo({ contest, send, open, onOpen, edit, onBoard, onRemoved, onReload }) {
+  const [picture, setPicture] = useState(undefined)
   const [draft, setDraft] = useState(() => toDraft(contest))
   const [editing, setEditing] = useState(Boolean(edit))
   const [asked, setAsked] = useState(edit)
@@ -68,11 +130,17 @@ export function ChampionshipPromo({ contest, send, open, onOpen, edit, onBoard, 
   }
   const save = (event) => {
     event.preventDefault()
-    if (saving || problem || (!dirty && !flipped)) return
+    if (saving || problem || (!dirty && !flipped && picture === undefined)) return
     run(async () => {
-      await send(API.Save, 'PUT', { ...fromDraft(draft), enabled: on })
-      setStatus(!flipped ? 'Saved.' : on ? 'Switched on. Players can see it now.' : 'Switched off. Players no longer see it.')
+      if (dirty || flipped) await send(API.Save, 'PUT', { ...fromDraft(draft), enabled: on })
       setFlipped(false)
+      if (picture !== undefined) {
+        await sendPicture(picture)
+        await onReload()
+        notifyAuditLogUpdated()
+        setPicture(undefined)
+      }
+      setStatus(!flipped ? 'Saved.' : on ? 'Switched on. Players can see it now.' : 'Switched off. Players no longer see it.')
       setEditing(false)
     })
   }
@@ -87,7 +155,7 @@ export function ChampionshipPromo({ contest, send, open, onOpen, edit, onBoard, 
   )
 
   return (
-    <PromoShell id="championship" picture="trophy" title="Referral Championship" about={ABOUT} state={card} open={open} onOpen={onOpen} on={on} onSwitch={(value) => { setStatus(''); setError(''); setRemoving(false); setFlipped(value !== enabled) }} live={enabled} onRemove={takeOff}>
+    <PromoShell id="championship" picture="trophy" title="Referral Championship" about={`The player with the most qualified referrals wins a ${isTv(rules) ? 'Smart TV' : rules.prizeName}.`} state={card} open={open} onOpen={onOpen} on={on} onSwitch={(value) => { setStatus(''); setError(''); setRemoving(false); setFlipped(value !== enabled) }} live={enabled} onRemove={takeOff}>
       <form onSubmit={save} noValidate>
         {flipped && (
           <div className="pm-confirm">
@@ -107,6 +175,7 @@ export function ChampionshipPromo({ contest, send, open, onOpen, edit, onBoard, 
               { icon: 'check', label: 'Sign Ins', value: formatPoints(rules.loginDays), note: 'days' },
               { icon: 'trophy', label: 'Players', value: formatPoints(contest.players.length) },
             ]} />
+            <p className="pm-prize-line"><Icon name="present" /> Prize: <b>{rules.prizeName}</b></p>
             <div className="pm-buttons">
               <button type="button" onClick={() => { setStatus(''); setRemoving(false); setEditing(true) }}><Icon name="edit" /> Edit</button>
               <button type="button" className="is-wide" onClick={onBoard}><Icon name="trophy" /> View Leaderboard</button>
@@ -125,18 +194,19 @@ export function ChampionshipPromo({ contest, send, open, onOpen, edit, onBoard, 
           </>
         ) : (
           <>
-            {fixed && <p className="pm-about">The contest has started, so its rules can no longer change.</p>}
+            {fixed && <p className="pm-about">The contest has started, so its rules and its prize can no longer change. You can still change the picture.</p>}
+            <PrizeFields contest={contest} draft={draft} change={change} field={field} fixed={fixed} picture={picture} setPicture={(value) => { setStatus(''); setPicture(value) }} onError={setError} />
             <div className="pm-fields">
               {field('start', 'First day', { type: 'date' })}
               {field('end', 'Last day', { type: 'date' })}
               {field('minReferrals', 'Least referrals to win')}
               {field('loginDays', 'Days a friend signs in')}
             </div>
-            <p className="pm-cost">The official rules that players read use these days and numbers.</p>
+            <p className="pm-cost">The official rules that players read use this prize and these days and numbers.</p>
             {!flipped && problem && <p className="gc-error" role="alert">{problem}</p>}
             <div className="pm-actions">
-              {!flipped && !fixed && <button type="submit" className="gc-primary" disabled={!dirty || saving || Boolean(problem)}>{saving ? 'Saving…' : 'Save changes'}</button>}
-              <button type="button" className="gc-secondary" disabled={saving} onClick={() => { change(toDraft(contest)); setEditing(false) }}>{dirty ? 'Cancel' : 'Close'}</button>
+              {!flipped && (!fixed || picture !== undefined) && <button type="submit" className="gc-primary" disabled={(!dirty && picture === undefined) || saving || Boolean(problem)}>{saving ? 'Saving…' : 'Save changes'}</button>}
+              <button type="button" className="gc-secondary" disabled={saving} onClick={() => { change(toDraft(contest)); setPicture(undefined); setEditing(false) }}>{dirty || picture !== undefined ? 'Cancel' : 'Close'}</button>
             </div>
           </>
         )}
