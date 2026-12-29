@@ -65,6 +65,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
     if (settings.enabled) {
       const rules = await service.buildRules(db, gameRoomId, settings);
       const welcome = await service.getWelcomeWindow(db, gameRoomId);
+      const lift = await service.getLift(db, gameRoomId);
       const [[usage]] = await db.query(
         `SELECT reward_tier, tier_override, DATE_FORMAT(period_from, '%Y-%m-%d %H:%i:%s') AS period_from, DATE_FORMAT(period_ends, '%Y-%m-%d') AS period_ends
          FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
@@ -72,7 +73,8 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
       );
       // The tier on the player's own screens: a tier set by hand can only hold it down.
       const earned = usage?.reward_tier || 'Bronze';
-      const shown = welcome?.active ? 'Diamond' : earned;
+      const lifted = lift?.active && TIER_RANK[lift.tier] > TIER_RANK[earned];
+      const shown = welcome?.active ? 'Diamond' : lifted ? lift.tier : earned;
       const tier = usage?.tier_override && TIER_RANK[usage.tier_override] < TIER_RANK[shown] ? usage.tier_override : shown;
       const counting = nowWall() >= rules.from;
       // What they earned in the period they are in.
@@ -104,6 +106,7 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
     const gameRoomId = requestRoomId(req);
     const settings = await service.getSettings(db, gameRoomId);
     const welcome = await service.getWelcomeWindow(db, gameRoomId);
+    const lift = await service.getLift(db, gameRoomId);
     const rules = await service.buildRules(db, gameRoomId, settings);
     const [[earners], [[totals]], [loaded]] = await Promise.all([
       db.query(
@@ -128,7 +131,7 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
     return res.json({
       success: true, settings, today: easternDateString(), periodDays: await getPeriodDays(db, gameRoomId),
       minimums: Object.fromEntries(rules.steps.map((step) => [step.tier, step.minimum])),
-      welcome: welcome?.active ? { endsOn: welcome.endsOn } : null,
+      welcome: welcome?.active ? { tier: 'Diamond', endsOn: welcome.endsOn } : lift?.active ? { tier: lift.tier, endsOn: lift.endsOn } : null,
       earnsFrom: settings.enabled ? settings.startDate : null,
       earned: Number(totals.earned), players: Number(totals.players),
       earners: earners.map((row) => ({ phone: row.phone, name: row.name, ...playerIds(row), deposits: Number(row.deposits), deposited: Number(row.deposited), earned: Number(row.earned), lastDay: row.last_day })),

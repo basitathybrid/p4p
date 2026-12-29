@@ -13,7 +13,7 @@ test('one 30-day period for tiers and cashback, from deposits to points and refu
   const { createSignupSession, verifySignupOtp, resetSignupState } = require('./signupService');
   const { refreshPlayerRewards } = require('./transactionService');
   const { startTierDay, recountPlayers } = require('./tierPeriod');
-  const { earnedTierSql } = require('./tierWelcome');
+  const { earnedTierSql, shownTierSql } = require('./tierWelcome');
   const { getPointsSummary } = require('./gameCredit');
 
   const ANN = '12125550131';
@@ -26,7 +26,7 @@ test('one 30-day period for tiers and cashback, from deposits to points and refu
   const staff = signSupervisorToken({ id: supervisor.id, username: 'it-cashback', name: 'IT Super', gameRoomId: 1 });
   const room = await one('SELECT room_code FROM game_rooms WHERE id = 1');
   await db.query('DELETE FROM cashback_settings');
-  await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL, ended_at = NULL');
+  await db.query("UPDATE tier_welcome_month SET tier = 'Diamond', restarts = 1, enabled = 0, started_at = NULL, ended_at = NULL");
   await db.query("DELETE FROM notifications WHERE event_key LIKE 'cashback%' OR event_key LIKE 'tier-%'");
   await db.query('DELETE FROM deposit_points');
   await db.query("UPDATE daily_missions SET status = 'inactive'"); // a new database has them on, and their points would count here
@@ -77,7 +77,7 @@ test('one 30-day period for tiers and cashback, from deposits to points and refu
     await db.query("UPDATE transactions SET transaction_status = 'Refunded' WHERE transaction_id = ?", [id]);
     await refresh(phone);
   };
-  const usage = (phone) => one(`SELECT period_volume, DATE_FORMAT(period_ends, '%Y-%m-%d') AS ends, reward_tier, tier_override, ${earnedTierSql('')} AS shown FROM customer_usage WHERE phone = ? AND game_room_id = 1`, [phone]);
+  const usage = (phone) => one(`SELECT period_volume, DATE_FORMAT(period_ends, '%Y-%m-%d') AS ends, reward_tier, tier_override, ${earnedTierSql('')} AS shown, ${shownTierSql('')} AS seen FROM customer_usage WHERE phone = ? AND game_room_id = 1`, [phone]);
 
   const { easternDateString, addDays } = require('./easternTime');
   const day0 = easternDateString();
@@ -285,13 +285,13 @@ test('one 30-day period for tiers and cashback, from deposits to points and refu
   await deposit(ANN, 15000, day(-1));
   const welcomeApp = (path, method, body) => fetch(`http://127.0.0.1:${server.address().port}/api/${path}`, { method, headers: { Authorization: `Bearer ${staff}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
   await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL WHERE game_room_id = 1');
-  assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { endsOn: day(20) })).status, 200);
+  assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { endsOn: day(30) })).status, 200);
   const hello = await one("SELECT message FROM notifications WHERE recipient_id = ? AND event_key LIKE 'tier-welcome:start:%' ORDER BY id DESC LIMIT 1", [ANN]);
   assert.match(hello.message, /\. You get 5% cashback on every deposit\. Keep playing/);
   assert.deepEqual([Number((await usage(ANN)).period_volume), (await usage(ANN)).reward_tier], [0, 'Bronze'], 'everyone starts from zero');
   await db.query('UPDATE tier_welcome_month SET started_at = UTC_TIMESTAMP() - INTERVAL 2 DAY WHERE game_room_id = 1');
   await deposit(ANN, 2500, day0);
-  assert.deepEqual([(await usage(ANN)).reward_tier, (await usage(ANN)).ends], ['Diamond', day(49)]);
+  assert.deepEqual([(await usage(ANN)).reward_tier, (await usage(ANN)).ends], ['Diamond', day(59)]);
   assert.equal((await welcomeApp('supervisor/tier-welcome', 'PUT', { endsOn: day(10) })).status, 200);
   assert.equal((await usage(ANN)).ends, day(39), 'a new end date moves it');
   assert.equal((await welcomeApp('supervisor/tier-welcome/stop', 'POST')).status, 200);
@@ -307,7 +307,8 @@ test('one 30-day period for tiers and cashback, from deposits to points and refu
   await clear();
   const beforePlan = await hellos();
   await deposit(ANN, 2500, day0);
-  assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { startsOn: day(5), endsOn: day(5) })).status, 400);
+  assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { startsOn: day(5), endsOn: day(4) })).status, 400);
+  assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { tier: 'Bronze', startsOn: day(5), endsOn: day(9) })).status, 400);
   assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { startsOn: day(-1), endsOn: day(20) })).status, 400);
   assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { startsOn: day(5), endsOn: day(35) })).status, 200);
   await startPlannedMonths();
@@ -317,7 +318,7 @@ test('one 30-day period for tiers and cashback, from deposits to points and refu
   const shownPlan = await (await fetch(`http://127.0.0.1:${server.address().port}/api/supervisor/tier-welcome`, { headers: { Authorization: `Bearer ${staff}` } })).json();
   assert.deepEqual([shownPlan.settings.active, shownPlan.settings.planned.startsOn, shownPlan.settings.planned.endsOn], [false, day(5), day(35)]);
   // Players and the sign-up page get the countdown; a player whose tier is held by hand does not.
-  const countdown = { startsOn: day(5), endsOn: day(35), startsAt: easternMidnightUtc(day(5)).toISOString() };
+  const countdown = { tier: 'Diamond', name: 'Diamond Welcome Month', startsOn: day(5), endsOn: day(35), startsAt: easternMidnightUtc(day(5)).toISOString() };
   const { offers, ...dates } = (await customerWelcomeStatus(ANN, 1)).planned;
   assert.deepEqual(dates, countdown);
   assert.ok(Array.isArray(offers));
@@ -361,6 +362,53 @@ test('one 30-day period for tiers and cashback, from deposits to points and refu
   assert.deepEqual([(await customerWelcomeStatus(ANN, 1)).active, (await usage(ANN)).shown, Number((await usage(ANN)).period_volume)], [true, 'Bronze', 0], 'on, and everyone starts from zero');
   assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { startsOn: day(3), endsOn: day(31) })).status, 409);
   await db.query('UPDATE tier_welcome_month SET enabled = 0, started_at = NULL, ended_at = NULL WHERE game_room_id = 1');
+
+  // ----- A free Silver or Gold only lifts players -----
+  await db.query('DELETE FROM transactions WHERE phone IN (?, ?)', [ANN, BEN]);
+  // Ann earned Gold in the Diamond month that just ended, and keeps it; Ben is Bronze.
+  await db.query("UPDATE tier_welcome_month SET tier = 'Diamond', restarts = 1, enabled = 0, started_at = ?, ends_on = ?, ends_at = ?, ended_at = ? WHERE game_room_id = 1", [utc(day(-40)), day(-10), utc(day(-9)), utc(day(-9))]);
+  await deposit(ANN, 9500, day(-38));
+  await deposit(BEN, 100, day(-1));
+  const goldUntil = (await usage(ANN)).ends;
+  assert.deepEqual([(await usage(ANN)).seen, goldUntil, (await usage(BEN)).seen], ['Gold', day(19), 'Bronze']);
+  const lastHello = async (phone) => (await one("SELECT COALESCE(MAX(id), 0) AS id FROM notifications WHERE recipient_id = ? AND event_key LIKE 'tier-welcome:start:%'", [phone])).id;
+  const [annBefore, benBefore] = [await lastHello(ANN), await lastHello(BEN)];
+  assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { tier: 'Silver', startsOn: day0, endsOn: day(4) })).status, 200);
+  await db.query('UPDATE tier_welcome_month SET started_at = UTC_TIMESTAMP() - INTERVAL 1 DAY WHERE game_room_id = 1');
+  await recountPlayers(db, 1);
+  assert.deepEqual([(await usage(ANN)).seen, (await usage(ANN)).ends, Number((await usage(ANN)).period_volume)], ['Gold', goldUntil, 9500], 'nobody goes down or starts again');
+  assert.deepEqual([(await usage(BEN)).seen, (await usage(BEN)).reward_tier, Number((await usage(BEN)).period_volume)], ['Silver', 'Bronze', 100]);
+  assert.deepEqual([(await lastHello(ANN)) === annBefore, (await lastHello(BEN)) > benBefore], [true, true], 'only players it lifts are told');
+  const benNow = await customerWelcomeStatus(BEN, 1);
+  assert.deepEqual([benNow.active, benNow.tier, benNow.name, benNow.earnedTier, benNow.tierUntil], [true, 'Silver', 'Silver Days', 'Bronze', null]);
+  assert.deepEqual(await customerWelcomeStatus(ANN, 1), { active: false });
+  // A deposit earns the Silver rate, and more once their own deposits are above it.
+  await db.query("DELETE FROM cashback_deposits WHERE phone IN (?, ?)", [ANN, BEN]);
+  await db.query('UPDATE cashback_settings SET monthly_limit = NULL WHERE game_room_id = 1');
+  const lifted = await deposit(BEN, 1000, day0);
+  const earnedBy = async (id) => Number((await one('SELECT amount FROM cashback_deposits WHERE transaction_id = ?', [id])).amount);
+  assert.equal(await earnedBy(lifted), 20, '2% on $1,000');
+  const higher = await deposit(ANN, 100, day0);
+  assert.equal(await earnedBy(higher), 3, 'Gold keeps its 3%');
+  // A tier set by hand still holds a player down.
+  await db.query("UPDATE customer_usage SET tier_override = 'Bronze' WHERE phone = ?", [BEN]);
+  assert.equal((await usage(BEN)).seen, 'Bronze');
+  await db.query('UPDATE customer_usage SET tier_override = NULL WHERE phone = ?', [BEN]);
+  assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { tier: 'Gold', startsOn: day0, endsOn: day(4) })).status, 409);
+  // It ends by itself: back to what they earned.
+  await db.query('UPDATE tier_welcome_month SET ends_at = UTC_TIMESTAMP() - INTERVAL 1 MINUTE WHERE game_room_id = 1');
+  assert.equal((await usage(BEN)).seen, 'Bronze');
+  await runWelcomeMonthJobs();
+  const bye = await one("SELECT title, message FROM notifications WHERE recipient_id = ? AND event_key LIKE 'tier-welcome:end:%' ORDER BY id DESC LIMIT 1", [BEN]);
+  assert.deepEqual([bye.title, bye.message], ['Silver Days have ended', 'You are now Bronze, the tier your deposits earned. New deposits can move you up.']);
+  await recountPlayers(db, 1);
+  assert.deepEqual([(await usage(ANN)).seen, (await usage(ANN)).ends], ['Gold', goldUntil]);
+  // One free Diamond day does not start anyone from zero either.
+  assert.equal((await welcomeApp('supervisor/tier-welcome/start', 'POST', { tier: 'Diamond', startsOn: day0, endsOn: day0 })).status, 200);
+  assert.deepEqual([(await usage(ANN)).seen, Number((await usage(ANN)).period_volume), (await customerWelcomeStatus(ANN, 1)).name], ['Diamond', 9600, 'Diamond Day']);
+  assert.equal((await welcomeApp('supervisor/tier-welcome/stop', 'POST')).status, 200);
+  await clear();
+  await db.query("UPDATE tier_welcome_month SET tier = 'Diamond', restarts = 1, enabled = 0, started_at = NULL, ended_at = NULL WHERE game_room_id = 1");
 
   // ----- Supervisors change how long a tier lasts -----
   await db.query('DELETE FROM tier_period_lengths');

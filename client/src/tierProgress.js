@@ -1,5 +1,5 @@
 import { formatCashback } from './cashback.js'
-import { shortDate } from './tierWelcome.js'
+import { shortDate, welcomeName, welcomeTier } from './tierWelcome.js'
 
 // Where a player stands in their current period (30 days unless the game room
 // set another length). Everyone is at least Bronze, so the first tier
@@ -52,13 +52,18 @@ export function tierGuide(usage, { cashback = null, loungeOn = false } = {}) {
   }
 
   guide.push({ icon: 'trophy', title: 'How you move up', text: 'Every completed deposit to your game room adds up. As soon as your total reaches the next tier, you move up.' })
-  if (welcome) {
+  // A free tier that only lifts the player: their own days go on underneath.
+  if (welcome && !welcome.tierUntil) {
+    guide.push({ icon: 'gift', title: welcomeName(welcome), text: `You are ${welcomeTier(welcome)} for free until ${shortDate(welcome.endsOn)}. Your deposits count as always, so you can earn a higher tier too.` })
+  }
+  const restarted = Boolean(welcome?.tierUntil)
+  if (restarted) {
     guide.push({ icon: 'gift', title: 'Welcome Month', text: `Everyone is Diamond until ${shortDate(welcome.endsOn)}. What you deposit until then decides your own tier, and you keep it until ${shortDate(welcome.tierUntil)}.` })
   } else {
     guide.push({ icon: 'history', title: `Your ${days} days`, text: usage?.period_ends
       ? `Your deposits add up until ${shortDate(usage.period_ends)}, the last day of your ${days} days.`
       : `They start with your next deposit. Everything you deposit in those ${days} days adds up.` })
   }
-  guide.push({ icon: 'refresh', title: welcome ? 'After that' : `After ${days} days`, text: `Your total goes back to $0${tier === 'Bronze' && !welcome ? '' : ' and you start again at Bronze'}. Your next deposit starts a new ${nextDays} days. Your points${cashback ? ', with the cashback in them,' : ''} stay yours.` })
+  guide.push({ icon: 'refresh', title: restarted ? 'After that' : `After ${days} days`, text: `Your total goes back to $0${tier === 'Bronze' && !restarted ? '' : ' and you start again at Bronze'}. Your next deposit starts a new ${nextDays} days. Your points${cashback ? ', with the cashback in them,' : ''} stay yours.` })
   return guide
 }

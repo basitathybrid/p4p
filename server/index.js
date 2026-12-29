@@ -67,7 +67,7 @@ const { router: communityFeedRouter, startFeedCleanup } = require('./communityFe
 const { clearDoneTasks } = require('./doneTasks');
 const { router: roomFeaturesRouter, requireFeature, isFeatureOn, lockPlayerChat } = require('./roomFeatures');
 const { router: payfeSyncRouter, startPayfeSync } = require('./payfeSync');
-const { router: tierWelcomeRouter, shownTierSql, overrideAppliesSql, isWelcomeMonthActive, customerWelcomeStatus, plannedMonth, startWelcomeMonthJobs } = require('./tierWelcome');
+const { router: tierWelcomeRouter, shownTierSql, overrideAppliesSql, freeTierNow, liftedTier, customerWelcomeStatus, plannedMonth, startWelcomeMonthJobs } = require('./tierWelcome');
 const {
   createSignupSession,
   verifySignupOtp,
@@ -1486,7 +1486,7 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
       gameRoomId: requestRoomId(req),
       gameRooms,
       homeScreen,
-      // Diamond Welcome Month: when active, usage.reward_tier is Diamond and earnedTier is the real one.
+      // A free tier: when active, usage.reward_tier is that tier and earnedTier is the real one.
       tierWelcome,
       // Spendable points: earned, minus points held by pending game credit requests and used by completed ones.
       pointsBalance: summary.points,
@@ -1497,7 +1497,7 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
         period_ends: null,
         transaction_count: 0,
         last_activity_at: null,
-        reward_tier: tierWelcome.active ? 'Diamond' : 'Bronze',
+        reward_tier: tierWelcome.active ? tierWelcome.tier : 'Bronze',
         original_reward_tier: 'Bronze',
         tier_override: null,
       },
@@ -1988,17 +1988,18 @@ app.put('/api/tier-thresholds', requireAuth(), requireMaster, async (req, res) =
        WHERE u.game_room_id = ?`,
       [roomId],
     );
-    const welcomeMonth = await isWelcomeMonthActive(conn, roomId);
+    const free = await freeTierNow(conn, roomId);
     for (const usage of usageRows) {
       const nextTier = tierForVolume(usage.tier_volume, thresholds);
       await conn.query('UPDATE customer_usage SET reward_tier = ? WHERE phone = ? AND game_room_id = ?', [nextTier, usage.phone, roomId]);
       if (usage.reward_tier !== nextTier) {
-        if (!welcomeMonth) await createTierChangeNotification({
+        const [shownBefore, shownNow] = [liftedTier(usage.reward_tier, free), liftedTier(nextTier, free)];
+        if (shownBefore !== shownNow) await createTierChangeNotification({
           connection: conn,
           phone: usage.phone,
           gameRoomId: roomId,
-          previousTier: usage.reward_tier,
-          newTier: nextTier,
+          previousTier: shownBefore,
+          newTier: shownNow,
         });
         await writeAuditLog(req.user, 'customer_tier_changed', 'customer', usage.phone, {
           previousTier: usage.reward_tier,

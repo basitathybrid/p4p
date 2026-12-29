@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { formatDollars } from '../../homeStats'
 import { tierGuide, tierProgress } from '../../tierProgress'
-import { afterWelcomeText, daysLeftLabel, shortDate, welcomeFor } from '../../tierWelcome'
+import { afterWelcomeText, daysLeftLabel, shortDate, welcomeFor, welcomeName } from '../../tierWelcome'
 import { Icon } from './Icon'
 import { TierPicture } from './TierPicture'
 import './TierOverview.css'
@@ -26,7 +26,7 @@ export function TierOverview({ usage, rates = {} }) {
             <small>Your tier</small>
             <strong>{tier}</strong>
           </div>
-          {welcome && <div className="tier-now-welcome"><b>Welcome Month</b><span>until {shortDate(welcome.endsOn)} · {daysLeftLabel(welcome)}</span></div>}
+          {welcome && <div className="tier-now-welcome"><b>{welcomeName(welcome)}</b><span>until {shortDate(welcome.endsOn)} · {daysLeftLabel(welcome)}</span></div>}
         </div>
         {setByRoom ? <p className="tier-now-note">Your game room set this tier for you.</p> : (
           <>

@@ -202,7 +202,7 @@ test('Welcome Month cannot be switched off while one is running', async () => {
     await withServer(async (base) => {
       const response = await fetch(`${base}/api/features/rooms/1/welcome_month`, { method: 'PUT', headers: headers(owner), body: '{"enabled":false}' });
       assert.equal(response.status, 409);
-      assert.match((await response.json()).message, /Stop it on the Diamond Welcome Month page first/);
+      assert.match((await response.json()).message, /Stop it on the Tier Configuration page first/);
       assert.ok(!fake.queries.some(({ sql }) => sql.includes('INSERT INTO game_room_features')));
     });
   } finally {

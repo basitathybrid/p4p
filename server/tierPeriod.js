@@ -12,7 +12,8 @@
 //
 // Diamond Welcome Month is the one exception: it starts everyone from $0, everything deposited
 // while it is on counts together, and those deposits decide the tier when it ends and for the
-// rest of a period that starts on its last day.
+// rest of a period that starts on its last day. A free tier that only lifts players (Silver, Gold or
+// a few days of Diamond, restarts = 0) leaves their periods alone.
 //
 // Cashback follows the same periods: see cashbackService.js.
 const db = require('./db');
@@ -61,8 +62,9 @@ const setPeriodDays = (conn, gameRoomId, days, setBy) => conn.query(
 // during it, and count for the tier through keptUntil.
 async function getWelcomeWindow(conn, gameRoomId) {
   const [[row]] = await conn.query(
-    `SELECT DATE_FORMAT(started_at, '%Y-%m-%dT%H:%i:%sZ') AS started, DATE_FORMAT(COALESCE(ended_at, ends_at), '%Y-%m-%dT%H:%i:%sZ') AS ended,
-            DATE_FORMAT(ends_on, '%Y-%m-%d') AS ends_on, (enabled = 1 AND ends_at > UTC_TIMESTAMP()) AS active
+    `SELECT DATE_FORMAT(IF(restarts, started_at, counted_started_at), '%Y-%m-%dT%H:%i:%sZ') AS started,
+            DATE_FORMAT(IF(restarts, COALESCE(ended_at, ends_at), counted_ended_at), '%Y-%m-%dT%H:%i:%sZ') AS ended,
+            DATE_FORMAT(IF(restarts, ends_on, counted_ends_on), '%Y-%m-%d') AS ends_on, (restarts AND enabled = 1 AND ends_at > UTC_TIMESTAMP()) AS active
      FROM tier_welcome_month WHERE game_room_id = ? AND started_at IS NOT NULL`,
     [gameRoomId],
   );
@@ -75,6 +77,19 @@ async function getWelcomeWindow(conn, gameRoomId) {
   const from = toEasternWallTime(row.started);
   const days = lengthAt(await getPeriodLengths(conn, gameRoomId), from);
   return { active: Boolean(Number(row.active)), endsOn: row.ends_on, from, to, keptUntil: periodEnd(lastDay, days) };
+}
+
+// The free tier that lifts players without restarting them, now or last, as Eastern clock times:
+// { active, tier, endsOn, from, to }, or null.
+async function getLift(conn, gameRoomId) {
+  const [[row]] = await conn.query(
+    `SELECT tier, DATE_FORMAT(started_at, '%Y-%m-%dT%H:%i:%sZ') AS started, DATE_FORMAT(LEAST(COALESCE(ended_at, ends_at), ends_at), '%Y-%m-%dT%H:%i:%sZ') AS ended,
+            DATE_FORMAT(ends_on, '%Y-%m-%d') AS ends_on, (enabled = 1 AND ends_at > UTC_TIMESTAMP()) AS active
+     FROM tier_welcome_month WHERE game_room_id = ? AND restarts = 0 AND started_at IS NOT NULL`,
+    [gameRoomId],
+  );
+  if (!row?.started || !row.ended) return null;
+  return { active: Boolean(Number(row.active)), tier: row.tier, endsOn: row.ends_on, from: toEasternWallTime(row.started), to: toEasternWallTime(row.ended) };
 }
 
 // Pure: the period each deposit falls in, as { from, ends }; deposits of the same period get the
@@ -150,20 +165,21 @@ async function startTierDay({ now = new Date() } = {}) {
     // After an update that changes how tiers are counted, everyone is counted once.
     const [rooms] = await conn.query("SELECT DISTINCT game_room_id AS id FROM customer_usage WHERE tier_day = ''");
     for (const room of rooms) await recountPlayers(conn, room.id, { now });
-    // Players who were above Bronze are told, unless a tier set by hand already showed them as
-    // Bronze. During Diamond Welcome Month nobody is: they are shown as Diamond.
+    // Players who were shown above Bronze are told, unless a tier set by hand already held them
+    // there. While a tier is free nobody goes below it, so only players above it are told.
+    const free = `COALESCE((SELECT twm.tier + 0 FROM tier_welcome_month twm
+      WHERE twm.game_room_id = u.game_room_id AND twm.enabled = 1 AND (twm.restarts = 1 OR twm.ends_at > UTC_TIMESTAMP())), 1)`;
     await conn.query(
       `INSERT INTO notifications
          (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata, game_room_id)
        SELECT 'customer', a.phone, 'Your tier starts again',
-         CONCAT('You are now Bronze and your deposits start again from $0. Your next deposit starts a new ', COALESCE(
+         CONCAT('You are now ', ELT(${free}, 'Bronze', 'Silver', 'Gold', 'Diamond'), ' and your deposits start again from $0. Your next deposit starts a new ', COALESCE(
            (SELECT l.days FROM tier_period_lengths l WHERE l.game_room_id = a.game_room_id ORDER BY l.starts_at DESC, l.id DESC LIMIT 1), ${DEFAULT_DAYS}
          ), ' days. Your points stay.'),
          'info', LEFT(CONCAT(?, a.phone), 128), '/customer/tiers', ?, a.game_room_id
        FROM customer_usage u
        JOIN applications a ON a.phone = u.phone AND a.game_room_id = u.game_room_id AND a.status = 'approved'
-       WHERE u.period_ends < ? AND u.reward_tier <> 'Bronze' AND (u.tier_override IS NULL OR u.tier_override <> 'Bronze')
-         AND NOT EXISTS (SELECT 1 FROM tier_welcome_month twm WHERE twm.game_room_id = u.game_room_id AND twm.enabled = 1)
+       WHERE u.period_ends < ? AND u.reward_tier + 0 > ${free} AND (u.tier_override IS NULL OR u.tier_override + 0 > ${free})
        ON DUPLICATE KEY UPDATE id = id`,
       [`tier-day:${day}:`, JSON.stringify({ kind: 'tier_day', actionLabel: 'View my tier' }), day],
     );
@@ -190,5 +206,5 @@ async function startTierDayJobs() {
 
 module.exports = {
   COUNTED_DEPOSIT_SQL, MIN_DAYS, MAX_DAYS, getPeriodLengths, lengthAt, getPeriodDays, validPeriodDays, setPeriodDays,
-  getWelcomeWindow, assignPeriods, currentPeriod, recountPlayers, startTierDay, startTierDayJobs,
+  getWelcomeWindow, getLift, assignPeriods, currentPeriod, recountPlayers, startTierDay, startTierDayJobs,
 };

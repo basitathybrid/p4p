@@ -4,7 +4,7 @@ import config from '../../config'
 import { hideLiveChat, loadLiveChat, openLiveChat, useLiveChat } from '../../liveChat'
 import { askForGameRoom } from '../../roomChoice'
 import { isChatLocked, isOn, useRoomFeatures } from '../../roomFeatures'
-import { countdownFor } from '../../tierWelcome'
+import { countdownFor, welcomeTier } from '../../tierWelcome'
 import dragon from '../../assets/dragon/request.png'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import AnonymousSupportWidget from '../ui/AnonymousSupportWidget'
@@ -234,7 +234,7 @@ export function WaitingRoomPage() {
         </div>
         {application && <VerifyAccount key={application.gameRoomId} application={application} onSent={(next) => setSession((current) => ({ ...current, application: next }))} />}
         <GameAccounts checks={checks} />
-        {countdown && <DiamondCountdown planned={countdown} title="Diamond starts in" note="Once you are approved, you will be Diamond too." onStart={() => setChecks((count) => count + 1)} />}
+        {countdown && <DiamondCountdown planned={countdown} title={`${welcomeTier(countdown)} starts in`} note={`Once you are approved, you will be ${welcomeTier(countdown)} too.`} onStart={() => setChecks((count) => count + 1)} />}
         <Link to="/customer/choose-room" className="choose-room-join"><Icon name="controller" /> Your game rooms</Link>
         <button type="button" className="choose-room-signout" onClick={() => { signOutHere(); navigate('/login', { replace: true }) }}>Sign out</button>
       </section>

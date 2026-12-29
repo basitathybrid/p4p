@@ -227,14 +227,14 @@ function CashbackSettings({ data, onSaved }) {
           </li>
         ))}
       </ul>
-      <p className="gc-muted gc-small">Every deposit earns the rate of the player&apos;s tier, which counts their deposits in their own {data.periodDays} days. After that they start again from $0. When a deposit takes them into a higher tier, the part above that line earns the higher rate. During Diamond Welcome Month every deposit earns the Diamond rate. The tier amounts are set in Tier Configuration. A change here only counts for new deposits.</p>
+      <p className="gc-muted gc-small">Every deposit earns the rate of the player&apos;s tier, which counts their deposits in their own {data.periodDays} days. After that they start again from $0. When a deposit takes them into a higher tier, the part above that line earns the higher rate. While a free tier is on, every deposit earns at least the rate of that tier. The tier amounts are set in Tier Configuration. A change here only counts for new deposits.</p>
       <div className="cb-setting">
         <label htmlFor="cb-limit"><b>Limit per player</b><small>The most one player can earn in their {data.periodDays} days. Leave empty for no limit.</small></label>
         <span className="gc-money"><span>$</span><input id="cb-limit" inputMode="numeric" placeholder="No limit" value={draft.monthlyLimit} onChange={(event) => change({ monthlyLimit: event.target.value.replace(/\D/g, '').slice(0, 7) })} /></span>
       </div>
       {draft.enabled && (
         <div className="cb-setting">
-          <label htmlFor="cb-start"><b>{running ? 'Running since' : 'Cashback starts'}</b><small>{running ? 'Deposits from this day on count.' : data.welcome ? `Diamond Welcome Month runs until ${dayName(data.welcome.endsOn)}. Every deposit during it earns the Diamond rate.` : 'Deposits from this day on count.'}</small></label>
+          <label htmlFor="cb-start"><b>{running ? 'Running since' : 'Cashback starts'}</b><small>{running ? 'Deposits from this day on count.' : data.welcome ? `${data.welcome.tier} is free until ${dayName(data.welcome.endsOn)}. Every deposit until then earns at least the ${data.welcome.tier} rate.` : 'Deposits from this day on count.'}</small></label>
           {running ? <b>{dayName(settings.startDate)}</b> : <input id="cb-start" type="date" min={today} value={draft.startDate} onChange={(event) => change({ startDate: event.target.value })} />}
         </div>
       )}

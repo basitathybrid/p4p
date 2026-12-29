@@ -9,7 +9,8 @@
 // Until 2026-12 staff loaded it into the game by hand. Those payments are kept, cover the oldest
 // cashback first and never become points, and a refund after one comes off the next cashback.
 //
-// During Diamond Welcome Month every deposit earns the Diamond rate, the tier everyone is shown.
+// During Diamond Welcome Month every deposit earns the Diamond rate, the tier everyone is shown. While
+// another tier is free, a deposit earns at least the rate of that tier.
 //
 // Cashback never touches missions or tiers.
 const { addDays, easternDateString } = require('./easternTime');
@@ -17,7 +18,7 @@ const { getTierThresholds } = require('./tierService');
 const { createNotification } = require('./notificationService');
 const { isFeatureOn } = require('./roomFeatures');
 const { leftSql } = require('./gameRooms');
-const { getWelcomeWindow, getPeriodLengths, assignPeriods, COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
+const { getWelcomeWindow, getLift, getPeriodLengths, assignPeriods, COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
 
 const TIERS = ['Bronze', 'Silver', 'Gold', 'Diamond'];
 const DEFAULT_RATES = { Bronze: 1, Silver: 2, Gold: 3, Diamond: 5 };
@@ -45,6 +46,7 @@ async function getSettings(conn, gameRoomId) {
 // Everything needed to work out a deposit, in one plain object that can be locked in with it.
 async function buildRules(conn, gameRoomId, settings, tierCap = null) {
   const [thresholds, welcome] = [await getTierThresholds(conn, gameRoomId), await getWelcomeWindow(conn, gameRoomId)];
+  const lift = await getLift(conn, gameRoomId);
   return {
     steps: TIERS.map((tier, index) => ({
       tier,
@@ -55,6 +57,7 @@ async function buildRules(conn, gameRoomId, settings, tierCap = null) {
     limit: settings.monthlyLimit,
     from: `${settings.startDate} 00:00:00`,
     welcome: welcome ? { from: welcome.from, to: welcome.to, keptUntil: welcome.keptUntil } : null,
+    ...(lift ? { lift: { tier: lift.tier, from: lift.from, to: lift.to } } : {}),
     // A tier set by hand holds the player down, here as on their screen.
     cap: tierCap,
   };
@@ -79,11 +82,13 @@ function workOut(deposits, welcome = null, lengths = []) {
     const { steps } = rules;
     const cap = rules.cap ? steps.findIndex((step) => step.tier === rules.cap) : steps.length - 1;
     const amounts = steps.map(() => 0);
+    const { lift } = rules;
+    const least = lift && at >= lift.from && at < lift.to ? steps.findIndex((step) => step.tier === lift.tier) : 0;
     const welcomeNow = welcomeOf(deposit);
     if (welcomeNow && at >= welcomeNow.from && at < welcomeNow.to) amounts[cap] = cents(amount);
     else steps.forEach((step, tier) => {
       const end = tier + 1 < steps.length ? cents(steps[tier + 1].minimum) : Infinity;
-      amounts[Math.min(tier, cap)] += Math.max(0, Math.min(total.deposits, end) - Math.max(before, cents(step.minimum)));
+      amounts[Math.min(Math.max(tier, least), cap)] += Math.max(0, Math.min(total.deposits, end) - Math.max(before, cents(step.minimum)));
     });
     result.parts = steps.map((step, tier) => ({ tier: step.tier, rate: step.rate, amount: dollars(amounts[tier]) })).filter((part) => part.amount > 0);
     // Rates have up to two decimals, so rate x 100 is a whole number.
@@ -241,6 +246,6 @@ function readSettings(body, current, today = easternDateString()) {
 }
 
 module.exports = {
-  TIERS, cents, dollars, getSettings, getWelcomeWindow, buildRules, workOut, settle,
+  TIERS, cents, dollars, getSettings, getWelcomeWindow, getLift, buildRules, workOut, settle,
   refreshPlayerCashback, readEarned, readSettings, CASHBACK_POINTS_SQL,
 };

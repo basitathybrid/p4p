@@ -1,15 +1,19 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { shownTierSql, earnedTierSql, easternMidnightUtc, oneMonthAfter, validateEndDate, validateStartDate } = require('./tierWelcome');
+const { shownTierSql, earnedTierSql, easternMidnightUtc, oneMonthAfter, nameOf, liftedTier, validateEndDate, validateStartDate } = require('./tierWelcome');
 const { easternDateString, addDays } = require('./easternTime');
 const { currentPeriod, assignPeriods } = require('./tierPeriod');
 
 test('a hand-set tier wins, then the welcome month, then the earned tier', () => {
-  const sql = shownTierSql('u');
-  assert.ok(sql.indexOf('THEN u.tier_override') < sql.indexOf("THEN 'Diamond'"));
-  assert.ok(sql.indexOf("THEN 'Diamond'") < sql.indexOf('ELSE COALESCE(u.reward_tier'));
-  // It only ever holds a player down: when their 30 days are over and they earn less, it waits.
-  assert.match(earnedTierSql(''), /tier_override \+ 0 <= reward_tier \+ 0/);
+  // The hand-set tier only ever holds a player down (LEAST), the free tier only lifts (GREATEST).
+  assert.match(shownTierSql('u'), /^ELT\(LEAST\(COALESCE\(u\.tier_override \+ 0, 4\), GREATEST\(COALESCE\(u\.reward_tier \+ 0, 1\)/);
+  assert.match(earnedTierSql(''), /^ELT\(LEAST\(COALESCE\(tier_override \+ 0, 4\), COALESCE\(reward_tier \+ 0, 1\)\), 'Bronze'/);
+  assert.deepEqual([liftedTier('Bronze', 'Silver'), liftedTier('Gold', 'Silver'), liftedTier('Silver', null)], ['Silver', 'Gold', 'Silver']);
+});
+
+test('it is named after its tier and length; Diamond for a month is the Diamond Welcome Month', () => {
+  const names = [['Silver', '2027-01-01'], ['Silver', '2027-01-07'], ['Gold', '2027-02-01'], ['Gold', '2027-03-01'], ['Diamond', '2027-01-05'], ['Diamond', '2027-02-01']];
+  assert.deepEqual(names.map(([tier, end]) => nameOf(tier, '2027-01-01', end)), ['Silver Day', 'Silver Days', 'Gold Month', 'Gold Months', 'Diamond Days', 'Diamond Welcome Month']);
 });
 
 test('the month ends at midnight Eastern, winter and summer', () => {
@@ -24,7 +28,8 @@ test('one month later stays inside the month', () => {
 
 test('end date must be a real date after today and at most 92 days away', () => {
   const today = easternDateString();
-  assert.match(validateEndDate(today), /after today/);
+  assert.equal(validateEndDate(today), null, 'one day');
+  assert.match(validateEndDate(addDays(today, -1)), /cannot be before today/);
   assert.match(validateEndDate('2027-02-30'), /valid end date/);
   assert.equal(validateEndDate(addDays(today, 30)), null);
   assert.match(validateEndDate(addDays(today, 93)), /at most 92 days/);
@@ -37,7 +42,7 @@ test('a planned month starts today or later, and its end counts from its start',
   assert.match(validateStartDate(addDays(today, -1)), /cannot be before today/);
   assert.match(validateStartDate(addDays(today, 366)), /at most 365 days/);
   assert.match(validateStartDate('2027-02-30'), /valid start date/);
-  assert.match(validateEndDate(start, start), /after the start date/);
+  assert.match(validateEndDate(addDays(start, -1), start), /before the start date/);
   assert.equal(validateEndDate(addDays(start, 92), start), null);
   assert.match(validateEndDate(addDays(start, 93), start), /at most 92 days after the start date/);
 });

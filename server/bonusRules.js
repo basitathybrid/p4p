@@ -83,7 +83,7 @@ const LOADED_SQL = `(SELECT COALESCE(SUM(COALESCE(p.amount_usd, p.net_amount_usd
       AND NOT EXISTS (SELECT 1 FROM payfe_past_deposits same WHERE same.transaction_id = t.transaction_id AND same.game_room_id = t.game_room_id))`;
 
 async function readPlayer(conn, phone, gameRoomId, now) {
-  const { shownTierSql, isWelcomeMonthActive } = require('./tierWelcome'); // loaded here: it needs the missions, which need this file
+  const { shownTierSql, freeTierNow } = require('./tierWelcome'); // loaded here: it needs the missions, which need this file
   const player = [phone, gameRoomId];
   const [[member]] = await conn.query(
     `SELECT DATE_FORMAT(COALESCE(signed_up_at_utc, submitted_at), '%Y-%m-%dT%H:%i:%sZ') AS signed_up FROM applications WHERE phone = ? AND game_room_id = ?`, player,
@@ -107,7 +107,7 @@ async function readPlayer(conn, phone, gameRoomId, now) {
     [...player, ...player, ...player, ...player, ...player, gameRoomId, ...Array(7).fill([...player, fromUtc]).flat()],
   );
   // A player who has not deposited since signing up may have no customer_usage row.
-  const tier = row.tier || (await isWelcomeMonthActive(conn, gameRoomId) ? 'Diamond' : 'Bronze');
+  const tier = row.tier || await freeTierNow(conn, gameRoomId) || 'Bronze';
   return {
     loaded: Number(row.loaded), byHand: Boolean(Number(row.by_hand)), tier,
     usedPoints: Number(row.points), birthdayDollars: Number(row.birthday), pointsPerDollar: Number(row.rate) || DEFAULT_RATE, resetsOn,

@@ -2018,6 +2018,24 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // The free tier can be Silver, Gold or Diamond, for days or months (Damian, 2026-12-30).
+    // restarts = 1 is the Diamond Welcome Month, where everyone's deposits start from $0. With 0
+    // players are only lifted; the last month that did restart them is then kept in counted_*,
+    // because it can still decide the tier they are in.
+    id: '082_free_tier',
+    async up(conn) {
+      const [columns] = await conn.query("SHOW COLUMNS FROM tier_welcome_month LIKE 'restarts'");
+      if (columns.length) return;
+      await conn.query(`ALTER TABLE tier_welcome_month
+        ADD COLUMN tier ENUM('Bronze','Silver','Gold','Diamond') NOT NULL DEFAULT 'Diamond',
+        ADD COLUMN restarts TINYINT(1) NOT NULL DEFAULT 1,
+        ADD COLUMN planned_tier ENUM('Bronze','Silver','Gold','Diamond') NOT NULL DEFAULT 'Diamond',
+        ADD COLUMN counted_started_at DATETIME NULL,
+        ADD COLUMN counted_ended_at DATETIME NULL,
+        ADD COLUMN counted_ends_on DATE NULL`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

@@ -375,7 +375,7 @@ export function SupervisorTierManagement() {
         </div>
         {cashback && (
           <p className="threshold-cashback-note">
-            <span>{cashback.enabled ? 'Players earn this cashback on every deposit. During Diamond Welcome Month everyone earns the Diamond rate.' : 'Cashback is switched off, so players earn none now.'}</span>
+            <span>{cashback.enabled ? 'Players earn this cashback on every deposit. While a free tier is on, everyone earns at least its rate.' : 'Cashback is switched off, so players earn none now.'}</span>
             <Link to="/supervisor/cashback?tab=settings">{isMaster ? 'Change cashback' : 'See cashback'}</Link>
           </p>
         )}

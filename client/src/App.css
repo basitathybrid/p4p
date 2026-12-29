@@ -10806,6 +10806,25 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .welcome-month-stats.has-start { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .welcome-month-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 
+.welcome-month-stats.is-one { grid-template-columns: minmax(0, 240px); }
+
+.welcome-month .welcome-month-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; flex: 1 1 100%; width: 100%; max-width: 640px; min-width: 0; }
+.welcome-month-tiers, .welcome-month-until.welcome-month-until, .welcome-month-rule.welcome-month-rule { grid-column: 1 / -1; min-width: 0; margin: 0; }
+.welcome-month-tiers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 0; border: 0; }
+.welcome-month-tiers legend { padding: 0 0 6px; color: #cdb9ea; font-size: 13px; }
+.welcome-month-tiers label { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 52px; padding: 4px 6px; border: 1px solid rgba(245, 197, 66, .35); border-radius: 12px; background: #140b26; color: #f3eeff; font-size: 15px; font-weight: 700; cursor: pointer; }
+.welcome-month-tiers label.is-picked { border-color: #ffcf55; background: linear-gradient(135deg, #5a24b8, #8a35d8); box-shadow: 0 0 0 1px #ffcf55; }
+.welcome-month-tiers label:focus-within { outline: 2px solid #fff; outline-offset: 2px; }
+.welcome-month-tiers input { position: absolute; opacity: 0; }
+.welcome-month-tiers .tier-picture.tier-picture { flex: none; width: 34px; height: 34px; }
+.welcome-month-length { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; }
+.welcome-month-length input { width: 100%; min-width: 0; }
+.welcome-month-length button { min-height: 44px; padding: 0 12px; border: 1px solid rgba(245, 197, 66, .45); border-radius: 10px; background: #140b26; color: #f3eeff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.welcome-month-length button[aria-pressed="true"] { border-color: #ffcf55; background: #f5c542; color: #140b26; }
+.welcome-month .welcome-month-until { color: #ffe08a; font-size: 14.5px; line-height: 1.45; }
+.welcome-month .welcome-month-until.is-wrong { color: #ff9fb3; }
+.welcome-month .welcome-month-rule { color: #cdb9ea; font-size: 13px; line-height: 1.45; }
+
 .welcome-month-field { display: grid; gap: 6px; align-content: start; }
 .welcome-month-field label { color: #cdb9ea; font-size: 13px; }
 
@@ -10923,7 +10942,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 @media (max-width: 760px) {
   .welcome-month { padding: 16px; }
   .welcome-month-head { flex-wrap: wrap; }
-  .welcome-month-stats, .welcome-month-stats.has-start { grid-template-columns: minmax(0, 1fr); }
+  .welcome-month-stats, .welcome-month-stats.has-start, .welcome-month .welcome-month-form { grid-template-columns: minmax(0, 1fr); }
+  .welcome-month-tiers label { flex-direction: column; gap: 2px; padding: 7px 4px; font-size: 14px; }
   .welcome-month-after ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .welcome-month-buttons, .welcome-month-actions .welcome-month-btn,
   .welcome-month-confirm > div,

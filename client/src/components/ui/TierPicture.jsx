@@ -8,6 +8,8 @@ import './TierPicture.css'
 // for the top tier.
 const MEDALS = { bronze: bronzePicture, silver: silverPicture, gold: goldPicture }
 
+export const tierPicture = (tier) => MEDALS[String(tier || 'Bronze').toLowerCase()] || diamondPicture
+
 export function TierPicture({ tier, className = '' }) {
   const medal = MEDALS[String(tier || 'Bronze').toLowerCase()]
   return <span className={`tier-picture${medal ? '' : ' is-diamond'} ${className}`} aria-hidden="true"><img src={medal || diamondPicture} alt="" /></span>

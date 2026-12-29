@@ -26,7 +26,7 @@ const FEATURES = [
   { key: 'support_chat', label: 'Support Chat', description: 'Players and visitors chat with the staff.' },
   // Off until it is switched on, unlike the others.
   { key: 'live_chat', label: 'LiveChat for players', description: 'Players and visitors get the website’s LiveChat button, and see our own chat locked with “Coming soon”. Staff keep their chat page.', offAtFirst: true },
-  { key: 'welcome_month', label: 'Diamond Welcome Month', description: 'Every player shown as Diamond for a month.', givesRewards: true },
+  { key: 'welcome_month', label: 'Free Tier', description: 'Every player at least Silver, Gold or Diamond for some days or months, like Diamond Welcome Month.', givesRewards: true },
 ];
 const FEATURE_KEYS = new Set(FEATURES.map((feature) => feature.key));
 
@@ -223,7 +223,7 @@ router.put('/rooms/:roomId/:featureKey', requireSupervisorAuth, requirePlatformO
       await conn.rollback();
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Game room not found.' });
     }
-    // A planned Welcome Month would still start, and a running one shows every player as Diamond; switching the feature off
+    // A planned free tier would still start, and a running one lifts every player; switching the feature off
     // underneath it would leave players stuck there, so it has to be stopped first.
     if (featureKey === 'welcome_month' && !enabled) {
       const [[welcome]] = await conn.query(
@@ -235,7 +235,7 @@ router.put('/rooms/:roomId/:featureKey', requireSupervisorAuth, requirePlatformO
         return res.status(409).json({
           success: false,
           code: 'WELCOME_MONTH_RUNNING',
-          message: `A Diamond Welcome Month is running or planned in ${room.name}. Stop it on the Diamond Welcome Month page first.`,
+          message: `A free tier is on or planned in ${room.name}. Stop it on the Tier Configuration page first.`,
         });
       }
     }

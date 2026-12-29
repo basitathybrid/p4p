@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
-import { welcomeFor, countdownFor, setupSteps, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText } from '../../tierWelcome'
+import { welcomeFor, welcomeTier, countdownFor, setupSteps, shortDate, elapsedPercent, daysLeftLabel, afterWelcomeText } from '../../tierWelcome'
 import { useBirthdayStatus } from '../../useBirthdayStatus'
 import { DiamondCountdown } from '../ui/DiamondCountdown'
 import { installKnown } from '../../installApp'
@@ -208,7 +208,7 @@ function CustomerOverview({ application, usage, profileImage }) {
         <div className="tier-title">{tier}</div>
         {welcome ? (
           <div className="tier-welcome">
-            <span className="tier-welcome-pill">Diamond Welcome Month · until {welcome.endsOnLabel}</span>
+            <span className="tier-welcome-pill">{welcome.name || 'Diamond Welcome Month'} · until {welcome.endsOnLabel}</span>
             <div className="tier-welcome-row"><span>Ends {shortDate(welcome.endsOn)}</span><b>{daysLeftLabel(welcome)}</b></div>
             <div className="tier-welcome-track"><span style={{ width: `${Math.max(3, elapsedPercent(welcome))}%` }} /></div>
             <p className="tier-welcome-earned">Your earned tier: <b>{earnedTier}</b>. {afterWelcomeText(welcome)}</p>
@@ -320,7 +320,7 @@ const SECTION_TITLES = {
 function DesktopCountdown({ planned, profileImage, onReload }) {
   const { features } = useRoomFeatures('customer')
   const birthday = useBirthdayStatus(features.birthday_freeplay === true)
-  return <DiamondCountdown planned={planned} title="You'll be Diamond in" steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />
+  return <DiamondCountdown planned={planned} title={`You'll be ${welcomeTier(planned)} in`} steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />
 }
 
 function CustomerApprovedDashboard({ application, usage, transactions, pointsBalance = null, summary = null, section = null, onReload }) {
@@ -628,7 +628,7 @@ function CustomerStatusCard({ status, application, usage = null, onReload }) {
           </div>
         </section>
 
-        {countdown && <DiamondCountdown planned={countdown} title="Diamond starts in" note="Your account is being checked. Once it is approved, you will be Diamond too." onStart={onReload} />}
+        {countdown && <DiamondCountdown planned={countdown} title={`${welcomeTier(countdown)} starts in`} note={`Your account is being checked. Once it is approved, you will be ${welcomeTier(countdown)} too.`} onStart={onReload} />}
 
         <section className="application-status-layout">
           <div className="application-status-panel panel-card">

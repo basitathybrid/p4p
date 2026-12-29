@@ -1,4 +1,5 @@
-// Diamond Welcome Month on customer screens. The session's tierWelcome says whether it is on;
+// The free tier (Diamond Welcome Month, Silver Days, Gold Month...) on customer screens. The
+// session's tierWelcome says whether it is on, and only for players it lifts;
 // a tier set by hand by a supervisor still wins, so those players see their own tier.
 
 export function welcomeFor(usage) {
@@ -6,6 +7,10 @@ export function welcomeFor(usage) {
   if (!welcome?.active || usage?.tier_override) return null
   return welcome
 }
+
+// What it is called on small places: "Welcome Month", "Silver Days".
+export const welcomeName = (welcome) => (welcome?.name || 'Diamond Welcome Month').replace('Diamond Welcome', 'Welcome')
+export const welcomeTier = (welcome) => welcome?.tier || 'Diamond'
 
 // "2027-01-10" -> "Jan 10"
 export function shortDate(dateString) {
@@ -59,4 +64,22 @@ export function setupSteps({ hasPhoto, birthday }) {
   ]
   if (birthday) steps.push({ key: 'birthday', label: 'Set up Birthday Rewards', done: ['pending', 'verified'].includes(birthday.status), to: '/customer/birthday' })
   return steps
+}
+
+// How long a free tier lasts, as the staff page asks for it: a number of days, or of months that
+// end on the same day of a later month (Jan 1 and 1 month: until Feb 1), as they always have.
+export const MAX_LENGTH = { days: 92, months: 3 }
+
+export function endAfter(startsOn, amount, unit) {
+  const [year, month, day] = startsOn.split('-').map(Number)
+  if (unit === 'days') return new Date(Date.UTC(year, month - 1, day + amount - 1)).toISOString().slice(0, 10)
+  const lastDay = new Date(Date.UTC(year, month - 1 + amount + 1, 0)).getUTCDate()
+  return new Date(Date.UTC(year, month - 1 + amount, Math.min(day, lastDay))).toISOString().slice(0, 10)
+}
+
+export function lengthBetween(startsOn, endsOn) {
+  for (let amount = 1; amount <= MAX_LENGTH.months; amount += 1) {
+    if (endAfter(startsOn, amount, 'months') === endsOn) return { amount, unit: 'months' }
+  }
+  return { amount: Math.round((Date.parse(endsOn) - Date.parse(startsOn)) / 86400000) + 1, unit: 'days' }
 }

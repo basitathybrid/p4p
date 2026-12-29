@@ -4,6 +4,7 @@ import config from '../../config'
 import { AuthField, AuthPage, PasswordEye } from '../layout/AuthPage'
 import { Icon } from '../ui/Icon'
 import { UsFlag } from '../ui/UsFlag'
+import { welcomeTier } from '../../tierWelcome'
 import { DiamondCountdown } from '../ui/DiamondCountdown'
 import { trackEvent } from '../../analytics'
 import { cleanReferralCode, forgetReferralCode, isFullReferralCode, linkedReferralCode } from '../../referrals'
@@ -334,8 +335,8 @@ export function CustomerSignupPage() {
       {room?.welcomePlanned && ['form', 'success'].includes(step) && (
         <DiamondCountdown
           planned={room.welcomePlanned}
-          title={step === 'success' ? 'Diamond starts in' : 'Join now, be Diamond in'}
-          note={step === 'success' ? 'You will be Diamond as soon as it starts and your account is approved.' : 'Every approved player becomes Diamond. Sign up now, so your account is ready.'}
+          title={step === 'success' ? `${welcomeTier(room.welcomePlanned)} starts in` : `Join now, be ${welcomeTier(room.welcomePlanned)} in`}
+          note={step === 'success' ? `You will be ${welcomeTier(room.welcomePlanned)} as soon as it starts and your account is approved.` : `Every approved player becomes ${welcomeTier(room.welcomePlanned)}. Sign up now, so your account is ready.`}
         />
       )}
 

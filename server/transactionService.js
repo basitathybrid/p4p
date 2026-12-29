@@ -6,7 +6,7 @@ const { takeBackDepositPoints } = require('./depositPoints');
 const { refreshPlayerCashback } = require('./cashbackService');
 const { DEFAULT_THRESHOLDS, getTierThresholds, tierForVolume: calculateTier } = require('./tierService');
 const { createTierChangeNotification } = require('./notificationService');
-const { isWelcomeMonthActive } = require('./tierWelcome');
+const { freeTierNow, liftedTier } = require('./tierWelcome');
 const { toEasternWallTime } = require('./easternTime');
 
 const TRANSACTION_TYPES = new Set(['buy', 'send', 'receive', 'sell']);
@@ -165,10 +165,12 @@ async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, trans
   }
 
   const [change] = await recountPlayers(conn, gameRoomId, { phone, thresholds: tiers });
-  // During the Diamond Welcome Month everyone is shown as Diamond, so a change to the earned
-  // tier is not news yet: the end-of-month notification tells each player.
-  if (change && !(await isWelcomeMonthActive(conn, gameRoomId))) {
-    await createTierChangeNotification({ connection: conn, phone, gameRoomId, previousTier: change.previousTier, newTier: change.tier });
+  // While a tier is free, a change below it is not seen, so it is not news: the message at the
+  // end tells each player.
+  if (change) {
+    const free = await freeTierNow(conn, gameRoomId);
+    const [previousTier, newTier] = [liftedTier(change.previousTier, free), liftedTier(change.tier, free)];
+    if (previousTier !== newTier) await createTierChangeNotification({ connection: conn, phone, gameRoomId, previousTier, newTier });
   }
 
   // Points and cashback belong to an app login: a player added without one has neither.

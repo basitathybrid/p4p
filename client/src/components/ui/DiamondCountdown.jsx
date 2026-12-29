@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import diamondPicture from '../../assets/gold/tier-diamond.png'
 import { Icon } from './Icon'
-import { shortDate, timeUntil } from '../../tierWelcome'
+import { shortDate, timeUntil, welcomeTier } from '../../tierWelcome'
+import { tierPicture } from './TierPicture'
 import { useBefore } from '../../liveliness'
 import './DiamondCountdown.css'
 
@@ -24,7 +24,7 @@ function FlipNumber({ value }) {
   )
 }
 
-// Counts down to a planned Diamond Welcome Month. `steps` is what an approved player can still
+// Counts down to a planned free tier, such as the Diamond Welcome Month. `steps` is what an approved player can still
 // set up; `onStart` is called when the time comes, and again until the month is on.
 export function DiamondCountdown({ planned, title, note = '', steps = null, onStart }) {
   const [now, setNow] = useState(() => Date.now())
@@ -46,16 +46,17 @@ export function DiamondCountdown({ planned, title, note = '', steps = null, onSt
   }, [started])
 
   if (started && !onStart) return null
+  const name = planned.name || 'Diamond Welcome Month'
   const parts = left ? [['days', left.days], ['hours', left.hours], ['min', left.minutes], ['sec', left.seconds]] : []
   const todo = steps ? steps.filter((step) => !step.done) : []
 
   return (
-    <section className="diamond-countdown" aria-label="Countdown to Diamond Welcome Month">
+    <section className="diamond-countdown" aria-label={`Countdown to ${name}`}>
       <div className="dc-head">
-        <img src={diamondPicture} alt="" />
+        <img src={tierPicture(welcomeTier(planned))} alt="" />
         <div>
-          <h2>{started ? 'Diamond Welcome Month is starting' : title}</h2>
-          <p>{started ? 'One moment…' : <>Diamond Welcome Month · <span className="dc-dates">{shortDate(planned.startsOn)} to {shortDate(planned.endsOn)}</span></>}</p>
+          <h2>{started ? `${welcomeTier(planned)} is starting` : title}</h2>
+          <p>{started ? 'One moment…' : <>{name} · <span className="dc-dates">{shortDate(planned.startsOn)}{planned.endsOn !== planned.startsOn && ` to ${shortDate(planned.endsOn)}`}</span></>}</p>
         </div>
       </div>
       {left && (

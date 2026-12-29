@@ -26,7 +26,7 @@ import { Icon } from './Icon'
 import { useAppLayout } from '../layout/AppLayout'
 import { PopularGamesCarousel } from './PopularGamesCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
-import { welcomeFor, countdownFor, setupSteps, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
+import { welcomeFor, welcomeName, welcomeTier, countdownFor, setupSteps, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
 import { useBirthdayStatus } from '../../useBirthdayStatus'
 import { MemberLabel, memberClass } from './MemberLabel'
 import { DiamondCountdown } from './DiamondCountdown'
@@ -202,7 +202,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     <div className="customer-mobile-home">
       <ChampionshipHome />
       <HomeLine />
-      {countdown && <DiamondCountdown planned={countdown} title="You'll be Diamond in" steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />}
+      {countdown && <DiamondCountdown planned={countdown} title={`You'll be ${welcomeTier(countdown)} in`} steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />}
       <BonusNotice where="home" />
       <SetupPopup />
       <VerifyAgainPopup />
@@ -218,7 +218,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
           <span className="cm-summary-name">
             <strong>{firstName ? `Hi, ${firstName}!` : 'Welcome back!'}<span> 👋</span></strong>
             {/* Welcome Month is named under the boxes; here there is only room for the tier. */}
-            <span className={memberClass({ tier, welcome })}><MemberLabel tier={welcome ? 'Diamond' : tier} /></span>
+            <span className={memberClass({ tier, welcome })}><MemberLabel tier={tier} /></span>
           </span>
           </Link>
           <ClaimRewardsButton claim={claim} />
@@ -243,7 +243,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
           {welcome && (
             <span className="cm-tier cm-welcome">
               <span className="cm-tier-row">
-                <span>Welcome Month ends {shortDate(welcome.endsOn)}</span>
+                <span>{welcomeName(welcome)} until {shortDate(welcome.endsOn)}</span>
                 <b>{daysLeftLabel(welcome)}</b>
               </span>
               <span className="cm-tier-track"><span style={{ width: `${Math.max(3, elapsedPercent(welcome))}%` }} /></span>
