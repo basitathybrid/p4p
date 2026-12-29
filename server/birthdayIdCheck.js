@@ -1,7 +1,8 @@
 // Birthday Freeplay's ID check with Didit. The player taps one button, does the check on Didit's
 // page and comes back. We then read the result from Didit ourselves (its message, the player
 // coming back, or the timed job only say "look now"), and:
-//   - everything matches: the birthday is verified by itself;
+//   - everything matches: the birthday is verified by itself, also when Didit's only doubt is a
+//     location that was not shared or not exact;
 //   - Didit declined it, or the player is under 18: rejected, and they can try again;
 //   - anything else: a supervisor decides, on the same page as uploaded photos.
 // Didit's copy is deleted as soon as we have what we need. The ID photo is kept here only while a
@@ -10,6 +11,7 @@ const crypto = require('crypto');
 const express = require('express');
 const db = require('./db');
 const didit = require('./didit');
+const { codesOf, explain, onlyLocationMissing } = require('./diditReasons');
 const { requireCustomerAuth } = require('./auth');
 const { notifySupervisors } = require('./notificationService');
 const { validateFile } = require('./supportChat');
@@ -68,13 +70,13 @@ function judge(result, accountName, { validateDob, rejectReasons, today }) {
   }
   const expires = String(document.expiration_date || '').slice(0, 10);
   const notes = [
-    result.status === 'In Review' && 'Didit was not sure about this check.',
+    ...(result.status === 'In Review' && !onlyLocationMissing(result) ? explain(result) : []),
     !idName && 'The name could not be read.',
     idName && !namesMatch(accountName, idName) && 'The name on the ID is different.',
     !US_PLACES.has(String(document.issuing_state || '').toUpperCase()) && 'The ID may not be from the United States.',
     expires && expires < today && 'The ID has expired.',
   ].filter(Boolean);
-  return notes.length ? { ...found, action: 'review', note: notes.join(' ') } : { ...found, action: 'approve' };
+  return notes.length ? { ...found, action: 'review', note: [...new Set(notes)].join(' ').slice(0, 1000) } : { ...found, action: 'approve' };
 }
 
 // ---------- The flow ----------
@@ -160,7 +162,7 @@ function createIdChecks(rules) {
           });
         }
       }
-      await conn.query('UPDATE birthday_id_checks SET finished_at_utc = UTC_TIMESTAMP(), outcome = ? WHERE id = ?', [action, row.id]);
+      await conn.query('UPDATE birthday_id_checks SET finished_at_utc = UTC_TIMESTAMP(), outcome = ?, reasons = ? WHERE id = ?', [action, codesOf(result) || null, row.id]);
       await conn.commit();
       if (action === 'approve') rules.afterVerified();
       await deleteAtDidit(sessionId);

@@ -1808,6 +1808,18 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Why Didit was not sure (its codes, diditReasons.js), kept after its copy is deleted.
+    id: '072_birthday_id_check_reasons',
+    async up(conn) {
+      const [columns] = await conn.query(
+        `SELECT column_name AS name FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'birthday_id_checks' AND column_name = 'reasons'`,
+      );
+      if (!columns.length) await conn.query('ALTER TABLE birthday_id_checks ADD COLUMN reasons VARCHAR(500) NULL');
+      await conn.query('ALTER TABLE birthday_verifications MODIFY check_note VARCHAR(1000) NULL');
+    },
+  },
 ];
 
 async function migrateDatabase() {

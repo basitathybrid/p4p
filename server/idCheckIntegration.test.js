@@ -34,8 +34,8 @@ test('ID check, from the button to a verified birthday', { skip: !ready && 'need
   const { app } = require('./index');
   const { signCustomerToken, signSupervisorToken, signBasicUserToken } = require('./auth');
   const one = async (sql, params) => (await db.query(sql, params))[0][0];
-  const PEOPLE = { '12125550181': 'Ann Smith', '12125550182': 'Ben Jones', '12125550183': 'Cara Lane', '12125550184': 'Dan Ford' };
-  const [ANN, BEN, CARA, DAN] = Object.keys(PEOPLE);
+  const PEOPLE = { '12125550181': 'Ann Smith', '12125550182': 'Ben Jones', '12125550183': 'Cara Lane', '12125550184': 'Dan Ford', '12125550185': 'Eve Hart', '12125550186': 'Fay Wood' };
+  const [ANN, BEN, CARA, DAN, EVE, FAY] = Object.keys(PEOPLE);
   const clean = async () => {
     for (const table of ['birthday_id_checks', 'birthday_freeplay_grants', 'customer_birthdays', 'birthday_verifications']) await db.query(`DELETE FROM ${table} WHERE customer_phone IN (?)`, [Object.keys(PEOPLE)]);
     await db.query("DELETE FROM notifications WHERE event_key LIKE 'birthday-%'");
@@ -101,6 +101,17 @@ test('ID check, from the button to a verified birthday', { skip: !ready && 'need
   assert.equal((await call('POST', `/birthday/verifications/${waiting.id}/approve`, staff, JSON.stringify({ usId: true, nameMatches: true, dobMatches: true }))).status, 200);
   assert.equal((await me(BEN)).status, 'verified');
   assert.equal((await one('SELECT image_data FROM birthday_verifications WHERE id = ?', [waiting.id])).image_data, null);
+
+  // Only the location is missing: verified by itself. A doubt about the selfie: a supervisor reads why.
+  const clear = { liveness_checks: [{ status: 'Approved' }], face_matches: [{ status: 'Approved' }] };
+  const doubtful = (step, risk) => ({ [step]: [{ status: 'In Review', warnings: [{ risk, log_type: 'warning' }] }] });
+  for (const [phone, name, more, status] of [[EVE, 'Eve Hart', doubtful('geolocation_checks', 'LOCATION_PERMISSION_DENIED'), 'verified'], [FAY, 'Fay Wood', doubtful('face_matches', 'LOW_FACE_MATCH_SIMILARITY'), 'pending']]) {
+    const id = await start(phone);
+    sessions.set(id, { status: 'In Review', id_verifications: [document(name, { status: 'Approved' })], ...clear, ...more });
+    assert.equal((await call('POST', '/birthday/me/id-check/refresh?status=In+Review', signCustomerToken(phone, 1))).body.status, status, name);
+  }
+  assert.match((await call('GET', '/birthday/verifications', staff)).body.verifications.find((row) => row.phone === FAY).checkNote, /^The selfie may not be the person on the ID\. You cannot see the selfie here/);
+  assert.deepEqual((await db.query('SELECT outcome, reasons FROM birthday_id_checks WHERE customer_phone IN (?) ORDER BY id', [[EVE, FAY]]))[0].map((row) => [row.outcome, row.reasons]), [['approve', 'LOCATION_PERMISSION_DENIED'], ['review', 'LOW_FACE_MATCH_SIMILARITY']]);
 
   // Declined: they hear why, can try again, and only a few times a day.
   for (let i = 0; i < 3; i += 1) {
