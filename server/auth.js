@@ -47,8 +47,8 @@ const WAITING_PATHS = /^\/api\/(auth\/session|customer\/session|customer\/game-r
 const mayUseWhileWaiting = (req) => WAITING_PATHS.test(String(req.originalUrl || '').split('?')[0].toLowerCase());
 
 // All a messenger-only staff account (Damian's VAs, 2026-12-29) can use: the chat with its saved
-// replies, and their own name, picture and password.
-const MESSENGER_PATHS = /^\/api\/(support|features|updates|notifications|auth\/session|auth\/change-password|basic\/profile|basic\/profile-picture)(\/|$)/;
+// replies and phone notifications, and their own name, picture and password.
+const MESSENGER_PATHS = /^\/api\/(support|features|updates|notifications|auth\/session|auth\/change-password|basic\/profile|basic\/profile-picture|basic\/push)(\/|$)/;
 const mayUseWithMessengerOnly = (req) => MESSENGER_PATHS.test(String(req.originalUrl || '').split('?')[0].toLowerCase());
 
 function requireAuth(requiredRole) {

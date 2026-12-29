@@ -124,11 +124,13 @@ export function sayInstalled() {
   update()
 }
 
-// From a player's page to a supervisor's, or back: the other icon (index.html writes the first one).
+// The icon that opens the pages it was added from (index.html chooses the same for the first page).
+export const manifestFor = (path) => (/^\/supervisor/i.test(path) ? '/manifest-staff.json' : /^\/basic-?user/i.test(path) ? '/manifest-basic.json' : '/manifest.json')
+
+// From a player's page to a staff member's, or back: the other icon.
 // An iPhone keeps what it read while the page loaded, so there the page loads once more.
-export function matchHomeScreenIcon(staff) {
+export function matchHomeScreenIcon(href) {
   const link = document.querySelector('link[rel="manifest"]')
-  const href = staff ? '/manifest-staff.json' : '/manifest.json'
   if (!link || link.getAttribute('href') === href) return
   const { userAgent, maxTouchPoints } = window.navigator
   if (['iphone', 'ipad'].includes(deviceOf({ userAgent, touchPoints: maxTouchPoints }))) {
@@ -136,10 +138,10 @@ export function matchHomeScreenIcon(staff) {
     return
   }
   link.setAttribute('href', href)
-  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', staff ? 'P4P Staff' : 'Play4Perks')
+  document.querySelector('meta[name="apple-mobile-web-app-title"]')?.setAttribute('content', href === '/manifest.json' ? 'Play4Perks' : 'P4P Staff')
 }
 
-// For supervisors, whose account keeps no list of devices: the guide, whatever is known here.
+// For staff, whose account keeps no list of devices: the guide, whatever is known here.
 export function openInstallGuide() {
   const { userAgent, maxTouchPoints } = window.navigator
   update({ guide: installWay({ userAgent, touchPoints: maxTouchPoints, standalone: isStandalone() }) })

@@ -15,6 +15,7 @@ import { EMPTY_PLAYER_FILTERS } from '../../playerFilters'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { TierPicture } from '../ui/TierPicture'
 import { ReviewButton, ReviewField, ReviewNote, ReviewPlayer, ReviewTop } from '../ui/ReviewSheet'
+import { StaffPushLine } from '../ui/StaffPush'
 import { StaffTitle, TilePicture } from '../ui/PageTitle'
 
 function formatPhone(phone) {
@@ -409,5 +410,5 @@ export function BasicUserPage({ section }) {
   } else if (isCompact) {
     content = <StaffMobileHome />
   }
-  return <AppLayout route="basic">{content}</AppLayout>
+  return <AppLayout route="basic">{!section && <StaffPushLine role="basic" />}{content}</AppLayout>
 }

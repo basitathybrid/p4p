@@ -257,7 +257,7 @@ export function AccountSettings({ role, onProfileChange, displayUser }) {
 
       {role === 'customer' && <PushSettings />}
 
-      {role === 'supervisor' && <StaffPushSettings />}
+      {(role === 'supervisor' || role === 'basic') && <StaffPushSettings role={role} />}
 
       {role === 'customer' && <PasskeySettings />}
 

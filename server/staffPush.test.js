@@ -9,6 +9,12 @@ test('Only what needs a supervisor is sent', () => {
   for (const key of ['mission-settings:x', 'tier-welcome:started:1', 'game-credit:4:completed', 'promo-done:1', 'left:1:1:1', null]) assert.equal(kindOf(key), null, String(key));
 });
 
+test('A basic user’s chat messages open their own chat', () => {
+  const chat = (tag) => ({ kind: 'chat', title: 'New chat message 💬', url: '/basic-user/chat', tag });
+  assert.equal(staffMessage([chat('a')]).url, '/basic-user/chat');
+  assert.equal(staffMessage([chat('a'), chat('b')]).url, '/basic-user/chat');
+});
+
 test('Quiet hours are in the supervisor’s own time', () => {
   const night = { quietFrom: 22, quietTo: 7, timeZone: 'America/New_York' };
   assert.ok(isQuietFor(night, new Date('2026-12-29T03:00:00Z'))); // 10 PM

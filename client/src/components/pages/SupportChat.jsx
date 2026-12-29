@@ -6,6 +6,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import { SupportAttachment } from '../ui/SupportAttachment'
 import { SupportFieldIcon } from '../ui/SupportFieldIcon'
+import { StaffPushLine } from '../ui/StaffPush'
 import { SavedRepliesPopup } from '../ui/SavedReplies'
 import { useGrowingBox, useKeyboardFit } from '../ui/chatFit'
 import { fillReply, slashMatches, slashSearch, withReply } from '../../savedReplies'
@@ -447,6 +448,7 @@ export function SupportChatPage({ role }) {
 
   return (
     <AppLayout route={role}>
+      {role === 'basic' && !phone && <StaffPushLine role="basic" />}
       {isCustomer ? <PageTitle picture="chat" title="Chat With Us" /> : <div className="page-header compact"><StaffTitle picture="chat">Support Chat</StaffTitle></div>}
       <section ref={chatBox} className={`support-chat card-light${isCustomer ? ' support-chat-customer' : ''}${!isCustomer && phone ? ' support-thread-open' : ''}`}>
         {isCustomer && <div className="support-mobile-bar">

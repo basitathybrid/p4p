@@ -466,6 +466,7 @@ function AppShell({ route, messengerOnly, children }) {
     }
 
     if (route === 'basic') {
+      loadPush('basic')
       const name = localStorage.getItem('p4p_basic_username')
       const email = localStorage.getItem('p4p_basic_email')
       if (name) {
@@ -541,7 +542,7 @@ function AppShell({ route, messengerOnly, children }) {
 
   // Signs out of this dashboard only; other dashboards open in other tabs stay signed in.
   const handleLogout = () => {
-    if (route === 'customer' || route === 'supervisor') pausePush()
+    pausePush()
     const keys = {
       supervisor: ['p4p_supervisor_token', 'p4p_supervisor_name', 'p4p_supervisor_email'],
       basic: ['p4p_basic_token', 'p4p_basic_username', 'p4p_basic_email'],
@@ -834,7 +835,7 @@ function AppShell({ route, messengerOnly, children }) {
         </button>
       </aside>
 
-      {(route === 'customer' || route === 'supervisor') && <InstallGuide staff={route === 'supervisor'} />}
+      <InstallGuide staff={isStaffPortal} />
 
       <main className="main-panel">
         <header className="topbar">

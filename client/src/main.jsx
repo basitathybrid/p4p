@@ -15,7 +15,7 @@ import { watchLive } from './live'
 initAnalytics()
 watchLive()
 watchInstall(config.REST_API.Customer.HomeScreen)
-watchPush({ customer: config.REST_API.Customer.Push, supervisor: config.REST_API.Supervisor.Push })
+watchPush({ customer: config.REST_API.Customer.Push, supervisor: config.REST_API.Supervisor.Push, basic: config.REST_API.Basic.Push })
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>

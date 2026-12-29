@@ -1916,6 +1916,29 @@ const MIGRATIONS = [
       if (!columns.length) await conn.query('ALTER TABLE basic_users ADD COLUMN messenger_only TINYINT(1) NOT NULL DEFAULT 0');
     },
   },
+  {
+    // Devices on which a basic user wants the chat messages (staffPush.js); as staff_push_subscriptions.
+    id: '078_basic_push',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS basic_push_subscriptions (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        basic_user_id BIGINT UNSIGNED NOT NULL,
+        endpoint_hash CHAR(64) NOT NULL,
+        endpoint VARCHAR(1000) NOT NULL,
+        p256dh VARCHAR(120) NOT NULL,
+        auth VARCHAR(40) NOT NULL,
+        off_kinds VARCHAR(200) NOT NULL DEFAULT '',
+        quiet_from TINYINT UNSIGNED NULL,
+        quiet_to TINYINT UNSIGNED NULL,
+        time_zone VARCHAR(64) NOT NULL DEFAULT 'America/New_York',
+        active TINYINT(1) NOT NULL DEFAULT 1,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_basic_push_endpoint (endpoint_hash),
+        KEY idx_basic_push_user (basic_user_id, active),
+        CONSTRAINT fk_basic_push_user FOREIGN KEY (basic_user_id) REFERENCES basic_users(id) ON DELETE CASCADE
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

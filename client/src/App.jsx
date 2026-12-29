@@ -25,7 +25,7 @@ import { CustomerGamePlayPage } from './components/pages/GamePlay'
 import { SupervisorLoungeReportsPage } from './components/pages/LoungeReports'
 import { CustomerBirthdayPage, SupervisorIdVerificationsPage, SupervisorBirthdayFreeplayPage } from './components/pages/BirthdayFreeplay'
 import { GameLoginsPage } from './components/pages/GameLogins'
-import { matchHomeScreenIcon } from './installApp'
+import { manifestFor, matchHomeScreenIcon } from './installApp'
 import { RequestAccountPage } from './components/pages/RequestAccount'
 import { SupervisorGameAccountsPage } from './components/pages/SupervisorGameAccounts'
 import { CustomerGameCreditPage, SupervisorGameCreditPage, BasicGameCreditConfigPage } from './components/pages/GameCredit'
@@ -204,9 +204,9 @@ function App() {
     if (!isHomePath(pathname)) endAnonymousSupportSession()
   }, [pathname])
 
-  // Added to a Home Screen from the supervisor's pages, the icon opens those again.
-  const staff = /^\/supervisor/i.test(pathname)
-  useEffect(() => matchHomeScreenIcon(staff), [staff])
+  // Added to a Home Screen from a supervisor's or basic user's pages, the icon opens those again.
+  const manifest = manifestFor(pathname)
+  useEffect(() => matchHomeScreenIcon(manifest), [manifest])
 
   // Count each screen the player opens (does nothing without a GA_MEASUREMENT_ID).
   useEffect(() => {

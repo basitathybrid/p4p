@@ -124,6 +124,7 @@ const config = {
       ProfilePicture: `${ROOT_URL}basic/profile-picture`,
       Customers: `${ROOT_URL}basic/customers`,
       Summary: `${ROOT_URL}basic/summary`,
+      Push: `${ROOT_URL}basic/push`,
     },
     Supervisor: {
       Profile: `${ROOT_URL}supervisor/profile`,

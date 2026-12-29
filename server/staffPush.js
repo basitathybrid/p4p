@@ -1,4 +1,5 @@
-// Notifications on a supervisor's phone or computer, also while Play4Perks is closed.
+// Notifications on a supervisor's or basic user's phone or computer, also while Play4Perks is closed.
+// Basic users (also the messenger-only ones) get the chat messages of their own room, nothing else.
 //
 // Each supervisor switches them on per device, and chooses there which kinds to get and in which
 // hours to be left alone. They are the same alerts as under the bell, plus messages in the chat,
@@ -8,11 +9,13 @@
 const express = require('express');
 const db = require('./db');
 const webPush = require('./webPush');
-const { requireSupervisorAuth } = require('./auth');
+const { requireBasicUserAuth, requireSupervisorAuth } = require('./auth');
 const { hash, claim, deliver, usedElsewhere, answer, refuse } = require('./pushTools');
 
-const TABLE = 'staff_push_subscriptions';
-const MAX_DEVICES = 10; // per supervisor; the oldest goes
+// Each kind of staff account has its own list of devices. `mark` starts its keys in push_log.
+const SUPERVISORS = { table: 'staff_push_subscriptions', idColumn: 'supervisor_id', home: '/supervisor', mark: 's', requireAuth: requireSupervisorAuth, welcome: 'You will hear here when something needs you.' };
+const BASIC_USERS = { table: 'basic_push_subscriptions', idColumn: 'basic_user_id', home: '/basic-user/chat', mark: 'b', requireAuth: requireBasicUserAuth, welcome: 'You will hear here when a player writes in the chat.' };
+const MAX_DEVICES = 10; // per account; the oldest goes
 const LOOK_BACK_HOURS = 24; // also what waited during the quiet hours
 const CHAT_WAIT_SECONDS = 15; // someone may be reading it already
 const CHAT_REPEAT_MINUTES = 10; // one message per conversation in this time
@@ -52,7 +55,7 @@ function readChoices({ off, quiet, timeZone } = {}) {
   return { off: KIND_NAMES.filter((kind) => off.includes(kind)), quiet: quiet && { from: quiet.from, to: quiet.to }, timeZone };
 }
 
-const ownPage = (url) => (/^\/supervisor(?:[/?#]|$)/.test(url || '') ? url : '/supervisor');
+const ownPage = (url) => (/^\/(?:supervisor|basic-user)(?:[/?#]|$)/.test(url || '') ? url : '/supervisor');
 
 // One message for everything that is waiting in one room. items: [{ kind, title, url, tag }]
 function staffMessage(items, room) {
@@ -62,24 +65,26 @@ function staffMessage(items, room) {
   return {
     title: `${items.length} new things for you`,
     body: `${kinds.map(([kind, number]) => `${number} ${number === 1 ? KINDS[kind].one : KINDS[kind].many}`).join(' · ')}${where}`,
-    url: kinds.length === 1 ? KINDS[kinds[0][0]].url : '/supervisor',
+    url: kinds.length > 1 ? '/supervisor' : kinds[0][0] === 'chat' ? ownPage(items[0].url) : KINDS[kinds[0][0]].url,
     tag: items[0].tag,
   };
 }
 
 // ---------- Sending ----------
 
-async function loadDevices() {
+async function loadDevices(staff) {
+  const [people, isOwner] = staff === SUPERVISORS ? ['supervisors', 's.is_platform_owner'] : ['basic_users', '0'];
   const [rows] = await db.query(
-    `SELECT d.id, d.supervisor_id AS supervisorId, d.endpoint, d.p256dh, d.auth, d.off_kinds AS offKinds, d.quiet_from AS quietFrom, d.quiet_to AS quietTo,
-       d.time_zone AS timeZone, UNIX_TIMESTAMP(d.created_at) AS since, s.game_room_id AS roomId, s.is_platform_owner AS isOwner
-     FROM ${TABLE} d JOIN supervisors s ON s.id = d.supervisor_id AND s.is_active = 1 WHERE d.active = 1`,
+    `SELECT d.id, d.${staff.idColumn} AS staffId, d.endpoint, d.p256dh, d.auth, d.off_kinds AS offKinds, d.quiet_from AS quietFrom, d.quiet_to AS quietTo,
+       d.time_zone AS timeZone, UNIX_TIMESTAMP(d.created_at) AS since, s.game_room_id AS roomId, ${isOwner} AS isOwner
+     FROM ${staff.table} d JOIN ${people} s ON s.id = d.${staff.idColumn} AND s.is_active = 1 WHERE d.active = 1`,
   );
-  return rows.map((row) => ({ ...row, off: String(row.offKinds).split(','), since: Number(row.since), roomId: Number(row.roomId), isOwner: Boolean(Number(row.isOwner)) }));
+  return rows.map((row) => ({ ...row, staff, off: String(row.offKinds).split(','), since: Number(row.since), roomId: Number(row.roomId), isOwner: Boolean(Number(row.isOwner)) }));
 }
 
 // The alerts under the bell that nobody has dealt with yet.
 async function openNotices(supervisorIds) {
+  if (!supervisorIds.length) return [];
   const [rows] = await db.query(
     `SELECT n.id, n.recipient_id AS supervisorId, n.title, n.event_key AS eventKey, n.action_url AS url, n.game_room_id AS roomId, UNIX_TIMESTAMP(n.created_at) AS at,
        JSON_UNQUOTE(JSON_EXTRACT(n.metadata, '$.phone')) AS phone, JSON_EXTRACT(n.metadata, '$.requestId') AS requestId, JSON_EXTRACT(n.metadata, '$.referralId') AS referralId
@@ -127,21 +132,21 @@ async function openChats() {
 }
 
 async function staffNews(now, send) {
-  const devices = (await loadDevices()).filter((device) => !isQuietFor(device, now));
+  const devices = (await Promise.all([SUPERVISORS, BASIC_USERS].map(loadDevices))).flat().filter((device) => !isQuietFor(device, now));
   if (!devices.length) return 0;
-  const [notices, chats] = await Promise.all([openNotices([...new Set(devices.map((device) => device.supervisorId))]), openChats()]);
+  const [notices, chats] = await Promise.all([openNotices([...new Set(devices.filter((device) => device.staff === SUPERVISORS).map((device) => device.staffId))]), openChats()]);
   const wanted = devices.flatMap((device) => [
-    ...notices.filter((notice) => String(notice.supervisorId) === String(device.supervisorId)).map((notice) => ({ ...notice, id: `n:${notice.id}`, tag: `s-${notice.id}` })),
-    ...chats,
+    ...notices.filter((notice) => device.staff === SUPERVISORS && String(notice.supervisorId) === String(device.staffId)).map((notice) => ({ ...notice, id: `n:${notice.id}`, tag: `s-${notice.id}` })),
+    ...chats.map((chat) => (device.staff === SUPERVISORS ? chat : { ...chat, url: device.staff.home })),
   ].filter((item) => item.at >= device.since && !device.off.includes(item.kind) && (device.isOwner || item.roomId === device.roomId))
-    .map((item) => ({ device, item, key: `s:${device.id}:${item.id}` })));
+    .map((item) => ({ device, item, key: `${device.staff.mark}:${device.id}:${item.id}` })));
   if (!wanted.length) return 0;
   const [done] = await db.query('SELECT push_key AS pushKey FROM push_log WHERE push_key IN (?)', [wanted.map((entry) => entry.key)]);
   const told = new Set(done.map((row) => row.pushKey));
   const groups = new Map();
   for (const { device, item, key } of wanted) {
     if (told.has(key) || !await claim(key)) continue;
-    const group = `${device.id}@${item.roomId}`;
+    const group = `${device.staff.mark}${device.id}@${item.roomId}`;
     if (!groups.has(group)) groups.set(group, { device, roomId: item.roomId, items: [] });
     groups.get(group).items.push(item);
   }
@@ -149,62 +154,68 @@ async function staffNews(now, send) {
   // The platform owner hears from every room, so their messages say which one.
   const [rooms] = await db.query('SELECT id, name FROM game_rooms');
   const nameOf = (id) => rooms.find((room) => Number(room.id) === id)?.name || '';
-  return deliver([...groups.values()].map(({ device, roomId, items }) => ({
+  const jobsFor = (staff) => [...groups.values()].filter(({ device }) => device.staff === staff).map(({ device, roomId, items }) => ({
     device, message: staffMessage(items, device.isOwner && rooms.length > 1 ? nameOf(roomId) : ''),
-  })), send, TABLE);
+  }));
+  const sent = await Promise.all([SUPERVISORS, BASIC_USERS].map((staff) => deliver(jobsFor(staff), send, staff.table)));
+  return sent[0] + sent[1];
 }
 
-// ---------- The supervisor's switches ----------
-
-const router = express.Router();
-router.use((req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); }, requireSupervisorAuth, express.json({ limit: '4kb' }));
-
-router.get('/', (req, res) => res.json({ success: true, key: webPush.isReady() ? webPush.publicKey() : null }));
+// ---------- Their switches ----------
 
 const OFF = { success: true, on: false, off: [], quiet: null };
 
-// Asked when the app opens: is it on here, for this supervisor? Signing in again wakes the device.
-router.post('/check', answer(async (req, res) => {
-  if (!webPush.isPushAddress(req.body?.endpoint)) return res.json(OFF);
-  const key = [hash(req.body.endpoint), req.user.id];
-  await db.query(`UPDATE ${TABLE} SET active = 1, created_at = NOW() WHERE endpoint_hash = ? AND supervisor_id = ? AND active = 0`, key);
-  const [[row]] = await db.query(`SELECT off_kinds, quiet_from, quiet_to FROM ${TABLE} WHERE endpoint_hash = ? AND supervisor_id = ?`, key);
-  if (!row) return res.json(OFF);
-  return res.json({
-    success: true, on: true, off: row.off_kinds ? row.off_kinds.split(',') : [],
-    quiet: row.quiet_from == null ? null : { from: Number(row.quiet_from), to: Number(row.quiet_to) },
-  });
-}));
+function switches({ table, idColumn, home, requireAuth, welcome }) {
+  const router = express.Router();
+  router.use((req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); }, requireAuth, express.json({ limit: '4kb' }));
 
-router.put('/', answer(async (req, res) => {
-  if (!webPush.isReady()) return refuse(res, 409, 'NOT_READY', 'Notifications are not available yet.');
-  const { endpoint, p256dh, auth } = req.body || {};
-  if (!webPush.isPushAddress(endpoint) || !webPush.areDeviceKeys(p256dh, auth)) return refuse(res, 400, 'VALIDATION_ERROR', 'This browser can’t get our notifications.');
-  const choices = readChoices(req.body);
-  if (!choices) return refuse(res, 400, 'VALIDATION_ERROR', 'Please check your choices and try again.');
-  const [saved] = await db.query(
-    `INSERT INTO ${TABLE} (supervisor_id, endpoint_hash, endpoint, p256dh, auth, off_kinds, quiet_from, quiet_to, time_zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-     ON DUPLICATE KEY UPDATE created_at = IF(supervisor_id = VALUES(supervisor_id), created_at, NOW()), supervisor_id = VALUES(supervisor_id), p256dh = VALUES(p256dh), auth = VALUES(auth),
-       off_kinds = VALUES(off_kinds), quiet_from = VALUES(quiet_from), quiet_to = VALUES(quiet_to), time_zone = VALUES(time_zone), active = 1`,
-    [req.user.id, hash(endpoint), endpoint, p256dh, auth, choices.off.join(','), choices.quiet?.from ?? null, choices.quiet?.to ?? null, choices.timeZone],
-  );
-  await db.query(
-    `DELETE FROM ${TABLE} WHERE supervisor_id = ? AND id NOT IN (SELECT id FROM (SELECT id FROM ${TABLE} WHERE supervisor_id = ? ORDER BY id DESC LIMIT ${MAX_DEVICES}) newest)`,
-    [req.user.id, req.user.id],
-  );
-  if (saved.affectedRows === 1) webPush.send({ endpoint, p256dh, auth }, { title: 'Notifications are on 🎉', body: 'You will hear here when something needs you.', url: '/supervisor', tag: 'welcome' }).catch(() => {});
-  return res.json({ success: true, on: true, off: choices.off, quiet: choices.quiet });
-}));
+  router.get('/', (req, res) => res.json({ success: true, key: webPush.isReady() ? webPush.publicKey() : null }));
 
-router.post('/off', answer(async (req, res) => {
-  await db.query(`DELETE FROM ${TABLE} WHERE endpoint_hash = ? AND supervisor_id = ?`, [hash(req.body?.endpoint), req.user.id]);
-  return res.json({ success: true, on: false, keep: await usedElsewhere(req.body?.endpoint, TABLE) });
-}));
+  // Asked when the app opens: is it on here, for this account? Signing in again wakes the device.
+  router.post('/check', answer(async (req, res) => {
+    if (!webPush.isPushAddress(req.body?.endpoint)) return res.json(OFF);
+    const key = [hash(req.body.endpoint), req.user.id];
+    await db.query(`UPDATE ${table} SET active = 1, created_at = NOW() WHERE endpoint_hash = ? AND ${idColumn} = ? AND active = 0`, key);
+    const [[row]] = await db.query(`SELECT off_kinds, quiet_from, quiet_to FROM ${table} WHERE endpoint_hash = ? AND ${idColumn} = ?`, key);
+    if (!row) return res.json(OFF);
+    return res.json({
+      success: true, on: true, off: row.off_kinds ? row.off_kinds.split(',') : [],
+      quiet: row.quiet_from == null ? null : { from: Number(row.quiet_from), to: Number(row.quiet_to) },
+    });
+  }));
 
-// Signed out: nothing arrives on this device until the same supervisor signs in again.
-router.post('/pause', answer(async (req, res) => {
-  await db.query(`UPDATE ${TABLE} SET active = 0 WHERE endpoint_hash = ? AND supervisor_id = ?`, [hash(req.body?.endpoint), req.user.id]);
-  return res.json({ success: true });
-}));
+  router.put('/', answer(async (req, res) => {
+    if (!webPush.isReady()) return refuse(res, 409, 'NOT_READY', 'Notifications are not available yet.');
+    const { endpoint, p256dh, auth } = req.body || {};
+    if (!webPush.isPushAddress(endpoint) || !webPush.areDeviceKeys(p256dh, auth)) return refuse(res, 400, 'VALIDATION_ERROR', 'This browser can’t get our notifications.');
+    const choices = readChoices(req.body);
+    if (!choices) return refuse(res, 400, 'VALIDATION_ERROR', 'Please check your choices and try again.');
+    const [saved] = await db.query(
+      `INSERT INTO ${table} (${idColumn}, endpoint_hash, endpoint, p256dh, auth, off_kinds, quiet_from, quiet_to, time_zone) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON DUPLICATE KEY UPDATE created_at = IF(${idColumn} = VALUES(${idColumn}), created_at, NOW()), ${idColumn} = VALUES(${idColumn}), p256dh = VALUES(p256dh), auth = VALUES(auth),
+         off_kinds = VALUES(off_kinds), quiet_from = VALUES(quiet_from), quiet_to = VALUES(quiet_to), time_zone = VALUES(time_zone), active = 1`,
+      [req.user.id, hash(endpoint), endpoint, p256dh, auth, choices.off.join(','), choices.quiet?.from ?? null, choices.quiet?.to ?? null, choices.timeZone],
+    );
+    await db.query(
+      `DELETE FROM ${table} WHERE ${idColumn} = ? AND id NOT IN (SELECT id FROM (SELECT id FROM ${table} WHERE ${idColumn} = ? ORDER BY id DESC LIMIT ${MAX_DEVICES}) newest)`,
+      [req.user.id, req.user.id],
+    );
+    if (saved.affectedRows === 1) webPush.send({ endpoint, p256dh, auth }, { title: 'Notifications are on 🎉', body: welcome, url: home, tag: 'welcome' }).catch(() => {});
+    return res.json({ success: true, on: true, off: choices.off, quiet: choices.quiet });
+  }));
 
-module.exports = { router, staffNews, kindOf, isQuietFor, readChoices, staffMessage };
+  router.post('/off', answer(async (req, res) => {
+    await db.query(`DELETE FROM ${table} WHERE endpoint_hash = ? AND ${idColumn} = ?`, [hash(req.body?.endpoint), req.user.id]);
+    return res.json({ success: true, on: false, keep: await usedElsewhere(req.body?.endpoint, table) });
+  }));
+
+  // Signed out: nothing arrives on this device until the same person signs in again.
+  router.post('/pause', answer(async (req, res) => {
+    await db.query(`UPDATE ${table} SET active = 0 WHERE endpoint_hash = ? AND ${idColumn} = ?`, [hash(req.body?.endpoint), req.user.id]);
+    return res.json({ success: true });
+  }));
+
+  return router;
+}
+
+module.exports = { router: switches(SUPERVISORS), basicRouter: switches(BASIC_USERS), staffNews, kindOf, isQuietFor, readChoices, staffMessage };

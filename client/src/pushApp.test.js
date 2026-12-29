@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { manifestFor } from './installApp.js'
 import { keyBytes, lineHidden, pushWay } from './pushApp.js'
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
@@ -38,9 +39,11 @@ test('The service worker never keeps pages or files', () => {
 test('The service worker opens only players’ and supervisors’ pages', () => {
   const code = readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8')
   const areaOf = new Function('path', `return ${/areaOf = \(path\) => (.+)/.exec(code)[1]}`)
-  assert.deepEqual(['/customer/promos', '/supervisor', '/supervisor/chat', '/supervisorlogin', '/customers', '/rules'].map(areaOf), ['customer', 'supervisor', 'supervisor', undefined, undefined, undefined])
+  assert.deepEqual(['/customer/promos', '/supervisor', '/supervisor/chat', '/basic-user/chat', '/supervisorlogin', '/basicuserlogin', '/customers', '/rules'].map(areaOf), ['customer', 'supervisor', 'supervisor', 'basic-user', undefined, undefined, undefined, undefined])
   const staff = JSON.parse(readFileSync(new URL('../public/manifest-staff.json', import.meta.url), 'utf8'))
   assert.deepEqual([staff.start_url, staff.id, staff.scope], ['/supervisor', '/supervisor', '/'])
+  const basic = JSON.parse(readFileSync(new URL('../public/manifest-basic.json', import.meta.url), 'utf8'))
+  assert.deepEqual([basic.start_url, basic.id, basic.scope], ['/basic-user', '/basic-user', '/'])
 })
 
 test('A page arrives with its own Home Screen icon already in it', () => {
@@ -51,5 +54,7 @@ test('A page arrives with its own Home Screen icon already in it', () => {
     return [/href="([^"]+)"/.exec(html)[1], /content="([^"]+)"/.exec(html)[1]]
   }
   for (const path of ['/supervisorlogin', '/supervisor', '/supervisor/chat']) assert.deepEqual(written(path), ['/manifest-staff.json', 'P4P Staff'], path)
+  for (const path of ['/basicuserlogin', '/basic-user', '/basic-user/chat']) assert.deepEqual(written(path), ['/manifest-basic.json', 'P4P Staff'], path)
   for (const path of ['/', '/login', '/customer', '/r/1234567']) assert.deepEqual(written(path), ['/manifest.json', 'Play4Perks'], path)
+  for (const path of ['/supervisorlogin', '/basicuserlogin', '/basic-user/chat', '/customer', '/']) assert.equal(manifestFor(path), written(path)[0], path)
 })

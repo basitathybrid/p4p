@@ -1,9 +1,10 @@
-// Shared by the phone notifications for players (pushNotifications.js) and supervisors (staffPush.js).
+// Shared by the phone notifications for players (pushNotifications.js) and for supervisors and basic
+// users (staffPush.js).
 const crypto = require('crypto');
 const db = require('./db');
 
 // One browser has one address, also when a player and a supervisor both use it.
-const TABLES = ['push_subscriptions', 'staff_push_subscriptions'];
+const TABLES = ['push_subscriptions', 'staff_push_subscriptions', 'basic_push_subscriptions'];
 const known = (table) => { if (!TABLES.includes(table)) throw new Error(`Unknown device list: ${table}`); return table; };
 
 const hash = (endpoint) => crypto.createHash('sha256').update(String(endpoint || '')).digest('hex');
@@ -30,9 +31,9 @@ async function deliver(jobs, send, table = 'push_subscriptions') {
 
 // Switched off for one of them: the browser may only drop its address when nobody else uses it.
 async function usedElsewhere(endpoint, table) {
-  const other = TABLES.find((name) => name !== known(table));
-  const [[row]] = await db.query(`SELECT 1 AS found FROM ${other} WHERE endpoint_hash = ?`, [hash(endpoint)]);
-  return Boolean(row);
+  const others = TABLES.filter((name) => name !== known(table));
+  const [[row]] = await db.query(`SELECT ${others.map((name) => `EXISTS (SELECT 1 FROM ${name} WHERE endpoint_hash = ?)`).join(' OR ')} AS found`, others.map(() => hash(endpoint)));
+  return Boolean(Number(row.found));
 }
 
 const answer = (work) => async (req, res) => {

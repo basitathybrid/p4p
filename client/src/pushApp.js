@@ -1,5 +1,5 @@
 // Notifications on this phone or computer, also while Play4Perks is closed (public/sw.js shows
-// them; server/pushNotifications.js and staffPush.js send them). Each player or supervisor switches
+// them; server/pushNotifications.js and staffPush.js send them). Each player or staff member switches
 // them on, on each device.
 import { deviceOf, installWay } from './installApp.js'
 
@@ -9,6 +9,7 @@ export const HIDE_DAYS = 30
 const ROLES = {
   customer: { tokenKey: 'p4p_customer_token', hiddenKey: 'p4p_push_hidden_at', pages: /^\/customer(\/|\?|$)/ },
   supervisor: { tokenKey: 'p4p_supervisor_token', hiddenKey: 'p4p_staff_push_hidden_at', pages: /^\/supervisor(\/|\?|$)/ },
+  basic: { tokenKey: 'p4p_basic_token', hiddenKey: 'p4p_basic_push_hidden_at', pages: /^\/basic-user(\/|\?|$)/ },
 }
 
 // What the player can do here:
@@ -94,7 +95,7 @@ export function watchPush(byRole) {
   })
 }
 
-// With the account: is it on here, for this player or supervisor?
+// With the account: is it on here, for this player or staff member?
 export async function loadPush(who = 'customer') {
   if (role !== who) {
     role = who

@@ -18,8 +18,8 @@ self.addEventListener('push', (event) => {
 // A tap opens the right page: in Play4Perks if it is open already, else in a new window.
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  // A player's pages or a supervisor's.
-  const areaOf = (path) => /^\/(customer|supervisor)(\/|$)/.exec(path)?.[1]
+  // A player's pages, a supervisor's or a basic user's.
+  const areaOf = (path) => /^\/(customer|supervisor|basic-user)(\/|$)/.exec(path)?.[1]
   let url = new URL('/customer', self.location.origin)
   try {
     const asked = new URL(event.notification.data.url, self.location.origin)
