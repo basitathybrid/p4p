@@ -7,6 +7,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import communityFeedPicture from '../../assets/gold/community.png'
 import { feedRequest } from '../../feedApi'
+import { notifyAuditLogUpdated } from '../../auditEvents'
 import { FeedEmpty, FeedPageHead, FeedPicture } from './FeedPicture'
 import { CommentComposer, FeedAvatar, FeedComment, FeedGallery, FeedPost, LoadMore, PostComposer } from './Feed'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
@@ -23,8 +24,8 @@ function ShareBar({ role = ROLE, author, to = '/customer/feed/new' }) {
   )
 }
 
-function BackToFeed() {
-  return <Link to="/customer/feed" className="feed-back" aria-label="Back to the feed"><Icon name="chevron-left" /></Link>
+function BackToFeed({ to = '/customer/feed' }) {
+  return <Link to={to} className="feed-back" aria-label="Back to the feed"><Icon name="chevron-left" /></Link>
 }
 
 // Goes up each time someone changes their own profile photo, so the feed on screen shows it too.
@@ -109,7 +110,7 @@ function FeedHomeSectionContent({ role }) {
           post={latest}
           isNew={state.newCount > 0}
           inlineComments
-          commentsLink={isStaff ? undefined : `/customer/feed/${latest.id}`}
+          commentsLink={`${feedLink}/${latest.id}`}
           onDeleted={() => setState((previous) => ({ ...previous, posts: previous.posts.slice(1) }))}
         />
       )}
@@ -182,77 +183,84 @@ function CustomerFeed() {
   )
 }
 
-function CustomerFeedPost() {
+// One post with all its comments. Supervisors get the same page, with Remove on every comment.
+function FeedPostComments({ role = ROLE }) {
   const { id } = useParams()
   const navigate = useNavigate()
+  const feed = role === ROLE ? '/customer/feed' : '/supervisor/community'
   const [post, setPost] = useState(null)
   const [comments, setComments] = useState([])
-  const [paging, setPaging] = useState({ hasMore: false, nextOffset: 0, busy: false })
+  const [paging, setPaging] = useState({ hasMore: false, busy: false })
   const [error, setError] = useState('')
 
   const loadComments = useCallback(async (offset) => {
     setPaging((previous) => ({ ...previous, busy: true }))
     try {
-      const data = await feedRequest(ROLE, `/posts/${id}/comments?offset=${offset}`)
-      setComments((previous) => (offset ? [...previous, ...data.comments] : data.comments))
-      setPaging({ hasMore: data.hasMore, nextOffset: data.nextOffset, busy: false })
+      const data = await feedRequest(role, `/posts/${id}/comments?offset=${offset}`)
+      setComments((previous) => (offset ? [...previous, ...data.comments.filter((comment) => !previous.some((item) => item.id === comment.id))] : data.comments))
+      setPaging({ hasMore: data.hasMore, busy: false })
     } catch (failure) {
       setPaging((previous) => ({ ...previous, busy: false }))
       setError(failure.message)
     }
-  }, [id])
+  }, [id, role])
 
   useEffect(() => {
     setPost(null)
     setError('')
-    feedRequest(ROLE, `/posts/${id}`).then((data) => setPost(data.post)).catch((failure) => setError(failure.message))
+    feedRequest(role, `/posts/${id}`).then((data) => setPost(data.post)).catch((failure) => setError(failure.message))
     loadComments(0)
-    feedRequest(ROLE, '/seen', { method: 'POST' }).catch(() => {})
-  }, [id, loadComments])
+    feedRequest(role, '/seen', { method: 'POST' }).catch(() => {})
+  }, [id, role, loadComments])
+
+  // The newest comment is on top, so a supervisor writes there; a player's box stays at the bottom of the screen.
+  const composer = post && (
+    <CommentComposer
+      role={role}
+      postId={post.id}
+      onAdded={(comment, reward) => {
+        setComments((list) => [comment, ...list])
+        setPost((previous) => ({ ...previous, reward: reward || previous.reward, commentCount: previous.commentCount + 1 }))
+      }}
+    />
+  )
 
   return (
     <div className="feed-page">
-      <FeedPageHead title="Comments" back={<BackToFeed />} />
+      <FeedPageHead title="Comments" back={<BackToFeed to={feed} />} />
       {error && <div className="feed-empty">{error}</div>}
       {post && (
         <FeedPost
-          role={ROLE}
+          role={role}
           post={{ ...post, commentCount: Math.max(post.commentCount, comments.length) }}
           onChange={setPost}
-          onDeleted={() => navigate('/customer/feed')}
+          onDeleted={() => { if (role !== ROLE) notifyAuditLogUpdated(); navigate(feed) }}
         />
       )}
       {post && post.status === 'approved' && (
         <>
+          {role !== ROLE && <div className="feed-comments-panel">{composer}</div>}
           <div className="feed-comments-panel" aria-label="Comments">
             {!comments.length && !paging.busy && <p className="feed-muted">No comments yet. Say something nice!</p>}
             {comments.map((comment) => (
               <FeedComment
                 key={comment.id}
-                role={ROLE}
+                role={role}
                 comment={comment}
                 onDeleted={(gone) => {
+                  if (role !== ROLE) notifyAuditLogUpdated()
                   setComments((list) => list.filter((item) => item.id !== gone.id))
                   setPost((previous) => ({ ...previous, commentCount: Math.max(0, previous.commentCount - 1) }))
                 }}
               />
             ))}
             {paging.hasMore && (
-              <button type="button" className="feed-link-button" disabled={paging.busy} onClick={() => loadComments(paging.nextOffset)}>
+              <button type="button" className="feed-link-button" disabled={paging.busy} onClick={() => loadComments(comments.length)}>
                 {paging.busy ? 'Loading…' : 'Show older comments'}
               </button>
             )}
           </div>
-          <div className="feed-sticky-composer">
-            <CommentComposer
-              role={ROLE}
-              postId={post.id}
-              onAdded={(comment, reward) => {
-                setComments((list) => [comment, ...list])
-                setPost((previous) => ({ ...previous, reward: reward || previous.reward, commentCount: previous.commentCount + 1 }))
-              }}
-            />
-          </div>
+          {role === ROLE && <div className="feed-sticky-composer">{composer}</div>}
         </>
       )}
     </div>
@@ -330,7 +338,11 @@ export function CustomerFeedPage() {
 }
 
 export function CustomerFeedPostPage() {
-  return <AppLayout route="customer"><CustomerFeedPost /></AppLayout>
+  return <AppLayout route="customer"><FeedPostComments /></AppLayout>
+}
+
+export function SupervisorFeedPostPage() {
+  return <AppLayout route="supervisor"><FeedPostComments role="supervisor" /></AppLayout>
 }
 
 export function CustomerNewPostPage() {

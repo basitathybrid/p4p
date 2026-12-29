@@ -85,6 +85,7 @@ function FeedTab({ summary, openApprovals }) {
           role={ROLE}
           post={post}
           inlineComments
+          commentsLink={`/supervisor/community/${post.id}`}
           onDeleted={(gone) => { setPosts((list) => list.filter((item) => item.id !== gone.id)); notifyAuditLogUpdated() }}
         />
       ))}

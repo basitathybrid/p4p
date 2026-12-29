@@ -293,14 +293,13 @@ export function CommentComposer({ role, postId, onAdded, autoFocus = false }) {
   )
 }
 
-// One post. `commentsLink` is where "Comment" goes; with `inlineComments` the 2 latest
+// One post. `commentsLink` is the page with all comments (without it we are on that page); with `inlineComments` the 2 latest
 // comments and a comment box are shown under the post (home page and supervisor list).
 export function FeedPost({ role, post, isNew = false, inlineComments = false, commentsLink, onChange, onDeleted }) {
   const [current, setCurrent] = useState(post)
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(post.body)
   const [error, setError] = useState('')
-  const [showComposer, setShowComposer] = useState(false)
 
   useEffect(() => { setCurrent(post); setDraft(post.body) }, [post])
   const update = (next) => { setCurrent(next); onChange?.(next) }
@@ -375,7 +374,7 @@ export function FeedPost({ role, post, isNew = false, inlineComments = false, co
             </button>
             {commentsLink
               ? <Link to={commentsLink}><FeedPicture name="comment" /> Comment</Link>
-              : <button type="button" onClick={() => setShowComposer(true)}><FeedPicture name="comment" /> Comment</button>}
+              : <button type="button" onClick={() => document.getElementById(`comment-${current.id}`)?.focus()}><FeedPicture name="comment" /> Comment</button>}
           </div>
         </>
       )}
@@ -393,13 +392,11 @@ export function FeedPost({ role, post, isNew = false, inlineComments = false, co
           {current.commentCount > comments.length && commentsLink && (
             <Link className="feed-view-all" to={commentsLink}>View all {current.commentCount} comments</Link>
           )}
-          {(showComposer || inlineComments) && (
-            <CommentComposer
-              role={role}
-              postId={current.id}
-              onAdded={(comment, reward) => update({ ...current, reward: reward || current.reward, commentCount: current.commentCount + 1, latestComments: [...comments, comment].slice(-2) })}
-            />
-          )}
+          <CommentComposer
+            role={role}
+            postId={current.id}
+            onAdded={(comment, reward) => update({ ...current, reward: reward || current.reward, commentCount: current.commentCount + 1, latestComments: [...comments, comment].slice(-2) })}
+          />
         </div>
       )}
       {error && <p className="feed-error" role="alert">{error}</p>}
