@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { MAX_POST_LENGTH, feedRequest, timeAgo } from '../../feedApi'
 import { notifyAuditLogUpdated } from '../../auditEvents'
-import { costText, draftNumbers, draftProblem, liveText, offerText } from '../../commentReward'
+import { costText, draftNumbers, draftProblem, liveText, offerText, timeLeft } from '../../commentReward'
 import { formatMoney, formatPoints, matchesSearch } from '../../promos'
+import { Icon } from '../ui/Icon'
 import { TilePicture } from '../ui/PageTitle'
+import { PromoShell, PromoTiles } from './PromoShell'
 
 // Promos page: the comment reward. The supervisor writes a post and switches it on, which posts it
 // to the community feed. Switching it off ends the reward; the post stays.
@@ -21,7 +23,9 @@ export function useCommentRewards(enabled) {
   return { data, error, load }
 }
 
-export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners }) {
+const ABOUT = 'Give a reward to the first players who comment on your post.'
+
+export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners, open, onOpen }) {
   const [latest] = rewards
   const running = latest?.state === 'open' ? latest : null
   const [draft, setDraft] = useState(EMPTY)
@@ -54,22 +58,24 @@ export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners }) {
     }
   }
 
-  let live = liveText(latest)
-  if (flipped) live = running ? 'Still live. Press Switch off to stop it.' : 'Not posted yet. Press Switch on and post.'
+  const state = flipped
+    ? { label: running ? 'Live' : 'Hidden', tone: 'wait', line: running ? 'Still live. Press Switch off to stop it.' : 'Not posted yet. Press Switch on and post.' }
+    : running ? { label: 'Live', tone: 'on', line: `ON • Ends in ${timeLeft(running.secondsLeft)}` } : { label: 'Hidden', tone: 'off', line: latest ? liveText(latest) : 'OFF • Hidden from players' }
 
   return (
-    <section className="supervisor-audit-panel card-light gc-supervisor pm-card">
-      <div className="pm-head">
-        <TilePicture name="chat" className="is-row" />
-        <div><h2>Comment reward</h2><p className={flipped ? 'is-waiting' : running ? 'is-on' : undefined}>{live}</p></div>
-      </div>
-      <p className="pm-about">Give a reward to the first players who comment on your post. Write the post here, then switch it on: it is posted to the Community feed by itself.</p>
+    <PromoShell id="comment" picture="chat" title="Comment Reward" about={ABOUT} state={state} open={open} onOpen={onOpen} on={on} onSwitch={(value) => flip(value !== Boolean(running))}>
+      {!running && <p className="pm-about">Write the post here, then switch it on: it is posted to the Community feed by itself.</p>}
       <form onSubmit={save} noValidate>
         {running ? (
-          <div className="pm-post">
-            <b>{offerText(running)}</b>
-            <p>{running.body}</p>
-          </div>
+          <>
+            <PromoTiles tiles={[
+              { icon: 'present', label: 'Reward', value: formatMoney(running.amount), note: `${formatPoints(running.amount * pointsPerDollar)} points` },
+              { icon: 'users', label: 'Players', value: formatPoints(running.spots) },
+              { icon: 'check', label: 'Spots Left', value: formatPoints(Math.max(0, running.spots - running.taken)) },
+              { icon: 'calendar', label: 'Ends In', value: timeLeft(running.secondsLeft) },
+            ]} />
+            <div className="pm-post"><b>Your post</b><p>{running.body}</p></div>
+          </>
         ) : (
           <>
             <label className="pm-field pm-text">
@@ -88,11 +94,12 @@ export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners }) {
             {!draftProblem({ ...draft, body: 'x' }) && <p className="pm-cost">Players see: {offerText(draftNumbers(draft))}<br />{costText(draft, pointsPerDollar)}</p>}
           </>
         )}
-        <label className="gc-toggle pm-switch">
-          <input type="checkbox" checked={on} onChange={() => flip(!flipped)} />
-          <span aria-hidden="true" />
-          <em>{on ? 'On' : 'Off'}</em>
-        </label>
+        {status && <div className="status-banner success" role="status">{status}</div>}
+        {error && <p className="gc-error" role="alert">{error}</p>}
+        <div className="pm-buttons">
+          {!running && <button type="button" className="is-main" disabled={flipped} onClick={() => flip(true)}><Icon name="send" /> Switch On and Post</button>}
+          <button type="button" className="is-wide" disabled={!latest} onClick={() => onWinners(latest.postId)}><Icon name="chart" /> View Entries ({latest ? `${formatPoints(latest.taken)}/${formatPoints(latest.spots)}` : 0})</button>
+        </div>
         {flipped && (
           <div className="pm-confirm">
             <p>{running ? 'New comments will no longer get the reward. Players keep what they already won, and your post stays.' : 'Your post goes to the Community feed and every player gets a notification. The reward cannot be changed after that.'}</p>
@@ -103,12 +110,9 @@ export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners }) {
             </div>
           </div>
         )}
-        {status && <div className="status-banner success" role="status">{status}</div>}
-        {error && <p className="gc-error" role="alert">{error}</p>}
-        {latest && <div className="pm-actions"><button type="button" className="gc-secondary" onClick={() => onWinners(latest.postId)}>See winners</button></div>}
         {latest && <p className="gc-muted gc-small">{latest.stoppedBy ? `Switched off by ${latest.stoppedBy}` : `Switched on by ${latest.startedBy}, ${timeAgo(latest.secondsAgo)}`}</p>}
       </form>
-    </section>
+    </PromoShell>
   )
 }
 

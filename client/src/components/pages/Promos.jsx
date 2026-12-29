@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
-import { DAY_NAMES, MAX_TITLE, PROMO_NAMES, PROMO_PICTURES, TIMES, costText, daysText, draftProblem, formatMoney, formatPoints, fromDraft, groupWinners, hourLabel, matchesSearch, reasonText, toDraft, usualOffer } from '../../promos'
+import { DAY_NAMES, MAX_TITLE, PROMO_NAMES, PROMO_PICTURES, TIMES, cardState, clockLabel, costText, daysText, draftProblem, entriesText, formatMoney, formatPoints, fromDraft, groupWinners, hourLabel, matchesSearch, reasonText, toDraft, usualOffer } from '../../promos'
 import { useRoomFeatures, isOn } from '../../roomFeatures'
 import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
-import { PageTitle, StaffTitle, TilePicture } from '../ui/PageTitle'
+import { Icon } from '../ui/Icon'
+import { PageTitle, TilePicture } from '../ui/PageTitle'
 import { PromoCard, useMyPromos } from '../ui/PromoCard'
 import { PromoPictureEditor } from '../ui/PromoPictureEditor'
 import { CommentPromo, CommentWinners, useCommentRewards } from './CommentPromo'
+import { CreatePromo, PromoListHead, PromoShell, PromoTiles, PromosHero } from './PromoShell'
 import { BonusNotice } from '../ui/BonusRules'
 import { SettingSuggestions } from '../ui/SettingSuggestions'
 import './GameCredit.css'
@@ -83,34 +85,50 @@ function NumberField({ label, hint, money, value, onChange, max = 6, placeholder
 }
 
 const ABOUT = {
-  first_players: 'Give bonus points to the first players who make the minimum deposit. The earliest deposits get the spots.',
-  happy_hour: 'Give bonus points for deposits made during the hours you choose. Times are US Eastern.',
+  first_players: 'Give bonus points to the first players who make the minimum deposit.',
+  happy_hour: 'Give bonus points for deposits made during the hours you choose.',
 }
 
-function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWinners }) {
+function promoTiles({ kind, rules, taken, enabled }, pointsPerDollar, today) {
+  const deposit = { icon: 'wallet', label: 'Min Deposit', value: formatMoney(rules.minDeposit) }
+  const points = { icon: 'coins', label: 'Points', value: formatPoints(rules.points), note: `Worth ${formatMoney(Math.round((rules.points / pointsPerDollar) * 100) / 100)}` }
+  if (kind === 'first_players') {
+    return [{ icon: 'users', label: 'Players', value: formatPoints(rules.players) }, deposit, points, { icon: 'check', label: 'Spots Left', value: enabled ? formatPoints(Math.max(0, rules.players - taken)) : '–' }]
+  }
+  return [
+    { icon: 'calendar', label: 'Time', value: `${clockLabel(rules.fromHour)} – ${rules.toHour === 24 ? 'Midnight' : clockLabel(rules.toHour)}`, note: daysText(rules, today) },
+    deposit, points, { icon: 'users', label: 'Daily Limit', value: rules.players ? formatPoints(rules.players) : 'No Limit' },
+  ]
+}
+
+function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWinners, onRemoved, open, onOpen, edit }) {
   const { kind } = promo
   const [draft, setDraft] = useState(() => toDraft(promo))
+  const [editing, setEditing] = useState(Boolean(edit))
+  const [removing, setRemoving] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [status, setStatus] = useState('')
-  // Messages show beside the button that was pressed: under the switch, or below the settings.
-  const [place, setPlace] = useState('switch')
+  // "Add Promo" for this type opens its settings.
+  const [asked, setAsked] = useState(edit)
+  if (edit !== asked) { setAsked(edit); if (edit) setEditing(true) }
   const problem = draftProblem(kind, draft, today)
   const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(promo))
-  const change = (changes) => { setStatus(''); setError(''); setDraft((current) => ({ ...current, ...changes })) }
+  const change = (changes) => { setStatus(''); setError(''); setRemoving(false); setDraft((current) => ({ ...current, ...changes })) }
   const toggleDay = (day) => change({ days: draft.days.includes(day) ? draft.days.filter((item) => item !== day) : [...draft.days, day].sort() })
   const switching = draft.enabled !== promo.enabled
+  const cancelEdit = () => { change(toDraft(promo)); setEditing(false) }
 
   const save = async (event) => {
     event.preventDefault()
     if (problem || !dirty || saving) return
     setSaving(true)
     setError('')
-    setPlace(switching ? 'switch' : 'settings')
     try {
       const { promo: saved } = await request(API.Save(kind), { method: 'PUT', body: JSON.stringify(fromDraft(kind, draft)) })
       await onSaved()
       setDraft(toDraft(saved))
+      setEditing(false)
       setStatus(!switching ? 'Saved. New deposits follow the new settings.' : saved.enabled ? 'Switched on. Players can see it now.' : 'Switched off. Players no longer see it.')
       notifyAuditLogUpdated()
     } catch (problem_) {
@@ -119,32 +137,25 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
       setSaving(false)
     }
   }
+  const remove = async () => {
+    setSaving(true)
+    setError('')
+    try {
+      await request(API.Remove(kind), { method: 'POST' })
+      notifyAuditLogUpdated()
+      await onRemoved(kind)
+    } catch (problem_) {
+      setError(problem_.message)
+      setSaving(false)
+    }
+  }
 
-  const messages = (
-    <>
-      {status && <div className="status-banner success" role="status">{status}</div>}
-      {error && <p className="gc-error" role="alert">{error}</p>}
-    </>
-  )
-  let live = 'Switched off. Hidden from players.'
-  if (promo.enabled && kind === 'first_players') live = `Live now: ${formatPoints(promo.taken)} of ${formatPoints(promo.rules.players)} spots taken`
-  if (promo.enabled && kind === 'happy_hour') live = promo.next?.live ? `Live now: ${formatPoints(promo.taken)} ${promo.taken === 1 ? 'player' : 'players'} so far` : promo.next ? `Switched on. Next happy hour: ${formatShort(promo.next.startsAt)}` : 'Switched on, but its last day is over'
-  if (promo.endedUntil) live = `Finished. Players see a thank-you message until ${formatShort(promo.endedUntil)}.`
-  if (switching) live = draft.enabled ? 'Not live yet. Press Switch on to start it.' : 'Still live. Press Switch off to stop it.'
+  let state = cardState(promo)
+  if (switching) state = { ...state, tone: 'wait', line: draft.enabled ? 'Not live yet. Press Switch on to start it.' : 'Still live. Press Switch off to stop it.' }
 
   return (
-    <section className="supervisor-audit-panel card-light gc-supervisor pm-card">
-      <div className="pm-head">
-        <TilePicture name={PROMO_PICTURES[kind]} className="is-row" />
-        <div><h2>{PROMO_NAMES[kind]}</h2><p className={switching ? 'is-waiting' : promo.enabled ? 'is-on' : undefined}>{live}</p></div>
-      </div>
-      <p className="pm-about">{ABOUT[kind]}</p>
+    <PromoShell id={kind} picture={PROMO_PICTURES[kind]} title={PROMO_NAMES[kind]} about={ABOUT[kind]} state={state} open={open} onOpen={onOpen} on={draft.enabled} onSwitch={(enabled) => change({ enabled })}>
       <form onSubmit={save} noValidate>
-        <label className="gc-toggle">
-          <input type="checkbox" checked={draft.enabled} onChange={(event) => change({ enabled: event.target.checked })} />
-          <span aria-hidden="true" />
-          <em>{draft.enabled ? 'On' : 'Off'}</em>
-        </label>
         {switching && (
           <div className="pm-confirm">
             <p>{draft.enabled ? 'Check the settings below first. Players will see it as soon as you switch it on.' : 'Players will stop seeing it. They keep the points they already won.'}</p>
@@ -155,52 +166,76 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
             </div>
           </div>
         )}
-        {place === 'switch' && messages}
-        <SettingSuggestions kind={kind} draft={draft} onChoose={change} />
-        <div className="pm-fields">
-          {kind === 'first_players' && <NumberField label="How many players" value={draft.players} onChange={(players) => change({ players })} />}
-          {kind === 'happy_hour' && ['fromHour', 'toHour'].map((key) => (
-            <label className="pm-field" key={key}>
-              <b>{key === 'fromHour' ? 'From' : 'Until'}</b>
-              <select value={draft[key]} onChange={(event) => change({ [key]: Number(event.target.value) })}>
-                {Array.from({ length: 24 }, (_, index) => index + (key === 'toHour' ? 1 : 0)).map((hour) => <option key={hour} value={hour}>{hour === 24 ? 'Midnight' : hourLabel(hour)}</option>)}
-              </select>
-            </label>
-          ))}
-          <NumberField label="Minimum deposit" money value={draft.minDeposit} onChange={(minDeposit) => change({ minDeposit })} />
-          <NumberField label="Points" hint={Number(draft.points) ? `Worth ${formatMoney(Math.round((Number(draft.points) / pointsPerDollar) * 100) / 100)}` : ''} max={7} value={draft.points} onChange={(points) => change({ points })} />
-          {kind === 'happy_hour' && <NumberField label="Most players a day" hint="Empty means no limit" placeholder="No limit" value={draft.players} onChange={(players) => change({ players })} />}
-        </div>
-        {kind === 'happy_hour' && (
-          <fieldset className="pm-choice pm-days">
-            <legend>Days</legend>
-            <div>{[1, 2, 3, 4, 5, 6, 0].map((day) => <button key={day} type="button" className={draft.days.includes(day) ? 'is-on' : undefined} aria-pressed={draft.days.includes(day)} onClick={() => toggleDay(day)}>{DAY_NAMES[day]}</button>)}</div>
-            <label className="pm-last">Last day <input type="date" min={today} value={draft.lastDay} onChange={(event) => change({ lastDay: event.target.value })} />
-              {draft.lastDay
-                ? <button type="button" className="gc-link" onClick={() => change({ lastDay: '' })}>Clear</button>
-                : <button type="button" className="gc-link" onClick={() => change({ lastDay: today, days: [0, 1, 2, 3, 4, 5, 6] })}>Today only</button>}
-            </label>
-            <small>{draft.days.length ? `${daysText(draft, today)}${draft.lastDay ? '' : ', until you switch it off'}` : ''}</small>
-          </fieldset>
+        {!editing && (
+          <>
+            <PromoTiles tiles={promoTiles(promo, pointsPerDollar, today)} />
+            <div className="pm-buttons">
+              <button type="button" onClick={() => { setStatus(''); setRemoving(false); setEditing(true) }}><Icon name="edit" /> Edit</button>
+              <button type="button" className="is-wide" disabled={!latestRun} onClick={() => onWinners(latestRun.id)}><Icon name="chart" /> View Entries ({entriesText(promo, latestRun)})</button>
+              <button type="button" className="is-red" onClick={() => { setStatus(''); setRemoving(true) }}><Icon name="trash" /> Remove</button>
+            </div>
+            {latestRun?.waiting > 0 && <button type="button" className="gc-link pm-waiting" onClick={() => onWinners(latestRun.id)}>{formatPoints(latestRun.waiting)} to approve →</button>}
+            {removing && (
+              <div className="pm-confirm is-red" role="alert">
+                <p><b>Remove {PROMO_NAMES[kind]}?</b> {promo.enabled ? 'It is switched off and leaves this list.' : 'It leaves this list.'} Players keep the points they won. You can add it again at any time.</p>
+                <div>
+                  <button type="button" className="gc-btn is-no" disabled={saving} onClick={remove}>{saving ? 'Removing…' : 'Yes, remove'}</button>
+                  <button type="button" className="gc-btn" disabled={saving} onClick={() => setRemoving(false)}>Cancel</button>
+                </div>
+              </div>
+            )}
+          </>
         )}
-        <Choice label={kind === 'happy_hour' ? 'Each player gets it, per day' : 'Each player gets it'} options={TIMES} value={draft.times} onChange={(times) => change({ times })} />
-        <Choice label="Give the points" options={[{ value: false, label: 'Automatically' }, { value: true, label: 'After approval' }]} value={draft.approval} onChange={(approval) => change({ approval })} />
-        <label className="pm-field pm-title">
-          <b>Title players see</b>
-          <input type="text" maxLength={MAX_TITLE} placeholder={problem ? 'Your own title' : usualOffer({ kind, ...fromDraft(kind, draft) }).title} value={draft.title} onChange={(event) => change({ title: event.target.value })} />
-          <small>{draft.title.trim() ? 'The points and the rules stay below your title.' : 'Empty means the usual title.'} Up to {MAX_TITLE} letters.</small>
-        </label>
-        {!problem && <p className="pm-cost">{costText(kind, draft, pointsPerDollar)}</p>}
-        {!switching && problem && <p className="gc-error" role="alert">{problem}</p>}
-        {place === 'settings' && messages}
-        <div className="pm-actions">
-          <button type="submit" className="gc-primary" disabled={!dirty || saving || Boolean(problem)}>{saving ? 'Saving…' : !switching ? 'Save changes' : draft.enabled ? 'Switch on' : 'Switch off'}</button>
-          {latestRun && <button type="button" className="gc-secondary" onClick={() => onWinners(latestRun.id)}>See winners{latestRun.waiting ? ` (${latestRun.waiting} to approve)` : ''}</button>}
-        </div>
-        {promo.updatedBy && <p className="gc-muted gc-small">Last changed by {promo.updatedBy}</p>}
+        {editing && (
+          <>
+            <SettingSuggestions kind={kind} draft={draft} onChoose={change} />
+            <div className="pm-fields">
+              {kind === 'first_players' && <NumberField label="How many players" value={draft.players} onChange={(players) => change({ players })} />}
+              {kind === 'happy_hour' && ['fromHour', 'toHour'].map((key) => (
+                <label className="pm-field" key={key}>
+                  <b>{key === 'fromHour' ? 'From' : 'Until'}</b>
+                  <select value={draft[key]} onChange={(event) => change({ [key]: Number(event.target.value) })}>
+                    {Array.from({ length: 24 }, (_, index) => index + (key === 'toHour' ? 1 : 0)).map((hour) => <option key={hour} value={hour}>{hour === 24 ? 'Midnight' : hourLabel(hour)}</option>)}
+                  </select>
+                </label>
+              ))}
+              <NumberField label="Minimum deposit" money value={draft.minDeposit} onChange={(minDeposit) => change({ minDeposit })} />
+              <NumberField label="Points" hint={Number(draft.points) ? `Worth ${formatMoney(Math.round((Number(draft.points) / pointsPerDollar) * 100) / 100)}` : ''} max={7} value={draft.points} onChange={(points) => change({ points })} />
+              {kind === 'happy_hour' && <NumberField label="Most players a day" hint="Empty means no limit" placeholder="No limit" value={draft.players} onChange={(players) => change({ players })} />}
+            </div>
+            {kind === 'happy_hour' && (
+              <fieldset className="pm-choice pm-days">
+                <legend>Days</legend>
+                <div>{[1, 2, 3, 4, 5, 6, 0].map((day) => <button key={day} type="button" className={draft.days.includes(day) ? 'is-on' : undefined} aria-pressed={draft.days.includes(day)} onClick={() => toggleDay(day)}>{DAY_NAMES[day]}</button>)}</div>
+                <label className="pm-last">Last day <input type="date" min={today} value={draft.lastDay} onChange={(event) => change({ lastDay: event.target.value })} />
+                  {draft.lastDay
+                    ? <button type="button" className="gc-link" onClick={() => change({ lastDay: '' })}>Clear</button>
+                    : <button type="button" className="gc-link" onClick={() => change({ lastDay: today, days: [0, 1, 2, 3, 4, 5, 6] })}>Today only</button>}
+                </label>
+                <small>{draft.days.length ? `${daysText(draft, today)}${draft.lastDay ? '' : ', until you switch it off'}` : ''}</small>
+              </fieldset>
+            )}
+            <Choice label={kind === 'happy_hour' ? 'Each player gets it, per day' : 'Each player gets it'} options={TIMES} value={draft.times} onChange={(times) => change({ times })} />
+            <Choice label="Give the points" options={[{ value: false, label: 'Automatically' }, { value: true, label: 'After approval' }]} value={draft.approval} onChange={(approval) => change({ approval })} />
+            <label className="pm-field pm-title">
+              <b>Title players see</b>
+              <input type="text" maxLength={MAX_TITLE} placeholder={problem ? 'Your own title' : usualOffer({ kind, ...fromDraft(kind, draft) }).title} value={draft.title} onChange={(event) => change({ title: event.target.value })} />
+              <small>{draft.title.trim() ? 'The points and the rules stay below your title.' : 'Empty means the usual title.'} Up to {MAX_TITLE} letters.</small>
+            </label>
+            {!problem && <p className="pm-cost">{costText(kind, draft, pointsPerDollar)}</p>}
+            {!switching && problem && <p className="gc-error" role="alert">{problem}</p>}
+            <div className="pm-actions">
+              <button type="submit" className="gc-primary" disabled={!dirty || saving || Boolean(problem)}>{saving ? 'Saving…' : !switching ? 'Save changes' : draft.enabled ? 'Switch on' : 'Switch off'}</button>
+              <button type="button" className="gc-secondary" disabled={saving} onClick={cancelEdit}>{dirty ? 'Cancel' : 'Close'}</button>
+            </div>
+          </>
+        )}
+        {status && <div className="status-banner success" role="status">{status}</div>}
+        {error && <p className="gc-error" role="alert">{error}</p>}
+        {editing && promo.updatedBy && <p className="gc-muted gc-small">Last changed by {promo.updatedBy}</p>}
       </form>
-      <PromoPictureEditor promo={promo} rules={fromDraft(kind, draft)} onSaved={onSaved} />
-    </section>
+      {editing && <PromoPictureEditor promo={promo} rules={fromDraft(kind, draft)} onSaved={onSaved} />}
+    </PromoShell>
   )
 }
 
@@ -369,6 +404,13 @@ function SupervisorPromos() {
   const postId = Number(params.get('comments')) || null
   const { features } = useRoomFeatures('supervisor')
   const comments = useCommentRewards(isOn(features, 'community_feed'))
+  const navigate = useNavigate()
+  const [search, setSearch] = useState('')
+  const [show, setShow] = useState('all')
+  // The card that is open: at first the promo that is on, null for none.
+  const [chosen, setChosen] = useState(undefined)
+  // Promos added again on this visit, and how often "Add Promo" asked for each one.
+  const [asked, setAsked] = useState({})
   const load = useCallback(() => request(API.Manage).then((result) => { setData(result); setError('') }).catch((problem) => setError(problem.message)), [])
   useEffect(() => { load() }, [load])
   const choose = (id, list = 'winners') => { setParams(id ? { [list]: String(id) } : {}); window.scrollTo(0, 0) }
@@ -377,24 +419,57 @@ function SupervisorPromos() {
   if (!data) return error ? <div className="status-banner error" role="alert">{error}</div> : <p className="gc-muted">Loading…</p>
   if (runId) return <Winners key={runId} runId={runId} runs={data.runs} onChoose={choose} onChanged={load} />
   if (postId && comments.data) return <CommentWinners key={postId} postId={postId} rewards={comments.data.rewards} onChoose={chooseComments} onChanged={comments.load} />
+  const latestComment = comments.data?.rewards[0]
+  const cards = [
+    ...data.promos.filter((promo) => !promo.removed || asked[promo.kind]).map((promo) => ({ key: promo.kind, name: PROMO_NAMES[promo.kind], on: promo.enabled, promo })),
+    ...(comments.data ? [{ key: 'comment', name: 'Comment Reward', on: latestComment?.state === 'open' }] : []),
+  ]
+  if (chosen === undefined) setChosen(cards.find((card) => card.on)?.key || null)
+  const open = chosen
+  const shown = cards.filter((card) => (show === 'all' || (show === 'on') === card.on) && card.name.toLowerCase().includes(search.trim().toLowerCase()))
+  const types = [
+    { key: 'first_players', label: PROMO_NAMES.first_players, icon: 'present' },
+    { key: 'happy_hour', label: PROMO_NAMES.happy_hour, icon: 'clock' },
+    ...(comments.data ? [{ key: 'comment', label: 'Comment Reward', icon: 'message' }] : []),
+    ...(isOn(features, 'referrals') ? [{ key: 'referrals', label: 'Referral Bonus', icon: 'users' }] : []),
+  ]
+  const add = (type) => {
+    if (type === 'referrals') { navigate('/supervisor/referrals'); return }
+    setShow('all')
+    setSearch('')
+    setChosen(type)
+    setAsked((current) => ({ ...current, [type]: (current[type] || 0) + 1 }))
+    setTimeout(() => document.getElementById(`promo-${type}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60)
+  }
+  const removed = async (kind) => {
+    setAsked((current) => ({ ...current, [kind]: 0 }))
+    setChosen(null)
+    await load()
+  }
+
   return (
-    <>
+    <div className="pm-page">
+      <PromosHero />
       {(error || comments.error) && <div className="status-banner error" role="alert">{error || comments.error}</div>}
-      <div className="pm-grid">
-        {data.promos.map((promo) => (
-          <PromoSettings key={promo.kind} promo={promo} pointsPerDollar={data.pointsPerDollar} today={data.today} latestRun={data.runs.find((run) => run.kind === promo.kind)} onSaved={load} onWinners={choose} />
-        ))}
-        {comments.data && <CommentPromo rewards={comments.data.rewards} pointsPerDollar={comments.data.pointsPerDollar} onSaved={comments.load} onWinners={chooseComments} />}
+      <CreatePromo types={types} onAdd={add} />
+      <PromoListHead count={cards.length} search={search} setSearch={setSearch} show={show} setShow={setShow} />
+      <div className="pm-list">
+        {shown.map(({ key, promo }) => {
+          const card = { open: open === key, onOpen: () => setChosen(open === key ? null : key) }
+          return promo
+            ? <PromoSettings key={key} {...card} promo={promo} edit={asked[key]} pointsPerDollar={data.pointsPerDollar} today={data.today} latestRun={data.runs.find((run) => run.kind === key)} onSaved={load} onWinners={choose} onRemoved={removed} />
+            : <CommentPromo key={key} {...card} rewards={comments.data.rewards} pointsPerDollar={comments.data.pointsPerDollar} onSaved={comments.load} onWinners={chooseComments} />
+        })}
+        {!shown.length && <p className="gc-muted">{cards.length ? 'No promo found.' : 'No promos yet. Add one above.'}</p>}
       </div>
-      <p className="gc-muted gc-small">For the two deposit promos: only deposits sent while a promo is on count, before fees, from players who signed up. A deposit is checked for about 10 minutes before the points are given. A refund takes the points back. A deposit that fits both promos gets the bigger one.</p>
-    </>
+      <p className="gc-muted gc-small pm-foot">First Players Bonus and Happy Hour: only deposits sent while a promo is on count, before fees, from players who signed up. Times are US Eastern. A deposit is checked for about 10 minutes before the points are given. A refund takes the points back. A deposit that fits both promos gets the bigger one.</p>
+    </div>
   )
 }
 
 export function SupervisorPromosPage() {
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><StaffTitle picture="promos">Promos</StaffTitle></div>
       <SupervisorPromos />
     </AppLayout>
   )

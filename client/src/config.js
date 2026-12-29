@@ -60,6 +60,7 @@ const config = {
       Me: `${ROOT_URL}promos/me`,
       Manage: `${ROOT_URL}promos/manage`,
       Save: (kind) => `${ROOT_URL}promos/${kind}`,
+      Remove: (kind) => `${ROOT_URL}promos/${kind}/remove`,
       Run: (id, day) => `${ROOT_URL}promos/runs/${id}${day ? `?day=${day}` : ''}`,
       ApproveAll: (id) => `${ROOT_URL}promos/runs/${id}/approve`,
       Award: (id, action) => `${ROOT_URL}promos/awards/${id}/${action}`,

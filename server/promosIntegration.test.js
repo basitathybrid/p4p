@@ -236,6 +236,19 @@ test('Promos, from switching on to points, refunds and removal', { skip: !ready 
   assert.equal((await send(staff, 'DELETE', 'happy_hour')).body.picture, null);
   assert.equal(await pictureOf(), null);
 
+  // Staff take a promo off their list: it ends, its settings and winners stay, and saving brings it back.
+  const inList = async () => (await call('GET', 'promos/manage', staff)).body.promos.find((promo) => promo.kind === 'happy_hour');
+  const { rules: listed } = await inList();
+  assert.equal((await call('PUT', 'promos/happy_hour', staff, { ...listed, lastDay: null, enabled: true })).status, 200);
+  const awards = await count('promo_awards');
+  assert.equal((await call('POST', 'promos/happy_hour/remove', player)).status, 403);
+  assert.equal((await call('POST', 'promos/happy_hour/remove', staff)).status, 200);
+  const gone = await inList();
+  assert.deepEqual([gone.removed, gone.enabled, gone.rules], [true, false, { ...listed, lastDay: null }]);
+  assert.equal(await count("promo_runs WHERE kind = 'happy_hour' AND ended_at IS NULL"), 0);
+  assert.equal(await count('promo_awards'), awards);
+  assert.equal((await call('PUT', 'promos/happy_hour', staff, { ...gone.rules, enabled: true })).body.promo.removed, false);
+
   // The platform owner switches Promos off for the room: running promos end.
   await db.query("INSERT INTO game_room_features (game_room_id, feature_key, enabled) VALUES (1, 'promos', 0) ON DUPLICATE KEY UPDATE enabled = 0");
   assert.equal((await call('GET', 'promos/me', player)).status, 403);

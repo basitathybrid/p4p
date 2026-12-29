@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { costText, daysText, draftProblem, endedText, fromDraft, groupWinners, matchesSearch, mineText, offerText, previewOf, promoState, reasonText, shortTime, toDraft } from './promos.js'
+import { cardState, clockLabel, entriesText, costText, daysText, draftProblem, endedText, fromDraft, groupWinners, matchesSearch, mineText, offerText, previewOf, promoState, reasonText, shortTime, toDraft } from './promos.js'
 
 const first = { kind: 'first_players', players: 300, minDeposit: 100, points: 1000, times: 1, placesLeft: 213, mine: [] }
 const happy = { kind: 'happy_hour', players: 0, minDeposit: 50, points: 3000, times: 1, fromHour: 20, toHour: 21, days: [0, 1, 2, 3, 4, 5, 6], lastDay: null, placesLeft: null, startsAt: '2027-01-05T20:00:00-05:00', endsAt: '2027-01-05T21:00:00-05:00', mine: [] }
@@ -107,4 +107,17 @@ test('winners', () => {
   assert.ok(matchesSearch(rows[0], ' ana') && matchesSearch(rows[0], '(212) 555-0101') && !matchesSearch(rows[0], 'ben'))
   assert.equal(reasonText({ reason: 'too_small', minDeposit: 100 }), 'Under $100')
   assert.equal(reasonText({ reason: 'full' }), 'All spots were taken')
+})
+
+test("a promo's card for staff: its state and its number of entries", () => {
+  const rules = { players: 50, fromHour: 13, toHour: 14 }
+  assert.deepEqual(cardState({ kind: 'happy_hour', enabled: false, rules }).label, 'Hidden')
+  assert.deepEqual(cardState({ kind: 'happy_hour', enabled: true, rules, taken: 0, next: { startsAt: '2027-01-04T13:00:00-05:00' } }), { label: 'On', tone: 'on', line: 'ON • Next: Jan 4 at 1:00 PM (ET)' })
+  assert.equal(cardState({ kind: 'happy_hour', enabled: true, rules, taken: 1, next: { live: true } }).line, 'ON NOW • 1 player so far')
+  assert.equal(cardState({ kind: 'happy_hour', enabled: true, rules, taken: 0 }).tone, 'wait')
+  assert.equal(cardState({ kind: 'first_players', enabled: true, rules, taken: 44 }).line, 'ON • 44 of 50 spots taken')
+  assert.equal(entriesText({ enabled: true, rules, taken: 44 }), '44/50')
+  assert.equal(entriesText({ enabled: false, rules }, { players: 1200 }), '1,200')
+  assert.equal(entriesText({ enabled: true, rules: { players: 0 } }), '0')
+  assert.equal(clockLabel(13), '1:00 PM')
 })

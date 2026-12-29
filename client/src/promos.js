@@ -1,6 +1,6 @@
 // Promos: the words, sums and form checks for the player and supervisor pages.
 
-export const PROMO_NAMES = { first_players: 'First players bonus', happy_hour: 'Happy hour' }
+export const PROMO_NAMES = { first_players: 'First Players Bonus', happy_hour: 'Happy Hour' }
 export const PROMO_PICTURES = { first_players: 'promos', happy_hour: 'happyHour' }
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 export const TIMES = [{ value: 1, label: 'Once' }, { value: 2, label: 'Twice' }, { value: 0, label: 'Every deposit' }]
@@ -12,6 +12,8 @@ export const formatMoney = (value) => {
   return `$${amount.toLocaleString('en-US', Number.isInteger(amount) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 export const hourLabel = (hour) => `${hour % 12 || 12} ${hour % 24 < 12 ? 'AM' : 'PM'}`
+// "1:00 PM"
+export const clockLabel = (hour) => `${hour % 12 || 12}:00 ${hour % 24 < 12 ? 'AM' : 'PM'}`
 
 const shortDay = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' })
 
@@ -108,6 +110,29 @@ export function endedText({ kind, players, mine, today }) {
   if (waiting) return { title: 'Happy hour has ended 🎉', text: `Our team is approving your ${number(waiting)} points. ${thanks}` }
   if (mine.length) return { title: 'Happy hour has ended', text: `We are checking your deposit. This takes about 10 minutes.` }
   return { title: 'Happy hour has ended', text: 'Thank you for playing. Watch this space for the next one.' }
+}
+
+// ---------- Supervisor page ----------
+
+// "Jan 4 at 1:00 PM (ET)"
+export const nextText = (value) => {
+  const part = (options) => new Date(value).toLocaleString('en-US', { timeZone: 'America/New_York', ...options })
+  return `${part({ month: 'short', day: 'numeric' })} at ${part({ hour: 'numeric', minute: '2-digit' })} (ET)`
+}
+
+// A promo's state on its card: { label, tone, line }.
+export function cardState(promo) {
+  if (promo.endedUntil) return { label: 'Finished', tone: 'off', line: `Finished. Players see a thank-you message until ${nextText(promo.endedUntil)}` }
+  if (!promo.enabled) return { label: 'Hidden', tone: 'off', line: 'OFF • Hidden from players' }
+  if (promo.kind === 'first_players') return { label: 'Live', tone: 'on', line: `ON • ${number(promo.taken)} of ${number(promo.rules.players)} spots taken` }
+  if (promo.next?.live) return { label: 'Live', tone: 'on', line: `ON NOW • ${number(promo.taken)} ${promo.taken === 1 ? 'player' : 'players'} so far` }
+  return promo.next ? { label: 'On', tone: 'on', line: `ON • Next: ${nextText(promo.next.startsAt)}` } : { label: 'Over', tone: 'wait', line: 'ON, but its last day is over' }
+}
+
+// The number on "View Entries": with a limit "44/50" (of today for a happy hour), else "44".
+export function entriesText(promo, latestRun) {
+  if (promo.enabled && promo.rules.players) return `${number(promo.taken)}/${number(promo.rules.players)}`
+  return number(latestRun?.players)
 }
 
 // ---------- Supervisor form ----------

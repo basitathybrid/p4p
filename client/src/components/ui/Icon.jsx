@@ -10,6 +10,9 @@ export function Icon({ name, className = '' }) {
   }
 
   const icons = {
+    clock: (<svg {...common}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.2V12l3.2 2" /></svg>),
+    present: (<svg {...common}><rect x="3.5" y="8" width="17" height="4" rx="1" /><path d="M5 12v8h14v-8M12 8v12M12 8C10.5 4 6.5 3 6.5 5.8 6.5 7.6 9 8 12 8zM12 8c1.5-4 5.5-5 5.5-2.2C17.5 7.6 15 8 12 8z" /></svg>),
+    layers: (<svg {...common}><path d="M12 3.5 21 8l-9 4.5L3 8z" /><path d="m3.5 12 8.5 4.3 8.5-4.3M3.5 16l8.5 4.3 8.5-4.3" /></svg>),
     toggles: (<svg {...common}><rect x="3" y="5" width="18" height="6" rx="3" /><circle cx="15" cy="8" r="1.6" /><rect x="3" y="13" width="18" height="6" rx="3" /><circle cx="9" cy="16" r="1.6" /></svg>),
     dashboard: (<svg {...common}><path d="M4 11.5h7V4H4zm9 0h7V4h-7zm-9 9h7v-7H4zm9 0h7v-7h-7z" /></svg>),
     heart: (<svg {...common}><path d="M12 20.5s-7.2-4.4-9.3-8.7C1.1 8.5 3.1 4.8 6.8 4.8c2.2 0 3.6 1.3 5.2 3 1.6-1.7 3-3 5.2-3 3.7 0 5.7 3.7 4.1 7-2.1 4.3-9.3 8.7-9.3 8.7z" /></svg>),

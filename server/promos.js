@@ -218,10 +218,13 @@ const AWARD_SQL = `SELECT id, run_id AS runId, kind, DATE_FORMAT(promo_day, '%Y-
 
 async function getPromo(conn, gameRoomId, kind) {
   const [[row]] = await conn.query('SELECT enabled, rules, run_id, updated_by FROM promo_settings WHERE game_room_id = ? AND kind = ?', [gameRoomId, kind]);
+  // `removed`: staff took it off their list. It is kept with the rules, so saving it again brings it back.
+  const { removed = false, ...rules } = row ? parseJson(row.rules) : {};
   return {
     kind,
+    removed,
     enabled: Boolean(Number(row?.enabled)),
-    rules: { ...DEFAULTS[kind], ...(row ? parseJson(row.rules) : {}) },
+    rules: { ...DEFAULTS[kind], ...rules },
     runId: row?.run_id ? Number(row.run_id) : null,
     updatedBy: row?.updated_by || '',
   };
@@ -584,6 +587,31 @@ router.put('/:kind', requireSupervisorAuth, express.json({ limit: '4kb' }), asyn
 });
 
 // Who won in one run (for a happy hour: on one day), and who did not and why.
+// Takes a promo off the staff's list, and ends it when it is on. Its winners and its settings stay.
+router.post('/:kind/remove', requireSupervisorAuth, async (req, res, next) => {
+  const { kind } = req.params;
+  if (!KINDS.includes(kind)) return next();
+  const gameRoomId = requestRoomId(req);
+  const actor = actorName(req);
+  try {
+    const done = await withRoomLock(gameRoomId, 5, async (conn) => {
+      const before = await getPromo(conn, gameRoomId, kind);
+      if (before.removed) return true;
+      if (before.enabled) await endRun(conn, gameRoomId, before, wall(new Date()), actor);
+      await conn.query(
+        `INSERT INTO promo_settings (game_room_id, kind, enabled, rules, run_id, updated_by) VALUES (?, ?, 0, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE enabled = 0, rules = VALUES(rules), updated_by = VALUES(updated_by)`,
+        [gameRoomId, kind, JSON.stringify({ ...before.rules, removed: true }), before.runId, actor],
+      );
+      await writeAuditLog(req.user, 'promo_removed', 'settings', kind, { promo: NAMES[kind], wasOn: before.enabled }, conn);
+      return true;
+    });
+    return done ? res.json({ success: true }) : busy(res);
+  } catch (error) {
+    return serverError(res, 'remove promo', error);
+  }
+});
+
 router.get('/runs/:id', requireSupervisorAuth, async (req, res) => {
   try {
     const gameRoomId = requestRoomId(req);
