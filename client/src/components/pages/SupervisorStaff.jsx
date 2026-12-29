@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { notifyAuditLogUpdated } from '../../auditEvents'
@@ -32,8 +32,11 @@ const EMPTY = { role: 'basic', name: '', username: '', email: '' }
 // Shown once after adding someone or resetting a password, to pass on privately.
 function PasswordNotice({ notice, onDone }) {
   const link = `${window.location.origin}${LOGIN_PAGES[notice.role]}`
+  const box = useRef(null)
+  // It opens above the list, out of sight of the button that was pressed further down.
+  useEffect(() => { box.current?.scrollIntoView({ block: 'center' }) }, [notice])
   return (
-    <section className="staff-notice" aria-live="polite">
+    <section className="staff-notice" aria-live="polite" ref={box}>
       <h2>{notice.title}</h2>
       <p>Give these to {notice.name} privately. The password is shown only now; they can change it in Account Settings.</p>
       <dl>
