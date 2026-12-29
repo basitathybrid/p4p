@@ -187,22 +187,51 @@
 .staff-state.is-off { background: rgba(255, 110, 110, 0.16); color: #ffc2c2; }
 
 .staff-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
-.staff-actions button { min-height: 40px; }
 .staff-locked { color: #b9aed2; font-size: 12.5px; text-align: right; }
 .staff-empty { margin: 0; color: #c9bfe3; }
 
-.staff-actions .danger-btn {
-  padding: 8px 14px;
-  border: 1px solid rgba(255, 120, 120, 0.5);
-  border-radius: 10px;
-  background: rgba(255, 90, 90, 0.14);
-  color: #ffd0d0;
+/* The buttons on a person's card: slim, dark, with a small gold icon. */
+.staff-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 6px 13px;
+  border: 1px solid rgba(245, 197, 66, 0.4);
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(150, 84, 232, 0.3), rgba(86, 38, 152, 0.3));
+  color: #fff3cf;
   font: inherit;
+  font-size: 13px;
   font-weight: 700;
+  white-space: nowrap;
   cursor: pointer;
 }
 
-.staff-actions .danger-btn:disabled { opacity: .6; cursor: default; }
+.staff-btn svg { flex: none; width: 16px; height: 16px; color: #ffd76a; }
+.staff-btn[aria-expanded='true'] { border-color: #ffd76a; background: rgba(196, 92, 255, 0.34); }
+.staff-btn.is-danger { border-color: rgba(255, 128, 128, 0.32); background: rgba(255, 90, 90, 0.08); color: #ffc9c9; }
+.staff-btn.is-danger svg { color: #ff9d9d; }
+.staff-btn:disabled { opacity: 0.55; cursor: default; }
+
+@media (hover: hover) {
+  .staff-btn:hover:not(:disabled) { border-color: rgba(255, 215, 106, 0.85); }
+  .staff-btn.is-danger:hover:not(:disabled) { border-color: rgba(255, 128, 128, 0.75); }
+}
+
+@media (pointer: coarse) { .staff-btn { min-height: 40px; } }
+
+.staff-page .primary-btn,
+.staff-page .secondary-btn { min-height: 42px; padding: 9px 18px; border-radius: 999px; font-size: 14px; }
+
+.staff-page .primary-btn {
+  border: 1px solid rgba(255, 215, 106, 0.75);
+  background: linear-gradient(135deg, #9a3df0, #6a1fc4);
+  color: #fff;
+}
+
+.staff-page .primary-btn:disabled { opacity: 0.55; cursor: default; }
 
 .staff-person .staff-access-line { color: #ffe08a; }
 
@@ -268,7 +297,7 @@
   .staff-row { grid-template-columns: minmax(0, 1fr) auto; }
   .staff-person { grid-column: 1 / -1; }
   .staff-role { justify-self: start; }
-  .staff-actions { display: grid; grid-template-columns: 1fr 1fr; }
-  .staff-actions button { padding: 8px 6px; font-size: 14px; }
+  .staff-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .staff-btn { min-width: 0; padding: 6px 4px; gap: 5px; font-size: clamp(11.5px, 3.5vw, 13px); }
   .staff-actions .staff-locked { grid-column: 1 / -1; }
 }

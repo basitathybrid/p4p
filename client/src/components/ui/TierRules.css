@@ -1,0 +1,73 @@
+/* How tiers work: short numbered rules, the same for players and staff. */
+.tier-rules-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 12px 22px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+
+.tier-rules-list li { display: flex; gap: 10px; min-width: 0; }
+
+.tier-rules-mark {
+  display: grid;
+  place-items: center;
+  flex: none;
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  border: 1.5px solid #f5c542;
+  border-radius: 50%;
+  background: #1a0a2e;
+  color: #ffc83d;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.tier-rules-mark svg { width: 15px; height: 15px; }
+.tier-rules-list div { min-width: 0; }
+.tier-rules-list b { display: block; padding-top: 3px; color: #fff; font-size: 14px; line-height: 1.35; }
+.tier-rules-list p { margin: 3px 0 0; color: #d9c6f0; font-size: 13.5px; line-height: 1.5; }
+
+.tier-rules-example {
+  margin: 14px 0 12px;
+  padding: 11px 14px;
+  border: 1px solid rgba(245, 197, 66, 0.35);
+  border-radius: 14px;
+  background: rgba(196, 92, 255, 0.12);
+  text-align: left;
+}
+
+.tier-rules-example > b { color: #ffd76a; font-size: 13px; }
+.tier-rules-example ul { display: grid; gap: 4px; margin: 5px 0 0; padding: 0 0 0 17px; }
+.tier-rules-example li { color: #efe6ff; font-size: 13.5px; line-height: 1.45; }
+
+.tier-rules-card {
+  margin: 0 0 18px;
+  padding: 4px 18px;
+  border: 1px solid rgba(245, 197, 66, 0.4);
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(48, 26, 88, 0.92), rgba(28, 14, 52, 0.95));
+}
+
+.tier-rules-card[open] { padding-bottom: 18px; }
+
+.tier-rules-card summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 48px;
+  color: #fff;
+  font-size: 16px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.tier-rules-card summary::-webkit-details-marker { display: none; }
+.tier-rules-card summary b { flex: 1; }
+.tier-rules-card summary svg { flex: none; width: 20px; height: 20px; color: #ffd76a; }
+.tier-rules-card[open] summary > svg:last-child { transform: rotate(180deg); }
+.tier-rules-card summary:focus-visible { outline: 2px solid #ffcf55; outline-offset: 2px; border-radius: 8px; }
+.tier-rules-card h3 { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid rgba(245, 197, 66, 0.2); color: #ffd76a; font-size: 14px; }

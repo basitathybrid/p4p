@@ -8,6 +8,7 @@ import { EMPTY_TRANSACTION_FILTERS, transactionTone } from '../../playerFilters'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
 import { TierPeriodForm } from '../ui/TierPeriodForm'
 import { SupervisorWelcomeMonth } from '../ui/SupervisorWelcomeMonth'
+import { StaffTierRules } from '../ui/TierRules'
 import { useRoomFeatures } from '../../roomFeatures'
 import { tierMap } from '../../data/roles'
 import { notifyAuditLogUpdated } from '../../auditEvents'
@@ -16,7 +17,8 @@ import { cleanThresholdInput, thresholdsForEditing, thresholdsForSave } from '..
 import { StaffTitle } from '../ui/PageTitle'
 import { TierPicture } from '../ui/TierPicture'
 import { MasterOnly } from '../ui/MasterOnly'
-import { useIsMasterSupervisor } from '../../bannerAccess'
+import { useIsMasterSupervisor, useMasterAccess } from '../../bannerAccess'
+import { useRefreshes } from '../../live'
 
 function supervisorHeaders() {
   const token = localStorage.getItem('p4p_supervisor_token')
@@ -171,6 +173,25 @@ function useCashbackRates() {
     return () => controller.abort()
   }, [available])
   return available ? cashback : null
+}
+
+// How tiers work, for the grandmaster, the room's master and every other supervisor.
+function SupervisorTierRules() {
+  const isMaster = useMasterAccess()
+  const { platformOwner } = useRoomFeatures('supervisor')
+  const cashback = useCashbackRates()
+  const refreshes = useRefreshes()
+  const [data, setData] = useState(null)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch(config.REST_API.Tiers.Thresholds, { headers: supervisorHeaders(), signal: controller.signal })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((loaded) => { if (loaded?.success) setData(loaded) })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [refreshes])
+  if (!data || isMaster === null) return null
+  return <StaffTierRules who={platformOwner ? 'grandmaster' : isMaster ? 'master' : 'supervisor'} days={data.periodDays} tiers={data.thresholds} rates={cashback?.enabled ? cashback.rates : null} />
 }
 
 export function SupervisorTierManagement() {
@@ -480,6 +501,7 @@ export function SupervisorTierPage() {
   return (
     <AppLayout route="supervisor">
       <div className="page-header compact"><StaffTitle picture="tiers">Tier Configuration</StaffTitle></div>
+      <SupervisorTierRules />
       <MasterOnly>
         <SupervisorWelcomeMonth />
         <SupervisorTierManagement />

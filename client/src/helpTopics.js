@@ -78,7 +78,7 @@ export function helpTopics(facts = {}, isOn = () => true) {
       steps: known(
         steps?.length && `Your deposits set your tier: ${steps.filter((step) => Number(step.minimum) > 0).map((step) => `${step.tier} from ${money(step.minimum)}`).join(', ')}.`,
         'A higher tier means better perks.',
-        days && `You keep a tier for ${days} days from the day you reach it. What you deposit in those days decides the next ${days}.`,
+        days && `You keep a tier for ${days} days from the day you reach it. What you deposit after that decides the next ${days}.`,
       ),
       link: { to: '/customer/tiers', label: 'My tier' },
     },

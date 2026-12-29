@@ -110,6 +110,7 @@
 .tier-how { padding-bottom: 8px; }
 .tier-how-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; margin-bottom: 6px; }
 .tier-how-head a { color: #d8a8ff; font-size: 13px; font-weight: 700; text-decoration: none; }
+.tier-how-you { margin: 4px 0 6px; color: #ffd76a; font-size: 14px; }
 .tier-how details { border-top: 1px solid rgba(245, 197, 66, 0.2); }
 
 .tier-how summary {

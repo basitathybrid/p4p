@@ -15,6 +15,7 @@ import { PlayerFilters } from '../ui/PlayerFilters'
 import { EMPTY_PLAYER_FILTERS } from '../../playerFilters'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { TierPicture } from '../ui/TierPicture'
+import { StaffTierRules } from '../ui/TierRules'
 import { ReviewButton, ReviewField, ReviewNote, ReviewPlayer, ReviewTop } from '../ui/ReviewSheet'
 import { StaffPushLine } from '../ui/StaffPush'
 import { StaffTitle, TilePicture } from '../ui/PageTitle'
@@ -74,7 +75,7 @@ function StaffMobileHome() {
 }
 
 // Staff see the tier thresholds read only; only supervisors change them (Tier Configuration).
-function BasicTierThresholds() {
+function BasicTierThresholds({ withRules = false }) {
   const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS)
   const [periodDays, setPeriodDays] = useState(30)
 
@@ -89,11 +90,13 @@ function BasicTierThresholds() {
   }, [])
 
   return (
+    <>
+    {withRules && <StaffTierRules who="basic" days={periodDays} tiers={thresholds} />}
     <section className="basic-threshold-panel card-light" aria-labelledby="basic-threshold-title">
       <div className="threshold-header">
         <h3 id="basic-threshold-title">Tier Thresholds</h3>
       </div>
-      <p className="staff-view-only-note"><Icon name="lock" /> View only. Only supervisors can change tier thresholds.</p>
+      <p className="staff-view-only-note"><Icon name="lock" /> View only. Only the master account can change this.</p>
       <div className="threshold-list basic-threshold-list">
         {thresholds.map((tier) => (
           <div key={tier.name} className="threshold-item basic-threshold-item">
@@ -106,6 +109,7 @@ function BasicTierThresholds() {
         ))}
       </div>
     </section>
+    </>
   )
 }
 
@@ -415,7 +419,7 @@ export function BasicUserPage({ section }) {
     content = (
       <>
         <StaffTitle picture="tiers" className="basic-section-title">Rewards &amp; Tiers</StaffTitle>
-        <BasicTierThresholds />
+        <BasicTierThresholds withRules />
       </>
     )
   } else if (isCompact) {

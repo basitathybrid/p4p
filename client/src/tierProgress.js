@@ -58,14 +58,12 @@ export function tierGuide(usage, { cashback = null, loungeOn = false } = {}) {
     return guide
   }
 
-  guide.push({ icon: 'trophy', title: 'How you move up', text: 'Every completed deposit to your game room adds up. As soon as your total reaches the next tier, you move up, and you keep that tier for ' + `${nextDays} days from that day.` })
   // A free tier that only lifts the player: their own days go on underneath.
   if (welcome && !welcome.tierUntil) {
     guide.push({ icon: 'gift', title: welcomeName(welcome), text: `You are ${welcomeTier(welcome)} for free until ${shortDate(welcome.endsOn)}. Your deposits count as always, so you can earn a higher tier too.` })
   }
   if (welcome?.tierUntil) {
     guide.push({ icon: 'gift', title: 'Welcome Month', text: `You are Diamond until ${shortDate(welcome.endsOn)}. What you deposit until then decides your own tier, and you keep it until ${shortDate(welcome.tierUntil)}.` })
-    guide.push({ icon: 'refresh', title: 'After that', text: `What you deposit in each ${nextDays} days decides your tier for the next ${nextDays}. Your points${cashback ? ', with the cashback in them,' : ''} stay yours.` })
     return guide
   }
   if (tier === 'Bronze') {
@@ -75,6 +73,5 @@ export function tierGuide(usage, { cashback = null, loungeOn = false } = {}) {
   } else {
     guide.push({ icon: 'history', title: `Keeping ${tier}`, text: tierProgress(usage).periodText })
   }
-  guide.push({ icon: 'refresh', title: `The next ${nextDays} days`, text: `What you deposit while you have a tier decides your next ${nextDays} days: enough for the same tier, and you keep it. Less, and you move down, but never before your days are over. Every deposit counts once. Your points${cashback ? ', with the cashback in them,' : ''} stay yours.` })
   return guide
 }

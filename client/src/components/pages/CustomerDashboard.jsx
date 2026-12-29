@@ -92,7 +92,7 @@ function TierSection({ usage, children }) {
     <>
       <TierOverview usage={usage} rates={rates} />
       {children}
-      <TierGuide usage={usage} cashback={cashback} loungeOn={isOn(features, 'game_lounge')} />
+      <TierGuide usage={usage} cashback={cashback} rates={rates} loungeOn={isOn(features, 'game_lounge')} />
     </>
   )
 }

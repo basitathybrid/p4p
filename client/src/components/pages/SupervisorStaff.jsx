@@ -3,6 +3,7 @@ import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { STAFF_AREAS, toggleArea } from '../../staffAccess'
+import { Icon } from '../ui/Icon'
 import { RoomLinkBox } from '../ui/RoomLinkBox'
 import './SupervisorStaff.css'
 import { StaffTitle } from '../ui/PageTitle'
@@ -145,6 +146,11 @@ function AccessForm({ person, busy, onSave, onClose }) {
 
 const accessLine = (person) => STAFF_AREAS.filter((area) => person.access.includes(area.id)).map((area) => area.label).join(', ')
 
+// One of the small buttons on a person's card. tone: '' or 'danger'.
+function RowButton({ icon, tone = '', children, ...rest }) {
+  return <button type="button" className={`staff-btn${tone ? ` is-${tone}` : ''}`} {...rest}><Icon name={icon} />{children}</button>
+}
+
 function StaffRow({ person, busy, canSetMaster, onReset, onSwitch, onDelete, onMaster, onAccess }) {
   const [editing, setEditing] = useState(false)
   const limited = person.role === 'basic' && !person.messengerOnly && person.access.length < STAFF_AREAS.length
@@ -167,22 +173,22 @@ function StaffRow({ person, busy, canSetMaster, onReset, onSwitch, onDelete, onM
           <>
             {person.isYou && <small className="staff-locked">Change your password in Account Settings</small>}
             {canSetMaster && !person.isGrandmaster
-              ? <button type="button" className="danger-btn" disabled={busy} onClick={() => onMaster(person, false)}>Remove master</button>
+              ? <RowButton icon="crown" tone="danger" disabled={busy} onClick={() => onMaster(person, false)}>Remove master</RowButton>
               : !person.isYou && <small className="staff-locked">{person.isGrandmaster ? 'Controls every game room' : 'Master account'}</small>}
           </>
         ) : (
           <>
             {canSetMaster && person.role === 'supervisor' && person.isActive && (
-              <button type="button" className="secondary-btn" disabled={busy} onClick={() => onMaster(person, true)}>Make master</button>
+              <RowButton icon="crown" disabled={busy} onClick={() => onMaster(person, true)}>Make master</RowButton>
             )}
             {person.role === 'basic' && (
-              <button type="button" className="secondary-btn" disabled={busy} aria-expanded={editing} onClick={() => setEditing(!editing)}>Edit access</button>
+              <RowButton icon="edit" disabled={busy} aria-expanded={editing} onClick={() => setEditing(!editing)}>Edit access</RowButton>
             )}
-            <button type="button" className="secondary-btn" disabled={busy} onClick={() => onReset(person)}>Reset password</button>
-            <button type="button" className={person.isActive ? 'danger-btn' : 'secondary-btn'} disabled={busy} onClick={() => onSwitch(person, !person.isActive)}>
+            <RowButton icon="key" disabled={busy} onClick={() => onReset(person)}>Reset password</RowButton>
+            <RowButton icon="power" tone={person.isActive ? 'danger' : ''} disabled={busy} onClick={() => onSwitch(person, !person.isActive)}>
               {person.isActive ? 'Switch off' : 'Switch on'}
-            </button>
-            <button type="button" className="danger-btn" disabled={busy} onClick={() => onDelete(person)}>Delete</button>
+            </RowButton>
+            <RowButton icon="trash" tone="danger" disabled={busy} onClick={() => onDelete(person)}>Delete</RowButton>
           </>
         )}
       </div>

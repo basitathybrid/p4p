@@ -4,6 +4,7 @@ import { tierGuide, tierProgress } from '../../tierProgress'
 import { afterWelcomeText, daysLeftLabel, shortDate, welcomeFor, welcomeName } from '../../tierWelcome'
 import { Icon } from './Icon'
 import { TierPicture } from './TierPicture'
+import { PlayerTierRules } from './TierRules'
 import './TierOverview.css'
 
 // The top of the player's Tiers & Rewards page: where they are now, and all four tiers.
@@ -75,14 +76,17 @@ export function TierOverview({ usage, rates = {} }) {
   )
 }
 
-// "How tiers work": one line each, a tap opens the explanation.
-export function TierGuide({ usage, cashback, loungeOn }) {
+// "How tiers work": the rules, and below them what counts for this player now (a tap opens it).
+export function TierGuide({ usage, cashback, rates, loungeOn }) {
+  const days = usage?.next_period_days || usage?.period_days || 30
   return (
     <section className="tier-how panel-card" aria-labelledby="tier-how-title">
       <div className="tier-how-head">
         <h2 id="tier-how-title">How tiers work</h2>
         {cashback && <Link to="/customer/cashback">See my cashback →</Link>}
       </div>
+      <PlayerTierRules days={days} tiers={usage?.tier_thresholds || []} rates={cashback ? rates : null} />
+      <h3 className="tier-how-you">For you right now</h3>
       {tierGuide(usage, { cashback, loungeOn }).map((item) => (
         <details key={item.title}>
           <summary><span className="tier-how-icon"><Icon name={item.icon} /></span><b>{item.title}</b><Icon name="chevron-down" /></summary>

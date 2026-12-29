@@ -42,13 +42,21 @@ export const LEGAL_PARTS = [
         'This limit does not apply from Silver up. Cashback does not count toward it.',
       ] },
       { title: 'Tiers & Cashback', text: [
-        'Your tier is based on the total amount of eligible deposits made during your own 30-day periods. Your first eligible deposit starts one. As soon as your total reaches a higher tier, you move up and a new 30-day period begins on that day.',
-        // As the app works: the next period waits for the player's next deposit.
-        'You keep a tier for its full 30 days. The eligible deposits you make after reaching it decide your tier for the next 30 days: the same tier, or a lower one. If they do not reach any tier above Bronze, you return to Bronze and your next eligible deposit starts a new period. A deposit counts toward one period only, except while you are moving up, when your deposits add up.',
+        'Your tier in a game room is Bronze, Silver, Gold or Diamond. It works in periods of your own, normally 30 days each:',
+        [
+          'Your eligible deposits add up. Your first one starts your 30 days.',
+          'As soon as your total reaches a higher tier, you move up, and 30 new days start on that day.',
+          'You keep a tier for its full 30 days. You never lose it earlier.',
+          'What you deposit after reaching a tier decides the next 30 days. Enough for the same tier, and you keep it. Less, and you move down to the tier you reached.',
+          'Then your total starts again from $0. Each deposit counts toward one period only, except while you are moving up, when your deposits add up.',
+          'If you are still Bronze when your 30 days end, your next eligible deposit starts new ones.',
+        ],
+        'Example with Gold from $1,000 and Silver from $500: you reach Gold on January 5 and keep it through February 3. Deposit $1,000 or more after reaching it, by February 3, and you are Gold for 30 more days. Deposit $500 to $999, and you are Silver from February 4.',
+        'A game room may give a free tier for a limited time. Your deposits go on counting during it. The Diamond Welcome Month is different: you are Diamond for 30 days, your deposits start from $0, and what you deposit in those days decides your tier for the next 30.',
         'Eligible deposit amounts are counted after applicable payment fees.',
         'Your tier determines the cashback rate available to you when the cashback program is active.',
         'Cashback is calculated according to the applicable program terms and added to your points automatically. You can then exchange those points for game credit.',
-        'Current tier thresholds, cashback rates and program status are displayed in the app.',
+        'Current tier amounts, the number of days, cashback rates and program status are displayed in the app under Rewards & Tiers.',
         'Cashback is not guaranteed when the program is inactive.',
       ] },
       { title: 'Game Credit', text: [

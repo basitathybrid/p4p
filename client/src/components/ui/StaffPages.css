@@ -43,7 +43,15 @@
 .approvals-page-header .staff-title { margin: 6px 0; }
 .banner-picture.banner-picture.banner-picture img { position: static; width: 88%; height: 88%; border-radius: 0; clip-path: none; }
 .upload-picture.upload-picture { width: 64px; height: 64px; margin: 0 auto 10px; }
-.supervisor-queue .section-title-row .staff-heading.staff-heading { gap: 10px; }
+.supervisor-queue .section-title-row .staff-heading.staff-heading { gap: 10px; min-width: 0; font-size: clamp(.9rem, 4.5vw, 1.3rem); }
+/* The count stays beside the title, also in the narrow column. */
+.supervisor-queue .section-title-row:has(> .staff-heading + .secondary-badge:last-child) { flex-wrap: nowrap; }
+.supervisor-queue .section-title-row .staff-heading + .secondary-badge { flex: none; margin-left: auto; }
+@media (min-width: 1025px) and (max-width: 1240px) {
+  .supervisor-queue .section-title-row .staff-heading.staff-heading { gap: 6px; font-size: .92rem; }
+  .supervisor-queue .section-title-row { gap: 6px; padding-inline: 10px; }
+  .supervisor-queue .staff-heading .stat-picture { width: 24px; height: 24px; }
+}
 
 @media (max-width: 1024px) {
   .supervisor-mobile-home + .room-link-box { margin-top: 14px; }

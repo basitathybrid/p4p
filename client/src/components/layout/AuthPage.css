@@ -41,7 +41,7 @@ html:root:has(.auth-page), html:root:has(.auth-page) body { background: #0c0014;
 .auth-body { display: flex; flex: 1 0 auto; flex-direction: column; width: 100%; max-width: 760px; margin: 0 auto; }
 .auth-body h1 { margin: 6px 0 0; color: #fff; font-size: 27px; font-weight: 900; line-height: 1.15; text-align: center; text-shadow: 0 0 18px rgba(190, 60, 255, .8); }
 .auth-body h1 span { color: #d23bff; }
-.auth-intro { margin: 0 0 6px; color: #d9c6f0; font-size: 12.5px; line-height: 1.35; text-align: center; }
+.auth-intro { margin: 5px 0 6px; color: #d9c6f0; font-size: 12.5px; line-height: 1.35; text-align: center; }
 .auth-body .diamond-countdown { grid-template-columns: minmax(0, 1fr); margin: 4px 0 10px; }
 
 .auth-status { margin: 4px 0 8px; padding: 10px 14px; border: 1.5px solid; border-radius: 14px; font-size: 14px; font-weight: 600; line-height: 1.4; }
@@ -164,7 +164,7 @@ html:root:has(.auth-page), html:root:has(.auth-page) body { background: #0c0014;
   .auth-art img { border-radius: 24px; }
   .auth-body { flex: 0 0 auto; }
   .auth-body h1 { margin-top: 18px; font-size: 42px; }
-  .auth-intro { margin-bottom: 18px; font-size: 16px; }
+  .auth-intro { margin-top: 8px; margin-bottom: 18px; font-size: 16px; }
   .auth-form { gap: 16px; }
   .auth-fields { gap: 15px 18px; }
   .auth-choice { padding: 22px; gap: 20px; }

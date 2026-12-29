@@ -1,3 +1,7 @@
+/* The wheel's settings and its results: side by side on computers, one under the other elsewhere. */
+.pm-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; gap: 18px; }
+.pm-grid > .pm-card.pm-card { margin: 0; }
+@media (max-width: 1024px) { .pm-grid { grid-template-columns: minmax(0, 1fr); } }
 /* Daily Spin, supervisor page. The rest comes from Promos.css and GameCredit.css. */
 .sp-prizes .sp-row { display: grid; grid-template-columns: 18px minmax(0, 1fr) minmax(0, 1fr) 64px; align-items: center; gap: 10px; margin-bottom: 8px; color: #cdb7e6; font-size: .85rem; }
 .sp-prizes .sp-names { margin-bottom: 4px; font-size: .76rem; }

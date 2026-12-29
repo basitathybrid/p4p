@@ -61,7 +61,6 @@ test('the Tiers page explains only what is true for this player', () => {
   assert.match(on, /You're Silver, so you get 2% back in points: \$2\.00 for every \$100/)
   assert.match(on, /Game Lounge/)
   assert.match(on, /You keep Silver until Feb 18\. Deposit \$2,000 more/)
-  assert.match(on, /decides your next 30 days.*points, with the cashback in them, stay yours/)
   assert.doesNotMatch(on, /Points on/)
   // No cashback in this room: it is not mentioned.
   assert.doesNotMatch(text(usage), /cashback|Lounge/)
@@ -76,7 +75,6 @@ test('the Tiers page explains only what is true for this player', () => {
 
 test('another length shows everywhere, and the next one may differ', () => {
   const usage = { original_reward_tier: 'Silver', period_ends: '2027-02-18', period_days: 30, next_period_days: 60, tier_thresholds: thresholds }
-  const text = tierGuide(usage).map((item) => item.text).join(' ')
-  assert.match(text, /for 60 days from that day.*your next 60 days/)
+  assert.match(tierProgress(usage).periodText, /^You keep Silver until Feb 18/)
   assert.equal(tierProgress({ period_days: 60 }).periodText, 'Your 60 days start with your next deposit.')
 })

@@ -463,7 +463,7 @@ export function SupportChatPage({ role }) {
   return (
     <AppLayout route={role}>
       {role === 'basic' && !phone && <StaffPushLine role="basic" />}
-      {isCustomer ? <PageTitle picture="chat" title="Chat With Us" /> : <div className="page-header compact"><StaffTitle picture="chat">Support Chat</StaffTitle></div>}
+      {isCustomer ? <PageTitle picture="chat" title="Chat With Us" /> : <div className="page-header compact staff-title-header"><StaffTitle picture="chat">Support Chat</StaffTitle></div>}
       <section ref={chatBox} className={`support-chat card-light${isCustomer ? ' support-chat-customer' : ''}${!isCustomer && phone ? ' support-thread-open' : ''}`}>
         {isCustomer && <div className="support-mobile-bar">
           <button type="button" className="support-minimize" onClick={minimize}><Icon name="chevron-down" /><span>Minimize</span></button>

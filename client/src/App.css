@@ -1429,6 +1429,17 @@ button {
   color: var(--blue-800);
 }
 
+/* On the supervisors' dark pages: dark glass with a thin gold line instead of a white block. */
+:where(.supervisor-shell .content-area) .secondary-btn {
+  border: 1px solid rgba(245, 197, 66, 0.45);
+  background: linear-gradient(180deg, rgba(150, 84, 232, 0.3), rgba(86, 38, 152, 0.3));
+  color: #fff3cf;
+}
+
+@media (hover: hover) {
+  :where(.supervisor-shell .content-area) .secondary-btn:hover:not(:disabled) { border-color: rgba(255, 215, 106, 0.85); }
+}
+
 .status-banner {
   border-radius: 12px;
   padding: 12px 14px;
@@ -10476,6 +10487,11 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 /* Tier Configuration: each tier's cashback rate. */
 .tier-configuration-panel .manual-tier-table-section h4 { color: #fff; }
+.tier-configuration-panel .threshold-copy { min-width: 0; }
+@media (max-width: 420px) {
+  .tier-configuration-panel .threshold-item { grid-template-columns: 36px minmax(0, 1fr) 92px; gap: 10px; }
+  .tier-configuration-panel .threshold-amount { width: 92px; }
+}
 .tier-configuration-panel .threshold-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 .threshold-cashback { padding: 2px 9px; border: 1px solid rgba(255, 213, 107, 0.45); border-radius: 999px; background: rgba(255, 213, 107, 0.1); color: #ffd56b; font-size: 0.75rem; font-weight: 700; white-space: nowrap; }
 .threshold-cashback.is-off { border-color: rgba(245, 197, 66, 0.45); background: none; color: #cdb9ea; }
