@@ -46,6 +46,7 @@ import { SupportChatPage } from './components/pages/SupportChat'
 import Home from './pages/Home'
 import { endAnonymousSupportSession } from './anonymousSupportSession'
 import { HOME_PATH, isFullScreenPage, isHomePath, OLD_HOME_PATHS, waitingRedirect } from './routes'
+import { MESSENGER_HOME, isMessengerPage } from './messengerOnly'
 import { AppLayout, PlainLayout } from './components/layout/AppLayout'
 import { GlobalLoader } from './components/ui/GlobalLoader'
 import { trackPageView } from './analytics'
@@ -78,6 +79,7 @@ function ProtectedRoute({ children, allowedRole }) {
   const token = localStorage.getItem(tokenKey)
   const [authStatus, setAuthStatus] = useState(token ? 'checking' : 'invalid')
   const [waiting, setWaiting] = useState(false)
+  const [messengerOnly, setMessengerOnly] = useState(false)
   const loginPath = allowedRole === 'supervisor' ? '/supervisorlogin' : allowedRole === 'basic' ? '/basicuserlogin' : '/login'
 
   useEffect(() => {
@@ -101,6 +103,7 @@ function ProtectedRoute({ children, allowedRole }) {
         if (response.status === 401 && ['ACCOUNT_OFF', 'ROOM_FROZEN'].includes(data?.code)) window.sessionStorage.setItem('p4p_login_notice', data.message)
         if (response.ok && data?.role === allowedRole) {
           setWaiting(Boolean(data.waiting))
+          setMessengerOnly(Boolean(data.messengerOnly))
           setAuthStatus('valid')
           return
         }
@@ -143,10 +146,12 @@ function ProtectedRoute({ children, allowedRole }) {
     }
   }
 
+  if (messengerOnly && !isMessengerPage(pathname)) return <Navigate to={MESSENGER_HOME} replace />
+
   // One header and menu for all pages of a dashboard: they stay put while the page inside changes.
   return (
     <FeatureGate role={allowedRole}>
-      {isFullScreenPage(pathname) ? children : <AppLayout key={allowedRole} route={allowedRole}>{children}</AppLayout>}
+      {isFullScreenPage(pathname) ? children : <AppLayout key={allowedRole} route={allowedRole} messengerOnly={messengerOnly}>{children}</AppLayout>}
     </FeatureGate>
   )
 }

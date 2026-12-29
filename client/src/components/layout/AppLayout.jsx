@@ -13,6 +13,7 @@ import { HelpButton } from '../ui/HelpButton'
 import { TopbarPanel } from '../ui/TopbarPanel'
 import roles from '../../data/roles'
 import { isChatLocked, isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
+import { MESSENGER_HOME, isMessengerPage } from '../../messengerOnly'
 import config from '../../config'
 import { useProfilePicture } from '../../useProfilePicture'
 import { initials } from '../../initials'
@@ -103,9 +104,9 @@ const ShellContext = createContext(null)
 
 // The header, menus and bottom bar. App.jsx puts them around all pages of a dashboard, so they
 // stay on the screen while the page inside changes; a page's own <AppLayout> then adds nothing.
-export function AppLayout({ route, children }) {
+export function AppLayout({ route, messengerOnly = false, children }) {
   if (useContext(ShellContext) === route) return children
-  return <ShellContext.Provider value={route}><AppShell route={route}>{children}</AppShell></ShellContext.Provider>
+  return <ShellContext.Provider value={route}><AppShell route={route} messengerOnly={messengerOnly}>{children}</AppShell></ShellContext.Provider>
 }
 
 // The same page without the header and menus: for a player who is still waiting for approval.
@@ -113,7 +114,7 @@ export function PlainLayout({ route, children }) {
   return <ShellContext.Provider value={route}>{children}</ShellContext.Provider>
 }
 
-function AppShell({ route, children }) {
+function AppShell({ route, messengerOnly, children }) {
   const currentRole = roles[route]
   // Customers: start from the account loaded earlier, so the name and avatar don't blink to
   // placeholders when the player comes back from a game.
@@ -732,7 +733,7 @@ function AppShell({ route, children }) {
                 ? `${currentRole.path}/missions`
                 : currentRole.path,
             }))
-          ).filter((item) => isPathOn(roomFeatures, item.to)).map((item, index, items) => {
+          ).filter((item) => isPathOn(roomFeatures, item.to) && (!messengerOnly || isMessengerPage(item.to))).map((item, index, items) => {
             const isSettingsPage = location.pathname.endsWith('/settings')
             // Several items still share a page (e.g. not-yet-built ones point at Home), so only the
             // first item for an address counts as the current page; the others highlight on hover only.
@@ -914,6 +915,10 @@ function AppShell({ route, children }) {
               {menuOpen && (
                 <TopbarPanel className="toolbar-dropdown">
                   <div className="topbar-panel-head"><span>{displayUser.name}</span></div>
+                  {/* No Home tiles for messenger-only staff, so on a phone this is the way to their password. */}
+                  {messengerOnly && (location.pathname.endsWith('/settings')
+                    ? <button className="toolbar-dropdown-item" onClick={() => navigate(MESSENGER_HOME)}><Icon name="message" /> Support Chat</button>
+                    : <button className="toolbar-dropdown-item" onClick={() => navigate('/basic-user/settings')}><Icon name="settings" /> Settings</button>)}
                   <button className="toolbar-dropdown-item" onClick={handleLogout}><Icon name="logout" /> Log out</button>
                 </TopbarPanel>
               )}
@@ -924,7 +929,7 @@ function AppShell({ route, children }) {
         <div className="content-area" {...swipe}>
           {/* One place for all pages, so the banner stays still when the page under it changes. */}
           {route === 'customer' && (onPlayerHome ? homeBanner ?? (cachedSession ? cachedSession.status === 'approved' : Boolean(recallCustomerData('banners')?.banners?.length)) : showsPageBanner(location.pathname)) && <HomeBannerCarousel onPage={!onPlayerHome} />}
-          {isStaffPortal && (location.pathname !== currentRole.path || location.hash) && (
+          {isStaffPortal && !messengerOnly && (location.pathname !== currentRole.path || location.hash) && (
             <Link to={currentRole.path} className="supervisor-mobile-back">
               <Icon name="chevron" className="supervisor-mobile-back-icon" />
               <span>Home</span>

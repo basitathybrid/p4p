@@ -25,6 +25,7 @@ async function send(url, method, body) {
 }
 
 const ROLE_NAMES = { supervisor: 'Supervisor', basic: 'Basic user' }
+const roleName = (person) => (person.messengerOnly ? 'Messenger only' : ROLE_NAMES[person.role])
 const LOGIN_PAGES = { supervisor: '/supervisorlogin', basic: '/basicuserlogin' }
 const EMPTY = { role: 'basic', name: '', username: '', email: '' }
 
@@ -83,6 +84,10 @@ function AddStaffForm({ onAdded }) {
           <span><b>Basic user</b><small>Staff dashboard: ID checks, birthday freeplay, game credit settings</small></span>
         </label>
         <label>
+          <input type="radio" name="role" value="messenger" checked={form.role === 'messenger'} onChange={change} />
+          <span><b>Messenger only</b><small>Answers players in the support chat, and can open nothing else</small></span>
+        </label>
+        <label>
           <input type="radio" name="role" value="supervisor" checked={form.role === 'supervisor'} onChange={change} />
           <span><b>Supervisor</b><small>Full supervisor dashboard for this room, without master settings</small></span>
         </label>
@@ -112,7 +117,7 @@ function StaffRow({ person, busy, onReset, onSwitch, onDelete }) {
         </b>
         <small>{person.username} · {person.email}</small>
       </div>
-      <span className={`staff-role staff-role-${person.role}`}>{ROLE_NAMES[person.role]}</span>
+      <span className={`staff-role staff-role-${person.role}`}>{roleName(person)}</span>
       <span className={`staff-state${person.isActive ? '' : ' is-off'}`}>{person.isActive ? 'On' : 'Switched off'}</span>
       <div className="staff-actions">
         {locked ? (

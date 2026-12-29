@@ -46,6 +46,11 @@ const ROOM_FROZEN = { success: false, code: 'ROOM_FROZEN', message: gameRooms.FR
 const WAITING_PATHS = /^\/api\/(auth\/session|customer\/session|customer\/game-rooms|customer\/details|customer\/passkeys|features|updates|support|game-accounts\/me)(\/|$)/;
 const mayUseWhileWaiting = (req) => WAITING_PATHS.test(String(req.originalUrl || '').split('?')[0].toLowerCase());
 
+// All a messenger-only staff account (Damian's VAs, 2026-12-29) can use: the chat with its saved
+// replies, and their own name, picture and password.
+const MESSENGER_PATHS = /^\/api\/(support|features|updates|notifications|auth\/session|auth\/change-password|basic\/profile|basic\/profile-picture)(\/|$)/;
+const mayUseWithMessengerOnly = (req) => MESSENGER_PATHS.test(String(req.originalUrl || '').split('?')[0].toLowerCase());
+
 function requireAuth(requiredRole) {
   return (req, res, next) => {
     const authHeader = String(req.header('authorization') || '');
@@ -73,7 +78,11 @@ function requireAuth(requiredRole) {
       // A staff account the room's master switched off stops working at once, not when its
       // sign-in runs out.
       return gameRooms.isActiveStaff(req.user.role, req.user.id, req.gameRoomId).then(async (active) => {
-        if (active) return next();
+        if (active) {
+          req.isMessengerOnly = active === 'messenger';
+          if (!req.isMessengerOnly || mayUseWithMessengerOnly(req)) return next();
+          return res.status(403).json({ success: false, code: 'MESSENGER_ONLY', message: 'Your account can only use the messenger.' });
+        }
         if (await gameRooms.isRoomFrozen(req.gameRoomId)) return res.status(401).json(ROOM_FROZEN);
         return res.status(401).json({ success: false, code: 'ACCOUNT_OFF', message: 'This account is switched off. Please contact your master supervisor.' });
       }, (error) => {

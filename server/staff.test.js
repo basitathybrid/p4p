@@ -35,7 +35,7 @@ function fakeDatabase() {
     }
     if (sql.includes('AS found FROM supervisors') || sql.includes('AS found FROM basic_users')) {
       const t = tableOf(sql);
-      return [tables[t].filter((r) => r.id === Number(params[0]) && r.game_room_id === params[1] && r.is_active).map(() => ({ found: 1 }))];
+      return [tables[t].filter((r) => r.id === Number(params[0]) && r.game_room_id === params[1] && r.is_active).map((r) => ({ found: 1, messenger_only: r.messenger_only }))];
     }
     if (sql.includes('SELECT 1 AS taken')) {
       const [username, email] = params.map((p) => String(p).toLowerCase());
@@ -45,8 +45,8 @@ function fakeDatabase() {
     if (sql.startsWith('INSERT INTO supervisors') || sql.startsWith('INSERT INTO basic_users')) {
       const t = tableOf(sql);
       const id = Math.max(...tables[t].map((r) => r.id)) + 1;
-      const [fullName, username, email, passwordHash, gameRoomId] = params;
-      tables[t].push({ id, full_name: fullName, username, email, password_hash: passwordHash, is_master: 0, is_active: 1, game_room_id: gameRoomId });
+      const [fullName, username, email, passwordHash, gameRoomId, messengerOnly] = params;
+      tables[t].push({ id, full_name: fullName, username, email, password_hash: passwordHash, is_master: 0, is_active: 1, game_room_id: gameRoomId, messenger_only: messengerOnly });
       return [{ insertId: id }];
     }
     if (/^\s*SELECT id, full_name/.test(sql) && sql.includes('WHERE id = ? AND game_room_id = ?')) {
@@ -276,6 +276,38 @@ test("a master gets their own room's player link; other staff get nothing", asyn
       r = await call(`${base}/room-link`, sup(1, 1));
       assert.equal(r.json.room.roomCode, '7000001');
       assert.equal((await call(`${base}/room-link`, sup(4, 2))).status, 403);
+    });
+  } finally {
+    fake.restore();
+  }
+});
+
+test('a messenger-only account can use the chat and its own profile, and nothing else', async () => {
+  const fake = fakeDatabase();
+  try {
+    await withServer(async (base) => {
+      const made = await call(base, sup(1, 1), 'POST', { role: 'messenger', name: 'New Helper', username: 'va1', email: 'va1@example.test' });
+      assert.equal(made.status, 201);
+      assert.deepEqual([made.json.staff.role, made.json.staff.messengerOnly], ['basic', true]);
+      const { id } = made.json.staff;
+      const token = signBasicUserToken({ id, name: 'New Helper', username: 'va1', gameRoomId: 1 });
+      const api = base.replace('/staff', '');
+      assert.equal((await call(`${api}/auth/session`, token)).json.messengerOnly, true);
+      // Every address in index.js that staff can open, so a new one cannot be forgotten here.
+      const source = require('node:fs').readFileSync(require.resolve('./index'), 'utf8');
+      const paths = [...source.matchAll(/^app\.get\(\[?'\/api\/((?:basic|supervisor|customers|birthday)\/[^']+)'/gm)].map((m) => m[1].replace(/:\w+/g, '1'));
+      assert.ok(paths.length > 8, 'the addresses were found');
+      for (const path of [...paths, 'birthday/verifications', 'birthday/freeplay', 'bonus/players/1', 'staff', 'signup-problems']) {
+        if (/^basic\/profile/.test(path)) continue;
+        const refused = await fetch(`${api}/${path}`, { headers: { Authorization: `Bearer ${token}` } });
+        assert.equal(refused.status, 403, path);
+        await refused.text();
+      }
+      assert.equal((await call(`${api}/basic/customers`, token)).json.code, 'MESSENGER_ONLY');
+      assert.notEqual((await call(`${api}/support/conversations`, token)).json.code, 'MESSENGER_ONLY');
+      const usual = signBasicUserToken({ id: 1, name: 'B', username: 'basic1', gameRoomId: 1 });
+      assert.equal((await call(`${api}/auth/session`, usual)).json.messengerOnly, undefined);
+      assert.notEqual((await call(`${api}/basic/customers`, usual)).json.code, 'MESSENGER_ONLY');
     });
   } finally {
     fake.restore();

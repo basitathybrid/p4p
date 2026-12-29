@@ -1908,6 +1908,14 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Staff accounts that can open nothing but the messenger (Damian's VAs, 2026-12-29).
+    id: '077_messenger_only_staff',
+    async up(conn) {
+      const [columns] = await conn.query("SHOW COLUMNS FROM basic_users LIKE 'messenger_only'");
+      if (!columns.length) await conn.query('ALTER TABLE basic_users ADD COLUMN messenger_only TINYINT(1) NOT NULL DEFAULT 0');
+    },
+  },
 ];
 
 async function migrateDatabase() {

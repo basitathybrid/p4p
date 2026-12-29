@@ -17,6 +17,7 @@ const router = express.Router();
 
 const TABLES = { supervisor: 'supervisors', basic: 'basic_users' };
 const ROLE_LABEL = { supervisor: 'supervisor', basic: 'basic user' };
+const labelOf = (role, messengerOnly) => (messengerOnly ? 'messenger only' : ROLE_LABEL[role]);
 
 async function requireRoomMaster(req, res, next) {
   try {
@@ -40,6 +41,7 @@ function mapStaff(row, role, callerId) {
     username: row.username,
     email: row.email,
     isMaster: role === 'supervisor' && Boolean(Number(row.is_master)),
+    messengerOnly: role === 'basic' && Boolean(Number(row.messenger_only)),
     isActive: Boolean(Number(row.is_active)),
     isYou: role === 'supervisor' && Number(row.id) === Number(callerId),
     createdAt: row.created_at,
@@ -52,25 +54,27 @@ function readRole(value) {
 }
 
 function readNewStaff(body) {
-  const role = readRole(body?.role);
+  // 'messenger': a basic user who can open nothing but the messenger.
+  const messengerOnly = body?.role === 'messenger';
+  const role = messengerOnly ? 'basic' : readRole(body?.role);
   const name = String(body?.name ?? '').replace(/\s+/g, ' ').trim();
   const username = String(body?.username ?? '').trim();
   const email = String(body?.email ?? '').trim().toLowerCase();
-  if (!role) return { error: 'Choose supervisor or basic user.' };
+  if (!role) return { error: 'Choose the type of account.' };
   if (name.length < 2 || name.length > 255) return { error: 'Enter their full name.' };
   // A username of digits only could be mistaken for a player's phone number at sign-in.
   if (!/^[A-Za-z0-9._-]{3,100}$/.test(username) || !/[A-Za-z]/.test(username)) {
     return { error: 'The username needs 3 to 100 letters, numbers, dots, dashes or underscores, with at least one letter.' };
   }
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 255) return { error: 'Enter a valid email address.' };
-  return { role, name, username, email };
+  return { role, messengerOnly, name, username, email };
 }
 
 const LOGIN_TAKEN = { success: false, code: 'LOGIN_TAKEN', message: 'That username or email is already used by another staff account.' };
 
 // Finds one staff account in the caller's own room; null for any other room's account.
 async function findRoomStaff(role, id, gameRoomId, conn = db) {
-  const masterColumn = role === 'supervisor' ? 'is_master' : '0 AS is_master';
+  const masterColumn = role === 'supervisor' ? 'is_master' : '0 AS is_master, messenger_only';
   const [[row]] = await conn.query(
     `SELECT id, full_name, username, email, ${masterColumn}, is_active, created_at
        FROM ${TABLES[role]} WHERE id = ? AND game_room_id = ?`,
@@ -100,7 +104,7 @@ router.get('/', requireSupervisorAuth, requireRoomMaster, async (req, res) => {
       [gameRoomId],
     );
     const [basicUsers] = await db.query(
-      `SELECT id, full_name, username, email, 0 AS is_master, is_active, created_at
+      `SELECT id, full_name, username, email, 0 AS is_master, messenger_only, is_active, created_at
          FROM basic_users WHERE game_room_id = ? ORDER BY is_active DESC, full_name`,
       [gameRoomId],
     );
@@ -141,14 +145,14 @@ router.post('/', requireSupervisorAuth, requireRoomMaster, express.json({ limit:
     }
     const columns = staff.role === 'supervisor'
       ? '(full_name, username, email, password_hash, is_master, is_platform_owner, game_room_id) VALUES (?, ?, ?, ?, 0, 0, ?)'
-      : '(full_name, username, email, password_hash, game_room_id) VALUES (?, ?, ?, ?, ?)';
+      : '(full_name, username, email, password_hash, game_room_id, messenger_only) VALUES (?, ?, ?, ?, ?, ?)';
     const [created] = await conn.query(
       `INSERT INTO ${TABLES[staff.role]} ${columns}`,
-      [staff.name, staff.username, staff.email, passwordHash, gameRoomId],
+      [staff.name, staff.username, staff.email, passwordHash, gameRoomId, ...(staff.role === 'basic' ? [staff.messengerOnly ? 1 : 0] : [])],
     );
     const id = Number(created.insertId);
     await writeAuditLog(req.user, 'staff_account_created', staff.role === 'supervisor' ? 'supervisor' : 'basic_user', id, {
-      role: ROLE_LABEL[staff.role], name: staff.name, username: staff.username,
+      role: labelOf(staff.role, staff.messengerOnly), name: staff.name, username: staff.username,
     }, conn);
     await conn.commit();
     const row = await findRoomStaff(staff.role, id, gameRoomId);
