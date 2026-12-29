@@ -105,7 +105,7 @@ export const LEGAL_PARTS = [
           'Other violations of these rules.',
         ],
         'Where appropriate, we may request additional information or give you an opportunity to explain before making a final decision. We may act immediately when necessary to protect players, game rooms or the integrity of the program.',
-        'To voluntarily close your account, contact us through Chat With Us or Live Chat.',
+        'To voluntarily close your account, contact us through Chat With Us.',
         'Before closing your account, review any available points and pending reward requests.',
         'When your account is closed, unused points are forfeited. Pending rewards may be cancelled if eligibility requirements have not been met.',
       ] },
@@ -117,7 +117,7 @@ export const LEGAL_PARTS = [
         'Please check the app and this page regularly for current rules, offers and reward terms.',
       ] },
       { title: 'Questions?', plain: true, text: [
-        'If you have questions about your account, points, rewards or eligibility, contact the Play4Perks team through Chat With Us or Live Chat.',
+        'If you have questions about your account, points, rewards or eligibility, contact the Play4Perks team through Chat With Us.',
       ] },
     ],
   },
@@ -178,7 +178,7 @@ export const LEGAL_PARTS = [
         'Other details: kept while your account is open.',
       ]] },
       { title: 'Your choices and contact', text: [
-        'To see, correct or delete your information, contact our support team through ‘Chat With Us’ or ‘Live Chat.’',
+        'To see, correct or delete your information, contact our support team through ‘Chat With Us.’',
       ] },
     ],
   },
