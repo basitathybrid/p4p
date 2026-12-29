@@ -6,6 +6,7 @@ const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { leftSql, requestRoomId } = require('./gameRooms');
 const { readClaimMobileId, sameMobileId } = require('./mobileId');
+const { bonusStatus, refusal, staffRefusal } = require('./bonusRules');
 const { DAY_NAMES, DEFAULT_CLAIM_DAY, claimWindow, isClaimDay } = require('./claimDay');
 
 // The games a player can ask for credit in: the Popular Games.
@@ -242,6 +243,12 @@ router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }),
       return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Your account must be approved first.' });
     }
 
+    const locked = refusal({ ...await bonusStatus(conn, phone, requestRoomId(req)), leftPoints: null });
+    if (locked) {
+      await conn.rollback();
+      return res.status(403).json({ success: false, ...locked });
+    }
+
     const config = await loadConfig(conn, requestRoomId(req));
     if (!claimWindow(config.claimDay).open) {
       await conn.rollback();
@@ -400,6 +407,14 @@ async function finishRequest(req, res, { status, reason = null }) {
     if (row.status !== 'pending') {
       await conn.rollback();
       return res.status(409).json({ success: false, code: 'NOT_PENDING', message: `This request was already ${row.status}.` });
+    }
+    if (status === 'completed') {
+      const [[player]] = await conn.query('SELECT name FROM applications WHERE phone = ? AND game_room_id = ?', [row.customer_phone, row.game_room_id]);
+      const locked = staffRefusal({ ...await bonusStatus(conn, row.customer_phone, row.game_room_id), leftPoints: null }, player?.name || 'This player');
+      if (locked) {
+        await conn.rollback();
+        return res.status(409).json({ success: false, ...locked });
+      }
     }
     await conn.query(
       'UPDATE game_credit_requests SET status = ?, reject_reason = ?, processed_at = NOW(), processed_by = ? WHERE id = ?',

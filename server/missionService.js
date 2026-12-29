@@ -1,6 +1,7 @@
 const db = require('./db');
 const { featureOnSql } = require('./roomFeatures');
 const { createNotification } = require('./notificationService');
+const { allowed, bonusStatus } = require('./bonusRules');
 const { addDays, missionDayString, missionDayBounds, missionDayOfWallTime } = require('./easternTime');
 
 // Only completed sends to a game room (with a GR Name) count toward transaction missions,
@@ -94,11 +95,18 @@ async function awardCompletedMissions(conn, phone, gameRoomId, activity, { notif
     (mission) => !only || (only === 'transactions') === isTransactionMission(mission),
   );
   const credited = [];
+  let bonus = null;
 
   for (const mission of missionsToCheck) {
     const progress = getMissionProgress(mission, activity);
     if (progress < Number(mission.target)) continue;
     if (mission.mission_type === 'Login Streak' && !activity.loginDates.includes(activity.today)) continue;
+
+    // Locked, or this month's limit is reached: no points. While the day lasts it is tried again,
+    // so a deposit that unlocks the player still brings today's points.
+    bonus ||= await bonusStatus(conn, phone, gameRoomId);
+    const points = allowed(bonus, Number(mission.reward_points));
+    if (!points) continue;
 
     // Only "already credited for this mission and day" is skipped; any other refusal (such as a
     // player without an app login) is an error, not a silent no-op.
@@ -107,9 +115,12 @@ async function awardCompletedMissions(conn, phone, gameRoomId, activity, { notif
          (phone, mission_id, points, activity_date, mission_title, game_room_id)
        VALUES (?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE id = id`,
-      [phone, mission.id, mission.reward_points, activity.today, mission.title, gameRoomId],
+      [phone, mission.id, points, activity.today, mission.title, gameRoomId],
     );
-    if (result?.affectedRows) credited.push(mission);
+    if (result?.affectedRows) {
+      credited.push({ ...mission, reward_points: points });
+      if (bonus.leftPoints !== null) bonus = { ...bonus, leftPoints: bonus.leftPoints - points };
+    }
   }
 
   if (!notify || missions.length === 0) return credited;

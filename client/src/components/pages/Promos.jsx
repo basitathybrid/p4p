@@ -10,6 +10,7 @@ import { PageTitle, StaffTitle, TilePicture } from '../ui/PageTitle'
 import { PromoCard, useMyPromos } from '../ui/PromoCard'
 import { PromoPictureEditor } from '../ui/PromoPictureEditor'
 import { CommentPromo, CommentWinners, useCommentRewards } from './CommentPromo'
+import { BonusNotice } from '../ui/BonusRules'
 import { SettingSuggestions } from '../ui/SettingSuggestions'
 import './GameCredit.css'
 import './Promos.css'
@@ -38,6 +39,7 @@ export function CustomerPromosPage() {
   return (
     <AppLayout route="customer">
       <PageTitle picture="promos" title="Promos" />
+      <BonusNotice />
       {!promos ? <GlobalLoader message="Loading..." /> : (
         <div className="promo-page">
           <div className="promo-list">{promos.map((promo) => <PromoCard key={promo.kind} promo={promo} onOver={reload} detailed />)}</div>

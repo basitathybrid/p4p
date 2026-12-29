@@ -7,6 +7,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import { useRemembered } from '../../useRemembered'
 import { Icon } from '../ui/Icon'
+import { BonusNotice, useBonus } from '../ui/BonusRules'
 import { CopyButton } from '../ui/CopyButton'
 import './GameCredit.css'
 import { openLiveChat } from '../../liveChat'
@@ -96,7 +97,9 @@ function PlayerGameCredit() {
 
   const now = useNow()
   const claim = data?.claim
-  const claimOpen = isClaimOpen(claim, now)
+  const bonus = useBonus()
+  const locked = bonus?.unlocked === false
+  const claimOpen = isClaimOpen(claim, now) && !locked
   const available = data?.points.available ?? 0
   const pendingRequests = data?.requests.filter((request) => request.status === 'pending') || []
   const option = (claimOpen && data?.options.find((item) => item.amount === selected)) || null
@@ -159,6 +162,8 @@ function PlayerGameCredit() {
   }
 
   return (
+    <>
+    <BonusNotice where="claims" />
     <div className={`gc-player ${option ? 'has-selection' : ''}`}>
       <div className="gc-stats">
         <div className="gc-stat is-gold">
@@ -184,7 +189,7 @@ function PlayerGameCredit() {
         </ol>
       </div>
 
-      {claim && claim.day !== null && (
+      {claim && claim.day !== null && !locked && (
         <p className={`gc-when${claimOpen ? ' is-open' : ''}`} role="status">
           <Coin name={claimOpen ? 'check' : 'pending'} size="sm" />
           <span>
@@ -221,7 +226,7 @@ function PlayerGameCredit() {
                     <b>${item.amount}</b>
                     <span>{formatPoints(item.points)} points</span>
                     {affordable
-                      ? <em>{!claimOpen ? `Opens ${DAY_NAMES[claim.day]}` : selected === item.amount ? '✓ Chosen' : 'Choose'}</em>
+                      ? <em>{locked ? 'Locked' : !claimOpen ? `Opens ${DAY_NAMES[claim.day]}` : selected === item.amount ? '✓ Chosen' : 'Choose'}</em>
                       : <small>Need {formatPoints(short)} more points</small>}
                   </button>
                 )
@@ -234,7 +239,7 @@ function PlayerGameCredit() {
           {!option ? (
             <div className="gc-panel-empty">
               <TilePicture name="games" className="is-row" />
-              <p>{claimOpen ? 'Choose an amount to start your request.' : `You can send a request on ${DAY_NAMES[claim.day]}.`}</p>
+              <p>{claimOpen ? 'Choose an amount to start your request.' : locked ? 'Claims open once you have loaded enough.' : `You can send a request on ${DAY_NAMES[claim.day]}.`}</p>
             </div>
           ) : (
             <form onSubmit={submit} noValidate>
@@ -332,6 +337,7 @@ function PlayerGameCredit() {
         </Modal>
       )}
     </div>
+    </>
   )
 }
 

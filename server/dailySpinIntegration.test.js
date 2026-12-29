@@ -8,6 +8,8 @@ const ready = process.env.SPIN_IT === '1' && process.env.NODE_ENV === 'test' && 
 test('Daily Spin, from switching on to the last point of the day', { skip: !ready && 'needs SPIN_IT=1 and a *_test database' }, async (t) => {
   process.env.JWT_SECRET ||= 'spin-integration-secret';
   const db = require('./db');
+  // Not about the $25 rules (bonusRulesIntegration.test.js): every player may have everything.
+  require('./bonusRules').readPlayer = async () => ({ loaded: 25, byHand: false, tier: 'Gold', usedPoints: 0, birthdayDollars: 0, pointsPerDollar: 1000 });
   const { app } = require('./index');
   const { signCustomerToken, signSupervisorToken } = require('./auth');
   const { createSignupSession, verifySignupOtp, resetSignupState } = require('./signupService');

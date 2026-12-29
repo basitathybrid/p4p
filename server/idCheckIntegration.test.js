@@ -31,6 +31,8 @@ test('ID check, from the button to a verified birthday', { skip: !ready && 'need
     return Response.json(sessions.get(id));
   };
   const db = require('./db');
+  // Not about the $25 rules (bonusRulesIntegration.test.js): every player may have everything.
+  require('./bonusRules').readPlayer = async () => ({ loaded: 25, byHand: false, tier: 'Gold', usedPoints: 0, birthdayDollars: 0, pointsPerDollar: 1000 });
   const { app } = require('./index');
   const { signCustomerToken, signSupervisorToken, signBasicUserToken } = require('./auth');
   const one = async (sql, params) => (await db.query(sql, params))[0][0];

@@ -1820,6 +1820,20 @@ const MIGRATIONS = [
       await conn.query('ALTER TABLE birthday_verifications MODIFY check_note VARCHAR(1000) NULL');
     },
   },
+  {
+    // Players whose free rewards staff unlocked by hand, before they loaded $25 (bonusRules.js).
+    id: '073_bonus_unlocks',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS bonus_unlocks (
+        phone VARCHAR(20) NOT NULL,
+        game_room_id INT UNSIGNED NOT NULL,
+        unlocked_by VARCHAR(255) NOT NULL,
+        unlocked_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (phone, game_room_id),
+        CONSTRAINT fk_bonus_unlocks_member FOREIGN KEY (phone, game_room_id) REFERENCES applications(phone, game_room_id) ON DELETE CASCADE
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

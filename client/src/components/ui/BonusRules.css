@@ -1,0 +1,23 @@
+/* Free rewards: locked until $25 is loaded, and a Bronze player's month (BonusRules.jsx). */
+.bonus-notice { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 100%; margin: 0 0 14px; padding: 11px 14px; border: 1px solid rgba(255, 200, 87, .6); border-radius: 14px; background: linear-gradient(90deg, #3a1072, #24094d); color: #fff; text-align: left; }
+.customer-mobile-home > .bonus-notice { margin: 0; }
+.bonus-coin { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: linear-gradient(180deg, #ffe08a, #f5a81c); color: #2a0d4f; }
+.bonus-coin svg { width: 21px; height: 21px; }
+.bonus-notice > div { flex: 1; min-width: 0; }
+.bonus-notice b { display: block; font-size: 15px; line-height: 1.25; }
+.bonus-notice small { display: block; margin-top: 1px; color: #cdbcf0; font-size: 12.5px; line-height: 1.35; }
+.bonus-meter { display: flex; align-items: center; gap: 10px; margin-top: 7px; }
+.bonus-track { flex: 1; height: 7px; overflow: hidden; border-radius: 99px; background: #150428; }
+.bonus-track i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #f5a81c, #ffe08a); }
+.bonus-meter em { color: #ffd95a; font-size: 12.5px; font-style: normal; font-weight: 700; white-space: nowrap; }
+
+.bonus-staff { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin: 10px 0 14px; padding: 10px 14px; border: 1px solid rgba(74, 222, 128, .5); border-radius: 12px; background: #1c0a38; color: #fff; }
+.bonus-staff.is-locked { border-color: rgba(255, 200, 87, .65); }
+.bonus-staff > div { flex: 1 1 220px; min-width: 0; }
+.bonus-staff b { display: flex; align-items: center; gap: 7px; font-size: 14px; }
+.bonus-staff b svg { flex: none; width: 17px; height: 17px; color: #ffd95a; }
+.bonus-staff small { display: block; margin-top: 2px; color: #cdbcf0; font-size: 12.5px; line-height: 1.4; }
+.bonus-staff button { min-height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #ffe08a, #f5a81c); color: #2a0d4f; font: 800 13.5px 'Manrope', Arial, sans-serif; cursor: pointer; }
+.bonus-staff button:disabled { opacity: .7; }
+.bonus-error { flex-basis: 100%; margin: 0; color: #ff9da6; font-size: 13px; }
+.bday-limit { display: block; margin-top: 4px; color: #ffd95a; font-size: 12.5px; }

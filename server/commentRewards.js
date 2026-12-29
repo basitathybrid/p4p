@@ -12,6 +12,7 @@ const db = require('./db');
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { loadConfig } = require('./gameCredit');
+const { allowed, bonusStatus, money } = require('./bonusRules');
 
 const LIMITS = { amount: 100, spots: 1000, days: 30 };
 const MISSIONS_SHOWN = 5;
@@ -74,17 +75,24 @@ async function addReward(conn, gameRoomId, postId, { amount, spots, days }, by) 
 // Map of post id -> its reward as this player sees it. `phone` is null for staff.
 async function rewardsOf(postIds, phone, conn = db) {
   if (!postIds.length) return new Map();
-  const [rows] = await conn.query(`SELECT ${REWARD_COLUMNS} FROM feed_comment_rewards r WHERE r.post_id IN (?)`, [postIds]);
+  const [rows] = await conn.query(`SELECT ${REWARD_COLUMNS}, r.game_room_id FROM feed_comment_rewards r WHERE r.post_id IN (?)`, [postIds]);
   if (!rows.length) return new Map();
   const ids = rows.map((row) => row.post_id);
   const [taken] = await conn.query("SELECT post_id, COUNT(*) AS total FROM feed_comment_awards WHERE post_id IN (?) AND status = 'given' GROUP BY post_id", [ids]);
   const [mine] = phone ? await conn.query('SELECT post_id, place, points, status FROM feed_comment_awards WHERE post_id IN (?) AND phone = ?', [ids, phone]) : [[]];
   const takenBy = new Map(taken.map((row) => [Number(row.post_id), Number(row.total)]));
   const mineBy = new Map(mine.map((row) => [Number(row.post_id), row]));
-  return new Map(rows.map((row) => {
+  const rewards = new Map(rows.map((row) => {
     const id = Number(row.post_id);
     return [id, mapReward(row, takenBy.get(id) || 0, mineBy.get(id))];
   }));
+  // A player who can get nothing free now reads that on the post, before commenting for it.
+  if (phone && [...rewards.values()].some((reward) => reward.state === 'open' && !reward.mine)) {
+    const bonus = await bonusStatus(conn, phone, rows[0].game_room_id);
+    const blocked = !bonus.unlocked ? 'locked' : bonus.leftPoints === 0 ? 'limit' : null;
+    if (blocked) for (const reward of rewards.values()) reward.blocked = blocked;
+  }
+  return rewards;
 }
 
 const lockReward = async (conn, postId) => {
@@ -120,15 +128,18 @@ async function commentAndReward({ gameRoomId, postId, phone, insertComment }) {
     if (row && phone) {
       const [[before]] = await conn.query('SELECT id FROM feed_comment_awards WHERE post_id = ? AND phone = ? FOR UPDATE', [postId, phone]);
       const used = await usedPlaces(conn, postId);
-      if (!before && stateOf(row, used.size) === 'open') {
+      // Nobody takes a spot without getting something: locked, or a Bronze player's month is full.
+      const bonus = !before && stateOf(row, used.size) === 'open' ? await bonusStatus(conn, phone, gameRoomId) : null;
+      const points = bonus ? allowed(bonus, Number(row.points)) : 0;
+      if (points) {
         const place = firstFree(used);
         await conn.query(
           "INSERT INTO feed_comment_awards (post_id, game_room_id, phone, comment_id, place, points, status) VALUES (?, ?, ?, ?, ?, ?, 'given')",
-          [postId, gameRoomId, phone, commentId, place, row.points],
+          [postId, gameRoomId, phone, commentId, place, points],
         );
         await tellPlayer(conn, gameRoomId, phone, postId, {
-          title: `You got ${count(row.points)} points 🎉`, type: 'success', eventKey: `comment-reward:${postId}:given`,
-          message: `You were number ${count(place)} to comment, so you got $${Number(row.amount)}.`,
+          title: `You got ${count(points)} points 🎉`, type: 'success', eventKey: `comment-reward:${postId}:given`,
+          message: `You were number ${count(place)} to comment, so you got ${money((points * Number(row.amount)) / Number(row.points))}.`,
         });
         if (used.size + 1 === Number(row.spots)) await tellFull(conn, gameRoomId, postId, row);
       }
@@ -150,7 +161,7 @@ async function tellFull(conn, gameRoomId, postId, row) {
   if (told) return;
   await notifySupervisors({
     connection: conn, gameRoomId, eventKey, title: 'Comment reward is finished',
-    message: `${offer(row)}: all spots are taken. It cost $${count(row.amount * row.spots)}.`,
+    message: `${offer(row)}: all spots are taken. It cost up to $${count(row.amount * row.spots)}.`,
     actionUrl: `/supervisor/promos?comments=${postId}`, metadata: { kind: 'comment_reward', postId, actionLabel: 'See winners' },
   });
 }
@@ -171,7 +182,7 @@ async function rewardMissions(phone, gameRoomId) {
   );
   const rewards = await rewardsOf(rows.map((row) => Number(row.id)), phone);
   return rows.map((row) => ({ row, reward: rewards.get(Number(row.id)) }))
-    .filter(({ reward }) => (reward.mine ? !reward.mine.takenBack : reward.state === 'open'))
+    .filter(({ reward }) => (reward.mine ? !reward.mine.takenBack : reward.state === 'open' && !reward.blocked))
     .slice(0, MISSIONS_SHOWN)
     .map(({ row, reward }) => {
       const left = reward.spots - reward.taken;

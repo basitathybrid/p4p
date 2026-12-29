@@ -7,6 +7,7 @@ import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import { useRemembered } from '../../useRemembered'
 import { Icon } from '../ui/Icon'
+import { BonusNotice } from '../ui/BonusRules'
 import { SettingSuggestions } from '../ui/SettingSuggestions'
 import './GameCredit.css'
 import './Referrals.css'
@@ -160,6 +161,7 @@ export function CustomerReferPage() {
   return (
     <AppLayout route="customer">
       <PageTitle picture="refer" title="Refer a Friend" />
+      <BonusNotice />
       <PlayerReferrals />
     </AppLayout>
   )

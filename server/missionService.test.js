@@ -8,6 +8,9 @@ const {
   awardCompletedMissions,
 } = require('./missionService');
 
+// Not about the $25 rules (bonusRules.test.js): every player may have everything.
+require('./bonusRules').readPlayer = async () => ({ loaded: 25, byHand: false, tier: 'Gold', usedPoints: 0, birthdayDollars: 0, pointsPerDollar: 1000 });
+
 test('login streak counts consecutive days through today or yesterday', () => {
   assert.equal(calculateLoginStreak(['2026-11-12', '2026-11-11', '2026-11-10'], '2026-11-12'), 3);
   assert.equal(calculateLoginStreak(['2026-11-11', '2026-11-10'], '2026-11-12'), 2);

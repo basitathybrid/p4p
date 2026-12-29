@@ -10,6 +10,7 @@ import { DiamondCountdown } from '../ui/DiamondCountdown'
 import { installKnown } from '../../installApp'
 import { loadPush } from '../../pushApp'
 import { HomeLine } from '../ui/PushApp'
+import { BonusNotice } from '../ui/BonusRules'
 import { PerkPass } from '../ui/PerkPass'
 import { MemberLabel, memberClass } from '../ui/MemberLabel'
 import { tierProgress } from '../../tierProgress'
@@ -526,6 +527,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
       <div className="dashboard-inner">
         <HomeLine />
         {countdown && <DesktopCountdown planned={countdown} profileImage={profileImage} onReload={onReload} />}
+        <BonusNotice where="home" />
         <DailySpinHome onWon={onSpinWon} />
         <AskAccountBanner />
         <PromoHomeCards />

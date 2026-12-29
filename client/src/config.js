@@ -66,6 +66,10 @@ const config = {
       Picture: (kind) => `${ROOT_URL}promo-picture/${kind}`,
       Image: (kind, { room, version }) => `${ROOT_URL}promo-picture/${room}/${kind}/image?v=${encodeURIComponent(version)}`,
     },
+    Bonus: {
+      Me: `${ROOT_URL}bonus/me`,
+      Player: (phone) => `${ROOT_URL}bonus/players/${encodeURIComponent(phone)}`,
+    },
     DailySpin: {
       Me: `${ROOT_URL}spin/me`,
       Spin: `${ROOT_URL}spin`,

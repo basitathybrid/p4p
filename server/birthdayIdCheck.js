@@ -16,6 +16,7 @@ const { requireCustomerAuth } = require('./auth');
 const { notifySupervisors } = require('./notificationService');
 const { validateFile } = require('./supportChat');
 const { requestRoomId } = require('./gameRooms');
+const { LOCKED_TEXT, bonusStatus } = require('./bonusRules');
 
 // Each finished check costs money, so a player gets a few a day.
 const CHECKS_A_DAY = 3;
@@ -205,6 +206,9 @@ function createIdChecks(rules) {
       const gameRoomId = requestRoomId(req);
       const [[account]] = await db.query('SELECT status FROM applications WHERE phone = ? AND game_room_id = ?', [phone, gameRoomId]);
       if (account?.status !== 'approved') return refuse(403, 'FORBIDDEN', 'Your account must be approved first.');
+      // A check costs money, and there is no birthday freeplay before the player has loaded enough.
+      const bonus = await bonusStatus(db, phone, gameRoomId);
+      if (!bonus.unlocked) return refuse(403, 'BONUS_LOCKED', LOCKED_TEXT);
       const current = await rules.playerStatus(phone, gameRoomId);
       if (current.status === 'verified') return refuse(409, 'ALREADY_VERIFIED', 'Your birthday is already verified.');
       if (current.status === 'pending') return refuse(409, 'ALREADY_PENDING', 'Your ID is already being checked.');

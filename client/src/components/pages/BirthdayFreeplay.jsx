@@ -10,6 +10,8 @@ import { Icon } from '../ui/Icon'
 import { cleanThresholdInput } from '../../tierThresholds'
 import './BirthdayFreeplay.css'
 import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
+import { BonusNotice, useBonus } from '../ui/BonusRules'
+import { birthdayLimit } from '../../bonusRules'
 import { TierPicture } from '../ui/TierPicture'
 
 function formatMoney(amount) {
@@ -248,6 +250,8 @@ function BirthdayAmounts() {
 }
 
 function BirthdayFreeplayCard() {
+  const bonus = useBonus()
+  const locked = bonus?.unlocked === false
   const [state, setState] = useRemembered('birthdayPage')
   const [error, setError] = useState('')
 
@@ -297,7 +301,9 @@ function BirthdayFreeplayCard() {
         </div>
       )}
 
-      {canVerify && !checking && (state.status === 'none' || state.status === 'rejected') && (
+      {canVerify && !checking && locked && <p className="bday-sub">You can verify your birthday here once your free rewards are unlocked.</p>}
+
+      {canVerify && !checking && !locked && (state.status === 'none' || state.status === 'rejected') && (
         <>
           <p className="bday-sub">
             {state.status === 'rejected'
@@ -326,8 +332,8 @@ function BirthdayFreeplayCard() {
               <span>Happy birthday!</span>
               <b>{state.thisYear?.status === 'given'
                 ? (state.thisYear.amount != null ? `Your ${formatMoney(state.thisYear.amount)} freeplay has been added` : 'Your freeplay has been added')
-                : 'Your freeplay is being added today'}</b>
-              <span>{state.thisYear?.status === 'given' ? 'Enjoy your game!' : 'A supervisor will add it to your game account today.'}</span>
+                : locked || bonus?.left === 0 ? 'Have a great day!' : 'Your freeplay is being added today'}</b>
+              <span>{state.thisYear?.status === 'given' ? 'Enjoy your game!' : locked ? 'Load enough to unlock your birthday freeplay.' : bonus?.left === 0 ? 'You already got all your free rewards this month.' : 'A supervisor will add it to your game account today.'}</span>
             </div>
           ) : (
             <>
@@ -351,6 +357,7 @@ export function CustomerBirthdayPage() {
   return (
     <AppLayout route="customer">
       <PageTitle picture="birthday" title="Birthday Freeplay" />
+      <BonusNotice />
       <BirthdayAmounts />
       <BirthdayFreeplayCard />
     </AppLayout>
@@ -591,7 +598,8 @@ function GiveRow({ grant, onDone, readOnly }) {
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  const valid = Number(amount) > 0
+  const limit = birthdayLimit(grant.bonus)
+  const valid = Number(amount) > 0 && !limit?.stop
 
   // The player is told the amount as soon as it is marked given, so the supervisor checks
   // it once more first ("Give Sara $25.00?") to catch a typo like 250 for 25.
@@ -624,6 +632,7 @@ function GiveRow({ grant, onDone, readOnly }) {
           <span aria-hidden="true">$</span>
           <input type="text" inputMode="decimal" autoComplete="off" placeholder="0.00" value={amount} disabled={confirming} onChange={(event) => setAmount(cleanThresholdInput(event.target.value))} aria-label={`Freeplay amount for ${grant.name}`} />
         </label>
+        {limit && <small className="bday-limit">{limit.text}</small>}
         {error && <small className="bday-error">{error}</small>}
       </td>
       <td>

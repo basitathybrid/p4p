@@ -14,6 +14,7 @@ const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { requestRoomId } = require('./gameRooms');
 const { loadConfig } = require('./gameCredit');
+const { allowed, bonusStatus, refusal } = require('./bonusRules');
 const { addDays, easternDateString, easternIso } = require('./easternTime');
 
 const SLICES = 8;
@@ -104,9 +105,11 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
     const day = easternDateString();
     const settings = await getSettings(db, gameRoomId);
     if (!settings.enabled || !(await isApproved(db, gameRoomId, req.customerPhone))) return res.json({ success: true, spin: null });
-    const [mine, given, { pointsPerDollar }] = await Promise.all([
-      mySpin(db, gameRoomId, req.customerPhone, day), givenOn(db, gameRoomId, day), loadConfig(db, gameRoomId),
+    const [mine, given, { pointsPerDollar }, bonus] = await Promise.all([
+      mySpin(db, gameRoomId, req.customerPhone, day), givenOn(db, gameRoomId, day), loadConfig(db, gameRoomId), bonusStatus(db, req.customerPhone, gameRoomId),
     ]);
+    // Nothing they could win: no wheel. The notice on their home page says why.
+    if (!mine && allowed(bonus, smallestPrize(settings.rules)) < smallestPrize(settings.rules)) return res.json({ success: true, spin: null });
     return res.json({
       success: true,
       spin: {
@@ -133,7 +136,12 @@ router.post('/', requireCustomerAuth, async (req, res) => {
     const day = easternDateString();
     const before = await mySpin(conn, gameRoomId, phone, day);
     if (before) return await stop(409, 'ALREADY_SPUN', `You already spun today and won ${before.points.toLocaleString('en-US')} points. Come back tomorrow!`);
-    const slice = draw(settings.rules, settings.rules.dailyPoints - await givenOn(conn, gameRoomId, day));
+    const bonus = await bonusStatus(conn, phone, gameRoomId);
+    if (allowed(bonus, smallestPrize(settings.rules)) < smallestPrize(settings.rules)) {
+      const { code, message } = refusal(bonus) || refusal({ ...bonus, leftPoints: 0 });
+      return await stop(403, code, message);
+    }
+    const slice = draw(settings.rules, allowed(bonus, settings.rules.dailyPoints - await givenOn(conn, gameRoomId, day)));
     if (slice === null) return await stop(409, 'SOLD_OUT', "Today's points are all gone. Come back tomorrow!");
     const { points } = settings.rules.prizes[slice];
     await conn.query('INSERT INTO daily_spins (game_room_id, phone, spin_day, points, drawn_points) VALUES (?, ?, ?, ?, ?)', [gameRoomId, phone, day, points, points]);

@@ -17,6 +17,7 @@ const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { requestRoomId } = require('./gameRooms');
 const { loadConfig } = require('./gameCredit');
+const { allowed, bonusStatus, money, staffRefusal } = require('./bonusRules');
 const { easternDateString, toEasternWallTime } = require('./easternTime');
 const { featureOnSql, isFeatureOn } = require('./roomFeatures');
 
@@ -199,13 +200,15 @@ async function notifyPlayer(conn, gameRoomId, phone, { title, message, type, key
 async function pay(conn, row, settings, actor, now) {
   const { pointsPerDollar } = await loadConfig(conn, row.game_room_id);
   const inviterPoints = settings.inviterReward * pointsPerDollar;
-  const friendPoints = settings.friendReward * pointsPerDollar;
+  // The friend gets what their own limit allows; the inviter's was checked before the approval.
+  const friendDollars = settings.friendReward ? Math.floor(allowed(await bonusStatus(conn, row.friend_phone, row.game_room_id, { now }), settings.friendReward * pointsPerDollar) / pointsPerDollar) : 0;
+  const friendPoints = friendDollars * pointsPerDollar;
   const [result] = await conn.query(
     `UPDATE referrals SET status = 'rewarded', rewarded_at_utc = ?, rewarded_month = ?, decided_by = ?,
        min_deposit_used = ?, inviter_points = ?, friend_points = ?, inviter_dollars = ?, friend_dollars = ?
      WHERE id = ? AND status = 'waiting' AND qualified_at_utc IS NOT NULL`,
     [utcString(now), easternDateString(now).slice(0, 7), actor, settings.minDeposit, inviterPoints, friendPoints,
-      settings.inviterReward, settings.friendReward, row.id],
+      settings.inviterReward, friendDollars, row.id],
   );
   if (!result.affectedRows) return false;
   const key = `referral:${row.id}:paid:${now.getTime()}`;
@@ -218,7 +221,7 @@ async function pay(conn, row, settings, actor, now) {
   if (friendPoints) {
     await notifyPlayer(conn, row.game_room_id, row.friend_phone, {
       title: 'Your welcome reward is here 🎉', type: 'success', key,
-      message: `Thanks for joining with a friend's invite. You got ${friendPoints.toLocaleString('en-US')} points ($${settings.friendReward} game credit).`,
+      message: `Thanks for joining with a friend's invite. You got ${friendPoints.toLocaleString('en-US')} points (${money(friendDollars)} game credit).`,
     });
   }
   return true;
@@ -551,6 +554,15 @@ router.post('/:id/approve', requireSupervisorAuth, async (req, res) => {
     );
     if (Number(count.paid) >= settings.monthlyLimit) {
       return await refuse(409, 'MONTHLY_LIMIT', `${row.inviter_name} already has ${settings.monthlyLimit} rewarded referrals this month. You can approve this one next month.`);
+    }
+    if (settings.inviterReward) {
+      const bonus = await bonusStatus(conn, row.inviter_phone, gameRoomId, { now });
+      const problem = staffRefusal(bonus, row.inviter_name);
+      if (problem) return await refuse(409, problem.code, problem.message);
+      const { pointsPerDollar } = await loadConfig(conn, gameRoomId);
+      if (allowed(bonus, settings.inviterReward * pointsPerDollar) < settings.inviterReward * pointsPerDollar) {
+        return await refuse(409, 'BONUS_LIMIT', `${row.inviter_name} is Bronze and has only ${money(bonus.left)} left of this month's ${money(bonus.limit)} of free rewards. You can approve this one next month.`);
+      }
     }
     if (!(await pay(conn, row, settings, actorName(req), now))) return await refuse(409, 'ALREADY_CHANGED', 'This referral was already changed. Reload the page.');
     await writeAuditLog(req.user, 'referral_approved', 'customer', row.inviter_phone, {

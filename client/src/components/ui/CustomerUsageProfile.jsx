@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { notifyAuditLogUpdated, CUSTOMER_STATUS_UPDATED_EVENT } from '../../auditEvents'
+import { StaffBonus } from './BonusRules'
 import { StatusBadge } from './Icon'
 import { transactionTone } from '../../playerFilters'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
@@ -102,6 +103,7 @@ export function CustomerUsageProfile({ phone, role }) {
       </div>
 
       {error && <div className="status-banner error">{error}</div>}
+      <StaffBonus phone={phone} role={role} />
       <div className="summary-grid internal-usage-grid">
         <div><span>Current Tier</span><strong>{usage.rewardTier || 'Bronze'}</strong></div>
         <div><span>Game Room Deposits</span><strong>{formatCurrency(usage.lifetimeVolume)}</strong><small>All time</small></div>

@@ -1,0 +1,93 @@
+import { useEffect, useState } from 'react'
+import config from '../../config'
+import { notifyAuditLogUpdated } from '../../auditEvents'
+import { bonusForStaff, bonusNotice } from '../../bonusRules'
+import { POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
+import { useRemembered } from '../../useRemembered'
+import { Icon } from './Icon'
+import './BonusRules.css'
+
+const API = config.REST_API.Bonus
+
+async function request(url, role, options = {}) {
+  const response = await fetch(url, {
+    cache: 'no-store', ...options,
+    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${localStorage.getItem(`p4p_${role}_token`)}` },
+  })
+  const data = await response.json().catch(() => null)
+  if (!response.ok) throw new Error(data?.message || 'Something went wrong. Please try again.')
+  return data.bonus
+}
+
+// Where the signed-in player stands; null until known, or when there is nothing to say.
+export function useBonus() {
+  const [bonus, setBonus] = useRemembered('bonus')
+  useEffect(() => {
+    let open = true
+    const load = () => request(API.Me, 'customer').then((next) => { if (open) setBonus(next) }).catch(() => {})
+    load()
+    window.addEventListener(POINTS_CHANGED_EVENT, load)
+    return () => { open = false; window.removeEventListener(POINTS_CHANGED_EVENT, load) }
+  }, [setBonus])
+  return bonus
+}
+
+// "Load $15 more to unlock free rewards", or what is left of a Bronze player's month.
+export function BonusNotice({ where }) {
+  const notice = bonusNotice(useBonus(), where)
+  if (!notice) return null
+  return (
+    <section className={`bonus-notice is-${notice.tone}`} aria-label="Free rewards">
+      <span className="bonus-coin"><Icon name={notice.tone === 'open' ? 'gift' : 'lock'} /></span>
+      <div>
+        <b>{notice.title}</b>
+        <small>{notice.text}</small>
+        <span className="bonus-meter"><span className="bonus-track" aria-hidden="true"><i style={{ width: `${notice.percent}%` }} /></span><em>{notice.count}</em></span>
+      </div>
+    </section>
+  )
+}
+
+// In a player's record: locked or not, and for supervisors the way to unlock by hand.
+export function StaffBonus({ phone, role }) {
+  const [bonus, setBonus] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  useEffect(() => {
+    let open = true
+    setBonus(null)
+    setError('')
+    request(API.Player(phone), role).then((next) => { if (open) setBonus(next) }).catch((problem) => { if (open) setError(problem.message) })
+    return () => { open = false }
+  }, [phone, role])
+
+  const change = async (unlocked) => {
+    setBusy(true)
+    setError('')
+    try {
+      setBonus(await request(API.Player(phone), role, { method: 'PUT', body: JSON.stringify({ unlocked }) }))
+      notifyAuditLogUpdated()
+    } catch (problem) {
+      setError(problem.message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (!bonus && !error) return null
+  const shown = bonus && bonusForStaff(bonus)
+  return (
+    <section className={`bonus-staff is-${shown?.tone || 'locked'}`} aria-label="Free rewards">
+      {shown && (
+        <div>
+          <b><Icon name={shown.tone === 'open' ? 'gift' : 'lock'} /> Free rewards: {shown.title}</b>
+          <small>{shown.text}</small>
+        </div>
+      )}
+      {shown && role === 'supervisor' && (!bonus.unlocked || bonus.byHand) && (
+        <button type="button" disabled={busy} onClick={() => change(!bonus.unlocked)}>{busy ? 'Saving...' : bonus.unlocked ? 'Undo unlock' : 'Unlock'}</button>
+      )}
+      {error && <p className="bonus-error" role="alert">{error}</p>}
+    </section>
+  )
+}

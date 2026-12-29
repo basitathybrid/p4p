@@ -104,6 +104,7 @@ app.use('/api/supervisor/tier-welcome', requireFeature('welcome_month'), tierWel
 app.get('/api/referrals/code/:code', referrals.lookUpCode);
 app.use('/api/referrals', requireFeature('referrals'), referrals.router);
 app.use('/api/promos', requireFeature('promos'), promos.router);
+app.use('/api/bonus', require('./bonusRules').router);
 app.use('/api/promo-picture', require('./promoPicture').router);
 app.use('/api/push', pushNotifications.router);
 app.use('/api/spin', requireFeature('daily_spin'), dailySpin.router);

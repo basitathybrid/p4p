@@ -6,6 +6,7 @@ const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { validateFile } = require('./supportChat');
 const { requestRoomId } = require('./gameRooms');
+const { LOCKED_TEXT, LIMIT_TEXT, bonusStatus, money: dollars, refusal, staffRefusal } = require('./bonusRules');
 const { featureOnSql } = require('./roomFeatures');
 const { createIdChecks, webhook: diditWebhook } = require('./birthdayIdCheck');
 
@@ -148,12 +149,14 @@ async function createTodaysBirthdayRequests() {
     if (!result.affectedRows) continue;
     createdByRoom.set(row.game_room_id, (createdByRoom.get(row.game_room_id) || 0) + 1);
     const firstName = String(row.name || '').trim().split(/\s+/)[0] || 'there';
+    const bonus = await bonusStatus(db, row.customer_phone, row.game_room_id);
     await createNotification({
       gameRoomId: row.game_room_id,
       recipientRole: 'customer',
       recipientId: row.customer_phone,
       title: `Happy birthday, ${firstName}! 🎉`,
-      message: 'Your birthday freeplay is on its way. It will be added to your game account today.',
+      message: !bonus.unlocked ? `Have a great day! ${LOCKED_TEXT}` : bonus.leftPoints === 0 ? `Have a great day! ${LIMIT_TEXT}`
+        : 'Your birthday freeplay is on its way. It will be added to your game account today.',
       type: 'success',
       eventKey: `birthday-freeplay:${row.customer_phone}:${today.year}`,
       actionUrl: '/customer/birthday',
@@ -330,6 +333,8 @@ router.post('/me/verification', requireCustomerAuth,
   async (req, res) => {
     try {
       const phone = req.customerPhone;
+      const locked = refusal({ ...await bonusStatus(db, phone, requestRoomId(req)), leftPoints: null });
+      if (locked) return res.status(403).json({ success: false, ...locked });
       const { dob, error: dobError } = validateDob(req.query.dob);
       if (dobError) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: dobError });
 
@@ -554,6 +559,9 @@ router.get('/freeplay', requireStaffViewAuth, async (req, res) => {
       [requestRoomId(req), given ? 'given' : 'pending'],
     );
     const today = easternToday();
+    // Whether each player may get it now, and how much of a Bronze player's month is left.
+    const bonuses = new Map();
+    if (!given) for (const row of rows) bonuses.set(row.customer_phone, await bonusStatus(db, row.customer_phone, requestRoomId(req)));
     return res.json({
       success: true,
       today: toIsoDate(today),
@@ -566,6 +574,7 @@ router.get('/freeplay', requireStaffViewAuth, async (req, res) => {
           name: row.name,
           playerId: row.player_id == null ? null : String(row.player_id),
           tier: row.tier,
+          bonus: bonuses.get(row.customer_phone) || null,
           year: row.grant_year,
           birthdayDate: toIsoDate(birthday),
           turning: dob ? row.grant_year - dob.year : null,
@@ -612,6 +621,13 @@ router.post('/freeplay/:id/give', requireSupervisorAuth, express.json({ limit: '
       if (grant.status !== 'pending') {
         await conn.rollback();
         return res.status(409).json({ success: false, code: 'ALREADY_GIVEN', message: 'This freeplay has already been marked as given.' });
+      }
+      const bonus = await bonusStatus(conn, grant.customer_phone, requestRoomId(req));
+      const problem = staffRefusal(bonus, grant.name) || (bonus.left !== null && amount > bonus.left
+        ? { code: 'BONUS_LIMIT', message: `${grant.name} is Bronze and can get ${dollars(bonus.left)} more this month.` } : null);
+      if (problem) {
+        await conn.rollback();
+        return res.status(409).json({ success: false, ...problem });
       }
       await conn.query(
         "UPDATE birthday_freeplay_grants SET status = 'given', amount = ?, tier_at_given = ?, given_at = NOW(), given_by = ? WHERE id = ?",

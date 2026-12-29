@@ -7,6 +7,7 @@ import config from '../../config'
 import { compareMissions, missionStatus, streakCardLine } from '../../missionDisplay'
 import { MissionIcon, MissionTitle } from '../ui/MissionIcon'
 import { PageTitle, StaffTitle } from '../ui/PageTitle'
+import { BonusNotice } from '../ui/BonusRules'
 import { SettingSuggestions } from '../ui/SettingSuggestions'
 
 function MissionProgress({ mission }) {
@@ -60,6 +61,7 @@ function CustomerMissions() {
   return (
     <div className="missions-page">
       <PageTitle picture="missions" title="Daily Missions" note="Complete today's missions and earn more points!" />
+      <BonusNotice />
       <div className="mission-list-header"><h2>Today&apos;s missions</h2><span>Missions reset daily at 5 AM ET. Deposits usually count within a few minutes.</span></div>
       <section className="mission-card-grid">
         {loading && <GlobalLoader message="Loading daily missions..." />}

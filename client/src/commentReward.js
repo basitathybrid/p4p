@@ -23,7 +23,8 @@ export function rewardView(reward) {
   const all = reward.spots === 1 ? 'The spot is taken' : `All ${formatPoints(reward.spots)} spots are taken`
   let mine = null
   if (reward.mine?.takenBack) mine = { text: 'Our team took this reward back.', tone: 'off' }
-  else if (reward.mine) mine = { text: `You're number ${formatPoints(reward.mine.place)}! You got ${formatMoney(reward.amount)} (${formatPoints(reward.mine.points)} points)`, tone: 'ok' }
+  else if (reward.mine) mine = { text: `You're number ${formatPoints(reward.mine.place)}! You got ${formatMoney((reward.amount * reward.mine.points) / reward.points)} (${formatPoints(reward.mine.points)} points)`, tone: 'ok' }
+  else if (open && reward.blocked) mine = { text: reward.blocked === 'locked' ? 'Load $25 in total to unlock rewards.' : 'You got all your free rewards this month.', tone: 'off' }
   return {
     open, mine,
     state: open ? `${spotsLeft(reward)} · ends in ${timeLeft(reward.secondsLeft)}` : reward.state === 'full' ? all : 'This reward has ended',

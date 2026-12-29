@@ -20,6 +20,7 @@ const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { requestRoomId } = require('./gameRooms');
 const { loadConfig } = require('./gameCredit');
+const { allowed, bonusStatus, staffRefusal } = require('./bonusRules');
 const { addDays, easternDateString, easternIso, toEasternWallTime } = require('./easternTime');
 const { isFeatureOn } = require('./roomFeatures');
 const { promoPictures } = require('./promoPicture');
@@ -39,7 +40,7 @@ const LIST_LIMIT = 500;
 const ENDED_HOURS = 24;
 const ENDED_FULL = 'All places taken';
 // Why a player got nothing, the closest miss first.
-const REASON_ORDER = ['new', 'full', 'other_promo', 'refunded', 'removed', 'not_completed', 'too_late', 'too_early', 'too_small', 'outside_hours'];
+const REASON_ORDER = ['new', 'full', 'other_promo', 'refunded', 'removed', 'not_completed', 'too_late', 'too_early', 'locked', 'limit', 'too_small', 'outside_hours'];
 const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 
 // The staff's own title for players. Empty: the title is made from the settings.
@@ -125,8 +126,9 @@ const groupKey = (kind, runId, day) => (kind === 'happy_hour' ? `day:${day}` : `
 
 // Who gets what. `deposits` are { id, phone, sent, at, status }, oldest first. `awards` are the
 // stored rows; only given, waiting and removed ones matter here, they are never decided again.
+// `blocked` are players who can get nothing now (see withoutBlocked): phone -> 'locked' or 'limit'.
 // Returns `won` (new or still being checked) and `missed` (with a reason per run).
-function decide({ runs, deposits, awards, settledUntil }) {
+function decide({ runs, deposits, awards, settledUntil, blocked = new Map() }) {
   const groups = new Map();
   const group = (key) => {
     if (!groups.has(key)) groups.set(key, { players: new Map(), places: new Set(), removed: new Set() });
@@ -165,6 +167,7 @@ function decide({ runs, deposits, awards, settledUntil }) {
           : !isCompleted(deposit.status) ? (/refund/i.test(deposit.status) ? 'refunded' : 'not_completed')
             : state.removed.has(deposit.phone) ? 'removed'
               : player && rules.times && player.count >= rules.times ? 'had_it'
+                : blocked.has(deposit.phone) ? blocked.get(deposit.phone)
                 : !player && limit && state.players.size >= limit ? 'full'
                   : null;
       if (reason) missed.push({ runId: run.id, deposit, reason, minDeposit: rules.minDeposit });
@@ -185,6 +188,24 @@ function decide({ runs, deposits, awards, settledUntil }) {
     });
   }
   return { won, missed };
+}
+
+// decide() without the players who cannot have free points now (not loaded enough yet, or a Bronze
+// player's month is full), so their places go to the next in line. Only possible winners are
+// looked up. While a deposit still counts they are looked at again, and can win after all.
+async function withoutBlocked(conn, gameRoomId, input) {
+  const blocked = new Map();
+  const checked = new Set();
+  for (;;) {
+    const result = decide({ ...input, blocked });
+    const fresh = [...new Set(result.won.map((award) => award.phone))].filter((phone) => !checked.has(phone));
+    if (!fresh.length) return result;
+    for (const phone of fresh) {
+      checked.add(phone);
+      const bonus = await bonusStatus(conn, phone, gameRoomId);
+      if (!allowed(bonus, 1)) blocked.set(phone, bonus.unlocked ? 'limit' : 'locked');
+    }
+  }
 }
 
 // ---------- Reading ----------
@@ -351,7 +372,7 @@ async function processRoom(conn, gameRoomId, now) {
   );
   if (!runs.length && !stored.length) return totals;
   const deposits = runs.length ? await readDeposits(conn, gameRoomId, from) : [];
-  const { won } = decide({
+  const { won } = await withoutBlocked(conn, gameRoomId, {
     runs: runs.map((run) => (run.kind === 'happy_hour' && run.from < lateFrom ? { ...run, from: lateFrom } : run)),
     deposits, awards: stored, settledUntil: wall(minutesBefore(now, SETTLE_MINUTES)),
   });
@@ -359,6 +380,9 @@ async function processRoom(conn, gameRoomId, now) {
   const storedById = new Map(stored.map((award) => [award.transactionId, award]));
   const askFor = new Map();
   for (const award of won) {
+    // No more than what is left of a Bronze player's month; two awards at once count together.
+    if (award.status === 'given') award.points = allowed(await bonusStatus(conn, award.phone, gameRoomId), award.points);
+    if (!award.points) continue;
     totals[award.status] += 1;
     const old = storedById.get(award.transactionId);
     storedById.delete(award.transactionId);
@@ -589,7 +613,7 @@ router.get('/runs/:id', requireSupervisorAuth, async (req, res) => {
     );
     const own = awards.filter((award) => Number(award.runId) === run.id);
     const deposits = await readDeposits(db, gameRoomId, from, to);
-    const { missed, won } = decide({ runs: [run], deposits, awards: own, settledUntil: wall(minutesBefore(now, SETTLE_MINUTES)) });
+    const { missed, won } = await withoutBlocked(db, gameRoomId, { runs: [run], deposits, awards: own, settledUntil: wall(minutesBefore(now, SETTLE_MINUTES)) });
     const otherPromo = new Set(awards.filter((award) => Number(award.runId) !== run.id && award.status !== 'lost').map((award) => award.transactionId));
     const settled = new Set(own.map((award) => award.transactionId));
     const holders = new Set(own.filter((award) => ['given', 'waiting', 'checking'].includes(award.status)).map((award) => award.phone));
@@ -631,13 +655,20 @@ router.post('/runs/:id/approve', requireSupervisorAuth, express.json({ limit: '1
   try {
     const approved = await withRoomLock(gameRoomId, 5, async (conn) => {
       const day = /^\d{4}-\d{2}-\d{2}$/.test(req.body?.day || '') ? req.body.day : null;
-      const [rows] = await conn.query(
+      const [waiting] = await conn.query(
         `${AWARD_SQL} WHERE run_id = ? AND game_room_id = ? AND status = 'waiting'${day ? ' AND promo_day = ?' : ''} FOR UPDATE`,
         day ? [Number(req.params.id) || 0, gameRoomId, day] : [Number(req.params.id) || 0, gameRoomId],
       );
+      // One by one, so a player's awards count together; who can have nothing now keeps waiting.
+      const rows = [];
+      for (const award of waiting) {
+        award.points = allowed(await bonusStatus(conn, award.phone, gameRoomId), Number(award.points));
+        if (!award.points) continue;
+        await conn.query("UPDATE promo_awards SET status = 'given', points = ?, decided_by = ? WHERE id = ? AND status = 'waiting'", [award.points, actorName(req), award.id]);
+        await tellWinner(conn, gameRoomId, award, now);
+        rows.push(award);
+      }
       if (!rows.length) return 0;
-      await conn.query("UPDATE promo_awards SET status = 'given', decided_by = ? WHERE id IN (?) AND status = 'waiting'", [actorName(req), rows.map((award) => award.id)]);
-      for (const award of rows) await tellWinner(conn, gameRoomId, award, now);
       await writeAuditLog(req.user, 'promo_points_approved', 'settings', rows[0].kind, { promo: NAMES[rows[0].kind], players: new Set(rows.map((award) => award.phone)).size, points: rows.reduce((sum, award) => sum + Number(award.points), 0) }, conn);
       return rows.length;
     });
@@ -677,7 +708,13 @@ router.post('/awards/:id/:action', requireSupervisorAuth, async (req, res, next)
         place = mine?.place || 1;
         while (!mine && used.has(place)) place += 1;
       }
-      await conn.query('UPDATE promo_awards SET status = ?, place = ?, decided_by = ? WHERE id = ?', [action === 'remove' ? 'removed' : 'given', place, actorName(req), award.id]);
+      if (action !== 'remove') {
+        const bonus = await bonusStatus(conn, award.phone, gameRoomId);
+        const blocked = staffRefusal(bonus, 'This player');
+        if (blocked) return [409, blocked.code, blocked.message];
+        award.points = allowed(bonus, Number(award.points));
+      }
+      await conn.query('UPDATE promo_awards SET status = ?, place = ?, points = ?, decided_by = ? WHERE id = ?', [action === 'remove' ? 'removed' : 'given', place, award.points, actorName(req), award.id]);
       if (action !== 'remove') await tellWinner(conn, gameRoomId, award, now);
       else if (award.status === 'given') await tellTakenBack(conn, gameRoomId, award, now, 'our team checked this deposit');
       await writeAuditLog(req.user, `promo_winner_${{ approve: 'approved', remove: 'removed', restore: 'restored' }[action]}`, 'customer', award.phone, { promo: NAMES[award.kind], points: Number(award.points) }, conn);
