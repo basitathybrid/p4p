@@ -1998,6 +1998,26 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // What a gameroom shows to prove it is real (Damian, 2026-12-30). The proof is a picture of its
+    // system number: in its own table, so the list of requests stays light.
+    id: '081_gameroom_request_proof',
+    async up(conn) {
+      const [columns] = await conn.query("SHOW COLUMNS FROM gameroom_requests LIKE 'username'");
+      if (!columns.length) {
+        await conn.query(`ALTER TABLE gameroom_requests
+          ADD COLUMN username VARCHAR(100) NOT NULL DEFAULT '' AFTER owner_name,
+          ADD COLUMN distributor VARCHAR(255) NOT NULL DEFAULT '' AFTER email,
+          ADD COLUMN promo_link VARCHAR(500) NOT NULL DEFAULT '' AFTER distributor`);
+      }
+      await conn.query(`CREATE TABLE IF NOT EXISTS gameroom_request_proofs (
+        request_id INT UNSIGNED PRIMARY KEY,
+        image_type VARCHAR(40) NOT NULL,
+        image_data MEDIUMBLOB NOT NULL,
+        CONSTRAINT fk_gameroom_request_proof FOREIGN KEY (request_id) REFERENCES gameroom_requests(id) ON DELETE CASCADE
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

@@ -13,6 +13,11 @@
 .gr-facts svg { flex: none; width: 16px; height: 16px; color: #ffd975; }
 .gr-facts a { padding: 4px 0; color: #ffe08a; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
 .gr-facts a:hover { text-decoration: underline; }
+.gr-proof { display: flex; align-items: center; gap: 12px; width: 100%; min-width: 0; padding: 8px; border: 1px solid rgba(245, 197, 66, .45); border-radius: 12px; background: rgba(27, 16, 48, .8); color: #e5d8f7; font: inherit; font-size: .88rem; text-align: left; cursor: pointer; }
+.gr-proof img, .gr-proof-wait { flex: none; width: 84px; height: 62px; border-radius: 8px; background: #0a0416; object-fit: cover; }
+.gr-proof.is-big { display: grid; justify-items: start; }
+.gr-proof.is-big img { width: auto; max-width: 100%; height: auto; }
+.gr-proof:focus-visible { outline: 2px solid #ffe08a; outline-offset: 2px; }
 .gr-note { margin: 0; padding-left: 11px; border-left: 3px solid #b04bff; color: #e5d8f7; font-size: .88rem; line-height: 1.45; overflow-wrap: anywhere; }
 .gr-actions { display: flex; gap: 8px; }
 .gr-none { margin: 0; color: #c9bfe3; font-size: .9rem; }

@@ -127,6 +127,19 @@ html:root:has(.auth-page), html:root:has(.auth-page) body { background: #0c0014;
 .auth-choice small { display: block; margin-top: 3px; color: #d9c6f0; font-size: 13px; font-weight: 500; line-height: 1.35; }
 .auth-choice > svg { width: 20px; height: 20px; color: #ffd95a; }
 
+/* A picture to send with the form. */
+.auth-proof { position: relative; display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 8px 12px; border: 1.5px dashed rgba(245, 197, 66, .8); border-radius: 15px; background: linear-gradient(145deg, rgba(49, 0, 75, .92), rgba(17, 0, 30, .94)); cursor: pointer; }
+.auth-proof.is-chosen { border-style: solid; border-color: #7ee8a8; }
+.has-error .auth-proof { border-color: #ff7a9c; }
+.auth-proof:focus-within { outline: 3px solid #ffd95a; outline-offset: 2px; }
+.auth-page .auth-proof input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.auth-proof img, .auth-proof-icon { flex: none; width: 42px; height: 42px; border-radius: 10px; }
+.auth-proof img { object-fit: cover; }
+.auth-proof-icon { display: grid; place-items: center; color: #ffc53d; }
+.auth-proof-icon svg { width: 25px; height: 25px; }
+.auth-proof b { display: block; font-size: 15px; }
+.auth-proof small { display: block; color: #cbb6e4; font-size: 12px; font-weight: 500; }
+
 .auth-box.is-tall { height: auto; padding-top: 10px; padding-bottom: 10px; }
 .auth-page .auth-box textarea, .auth-page .auth-box textarea:focus {
   display: block; width: 100%; min-height: 44px; margin: 0; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; resize: vertical;

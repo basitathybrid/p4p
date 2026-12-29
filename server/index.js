@@ -128,6 +128,8 @@ app.use('/api/room-logo', roomLogoRouter);
 app.use('/api/feed', requireFeature('community_feed'), communityFeedRouter);
 // P3M files can be far bigger than the usual 100 KB limit. Only signed-in supervisors may send one.
 app.use('/api/uploads/transactions', requireSupervisorAuth, express.text({ type: ['text/csv', 'application/csv'], limit: '10mb' }));
+// Before express.json: its form carries a picture, so it has a larger limit of its own.
+app.use('/api/gameroom-requests', require('./gameroomRequests').publicRouter);
 app.use(express.json());
 app.use(express.text({ type: ['text/csv', 'application/csv'] }));
 
@@ -604,7 +606,6 @@ app.use('/api/auth/forgot-password', passwordReset.router);
 app.use('/api/auth/set-password', roomOwner.publicRouter);
 app.use('/api/auth/passkey', passkeys.signInRouter(openCustomerSession));
 app.use('/api/supervisor/game-rooms', roomOwner.router);
-app.use('/api/gameroom-requests', require('./gameroomRequests').publicRouter);
 app.use('/api/supervisor/gameroom-requests', require('./gameroomRequests').router);
 app.use('/api/supervisor/feature-requests', require('./featureRequests').router);
 app.use('/api/supervisor/players', require('./playerRemoval').router);

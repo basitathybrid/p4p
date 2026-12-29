@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import config from '../../config'
-import { niceUsPhone, suggestedUsername } from '../../gameroomRequest'
+import { niceUsPhone } from '../../gameroomRequest'
 import { Icon } from './Icon'
 import './GameroomRequests.css'
 
@@ -23,9 +23,32 @@ async function request(url, options = {}) {
 
 const when = (at) => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 
+// The picture of their system number. Private, so it is fetched with the sign-in; a tap makes it big.
+function Proof({ item }) {
+  const [url, setUrl] = useState('')
+  const [error, setError] = useState('')
+  const [big, setBig] = useState(false)
+  useEffect(() => {
+    let shown = ''
+    const controller = new AbortController()
+    fetch(API.Proof(item.id), { cache: 'no-store', signal: controller.signal, headers: { Authorization: `Bearer ${window.localStorage.getItem('p4p_supervisor_token')}` } })
+      .then((response) => { if (!response.ok) throw new Error(); return response.blob() })
+      .then((blob) => { if (!controller.signal.aborted) { shown = URL.createObjectURL(blob); setUrl(shown) } })
+      .catch(() => { if (!controller.signal.aborted) setError('The proof picture could not be loaded.') })
+    return () => { controller.abort(); if (shown) URL.revokeObjectURL(shown) }
+  }, [item.id])
+  if (error) return <p className="gr-none">{error}</p>
+  return (
+    <button type="button" className={`gr-proof${big ? ' is-big' : ''}`} aria-expanded={big} disabled={!url} onClick={() => setBig(!big)}>
+      {url ? <img src={url} alt={`Proof of ${item.roomName}`} /> : <span className="gr-proof-wait" />}
+      <small>{big ? 'Tap to make it small' : 'Proof of the system number. Tap to make it big'}</small>
+    </button>
+  )
+}
+
 function WaitingRequest({ item, onApproved, onChanged }) {
   const [asking, setAsking] = useState('')
-  const [username, setUsername] = useState(() => suggestedUsername(item))
+  const [username, setUsername] = useState(() => item.username)
   const [email, setEmail] = useState(item.email)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -57,7 +80,10 @@ function WaitingRequest({ item, onApproved, onChanged }) {
         <li><Icon name="user" /> {item.ownerName}</li>
         <li><Icon name="phone" /> <a href={`tel:+${item.phone}`}>{niceUsPhone(item.phone)}</a></li>
         <li><Icon name="mail" /> <a href={`mailto:${item.email}`}>{item.email}</a></li>
+        {item.distributor && <li><Icon name="users" /> Distributor: {item.distributor}</li>}
+        {/^https?:\/\//.test(item.promoLink) && <li><Icon name="link" /> <a href={item.promoLink} target="_blank" rel="noopener noreferrer nofollow">{item.promoLink}</a></li>}
       </ul>
+      {item.hasProof && <Proof item={item} />}
       {item.note && <p className="gr-note">{item.note}</p>}
       {error && <p className="status-banner error" role="alert">{error}</p>}
       {asking === 'approve' && (

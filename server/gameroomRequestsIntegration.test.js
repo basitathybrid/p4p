@@ -41,10 +41,11 @@ test('a gameroom asks to join, the platform owner answers, and rooms ask for fea
 
   // ---------- Sign up as a gameroom ----------
   const code = String(5000000 + Math.floor(Math.random() * 999990));
-  const form = { ownerName: 'Test Owner', roomName: 'IT Lucky Room', roomCode: code, phone: '(212) 555-0901', email: 'Lucky@Example.test', note: ' Hello \n there ' };
+  const PNG = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3]).toString('base64');
+  const form = { ownerName: 'Test Owner', username: `boss${code}`, distributor: 'Sam, 212 555 0111', promoLink: 'facebook.com/lucky', proof: { type: 'image/png', data: PNG }, roomName: 'IT Lucky Room', roomCode: code, phone: '(212) 555-0901', email: 'Lucky@Example.test', note: ' Hello \n there ' };
   const send = (change) => call(null, 'POST', '/gameroom-requests', { ...form, ...change });
-  for (const wrong of [{ ownerName: ' ' }, { roomName: 'x' }, { roomCode: '123' }, { phone: '555' }, { email: 'nope' }, { note: 'x'.repeat(501) }, { roomName: { a: 1 } }, { phone: ['2125550901'] }]) {
-    assert.equal((await send(wrong)).status, 400, JSON.stringify(wrong).slice(0, 40));
+  for (const wrong of [{ ownerName: ' ' }, { roomName: 'x' }, { roomCode: '123' }, { phone: '555' }, { email: 'nope' }, { note: 'x'.repeat(501) }, { username: '123' }, { distributor: '' }, { distributor: 'x'.repeat(256) }, { promoLink: 'javascript:alert(1)' }, { promoLink: 'https://a@b.com/' }, { promoLink: 'nothing' }, { proof: null }, { proof: { type: 'image/png', data: Buffer.from('<svg>').toString('base64') } }, { proof: { type: 'text/html', data: PNG } }, { proof: { type: 'image/png', data: Buffer.concat([Buffer.from(PNG, 'base64'), Buffer.alloc(1572864)]).toString('base64') } }, { roomName: { a: 1 } }, { phone: ['2125550901'] }]) {
+    assert.equal((await send(wrong)).status, 400, JSON.stringify(wrong).slice(0, 60));
   }
   assert.equal((await send({ roomCode: '7700077' })).body.code, 'ROOM_CODE_TAKEN');
   assert.equal((await send({ website: 'spam' })).status, 201);
@@ -65,6 +66,12 @@ test('a gameroom asks to join, the platform owner answers, and rooms ask for fea
   }
   const list = (await call(owner, 'GET', '/supervisor/gameroom-requests')).body;
   assert.deepEqual([list.waiting.length, list.waiting[0].roomName, list.answered.length], [1, 'IT Lucky Room', 0]);
+
+  assert.deepEqual([list.waiting[0].username, list.waiting[0].distributor, list.waiting[0].promoLink, list.waiting[0].hasProof], [`boss${code}`, 'Sam, 212 555 0111', 'https://facebook.com/lucky', true]);
+  const proof = async (who, id = saved.id) => fetch(`http://127.0.0.1:${server.address().port}/api/supervisor/gameroom-requests/${id}/proof`, { headers: who ? { Authorization: `Bearer ${who.token}` } : {} });
+  assert.deepEqual([(await proof(null)).status, (await proof(master)).status, (await proof(owner, 999999)).status], [401, 403, 404], 'only the platform owner sees the proof');
+  const picture = await proof(owner);
+  assert.deepEqual([picture.headers.get('content-type'), Buffer.from(await picture.arrayBuffer()).toString('base64')], ['image/png', PNG]);
 
   // Approving: a wrong or taken username leaves the request as it was.
   const approve = (body, id = saved.id) => call(owner, 'POST', `/supervisor/gameroom-requests/${id}/approve`, body);
@@ -92,6 +99,7 @@ test('a gameroom asks to join, the platform owner answers, and rooms ask for fea
     assert.equal((await approve({ username: 'late-room' }, id)).body.code, 'ALREADY_ANSWERED');
   }
   assert.equal((await send(second)).status, 429);
+  assert.equal((await run('SELECT COUNT(*) AS n FROM gameroom_request_proofs'))[0].n, 1, 'the proof of a rejected gameroom is removed');
   await run("INSERT INTO gameroom_requests (owner_name, room_name, room_code, phone, email, status) VALUES ?", [Array.from({ length: 20 }, (_, n) => ['x', 'x', '1', `1212555${1000 + n}`, 'x', 'rejected'])]);
   assert.equal((await send({ phone: '2125550903', roomCode: String(Number(code) + 2) })).status, 429, 'a script cannot fill the list');
 

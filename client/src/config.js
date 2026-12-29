@@ -208,6 +208,7 @@ const config = {
       Send: `${ROOT_URL}gameroom-requests`,
       List: `${ROOT_URL}supervisor/gameroom-requests`,
       Answer: (id, answer) => `${ROOT_URL}supervisor/gameroom-requests/${encodeURIComponent(id)}/${answer}`,
+      Proof: (id) => `${ROOT_URL}supervisor/gameroom-requests/${encodeURIComponent(id)}/proof`,
     },
     FeatureRequests: `${ROOT_URL}supervisor/feature-requests`,
     Staff: {
