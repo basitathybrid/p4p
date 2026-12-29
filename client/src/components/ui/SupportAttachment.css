@@ -1,6 +1,7 @@
 /* Chat attachments: photo and video previews inside a message, plus the download button. */
 .support-attachment {
   display: grid;
+  grid-template-columns: minmax(0, 1fr); /* never wider than the message around it */
   gap: 6px;
   margin-top: 6px;
   justify-items: start;
