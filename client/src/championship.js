@@ -38,6 +38,9 @@ export function countdown({ startsAt, endsAt }, now = Date.now()) {
   return { label: soon ? 'Starts In' : 'Ends In', parts: days ? [[days, days === 1 ? 'Day' : 'Days'], [hours, hours === 1 ? 'Hr' : 'Hrs']] : [[hours, hours === 1 ? 'Hr' : 'Hrs'], [minutes % 60, 'Min']] }
 }
 
+// Locked until the "Starts In" clock runs out: players see it coming but cannot open it (Damian, 2026-12-29).
+export const isLocked = ({ startsAt }, now = Date.now()) => now < Date.parse(startsAt)
+
 export const qualifiedPoints = ({ loginDays }) => ['Brand-new member', 'Verified account', `Active on ${separateDays(loginDays)}`, 'Good standing', 'No duplicate or self-referrals']
 
 export const neededText = (qualified, { minReferrals }) => (qualified < minReferrals ? `${qualified} of ${minReferrals} needed to win` : `You have the ${minReferrals} needed to win`)

@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { useRefreshes } from '../../live'
+import { CommunityName } from './CommunityName'
 
 // Banners the master account chose, sliding right to left on their own every few seconds.
 // Players can swipe too; a swipe restarts the timer. Shows nothing when there are no banners.
@@ -141,12 +142,7 @@ export function HomeBannerCarousel({ onPage = false }) {
     return () => { window.clearTimeout(timerRef.current); document.removeEventListener('visibilitychange', wait) }
   }, [current, banners.length, drawnWidth])
 
-  const nameBlock = communityName && !onPage ? (
-    <div className="cm-community">
-      <strong className="cm-community-name">{communityName}</strong>
-      <span className="cm-community-tag">Official Gaming Community</span>
-    </div>
-  ) : null
+  const nameBlock = communityName && !onPage ? <CommunityName name={communityName} /> : null
 
   if (!banners.length) return nameBlock
 

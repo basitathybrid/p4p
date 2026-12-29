@@ -44,6 +44,9 @@
 @container (min-width: 900px) { .tv-prize { right: 9%; }
 }
 
+.is-locked { cursor: default; }
+.is-locked .tv-go { gap: 5px; padding: .5em .9em .5em .8em; border: 1.5px solid #ffc83d; background: linear-gradient(180deg, #3a1470, #1c0840); box-shadow: 0 0 14px rgba(255, 200, 60, .35); color: #ffe08a; animation: none; }
+.is-locked .tv-go svg { stroke-width: 2.2; }
 .is-over :is(.tv-go, .tv-prize), .is-over .tv-spark { animation: none; }
 
 @keyframes tv-turn { to { transform: rotate(360deg); } }

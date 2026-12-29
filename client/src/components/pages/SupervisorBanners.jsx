@@ -1,3 +1,4 @@
+import { CommunityName } from '../ui/CommunityName'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
@@ -283,10 +284,7 @@ function SupervisorBanners() {
       <p className="community-name-count">{community.draft.length} / {community.max}</p>
       {community.draft.trim() && (
         <div className="community-name-preview" aria-label="Preview of what players will see">
-          <div className="cm-community">
-            <strong className="cm-community-name">{community.draft.trim()}</strong>
-            <span className="cm-community-tag">Official Gaming Community</span>
-          </div>
+          <CommunityName name={community.draft.trim()} />
         </div>
       )}
       {nameStatus.message && <div className={`status-banner ${nameStatus.type}`} role={nameStatus.type === 'error' ? 'alert' : 'status'}>{nameStatus.message}</div>}

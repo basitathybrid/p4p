@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import config from '../../config'
-import { contestDays, countdown, isTv, neededText, officialRules, prizeName, qualifiedPoints, shortDay } from '../../championship'
+import { contestDays, countdown, isLocked, isTv, neededText, officialRules, prizeName, qualifiedPoints, shortDay } from '../../championship'
 import { referralLink } from '../../referrals'
 import { useNow } from '../../useNow'
 import { useRemembered } from '../../useRemembered'
@@ -164,6 +164,7 @@ export function CustomerChampionshipPage() {
   const [data, setData] = useRemembered('championship-page')
   const [error, setError] = useState('')
   const [gone, setGone] = useState(false)
+  const [fresh, setFresh] = useState(false)
   const refreshes = useRefreshes()
   const [params] = useSearchParams()
   const load = useCallback(async () => {
@@ -174,6 +175,7 @@ export function CustomerChampionshipPage() {
       if (response.status === 404 || result?.code === 'FEATURE_OFF') { setData(null); setGone(true); return }
       if (!response.ok) throw new Error(result?.message || 'Something went wrong. Please try again.')
       setData(result)
+      setFresh(true)
       setError('')
     } catch (problem) {
       setError(problem.message)
@@ -187,10 +189,12 @@ export function CustomerChampionshipPage() {
   const rulesView = params.get('view') === 'rules'
   useEffect(() => { window.scrollTo(0, 0) }, [rulesView])
 
-  if (gone) return <Navigate to="/customer" replace />
+  // Not started yet: only its official rules can be read. What is remembered may be out of date, so ask first.
+  const locked = data && !rulesView && isLocked(data)
+  if (gone || (locked && fresh)) return <Navigate to="/customer" replace />
   return (
     <AppLayout route="customer">
-      {data ? rulesView ? <OfficialRules rules={data.rules} /> : <Contest data={data} />
+      {data && !locked ? rulesView ? <OfficialRules rules={data.rules} /> : <Contest data={data} />
         : error ? <div className="status-banner error" role="alert">{error}</div> : <GlobalLoader message="Loading..." />}
     </AppLayout>
   )

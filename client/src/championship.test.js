@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { TV, prizeLines, contestDays, contestLine, contestProblem, countdown, neededText, officialRules, qualifiedPoints, referralLabel } from './championship.js'
+import { TV, isLocked, prizeLines, contestDays, contestLine, contestProblem, countdown, neededText, officialRules, qualifiedPoints, referralLabel } from './championship.js'
 
 const rules = { start: '2027-01-01', end: '2027-01-30', loginDays: 5, minReferrals: 20 }
 const times = { startsAt: '2027-01-01T00:00:00-05:00', endsAt: '2027-01-31T00:00:00-05:00' }
@@ -51,4 +51,12 @@ test('another prize: the rules name it, and its name fits the banner', () => {
   assert.deepEqual(prizeLines('PS5'), { lines: ['PS5'], size: 1 })
   assert.deepEqual(prizeLines('Apple iPhone 17 Pro Max').lines, ['Apple iPhone', '17 Pro Max'])
   assert.ok(prizeLines('Supercalifragilistic').size < .7)
+})
+
+test('locked until the first day begins', () => {
+  const contest = { startsAt: '2027-01-01T05:00:00Z', endsAt: '2027-01-31T05:00:00Z' }
+  const start = Date.parse(contest.startsAt)
+  assert.equal(isLocked(contest, start - 1), true)
+  assert.equal(isLocked(contest, start), false)
+  assert.equal(isLocked(contest, Date.parse(contest.endsAt) + 1), false)
 })

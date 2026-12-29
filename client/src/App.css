@@ -11009,12 +11009,13 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .cm-banners {
   position: relative;
   overflow: hidden;
-  border: 1px solid rgba(245, 197, 66, 0.45);
-  border-radius: 18px;
-  background: #140b26;
 }
 
+/* No frame: the picture comes out from under the header and melts into the page below it (Damian,
+   2026-12-29). Only the last bit fades, so words near the bottom of a picture stay readable. */
 .cm-banners-track {
+  -webkit-mask-image: linear-gradient(#000 86%, transparent);
+  mask-image: linear-gradient(#000 86%, transparent);
   display: flex;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
@@ -11089,52 +11090,75 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .cm-banners-track { scroll-behavior: auto; }
 }
 
-/* The same banner at the top of the other player pages: never so tall that it hides the page. */
-.customer-shell .cm-banners.is-page { box-sizing: border-box; width: min(100%, 760px, 90dvh); margin: 0 auto 14px; }
-
-/* On the home page: as wide as the cards below it, with the same gap as between them. It must be
-   in exactly the same place as on the other pages on phones and upright tablets. */
-.customer-shell .cm-banners.is-home { margin: 14px 18px 0; }
-.customer-shell .cm-banners.is-home + .cm-community { margin-top: 14px; }
+/* Edge to edge right under the header, on home and on the other pages. On the other pages it is
+   never so tall that it hides the page: where that makes it narrower, its sides fade too. It must
+   be in exactly the same place on home and on the other pages on phones and upright tablets. */
+.customer-shell .cm-banners { --gap-top: 18px; --banner: calc(100% + 44px); width: var(--banner); margin: calc(-1 * var(--gap-top)) calc(50% - var(--banner) / 2) 0; }
+.customer-shell .cm-banners::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 18%; background: linear-gradient(rgba(18, 5, 31, 0.85), transparent); pointer-events: none; }
+.customer-shell .cm-banners.is-page { --banner: min(100% + 44px, 760px, 90dvh); margin-bottom: 8px; }
+.customer-shell .cm-community { margin-bottom: 14px; }
 @media (max-width: 1024px) {
-  .customer-shell .cm-banners.is-home { margin: 0 0 12px; }
-  .customer-shell .cm-community { margin: 0 0 12px; }
-  .customer-shell .cm-banners.is-home + .cm-community { margin-top: 0; }
+  .customer-shell .cm-banners { --banner: 100vw; }
+  .customer-shell .cm-banners.is-page { --banner: min(100vw, 90dvh); }
+  .customer-shell .cm-community { margin-bottom: 12px; }
+  .customer-shell:not(.is-scrolled):has(.cm-banners) .sidebar { border-bottom-color: transparent; }
 }
-@media (min-width: 600px) and (max-width: 1024px) {
-  .customer-shell .cm-banners.is-home,
-  .customer-shell .cm-community { margin-bottom: 16px; }
+@media (max-width: 760px) { .customer-shell .cm-banners { --gap-top: 14px; } }
+@media (min-width: 1025px), (orientation: landscape) {
+  .customer-shell .cm-banners.is-page {
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+    mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
+  }
 }
 
-/* The community name the master account set, in bold under the banners. */
+/* The community name the master account set: silver and gold on one line under the banners. */
 .cm-community {
+  container-type: inline-size;
   display: grid;
   justify-items: center;
-  gap: 4px;
-  padding: 2px 8px 0;
+  gap: 5px;
+  padding: 2px 0 0;
   text-align: center;
 }
 
 .cm-community-name {
   max-width: 100%;
   overflow-wrap: anywhere;
-  font-size: clamp(1.6rem, 7vw, 2.4rem);
+  font-size: clamp(20px, calc(94cqw / var(--letters) / 0.62), 46px);
   font-weight: 900;
   font-style: italic;
-  line-height: 1.05;
-  letter-spacing: 0.01em;
+  line-height: 1.1;
+  letter-spacing: -0.01em;
   text-transform: uppercase;
   color: #fff;
-  text-shadow: 0 2px 0 rgba(0, 0, 0, 0.45), 0 0 18px rgba(186, 120, 255, 0.55);
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.55));
 }
+
+.cm-community-name :is(.is-silver, .is-gold) {
+  padding-right: 0.1em;
+  margin-right: -0.1em;
+  background: linear-gradient(180deg, #fff 22%, #d9d5e8 47%, #a29dba 54%, #f6f4ff 82%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.cm-community-name .is-gold { background-image: linear-gradient(180deg, #fff3b0 18%, #ffd047 46%, #e59a12 56%, #ffdf70 84%); }
+.cm-community-name .is-picture { font-style: normal; }
+
+/* A thin gold line with a diamond in the middle. */
+.cm-community-line { position: relative; width: min(100%, 560px); height: 11px; margin-top: 2px; }
+.cm-community-line::before { content: ''; position: absolute; inset: 5px 0 auto; height: 1.5px; background: linear-gradient(90deg, transparent, #ffc83d 30%, #ffe9a0 50%, #ffc83d 70%, transparent); }
+.cm-community-line::after { content: ''; position: absolute; top: 1px; left: 50%; width: 9px; height: 9px; background: linear-gradient(135deg, #fff6c8, #ffb318); box-shadow: 0 0 10px rgba(255, 190, 60, 0.9); transform: translateX(-50%) rotate(45deg); }
 
 .cm-community-tag {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 0.72rem;
+  font-size: clamp(8.5px, 3cqw, 0.72rem);
   font-weight: 700;
   letter-spacing: 0.28em;
+  white-space: nowrap;
   text-transform: uppercase;
   color: #e9ddff;
 }
@@ -11331,19 +11355,6 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 @media (min-width: 761px) and (max-width: 1024px) {
   .customer-shell .main-panel > .topbar { right: 22px; }
-}
-
-/* Phones and tablets, upright or sideways: the cover photo lines up with the cards below it and
-   has the same golden border and round corners. */
-@media (max-width: 1024px) {
-  .cm-banners {
-    box-sizing: border-box;
-    width: 100%;
-    border: 1.5px solid rgba(245, 197, 66, 0.8);
-    border-radius: 20px;
-    overflow: hidden;
-    box-shadow: 0 0 18px rgba(245, 197, 66, 0.18);
-  }
 }
 
 /* "Master" badge next to the master supervisor's name. */
