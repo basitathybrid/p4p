@@ -644,3 +644,51 @@ test('staff see who answered each reply and which replies are theirs; players ge
     await new Promise((resolve) => server.close(resolve));
   }
 });
+
+test('a chat video plays in parts from a link made only for who may open the chat', async () => {
+  const { byteRange } = require('./services/objectStorage');
+  const { storeChatAttachment } = require('./services/chatAttachmentStorage');
+  assert.deepEqual(byteRange(undefined, 10), { start: 0, end: 9 });
+  assert.deepEqual(byteRange('bytes=0-', 10), { start: 0, end: 9 });
+  assert.deepEqual(byteRange('bytes=2-4', 10), { start: 2, end: 4 });
+  assert.deepEqual(byteRange('bytes=8-99', 10), { start: 8, end: 9 });
+  assert.deepEqual(byteRange('bytes=-3', 10), { start: 7, end: 9 });
+  for (const wrong of ['bytes=10-', 'bytes=5-2', 'bytes=-', 'lines=1-2', 'bytes=0-1,4-5']) assert.equal(byteRange(wrong, 10), null, wrong);
+
+  const key = await storeChatAttachment('video/quicktime', Buffer.from('0123456789'));
+  const originalQuery = db.query;
+  db.query = async (sql, params = []) => {
+    if (sql.startsWith('SELECT is_active FROM game_rooms')) return [[{ is_active: 1 }]];
+    if (sql.includes('FROM applications WHERE')) return [[{ status: 'approved', phone: params[0], name: 'Player' }]];
+    if (sql.includes('attachment_type, attachment_key')) return [params[0] === 7 ? [{ attachment_type: 'video/quicktime', attachment_key: key }] : []];
+    if (sql.startsWith('SELECT id FROM support_messages')) {
+      assert.match(sql, /customer_phone = \? AND game_room_id = \?/);
+      return [params[0] === 7 && params[1] === 'customer-one' ? [{ id: 7 }] : []];
+    }
+    return [[]];
+  };
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  const root = `http://127.0.0.1:${server.address().port}/api`;
+  const as = (token) => ({ headers: { Authorization: `Bearer ${token}` } });
+  const [owner, other] = ['customer-one', 'customer-two'].map((phone) => signCustomerToken(phone, 1));
+  const link = (id, who) => fetch(`${root}/support/conversations/me/attachments/${id}/link`, who);
+  try {
+    assert.equal((await link(7)).status, 401);
+    assert.equal((await link(7, as(other))).status, 404);
+    assert.equal((await link(8, as(owner))).status, 404);
+    const { token } = await (await link(7, as(owner))).json();
+    const part = await fetch(`${root}/support-video/${token}`, { headers: { Range: 'bytes=2-4' } });
+    assert.deepEqual([part.status, part.headers.get('content-range'), part.headers.get('content-type'), await part.text()], [206, 'bytes 2-4/10', 'video/mp4', '234']);
+    const whole = await fetch(`${root}/support-video/${token}`);
+    assert.deepEqual([whole.status, whole.headers.get('accept-ranges'), await whole.text()], [200, 'bytes', '0123456789']);
+    assert.equal((await fetch(`${root}/support-video/${token}`, { headers: { Range: 'bytes=50-' } })).status, 416);
+    // A sign-in opens no video, and a video link signs nobody in.
+    assert.equal((await fetch(`${root}/support-video/${owner}`)).status, 403);
+    assert.equal((await fetch(`${root}/support/unread`, as(token))).status, 401);
+  } finally {
+    db.query = originalQuery;
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});

@@ -42,7 +42,7 @@ const {
   openProfileImage,
 } = require('./services/profileImageStorage');
 const { getSupervisorProfile, setSupervisorProfileImage } = require('./services/supervisorProfileService');
-const { router: supportChatRouter, startChatRetention } = require('./supportChat');
+const { router: supportChatRouter, startChatRetention, playVideo } = require('./supportChat');
 const { router: gameLoungeRouter } = require('./gameLounge');
 const { router: birthdayRouter, startBirthdayJobs, diditWebhook } = require('./birthdayFreeplay');
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
@@ -100,6 +100,7 @@ app.use('/api/updates', roomChanges.router);
 app.use('/api/features', roomFeaturesRouter);
 app.use('/api/staff', require('./staff').router);
 app.use('/api/payfe-sync', payfeSyncRouter);
+app.get('/api/support-video/:token', playVideo);
 app.use('/api/support', requireFeature('support_chat'), lockPlayerChat, supportChatRouter);
 app.use('/api/lounge', requireFeature('game_lounge'), gameLoungeRouter);
 // Didit's results; before express.json, because the signature covers the exact bytes.

@@ -4,7 +4,7 @@ import { sendSupportFile, supportSendingText, formatSupportTime, leaveSupportCha
 import { useNavigate } from 'react-router-dom'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
-import { SupportAttachment } from '../ui/SupportAttachment'
+import { ChosenFilePicture, SupportAttachment } from '../ui/SupportAttachment'
 import { SupportFieldIcon } from '../ui/SupportFieldIcon'
 import { StaffPushLine } from '../ui/StaffPush'
 import { SavedRepliesPopup } from '../ui/SavedReplies'
@@ -102,6 +102,7 @@ export function SupportChatPage({ role }) {
   const chatBox = useRef(null)
   // Stay pinned to the newest message unless the reader has scrolled up to read older ones.
   const pinnedToBottom = useRef(true)
+  const lastTop = useRef(0)
   const olderAnchor = useRef(null)
   const tokenKey = role === 'customer' ? 'p4p_customer_token' : role === 'supervisor' ? 'p4p_supervisor_token' : 'p4p_basic_token'
   const token = localStorage.getItem(tokenKey)
@@ -235,11 +236,19 @@ export function SupportChatPage({ role }) {
 
   function onMessagesScroll() {
     const box = messagesBox.current
-    if (box) pinnedToBottom.current = box.scrollHeight - box.scrollTop - box.clientHeight < 80
+    if (!box) return
+    // Only a move up is the reader's: a photo that just came in makes the list longer, which
+    // must not count as having scrolled away from the newest message.
+    if (box.scrollHeight - box.scrollTop - box.clientHeight < 80) pinnedToBottom.current = true
+    else if (box.scrollTop < lastTop.current) pinnedToBottom.current = false
+    lastTop.current = box.scrollTop
   }
 
   const loadAttachment = useCallback(async (message) => (
     (await request(`${conversationUrl}/attachments/${message.id}`)).blob()
+  ), [conversationUrl, request])
+  const videoLink = useCallback(async (message) => (
+    config.REST_API.Support.Video((await (await request(`${conversationUrl}/attachments/${message.id}/link`)).json()).token)
   ), [conversationUrl, request])
 
   useEffect(() => {
@@ -516,7 +525,7 @@ export function SupportChatPage({ role }) {
                     <time dateTime={new Date(supportMessageTime(message)).toISOString()}>{time}</time>
                   </header>
                   {message.body && <p>{message.body}</p>}
-                  {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} onDownload={download} onResize={scrollToNewest} />}
+                  {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} videoLink={videoLink} onDownload={download} onResize={scrollToNewest} />}
                 </article>)}
               </div>
               {!isCustomer && phone.startsWith('anon:') && conversationActive === false && <p role="status">This visitor is no longer connected. Replies are disabled.</p>}
@@ -538,7 +547,7 @@ export function SupportChatPage({ role }) {
                 <textarea id="support-message" ref={messageBox} value={text} onChange={onMessageChange} onKeyDown={onMessageKey} aria-controls={slashList.length ? 'support-slash' : undefined} aria-activedescendant={slashList.length ? `support-slash-${slashList[slashIndex].id}` : undefined} enterKeyHint="send" maxLength={4000} rows={1} placeholder={isCustomer ? 'Type a message' : 'Message or /'} title={isCustomer ? undefined : 'Type / for a saved reply'} disabled={repliesOff} />
                 {fileError && <div id="support-file-error" className="status-banner error" role="alert">{fileError}</div>}
                 {sendError && <div className="status-banner error" role="alert">{sendError}</div>}
-                {file && <div className="support-file-chip"><Icon name={file.fromSavedReply ? 'image' : 'paperclip'} /><span className="support-file-name">{file.name}</span>{sentPercent === null ? <button type="button" disabled={sending} onClick={() => { setFile(null); setSendError(''); if (fileInput.current) fileInput.current.value = '' }}>Remove</button> : <span className="support-file-sending" role="status">{supportSendingText(sentPercent)}</span>}{sentPercent !== null && <i style={{ width: `${sentPercent}%` }} />}</div>}
+                {file && <div className="support-file-chip"><ChosenFilePicture file={file} /><span className="support-file-name">{file.name}</span>{sentPercent === null ? <button type="button" disabled={sending} onClick={() => { setFile(null); setSendError(''); if (fileInput.current) fileInput.current.value = '' }}>Remove</button> : <span className="support-file-sending" role="status">{supportSendingText(sentPercent)}</span>}{sentPercent !== null && <i style={{ width: `${sentPercent}%` }} />}</div>}
                 <button type="submit" className="support-round-button" title="Send" aria-label={sending ? 'Sending' : 'Send'} disabled={sending || Boolean(fileError) || repliesOff || (!text.trim() && !file)}><Icon name="send" /></button>
               </form>
             </>}

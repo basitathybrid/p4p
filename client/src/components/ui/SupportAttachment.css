@@ -15,7 +15,40 @@
   background: #0d0618;
 }
 
-.support-attachment video { width: 100%; }
+.support-video { position: relative; width: 320px; max-width: 100%; }
+.support-attachment .support-video video { width: 100%; max-width: 100%; min-height: 120px; object-fit: contain; }
+.support-video:not(:has(video)) { height: 160px; border-radius: 10px; background: #0d0618; }
+.support-attachment .support-video-play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: #0000002e;
+  box-shadow: none;
+  cursor: pointer;
+}
+.support-attachment .support-video-play span {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 52px;
+  height: 52px;
+  padding-left: 4px;
+  border: 2px solid #ffd95a;
+  border-radius: 50%;
+  background: #1a0638d9;
+  color: #ffd95a;
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* The photo or video chosen to be sent. */
+.chosen-file-picture { flex: none; width: 44px; height: 44px; border: 1px solid #ffd95a80; border-radius: 8px; background: #0d0618; object-fit: cover; }
 
 .support-attachment .support-attachment-image {
   margin: 0;

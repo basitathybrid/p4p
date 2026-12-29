@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import config from '../../config'
 import { Icon } from './Icon'
-import { SupportAttachment } from './SupportAttachment'
+import { ChosenFilePicture, SupportAttachment } from './SupportAttachment'
 import { SupportFieldIcon } from './SupportFieldIcon'
 import { clearAnonymousSupportSession, SESSION_DETAILS_KEY, SESSION_ID_KEY, SESSION_TOKEN_KEY } from '../../anonymousSupportSession'
 import { sendSupportFile, supportSendingText, formatSupportTime, getSupportAttachmentError, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, supportMessageTime, withSupportMessageTimes } from '../../supportChat'
@@ -304,6 +304,9 @@ function SupportWidget({ role, slot, label, startOpen }) {
   const loadAttachment = useCallback(async (message) => (
     (await request(`${conversationUrl}/attachments/${message.id}`)).blob()
   ), [conversationUrl, request])
+  const videoLink = useCallback(async (message) => (
+    config.REST_API.Support.Video((await (await request(`${conversationUrl}/attachments/${message.id}/link`)).json()).token)
+  ), [conversationUrl, request])
 
   useEffect(() => {
     if (!open || !conversationUrl || loadedConversation !== conversationUrl || !messages.length) return undefined
@@ -428,7 +431,7 @@ function SupportWidget({ role, slot, label, startOpen }) {
                   <time dateTime={new Date(supportMessageTime(message)).toISOString()}>{formatSupportTime(new Date(supportMessageTime(message)))}</time>
                 </header>
                 {message.body && <p>{message.body}</p>}
-                {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} onDownload={download} onResize={scrollToNewest} />}
+                {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} videoLink={videoLink} onDownload={download} onResize={scrollToNewest} />}
               </article>
             ))}
             <div ref={messagesEnd} />
@@ -437,7 +440,7 @@ function SupportWidget({ role, slot, label, startOpen }) {
           <form className="anonymous-support-compose" onSubmit={send}>
             {fileError && <p id="anonymous-support-file-error" className="anonymous-support-error" role="alert">{fileError}</p>}
             {sendError && <p className="anonymous-support-error" role="alert">{sendError}</p>}
-            {file && <div className="anonymous-support-file"><Icon name="paperclip" /><span>{file.name}</span>{sentPercent === null ? <button type="button" disabled={sending} onClick={() => { setFile(null); setSendError(''); if (fileInput.current) fileInput.current.value = '' }}>Remove</button> : <span className="support-file-sending" role="status">{supportSendingText(sentPercent)}</span>}{sentPercent !== null && <i style={{ width: `${sentPercent}%` }} />}</div>}
+            {file && <div className="anonymous-support-file"><ChosenFilePicture file={file} /><span>{file.name}</span>{sentPercent === null ? <button type="button" disabled={sending} onClick={() => { setFile(null); setSendError(''); if (fileInput.current) fileInput.current.value = '' }}>Remove</button> : <span className="support-file-sending" role="status">{supportSendingText(sentPercent)}</span>}{sentPercent !== null && <i style={{ width: `${sentPercent}%` }} />}</div>}
             <input
               ref={fileInput}
               id="anonymous-support-file"

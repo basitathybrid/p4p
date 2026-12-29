@@ -13,6 +13,7 @@ const storage = createObjectStorage({
 module.exports = {
   storeChatAttachment: storage.store,
   readChatAttachment: storage.read,
+  readChatAttachmentPart: storage.readPart,
   removeChatAttachment: storage.remove,
   isS3Enabled: storage.isS3Enabled,
   S3_PREFIX: storage.prefix,

@@ -21,6 +21,7 @@ const config = {
     },
     Support: {
       Base: `${ROOT_URL}support`,
+      Video: (token) => `${ROOT_URL}support-video/${token}`,
     },
     Birthday: {
       Options: `${ROOT_URL}birthday/options`,

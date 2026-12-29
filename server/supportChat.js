@@ -1,11 +1,13 @@
 const express = require('express');
 const { EventEmitter } = require('events');
 const { randomUUID } = require('crypto');
+const { pipeline } = require('stream');
+const jwt = require('jsonwebtoken');
 const db = require('./db');
 const { requireAuth, signAnonymousSupportToken } = require('./auth');
 const { DEFAULT_GAME_ROOM_ID, requestRoomId, findRoomByCode, roomIdFromPayload } = require('./gameRooms');
 const { router: savedRepliesRouter } = require('./savedReplies');
-const { storeChatAttachment, readChatAttachment, removeChatAttachment } = require('./services/chatAttachmentStorage');
+const { storeChatAttachment, readChatAttachment, readChatAttachmentPart, removeChatAttachment } = require('./services/chatAttachmentStorage');
 
 const router = express.Router();
 // Every chat belongs to one game room, and a room's staff only see their own room's chats.
@@ -525,6 +527,57 @@ router.post('/conversations/:phone/attachments', authorizeConversation,
   },
 );
 
+// Videos play straight from the server, a part at a time, so they show a picture and start at
+// once. The browser's player cannot send the chat's sign-in, so whoever may open the chat gets
+// a link to this one video that works for a few hours. Signed with a key of its own: it is no
+// sign-in, and a sign-in is no video link.
+const VIDEO_LINK_HOURS = 6;
+const videoLinkKey = () => `${process.env.JWT_SECRET}:chat-video`;
+
+router.get('/conversations/:phone/attachments/:id/link', authorizeConversation, async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ success: false, message: 'Invalid attachment.' });
+  try {
+    const filter = getConversationFilter(req);
+    const [rows] = await db.query(
+      `SELECT id FROM support_messages WHERE id = ? AND ${filter.sql} AND ${retentionFilter} AND attachment_type LIKE 'video/%' AND attachment_key IS NOT NULL`,
+      [id, ...filter.params],
+    );
+    if (!rows[0]) return res.status(404).json({ success: false, message: 'Attachment not found.' });
+    return res.json({ success: true, token: jwt.sign({ video: id }, videoLinkKey(), { expiresIn: `${VIDEO_LINK_HOURS}h` }) });
+  } catch (error) {
+    console.error('make chat video link failed:', error);
+    return res.status(500).json({ success: false, message: 'Unable to open the video.' });
+  }
+});
+
+// Mounted on its own in index.js (GET /api/support-video/:token), outside the chat's sign-in.
+async function playVideo(req, res) {
+  let id;
+  try {
+    id = Number(jwt.verify(req.params.token, videoLinkKey()).video);
+  } catch {
+    return res.status(403).json({ success: false, message: 'This video link has ended.' });
+  }
+  try {
+    const [rows] = await db.query(`SELECT attachment_type, attachment_key FROM support_messages WHERE id = ? AND ${retentionFilter}`, [id]);
+    const part = rows[0]?.attachment_key ? await readChatAttachmentPart(rows[0].attachment_key, req.header('range')) : null;
+    if (!part) return res.status(404).json({ success: false, message: 'Attachment not found.' });
+    if (part.status === 416) return res.status(416).end();
+    // iPhone videos (.mov, .m4v) are MP4 inside; some browsers refuse them under their own name.
+    const type = ['video/quicktime', 'video/x-m4v'].includes(rows[0].attachment_type) ? 'video/mp4' : rows[0].attachment_type;
+    res.status(part.status).set({ 'Content-Type': type, 'Content-Length': String(part.length), 'Accept-Ranges': 'bytes', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'private, no-store' });
+    if (part.contentRange) res.set('Content-Range', part.contentRange);
+    // The player drops a part whenever it wants another one: that is no error.
+    return pipeline(part.stream, res, (error) => {
+      if (error && !['ERR_STREAM_PREMATURE_CLOSE', 'ECONNRESET', 'EPIPE'].includes(error.code)) console.error('play chat video failed:', error);
+    });
+  } catch (error) {
+    console.error('play chat video failed:', error);
+    return res.headersSent ? res.destroy() : res.status(500).json({ success: false, message: 'Unable to open the video.' });
+  }
+}
+
 router.get('/conversations/:phone/attachments/:id', authorizeConversation, async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({ success: false, message: 'Invalid attachment.' });
@@ -587,4 +640,4 @@ function startChatRetention() {
   timer.unref();
 }
 
-module.exports = { router, startChatRetention, deleteExpiredMessages, validateFile, chatFileType };
+module.exports = { router, startChatRetention, deleteExpiredMessages, validateFile, chatFileType, playVideo };
