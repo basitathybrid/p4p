@@ -45,7 +45,8 @@ const write = (key, value) => {
 let prompt = null
 let homeScreenUrl = ''
 let onAccount = null // the devices the player's account knows it is on; null until it is loaded
-let state = { way: null, hidden: false, computer: false, guide: null }
+// known: the account is loaded. added: it is on this device. onPhone: on a phone or tablet of this player.
+let state = { known: false, way: null, added: false, onPhone: false, hidden: false, computer: false, guide: null }
 const listeners = new Set()
 
 const isStandalone = () => window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches
@@ -57,6 +58,9 @@ function update(change = {}) {
   const installed = read(INSTALLED_KEY) === '1' || !onAccount || onAccount.includes(device)
   state = {
     ...state,
+    known: Boolean(onAccount),
+    added: isStandalone() || read(INSTALLED_KEY) === '1' || Boolean(onAccount?.includes(device)),
+    onPhone: Boolean(onAccount?.length),
     way: installWay({ userAgent, touchPoints: maxTouchPoints, standalone: isStandalone(), hasPrompt: Boolean(prompt), installed }),
     hidden: lineHidden(read(HIDDEN_KEY)),
     computer: !device,

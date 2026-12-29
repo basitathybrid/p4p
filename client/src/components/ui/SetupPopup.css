@@ -1,0 +1,71 @@
+/* "Get the best experience!": a gold ring opens, the box flips out of it, the dragon climbs on top. */
+.popup.setup { width: min(410px, 100vw); max-height: 100dvh; overflow: hidden auto; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; scrollbar-width: none; }
+.popup.setup::backdrop { background: rgba(8, 0, 20, .82); }
+.setup .popup-card {
+  --dragon: min(232px, 62vw);
+  margin: calc(var(--dragon) * .64) 20px 22px; padding: 30px 16px 20px;
+  border: 2px solid #ffc7f2; border-radius: 30px; background: linear-gradient(165deg, #4a148c, #26074f 55%, #16032f);
+  box-shadow: inset 0 0 0 2px rgba(255, 170, 60, .55), 0 0 20px rgba(214, 70, 255, .7); animation: setup-card .62s .55s cubic-bezier(.2, .9, .3, 1.15) both;
+}
+.setup .popup-close { top: -16px; right: -14px; border: 2px solid #ffd34f; background: #14032b; color: #fff; }
+.setup-dragon { position: absolute; z-index: 1; bottom: 100%; left: 50%; width: var(--dragon); margin: 0 0 calc(var(--dragon) * -.079) calc(var(--dragon) * -.5); overflow: hidden; pointer-events: none; }
+.setup-dragon img { display: block; width: 100%; height: auto; animation: setup-climb .55s 1s cubic-bezier(.2, .9, .3, 1.25) both; }
+
+.setup h2 { margin: 0; font-size: clamp(21px, 6.4vw, 26px); font-style: italic; font-synthesis: style; font-weight: 800; letter-spacing: -.03em; line-height: 1.08; text-transform: uppercase; }
+.setup h2 b { display: block; padding-right: .1em; background: linear-gradient(180deg, #fff08a, #ffcf1f 45%, #ff9d0c); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 1.24em; font-weight: 800; }
+.setup-body > p { max-width: 290px; margin: 8px auto 0; font-size: 14.5px; font-weight: 600; line-height: 1.35; }
+.setup-tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 148px); justify-content: center; gap: 12px; margin: 14px 0 16px; }
+.setup-tile {
+  position: relative; display: grid; justify-items: center; align-content: start; gap: 7px; min-width: 0; padding: 12px 6px 11px; border: 1.5px solid #b779e8; border-radius: 18px;
+  background: linear-gradient(180deg, #32096b, #1c0440); color: #fff; font: 800 12.5px/1.2 'Manrope', Arial, sans-serif; text-transform: uppercase; cursor: pointer; animation: setup-rise .4s 1.15s ease-out both;
+}
+.setup-tile > svg { width: 62px; height: 62px; }
+.setup-tile > span { max-width: 118px; }
+.setup-tile::after { content: ''; position: absolute; inset: -2px; border: 2.5px solid #e08aff; border-radius: 19px; box-shadow: 0 0 16px #b63cff, inset 0 0 16px rgba(182, 60, 255, .65); opacity: 0; animation: setup-glow 6s 1.9s ease-in-out infinite; pointer-events: none; }
+.setup-tile + .setup-tile { animation-delay: 1.25s; }
+.setup-tile + .setup-tile::after { animation-delay: 2.7s; }
+.setup-tile:disabled { cursor: default; }
+.setup-tile.is-done { border-color: #46d98a; }
+.setup-tile.is-done::after { content: none; }
+.setup-tick { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #21b566; color: #fff; }
+.setup-tick svg { width: 15px; height: 15px; stroke-width: 3.4; }
+.setup-bell { transform-origin: 32px 8px; animation: setup-ring-bell 6s 2.8s ease-in-out infinite; }
+.setup-go {
+  position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 48px; padding: 8px 24px; border: 0; border-radius: 99px;
+  background: linear-gradient(180deg, #fff06a, #ffd400 50%, #f7ad00); box-shadow: 0 3px 0 #a86400, 0 0 16px rgba(255, 200, 40, .5); color: #1c0440; font: italic 800 18px/1.1 'Manrope', Arial, sans-serif; font-synthesis: style; letter-spacing: -.02em; text-transform: uppercase; cursor: pointer; animation: setup-rise .4s 1.35s ease-out both;
+}
+.setup-go svg { width: 18px; height: 18px; stroke-width: 3.4; }
+.setup-go::after { content: ''; position: absolute; inset: -6px; border: 3px solid #ffd34f; border-radius: 99px; box-shadow: 0 0 14px #ffae2b, inset 0 0 8px #ffae2b; opacity: 0; animation: setup-glow 6s 3.5s ease-in-out infinite; pointer-events: none; }
+.setup :is(.setup-go, .setup-tile):focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+.setup-help { margin: 0 0 14px; font-size: 13.5px; text-align: left; }
+.setup .setup-problem { margin: 0 auto 12px; color: #ffb9c4; }
+
+/* Drawn over the box and gone once it is there. */
+.setup-ring { position: absolute; z-index: 2; top: 50%; left: 50%; width: min(300px, 80vw); aspect-ratio: 1; margin: calc(min(300px, 80vw) * -.5) 0 0 calc(min(300px, 80vw) * -.5); pointer-events: none; opacity: 0; animation: setup-ring 1.25s ease-in-out both; }
+
+/* A phone held sideways: the dragon beside the words. */
+@media (max-height: 520px) and (min-width: 560px) {
+  .popup.setup { width: min(640px, 100vw); }
+  .setup .popup-card { --dragon: 236px; margin: 22px 26px 26px; padding: 14px 18px 14px 250px; }
+  .setup-dragon { bottom: -20px; left: 12px; margin: 0; }
+  .setup-ring { width: 230px; margin: -115px 0 0 -115px; }
+  .setup h2 { font-size: 19px; }
+  .setup-body > p { margin-top: 4px; font-size: 13.5px; }
+  .setup-tiles { margin: 9px 0 11px; }
+  .setup-tile { padding: 8px 6px; }
+  .setup-tile > svg { width: 48px; height: 48px; }
+  .setup-go { min-height: 44px; }
+}
+/* A short phone, held upright. */
+@media (max-height: 600px) and (max-width: 559px) { .setup .popup-card { --dragon: 168px; padding-top: 24px; } .setup-tile > svg { width: 50px; height: 50px; } }
+
+@keyframes setup-ring { 0% { opacity: 0; transform: scale(.25) rotate(-120deg); } 30% { opacity: 1; transform: scale(.62) rotate(40deg); } 70% { opacity: 1; transform: scale(1) rotate(190deg); } 100% { opacity: 0; transform: scale(1.08) rotate(260deg); } }
+@keyframes setup-card { 0% { opacity: 0; transform: perspective(900px) scale(.3) rotateX(-70deg) rotate(-8deg); } 100% { opacity: 1; transform: none; } }
+@keyframes setup-climb { from { opacity: 0; transform: translateY(75%); } to { opacity: 1; transform: none; } }
+@keyframes setup-rise { from { opacity: 0; transform: translateY(12px) scale(.94); } }
+@keyframes setup-glow { 0%, 16%, 100% { opacity: 0; } 5%, 11% { opacity: 1; } }
+@keyframes setup-ring-bell { 0%, 14%, 100% { transform: none; } 3%, 9% { transform: rotate(13deg); } 6%, 12% { transform: rotate(-13deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .setup .popup-card, .setup-dragon img, .setup-tile, .setup-tile::after, .setup-bell, .setup-go, .setup-go::after { animation: none; }
+  .setup-ring { display: none; }
+}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import config from '../../config'
 import { SLICE, pointsText, prizeList, sliceLabel, stopAngle, topPrize } from '../../dailySpin'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
@@ -11,6 +11,7 @@ import { Popup } from './Popup'
 import { SpinWinPopup } from './SpinWin'
 import './DailySpin.css'
 import { useRefreshes } from '../../live'
+import { setupGate } from '../../setupRules'
 
 const API = config.REST_API.DailySpin
 const SPIN_MS = 5000 // as long as the turn in DailySpin.css
@@ -159,6 +160,9 @@ export function DailySpinHome({ onWon }) {
   const [missionsNext, setMissionsNext] = useState(false)
   const [missions, setMissions] = useState([])
   const here = useRef(false)
+  // The "Get the best experience" pop-up goes first; the wheel opens when that one is closed.
+  const clear = useSyncExternalStore(setupGate.subscribe, setupGate.isClear)
+  const wheel = open && clear
   const load = useCallback(() => request(API.Me).then((data) => {
     // An answer from just before the spin was saved must not hide what was won.
     setSpin((current) => (current?.mine && data.spin && !data.spin.mine && data.spin.day === current.day ? current : data.spin))
@@ -180,7 +184,7 @@ export function DailySpinHome({ onWon }) {
   wheelOpen.current = open
   useEffect(() => { if (on && refreshes && !wheelOpen.current) load() }, [on, refreshes, load])
   // Remembered once it is really on the screen, not when the player left the page before that.
-  useEffect(() => { if (open && spin) shownFor = visit(spin.day) }, [open, spin])
+  useEffect(() => { if (wheel && spin) shownFor = visit(spin.day) }, [wheel, spin])
   useEffect(() => {
     if (!spin) return undefined
     const check = () => { if (!document.hidden && Date.now() >= Date.parse(spin.nextAt)) offer() }
@@ -222,7 +226,7 @@ export function DailySpinHome({ onWon }) {
         <span className="promo-copy"><strong>Daily Spin</strong><span>{text}</span></span>
         {ready ? <b className="spin-go">Spin now</b> : <Icon name="chevron" className="promo-go" />}
       </button>
-      {open && <SpinPopup key={spin.day} spin={spin} onResult={won} onClose={close} />}
+      {wheel && <SpinPopup key={spin.day} spin={spin} onResult={won} onClose={close} />}
       {prize !== null && !open && <SpinWinPopup points={prize} pointsPerDollar={spin.pointsPerDollar} onClose={() => setPrize(null)} />}
       {missionsNext && !open && prize === null && missions.length > 0 && <MissionsPopup missions={missions} onClose={() => setMissionsNext(false)} />}
     </div>
