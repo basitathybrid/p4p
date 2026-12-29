@@ -307,6 +307,26 @@ test('Promos, from switching on to points, refunds and removal', { skip: !ready 
     assert.equal((await switchLogin({ players: 5, points: 100 })).status, 200);
   }
 
+  // The same notice from two loads at the same moment: the second began before the first was saved,
+  // so it cannot see that one yet. It must get it all the same, not fail.
+  {
+    const { createNotification } = require('./notificationService');
+    const notice = { gameRoomId: 1, recipientRole: 'customer', recipientId: ana, title: 'Once', message: 'Only once.', eventKey: `promo-test-double:${start}`, metadata: { a: 1 } };
+    const second = await db.getConnection();
+    try {
+      await second.beginTransaction();
+      await second.query('SELECT COUNT(*) FROM notifications');
+      const saved = await createNotification(notice);
+      const again = await createNotification({ ...notice, connection: second });
+      await second.commit();
+      assert.deepEqual([again.id, again.metadata], [saved.id, { a: 1 }]);
+    } finally {
+      await second.rollback();
+      second.release();
+    }
+    assert.equal(await count('notifications WHERE event_key = ?', [notice.eventKey]), 1);
+  }
+
   // The platform owner switches Promos off for the room: running promos end.
   await db.query("INSERT INTO game_room_features (game_room_id, feature_key, enabled) VALUES (1, 'promos', 0) ON DUPLICATE KEY UPDATE enabled = 0");
   assert.equal((await call('GET', 'promos/me', player)).status, 403);

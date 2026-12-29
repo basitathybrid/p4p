@@ -134,7 +134,10 @@ async function createNotification({
     ],
   );
 
-  const [rows] = await connection.query('SELECT * FROM notifications WHERE id = ?', [result.insertId]);
+  // FOR UPDATE reads the row as it is now. A plain read shows what was there when the transaction
+  // began, so a notice that another request made in the meantime would be missing. The insert
+  // above already holds this row, so nobody waits for longer.
+  const [rows] = await connection.query('SELECT * FROM notifications WHERE id = ? FOR UPDATE', [result.insertId]);
   return mapNotification(rows[0]);
 }
 
