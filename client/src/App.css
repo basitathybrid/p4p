@@ -11029,8 +11029,28 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 .cm-banners-track::-webkit-scrollbar { display: none; }
 
+/* With the community name under it, the picture runs on behind the name (Damian, 2026-12-29): the
+   same picture upside down and blurred, so its colours carry on, fading out before the cards. */
+.cm-banners.is-named { --blend: clamp(58px, 17vw, 104px); }
+.cm-banners.is-named .cm-banners-track {
+  --edge: calc(100% - var(--blend));
+  padding-bottom: var(--blend);
+  -webkit-mask-image: linear-gradient(#000 var(--edge), rgba(0, 0, 0, 0.7) calc(var(--edge) + var(--blend) * 0.3), rgba(0, 0, 0, 0.32) calc(var(--edge) + var(--blend) * 0.65), transparent);
+  mask-image: linear-gradient(#000 var(--edge), rgba(0, 0, 0, 0.7) calc(var(--edge) + var(--blend) * 0.3), rgba(0, 0, 0, 0.32) calc(var(--edge) + var(--blend) * 0.65), transparent);
+}
+/* Just under the picture, clear of the words many of them have at the bottom. */
+.cm-banners.is-named .cm-banners-dots { bottom: calc(var(--blend) - 8px); }
+/* The sharp picture fades into the blurred one, so there is no line where it ends. */
+.cm-banners.is-named .cm-banner > :is(img, canvas) {
+  -webkit-mask-image: linear-gradient(#000 90%, transparent);
+  mask-image: linear-gradient(#000 90%, transparent);
+}
+.cm-banner-blend { position: absolute; z-index: -1; top: 88%; left: 0; right: 0; height: calc(12% + var(--blend)); overflow: hidden; pointer-events: none; }
+.cm-banner .cm-banner-blend img { position: absolute; top: -30px; left: 0; height: auto; aspect-ratio: var(--shape, 3); transform: scale(1.12, -1); filter: blur(clamp(12px, 3vw, 26px)) brightness(0.62) saturate(1.15); }
+
 .cm-banner {
   position: relative;
+  isolation: isolate;
   flex: 0 0 100%;
   aspect-ratio: var(--shape, 3);
   scroll-snap-align: start;
@@ -11105,6 +11125,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .customer-shell .cm-banners { --gap-top: 18px; --banner: calc(100% + 44px); width: var(--banner); margin: calc(-1 * var(--gap-top)) calc(50% - var(--banner) / 2) 0; }
 .customer-shell .cm-banners::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 13%; background: linear-gradient(#12051f, rgba(18, 5, 31, 0.5) 40%, transparent); pointer-events: none; }
 .customer-shell .cm-banners.is-page { --banner: min(100% + 44px, 760px, 90dvh); margin-bottom: 8px; }
+.customer-shell .cm-banners.is-named { margin-bottom: calc(-1 * var(--blend)); }
 .customer-shell .cm-community { margin-bottom: 14px; }
 @media (max-width: 1024px) {
   .customer-shell .cm-banners { --banner: 100vw; }
@@ -11127,6 +11148,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 /* The community name the master account set: silver and gold on one line under the banners. */
 .cm-community {
+  position: relative;
+  z-index: 1;
   container-type: inline-size;
   display: grid;
   justify-items: center;

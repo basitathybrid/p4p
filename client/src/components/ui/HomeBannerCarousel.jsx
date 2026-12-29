@@ -158,18 +158,24 @@ export function HomeBannerCarousel({ onPage = false }) {
     return () => { window.clearTimeout(timerRef.current); document.removeEventListener('visibilitychange', wait) }
   }, [current, banners.length, drawnWidth])
 
-  const nameBlock = communityName && !onPage ? <CommunityName name={communityName} /> : null
+  const named = Boolean(communityName) && !onPage
+  const nameBlock = named ? <CommunityName name={communityName} /> : null
 
   if (!banners.length) return nameBlock
 
   return (
     <>
-    <section className={`cm-banners${onPage ? ' is-page' : ' is-home'}`} aria-roledescription="carousel" aria-label="Featured">
+    <section className={`cm-banners${onPage ? ' is-page' : ' is-home'}${named ? ' is-named' : ''}`} aria-roledescription="carousel" aria-label="Featured">
       <div className="cm-banners-track" ref={trackRef}>
         {banners.map((banner, index) => (
           <div className="cm-banner" key={banner.id} aria-roledescription="slide" aria-label={`${index + 1} of ${banners.length}`}>
             <img crossOrigin="anonymous" onError={loadPlain} src={config.REST_API.Banners.Image(banner.id, banner.version)} alt="" loading={index === 0 ? 'eager' : 'lazy'} draggable="false" />
             {index === moving && <BannerMotion key={drawnWidth} src={config.REST_API.Banners.Image(banner.id, banner.version)} />}
+            {named && (
+              <span className="cm-banner-blend" aria-hidden="true">
+                <img crossOrigin="anonymous" onError={loadPlain} src={config.REST_API.Banners.Image(banner.id, banner.version)} alt="" loading={index === 0 ? 'eager' : 'lazy'} draggable="false" />
+              </span>
+            )}
           </div>
         ))}
       </div>
