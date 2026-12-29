@@ -1,5 +1,6 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import dragon from '../../assets/dragon/peek.png'
+import hands from '../../assets/dragon/peek-hands.png'
 import { installStore, startInstall } from '../../installApp'
 import { useRefreshes } from '../../live'
 import { turnOnPush } from '../../pushApp'
@@ -16,24 +17,25 @@ const PICTURE_MS = 2500
 const token = () => window.localStorage.getItem('p4p_customer_token')
 const due = () => { try { return isDue(window.sessionStorage.getItem(SHOWN_KEY), token()) } catch { return false } }
 
-// The gold ring the box comes out of.
-const SPARKS = [[100, 6, 3], [168, 36, 2], [194, 96, 3.4], [166, 168, 2.2], [98, 194, 2.8], [30, 162, 2], [7, 104, 3], [38, 30, 2.4]]
-function Ring() {
+// A fine line of gold light that draws the frame: two halves, from opposite corners.
+function Frame() {
   return (
-    <svg className="setup-ring" viewBox="-12 -12 224 224" aria-hidden="true">
+    <svg className="setup-frame" aria-hidden="true">
       <defs>
-        <linearGradient id="setup-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fffbe0" /><stop offset=".4" stopColor="#ffd34f" /><stop offset="1" stopColor="#ff9d1c" /></linearGradient>
-        <linearGradient id="setup-gold-fade" x1="1" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#ffe58a" /><stop offset="1" stopColor="#ff9d1c" stopOpacity="0" /></linearGradient>
+        <linearGradient id="setup-gold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#fff3c4" /><stop offset=".35" stopColor="#e9b949" /><stop offset=".7" stopColor="#b98127" /><stop offset="1" stopColor="#ffe9a8" /></linearGradient>
       </defs>
-      <circle cx="100" cy="100" r="92" fill="none" stroke="#ffae2b" strokeWidth="13" opacity=".16" />
-      <circle cx="100" cy="100" r="92" fill="none" stroke="#ffc83d" strokeWidth="7" opacity=".28" />
-      <circle cx="100" cy="100" r="92" fill="none" stroke="url(#setup-gold)" strokeWidth="3" />
-      <circle cx="102" cy="99" r="95" fill="none" stroke="url(#setup-gold-fade)" strokeWidth="1.8" />
-      <circle cx="97" cy="102" r="88" fill="none" stroke="url(#setup-gold-fade)" strokeWidth="1.4" />
-      {SPARKS.map(([x, y, size]) => <circle key={x} cx={x} cy={y} r={size} fill="#fff6c8" />)}
+      {['', ' is-half'].map((half) => (
+        <g key={half} className={half.trim()}>
+          <rect className="setup-line" width="100%" height="100%" rx="27" pathLength="100" />
+          <rect className="setup-light" width="100%" height="100%" rx="27" pathLength="100" />
+        </g>
+      ))}
     </svg>
   )
 }
+
+// Gold dust in the light behind the dragon: left (%), size (px), start (s).
+const DUST = [[6, 4, 0], [18, 3, 2.6], [30, 3, 4.4], [60, 3, 1.3], [74, 4, 3.5], [86, 3, .6], [96, 4, 5.2]]
 
 const PhonePicture = () => (
   <svg viewBox="0 0 64 64" aria-hidden="true">
@@ -56,7 +58,7 @@ const BellPicture = () => (
   <svg viewBox="0 0 64 64" aria-hidden="true">
     <defs><linearGradient id="setup-bell" x1=".2" y1="0" x2=".8" y2="1"><stop offset="0" stopColor="#fff3a0" /><stop offset=".45" stopColor="#ffd01f" /><stop offset="1" stopColor="#f08a00" /></linearGradient></defs>
     <path d="M10 17c-4 5-5 12-3 18M16 20c-2.6 3.6-3.4 8-2.2 12M54 17c4 5 5 12 3 18M48 20c2.6 3.6 3.4 8 2.2 12" fill="none" stroke="#ffd23c" strokeWidth="2.8" strokeLinecap="round" />
-    <g className="setup-bell">
+    <g>
       <circle cx="32" cy="9.5" r="4" fill="url(#setup-bell)" />
       <path d="M26.5 50a5.6 5.6 0 0 0 11 0Z" fill="#e88500" />
       <path d="M32 11c-9 0-14.500 6.600-14.500 15.500 0 10-2.200 13.500-5 16.700-1.700 2-.6 4.800 2 4.800h35c2.600 0 3.700-2.800 2-4.800-2.800-3.200-5-6.700-5-16.700C46.500 17.600 41 11 32 11Z" fill="url(#setup-bell)" />
@@ -85,6 +87,9 @@ function lead({ home, bell }, computer) {
   return 'You will hear from us when there is something for you.'
 }
 
+// The dialog puts the keyboard here first, not on the X with a ring around it.
+const startHere = (title) => title?.setAttribute('autofocus', '')
+
 function SetupBox({ plan, computer, busy, problem, onClose }) {
   const { home, bell } = plan
   const left = home === 'todo' || bell === 'todo'
@@ -93,10 +98,15 @@ function SetupBox({ plan, computer, busy, problem, onClose }) {
   const next = home === 'todo' ? startInstall : turnOnPush
   return (
     <Popup className="setup" labelledBy="setup-title" describedBy="setup-lead" onClose={onClose}>
-      <Ring />
-      <span className="setup-dragon" aria-hidden="true"><img src={dragon} alt="" width="840" height="623" /></span>
+      <div className="setup-stage" aria-hidden="true">
+        <span className="setup-halo" />
+        {DUST.map(([left, size, start]) => <i key={left} className="setup-dust" style={{ left: `${left}%`, width: size, height: size, animationDelay: `${start + 1.6}s` }} />)}
+        <span className="setup-dragon"><img src={dragon} alt="" width="840" height="560" /></span>
+        <img className="setup-hands" src={hands} alt="" width="840" height="142" />
+      </div>
+      <Frame />
       <div className="setup-body">
-        <h2 id="setup-title">{allSet ? <>You’re <b>all set!</b></> : <>Get the best <b>experience!</b></>}</h2>
+        <h2 id="setup-title" tabIndex={-1} ref={startHere}>{allSet ? <>You’re <b>all set!</b></> : <>Get the best <b>experience!</b></>}</h2>
         <p id="setup-lead">{lead(plan, computer)}</p>
         <div className="setup-tiles">
           {home && <Tile picture={<PhonePicture />} label={computer ? 'Install the app' : 'Add to Home Screen'} state={home} onClick={startInstall} />}
@@ -136,12 +146,11 @@ export function SetupPopup() {
       setOpen(true)
       return true
     }
-    // With the dragon's picture ready, so it never climbs up late; a slow connection does not hold it back for long.
+    // With the dragon's pictures ready, so it never climbs up late; a slow connection does not hold it back for long.
     let timer = 0
     let gone = false
-    const picture = new Image()
-    picture.src = dragon
-    Promise.race([picture.decode().catch(() => {}), new Promise((resolve) => { setTimeout(resolve, PICTURE_MS) })]).then(() => {
+    const ready = Promise.all([dragon, hands].map((src) => { const picture = new Image(); picture.src = src; return picture.decode().catch(() => {}) }))
+    Promise.race([ready, new Promise((resolve) => { setTimeout(resolve, PICTURE_MS) })]).then(() => {
       if (gone || show()) return
       timer = setInterval(() => { if (show()) clearInterval(timer) }, 1000)
     })
