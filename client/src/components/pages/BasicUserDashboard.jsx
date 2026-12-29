@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { initials } from '../../initials'
 import { useProfilePicture } from '../../useProfilePicture'
@@ -13,6 +14,7 @@ import { PlayerFilters } from '../ui/PlayerFilters'
 import { EMPTY_PLAYER_FILTERS } from '../../playerFilters'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { TierPicture } from '../ui/TierPicture'
+import { ReviewButton, ReviewField, ReviewNote, ReviewPlayer, ReviewTop } from '../ui/ReviewSheet'
 import { StaffTitle, TilePicture } from '../ui/PageTitle'
 
 function formatPhone(phone) {
@@ -106,6 +108,11 @@ function BasicTierThresholds() {
 }
 
 function BasicUserTable() {
+  const location = useLocation()
+  const navigate = useNavigate()
+  const compact = useIsCompactLayout()
+  // On phones and tablets a player opens as a screen of its own; swiping back returns to the list.
+  const openedPhone = compact ? location.state?.opened || '' : ''
   const [customers, setCustomers] = useState([])
   const [selectedPhone, setSelectedPhone] = useState('')
   const [loading, setLoading] = useState(true)
@@ -215,6 +222,46 @@ function BasicUserTable() {
     }
   }
 
+  const openPlayer = (phone) => {
+    setSelectedPhone(phone)
+    if (!compact) return
+    navigate(location.pathname, { state: { opened: phone } })
+    window.scrollTo(0, 0)
+  }
+  const field = (key, extra) => ({ value: editForm[key], onChange: (event) => updateEditForm(key, event.target.value), disabled: savingProfile, ...extra })
+  const box = (key, icon, label, extra) => <ReviewField icon={icon} label={label} {...(canEditProfile ? { input: field(key, extra) } : { value: selectedCustomer?.[key] })} />
+  const details = selectedCustomer && (
+    <div className="rv">
+      <div className="rv-body">
+        <ReviewPlayer name={selectedCustomer.name} phone={formatPhone(selectedCustomer.phone)} status={selectedCustomer.status} />
+        {box('name', 'user', 'Name')}
+        <ReviewField icon="phone" label="Phone Number" value={formatPhone(selectedCustomer.phone)} />
+        {box('email', 'mail', 'Email Address', { type: 'email' })}
+        {box('playerMobileId', 'card', 'Player Mobile ID')}
+        {box('playerId', 'hash', 'Player ID', { inputMode: 'numeric' })}
+        <ReviewField icon="layers" label="Tier" value={selectedCustomer.rewardTier} />
+        {selectedCustomer.status === 'pending_review' && <ReviewNote>A supervisor approves or rejects this application.</ReviewNote>}
+        {profileStatus.message && <div className={`status-banner ${profileStatus.type}`} role="alert">{profileStatus.message}</div>}
+        {canChangeStatus && (
+          <div className="rv-buttons">
+            {canEditProfile && <ReviewButton tone="save" icon="check" onClick={saveProfileChanges} disabled={savingProfile}>{savingProfile ? 'Saving...' : 'Save'}</ReviewButton>}
+            <ReviewButton tone={canEditProfile ? 'no' : 'yes'} icon={canEditProfile ? 'x' : 'check'} onClick={changeCustomerStatus} disabled={changingStatus}>{changingStatus ? 'Updating...' : canEditProfile ? 'Reject' : 'Approve'}</ReviewButton>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+
+  if (openedPhone && openedPhone === selectedPhone && details) {
+    return (
+      <div className="rv-screen">
+        <ReviewTop title="Player Details" onBack={() => navigate(-1)} />
+        {details}
+        <div className="profile-panel-card card-light rv-usage"><CustomerUsageProfile phone={selectedCustomer.phone} role="basic" /></div>
+      </div>
+    )
+  }
+
   return (
     <div className="basic-user-layout">
       <div className="table-panel">
@@ -249,11 +296,11 @@ function BasicUserTable() {
                   className={selectedPhone === customer.phone ? 'selected-customer-row' : ''}
                   tabIndex={0}
                   aria-selected={selectedPhone === customer.phone}
-                  onClick={() => setSelectedPhone(customer.phone)}
+                  onClick={() => openPlayer(customer.phone)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                       event.preventDefault()
-                      setSelectedPhone(customer.phone)
+                      openPlayer(customer.phone)
                     }
                   }}
                 >
@@ -278,37 +325,12 @@ function BasicUserTable() {
         </div>
       </div>
 
-      <aside className="profile-panel">
+      {!compact && <aside className="profile-panel">
         <div className="profile-panel-card card-light">
-          <div className="panel-title-row"><h3>{selectedCustomer?.name || 'Select a player'}</h3><button className="close-btn">×</button></div>
-          <div className="customer-phone">{formatPhone(selectedCustomer?.phone)}</div>
-          {canChangeStatus && (
-            <button type="button" className="clear-button basic-status-toggle" onClick={changeCustomerStatus} disabled={changingStatus}>
-              {changingStatus ? 'Updating...' : selectedCustomer.status === 'approved' ? 'Mark Rejected' : 'Mark Approved'}
-            </button>
-          )}
-          {canEditProfile ? (
-            <div className="basic-profile-edit">
-              <label className="basic-profile-field"><span>Name</span><input value={editForm.name} onChange={(event) => updateEditForm('name', event.target.value)} /></label>
-              <label className="basic-profile-field"><span>Email Address</span><input type="email" value={editForm.email} onChange={(event) => updateEditForm('email', event.target.value)} /></label>
-              <label className="basic-profile-field"><span>Player Mobile ID</span><input value={editForm.playerMobileId} onChange={(event) => updateEditForm('playerMobileId', event.target.value)} /></label>
-              <label className="basic-profile-field"><span>Player ID</span><input value={editForm.playerId} onChange={(event) => updateEditForm('playerId', event.target.value)} /></label>
-              {profileStatus.message && <div className={`status-banner ${profileStatus.type}`} role="alert">{profileStatus.message}</div>}
-              <button type="button" className="clear-button basic-profile-save" onClick={saveProfileChanges} disabled={savingProfile}>
-                {savingProfile ? 'Saving...' : 'Save Changes'}
-              </button>
-            </div>
-          ) : (
-            <div className="info-block">
-              <div className="info-row"><span>Email Address</span><strong>{selectedCustomer?.email || '—'}</strong></div>
-              <div className="info-row"><span>Player Mobile ID</span><strong>{selectedCustomer?.playerMobileId || '—'}</strong></div>
-              <div className="info-row"><span>Player ID</span><strong>{selectedCustomer?.playerId || '—'}</strong></div>
-            </div>
-          )}
-
-          <CustomerUsageProfile phone={selectedCustomer?.phone} role="basic" />
+          {details || <div className="panel-title-row"><h3>Select a player</h3></div>}
+          {details && <div className="rv-usage"><CustomerUsageProfile phone={selectedCustomer.phone} role="basic" /></div>}
         </div>
-      </aside>
+      </aside>}
     </div>
   )
 }

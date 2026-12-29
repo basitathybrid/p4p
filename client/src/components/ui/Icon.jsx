@@ -11,6 +11,8 @@ export function Icon({ name, className = '' }) {
 
   const icons = {
     link: (<svg {...common}><path d="M10 14a4 4 0 0 0 5.7 0l3.3-3.3a4 4 0 0 0-5.7-5.7l-1.4 1.4" /><path d="M14 10a4 4 0 0 0-5.7 0L5 13.3A4 4 0 0 0 10.7 19l1.4-1.4" /></svg>),
+    hash: (<svg {...common}><path d="M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h16M3.5 15h16" /></svg>),
+    'user-search': (<svg {...common}><circle cx="9.5" cy="8" r="3.8" /><path d="M3 20c.3-3.900 2.900-6.200 6.500-6.200 1 0 1.900.2 2.700.5" /><circle cx="16.500" cy="16" r="3.300" /><path d="m19 18.500 2.300 2.300" /></svg>),
     clock: (<svg {...common}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.2V12l3.2 2" /></svg>),
     present: (<svg {...common}><rect x="3.5" y="8" width="17" height="4" rx="1" /><path d="M5 12v8h14v-8M12 8v12M12 8C10.5 4 6.5 3 6.5 5.8 6.5 7.6 9 8 12 8zM12 8c1.5-4 5.5-5 5.5-2.2C17.5 7.6 15 8 12 8z" /></svg>),
     layers: (<svg {...common}><path d="M12 3.5 21 8l-9 4.5L3 8z" /><path d="m3.5 12 8.5 4.3 8.5-4.3M3.5 16l8.5 4.3 8.5-4.3" /></svg>),

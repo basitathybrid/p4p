@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useLocation } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import roles from '../../data/roles'
 import config from '../../config'
 import { initials } from '../../initials'
@@ -13,6 +13,7 @@ import { uploadProblem } from '../../uploadFiles'
 import { useIsMasterSupervisor } from '../../bannerAccess'
 import { useRoomFeatures } from '../../roomFeatures'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
+import { ReviewButton, ReviewField, ReviewNote, ReviewPlayer, ReviewTop } from '../ui/ReviewSheet'
 import { StaffPushLine } from '../ui/StaffPush'
 import { SupervisorMobileHome } from '../ui/SupervisorMobileHome'
 import { RoomLinkBox } from '../ui/RoomLinkBox'
@@ -109,6 +110,13 @@ const SIDE_SECTIONS = ['uploads', 'tiers']
 
 function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = false, sections = approvalsOnly ? ['approvals'] : DASHBOARD_SECTIONS }) {
   const location = useLocation()
+  const navigate = useNavigate()
+  const compact = useIsCompactLayout()
+  const loadedRef = useRef(false)
+  // On phones and tablets an application opens as a screen of its own. It is a step in the browser's
+  // history, so swiping back returns to the list.
+  const linkedPhone = new URLSearchParams(location.search).get('application')
+  const openedPhone = approvalsOnly && compact ? location.state?.opened || linkedPhone || '' : ''
   const show = (section) => sections.includes(section)
   const showMain = MAIN_SECTIONS.some(show)
   const showSide = SIDE_SECTIONS.some(show)
@@ -194,8 +202,10 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
   }
 
   useEffect(() => {
-    const phone = new URLSearchParams(location.search).get('application')
-    loadApplications(phone)
+    // Opening an application, or going back to the list after a decision, needs no new list.
+    if (loadedRef.current && (location.state?.opened || location.state?.decided)) return
+    loadedRef.current = true
+    loadApplications(location.state?.opened || linkedPhone)
     if (location.hash === '#pending-applications') {
       document.getElementById(location.hash.slice(1))?.scrollIntoView()
     }
@@ -227,6 +237,11 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
 
   const selectApplication = async (phone) => {
     setSelectedPhone(phone)
+    if (approvalsOnly && compact) {
+      setStatus({ type: 'idle', message: '' })
+      navigate(location.pathname, { state: { opened: phone } })
+      window.scrollTo(0, 0)
+    }
     try {
       const response = await fetch(config.REST_API.Review.GetApplicationByPhone(phone), {
         headers: SUPERVISOR_HEADERS(),
@@ -298,6 +313,10 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
       }
 
       await loadApplications()
+      if (openedPhone) {
+        navigate(location.pathname, { replace: true, state: { decided: true } })
+        window.scrollTo(0, 0)
+      }
       notifyCustomerStatusUpdated()
       setStatus({ type: 'success', message: `Application ${decision}. SMS notification ${data.sms?.mode === 'twilio' ? 'sent' : 'mocked'}.` })
     } catch (error) {
@@ -457,9 +476,54 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
     </section>
   )
 
+  const field = (name, extra) => ({ name, value: form[name], onChange: handleChange, disabled: saving, ...extra })
+  const details = selectedApplication && (
+    <div className="rv">
+      <div className="rv-body">
+        <ReviewPlayer name={form.name} phone={form.phone} status={selectedApplication.status} />
+        <ReviewField icon="user" label="Name" input={field('name')} />
+        <ReviewField icon="phone" label="Phone Number" value={form.phone} />
+        <ReviewField icon="mail" label="Email Address" input={field('email', { type: 'email' })} />
+        <ReviewField icon="card" label="Player Mobile ID" input={field('playerMobileId')} />
+        <ReviewField icon="hash" label="Player ID" wide input={field('playerId', { inputMode: 'numeric', maxLength: 19, className: 'is-key' })} error={playerIdError} />
+        <div className="rv-pair">
+          <ReviewField icon="layers" label="Status" value={form.status} />
+          <ReviewField icon="shield" label="Verify Account" value={selectedApplication.detailsSentAt ? `Sent ${new Date(selectedApplication.detailsSentAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : 'Not sent yet'} />
+        </div>
+        <details className="rv-more" key={selectedApplication.phone}>
+          <summary><Icon name="link" /> Facebook, Instagram, Telegram <Icon name="chevron-down" /></summary>
+          <div className="rv-more-body">
+            <ReviewField icon="facebook" label="Facebook Link" input={field('facebook')} />
+            <ReviewField icon="instagram" label="Instagram Handle" input={field('instagram')} />
+            <ReviewField icon="telegram" label="Telegram ID" input={field('telegram')} />
+          </div>
+        </details>
+        {missingRequiredFields && <ReviewNote>Player ID (7-digit number) and Player Mobile ID are required before this application can be approved.</ReviewNote>}
+        <div className="rv-buttons">
+          <ReviewButton tone="yes" icon="check" onClick={() => handleDecision('approved')} disabled={saving || missingApprovalFields}>Approve</ReviewButton>
+          <ReviewButton tone="no" icon="x" onClick={() => handleDecision('rejected')} disabled={saving}>Reject</ReviewButton>
+        </div>
+      </div>
+    </div>
+  )
+
+  if (openedPhone && openedPhone === selectedPhone && details) {
+    return (
+      <div className="rv-screen">
+        <ReviewTop
+          title="Application Details"
+          onBack={() => (location.state?.opened ? navigate(-1) : navigate(location.pathname, { replace: true }))}
+          action={<Link className="rv-square" to="/supervisor/customers" aria-label="Find a player"><Icon name="user-search" /></Link>}
+        />
+        {status.message && <div className={`status-banner ${status.type}`} role="status">{status.message}</div>}
+        {details}
+      </div>
+    )
+  }
+
   return (
     <>
-    <div className={`supervisor-layout${approvalsOnly ? ' supervisor-approvals-layout' : ''}${approvalsOnly && !selectedApplication ? ' supervisor-approvals-empty' : ''}${showMain && showSide ? '' : ' supervisor-layout-single'}`}>
+    <div className={`supervisor-layout${approvalsOnly ? ' supervisor-approvals-layout' : ''}${approvalsOnly && (!selectedApplication || compact) ? ' supervisor-approvals-empty' : ''}${showMain && showSide ? '' : ' supervisor-layout-single'}`}>
       {showMain && (
       <div className="supervisor-main">
         {show('approvals') && (
@@ -502,63 +566,10 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
           {fullDashboard && <button className="ghost-link">View all pending applications</button>}
         </div>
 
-        {selectedApplication && (
+        {details && !(approvalsOnly && compact) && (
         <div className="supervisor-details card-light">
-          <div className="detail-meta">Application Details</div>
-          <div className="detail-name-row">
-            <div className="detail-avatar">{initials(form.name, '--')}</div>
-            <div>
-              <h3>{form.name}</h3>
-              <div>{form.phone}</div>
-            </div>
-          </div>
-          <div className="detail-grid">
-            <label>
-              <span>Name</span>
-              <input name="name" autoComplete="name" value={form.name} onChange={handleChange} disabled={saving} />
-            </label>
-            <div><span>Phone Number</span><strong>{form.phone || '-'}</strong></div>
-            <label>
-              <span>Email Address</span>
-              <input name="email" type="email" autoComplete="email" value={form.email} onChange={handleChange} disabled={saving} />
-            </label>
-            <label>
-              <span>Player Mobile ID</span>
-              <input name="playerMobileId" autoComplete="off" value={form.playerMobileId} onChange={handleChange} disabled={saving} />
-            </label>
-            <label>
-              <span>Player ID</span>
-              <input type="number" name="playerId" autoComplete="off" value={form.playerId} onChange={handleChange} min="1" step="1" className={playerIdError ? 'input-error' : ''} disabled={saving} />
-              {playerIdError && <span className="field-error-msg">{playerIdError}</span>}
-            </label>
-            <label>
-              <span>Facebook Link</span>
-              <input name="facebook" autoComplete="off" value={form.facebook} onChange={handleChange} disabled={saving} />
-            </label>
-            <label>
-              <span>Instagram Handle</span>
-              <input name="instagram" autoComplete="off" value={form.instagram} onChange={handleChange} disabled={saving} />
-            </label>
-            <label>
-              <span>Telegram ID</span>
-              <input name="telegram" autoComplete="off" value={form.telegram} onChange={handleChange} disabled={saving} />
-            </label>
-            <div><span>Status</span><strong>{form.status}</strong></div>
-            <div><span>Verify your account</span><strong>{selectedApplication.detailsSentAt ? `✓ Details sent on ${new Date(selectedApplication.detailsSentAt).toLocaleString('en-US')}` : 'Not sent yet'}</strong></div>
-          </div>
-          {missingRequiredFields && (
-            <div className="field-error">Player ID (7-digit number) and Player Mobile ID are required before this application can be approved.</div>
-          )}
-          <div className="approval-actions">
-            <button
-              className="approve-btn"
-              onClick={() => handleDecision('approved')}
-              disabled={saving || missingApprovalFields}
-            >
-              Approve
-            </button>
-            <button className="reject-btn" onClick={() => handleDecision('rejected')} disabled={saving}>Reject</button>
-          </div>
+          <h3 className="rv-heading">Application Details</h3>
+          {details}
         </div>
         )}
         {approvedMembersList}
@@ -727,7 +738,7 @@ export function SupervisorPage() {
 export function SupervisorApprovalsPage() {
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact approvals-page-header">
+      <div className="page-header compact approvals-page-header rv-hides">
         <div className="page-header-copy">
           <span className="page-header-kicker">Customer onboarding</span>
           <StaffTitle picture="approvals">Members Approval</StaffTitle>
