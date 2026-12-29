@@ -141,7 +141,7 @@ function AppShell({ route, children }) {
     // Only while a promo is on.
     ...(roomFeatures.promos === true ? [{ label: 'Promos', picture: PICTURES.promos, to: '/customer/promos' }] : []),
     { label: 'Cashback', picture: cashbackPicture, to: '/customer/cashback' },
-    { label: 'Birthday Freeplay', picture: birthdayPicture, to: '/customer/birthday' },
+    { label: 'Birthday Rewards', picture: birthdayPicture, to: '/customer/birthday' },
     { label: 'Refer a Friend', picture: referFriendPicture, to: '/customer/refer' },
     { label: 'Settings', picture: settingsPicture, to: '/customer/settings' },
     { label: 'Chat With Us', picture: chatPicture, to: '/customer/chat' },

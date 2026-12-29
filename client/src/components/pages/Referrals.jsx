@@ -76,7 +76,7 @@ function InviteCard({ invite, rules }) {
   const left = Math.max(0, rules.minDeposit - invite.deposited)
   const text = {
     rewarded: invite.dollars ? `You got ${formatMoney(invite.dollars)} for joining. Enjoy!` : 'Your invite is complete.',
-    needs_id: `Verify your ID on the Birthday Freeplay page and deposit ${formatMoney(rules.minDeposit)}. Then our team will review your ${formatMoney(rules.friendReward)} reward.`,
+    needs_id: `Verify your ID on the Birthday Rewards page and deposit ${formatMoney(rules.minDeposit)}. Then our team will review your ${formatMoney(rules.friendReward)} reward.`,
     approved: `Deposit ${formatMoney(left)} more and our team will review your ${formatMoney(rules.friendReward)} reward.`,
     review: `You reached ${formatMoney(rules.minDeposit)}. Our team is reviewing your ${formatMoney(rules.friendReward)} reward.`,
   }[invite.stage]
@@ -121,7 +121,7 @@ function PlayerReferrals() {
               <ol className="ref-steps">
                 <li><b>Share your link</b><span>Send it to a friend who is new here.</span></li>
                 <li><b>They sign up</b><span>With your code, and verify their phone by text.</span></li>
-                {rules.requireId && <li><b>They verify their ID</b><span>On their Birthday Freeplay page.</span></li>}
+                {rules.requireId && <li><b>They verify their ID</b><span>On their Birthday Rewards page.</span></li>}
                 <li><b>They deposit {formatMoney(rules.minDeposit)}</b><span>In one deposit or a few.</span></li>
                 <li><b>We approve, points arrive</b><span>{rules.inviterReward && rules.friendReward ? 'For both of you.' : rules.inviterReward ? 'For you.' : 'For your friend.'}</span></li>
               </ol>
@@ -218,7 +218,7 @@ function ReferralSettings({ settings, pointsPerDollar, onSaved }) {
       <label className="gc-toggle">
         <input type="checkbox" checked={draft.requireId} onChange={(event) => change({ requireId: event.target.checked })} />
         <span aria-hidden="true" />
-        <em>{draft.requireId ? 'On: the friend must also verify their ID (on the Birthday Freeplay page)' : 'Off: the friend does not need to verify their ID'}</em>
+        <em>{draft.requireId ? 'On: the friend must also verify their ID (on the Birthday Rewards page)' : 'Off: the friend does not need to verify their ID'}</em>
       </label>
       <SettingSuggestions kind="referrals" draft={draft} onChoose={change} />
       <div className="ref-fields">

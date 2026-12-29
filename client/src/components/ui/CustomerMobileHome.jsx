@@ -169,7 +169,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     // Only while a promo is on.
     ...(features.promos === true ? [{ label: 'Promos', picture: PICTURES.promos, motion: 'promos', to: '/customer/promos' }] : []),
     { label: 'Cashback', picture: cashbackPicture, motion: 'cashback', to: '/customer/cashback' },
-    { label: 'Birthday Freeplay', picture: birthdayPicture, motion: 'birthday', to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
+    { label: 'Birthday Rewards', picture: birthdayPicture, motion: 'birthday', to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
     { label: 'Claim Game Credit', picture: claimCreditPicture, motion: 'claim', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
     { label: 'My Profile', picture: myProfilePicture, motion: 'profile', to: '/customer/profile' },
     { label: 'Refer a Friend', picture: referFriendPicture, motion: 'refer', to: '/customer/refer' },

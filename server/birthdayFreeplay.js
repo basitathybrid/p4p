@@ -289,7 +289,7 @@ async function tellRejected(conn, row, actor, reasonText, reason = 'id_check') {
     recipientRole: 'customer',
     recipientId: row.customer_phone,
     title: "We couldn't verify your ID",
-    message: `${reasonText} You can try again on the Birthday Freeplay page.`,
+    message: `${reasonText} You can try again on the Birthday Rewards page.`,
     type: 'warning',
     eventKey: `birthday-rejected:${row.id}`,
     actionUrl: '/customer/birthday',
@@ -327,7 +327,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
 // Once the ID check is on, it is the only way: photos are no longer taken here.
 router.post('/me/verification', requireCustomerAuth,
   (req, res, next) => (idChecks.isOn()
-    ? res.status(403).json({ success: false, code: 'USE_ID_CHECK', message: 'We now check IDs with Didit. Open Birthday Freeplay again and tap Verify my birthday.' })
+    ? res.status(403).json({ success: false, code: 'USE_ID_CHECK', message: 'We now check IDs with Didit. Open Birthday Rewards again and tap Verify my birthday.' })
     : next()),
   express.raw({ type: () => true, limit: MAX_ID_BYTES }),
   async (req, res) => {

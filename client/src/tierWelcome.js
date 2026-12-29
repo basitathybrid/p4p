@@ -57,6 +57,6 @@ export function setupSteps({ hasPhoto, birthday }) {
     { key: 'account', label: 'Account approved', done: true },
     { key: 'photo', label: 'Add your photo', done: Boolean(hasPhoto), to: '/customer/settings' },
   ]
-  if (birthday) steps.push({ key: 'birthday', label: 'Set up birthday freeplay', done: ['pending', 'verified'].includes(birthday.status), to: '/customer/birthday' })
+  if (birthday) steps.push({ key: 'birthday', label: 'Set up Birthday Rewards', done: ['pending', 'verified'].includes(birthday.status), to: '/customer/birthday' })
   return steps
 }
