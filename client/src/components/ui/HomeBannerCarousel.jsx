@@ -174,6 +174,7 @@ export function HomeBannerCarousel({ onPage = false }) {
             {named && (
               <span className="cm-banner-blend" aria-hidden="true">
                 <img crossOrigin="anonymous" onError={loadPlain} src={config.REST_API.Banners.Image(banner.id, banner.version)} alt="" loading={index === 0 ? 'eager' : 'lazy'} draggable="false" />
+                <img className="is-mirror" crossOrigin="anonymous" onError={loadPlain} src={config.REST_API.Banners.Image(banner.id, banner.version)} alt="" loading={index === 0 ? 'eager' : 'lazy'} draggable="false" />
               </span>
             )}
           </div>

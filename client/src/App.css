@@ -11038,15 +11038,18 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   -webkit-mask-image: linear-gradient(#000 var(--edge), rgba(0, 0, 0, 0.7) calc(var(--edge) + var(--blend) * 0.3), rgba(0, 0, 0, 0.32) calc(var(--edge) + var(--blend) * 0.65), transparent);
   mask-image: linear-gradient(#000 var(--edge), rgba(0, 0, 0, 0.7) calc(var(--edge) + var(--blend) * 0.3), rgba(0, 0, 0, 0.32) calc(var(--edge) + var(--blend) * 0.65), transparent);
 }
-/* Just under the picture, clear of the words many of them have at the bottom. */
-.cm-banners.is-named .cm-banners-dots { bottom: calc(var(--blend) - 8px); }
-/* The sharp picture fades into the blurred one, so there is no line where it ends. */
-.cm-banners.is-named .cm-banner > :is(img, canvas) {
-  -webkit-mask-image: linear-gradient(#000 90%, transparent);
-  mask-image: linear-gradient(#000 90%, transparent);
-}
-.cm-banner-blend { position: absolute; z-index: -1; top: 88%; left: 0; right: 0; height: calc(12% + var(--blend)); overflow: hidden; pointer-events: none; }
+/* Between the picture's words and the name. */
+.cm-banners.is-named .cm-banners-dots { bottom: calc(var(--blend) + 2px); }
+@media (max-width: 640px) { .cm-banners.is-named .cm-banners-dots { bottom: calc(var(--blend) - 4px); } }
+/* The whole picture shows down to the top of the name (Damian, 2026-12-29). From there it goes on
+   as its own mirror image, so there is no line, and melts into the blurred colours. */
+.cm-banner-blend { position: absolute; z-index: -1; top: calc(100% - 1px); left: 0; right: 0; height: calc(var(--blend) + 1px); overflow: hidden; pointer-events: none; }
 .cm-banner .cm-banner-blend img { position: absolute; top: -30px; left: 0; height: auto; aspect-ratio: var(--shape, 3); transform: scale(1.12, -1); filter: blur(clamp(12px, 3vw, 26px)) brightness(0.62) saturate(1.15); }
+.cm-banner .cm-banner-blend .is-mirror { top: 0; transform: scaleY(-1); filter: none; -webkit-mask-image: linear-gradient(transparent calc(100% - var(--blend) * 0.34), #000); mask-image: linear-gradient(transparent calc(100% - var(--blend) * 0.34), #000); }
+/* The moving light fades out before the picture's edge, where it would stop in a line. */
+.cm-banners.is-named .cm-banner-motion { -webkit-mask-image: linear-gradient(#000 72%, transparent 99%); mask-image: linear-gradient(#000 72%, transparent 99%); }
+/* The letters themselves touch the picture, not the empty space above them. */
+.cm-banners.is-named + .cm-community .cm-community-name { margin-top: -0.17em; }
 
 .cm-banner {
   position: relative;
