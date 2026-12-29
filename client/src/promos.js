@@ -188,7 +188,7 @@ export function costText(kind, draft, pointsPerDollar) {
 const REASONS = {
   too_early: 'Before the promo started', full: 'All spots were taken', refunded: 'Refunded', not_completed: 'Payment not completed',
   removed: 'Removed by staff', other_promo: 'Got the other promo, which gives more', outside_hours: 'Outside the happy hour',
-  locked: 'Has not loaded $25 yet', limit: 'Bronze, already got $25 this month',
+  locked: 'Has not loaded $25 yet', limit: 'Bronze, already got $25 in their 30 days',
   new: 'Just arrived, being checked', too_late: 'Arrived too late from PayFe',
 }
 export const reasonText = ({ reason, minDeposit }) => (reason === 'too_small' ? `Under ${formatMoney(minDeposit)}` : REASONS[reason] || 'Did not fit the promo')

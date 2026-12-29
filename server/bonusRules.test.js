@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { allowed, decide, refusal, staffRefusal } = require('./bonusRules');
+const { allowed, decide, periodOf, refusal, staffRefusal } = require('./bonusRules');
 
 const player = (changes = {}) => decide({ loaded: 25, byHand: false, tier: 'Bronze', usedPoints: 0, birthdayDollars: 0, pointsPerDollar: 100, ...changes });
 
@@ -14,7 +14,7 @@ test('free rewards open at $25 loaded, not a cent earlier, or by hand', () => {
   assert.match(staffRefusal(player({ loaded: 10 }), 'Ann').message, /Ann has loaded \$10 of the \$25/);
 });
 
-test('a Bronze player gets at most $25 a month, birthday included', () => {
+test('a Bronze player gets at most $25 in their 30 days, birthday included', () => {
   assert.equal(allowed(player(), 100000), 2500);
   assert.equal(allowed(player({ usedPoints: 2400 }), 500), 100);
   assert.equal(allowed(player({ usedPoints: 2500 }), 5), 0);
@@ -37,4 +37,14 @@ test('Silver and above have no limit once unlocked', () => {
 test('the limit follows the room rate for $1', () => {
   assert.equal(allowed(player({ pointsPerDollar: 1000 }), 100000), 25000);
   assert.equal(player({ pointsPerDollar: 1000, usedPoints: 5000 }).used, 5);
+});
+
+test("a player's 30 days start on their sign-up day, not on the 1st", () => {
+  assert.deepEqual(periodOf('2026-12-26', '2026-12-26'), { from: '2026-12-26', resetsOn: '2027-01-25' });
+  assert.deepEqual(periodOf('2026-12-26', '2027-01-24'), { from: '2026-12-26', resetsOn: '2027-01-25' });
+  assert.deepEqual(periodOf('2026-12-26', '2027-01-25'), { from: '2027-01-25', resetsOn: '2027-02-24' });
+  assert.deepEqual(periodOf('2026-10-01', '2027-03-20'), { from: '2027-02-28', resetsOn: '2027-03-30' }); // over the clock change too
+  assert.match(refusal(player({ birthdayDollars: 25, resetsOn: '2027-01-25' })).message, /until Jan 25/);
+  assert.match(staffRefusal(player({ birthdayDollars: 25, resetsOn: '2027-01-25' }), 'Ann').message, /starts again on Jan 25/);
+  assert.equal(player({ tier: 'Gold', resetsOn: '2027-01-25' }).resetsOn, null);
 });

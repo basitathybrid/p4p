@@ -109,7 +109,7 @@ async function awardCompletedMissions(conn, phone, gameRoomId, activity, { notif
     if (mission.mission_type === 'Login Streak' && !activity.loginDates.includes(activity.today)) continue;
     if (paidIds.has(String(mission.id))) continue;
 
-    // Locked, or this month's limit is reached: no points. While the day lasts it is tried again,
+    // Locked, or the Bronze limit is reached: no points. While the day lasts it is tried again,
     // so a deposit that unlocks the player still brings today's points.
     bonus ||= await bonusStatus(conn, phone, gameRoomId);
     const points = allowed(bonus, Number(mission.reward_points));

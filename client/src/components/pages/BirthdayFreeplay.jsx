@@ -375,7 +375,7 @@ function BirthdayFreeplayCard() {
               <b>{state.thisYear?.status === 'given'
                 ? (state.thisYear.amount != null ? `Your ${formatMoney(state.thisYear.amount)} freeplay has been added` : 'Your freeplay has been added')
                 : locked || bonus?.left === 0 ? 'Have a great day!' : 'Your freeplay is being added today'}</b>
-              <span>{state.thisYear?.status === 'given' ? 'Enjoy your game!' : locked ? 'Load enough to unlock your birthday freeplay.' : bonus?.left === 0 ? 'You already got all your free rewards this month.' : 'A supervisor will add it to your game account today.'}</span>
+              <span>{state.thisYear?.status === 'given' ? 'Enjoy your game!' : locked ? 'Load enough to unlock your birthday freeplay.' : bonus?.left === 0 ? 'You already got all your free rewards for now.' : 'A supervisor will add it to your game account today.'}</span>
             </div>
           ) : (
             <>

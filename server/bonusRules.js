@@ -2,8 +2,10 @@
 //   1. Locked until the player has loaded $25 in total: no bonus points, no birthday freeplay and
 //      no claims. Deposits from before they signed up count too; a refunded one does not. Staff
 //      can unlock a player by hand (bonus_unlocks), for older deposits we have no record of.
-//   2. A Bronze player gets at most $25 of free rewards a calendar month (US Eastern): missions,
-//      Daily Spin, comment rewards, promos, referrals and birthday freeplay together.
+//   2. A Bronze player gets at most $25 of free rewards in 30 days: missions,
+//      Daily Spin, comment rewards, promos, referrals and birthday freeplay together. Each
+//      player's 30 days start on the day they signed up to the room and then every 30 days, at
+//      midnight US Eastern.
 // Cashback is not free money (it comes from their own deposits), so it is never counted or cut.
 //
 // Everything that gives something asks bonusStatus() first and gives no more than `leftPoints`.
@@ -12,43 +14,53 @@ const db = require('./db');
 const { requireCustomerAuth, requireStaffViewAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { requestRoomId } = require('./gameRooms');
-const { easternDateString, easternIso } = require('./easternTime');
+const { addDays, easternDateString, easternIso } = require('./easternTime');
 const { roomFeatures } = require('./roomFeatures');
 
 const UNLOCK_DOLLARS = 25;
 const BRONZE_DOLLARS = 25;
+const PERIOD_DAYS = 30;
 const DEFAULT_RATE = 1000; // as in gameCredit.js
 const FREE_FEATURES = ['daily_missions', 'daily_spin', 'promos', 'referrals', 'birthday_freeplay', 'game_credit'];
 
 const money = (value) => `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(Number(value)) ? 0 : 2, maximumFractionDigits: 2 })}`;
 const LOCKED_TEXT = `Load ${money(UNLOCK_DOLLARS)} in total to unlock free rewards and claims.`;
-const LIMIT_TEXT = `You already got this month's ${money(BRONZE_DOLLARS)} of free rewards. Reach Silver to get more.`;
+const dayText = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
+const limitText = ({ resetsOn }) => `You already got your ${money(BRONZE_DOLLARS)} of free rewards${resetsOn ? ` until ${dayText(resetsOn)}` : ''}. Reach Silver to get more.`;
+
+// Pure: the 30 days a player is in: { from, resetsOn }, both days (YYYY-MM-DD, US Eastern).
+function periodOf(signedUpDay, today) {
+  const passed = Math.floor((Date.parse(today) - Date.parse(signedUpDay)) / 86400000);
+  const from = addDays(signedUpDay, Math.max(0, Math.floor(passed / PERIOD_DAYS)) * PERIOD_DAYS);
+  return { from, resetsOn: addDays(from, PERIOD_DAYS) };
+}
 
 // Pure: where a player stands. `leftPoints` is null when there is no limit.
-function decide({ loaded, byHand, tier, usedPoints, birthdayDollars, pointsPerDollar }) {
+function decide({ loaded, byHand, tier, usedPoints, birthdayDollars, pointsPerDollar, resetsOn = null }) {
   const unlocked = byHand || Math.round(loaded * 100) >= UNLOCK_DOLLARS * 100;
   const limited = (tier || 'Bronze') === 'Bronze';
   const used = usedPoints + Math.round(birthdayDollars * pointsPerDollar);
   const leftPoints = !unlocked ? 0 : limited ? Math.max(0, BRONZE_DOLLARS * pointsPerDollar - used) : null;
   return {
     unlocked, byHand, loaded, needed: UNLOCK_DOLLARS, tier: tier || 'Bronze', limit: limited ? BRONZE_DOLLARS : null,
+    resetsOn: limited ? resetsOn : null,
     used: Math.floor((used * 100) / pointsPerDollar) / 100,
     leftPoints,
     left: leftPoints === null ? null : Math.floor((leftPoints * 100) / pointsPerDollar) / 100,
   };
 }
 
-// What can be given of `points`: all, what is left of the month, or 0.
+// What can be given of `points`: all, what is left of the 30 days, or 0.
 const allowed = (status, points) => (status.leftPoints === null ? points : Math.min(points, status.leftPoints));
 
 // Why nothing can be given, for the player; null when something can.
 const refusal = (status) => (!status.unlocked ? { code: 'BONUS_LOCKED', message: LOCKED_TEXT }
-  : status.leftPoints === 0 ? { code: 'BONUS_LIMIT', message: LIMIT_TEXT } : null);
+  : status.leftPoints === 0 ? { code: 'BONUS_LIMIT', message: limitText(status) } : null);
 
 // The same for staff, about a player.
 const staffRefusal = (status, name) => (!status.unlocked
   ? { code: 'BONUS_LOCKED', message: `${name} has loaded ${money(status.loaded)} of the ${money(UNLOCK_DOLLARS)} that unlocks free rewards. You can unlock them in Player Details.` }
-  : status.leftPoints === 0 ? { code: 'BONUS_LIMIT', message: `${name} is Bronze and already got this month's ${money(BRONZE_DOLLARS)} of free rewards.` } : null);
+  : status.leftPoints === 0 ? { code: 'BONUS_LIMIT', message: `${name} is Bronze and already got ${money(BRONZE_DOLLARS)} of free rewards.${status.resetsOn ? ` It starts again on ${dayText(status.resetsOn)}.` : ''}` } : null);
 
 const REFUNDED_SQL = `EXISTS (SELECT 1 FROM payfe_transactions refund WHERE refund.refund_of_reference_id = p.reference_id
   AND refund.kind = 'refund' AND LOWER(refund.transaction_status) = 'completed')`;
@@ -72,7 +84,11 @@ const LOADED_SQL = `(SELECT COALESCE(SUM(COALESCE(p.amount_usd, p.net_amount_usd
 async function readPlayer(conn, phone, gameRoomId, now) {
   const { shownTierSql, isWelcomeMonthActive } = require('./tierWelcome'); // loaded here: it needs the missions, which need this file
   const player = [phone, gameRoomId];
-  const monthUtc = new Date(easternIso(`${easternDateString(now).slice(0, 7)}-01 00:00:00`)).toISOString().slice(0, 19).replace('T', ' ');
+  const [[member]] = await conn.query(
+    `SELECT DATE_FORMAT(COALESCE(signed_up_at_utc, submitted_at), '%Y-%m-%dT%H:%i:%sZ') AS signed_up FROM applications WHERE phone = ? AND game_room_id = ?`, player,
+  );
+  const { from, resetsOn } = periodOf(easternDateString(member ? new Date(member.signed_up) : now), easternDateString(now));
+  const fromUtc = new Date(easternIso(`${from} 00:00:00`)).toISOString().slice(0, 19).replace('T', ' ');
   // created_at and given_at are the database's own local time.
   const local = 'TIMESTAMPADD(SECOND, TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW()), ?)';
   const [[row]] = await conn.query(
@@ -87,13 +103,13 @@ async function readPlayer(conn, phone, gameRoomId, now) {
          + (SELECT COALESCE(SUM(inviter_points), 0) FROM referrals WHERE inviter_phone = ? AND game_room_id = ? AND rewarded_at_utc >= ? AND status = 'rewarded')
          + (SELECT COALESCE(SUM(friend_points), 0) FROM referrals WHERE friend_phone = ? AND game_room_id = ? AND rewarded_at_utc >= ? AND status = 'rewarded') AS points,
        (SELECT COALESCE(SUM(amount), 0) FROM birthday_freeplay_grants WHERE customer_phone = ? AND game_room_id = ? AND given_at >= ${local} AND status = 'given') AS birthday`,
-    [...player, ...player, ...player, ...player, ...player, gameRoomId, ...Array(7).fill([...player, monthUtc]).flat()],
+    [...player, ...player, ...player, ...player, ...player, gameRoomId, ...Array(7).fill([...player, fromUtc]).flat()],
   );
   // A player who has not deposited since signing up may have no customer_usage row.
   const tier = row.tier || (await isWelcomeMonthActive(conn, gameRoomId) ? 'Diamond' : 'Bronze');
   return {
     loaded: Number(row.loaded), byHand: Boolean(Number(row.by_hand)), tier,
-    usedPoints: Number(row.points), birthdayDollars: Number(row.birthday), pointsPerDollar: Number(row.rate) || DEFAULT_RATE,
+    usedPoints: Number(row.points), birthdayDollars: Number(row.birthday), pointsPerDollar: Number(row.rate) || DEFAULT_RATE, resetsOn,
   };
 }
 
@@ -166,4 +182,4 @@ router.put('/players/:phone', requireSupervisorAuth, express.json({ limit: '1kb'
   }
 });
 
-module.exports = { router, UNLOCK_DOLLARS, BRONZE_DOLLARS, LOCKED_TEXT, LIMIT_TEXT, allowed, bonusStatus, decide, money, readPlayer, refusal, staffRefusal };
+module.exports = { router, UNLOCK_DOLLARS, BRONZE_DOLLARS, LOCKED_TEXT, allowed, bonusStatus, dayText, decide, limitText, money, periodOf, readPlayer, refusal, staffRefusal };

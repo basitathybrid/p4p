@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { birthdayLimit, bonusForStaff, bonusNotice } from './bonusRules.js'
 
-const bonus = (changes) => ({ unlocked: true, byHand: false, loaded: 60, needed: 25, tier: 'Bronze', limit: 25, used: 10, left: 15, ...changes })
+const bonus = (changes) => ({ resetsOn: '2027-01-15', unlocked: true, byHand: false, loaded: 60, needed: 25, tier: 'Bronze', limit: 25, used: 10, left: 15, ...changes })
 
 test('a locked player reads how much to load', () => {
   assert.equal(bonusNotice(bonus({ unlocked: false, loaded: 0 }), 'home').title, 'Load $25 to unlock free rewards')
@@ -12,7 +12,9 @@ test('a locked player reads how much to load', () => {
 })
 
 test('a Bronze player reads what is left, others nothing', () => {
-  assert.equal(bonusNotice(bonus()).title, '$15 of free rewards left this month')
+  assert.equal(bonusNotice(bonus()).title, '$15 of free rewards left')
+  assert.equal(bonusNotice(bonus()).text, 'Bronze limit. Starts again on Jan 15. Reach Silver for no limit.')
+  assert.equal(bonusNotice(bonus({ used: 25, left: 0 })).text, 'Starts again on Jan 15, or reach Silver for no limit.')
   assert.equal(bonusNotice(bonus(), 'home'), null)
   assert.equal(bonusNotice(bonus({ used: 25, left: 0 }), 'home').tone, 'full')
   assert.equal(bonusNotice(bonus({ used: 25, left: 0 }), 'claims'), null)

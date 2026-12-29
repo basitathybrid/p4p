@@ -181,7 +181,7 @@ test('The $25 rules, in everything that gives something free', { skip: !ready &&
   assert.equal((await call('POST', `game-credit/requests/${request.body.request.id}/complete`, staff)).body.code, 'BONUS_LOCKED');
   assert.equal((await call('POST', `game-credit/requests/${request.body.request.id}/reject`, staff, { reason: 'Not loaded yet' })).status, 200);
 
-  // ---------- Bronze: $25 a month ----------
+  // ---------- Bronze: $25 in 30 days ----------
   await payfe(BEN, 25);
   await recordCustomerLogin(BEN, 1); // the $10 mission
   assert.deepEqual([await points(BEN), (await status(BEN)).left], [1000, 15]);
@@ -259,7 +259,16 @@ test('The $25 rules, in everything that gives something free', { skip: !ready &&
   await recordCustomerLogin(DEE, 1);
   assert.deepEqual((await db.query('SELECT points FROM customer_points_ledger WHERE phone = ? ORDER BY id', [DEE]))[0].map((row) => Number(row.points)), [10, 5]);
 
-  // ---------- A new month starts from zero ----------
+  // ---------- Each player's own 30 days start from zero ----------
+  const signedUp = (phone, daysAgo) => db.query('UPDATE applications SET signed_up_at_utc = UTC_TIMESTAMP() - INTERVAL ? DAY WHERE phone = ? AND game_room_id = 1', [daysAgo, phone]);
+  const backTo = (daysAgo) => db.query('UPDATE birthday_freeplay_grants SET given_at = NOW() - INTERVAL ? DAY WHERE customer_phone = ?', [daysAgo, CAT]);
+  await signedUp(CAT, 35); // the second 30 days began 5 days ago
+  await backTo(6);
+  assert.equal((await status(CAT)).left, 20, 'given on day 29: not counted any more');
+  await backTo(4);
+  assert.equal((await status(CAT)).left, 0, 'given on day 31: counted');
+  const { addDays } = require('./easternTime');
+  assert.equal((await status(CAT)).resetsOn, addDays(easternDateString(new Date(Date.now() - 35 * 86400000)), 60));
   assert.equal((await status(CAT)).left, 0);
   await db.query("UPDATE birthday_freeplay_grants SET given_at = DATE_SUB(given_at, INTERVAL 40 DAY) WHERE customer_phone = ?", [CAT]);
   assert.equal((await status(CAT)).left, 20);

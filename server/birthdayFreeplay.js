@@ -6,7 +6,7 @@ const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { validateFile } = require('./supportChat');
 const { requestRoomId } = require('./gameRooms');
-const { LOCKED_TEXT, LIMIT_TEXT, bonusStatus, money: dollars, refusal, staffRefusal } = require('./bonusRules');
+const { LOCKED_TEXT, bonusStatus, dayText, limitText, money: dollars, refusal, staffRefusal } = require('./bonusRules');
 const { featureOnSql } = require('./roomFeatures');
 const { createIdChecks, webhook: diditWebhook } = require('./birthdayIdCheck');
 
@@ -155,7 +155,7 @@ async function createTodaysBirthdayRequests() {
       recipientRole: 'customer',
       recipientId: row.customer_phone,
       title: `Happy birthday, ${firstName}! 🎉`,
-      message: !bonus.unlocked ? `Have a great day! ${LOCKED_TEXT}` : bonus.leftPoints === 0 ? `Have a great day! ${LIMIT_TEXT}`
+      message: !bonus.unlocked ? `Have a great day! ${LOCKED_TEXT}` : bonus.leftPoints === 0 ? `Have a great day! ${limitText(bonus)}`
         : 'Your birthday freeplay is on its way. It will be added to your game account today.',
       type: 'success',
       eventKey: `birthday-freeplay:${row.customer_phone}:${today.year}`,
@@ -559,7 +559,7 @@ router.get('/freeplay', requireStaffViewAuth, async (req, res) => {
       [requestRoomId(req), given ? 'given' : 'pending'],
     );
     const today = easternToday();
-    // Whether each player may get it now, and how much of a Bronze player's month is left.
+    // Whether each player may get it now, and how much of a Bronze player's $25 is left.
     const bonuses = new Map();
     if (!given) for (const row of rows) bonuses.set(row.customer_phone, await bonusStatus(db, row.customer_phone, requestRoomId(req)));
     return res.json({
@@ -624,7 +624,7 @@ router.post('/freeplay/:id/give', requireSupervisorAuth, express.json({ limit: '
       }
       const bonus = await bonusStatus(conn, grant.customer_phone, requestRoomId(req));
       const problem = staffRefusal(bonus, grant.name) || (bonus.left !== null && amount > bonus.left
-        ? { code: 'BONUS_LIMIT', message: `${grant.name} is Bronze and can get ${dollars(bonus.left)} more this month.` } : null);
+        ? { code: 'BONUS_LIMIT', message: `${grant.name} is Bronze and can get ${dollars(bonus.left)} more${bonus.resetsOn ? ` until ${dayText(bonus.resetsOn)}` : ''}.` } : null);
       if (problem) {
         await conn.rollback();
         return res.status(409).json({ success: false, ...problem });
