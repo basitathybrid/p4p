@@ -1859,6 +1859,32 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // The Referral Championship (Damian, 2026-12-29): one contest per game room, and the players
+    // and referrals that staff took out of it (referral_id 0 = the whole player).
+    id: '075_referral_championship',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS championships (
+        game_room_id INT UNSIGNED NOT NULL PRIMARY KEY,
+        enabled TINYINT(1) NOT NULL DEFAULT 0,
+        removed TINYINT(1) NOT NULL DEFAULT 0,
+        rules JSON NOT NULL,
+        switched_on_utc DATETIME NULL,
+        winner JSON NULL,
+        updated_by VARCHAR(255) NULL,
+        CONSTRAINT fk_championship_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS championship_exclusions (
+        game_room_id INT UNSIGNED NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        referral_id BIGINT UNSIGNED NOT NULL DEFAULT 0,
+        decided_by VARCHAR(255) NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (game_room_id, phone, referral_id),
+        CONSTRAINT fk_championship_out_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

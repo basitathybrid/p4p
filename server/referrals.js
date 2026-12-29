@@ -20,6 +20,7 @@ const { loadConfig } = require('./gameCredit');
 const { allowed, bonusStatus, money, staffRefusal } = require('./bonusRules');
 const { easternDateString, toEasternWallTime } = require('./easternTime');
 const { featureOnSql, isFeatureOn } = require('./roomFeatures');
+const { isContestRunning } = require('./championshipState');
 
 // No letters or digits that are easy to mix up (0/O, 1/I/L).
 const CODE_LETTERS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -119,7 +120,10 @@ async function findCode(value, executor = db) {
   if (!row) return null;
   const gameRoomId = Number(row.game_room_id);
   const settings = await getSettings(executor, gameRoomId);
-  if (!settings.enabled || !(await isFeatureOn(gameRoomId, 'referrals', executor))) return null;
+  const paid = settings.enabled && (await isFeatureOn(gameRoomId, 'referrals', executor));
+  // The Referral Championship is separate from the paid bonus, so its links work without it.
+  if (!paid && !(await isContestRunning(executor, gameRoomId))) return null;
+  if (!paid) settings.friendReward = 0;
   return {
     code: row.code, phone: row.phone, gameRoomId, inviterName: firstNameOf(row.name),
     gameRoom: { name: row.room_name, roomCode: String(row.room_code) }, settings,

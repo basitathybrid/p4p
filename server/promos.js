@@ -511,7 +511,9 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
         mine: mine.map((award) => ({ status: award.status, points: Number(award.points), deposit: Number(award.deposit), at: easternIso(award.at) })),
       });
     }
-    return res.json({ success: true, promos, pointsPerDollar: (await loadConfig(db, gameRoomId)).pointsPerDollar });
+    // Loaded here, not at the top: it needs referrals.js, which starts from the same features file.
+    const championship = await require('./championship').contestCard(db, gameRoomId);
+    return res.json({ success: true, promos, championship, pointsPerDollar: (await loadConfig(db, gameRoomId)).pointsPerDollar });
   } catch (error) {
     return serverError(res, 'load promos', error);
   }

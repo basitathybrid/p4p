@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useRemembered } from '../../useRemembered'
 import config from '../../config'
+import { contestLine } from '../../championship'
 import { PROMO_PICTURES, endedText, mineText, offerText, promoState } from '../../promos'
 import { useBefore } from '../../liveliness'
 import { useRoomFeatures } from '../../roomFeatures'
@@ -11,26 +12,31 @@ import './PromoCard.css'
 
 const RELOAD_MS = 60000
 
-// The promos that are on, for the player: { promos: null until loaded, reload }. Places and the
+// The promos that are on, for the player: { promos: null until loaded, championship, reload }. Places and the
 // player's own result are read again every minute while the page is open.
 export function useMyPromos(enabled) {
   const [promos, setPromos] = useRemembered('promos')
+  const [championship, setChampionship] = useRemembered('championship')
   const reload = useCallback(() => fetch(config.REST_API.Promos.Me, { cache: 'no-store', headers: { Authorization: `Bearer ${localStorage.getItem('p4p_customer_token')}` } })
     .then(async (response) => {
-      if (response.ok) setPromos((await response.json()).promos)
+      if (response.ok) {
+        const data = await response.json()
+        setPromos(data.promos)
+        setChampionship(data.championship || null)
+      }
       // 403: Promos is switched off for this game room.
-      else if (response.status === 403) setPromos([])
+      else if (response.status === 403) { setPromos([]); setChampionship(null) }
       else throw new Error('Unable to load promos.')
     })
     // Shown as "none" the first time; later a failed check keeps what is on screen.
-    .catch(() => setPromos((current) => current || [])), [setPromos])
+    .catch(() => setPromos((current) => current || [])), [setPromos, setChampionship])
   useEffect(() => {
     if (!enabled) return undefined
     reload()
     const timer = setInterval(() => { if (!document.hidden) reload() }, RELOAD_MS)
     return () => clearInterval(timer)
   }, [enabled, reload])
-  return { promos: enabled ? promos : null, reload }
+  return { promos: enabled ? promos : null, championship: enabled ? championship : null, reload }
 }
 
 export function PromoCard({ promo, onOver, detailed = false }) {
@@ -86,10 +92,26 @@ function EndedPromoCard({ promo }) {
   )
 }
 
+// The Referral Championship: opens its own page.
+export function ChampionshipCard({ championship }) {
+  return (
+    <Link to="/customer/championship" className="promo-card">
+      <TilePicture name="trophy" className="promo-picture" />
+      <span className="promo-copy">
+        <small className="promo-alert">Referral Championship</small>
+        <strong>Win a FREE 55” Smart TV</strong>
+        <span>The member with the most qualified referrals wins. No purchase necessary.</span>
+        <b className="promo-state">{contestLine(championship)}</b>
+      </span>
+      <Icon name="chevron" className="promo-go" />
+    </Link>
+  )
+}
+
 // On the player's home page: one card for each promo that is on or has just ended, else nothing.
 export function PromoHomeCards() {
   const { features } = useRoomFeatures('customer')
-  const { promos, reload } = useMyPromos(features.promos === true || features.promo_ended === true)
-  if (!promos?.length) return null
-  return <div className="promo-home">{promos.map((promo) => (promo.ended ? <EndedPromoCard key={promo.kind} promo={promo} /> : <PromoCard key={promo.kind} promo={promo} onOver={reload} />))}</div>
+  const { promos, championship, reload } = useMyPromos(features.promos === true || features.promo_ended === true)
+  if (!promos?.length && !championship) return null
+  return <div className="promo-home">{championship && <ChampionshipCard championship={championship} />}{(promos || []).map((promo) => (promo.ended ? <EndedPromoCard key={promo.kind} promo={promo} /> : <PromoCard key={promo.kind} promo={promo} onOver={reload} />))}</div>
 }

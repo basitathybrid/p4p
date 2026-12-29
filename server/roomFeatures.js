@@ -18,7 +18,7 @@ const FEATURES = [
   { key: 'game_accounts', label: 'Game Account Requests', description: 'Players ask the staff for an account in a game, from the banner on their home page.' },
   { key: 'birthday_freeplay', label: 'Birthday Freeplay', description: 'Birthday freeplay and the ID check that comes with it.', givesRewards: true },
   { key: 'referrals', label: 'Refer a Friend', description: 'Players invite friends and get points when the friend signs up and deposits.', givesRewards: true },
-  { key: 'promos', label: 'Promos', description: 'The first players bonus, the happy hour and the comment reward. Switching this off also ends a promo that is on.', givesRewards: true },
+  { key: 'promos', label: 'Promos', description: 'The first players bonus, the happy hour, the comment reward and the Referral Championship. Switching this off also ends a promo that is on.', givesRewards: true },
   { key: 'daily_spin', label: 'Daily Spin', description: 'A wheel players can turn once a day to win points.', givesRewards: true },
   { key: 'cashback', label: 'Cashback', description: 'Players earn a part of every deposit back, as points.', givesRewards: true },
   { key: 'game_lounge', label: 'Game Lounge chat', description: 'The chat beside each game, and its reports.' },
@@ -173,7 +173,7 @@ router.get('/', async (req, res) => {
       // Loaded here, not at the top: promos.js uses this file too.
       features.promo_ended = await require('./promos').hasEndedPromo(db, gameRoomId);
       const [[running]] = await db.query('SELECT EXISTS (SELECT 1 FROM promo_settings WHERE game_room_id = ? AND enabled = 1) AS shown', [gameRoomId]);
-      features.promos = Boolean(Number(running?.shown));
+      features.promos = Boolean(Number(running?.shown)) || await require('./championshipState').isContestShown(db, gameRoomId);
     }
     if (!isStaff && features.daily_spin) {
       const [[running]] = await db.query('SELECT enabled FROM daily_spin_settings WHERE game_room_id = ?', [gameRoomId]);

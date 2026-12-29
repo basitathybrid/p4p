@@ -51,6 +51,7 @@ const roomOwner = require('./roomOwner');
 const { getHomeSummary } = require('./customerSummary');
 const referrals = require('./referrals');
 const promos = require('./promos');
+const championship = require('./championship');
 const dailySpin = require('./dailySpin');
 const pushNotifications = require('./pushNotifications');
 const passkeys = require('./passkeys');
@@ -104,6 +105,7 @@ app.use('/api/supervisor/tier-welcome', requireFeature('welcome_month'), tierWel
 app.get('/api/referrals/code/:code', referrals.lookUpCode);
 app.use('/api/referrals', requireFeature('referrals'), referrals.router);
 app.use('/api/promos', requireFeature('promos'), promos.router);
+app.use('/api/championship', requireFeature('promos'), championship.router);
 app.use('/api/bonus', require('./bonusRules').router);
 app.use('/api/promo-picture', require('./promoPicture').router);
 app.use('/api/push', pushNotifications.router);

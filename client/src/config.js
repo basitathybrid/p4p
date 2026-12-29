@@ -56,6 +56,14 @@ const config = {
       Requests: `${ROOT_URL}game-accounts/requests`,
       Finish: (id, action) => `${ROOT_URL}game-accounts/requests/${id}/${action}`,
     },
+    Championship: {
+      Me: `${ROOT_URL}championship/me`,
+      Manage: `${ROOT_URL}championship/manage`,
+      Save: `${ROOT_URL}championship/settings`,
+      Remove: `${ROOT_URL}championship/remove`,
+      Exclusions: `${ROOT_URL}championship/exclusions`,
+      Winner: `${ROOT_URL}championship/winner`,
+    },
     Promos: {
       Me: `${ROOT_URL}promos/me`,
       Manage: `${ROOT_URL}promos/manage`,

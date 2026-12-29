@@ -16,6 +16,7 @@ import {
 import { SupervisorAuditPage, SupervisorTransactionsPage, SupervisorTierPage } from './components/pages/SupervisorRecords'
 import { CustomerCashbackPage, SupervisorCashbackPage } from './components/pages/Cashback'
 import { CustomerReferPage, SupervisorReferralsPage } from './components/pages/Referrals'
+import { CustomerChampionshipPage } from './components/pages/Championship'
 import { CustomerPromosPage, SupervisorPromosPage } from './components/pages/Promos'
 import { SupervisorDailySpinPage } from './components/pages/SupervisorDailySpin'
 import { BasicMissionsPage, CustomerMissionsPage, SupervisorMissionsPage } from './components/pages/DailyMissions'
@@ -210,6 +211,7 @@ function App() {
       <Route path="/customer/tiers" element={<ProtectedRoute allowedRole="customer"><CustomerPage section="tiers" /></ProtectedRoute>} />
       <Route path="/customer/promos" element={<ProtectedRoute allowedRole="customer"><CustomerPromosPage /></ProtectedRoute>} />
       <Route path="/customer/cashback" element={<ProtectedRoute allowedRole="customer"><CustomerCashbackPage /></ProtectedRoute>} />
+      <Route path="/customer/championship" element={<ProtectedRoute allowedRole="customer"><CustomerChampionshipPage /></ProtectedRoute>} />
       <Route path="/customer/refer" element={<ProtectedRoute allowedRole="customer"><CustomerReferPage /></ProtectedRoute>} />
       <Route path="/customer/transactions" element={<ProtectedRoute allowedRole="customer"><CustomerTransactionsPage /></ProtectedRoute>} />
       <Route path="/customer/feed" element={<ProtectedRoute allowedRole="customer"><CustomerFeedPage /></ProtectedRoute>} />

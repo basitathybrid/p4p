@@ -1,0 +1,138 @@
+/* The Referral Championship, in Damian's design (2026-12-29). */
+.champ-page { --champ-line: linear-gradient(180deg, #c98bff, #7a3fd0 45%, #c98a3a); --champ-gold: linear-gradient(180deg, #ffe08a, #b9792a 50%, #ffcb58); display: grid; gap: 10px; width: 100%; max-width: 860px; margin: 0 auto; padding-bottom: 76px; color: #fff; font-family: 'Manrope', Arial, sans-serif; }
+.champ-page > *, .champ-two > * { min-width: 0; }
+.champ-page :is(h1, h2, p, dl, dd, ol, ul) { margin: 0; padding: 0; }
+.champ-page :is(ol, ul) { list-style: none; }
+.champ-page :is(a, button):focus-visible { outline: 2px solid #ffe08a; outline-offset: 2px; }
+.champ-back { display: inline-flex; align-items: center; justify-self: start; gap: 4px; min-height: 34px; box-sizing: border-box; padding: 0 14px 0 9px; border: 1.3px solid #b98a45; border-radius: 99px; background: rgba(30, 10, 60, .8); color: #fff; font-size: 13.5px; font-weight: 600; text-decoration: none; }
+.champ-back svg { width: 17px; height: 17px; }
+
+.champ-hero { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); grid-template-areas: 'back tv' 'words tv' 'lead clock'; align-items: center; gap: 6px 6px; }
+.champ-back { grid-area: auto; }
+.champ-hero .champ-back { grid-area: back; }
+.champ-words { grid-area: words; display: grid; justify-items: start; gap: 5px; min-width: 0; }
+.champ-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border: 1.2px solid #d29b45; border-radius: 99px; background: rgba(70, 25, 120, .55); color: #ffe08a; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.champ-pill svg { width: 14px; height: 14px; color: #ffc83d; }
+.champ-words h1 { background: linear-gradient(180deg, #fff 25%, #c9a6ff); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: clamp(17.5px, 5.5vw, 44px); font-style: italic; font-synthesis: style; font-weight: 800; letter-spacing: -.045em; word-spacing: .1em; line-height: 1.08; text-transform: uppercase; white-space: nowrap; }
+.champ-words h1 em { display: block; padding-right: .1em; background: linear-gradient(180deg, #fff0b0, #ffc629 55%, #f29a13); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.champ-prize { padding: 4px 8px !important; border-radius: 4px; background: linear-gradient(90deg, rgba(122, 43, 224, .25), #6a1fd0 25%, #6a1fd0 75%, rgba(122, 43, 224, .1)); font-size: clamp(12px, 3.6vw, 23px); font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }
+.champ-motto { white-space: nowrap; color: #f0e4ff; font-size: clamp(11.5px, 3.2vw, 18px); font-style: italic; font-synthesis: style; }
+.champ-motto span, .champ-foot b span { display: inline-flex; align-items: center; gap: 8px; }
+.champ-motto span::before, .champ-motto span::after, .champ-foot b span::before, .champ-foot b span::after { width: 20px; height: 1.5px; background: linear-gradient(90deg, transparent, #ffc83d); content: ''; }
+.champ-motto span::after, .champ-foot b span::after { transform: scaleX(-1); }
+.champ-tv { position: relative; z-index: 0; grid-area: tv; filter: drop-shadow(0 0 16px rgba(255, 140, 50, .55)); display: block; width: calc(100% + 14px); height: auto; margin: 0 -8px 0 -6px; overflow: visible; }
+.champ-lead { grid-area: lead; color: #e6d8fa; font-size: clamp(11.5px, 3.2vw, 17px); line-height: 1.38; }
+.champ-lead b { color: #ffd34f; }
+.champ-clock { grid-area: clock; display: flex; align-items: center; justify-content: space-evenly; gap: 6px; min-height: 48px; box-sizing: border-box; padding: 5px 7px; border: 1.5px solid transparent; border-radius: 13px; background: linear-gradient(180deg, #2a0c50, #12052a) padding-box, var(--champ-gold) border-box; box-shadow: 0 0 16px rgba(255, 170, 60, .3); font-size: 11.5px; font-weight: 600; line-height: 1.15; }
+.champ-clock svg { flex: none; width: 21px; height: 21px; color: #ffc83d; }
+.champ-clock b { color: #ffd34f; }
+.champ-time { display: grid; justify-items: center; padding-left: 8px; border-left: 1px solid #b98a45; font-size: 10.5px; }
+.champ-time b { font-size: 18px; font-variant-numeric: tabular-nums; font-weight: 800; }
+
+.champ-note { padding: 9px 12px !important; border: 1.2px solid #ffc83d; border-radius: 13px; background: rgba(123, 60, 255, .16); color: #f4e9ff; font-size: 13px; line-height: 1.4; }
+.champ-note a { color: #ffd34f; font-weight: 700; }
+
+.champ-card { box-sizing: border-box; padding: 11px 10px; border: 1.4px solid transparent; border-radius: 15px; background: radial-gradient(80% 60% at 50% 0%, rgba(130, 50, 230, .34), transparent 75%) padding-box, linear-gradient(180deg, #2c0d5a, #14062c) padding-box, var(--champ-line) border-box; }
+.champ-card h2 { display: flex; align-items: center; gap: 7px; margin-bottom: 9px; font-size: 15px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+.champ-card h2 svg { flex: none; width: 20px; height: 20px; color: #ffc83d; }
+.champ-two { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: 8px; }
+.champ-two .champ-card { padding: 10px 8px; }
+.champ-two h2 { gap: 5px; font-size: 13px; letter-spacing: -.035em; }
+.champ-two h2 svg { width: 17px; height: 17px; }
+.champ-numbers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+.champ-numbers div { display: grid; align-content: space-between; justify-items: center; gap: 4px; padding: 7px 2px 6px; border: 1.2px solid transparent; border-radius: 10px; background: linear-gradient(180deg, #230a48, #12052a) padding-box, var(--champ-gold) border-box; text-align: center; }
+.champ-numbers dt { font-size: 10px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; }
+.champ-numbers dd { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+.champ-numbers .is-gold dd { color: #ffd34f; }
+.champ-need { margin-top: 9px; }
+.champ-need i { display: block; height: 6px; overflow: hidden; border-radius: 99px; background: #12052a; }
+.champ-need i b { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #f9a825, #ffe169); }
+.champ-need small { display: block; margin-top: 4px; color: #d9c6f0; font-size: 10.5px; line-height: 1.3; }
+.champ-top { overflow: hidden; border: 1px solid rgba(150, 90, 220, .5); border-radius: 10px; background: rgba(16, 5, 36, .55); font-size: 12.5px; }
+.champ-top li { display: flex; align-items: center; gap: 7px; min-height: 25px; padding: 0 8px; }
+.champ-top li + li { border-top: 1px solid rgba(150, 90, 220, .3); }
+.champ-top b { flex: 1; min-width: 0; overflow: hidden; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; }
+.champ-top strong { font-weight: 700; font-variant-numeric: tabular-nums; }
+.champ-top .is-you { border: 1.2px solid #ffc83d; border-radius: 9px; background: linear-gradient(90deg, #5b1cb4, #3d0f86); color: #ffd34f; }
+.champ-top .is-you b { font-weight: 800; }
+.champ-empty { color: #d9c6f0; font-size: 12.5px; line-height: 1.45; }
+
+.champ-steps { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.4fr); padding: 9px 4px !important; border: 1px solid rgba(150, 90, 220, .45); border-radius: 12px; background: rgba(16, 5, 36, .45); font-size: 11.5px; line-height: 1.3; text-align: center; text-wrap: balance; }
+.champ-steps li { position: relative; padding: 0 9px; }
+.champ-steps li + li::before { position: absolute; top: 9px; left: -5px; width: 8px; height: 8px; border: solid #ffc83d; border-width: 2px 2px 0 0; transform: rotate(45deg); content: ''; }
+.champ-steps i { display: grid; place-items: center; width: 40px; height: 30px; margin: 0 auto 5px; border: 1.2px solid #d29b45; border-radius: 8px; background: linear-gradient(180deg, #3a1470, #1a0838); color: #ffc83d; }
+.champ-steps svg { width: 19px; height: 19px; }
+.champ-counts { display: flex; flex-wrap: wrap; gap: 6px; }
+.champ-counts li { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px 5px 7px; border: 1.2px solid #a97a3a; border-radius: 9px; background: rgba(20, 7, 44, .7); font-size: 12px; }
+.champ-counts i { display: grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; background: #5fd13a; color: #12300a; }
+.champ-counts svg { width: 11px; height: 11px; stroke-width: 3.4; }
+
+.champ-share, .champ-official { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 48px; box-sizing: border-box; border-radius: 99px; font: inherit; font-weight: 800; text-decoration: none; text-transform: uppercase; cursor: pointer; }
+.champ-share { margin-top: 2px; border: 1.5px solid #ffe9a0; background: linear-gradient(180deg, #ffe066, #ffc21f 55%, #f5a80c); box-shadow: 0 0 18px rgba(255, 184, 40, .4); color: #1a0a2e; font-size: 16px; letter-spacing: -.01em; word-spacing: .12em; }
+.champ-share svg, .champ-official svg { width: 20px; height: 20px; stroke-width: 2.2; }
+.champ-official { min-height: 44px; border: 1.4px solid #d29b45; background: linear-gradient(180deg, #45148a, #220848); color: #fff; font-size: 14px; word-spacing: .12em; }
+.champ-ways { display: grid; gap: 8px; padding: 10px; border: 1.2px solid rgba(255, 200, 61, .6); border-radius: 14px; background: #1a0838; }
+.champ-ways p { color: #e6d8fa; font-size: 12.5px; overflow-wrap: anywhere; }
+.champ-ways div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.champ-ways :is(a, button) { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-height: 42px; border: 1.2px solid #a86bf0; border-radius: 11px; background: #35106a; color: #fff; font: inherit; font-size: 13px; font-weight: 700; text-decoration: none; cursor: pointer; }
+.champ-ways svg { width: 16px; height: 16px; }
+.champ-foot { display: grid; gap: 3px; margin-top: 2px; color: #d9c6f0; font-size: 12px; text-align: center; }
+.champ-foot b { color: #ffd34f; font-size: 13px; text-transform: uppercase; }
+.champ-foot b span::before, .champ-foot b span::after { width: 44px; }
+
+.champ-rules h1 { font-size: clamp(22px, 6vw, 32px); font-weight: 800; letter-spacing: -.02em; }
+.champ-rules-name { margin-top: -6px !important; color: #d9c6f0; font-size: 14px; }
+.champ-rules-lead { color: #ffd34f; font-size: 13.5px; font-weight: 800; }
+.champ-rules .champ-card { display: grid; gap: 14px; padding: 15px 14px; }
+.champ-rules h2 { margin-bottom: 4px; color: #ffe08a; font-size: 15px; }
+.champ-rules .champ-card :is(p, li) { color: #ece0fb; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.champ-rules .champ-card p + p { margin-top: 6px; }
+.champ-rules .champ-card li { position: relative; padding-left: 15px; }
+.champ-rules .champ-card li::before { position: absolute; top: .62em; left: 3px; width: 5px; height: 5px; border-radius: 50%; background: #ffc83d; content: ''; }
+
+@media (max-width: 359px) {
+  .champ-two { grid-template-columns: minmax(0, 1fr); }
+  .champ-two h2 { font-size: 14.5px; }
+  .champ-clock { gap: 4px; padding: 5px; font-size: 10.5px; }
+  .champ-clock svg { display: none; }
+  .champ-time { padding-left: 6px; }
+  .champ-share { font-size: 14.5px; }
+  .champ-pill { font-size: 10px; }
+  .champ-motto span::before, .champ-motto span::after { width: 10px; }
+}
+@media (min-width: 640px) {
+  .champ-page { gap: 14px; }
+  .champ-hero { gap: 8px 14px; }
+  .champ-back { font-size: 14.5px; min-height: 38px; }
+  .champ-words { gap: 9px; }
+  .champ-pill { font-size: 14px; padding: 5px 14px; }
+  .champ-pill svg { width: 17px; height: 17px; }
+  .champ-words h1 { font-size: clamp(31px, 5.1vw, 45px); }
+  .champ-prize { padding: 6px 14px !important; }
+  .champ-clock { min-height: 64px; padding: 8px 14px; border-radius: 17px; font-size: 16px; }
+  .champ-clock svg { width: 30px; height: 30px; }
+  .champ-time { padding-left: 18px; font-size: 13px; }
+  .champ-time b { font-size: 26px; }
+  .champ-card, .champ-two .champ-card { padding: 16px; border-radius: 19px; }
+  .champ-card h2, .champ-two h2 { gap: 9px; margin-bottom: 12px; font-size: 18px; letter-spacing: -.02em; }
+  .champ-card h2 svg, .champ-two h2 svg { width: 24px; height: 24px; }
+  .champ-two { gap: 14px; }
+  .champ-numbers { gap: 9px; }
+  .champ-numbers div { padding: 11px 6px; }
+  .champ-numbers dt { font-size: 13px; }
+  .champ-numbers dd { font-size: 28px; }
+  .champ-need small { font-size: 13px; }
+  .champ-top { font-size: 15px; }
+  .champ-top li { min-height: 33px; padding: 0 14px; gap: 14px; }
+  .champ-steps { padding: 14px 8px !important; font-size: 15px; }
+  .champ-steps i { width: 54px; height: 40px; margin-bottom: 8px; border-radius: 11px; }
+  .champ-steps svg { width: 25px; height: 25px; }
+  .champ-steps li + li::before { top: 13px; width: 11px; height: 11px; }
+  .champ-counts { gap: 9px; }
+  .champ-counts li { padding: 7px 14px 7px 10px; font-size: 14.5px; }
+  .champ-counts i { width: 18px; height: 18px; }
+  .champ-share { min-height: 56px; font-size: 20px; }
+  .champ-official { min-height: 50px; font-size: 16.5px; }
+  .champ-foot { font-size: 14px; }
+  .champ-foot b { font-size: 16px; }
+}

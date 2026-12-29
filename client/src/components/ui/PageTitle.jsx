@@ -32,6 +32,7 @@ import waitingPicture from '../../assets/gold/waiting.png'
 import approvedPicture from '../../assets/gold/approved.png'
 import rulesPicture from '../../assets/gold/rules.svg'
 import scannerPicture from '../../assets/gold/scanner.svg'
+import trophyPicture from '../../assets/gold/trophy.svg'
 import spinPicture from '../../assets/gold/spin.svg'
 import './PlayerPages.css'
 import './StaffPages.css'
@@ -50,6 +51,7 @@ export const PICTURES = {
   chat: chatPicture,
   games: popularGamesPicture,
   complete: completeProfilePicture,
+  trophy: trophyPicture,
   deposits: depositsPicture,
   points: pointsPicture,
   rewards: rewardsPicture,

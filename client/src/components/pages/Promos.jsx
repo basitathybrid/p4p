@@ -8,9 +8,10 @@ import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import { Icon } from '../ui/Icon'
 import { PageTitle, TilePicture } from '../ui/PageTitle'
-import { PromoCard, useMyPromos } from '../ui/PromoCard'
+import { ChampionshipCard, PromoCard, useMyPromos } from '../ui/PromoCard'
 import { PromoPictureEditor } from '../ui/PromoPictureEditor'
 import { CommentPromo, CommentWinners, useCommentRewards } from './CommentPromo'
+import { ChampionshipBoard, ChampionshipPromo, useChampionship } from './ChampionshipPromo'
 import { CreatePromo, PromoListHead, PromoShell, PromoTiles, PromosHero } from './PromoShell'
 import { BonusNotice } from '../ui/BonusRules'
 import { SettingSuggestions } from '../ui/SettingSuggestions'
@@ -34,21 +35,21 @@ async function request(url, options = {}) {
 // ===================== Player =====================
 
 export function CustomerPromosPage() {
-  const { promos: all, reload } = useMyPromos(true)
+  const { promos: all, championship, reload } = useMyPromos(true)
   const promos = all && all.filter((promo) => !promo.ended)
   // Nothing is on (an old link or bookmark): there is no page to show.
-  if (promos && promos.length === 0) return <Navigate to="/customer" replace />
+  if (promos && promos.length === 0 && !championship) return <Navigate to="/customer" replace />
   return (
     <AppLayout route="customer">
       <PageTitle picture="promos" title="Promos" />
       <BonusNotice />
       {!promos ? <GlobalLoader message="Loading..." /> : (
         <div className="promo-page">
-          <div className="promo-list">{promos.map((promo) => <PromoCard key={promo.kind} promo={promo} onOver={reload} detailed />)}</div>
-          <p className="promo-note">
+          <div className="promo-list">{championship && <ChampionshipCard championship={championship} />}{promos.map((promo) => <PromoCard key={promo.kind} promo={promo} onOver={reload} detailed />)}</div>
+          {promos.length > 0 && <p className="promo-note">
             <b>How it works.</b> Points come by themselves after we check your deposit, usually within 15 minutes. The time PayFe received your deposit decides who was first.
             {promos.length > 1 && ' A deposit that fits two promos gets the bigger one.'} A refunded deposit does not count. <Link to="/customer/game-credit">Claim game credit →</Link>
-          </p>
+          </p>}
         </div>
       )}
     </AppLayout>
@@ -234,6 +235,7 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
         {error && <p className="gc-error" role="alert">{error}</p>}
         {editing && promo.updatedBy && <p className="gc-muted gc-small">Last changed by {promo.updatedBy}</p>}
       </form>
+      {editing && <p className="gc-muted gc-small pm-foot">Only deposits sent while a promo is on count, before fees, from players who signed up. Times are US Eastern. A deposit is checked for about 10 minutes before the points are given. A refund takes the points back. A deposit that fits both promos gets the bigger one.</p>}
       {editing && <PromoPictureEditor promo={promo} rules={fromDraft(kind, draft)} onSaved={onSaved} />}
     </PromoShell>
   )
@@ -404,6 +406,7 @@ function SupervisorPromos() {
   const postId = Number(params.get('comments')) || null
   const { features } = useRoomFeatures('supervisor')
   const comments = useCommentRewards(isOn(features, 'community_feed'))
+  const { contest, load: loadContest, send: sendContest } = useChampionship()
   const navigate = useNavigate()
   const [search, setSearch] = useState('')
   const [show, setShow] = useState('all')
@@ -419,10 +422,12 @@ function SupervisorPromos() {
   if (!data) return error ? <div className="status-banner error" role="alert">{error}</div> : <p className="gc-muted">Loading…</p>
   if (runId) return <Winners key={runId} runId={runId} runs={data.runs} onChoose={choose} onChanged={load} />
   if (postId && comments.data) return <CommentWinners key={postId} postId={postId} rewards={comments.data.rewards} onChoose={chooseComments} onChanged={comments.load} />
+  if (params.get('leaderboard') && contest) return <ChampionshipBoard contest={contest} load={loadContest} send={sendContest} onClose={() => choose(null)} />
   const latestComment = comments.data?.rewards[0]
   const cards = [
     ...data.promos.filter((promo) => !promo.removed || asked[promo.kind]).map((promo) => ({ key: promo.kind, name: PROMO_NAMES[promo.kind], on: promo.enabled, promo })),
     ...(comments.data ? [{ key: 'comment', name: 'Comment Reward', on: latestComment?.state === 'open' }] : []),
+    ...(contest && (!contest.removed || asked.championship) ? [{ key: 'championship', name: 'Referral Championship', on: contest.enabled }] : []),
   ]
   if (chosen === undefined) setChosen(cards.find((card) => card.on)?.key || null)
   const open = chosen
@@ -432,6 +437,7 @@ function SupervisorPromos() {
     { key: 'happy_hour', label: PROMO_NAMES.happy_hour, icon: 'clock' },
     ...(comments.data ? [{ key: 'comment', label: 'Comment Reward', icon: 'message' }] : []),
     ...(isOn(features, 'referrals') ? [{ key: 'referrals', label: 'Referral Bonus', icon: 'users' }] : []),
+    ...(contest ? [{ key: 'championship', label: 'Referral Championship', icon: 'trophy' }] : []),
   ]
   const add = (type) => {
     if (type === 'referrals') { navigate('/supervisor/referrals'); return }
@@ -458,11 +464,11 @@ function SupervisorPromos() {
           const card = { open: open === key, onOpen: () => setChosen(open === key ? null : key) }
           return promo
             ? <PromoSettings key={key} {...card} promo={promo} edit={asked[key]} pointsPerDollar={data.pointsPerDollar} today={data.today} latestRun={data.runs.find((run) => run.kind === key)} onSaved={load} onWinners={choose} onRemoved={removed} />
+            : key === 'championship' ? <ChampionshipPromo key={key} {...card} contest={contest} send={sendContest} edit={asked[key]} onBoard={() => choose(1, 'leaderboard')} onRemoved={() => removed(key)} />
             : <CommentPromo key={key} {...card} rewards={comments.data.rewards} pointsPerDollar={comments.data.pointsPerDollar} onSaved={comments.load} onWinners={chooseComments} />
         })}
         {!shown.length && <p className="gc-muted">{cards.length ? 'No promo found.' : 'No promos yet. Add one above.'}</p>}
       </div>
-      <p className="gc-muted gc-small pm-foot">First Players Bonus and Happy Hour: only deposits sent while a promo is on count, before fees, from players who signed up. Times are US Eastern. A deposit is checked for about 10 minutes before the points are given. A refund takes the points back. A deposit that fits both promos gets the bigger one.</p>
     </div>
   )
 }
