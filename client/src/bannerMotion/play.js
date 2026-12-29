@@ -3,7 +3,9 @@ import { isEmpty, lookOf } from './look.js'
 import { ANY, LOOP_SECONDS, sceneShader } from './scenes.js'
 
 const VERTEX = 'attribute vec2 a;varying vec2 v;void main(){v=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}'
-const MAX_WIDTH = 1500
+const MAX_WIDTH = 1800
+// Shown whole, on wide screens: that many more dots are not worth the work.
+const MAX_WIDE = 1500
 const FRAME_MS = 1000 / 31
 const TRIES = 12
 const EASE_SECONDS = 2
@@ -55,10 +57,15 @@ export function sceneFor(image) {
 export function startScene(canvas, image, { scene, look }, onFirstFrame) {
   const gl = canvas.getContext('webgl', { alpha: false, antialias: false, powerPreference: 'low-power' })
   if (!gl) return null
-  const ratio = Math.min(window.devicePixelRatio || 1, 2)
-  canvas.width = Math.round(Math.min(MAX_WIDTH, Math.max(320, canvas.clientWidth * ratio)))
-  canvas.height = Math.round(canvas.width / 3)
-  const picture = shrunk(image, canvas.width, canvas.height)
+  // The whole banner at the size it is shown. Where the screen cuts off its sides, the canvas is
+  // only as wide as what is left, so nothing out of sight is drawn.
+  const shape = canvas.clientWidth / canvas.clientHeight || 3
+  const ratio = Math.min(window.devicePixelRatio || 1, 3)
+  const width = Math.round(Math.min(shape < 2.9 ? MAX_WIDTH : MAX_WIDE, Math.max(320, canvas.clientHeight * 3 * ratio)))
+  const height = Math.round(width / 3)
+  canvas.width = Math.min(width, Math.round(height * shape))
+  canvas.height = height
+  const picture = shrunk(image, width, height)
   if (isEmpty(smallPixels(image, picture))) return null
 
   const program = gl.createProgram()
@@ -84,7 +91,7 @@ export function startScene(canvas, image, { scene, look }, onFirstFrame) {
     gl.uniform3f(gl.getUniformLocation(program, 'K'), look.gold, look.neon, look.dark)
     gl.uniform3f(gl.getUniformLocation(program, 'U'), ...look.tint)
   }
-  gl.viewport(0, 0, canvas.width, canvas.height)
+  gl.viewport(Math.round((canvas.width - width) / 2), 0, width, height)
 
   const time = gl.getUniformLocation(program, 't')
   const ease = gl.getUniformLocation(program, 'E')

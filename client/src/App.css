@@ -11018,8 +11018,8 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 /* No frame: the picture comes out from under the header and melts into the page below it (Damian,
    2026-12-29). Only the last bit fades, so words near the bottom of a picture stay readable. */
 .cm-banners-track {
-  -webkit-mask-image: linear-gradient(#000 86%, transparent);
-  mask-image: linear-gradient(#000 86%, transparent);
+  -webkit-mask-image: linear-gradient(#000 86%, rgba(0, 0, 0, 0.8) 95%, transparent);
+  mask-image: linear-gradient(#000 86%, rgba(0, 0, 0, 0.8) 95%, transparent);
   display: flex;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
@@ -11032,7 +11032,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .cm-banner {
   position: relative;
   flex: 0 0 100%;
-  aspect-ratio: 3 / 1;
+  aspect-ratio: var(--shape, 3);
   scroll-snap-align: start;
 }
 
@@ -11043,6 +11043,11 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   object-fit: cover;
   user-select: none;
 }
+
+/* Upright phones and tablets show the middle of the picture, bigger; the sides are cut off (Damian,
+   2026-12-29). The place under a photo on the Home Banners page shows what stays (CoverPhotoEditor). */
+@media (max-width: 760px) and (orientation: portrait) { .cm-banners { --shape: 2.19; } }
+@media (min-width: 761px) and (max-width: 1024px) and (orientation: portrait) { .cm-banners { --shape: 2.5; } }
 
 .cm-banner-motion {
   position: absolute;
@@ -11098,16 +11103,21 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
    never so tall that it hides the page: where that makes it narrower, its sides fade too. It must
    be in exactly the same place on home and on the other pages on phones and upright tablets. */
 .customer-shell .cm-banners { --gap-top: 18px; --banner: calc(100% + 44px); width: var(--banner); margin: calc(-1 * var(--gap-top)) calc(50% - var(--banner) / 2) 0; }
-.customer-shell .cm-banners::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 18%; background: linear-gradient(rgba(18, 5, 31, 0.85), transparent); pointer-events: none; }
+.customer-shell .cm-banners::before { content: ''; position: absolute; z-index: 1; inset: 0 0 auto; height: 13%; background: linear-gradient(#12051f, rgba(18, 5, 31, 0.5) 40%, transparent); pointer-events: none; }
 .customer-shell .cm-banners.is-page { --banner: min(100% + 44px, 760px, 90dvh); margin-bottom: 8px; }
 .customer-shell .cm-community { margin-bottom: 14px; }
 @media (max-width: 1024px) {
   .customer-shell .cm-banners { --banner: 100vw; }
   .customer-shell .cm-banners.is-page { --banner: min(100vw, 90dvh); }
-  .customer-shell .cm-community { margin-bottom: 12px; }
+  .customer-shell .cm-community { margin-bottom: 9px; }
   .customer-shell:not(.is-scrolled):has(.cm-banners) .sidebar { border-bottom-color: transparent; }
 }
 @media (max-width: 760px) { .customer-shell .cm-banners { --gap-top: 14px; } }
+/* Phones: the cards on home reach almost to the edges, as in Damian's picture. */
+@media (max-width: 599px) {
+  .customer-shell .content-area:has(> .cm-banners.is-home),
+  .customer-shell .cm-banners.is-home ~ .customer-dashboard-shell.customer-compact-home { padding-right: 8px; padding-left: 8px; }
+}
 @media (min-width: 1025px), (orientation: landscape) {
   .customer-shell .cm-banners.is-page {
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent);
@@ -11120,63 +11130,87 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   container-type: inline-size;
   display: grid;
   justify-items: center;
-  gap: 5px;
-  padding: 2px 0 0;
+  gap: 6px;
+  padding: 1px 0 0;
   text-align: center;
 }
 
 .cm-community-name {
   max-width: 100%;
   overflow-wrap: anywhere;
-  font-size: clamp(20px, calc(94cqw / var(--letters) / 0.68), 46px);
-  font-weight: 900;
+  /* --letters: how wide the name is, in its own font size. It fills the line. */
+  font-size: clamp(17px, calc(95cqw / var(--letters)), 52px);
+  font-weight: 800;
   font-style: italic;
+  font-synthesis: style;
   line-height: 1.1;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.035em;
   text-transform: uppercase;
   color: #fff;
-  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.55));
+  filter: drop-shadow(0 1px 0 rgba(255, 255, 255, 0.18)) drop-shadow(0 2px 2px rgba(0, 0, 0, 0.8));
 }
 
 .cm-community-name :is(.is-silver, .is-gold) {
-  padding-right: 0.1em;
-  margin-right: -0.1em;
-  background: linear-gradient(180deg, #fff 22%, #d9d5e8 47%, #a29dba 54%, #f6f4ff 82%);
+  padding-right: 0.16em;
+  margin-right: -0.16em;
+  background: linear-gradient(176deg, #fff 18%, #e4e3ea 36%, #a9a7b4 55%, #8f8d9c 62%, #dcdbe3 84%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
 }
 
-.cm-community-name .is-gold { background-image: linear-gradient(180deg, #fff3b0 18%, #ffd047 46%, #e59a12 56%, #ffdf70 84%); }
-.cm-community-name .is-picture { font-style: normal; }
+.cm-community-name .is-gold { background-image: linear-gradient(176deg, #ffe98f 18%, #ffcf3a 42%, #f0a214 62%, #ffc934 84%); }
+.cm-community-name .is-picture { font-style: normal; font-size: 1.08em; line-height: 1; margin-left: 0.09em; }
 
-/* A thin gold line with a diamond in the middle. */
-.cm-community-line { position: relative; width: min(100%, 560px); height: 11px; margin-top: 2px; }
-.cm-community-line::before { content: ''; position: absolute; inset: 5px 0 auto; height: 1.5px; background: linear-gradient(90deg, transparent, #ffc83d 30%, #ffe9a0 50%, #ffc83d 70%, transparent); }
-.cm-community-line::after { content: ''; position: absolute; top: 1px; left: 50%; width: 9px; height: 9px; background: linear-gradient(135deg, #fff6c8, #ffb318); box-shadow: 0 0 10px rgba(255, 190, 60, 0.9); transform: translateX(-50%) rotate(45deg); }
+/* A glowing gold line with a diamond in the middle. */
+.cm-community-line { position: relative; width: min(100%, 640px); height: 15px; }
+.cm-community-line::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, transparent 4%, #ffb52e 34%, #fff1b8 50%, #ffb52e 66%, transparent 96%) center / 100% 2px no-repeat,
+    radial-gradient(closest-side, rgba(255, 176, 40, 0.75), transparent) center / 74% 11px no-repeat,
+    radial-gradient(closest-side, #ffe08a, transparent) center / 110px 7px no-repeat;
+}
+.cm-community-line::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 19px;
+  height: 15px;
+  background: conic-gradient(from 0deg, #ffd65c 25%, #e8960f 0 50%, #ffc02e 0 75%, #fff7cf 0);
+  clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+  transform: translateX(-50%);
+}
 
+/* Purple neon runs from the words to the edges of the screen. */
 .cm-community-tag {
   display: flex;
   align-items: center;
-  gap: 10px;
-  font-size: clamp(8.5px, 3cqw, 0.72rem);
-  font-weight: 700;
-  letter-spacing: 0.28em;
+  justify-content: center;
+  gap: 9px;
+  width: calc(100% + 12px);
+  font-size: clamp(9px, 3.25cqw, 15px);
+  font-weight: 600;
+  letter-spacing: 0.27em;
   white-space: nowrap;
   text-transform: uppercase;
-  color: #e9ddff;
+  color: #ded6ea;
 }
 
 .cm-community-tag::before,
 .cm-community-tag::after {
   content: '';
-  width: 28px;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, transparent, #b67cff);
+  flex: 0 1 180px;
+  height: 2.5px;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, #a530ff 40%, #dd85ff);
+  box-shadow: 5px 0 10px rgba(190, 70, 255, 0.9);
 }
 
-.cm-community-tag::after { transform: scaleX(-1); }
+.cm-community-tag::after { margin-left: -0.27em; transform: scaleX(-1); }
 
 /* Master account: the community name form on the Home Banners page. */
 .community-name-admin { margin-top: 18px; }

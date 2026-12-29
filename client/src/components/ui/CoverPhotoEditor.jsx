@@ -60,19 +60,20 @@ export function CoverPhotoEditor({ photo, title, busy, error, onSave, onChooseAg
       <h2 id="cover-editor-title">{title}</h2>
       <p className="cover-editor-help">
         {whole
-          ? 'Your whole photo shows. This is how players will see it.'
+          ? 'Your whole photo shows. This is how it looks on a computer.'
           : canMove
-            ? 'Slide the photo with your finger or mouse until it looks right. This is how players will see it.'
-            : 'Your photo fits perfectly. This is how players will see it.'}
+            ? 'Slide the photo with your finger or mouse until it looks right. This is how it looks on a computer.'
+            : 'Your photo fits perfectly. This is how it looks on a computer.'}
       </p>
 
+      <div className="cover-editor-frame">
       <canvas
         ref={canvasRef}
         className={`cover-editor-photo${canMove ? ' can-move' : ''}`}
         width={PREVIEW_WIDTH}
         height={PREVIEW_WIDTH / 3}
         role="img"
-        aria-label="Your photo as players will see it. Use the arrow keys to move it."
+        aria-label="Your photo as it looks on a computer. Use the arrow keys to move it."
         tabIndex={canMove ? 0 : -1}
         onPointerDown={startDrag}
         onPointerMove={drag}
@@ -80,6 +81,8 @@ export function CoverPhotoEditor({ photo, title, busy, error, onSave, onChooseAg
         onPointerCancel={endDrag}
         onKeyDown={moveWithKeys}
       />
+      </div>
+      <p className="cover-editor-phones">Phones show the part between the two lines, so keep words and faces there.</p>
 
       {!fits && (
         <div className="cover-editor-modes" role="group" aria-label="How the photo fits">

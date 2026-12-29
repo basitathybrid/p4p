@@ -10,6 +10,10 @@
 
   .customer-shell.app-shell.is-scrolled { --header: 60px; --header-logo: 46px; }
 
+  /* With a banner under it the bar is as low as while scrolling, and the emblem hangs out of it over
+     the picture, which starts right under the buttons. Nothing moves in the bar itself. */
+  .customer-shell.app-shell:has(.cm-banners) { --bar: 60px; padding-top: 60px; }
+
   html:has(.customer-shell) { scroll-padding-top: 76px; }
 
   /* Above the page, but under the full-screen chat (55) and the bottom bar (60). */
@@ -22,7 +26,7 @@
     box-sizing: border-box;
     width: 100%;
     max-width: none;
-    height: var(--header);
+    height: var(--bar, var(--header));
     min-height: 0;
     padding-top: 0;
     padding-bottom: 0;
@@ -32,6 +36,8 @@
     background-color: #12051f;
     transition: height 0.2s ease, border-color 0.2s ease;
   }
+
+  .customer-shell.app-shell:has(.cm-banners) .sidebar { transition: none; }
 
   /* The bar also reaches up behind the clock, so the page never shows above it. */
   .customer-shell.app-shell .sidebar::before {
@@ -56,7 +62,7 @@
 
   .customer-shell .main-panel > .topbar .topbar-actions { align-items: center; height: 40px; }
 
-  .customer-shell .brand-block { height: 100%; align-items: center; }
+  .customer-shell .brand-block { height: var(--header); align-items: center; }
 
   .customer-shell .brand-mark .brand-emblem-small {
     width: var(--header-logo);

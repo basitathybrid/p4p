@@ -104,6 +104,22 @@ export function HomeBannerCarousel({ onPage = false }) {
     }
     widthRef.current = width
   }, [onPage, banners.length])
+  // The same when the phone is turned or the window changes.
+  useEffect(() => {
+    let wait = 0
+    const resized = () => {
+      window.clearTimeout(wait)
+      wait = window.setTimeout(() => {
+        const width = trackRef.current?.clientWidth || 0
+        if (!width || width === widthRef.current) return
+        widthRef.current = width
+        goTo(lastShown, false)
+        setDrawnWidth(width)
+      }, 200)
+    }
+    window.addEventListener('resize', resized)
+    return () => { window.removeEventListener('resize', resized); window.clearTimeout(wait) }
+  }, [])
   // A slide that was under way can carry on a little after that and stop between two banners.
   useEffect(() => {
     if (!drawnWidth) return undefined

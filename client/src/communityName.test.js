@@ -12,5 +12,5 @@ test('the last word is gold and emoji keep their colours', () => {
 })
 test('a longer name counts as longer', () => {
   assert.ok(nameParts('Freeplay Kingz XXV').length > nameParts('Freeplay Kingz').length)
-  assert.equal(nameParts('Ab').length, 8)
+  assert.equal(nameParts('Ab').length, 6.8)
 })

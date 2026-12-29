@@ -7,19 +7,19 @@ function Tv() {
   return (
     <>
       <defs>
-        <linearGradient id="champ-screen" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#160a4e" /><stop offset=".45" stopColor="#4a10a8" /><stop offset="1" stopColor="#1c0650" /></linearGradient>
+        <linearGradient id="champ-screen" x1="0" y1="0" x2="1" y2="1"><stop stopColor="#1a0a5e" /><stop offset=".45" stopColor="#3a0f9a" /><stop offset="1" stopColor="#22075e" /></linearGradient>
         <linearGradient id="champ-wave" x1="0" y1="1" x2="1" y2="0"><stop stopColor="#7a22e6" stopOpacity="0" /><stop offset=".6" stopColor="#a63dff" stopOpacity=".75" /><stop offset="1" stopColor="#e07bff" stopOpacity=".35" /></linearGradient>
-        <radialGradient id="champ-dim"><stop stopColor="#0c0328" stopOpacity=".88" /><stop offset=".6" stopColor="#0c0328" stopOpacity=".6" /><stop offset="1" stopColor="#0c0328" stopOpacity="0" /></radialGradient>
+        <radialGradient id="champ-dim"><stop stopColor="#14053c" stopOpacity=".5" /><stop offset=".6" stopColor="#14053c" stopOpacity=".3" /><stop offset="1" stopColor="#0c0328" stopOpacity="0" /></radialGradient>
         <clipPath id="champ-clip"><path d="M46 80 522 21v300L46 307z" /></clipPath>
       </defs>
       <path d="m112 312-34 34M112 312l30 32M456 322l-32 32M456 322l36 30" stroke="#0b0713" strokeWidth="9" strokeLinecap="round" />
       <path d="M38 72 530 10v322L38 316z" fill="#0b0713" stroke="#6d5a86" strokeWidth="2" strokeLinejoin="round" />
       <g clipPath="url(#champ-clip)">
         <path d="M46 80 522 21v300L46 307z" fill="url(#champ-screen)" />
-        <path d="M40 300C170 290 240 150 530 90v110C330 220 230 330 40 330z" fill="url(#champ-wave)" />
-        <path d="M40 130C200 170 330 60 530 20v26C360 100 220 190 40 160z" fill="url(#champ-wave)" opacity=".5" />
+        <path d="M300 10h240v122L46 262z" fill="url(#champ-wave)" />
+        <path d="M40 330v-104L300 330z" fill="#a63dff" opacity=".45" />
         <ellipse cx="284" cy="184" rx="190" ry="135" fill="url(#champ-dim)" />
-        <image href={logo} x="176" y="78" width="216" height="208" transform="rotate(-2.4 284 182)" />
+        <image href={logo} x="146" y="57" width="276" height="243" transform="rotate(-2.6 284 178)" />
         <path d="M46 80 330 45 180 312 46 307z" fill="#fff" opacity=".05" />
       </g>
       <path d="M38 72 530 10" stroke="#ffd08a" strokeWidth="2.5" />
@@ -54,7 +54,7 @@ export function Prize({ rules, picture, className }) {
       <defs>
         <linearGradient id="champ-side" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#5b210c" /><stop offset=".25" stopColor="#2a0d33" /><stop offset="1" stopColor="#12051f" /></linearGradient>
         <linearGradient id="champ-rim" x1="0" y1="0" x2="1" y2="0"><stop stopColor="#a65a12" /><stop offset=".3" stopColor="#ffd676" /><stop offset=".5" stopColor="#fff6cf" /><stop offset=".7" stopColor="#ffd676" /><stop offset="1" stopColor="#a65a12" /></linearGradient>
-        <radialGradient id="champ-top"><stop stopColor="#ffca62" /><stop offset=".55" stopColor="#a2520f" /><stop offset="1" stopColor="#3a1230" /></radialGradient>
+        <radialGradient id="champ-top"><stop stopColor="#fff0a8" /><stop offset=".3" stopColor="#ffc23a" /><stop offset=".68" stopColor="#b8650f" /><stop offset="1" stopColor="#4a1a22" /></radialGradient>
         <radialGradient id="champ-glow"><stop stopColor="#ff9d3c" stopOpacity=".95" /><stop offset=".45" stopColor="#d8389a" stopOpacity=".45" /><stop offset="1" stopColor="#7a22e6" stopOpacity="0" /></radialGradient>
         <clipPath id="champ-photo"><rect x="82" y="22" width="400" height="300" rx="16" /></clipPath>
       </defs>
