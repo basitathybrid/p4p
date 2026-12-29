@@ -21,6 +21,7 @@ test('one 30-day period for tiers and cashback, from deposits to points and refu
   const one = async (sql, params) => (await db.query(sql, params))[0][0];
   await resetSignupState();
   await db.query("INSERT INTO supervisors (username, email, password_hash, full_name, game_room_id, is_active) VALUES ('it-cashback', 'it-cashback@example.test', 'x', 'IT Super', 1, 1) ON DUPLICATE KEY UPDATE is_active = 1");
+  await db.query("UPDATE supervisors SET is_master = 1 WHERE username = 'it-cashback'");
   const supervisor = await one("SELECT id FROM supervisors WHERE username = 'it-cashback'");
   const staff = signSupervisorToken({ id: supervisor.id, username: 'it-cashback', name: 'IT Super', gameRoomId: 1 });
   const room = await one('SELECT room_code FROM game_rooms WHERE id = 1');

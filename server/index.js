@@ -12,6 +12,7 @@ const { writeAuditLog } = require('./auditLog');
 const { easternDateString, easternIso } = require('./easternTime');
 const { COMPLETED_DEPOSIT_SQL, transactionWhere } = require('./transactionFilters');
 const { FROZEN_MESSAGE, requestRoomId, isPlayerInRoom, listMemberships, findRoomByCode, toRoomId } = require('./gameRooms');
+const { requireMaster } = require('./masterOnly');
 
 // P3M times are stored as Eastern wall-clock time: send them with the Eastern offset.
 function withEasternTimes(rows, ...fields) {
@@ -63,6 +64,7 @@ const { router: homeBannersRouter } = require('./homeBanners');
 const { router: gameOrderRouter } = require('./gameOrder');
 const { router: roomLogoRouter, withLogos } = require('./roomLogo');
 const { router: communityFeedRouter, startFeedCleanup } = require('./communityFeed');
+const { clearDoneTasks } = require('./doneTasks');
 const { router: roomFeaturesRouter, requireFeature, isFeatureOn, lockPlayerChat } = require('./roomFeatures');
 const { router: payfeSyncRouter, startPayfeSync } = require('./payfeSync');
 const { router: tierWelcomeRouter, shownTierSql, overrideAppliesSql, isWelcomeMonthActive, customerWelcomeStatus, plannedMonth, startWelcomeMonthJobs } = require('./tierWelcome');
@@ -716,6 +718,8 @@ app.get('/api/notifications', requireAuth(), async (req, res) => {
     const recipient = notificationRecipient(req);
     const limit = req.query.limit == null ? 30 : Number(req.query.limit);
     const unreadOnly = String(req.query.unreadOnly || '').toLowerCase() === 'true';
+    // Never in the way of the bell itself.
+    if (recipient.role === 'supervisor') await clearDoneTasks(recipient.id, requestRoomId(req)).catch((error) => console.error('clear finished alerts failed:', error));
     const notifications = await listNotifications(recipient.role, recipient.id, { limit, unreadOnly, gameRoomId: requestRoomId(req) });
     const unreadCount = await getUnreadCount(recipient.role, recipient.id, requestRoomId(req));
     return res.status(200).json({ success: true, notifications, unreadCount });
@@ -873,7 +877,7 @@ app.get('/api/supervisor/missions', requireStaffViewAuth, requireFeature('daily_
   }
 });
 
-app.post('/api/supervisor/missions', requireSupervisorAuth, requireFeature('daily_missions'), async (req, res) => {
+app.post('/api/supervisor/missions', requireSupervisorAuth, requireMaster, requireFeature('daily_missions'), async (req, res) => {
   const validation = validateDailyMissionPayload(req.body);
   if (validation.error) {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: validation.error });
@@ -902,7 +906,7 @@ app.post('/api/supervisor/missions', requireSupervisorAuth, requireFeature('dail
   }
 });
 
-app.put('/api/supervisor/missions/:id', requireSupervisorAuth, requireFeature('daily_missions'), async (req, res) => {
+app.put('/api/supervisor/missions/:id', requireSupervisorAuth, requireMaster, requireFeature('daily_missions'), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Select a valid mission.' });
@@ -958,7 +962,7 @@ app.put('/api/supervisor/missions/:id', requireSupervisorAuth, requireFeature('d
   }
 });
 
-app.patch('/api/supervisor/missions/:id/status', requireSupervisorAuth, requireFeature('daily_missions'), async (req, res) => {
+app.patch('/api/supervisor/missions/:id/status', requireSupervisorAuth, requireMaster, requireFeature('daily_missions'), async (req, res) => {
   const id = Number(req.params.id);
   const status = String(req.body?.status || '');
   if (!Number.isSafeInteger(id) || id < 1 || !['Active', 'Inactive'].includes(status)) {
@@ -992,7 +996,7 @@ app.patch('/api/supervisor/missions/:id/status', requireSupervisorAuth, requireF
 // Deletes a daily mission. A mission no one has earned points from is removed for good;
 // one that has paid points is hidden instead (from supervisors, players and the daily
 // credit), so players' point history still shows where those points came from.
-app.delete('/api/supervisor/missions/:id', requireSupervisorAuth, requireFeature('daily_missions'), async (req, res) => {
+app.delete('/api/supervisor/missions/:id', requireSupervisorAuth, requireMaster, requireFeature('daily_missions'), async (req, res) => {
   const id = Number(req.params.id);
   if (!Number.isSafeInteger(id) || id < 1) {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Select a valid mission.' });
@@ -1955,7 +1959,7 @@ app.get('/api/tier-thresholds', requireAuth(), async (req, res) => {
 });
 
 // Only supervisors change the tier thresholds; staff see them read only.
-app.put('/api/tier-thresholds', requireAuth(), async (req, res) => {
+app.put('/api/tier-thresholds', requireAuth(), requireMaster, async (req, res) => {
   if (req.user.role !== 'supervisor') {
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Only supervisors can change tier thresholds.' });
   }
@@ -2012,7 +2016,7 @@ app.put('/api/tier-thresholds', requireAuth(), async (req, res) => {
 
 // How many days each player's deposits add up before their tier starts again. Players keep the
 // period they are in; the new length counts for periods that start from now on.
-app.put('/api/tier-period', requireSupervisorAuth, async (req, res) => {
+app.put('/api/tier-period', requireSupervisorAuth, requireMaster, async (req, res) => {
   const days = req.body?.days;
   if (!validPeriodDays(days)) {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: `Enter a whole number of days from ${MIN_DAYS} to ${MAX_DAYS}.` });
@@ -2060,7 +2064,7 @@ app.get('/api/review/customers/manual-tiers', requireSupervisorAuth, async (req,
   }
 });
 
-app.post('/api/review/customers/:phone/tier', requireSupervisorAuth, requirePlayerInRoom, async (req, res) => {
+app.post('/api/review/customers/:phone/tier', requireSupervisorAuth, requireMaster, requirePlayerInRoom, async (req, res) => {
   const tier = String(req.body?.tier || '');
   if (!Object.prototype.hasOwnProperty.call(TIER_RANK, tier)) {
     return res.status(400).json({ success: false, code: 'INVALID_TIER', message: 'Select a valid customer tier.' });
@@ -2106,7 +2110,7 @@ app.post('/api/review/customers/:phone/tier', requireSupervisorAuth, requirePlay
   }
 });
 
-app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requirePlayerInRoom, async (req, res) => {
+app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requireMaster, requirePlayerInRoom, async (req, res) => {
   const phone = normalizePhone(req.params.phone);
   const conn = await db.getConnection();
   try {

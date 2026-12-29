@@ -1,6 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import config from '../../config'
+import { taskDone } from '../../taskDone'
+import { useMasterAccess } from '../../bannerAccess'
+import { ViewOnlyNote } from '../ui/MasterOnly'
+import { ViewOnlyContext, useViewOnly } from '../../viewOnly'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { DAY_NAMES, MAX_TITLE, PROMO_NAMES, PROMO_PICTURES, TIMES, cardState, clockLabel, costText, daysText, dollarsToPoints, draftProblem, entriesText, formatMoney, formatPoints, fromDraft, groupWinners, hourLabel, matchesSearch, pointsToDollars, reasonText, toDraft, usualOffer } from '../../promos'
 import { useRoomFeatures, isOn } from '../../roomFeatures'
@@ -30,6 +34,7 @@ async function request(url, options = {}) {
   })
   const data = await response.json().catch(() => null)
   if (!response.ok) throw new Error(data?.message || 'Something went wrong. Please try again.')
+  taskDone('supervisor', options.method)
   return data
 }
 
@@ -125,6 +130,7 @@ function promoTiles({ kind, rules, taken, enabled }, pointsPerDollar, today) {
 
 function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWinners, onRemoved, open, onOpen, edit }) {
   const { kind } = promo
+  const viewOnly = useViewOnly()
   const [draft, setDraft] = useState(() => toDraft(promo))
   const [editing, setEditing] = useState(Boolean(edit))
   const [removing, setRemoving] = useState(false)
@@ -195,9 +201,9 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
           <>
             <PromoTiles tiles={promoTiles(promo, pointsPerDollar, today)} />
             <div className="pm-buttons">
-              <button type="button" onClick={() => { setStatus(''); setRemoving(false); setEditing(true) }}><Icon name="edit" /> Edit</button>
+              {!viewOnly && <button type="button" onClick={() => { setStatus(''); setRemoving(false); setEditing(true) }}><Icon name="edit" /> Edit</button>}
               <button type="button" className="is-wide" disabled={!latestRun} onClick={() => onWinners(latestRun.id)}><Icon name="chart" /> View Entries ({entriesText(promo, latestRun)})</button>
-              <button type="button" className="is-red" onClick={() => { setStatus(''); setRemoving(true) }}><Icon name="trash" /> Remove</button>
+              {!viewOnly && <button type="button" className="is-red" onClick={() => { setStatus(''); setRemoving(true) }}><Icon name="trash" /> Remove</button>}
             </div>
             {latestRun?.waiting > 0 && <button type="button" className="gc-link pm-waiting" onClick={() => onWinners(latestRun.id)}>{formatPoints(latestRun.waiting)} to approve →</button>}
             {removing && promo.enabled && <p className="pm-note" role="alert">{OFF_FIRST}</p>}
@@ -276,7 +282,7 @@ const STATUS = {
 const Pill = ({ status, points }) => <span className={`gc-pill is-${STATUS[status]?.tone || 'completed'}`}>{STATUS[status]?.label || `+${formatPoints(points)} points`}</span>
 
 function AwardActions({ award, busy, confirming, setConfirming, act }) {
-  if (award.status === 'checking') return null
+  if (useViewOnly() || award.status === 'checking') return null
   if (confirming === award.id) {
     return (
       <span className="pm-row-actions">
@@ -294,6 +300,7 @@ function AwardActions({ award, busy, confirming, setConfirming, act }) {
 }
 
 function Winners({ runId, runs, onChoose, onChanged }) {
+  const viewOnly = useViewOnly()
   const [day, setDay] = useState('')
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -364,7 +371,7 @@ function Winners({ runId, runs, onChoose, onChanged }) {
       <div className="pm-sum">
         <span>{places ? <><b>{formatPoints(players.length)}</b> of {formatPoints(run.rules.players)} spots taken</> : <><b>{formatPoints(players.length)}</b> {players.length === 1 ? 'player' : 'players'}</>}</span>
         <span>Given: <b>{formatPoints(given)}</b> points ({formatMoney(Math.round((given / data.pointsPerDollar) * 100) / 100)})</span>
-        {waiting.length > 0 && <button type="button" className="gc-btn is-ok" disabled={busy} onClick={() => change(() => request(API.ApproveAll(run.id), { method: 'POST', body: JSON.stringify({ day: run.day }) }))}>Approve all {waiting.length}</button>}
+        {!viewOnly && waiting.length > 0 && <button type="button" className="gc-btn is-ok" disabled={busy} onClick={() => change(() => request(API.ApproveAll(run.id), { method: 'POST', body: JSON.stringify({ day: run.day }) }))}>Approve all {waiting.length}</button>}
       </div>
       {error && <div className="status-banner error" role="alert">{error}</div>}
       <div className="gc-tabs pm-tabs" role="tablist">
@@ -414,7 +421,7 @@ function Winners({ runId, runs, onChoose, onChanged }) {
                   {!login && <td data-label="Deposit">{formatMoney(row.deposit)}</td>}
                   <td data-label={when}>{formatTime(row.at)}</td>
                   <td data-label="Result">{reasonText(row)}{row.decidedBy && <small>By {row.decidedBy}</small>}</td>
-                  <td className="gc-view-cell">{row.id && <button type="button" className="gc-btn" disabled={busy} onClick={() => act(row.id, 'restore')}>Give back</button>}</td>
+                  <td className="gc-view-cell">{!viewOnly && row.id && <button type="button" className="gc-btn" disabled={busy} onClick={() => act(row.id, 'restore')}>Give back</button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -427,6 +434,7 @@ function Winners({ runId, runs, onChoose, onChanged }) {
 }
 
 function SupervisorPromos() {
+  const viewOnly = useViewOnly()
   const [params, setParams] = useSearchParams()
   const [data, setData] = useState(null)
   const [error, setError] = useState('')
@@ -486,7 +494,7 @@ function SupervisorPromos() {
     <div className="pm-page">
       <PromosHero />
       {(error || comments.error) && <div className="status-banner error" role="alert">{error || comments.error}</div>}
-      <CreatePromo types={types} onAdd={add} />
+      {viewOnly ? <ViewOnlyNote /> : <CreatePromo types={types} onAdd={add} />}
       <PromoListHead count={cards.length} search={search} setSearch={setSearch} show={show} setShow={setShow} />
       <div className="pm-list">
         {shown.map(({ key, promo }) => {
@@ -496,17 +504,18 @@ function SupervisorPromos() {
             : key === 'championship' ? <ChampionshipPromo key={key} {...card} contest={contest} send={sendContest} edit={asked[key]} onBoard={() => choose(1, 'leaderboard')} onReload={loadContest} onRemoved={() => removed(key)} />
             : <CommentPromo key={key} {...card} rewards={comments.data.rewards} pointsPerDollar={comments.data.pointsPerDollar} onSaved={comments.load} onWinners={chooseComments} />
         })}
-        {!shown.length && <p className="gc-muted">{cards.length ? 'No promo found.' : 'No promos yet. Add one above.'}</p>}
-        {shown.some((card) => !card.on && card.key !== 'comment') && <p className="gc-muted gc-small pm-swipe-tip">Swipe a hidden promo to the right to remove it.</p>}
+        {!shown.length && <p className="gc-muted">{cards.length ? 'No promo found.' : viewOnly ? 'No promos yet.' : 'No promos yet. Add one above.'}</p>}
+        {!viewOnly && shown.some((card) => !card.on && card.key !== 'comment') && <p className="gc-muted gc-small pm-swipe-tip">Swipe a hidden promo to the right to remove it.</p>}
       </div>
     </div>
   )
 }
 
 export function SupervisorPromosPage() {
+  const isMaster = useMasterAccess()
   return (
     <AppLayout route="supervisor">
-      <SupervisorPromos />
+      <ViewOnlyContext.Provider value={isMaster === false}><SupervisorPromos /></ViewOnlyContext.Provider>
     </AppLayout>
   )
 }

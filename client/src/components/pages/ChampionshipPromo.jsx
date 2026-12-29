@@ -7,6 +7,7 @@ import { makePrizePicture } from '../../prizePicture'
 import { ChampionshipBanner } from '../ui/ChampionshipBanner'
 import { formatPoints, matchesSearch } from '../../promos'
 import { Icon } from '../ui/Icon'
+import { useViewOnly } from '../../viewOnly'
 import { OFF_FIRST, PromoShell, PromoTiles } from './PromoShell'
 
 // Promos page: the Referral Championship. Its card (days, numbers, on and off) and the leaderboard
@@ -100,6 +101,7 @@ const toDraft = ({ rules }) => ({ start: rules.start, end: rules.end, loginDays:
 const fromDraft = (draft) => ({ ...draft, loginDays: Number(draft.loginDays), minReferrals: Number(draft.minReferrals), prizeName: draft.prizeName.trim(), prizeFull: draft.prizeFull.trim(), prizeValue: Number(draft.prizeValue) })
 
 export function ChampionshipPromo({ contest, send, open, onOpen, edit, onBoard, onRemoved, onReload }) {
+  const viewOnly = useViewOnly()
   const [picture, setPicture] = useState(undefined)
   const [draft, setDraft] = useState(() => toDraft(contest))
   const [editing, setEditing] = useState(Boolean(edit))
@@ -177,9 +179,9 @@ export function ChampionshipPromo({ contest, send, open, onOpen, edit, onBoard, 
             ]} />
             <p className="pm-prize-line"><Icon name="present" /> Prize: <b>{rules.prizeName}</b></p>
             <div className="pm-buttons">
-              <button type="button" onClick={() => { setStatus(''); setRemoving(false); setEditing(true) }}><Icon name="edit" /> Edit</button>
+              {!viewOnly && <button type="button" onClick={() => { setStatus(''); setRemoving(false); setEditing(true) }}><Icon name="edit" /> Edit</button>}
               <button type="button" className="is-wide" onClick={onBoard}><Icon name="trophy" /> View Leaderboard</button>
-              <button type="button" className="is-red" onClick={() => { setStatus(''); setRemoving(true) }}><Icon name="trash" /> Remove</button>
+              {!viewOnly && <button type="button" className="is-red" onClick={() => { setStatus(''); setRemoving(true) }}><Icon name="trash" /> Remove</button>}
             </div>
             {removing && enabled && <p className="pm-note" role="alert">{OFF_FIRST}</p>}
             {removing && !enabled && (
@@ -218,6 +220,7 @@ export function ChampionshipPromo({ contest, send, open, onOpen, edit, onBoard, 
 }
 
 export function ChampionshipBoard({ contest, load, send, onClose }) {
+  const viewOnly = useViewOnly()
   const [open, setOpen] = useState(null)
   const [search, setSearch] = useState('')
   const [asking, setAsking] = useState(false)
@@ -253,7 +256,7 @@ export function ChampionshipBoard({ contest, load, send, onClose }) {
       <p className="gc-muted gc-small">{shortDay(rules.start)} – {shortDay(rules.end)} · {contestLine(contest)} · A friend counts when they are new, approved by you and signed in on {rules.loginDays} days. At least {rules.minReferrals} to win.</p>
       {error && <div className="status-banner error" role="alert">{error}</div>}
       {winner && <div className="status-banner success">🏆 Winner: {winner.name}, {winner.qualified} qualified referrals</div>}
-      {ready && (
+      {ready && !viewOnly && (
         <div className="pm-confirm">
           <p>{canWin ? <>The contest is over. Check the friends of <b>{first.name}</b> first, then announce the winner. {asking && 'The player is told at once, every player sees the result, and it cannot be undone.'}</> : `The contest is over and nobody reached ${rules.minReferrals} qualified referrals, so by the official rules no prize is given.`}</p>
           {canWin && <div>
@@ -282,12 +285,12 @@ export function ChampionshipBoard({ contest, load, send, onClose }) {
                       <li key={friend.id}>
                         <span><b>{friend.name}</b><small>{friend.phone}</small></span>
                         <em className={`gc-pill is-${tone}`}>{label}</em>
-                        {!winner && friend.stage !== 'blocked' && <button type="button" className="gc-btn" disabled={busy} onClick={() => put(player.phone, friend.id, friend.stage !== 'removed')}>{friend.stage === 'removed' ? 'Put back' : 'Take out'}</button>}
+                        {!viewOnly && !winner && friend.stage !== 'blocked' && <button type="button" className="gc-btn" disabled={busy} onClick={() => put(player.phone, friend.id, friend.stage !== 'removed')}>{friend.stage === 'removed' ? 'Put back' : 'Take out'}</button>}
                       </li>
                     )
                   })}
                 </ul>
-                {!winner && <button type="button" className={`gc-btn ${player.out ? '' : 'is-no'}`} disabled={busy} onClick={() => put(player.phone, 0, !player.out)}>{player.out ? 'Put this player back' : 'Take this player out of the contest'}</button>}
+                {!viewOnly && !winner && <button type="button" className={`gc-btn ${player.out ? '' : 'is-no'}`} disabled={busy} onClick={() => put(player.phone, 0, !player.out)}>{player.out ? 'Put this player back' : 'Take this player out of the contest'}</button>}
               </div>
             )}
           </li>

@@ -5,6 +5,8 @@ const { requireAuth, requireCustomerAuth, requireSupervisorAuth } = require('./a
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { leftSql, requestRoomId } = require('./gameRooms');
+const { requireMaster } = require('./masterOnly');
+const { isMasterSupervisor } = require('./homeBanners');
 const { readClaimMobileId, sameMobileId } = require('./mobileId');
 const { bonusStatus, refusal, staffRefusal } = require('./bonusRules');
 const { DAY_NAMES, DEFAULT_CLAIM_DAY, claimWindow, isClaimDay } = require('./claimDay');
@@ -481,14 +483,14 @@ router.get('/config', requireAuth(), async (req, res) => {
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied.' });
   }
   try {
-    return res.json({ success: true, config: await loadConfig(db, requestRoomId(req)), canEdit: req.user.role === 'supervisor' });
+    return res.json({ success: true, config: await loadConfig(db, requestRoomId(req)), canEdit: req.user.role === 'supervisor' && await isMasterSupervisor(req.user.id, requestRoomId(req)) });
   } catch (error) {
     console.error('load game credit config failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load game credit settings.' });
   }
 });
 
-router.put('/config', requireSupervisorAuth, express.json({ limit: '8kb' }), async (req, res) => {
+router.put('/config', requireSupervisorAuth, requireMaster, express.json({ limit: '8kb' }), async (req, res) => {
   const pointsPerDollar = Number(req.body?.pointsPerDollar);
   const options = Array.isArray(req.body?.options) ? req.body.options : null;
 

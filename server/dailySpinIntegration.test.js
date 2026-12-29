@@ -25,6 +25,7 @@ test('Daily Spin, from switching on to the last point of the day', { skip: !read
   await db.query('DELETE FROM daily_spins');
   await db.query('DELETE FROM daily_spin_settings');
   await db.query("INSERT INTO supervisors (username, email, password_hash, full_name, game_room_id, is_active) VALUES ('it-spin', 'it-spin@example.test', 'x', 'IT Super', 1, 1) ON DUPLICATE KEY UPDATE is_active = 1");
+  await db.query("UPDATE supervisors SET is_master = 1 WHERE username = 'it-spin'");
   const supervisor = await one("SELECT id FROM supervisors WHERE username = 'it-spin'");
   const staff = signSupervisorToken({ id: supervisor.id, username: 'it-spin', name: 'IT Super', gameRoomId: 1 });
   const room = await one('SELECT room_code FROM game_rooms WHERE id = 1');

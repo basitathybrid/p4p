@@ -12,6 +12,7 @@ const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { createNotification } = require('./notificationService');
 const { requestRoomId } = require('./gameRooms');
+const { requireMaster } = require('./masterOnly');
 const { getOrCreateCode } = require('./referrals');
 const { addDays } = require('./easternTime');
 const { PRIZE, contestTimes, contestState, getContest } = require('./championshipState');
@@ -220,7 +221,7 @@ async function change(req, res, what, work) {
 
 const json = express.json({ limit: '4kb' });
 
-router.put('/settings', requireSupervisorAuth, json, (req, res) => {
+router.put('/settings', requireSupervisorAuth, requireMaster, json, (req, res) => {
   const { rules: sent, error } = readRules(req.body);
   const enabled = req.body?.enabled;
   if (error || typeof enabled !== 'boolean') return refuse(res, 400, 'VALIDATION_ERROR', error || 'Choose on or off.');
@@ -247,7 +248,7 @@ router.put('/settings', requireSupervisorAuth, json, (req, res) => {
 });
 
 // Off the staff's list; it must be switched off first. The referrals and what staff decided stay.
-router.post('/remove', requireSupervisorAuth, (req, res) => change(req, res, 'remove championship', async (conn, before, gameRoomId) => {
+router.post('/remove', requireSupervisorAuth, requireMaster, (req, res) => change(req, res, 'remove championship', async (conn, before, gameRoomId) => {
   if (before.enabled) return { refused: [409, 'STILL_ON', 'Switch the promo off first. Only a hidden promo can be removed.'] };
   await conn.query('UPDATE championships SET removed = 1, updated_by = ? WHERE game_room_id = ?', [actorName(req), gameRoomId]);
   await writeAuditLog(req.user, 'promo_removed', 'settings', 'championship', { promo: 'Referral Championship' }, conn);
@@ -255,7 +256,7 @@ router.post('/remove', requireSupervisorAuth, (req, res) => change(req, res, 're
 }));
 
 // Takes a player (referralId 0) or one referral out of the contest, or puts it back.
-router.put('/exclusions', requireSupervisorAuth, json, (req, res) => {
+router.put('/exclusions', requireSupervisorAuth, requireMaster, json, (req, res) => {
   const { phone, referralId = 0, out } = req.body || {};
   if (typeof phone !== 'string' || !whole(referralId, 0, Number.MAX_SAFE_INTEGER) || typeof out !== 'boolean') return refuse(res, 400, 'VALIDATION_ERROR', 'Choose a player or a referral.');
   return change(req, res, 'change championship entry', async (conn, contest, gameRoomId) => {
@@ -270,7 +271,7 @@ router.put('/exclusions', requireSupervisorAuth, json, (req, res) => {
 });
 
 // The official announcement: only after the end, and only for the player the rules make the winner.
-router.post('/winner', requireSupervisorAuth, json, (req, res) => change(req, res, 'announce championship winner', async (conn, contest, gameRoomId) => {
+router.post('/winner', requireSupervisorAuth, requireMaster, json, (req, res) => change(req, res, 'announce championship winner', async (conn, contest, gameRoomId) => {
   if (contest.winner) return { refused: [409, 'FINISHED', 'The winner is already announced.'] };
   if (!contest.enabled || contestState(contest.rules) !== 'over') return { refused: [409, 'RUNNING', 'The contest is not over yet.'] };
   const [first] = await loadStandings(conn, gameRoomId, contest.rules);

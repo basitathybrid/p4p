@@ -15,6 +15,8 @@ import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { cleanThresholdInput, thresholdsForEditing, thresholdsForSave } from '../../tierThresholds'
 import { StaffTitle } from '../ui/PageTitle'
 import { TierPicture } from '../ui/TierPicture'
+import { MasterOnly } from '../ui/MasterOnly'
+import { useIsMasterSupervisor } from '../../bannerAccess'
 
 function supervisorHeaders() {
   const token = localStorage.getItem('p4p_supervisor_token')
@@ -172,6 +174,7 @@ function useCashbackRates() {
 }
 
 export function SupervisorTierManagement() {
+  const isMaster = useIsMasterSupervisor()
   const cashback = useCashbackRates()
   const [thresholds, setThresholds] = useState(() => thresholdsForEditing(DEFAULT_THRESHOLDS))
   const [approvedCustomers, setApprovedCustomers] = useState([])
@@ -373,11 +376,11 @@ export function SupervisorTierManagement() {
         {cashback && (
           <p className="threshold-cashback-note">
             <span>{cashback.enabled ? 'Players earn this cashback on every deposit. During Diamond Welcome Month everyone earns the Diamond rate.' : 'Cashback is switched off, so players earn none now.'}</span>
-            <Link to="/supervisor/cashback?tab=settings">Change cashback</Link>
+            <Link to="/supervisor/cashback?tab=settings">{isMaster ? 'Change cashback' : 'See cashback'}</Link>
           </p>
         )}
         {periodDays && <TierPeriodForm days={periodDays} onSaved={setPeriodDays} />}
-        <div className="tier-override-controls">
+        {isMaster && <div className="tier-override-controls">
           <strong>Manual Customer Tier</strong>
           {tierStatus.message && <div className={`status-banner ${tierStatus.type}`} role={tierStatus.type === 'error' ? 'alert' : 'status'}>{tierStatus.message}</div>}
           <div className="tier-customer-picker" ref={customerPickerRef}>
@@ -440,13 +443,13 @@ export function SupervisorTierManagement() {
           <button className="edit-btn" onClick={updateCustomerTier} disabled={!selectedCustomer || updatingTier}>
             {updatingTier ? 'Updating...' : 'Update Tier'}
           </button>
-        </div>
+        </div>}
         <div className="manual-tier-table-section">
           <h4>Manually Changed Tiers</h4>
           {manualTierError && <div className="status-banner error" role="alert">{manualTierError}</div>}
           <div className="table-scroll">
             <table className="data-table manual-tier-table">
-              <thead><tr><th>Customer</th><th>Manual Tier</th><th>Original Tier (Usage)</th><th>Game Room Deposits</th><th>Last Activity</th><th>Changed By</th><th>Action</th></tr></thead>
+              <thead><tr><th>Customer</th><th>Manual Tier</th><th>Original Tier (Usage)</th><th>Game Room Deposits</th><th>Last Activity</th><th>Changed By</th>{isMaster && <th>Action</th>}</tr></thead>
               <tbody>
                 {!loadingManualTiers && !manualTierError && manualTierCustomers.length === 0 && <tr><td colSpan="7">No manually changed tiers.</td></tr>}
                 {manualTierCustomers.map((customer) => (
@@ -457,11 +460,11 @@ export function SupervisorTierManagement() {
                     <td>{formatCurrency(customer.lifetimeVolume)}</td>
                     <td>{formatActivityDate(customer.lastActivityAt)}</td>
                     <td>{customer.changedBy || 'Unknown'}</td>
-                    <td>
+                    {isMaster && <td>
                       <button className="edit-btn" onClick={() => revertCustomerTier(customer.phone)} disabled={revertingTierPhone === customer.phone} title="Clear the manual override and resume automatic tier calculation">
                         {revertingTierPhone === customer.phone ? 'Reverting...' : 'Revert to Normal'}
                       </button>
-                    </td>
+                    </td>}
                   </tr>
                 ))}
                 {loadingManualTiers && <tr><td colSpan="7">Loading manual tier overrides...</td></tr>}
@@ -477,8 +480,10 @@ export function SupervisorTierPage() {
   return (
     <AppLayout route="supervisor">
       <div className="page-header compact"><StaffTitle picture="tiers">Tier Configuration</StaffTitle></div>
-      <SupervisorWelcomeMonth />
-      <SupervisorTierManagement />
+      <MasterOnly>
+        <SupervisorWelcomeMonth />
+        <SupervisorTierManagement />
+      </MasterOnly>
     </AppLayout>
   )
 }

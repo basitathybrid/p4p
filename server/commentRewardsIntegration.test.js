@@ -21,6 +21,7 @@ test('Comment rewards, from the post to the last spot', { skip: !ready && 'needs
   // A clean start when the test ran before on this database.
   for (const table of ['feed_comment_awards', 'feed_comment_rewards', 'feed_comments', 'feed_posts', 'notifications']) await db.query(`DELETE FROM ${table}`);
   await db.query("INSERT INTO supervisors (username, email, password_hash, full_name, game_room_id, is_active) VALUES ('it-comment', 'it-comment@example.test', 'x', 'Damian', 1, 1) ON DUPLICATE KEY UPDATE is_active = 1");
+  await db.query("UPDATE supervisors SET is_master = 1 WHERE username = 'it-comment'");
   const supervisor = await one("SELECT id FROM supervisors WHERE username = 'it-comment'");
   const staff = signSupervisorToken({ id: supervisor.id, username: 'it-comment', name: 'Damian', gameRoomId: 1 });
   const room = await one('SELECT room_code FROM game_rooms WHERE id = 1');

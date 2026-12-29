@@ -16,6 +16,7 @@ const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { requestRoomId } = require('./gameRooms');
+const { requireMaster } = require('./masterOnly');
 const { loadConfig } = require('./gameCredit');
 const { allowed, bonusStatus, money, staffRefusal } = require('./bonusRules');
 const { easternDateString, toEasternWallTime } = require('./easternTime');
@@ -487,7 +488,7 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
   }
 });
 
-router.put('/settings', requireSupervisorAuth, express.json({ limit: '4kb' }), async (req, res) => {
+router.put('/settings', requireSupervisorAuth, requireMaster, express.json({ limit: '4kb' }), async (req, res) => {
   const { settings, error: problem } = readSettings(req.body);
   if (problem) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: problem });
   const conn = await db.getConnection();

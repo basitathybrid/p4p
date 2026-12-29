@@ -22,6 +22,7 @@ test('Refer a Friend, from sign-up to reward and refund', { skip: !ready && 'nee
   await forgetIds();
   await resetSignupState();
   await db.query("INSERT INTO supervisors (username, email, password_hash, full_name, game_room_id, is_active) VALUES ('it-referrals', 'it-referrals@example.test', 'x', 'IT Super', 1, 1) ON DUPLICATE KEY UPDATE is_active = 1");
+  await db.query("UPDATE supervisors SET is_master = 1 WHERE username = 'it-referrals'");
   const supervisor = await one("SELECT id FROM supervisors WHERE username = 'it-referrals'");
   const staff = signSupervisorToken({ id: supervisor.id, username: 'it-referrals', name: 'IT Super', gameRoomId: 1 });
   const room = await one('SELECT room_code FROM game_rooms WHERE id = 1');

@@ -9,6 +9,7 @@
 // The points count toward a player's balance while the row is 'given' (see getPointsSummary).
 const express = require('express');
 const db = require('./db');
+const { requireMaster } = require('./masterOnly');
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { loadConfig } = require('./gameCredit');
@@ -275,7 +276,7 @@ async function change(req, res, what, findPostId, work) {
 }
 
 // Ends it early. Everyone who won keeps their points.
-manageRouter.post('/:postId/stop', (req, res) => change(req, res, 'stop comment reward', async () => Number(req.params.postId) || 0, async (conn, row, postId) => {
+manageRouter.post('/:postId/stop', requireMaster, (req, res) => change(req, res, 'stop comment reward', async () => Number(req.params.postId) || 0, async (conn, row, postId) => {
   if (Number(row.stopped)) return [409, 'ALREADY_CHANGED', 'This reward was already stopped.'];
   await stopReward(conn, postId, req.viewer.name);
   await writeAuditLog(req.user, 'feed_reward_stopped', 'feed_post', postId, { reward: offer(row) }, conn);
@@ -284,7 +285,7 @@ manageRouter.post('/:postId/stop', (req, res) => change(req, res, 'stop comment 
 
 // remove: a spam comment goes, with its points, and the spot comes free. restore: gives the
 // points back while there is still a spot (the comment stays removed). The player can never win this post again by commenting.
-manageRouter.post('/winners/:id/:action', (req, res, next) => {
+manageRouter.post('/winners/:id/:action', requireMaster, (req, res, next) => {
   const { action } = req.params;
   if (!['remove', 'restore'].includes(action)) return next();
   let award = null;

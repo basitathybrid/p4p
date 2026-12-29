@@ -5,6 +5,7 @@ const { writeAuditLog } = require('./auditLog');
 const { notifySupervisors } = require('./notificationService');
 const { easternDateString, addDays } = require('./easternTime');
 const { requestRoomId } = require('./gameRooms');
+const { requireMaster } = require('./masterOnly');
 const { isFeatureOn } = require('./roomFeatures');
 const { startTierDay, recountPlayers, getWelcomeWindow } = require('./tierPeriod');
 
@@ -474,7 +475,7 @@ router.get('/', requireSupervisorAuth, async (req, res) => {
 });
 
 // Starts the month today, or saves (or changes) the plan for a later day.
-router.post('/start', requireSupervisorAuth, express.json({ limit: '1kb' }), async (req, res) => {
+router.post('/start', requireSupervisorAuth, requireMaster, express.json({ limit: '1kb' }), async (req, res) => {
   const endsOn = String(req.body?.endsOn || '');
   const startsOn = String(req.body?.startsOn || easternDateString());
   const startProblem = validateStartDate(startsOn);
@@ -523,7 +524,7 @@ router.post('/start', requireSupervisorAuth, express.json({ limit: '1kb' }), asy
   }
 });
 
-router.put('/', requireSupervisorAuth, express.json({ limit: '1kb' }), async (req, res) => {
+router.put('/', requireSupervisorAuth, requireMaster, express.json({ limit: '1kb' }), async (req, res) => {
   const endsOn = String(req.body?.endsOn || '');
   const problem = validateEndDate(endsOn);
   if (problem) return res.status(400).json({ success: false, code: 'INVALID_END_DATE', message: problem });
@@ -572,7 +573,7 @@ router.put('/', requireSupervisorAuth, express.json({ limit: '1kb' }), async (re
 });
 
 // Switches the month off, or cancels a planned one.
-router.post('/stop', requireSupervisorAuth, async (req, res) => {
+router.post('/stop', requireSupervisorAuth, requireMaster, async (req, res) => {
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();

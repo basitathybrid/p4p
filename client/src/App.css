@@ -11709,3 +11709,11 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   .customer-dashboard-shell.customer-compact-home,
   .customer-dashboard-shell.customer-section-page { padding-inline: 12px; }
 }
+
+/* Settings only the master account changes (MasterOnly.jsx): others see them locked, without buttons. */
+.master-only { min-width: 0; margin: 0; padding: 0; border: 0; }
+.master-only.is-view-only :is(.setting-suggestions, .pm-actions, .ref-save button, .edit-btn, .welcome-month-btn) { display: none; }
+.master-only.is-view-only :is(input, select, .gc-toggle) { cursor: default; opacity: 1; }
+.master-only.is-view-only :is(input:not([type='checkbox']), select, .gc-money, .cb-rate-input, .threshold-amount) { border-color: rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04); box-shadow: none; }
+.master-only.is-view-only :is(.gc-money, .cb-rate-input) input { background: none; }
+.missions-header + .staff-view-only-note, .ref-title + .staff-view-only-note { margin-top: 12px; }

@@ -8,6 +8,8 @@ require('./gameRooms').isActiveStaff = async () => true; // staff accounts here 
 // Every game room has every feature switched on in these tests.
 require('./roomFeatures').readFeatureRows = async () => [];
 const { app } = require('./index');
+// The supervisor in these tests is the room's master account.
+require('./homeBanners').isMasterSupervisor = async () => true;
 const { signBasicUserToken, signSupervisorToken } = require('./auth');
 
 test('supervisor can update tier thresholds and the change is audited', async () => {

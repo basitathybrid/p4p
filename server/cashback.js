@@ -5,6 +5,7 @@ const db = require('./db');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { leftSql, requestRoomId } = require('./gameRooms');
+const { requireMaster } = require('./masterOnly');
 const { loadConfig } = require('./gameCredit');
 const { easternDateString, toEasternWallTime } = require('./easternTime');
 const { COUNTED_DEPOSIT_SQL, getPeriodLengths, getPeriodDays, lengthAt } = require('./tierPeriod');
@@ -151,7 +152,7 @@ router.get('/settings', requireSupervisorAuth, async (req, res) => {
   }
 });
 
-router.put('/settings', requireSupervisorAuth, express.json({ limit: '4kb' }), async (req, res) => {
+router.put('/settings', requireSupervisorAuth, requireMaster, express.json({ limit: '4kb' }), async (req, res) => {
   const gameRoomId = requestRoomId(req);
   const conn = await db.getConnection();
   try {

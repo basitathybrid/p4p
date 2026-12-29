@@ -27,6 +27,7 @@ test('The $25 rules, in everything that gives something free', { skip: !ready &&
   await db.query('INSERT INTO game_credit_settings (game_room_id, points_per_dollar, claim_day) VALUES (1, 100, NULL) ON DUPLICATE KEY UPDATE points_per_dollar = 100, claim_day = NULL');
   await db.query('INSERT INTO game_credit_options (game_room_id, amount_dollars, is_active) VALUES (1, 5, 1) ON DUPLICATE KEY UPDATE is_active = 1');
   await db.query("INSERT INTO supervisors (username, email, password_hash, full_name, game_room_id, is_active) VALUES ('it-bonus', 'it-bonus@example.test', 'x', 'IT Super', 1, 1) ON DUPLICATE KEY UPDATE is_active = 1");
+  await db.query("UPDATE supervisors SET is_master = 1 WHERE username = 'it-bonus'");
   const supervisor = await one("SELECT id FROM supervisors WHERE username = 'it-bonus'");
   const staff = signSupervisorToken({ id: supervisor.id, username: 'it-bonus', name: 'IT Super', gameRoomId: 1 });
   const room = await one('SELECT room_code FROM game_rooms WHERE id = 1');

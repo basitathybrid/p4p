@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import config from '../../config'
+import { taskDone } from '../../taskDone'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import { AppLayout } from '../layout/AppLayout'
@@ -35,6 +36,7 @@ export async function requestJson(url, role, options = {}) {
   })
   const data = await response.json().catch(() => null)
   if (!response.ok) throw new Error(data?.message || `Request failed (${response.status}).`)
+  taskDone(role, options.method)
   return data
 }
 
@@ -639,7 +641,7 @@ function GameCreditConfig({ role }) {
   if (!canEdit) {
     return (
       <div className="gc-config is-readonly">
-        <div className="gc-lock"><Coin name="lock" size="sm" />View only. Only supervisors can change Game Credit settings.</div>
+        <div className="gc-lock"><Coin name="lock" size="sm" />View only. Only the master account can change Game Credit settings.</div>
         <div className="gc-rate"><TilePicture name="points" className="is-row" />$1 = <b>{formatPoints(saved.pointsPerDollar)}</b> points</div>
         <p className="gc-muted">{saved.claimDay === null ? 'Players can claim every day.' : `Players can claim every ${claimHours(saved.claimDay)}.`}</p>
         <table className="data-table gc-config-table">
@@ -740,7 +742,7 @@ export function SupervisorGameCreditPage() {
       <p className="gc-intro">
         {tab === 'requests'
           ? 'Check requests, add the credit in the game, then mark them completed.'
-          : 'Set how many points $1 of game credit costs, the day players can claim, and which amounts they can choose.'}
+          : 'How many points $1 of game credit costs, the day players can claim, and which amounts they can choose.'}
       </p>
       <section className="supervisor-audit-panel card-light gc-supervisor">
         <div className="gc-tabs" role="tablist">

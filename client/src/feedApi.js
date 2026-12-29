@@ -1,3 +1,4 @@
+import { taskDone } from './taskDone.js'
 import config from './config'
 import { fitWidth } from './bannerImage'
 
@@ -28,6 +29,7 @@ export async function feedRequest(role, path, { method = 'GET', body, raw, heade
     error.code = data.code
     throw error
   }
+  taskDone(role, method)
   return data
 }
 

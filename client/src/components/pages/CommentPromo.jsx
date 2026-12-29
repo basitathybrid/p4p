@@ -5,6 +5,7 @@ import { costText, draftNumbers, draftProblem, liveText, offerText, timeLeft } f
 import { formatMoney, formatPoints, matchesSearch } from '../../promos'
 import { Icon } from '../ui/Icon'
 import { TilePicture } from '../ui/PageTitle'
+import { useViewOnly } from '../../viewOnly'
 import { PromoShell, PromoTiles } from './PromoShell'
 
 // Promos page: the comment reward. The supervisor writes a post and switches it on, which posts it
@@ -26,6 +27,7 @@ export function useCommentRewards(enabled) {
 const ABOUT = 'Give a reward to the first players who comment on your post.'
 
 export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners, open, onOpen }) {
+  const viewOnly = useViewOnly()
   const [latest] = rewards
   const running = latest?.state === 'open' ? latest : null
   const [draft, setDraft] = useState(EMPTY)
@@ -64,7 +66,7 @@ export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners, ope
 
   return (
     <PromoShell id="comment" picture="chat" title="Comment Reward" about={ABOUT} state={state} open={open} onOpen={onOpen} on={on} onSwitch={(value) => flip(value !== Boolean(running))}>
-      {!running && <p className="pm-about">Write the post here, then switch it on: it is posted to the Community feed by itself.</p>}
+      {!running && !viewOnly && <p className="pm-about">Write the post here, then switch it on: it is posted to the Community feed by itself.</p>}
       <form onSubmit={save} noValidate>
         {running ? (
           <>
@@ -76,7 +78,7 @@ export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners, ope
             ]} />
             <div className="pm-post"><b>Your post</b><p>{running.body}</p></div>
           </>
-        ) : (
+        ) : !viewOnly && (
           <>
             <label className="pm-field pm-text">
               <b>Your post</b>
@@ -97,7 +99,7 @@ export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners, ope
         {status && <div className="status-banner success" role="status">{status}</div>}
         {error && <p className="gc-error" role="alert">{error}</p>}
         <div className="pm-buttons">
-          {!running && <button type="button" className="is-main" disabled={flipped} onClick={() => flip(true)}><Icon name="send" /> Switch On and Post</button>}
+          {!running && !viewOnly && <button type="button" className="is-main" disabled={flipped} onClick={() => flip(true)}><Icon name="send" /> Switch On and Post</button>}
           <button type="button" className="is-wide" disabled={!latest} onClick={() => onWinners(latest.postId)}><Icon name="chart" /> View Entries ({latest ? `${formatPoints(latest.taken)}/${formatPoints(latest.spots)}` : 0})</button>
         </div>
         {flipped && (
@@ -117,6 +119,7 @@ export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners, ope
 }
 
 export function CommentWinners({ postId, rewards, onChoose, onChanged }) {
+  const viewOnly = useViewOnly()
   const [winners, setWinners] = useState(null)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
@@ -181,7 +184,7 @@ export function CommentWinners({ postId, rewards, onChoose, onChanged }) {
                   {winner.decidedBy && <small>By {winner.decidedBy}</small>}
                 </td>
                 <td className="gc-view-cell">
-                  <span className="pm-row-actions">
+                  {!viewOnly && <span className="pm-row-actions">
                     {winner.takenBack && <button type="button" className="gc-btn" disabled={busy} onClick={() => act(winner.id, 'restore')}>Give back</button>}
                     {!winner.takenBack && confirming !== winner.id && <button type="button" className="gc-btn" disabled={busy} onClick={() => setConfirming(winner.id)}>Take back</button>}
                     {!winner.takenBack && confirming === winner.id && (
@@ -190,7 +193,7 @@ export function CommentWinners({ postId, rewards, onChoose, onChanged }) {
                         <button type="button" className="gc-btn" disabled={busy} onClick={() => setConfirming(null)}>Cancel</button>
                       </>
                     )}
-                  </span>
+                  </span>}
                 </td>
               </tr>
             ))}

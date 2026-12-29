@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import roles from '../../data/roles'
 import config from '../../config'
+import { taskDone } from '../../taskDone'
 import { initials } from '../../initials'
 import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
@@ -312,6 +313,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
         throw new Error(data.message || `Unable to mark application ${decision}.`)
       }
 
+      taskDone('supervisor', 'POST')
       await loadApplications()
       if (openedPhone) {
         navigate(location.pathname, { replace: true, state: { decided: true } })

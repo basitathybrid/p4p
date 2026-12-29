@@ -28,6 +28,7 @@ test('Promos, from switching on to points, refunds and removal', { skip: !ready 
   await db.query("DELETE FROM transactions WHERE transaction_id LIKE 'it-promo-%'");
   await db.query("DELETE FROM notifications WHERE event_key LIKE 'promo%'");
   await db.query("INSERT INTO supervisors (username, email, password_hash, full_name, game_room_id, is_active) VALUES ('it-promos', 'it-promos@example.test', 'x', 'IT Super', 1, 1) ON DUPLICATE KEY UPDATE is_active = 1");
+  await db.query("UPDATE supervisors SET is_master = 1 WHERE username = 'it-promos'");
   const supervisor = await one("SELECT id FROM supervisors WHERE username = 'it-promos'");
   const staff = signSupervisorToken({ id: supervisor.id, username: 'it-promos', name: 'IT Super', gameRoomId: 1 });
   const room = await one('SELECT room_code FROM game_rooms WHERE id = 1');

@@ -18,6 +18,7 @@ test('Referral Championship, from switching on to the winner', { skip: !ready &&
   const clean = async () => { await db.query('DELETE FROM championships'); await db.query("DELETE FROM promo_pictures WHERE kind = 'championship'"); await db.query("DELETE FROM notifications WHERE event_key LIKE '%promo:champion%'"); await db.query('DELETE FROM championship_exclusions'); await db.query("DELETE FROM push_subscriptions WHERE phone LIKE '121255502%'"); await db.query("DELETE FROM push_log WHERE push_key LIKE 'championship:%'"); await resetSignupState(); };
   await clean();
   await db.query("INSERT INTO supervisors (username, email, password_hash, full_name, game_room_id, is_active) VALUES ('it-champ', 'it-champ@example.test', 'x', 'IT Super', 1, 1) ON DUPLICATE KEY UPDATE is_active = 1");
+  await db.query("UPDATE supervisors SET is_master = 1 WHERE username = 'it-champ'");
   const supervisor = await one("SELECT id FROM supervisors WHERE username = 'it-champ'");
   const staff = signSupervisorToken({ id: supervisor.id, username: 'it-champ', name: 'IT Super', gameRoomId: 1 });
   const room = await one('SELECT room_code FROM game_rooms WHERE id = 1');

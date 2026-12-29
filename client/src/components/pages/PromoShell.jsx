@@ -1,16 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../ui/Icon'
 import { TilePicture } from '../ui/PageTitle'
+import { useViewOnly } from '../../viewOnly'
 import { REVEAL, swipeEnd, swipeKind, swipeOffset } from '../../swipeRemove'
 
 // The parts of the staff's Promos page (Damian's design, 2026-12-29): the title, the box that adds
 // a promo, and the card every promo opens and closes in.
 
 export function PromosHero() {
+  const viewOnly = useViewOnly()
   return (
     <header className="pm-hero">
       <h1><TilePicture name="promos" className="pm-hero-picture" /><span>Promos</span></h1>
-      <p>Create, manage, and track all promotions.</p>
+      <p>{viewOnly ? 'See all promotions and who got them.' : 'Create, manage, and track all promotions.'}</p>
     </header>
   )
 }
@@ -154,7 +156,9 @@ function useSwipeRemove(live, onRemove) {
 
 // One promo. Closed: its name, what it does and a pill. Open: its state, the switch and the rest.
 // `state` is { label, tone: 'on' | 'off' | 'wait', line }.
-export function PromoShell({ id, picture, title, about, state, open, onOpen, on, onSwitch, live, onRemove, children }) {
+export function PromoShell({ id, picture, title, about, state, open, onOpen, on, onSwitch, live, onRemove: removable, children }) {
+  const viewOnly = useViewOnly()
+  const onRemove = viewOnly ? undefined : removable
   const swipe = useSwipeRemove(live, onRemove)
   return (
     <div className={`pm-swipe${swipe.x ? ' is-swiped' : ''}${swipe.held ? ' is-held' : ''}`} ref={swipe.box}>
@@ -166,7 +170,7 @@ export function PromoShell({ id, picture, title, about, state, open, onOpen, on,
             <h3><button type="button" aria-expanded={open} onClick={onOpen}>{title}</button></h3>
             <p className={open ? 'pm-line' : undefined}>{open ? state.line : about}</p>
           </div>
-          {open ? (
+          {open && !viewOnly ? (
             <label className="gc-toggle pm-power">
               <input type="checkbox" checked={on} aria-label={`${title} on or off`} onChange={(event) => onSwitch(event.target.checked)} />
               <span aria-hidden="true" />

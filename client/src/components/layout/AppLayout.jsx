@@ -15,6 +15,7 @@ import roles from '../../data/roles'
 import { isChatLocked, isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
 import { MESSENGER_HOME, isMessengerPage } from '../../messengerOnly'
 import config from '../../config'
+import { TASK_DONE_EVENT } from '../../taskDone'
 import { useProfilePicture } from '../../useProfilePicture'
 import { initials } from '../../initials'
 import { useIsMasterSupervisor } from '../../bannerAccess'
@@ -418,8 +419,10 @@ function AppShell({ route, messengerOnly, children }) {
     setNotificationsLoading(true)
     loadNotifications()
     const interval = window.setInterval(loadNotifications, 30000)
+    window.addEventListener(TASK_DONE_EVENT, loadNotifications)
     return () => {
       controller.abort()
+      window.removeEventListener(TASK_DONE_EVENT, loadNotifications)
       window.clearInterval(interval)
     }
   }, [route, notificationsOpen, location.pathname, location.search])

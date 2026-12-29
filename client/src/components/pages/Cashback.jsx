@@ -15,6 +15,7 @@ import './Cashback.css'
 import { PageTitle, StaffTitle } from '../ui/PageTitle'
 import { TierPicture } from '../ui/TierPicture'
 import { useRefreshes } from '../../live'
+import { MasterOnly } from '../ui/MasterOnly'
 
 const API = config.REST_API.Cashback
 
@@ -269,7 +270,7 @@ function SupervisorCashback() {
         ))}
       </div>
       {error && <div className="status-banner error" role="alert">{error}</div>}
-      {tab === 'settings' && <CashbackSettings data={data} onSaved={load} />}
+      {tab === 'settings' && <MasterOnly><CashbackSettings data={data} onSaved={load} /></MasterOnly>}
       {tab === 'earned' && <Earned data={data} />}
       {tab === 'loaded' && <Loaded data={data} />}
     </section>

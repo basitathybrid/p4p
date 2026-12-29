@@ -13,6 +13,7 @@ const db = require('./db');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { requestRoomId } = require('./gameRooms');
+const { requireMaster } = require('./masterOnly');
 const { loadConfig } = require('./gameCredit');
 const { allowed, bonusStatus, refusal } = require('./bonusRules');
 const { addDays, easternDateString, easternIso } = require('./easternTime');
@@ -184,7 +185,7 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
   }
 });
 
-router.put('/settings', requireSupervisorAuth, express.json({ limit: '4kb' }), async (req, res) => {
+router.put('/settings', requireSupervisorAuth, requireMaster, express.json({ limit: '4kb' }), async (req, res) => {
   const { enabled, rules, error: problem } = readSettings(req.body);
   if (problem) return refuse(res, 400, 'VALIDATION_ERROR', problem);
   const gameRoomId = requestRoomId(req);

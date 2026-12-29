@@ -4,6 +4,8 @@ import { GlobalLoader } from '../ui/GlobalLoader'
 import { useRemembered } from '../../useRemembered'
 import { Icon } from '../ui/Icon'
 import config from '../../config'
+import { useIsMasterSupervisor } from '../../bannerAccess'
+import { ViewOnlyNote } from '../ui/MasterOnly'
 import { compareMissions, missionStatus, streakCardLine } from '../../missionDisplay'
 import { MissionIcon, MissionTitle } from '../ui/MissionIcon'
 import { PageTitle, StaffTitle } from '../ui/PageTitle'
@@ -90,9 +92,10 @@ function CustomerMissions() {
   )
 }
 
-// Staff (basic users) get the same list read only: no add, edit, delete or on/off switch.
+// Staff (basic users) and supervisors without master access get the same list read only: no add, edit, delete or on/off switch.
 function SupervisorMissions({ readOnly = false }) {
   const [missions, setMissions] = useState([])
+  const viewOnly = !useIsMasterSupervisor(!readOnly)
   const [editingMission, setEditingMission] = useState(null)
   const [missionFormOpen, setMissionFormOpen] = useState(false)
   const [missionSearch, setMissionSearch] = useState('')
@@ -263,15 +266,15 @@ function SupervisorMissions({ readOnly = false }) {
   return (
     <div className="missions-page supervisor-missions-page">
       <section className="missions-header supervisor-missions-header">
-        <div><StaffTitle picture="missions">Daily Missions</StaffTitle><p>{readOnly ? 'The daily missions customers can complete right now.' : 'Configure and manage daily missions for your customers.'}</p></div>
-        {!readOnly && <button type="button" className="mission-primary-button" onClick={() => openMissionForm()}><Icon name="plus" /> Add New Mission</button>}
+        <div><StaffTitle picture="missions">Daily Missions</StaffTitle><p>{viewOnly ? 'The daily missions customers can complete right now.' : 'Configure and manage daily missions for your customers.'}</p></div>
+        {!viewOnly && <button type="button" className="mission-primary-button" onClick={() => openMissionForm()}><Icon name="plus" /> Add New Mission</button>}
       </section>
-      {readOnly && <p className="staff-view-only-note"><Icon name="lock" /> View only. Only supervisors can change daily missions.</p>}
+      {viewOnly && <ViewOnlyNote />}
       {missionError && <p className="mission-api-message" role="alert">{missionError}</p>}
       {missionNotice && <p className="mission-api-message mission-api-notice" role="status">{missionNotice}</p>}
       <div className="mission-list-header"><div className="mission-filter"><Icon name="search" /><input aria-label="Search missions" placeholder="Search missions" value={missionSearch} onChange={(event) => setMissionSearch(event.target.value)} /></div></div>
-      <section className={`panel-card mission-admin-table ${readOnly ? 'is-read-only' : ''}`}>
-        <div className="mission-admin-table-head"><span>Mission Name</span><span>Requirements</span><span>Reward Points</span><span>Status</span>{!readOnly && <span>Actions</span>}</div>
+      <section className={`panel-card mission-admin-table ${viewOnly ? 'is-read-only' : ''}`}>
+        <div className="mission-admin-table-head"><span>Mission Name</span><span>Requirements</span><span>Reward Points</span><span>Status</span>{!viewOnly && <span>Actions</span>}</div>
         {loading && <div className="mission-admin-row"><span role="status">Loading daily missions...</span></div>}
         {!loading && filteredMissions.map((mission) => (
           <div className="mission-admin-row" key={mission.id}>
@@ -279,7 +282,7 @@ function SupervisorMissions({ readOnly = false }) {
             <div className="mission-admin-meta">
               <span>{mission.target} {mission.missionType === 'Login Streak' ? (Number(mission.target) === 1 ? 'day' : 'days') : (Number(mission.target) === 1 ? 'transaction' : 'transactions')}</span><strong>{mission.reward}</strong>
             </div>
-            {readOnly ? (
+            {viewOnly ? (
               <span className={`mission-status-text ${mission.status === 'Active' ? 'active' : ''}`}>{mission.status}</span>
             ) : <>
             <button type="button" className={`mission-status-toggle ${mission.status === 'Active' ? 'active' : ''}`} aria-pressed={mission.status === 'Active'} aria-label={`${mission.status === 'Active' ? 'Deactivate' : 'Activate'} ${mission.title}`} disabled={updatingMissionId === mission.id} onClick={() => toggleStatus(mission)}>

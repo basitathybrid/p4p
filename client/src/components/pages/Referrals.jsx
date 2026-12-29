@@ -13,6 +13,7 @@ import './GameCredit.css'
 import './Referrals.css'
 import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
 import { useRefreshes } from '../../live'
+import { MasterOnly } from '../ui/MasterOnly'
 
 const API = config.REST_API.Referrals
 
@@ -275,7 +276,7 @@ function SupervisorReferrals() {
     <>
       <section className="supervisor-audit-panel card-light gc-supervisor">
         <h2 className="ref-title">Settings</h2>
-        <ReferralSettings settings={settings} pointsPerDollar={data.pointsPerDollar} onSaved={(saved) => { setData((current) => ({ ...current, settings: saved })); load() }} />
+        <MasterOnly><ReferralSettings settings={settings} pointsPerDollar={data.pointsPerDollar} onSaved={(saved) => { setData((current) => ({ ...current, settings: saved })); load() }} /></MasterOnly>
       </section>
       <section className="supervisor-audit-panel card-light gc-supervisor ref-second">
         <div className="ref-head">

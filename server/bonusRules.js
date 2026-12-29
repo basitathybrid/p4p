@@ -14,6 +14,7 @@ const db = require('./db');
 const { requireCustomerAuth, requireStaffViewAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { requestRoomId } = require('./gameRooms');
+const { requireMaster } = require('./masterOnly');
 const { addDays, easternDateString, easternIso } = require('./easternTime');
 const { roomFeatures } = require('./roomFeatures');
 
@@ -164,7 +165,7 @@ router.get('/players/:phone', requireStaffViewAuth, async (req, res) => {
 });
 
 // Unlock by hand, or take that back (then only what they loaded counts again).
-router.put('/players/:phone', requireSupervisorAuth, express.json({ limit: '1kb' }), async (req, res) => {
+router.put('/players/:phone', requireSupervisorAuth, requireMaster, express.json({ limit: '1kb' }), async (req, res) => {
   const { phone } = req.params;
   const gameRoomId = requestRoomId(req);
   const { unlocked } = req.body || {};

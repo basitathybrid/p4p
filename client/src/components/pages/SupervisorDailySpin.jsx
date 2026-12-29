@@ -9,6 +9,7 @@ import { SettingSuggestions } from '../ui/SettingSuggestions'
 import './GameCredit.css'
 import './Promos.css'
 import './SupervisorDailySpin.css'
+import { MasterOnly } from '../ui/MasterOnly'
 
 const API = config.REST_API.DailySpin
 
@@ -69,7 +70,7 @@ function SpinSettings({ data, onSaved }) {
         <div><h2>The wheel</h2><p className={switching ? 'is-waiting' : data.enabled ? 'is-on' : undefined}>{live}</p></div>
       </div>
       <p className="pm-about">Every approved player can spin once a day. The wheel opens by itself when they sign in.</p>
-      <form onSubmit={save} noValidate>
+      <MasterOnly><form onSubmit={save} noValidate>
         <label className="gc-toggle">
           <input type="checkbox" checked={draft.enabled} onChange={(event) => change({ enabled: event.target.checked })} />
           <span aria-hidden="true" />
@@ -105,7 +106,7 @@ function SpinSettings({ data, onSaved }) {
           {switching && <button type="button" className="gc-secondary" disabled={saving} onClick={() => change({ enabled: data.enabled })}>Cancel</button>}
         </div>
         {data.updatedBy && <p className="gc-muted gc-small">Last changed by {data.updatedBy}</p>}
-      </form>
+      </form></MasterOnly>
     </section>
   )
 }

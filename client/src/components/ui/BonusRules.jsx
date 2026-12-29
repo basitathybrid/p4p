@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import config from '../../config'
+import { useIsMasterSupervisor } from '../../bannerAccess'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { bonusForStaff, bonusNotice } from '../../bonusRules'
 import { POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
@@ -50,11 +51,12 @@ export function BonusNotice({ where }) {
   )
 }
 
-// In a player's record: locked or not, and for supervisors the way to unlock by hand.
+// In a player's record: locked or not, and for the master account the way to unlock by hand.
 export function StaffBonus({ phone, role }) {
   const [bonus, setBonus] = useState(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
+  const isMaster = useIsMasterSupervisor(role === 'supervisor')
   useEffect(() => {
     let open = true
     setBonus(null)
@@ -86,7 +88,7 @@ export function StaffBonus({ phone, role }) {
           <small>{shown.text}</small>
         </div>
       )}
-      {shown && role === 'supervisor' && (!bonus.unlocked || bonus.byHand) && (
+      {shown && isMaster && (!bonus.unlocked || bonus.byHand) && (
         <button type="button" disabled={busy} onClick={() => change(!bonus.unlocked)}>{busy ? 'Saving...' : bonus.unlocked ? 'Undo unlock' : 'Unlock'}</button>
       )}
       {error && <p className="bonus-error" role="alert">{error}</p>}

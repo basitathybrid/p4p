@@ -15,7 +15,8 @@ function cached(token) {
   }
 }
 
-export function useIsMasterSupervisor(enabled = true) {
+// true or false, or null until it is known.
+export function useMasterAccess(enabled = true) {
   const token = typeof window !== 'undefined' ? window.localStorage.getItem('p4p_supervisor_token') : null
   const [isMaster, setIsMaster] = useState(() => (enabled && token ? cached(token) : false))
 
@@ -34,5 +35,7 @@ export function useIsMasterSupervisor(enabled = true) {
     return () => controller.abort()
   }, [enabled, token])
 
-  return Boolean(isMaster)
+  return isMaster
 }
+
+export const useIsMasterSupervisor = (enabled = true) => Boolean(useMasterAccess(enabled))

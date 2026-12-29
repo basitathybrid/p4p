@@ -5,6 +5,7 @@ const { requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { validateFile } = require('./supportChat');
 const { requestRoomId, toRoomId } = require('./gameRooms');
+const { requireMaster } = require('./masterOnly');
 const { requireFeature } = require('./roomFeatures');
 
 // The picture behind a promo's alert box, one for each promo of a game room, chosen by its staff.
@@ -16,7 +17,7 @@ const PICTURE_TYPES = new Set(['image/png', 'image/jpeg']);
 const KINDS = ['first_players', 'happy_hour', 'login_bonus', 'championship'];
 
 const router = express.Router();
-const staffOnly = [requireSupervisorAuth, requireFeature('promos')];
+const staffOnly = [requireSupervisorAuth, requireMaster, requireFeature('promos')];
 
 // promo kind -> { room, version } of its picture, for the promos of this room that have one.
 // Pictures are only decoration: if they cannot be read, the promos still show.

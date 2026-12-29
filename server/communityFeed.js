@@ -10,6 +10,8 @@ const { isFeatureOn } = require('./roomFeatures');
 const { storeFeedImage, readFeedImage, removeFeedImage } = require('./services/feedImageStorage');
 const { openProfileImage } = require('./services/profileImageStorage');
 const { shownTierSql } = require('./tierWelcome');
+const { isMasterSupervisor } = require('./homeBanners');
+const { REFUSED } = require('./masterOnly');
 const { addReward, commentAndReward, isRunning, stopReward, manageRouter: rewardsManageRouter, offer, readReward, rewardsOf } = require('./commentRewards');
 
 // Community feed: Damian and the supervisors post news and pictures for every approved member;
@@ -529,6 +531,8 @@ router.post('/posts', express.json({ limit: '32kb' }), async (req, res) => {
   // Only supervisors can put a reward on a post.
   const { reward, error: rewardProblem } = viewer.isStaff ? readReward(req.body?.reward) : { reward: null };
   if (rewardProblem) return fail(res, 400, 'VALIDATION_ERROR', rewardProblem);
+  // A reward is a promo, so only the master account starts one.
+  if (reward && !(await isMasterSupervisor(viewer.id, viewer.roomId).catch(() => false))) return res.status(403).json(REFUSED);
   const conn = await db.getConnection();
   try {
     if (reward && !(await isFeatureOn(viewer.roomId, 'promos'))) return fail(res, 403, 'FEATURE_OFF', 'Promos is not available here.');

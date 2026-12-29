@@ -21,6 +21,7 @@ const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { requestRoomId } = require('./gameRooms');
+const { requireMaster } = require('./masterOnly');
 const { loadConfig } = require('./gameCredit');
 const { allowed, bonusStatus, staffRefusal } = require('./bonusRules');
 const { addDays, easternDateString, easternIso, toEasternWallTime } = require('./easternTime');
@@ -610,7 +611,7 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
   }
 });
 
-router.put('/:kind', requireSupervisorAuth, express.json({ limit: '4kb' }), async (req, res, next) => {
+router.put('/:kind', requireSupervisorAuth, requireMaster, express.json({ limit: '4kb' }), async (req, res, next) => {
   const { kind } = req.params;
   if (!KINDS.includes(kind)) return next();
   const { enabled, rules, error: problem } = readSettings(kind, req.body);
@@ -648,7 +649,7 @@ router.put('/:kind', requireSupervisorAuth, express.json({ limit: '4kb' }), asyn
 
 // Who won in one run (for a happy hour: on one day), and who did not and why.
 // Takes a promo off the staff's list; it must be switched off first. Its winners and its settings stay.
-router.post('/:kind/remove', requireSupervisorAuth, async (req, res, next) => {
+router.post('/:kind/remove', requireSupervisorAuth, requireMaster, async (req, res, next) => {
   const { kind } = req.params;
   if (!KINDS.includes(kind)) return next();
   const gameRoomId = requestRoomId(req);
@@ -740,7 +741,7 @@ router.get('/runs/:id', requireSupervisorAuth, async (req, res) => {
 });
 
 // Approve everyone who is waiting in a run (for a happy hour: on that day).
-router.post('/runs/:id/approve', requireSupervisorAuth, express.json({ limit: '1kb' }), async (req, res) => {
+router.post('/runs/:id/approve', requireSupervisorAuth, requireMaster, express.json({ limit: '1kb' }), async (req, res) => {
   const gameRoomId = requestRoomId(req);
   const now = new Date();
   try {
@@ -771,7 +772,7 @@ router.post('/runs/:id/approve', requireSupervisorAuth, express.json({ limit: '1
 
 // approve: a waiting one is given. remove: the points go, and the place comes free. restore:
 // undoes a removal while there is still a place.
-router.post('/awards/:id/:action', requireSupervisorAuth, async (req, res, next) => {
+router.post('/awards/:id/:action', requireSupervisorAuth, requireMaster, async (req, res, next) => {
   const { action } = req.params;
   if (!['approve', 'remove', 'restore'].includes(action)) return next();
   const gameRoomId = requestRoomId(req);
