@@ -130,7 +130,7 @@ function Scanner({ roomName }) {
   return (
     <section className="scan-card" aria-labelledby="scan-title">
       <h2 id="scan-title">Scan a player</h2>
-      <p>The player opens <b>Profile</b> in Play4Perks and shows their Perk Pass. {roomName ? `They go on the waiting list of ${roomName}.` : ''}</p>
+      <p>The player opens <b>View My Profile</b> in the Play4Perks menu and shows their Perk Pass. {roomName ? `They go on the waiting list of ${roomName}.` : ''}</p>
       <div className={`scan-view is-${view}${scan ? ' has-result' : ''}`}>
         <video ref={video} className={mirrored ? 'is-mirrored' : ''} playsInline muted aria-label="Camera" />
         <i className="scan-corner" /><i className="scan-corner" /><i className="scan-corner" /><i className="scan-corner" />

@@ -52,9 +52,9 @@ function tooMany(id, now = Date.now()) {
 }
 
 const PROBLEMS = {
-  NOT_A_PASS: [400, 'This is not a Perk Pass. Ask the player to open Profile in Play4Perks and show their QR code.'],
-  ROOM_CODE: [400, 'This is a game room’s code, not a player’s. Ask the player to open Profile and show their own QR code.'],
-  OLD_PASS: [410, 'This code is no longer fresh. Ask the player to open Profile again and show the QR code on their screen, not a picture of it.'],
+  NOT_A_PASS: [400, 'This is not a Perk Pass. Ask the player to open View My Profile in the Play4Perks menu and show their QR code.'],
+  ROOM_CODE: [400, 'This is a game room’s code, not a player’s. Ask the player to open View My Profile in the menu and show their own QR code.'],
+  OLD_PASS: [410, 'This code is no longer fresh. Ask the player to open View My Profile in the menu again and show the QR code on their screen, not a picture of it.'],
   TOO_MANY: [429, 'Too many scans in a short time. Please wait a minute.'],
 };
 const problem = (res, code) => res.status(PROBLEMS[code][0]).json({ success: false, code, message: PROBLEMS[code][1] });

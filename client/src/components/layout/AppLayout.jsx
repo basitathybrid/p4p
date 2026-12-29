@@ -134,6 +134,7 @@ function AppShell({ route, messengerOnly, children }) {
   // The same pictures as the Quick Actions tiles.
   const customerSidebar = [
     { label: 'Home', picture: homePicture, to: '/customer' },
+    { label: 'View My Profile', picture: myProfilePicture, to: '/customer/profile' },
     { label: 'Community Feed', picture: communityFeedPicture, to: '/customer/feed' },
     { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
     { label: 'Daily Missions', picture: dailyMissionsPicture, to: '/customer/missions' },
@@ -155,7 +156,7 @@ function AppShell({ route, messengerOnly, children }) {
     { label: 'Games', picture: popularGamesPicture, to: '/customer/games', match: (path) => path.startsWith('/customer/games') },
     { label: 'Claim', picture: claimCreditPicture, to: '/customer/game-credit', match: (path) => path.startsWith('/customer/game-credit') },
     { label: 'Chat', picture: chatPicture, to: '/customer/chat', match: (path) => path.startsWith('/customer/chat') },
-    { label: 'Profile', picture: myProfilePicture, to: '/customer/profile', match: (path) => path.startsWith('/customer/profile') },
+    { label: 'Feed', picture: communityFeedPicture, to: '/customer/feed', match: (path) => path.startsWith('/customer/feed') },
   ]
   const staffPictures = {
     Dashboard: PICTURES.home,
