@@ -83,7 +83,7 @@ test('a switched-off feature is blocked for that room only, for staff and player
     1: { staff: signSupervisorToken({ id: 5, gameRoomId: 1 }), player: signCustomerToken('15550000001', 1) },
     2: { staff: signSupervisorToken({ id: 5, gameRoomId: 2 }), player: signCustomerToken('15550000002', 2) },
   };
-  assert.deepEqual([...new Set(FEATURE_PAGES.map(([key]) => key))].sort(), FEATURES.map((f) => f.key).filter((key) => !['live_chat', 'gorilla_show'].includes(key)).sort());
+  assert.deepEqual([...new Set(FEATURE_PAGES.map(([key]) => key))].sort(), FEATURES.map((f) => f.key).filter((key) => !['live_chat', 'gorilla_show', 'free_games'].includes(key)).sort());
 
   const fake = fakeDatabase();
   try {
@@ -233,6 +233,8 @@ test('a feature made for Freeplay Kingz is never on in another room, whatever is
     assert.equal(await module_.isFeatureOn(1, 'gorilla_show'), true);
     assert.equal(await module_.isFeatureOn(2, 'gorilla_show'), false);
     assert.equal(await module_.isFeatureOn(2, 'live_chat'), true);
+    // The free points games: on in Freeplay Kingz without any switch, nowhere else.
+    assert.deepEqual([await module_.isFeatureOn(1, 'free_games'), await module_.isFeatureOn(2, 'free_games'), await module_.isFeatureOn(3, 'free_games')], [true, false, false]);
   } finally {
     module_.readFeatureRows = before;
   }

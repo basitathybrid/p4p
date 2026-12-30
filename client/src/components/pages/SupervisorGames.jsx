@@ -5,6 +5,8 @@ import { Icon } from '../ui/Icon'
 import { POPULAR_GAMES } from '../../data/popularGames'
 import { orderGames } from '../../gameOrder'
 import { requestGameOrder } from '../../warmUpStaff'
+import { useRoomFeatures } from '../../roomFeatures'
+import { onBasicPages } from '../../staffRole'
 import { useStaffRemembered } from '../../staffMemory'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { MasterOnly } from '../ui/MasterOnly'
@@ -151,10 +153,11 @@ function FreeGamePoints() {
 }
 
 export function SupervisorGamesPage() {
+  const { features } = useRoomFeatures(onBasicPages() ? 'basic' : 'supervisor')
   return (
     <AppLayout route="supervisor">
       <div className="page-header compact"><StaffTitle picture="games">Arrange Games</StaffTitle></div>
-      <div className="games-settings"><ArrangeGames /><FreeGamePoints /></div>
+      <div className="games-settings"><ArrangeGames />{features.free_games === true && <FreeGamePoints />}</div>
     </AppLayout>
   )
 }

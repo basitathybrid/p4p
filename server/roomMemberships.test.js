@@ -360,7 +360,7 @@ test('only the platform owner adds game rooms, each with its own settings and ma
     assert.deepEqual(inserted('tier_thresholds').map((query) => query.params[2]), [0, 500, 1000, 2000]);
     assert.equal(inserted('game_credit_settings')[0].params[1], 100);
     // Whatever gives players something waits for the room to switch it on.
-    assert.deepEqual(inserted('game_room_features').map((query) => query.params[1]).sort(), ['birthday_freeplay', 'cashback', 'daily_missions', 'daily_spin', 'promos', 'referrals', 'welcome_month']);
+    assert.deepEqual(inserted('game_room_features').map((query) => query.params[1]).sort(), ['birthday_freeplay', 'cashback', 'daily_missions', 'daily_spin', 'free_games', 'promos', 'referrals', 'welcome_month']);
     const master = inserted('supervisors')[0];
     assert.match(master.sql, /is_master, is_platform_owner, game_room_id/);
     assert.equal(master.params.at(-1), 4);

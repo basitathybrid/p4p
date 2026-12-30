@@ -2185,8 +2185,8 @@ const MIGRATIONS = [
   {
     // The free points games (miniGames.js). `points` is what the player has (converted when $1 becomes
     // another number of points), `earned_points` stays what was won, for the weekly limit, and
-    // `seen_points` is how far the run itself got. Only Freeplay Kingz (room 1) starts with points on:
-    // every other game room's own master decides that.
+    // `seen_points` is how far the run itself got. Only Freeplay Kingz (room 1) has these games
+    // for now (free_games in roomFeatures.js), and starts with points on.
     id: '091_mini_games',
     async up(conn) {
       await conn.query(`CREATE TABLE IF NOT EXISTS mini_game_settings (

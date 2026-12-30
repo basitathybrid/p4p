@@ -125,7 +125,7 @@ app.use('/api/bonus', require('./bonusRules').router);
 app.use('/api/promo-picture', require('./promoPicture').router);
 app.use('/api/push', pushNotifications.router);
 app.use('/api/spin', requireFeature('daily_spin'), dailySpin.router);
-app.use('/api/mini-games', miniGames.router);
+app.use('/api/mini-games', requireFeature('free_games'), miniGames.router);
 app.use('/api/cashback', requireFeature('cashback'), cashbackRouter);
 app.use('/api/banners', homeBannersRouter);
 app.use('/api/games', gameOrderRouter);

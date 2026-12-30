@@ -46,7 +46,9 @@ function SizeIcon({ smaller = false }) {
 
 export function CustomerGamePlayPage() {
   const { slug } = useParams()
+  const { features } = useRoomFeatures('customer')
   const mini = miniGame(slug)
+  if (mini && features.free_games === false) return <Navigate to="/customer/games" replace />
   if (mini) return <MiniGame game={mini} />
   const game = getLoungeGame(slug)
   if (!game) return <Navigate to="/customer/games" replace />

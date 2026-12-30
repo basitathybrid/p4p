@@ -6,6 +6,7 @@ import { searchGames } from '../../gameSearch'
 import { useOrderedGames } from '../../useOrderedGames'
 import { trackEvent } from '../../analytics'
 import { useGamesWeek } from '../../useGamesWeek'
+import { useRoomFeatures } from '../../roomFeatures'
 import { AppLayout } from '../layout/AppLayout'
 import { GameMark, GameMarkColors } from '../ui/GameMarks'
 import { Icon } from '../ui/Icon'
@@ -148,6 +149,8 @@ const SoonTile = ({ game }) => (
 
 function PopularGames() {
   const games = useOrderedGames(POPULAR_GAMES)
+  // Only where the server says so: for now that is Freeplay Kingz.
+  const freeGames = useRoomFeatures('customer').features.free_games === true
   const [search, setSearch] = useState('')
   const [all, setAll] = useState(false)
   const found = search.trim() ? searchGames(games, search) : null
@@ -156,7 +159,7 @@ function PopularGames() {
     <div className="games-page">
       <GameMarkColors />
       <h1 className="games-page-name">Games</h1>
-      <MiniGames />
+      {freeGames && <MiniGames />}
 
       <div className="games-search">
         <label>

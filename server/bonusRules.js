@@ -22,7 +22,7 @@ const UNLOCK_DOLLARS = 25;
 const BRONZE_DOLLARS = 25;
 const PERIOD_DAYS = 30;
 const DEFAULT_RATE = 1000; // as in gameCredit.js
-const FREE_FEATURES = ['daily_missions', 'daily_spin', 'promos', 'referrals', 'birthday_freeplay', 'game_credit'];
+const FREE_FEATURES = ['daily_missions', 'daily_spin', 'free_games', 'promos', 'referrals', 'birthday_freeplay', 'game_credit'];
 
 const money = (value) => `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(Number(value)) ? 0 : 2, maximumFractionDigits: 2 })}`;
 const LOCKED_TEXT = `Load ${money(UNLOCK_DOLLARS)} in total to unlock free rewards and claims.`;
