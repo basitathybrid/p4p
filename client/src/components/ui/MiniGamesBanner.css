@@ -1,0 +1,62 @@
+/* The mini games banner on Home. Every size follows the banner's own width (cqw), so it is the same
+   picture on a small phone and on a computer. Only transform and opacity move. */
+.mg-banner { position: relative; isolation: isolate; box-sizing: border-box; width: 100%; min-width: 0; overflow: hidden; container-type: inline-size; aspect-ratio: 1290 / 929; border: 2px solid #e9b04a; border-radius: 19px; background: #10041f; box-shadow: 0 0 6px rgba(255, 190, 70, .55), 0 0 20px rgba(255, 160, 40, .28); color: #fff; font-family: 'Manrope', Arial, sans-serif; }
+.dashboard-inner > .mg-banner { margin-bottom: 16px; }
+.mg-banner picture, .mg-banner picture img { position: absolute; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; object-fit: cover; }
+.mg-all { position: absolute; inset: 0; }
+.mg-banner a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.mg-banner a:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+
+.mg-words { position: absolute; top: 2.6cqw; left: 4.4cqw; pointer-events: none; text-transform: uppercase; white-space: nowrap; }
+.mg-top { display: flex; align-items: center; gap: 1.6cqw; margin: 0; color: #cbb6ea; font-size: 2.95cqw; font-weight: 700; letter-spacing: .04em; line-height: 1.2; }
+.mg-top b { padding: .12em .55em; border-radius: .35em; background: linear-gradient(180deg, #ffe08a, #f5b32f); color: #26074f; font-weight: 800; }
+.mg-words h2 { display: grid; margin: .5cqw 0 0; line-height: 1.02; }
+.mg-words h2 span { padding-right: .1em; background: linear-gradient(180deg, #fff 35%, #c9b1ee); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 8.7cqw; font-style: italic; font-synthesis: style; font-weight: 800; letter-spacing: -.045em; }
+.mg-words h2 span + span { margin-top: .3cqw; background-image: linear-gradient(180deg, #ffe7a0 20%, #f6b73a 75%); font-size: 6.3cqw; font-style: normal; letter-spacing: -.035em; line-height: 1.15; }
+
+.mg-words h2::after { content: ''; width: 34cqw; height: max(2px, .4cqw); margin-top: .4cqw; border-radius: 9px; background: linear-gradient(90deg, #a35bff, transparent); }
+
+.mg-game { position: absolute; top: 30cqw; bottom: 17cqw; width: 48%; }
+.mg-game.is-knockout-kang { left: 0; }
+.mg-game.is-gorilla-smash { right: 0; }
+.mg-game span { position: absolute; bottom: 1.4cqw; font-size: 4.5cqw; font-weight: 800; letter-spacing: -.02em; line-height: 1; text-transform: uppercase; text-shadow: 0 .2cqw .3cqw #000, 0 0 1.6cqw #12032a, 0 0 .5cqw #12032a; transform: scaleX(.86); white-space: nowrap; }
+.is-knockout-kang span { left: 4.4cqw; transform-origin: 0 50%; }
+.is-gorilla-smash span { right: 4.4cqw; transform-origin: 100% 50%; }
+
+.mg-play { position: absolute; left: 50%; bottom: 7.4cqw; display: inline-flex; align-items: center; justify-content: center; gap: 1.8cqw; width: 46cqw; height: 9cqw; overflow: hidden; border-radius: 2.2cqw; background: linear-gradient(180deg, #fff0ae, #ffcf56 45%, #f0a52a); box-shadow: 0 .6cqw 0 #a4650f, 0 0 3.5cqw rgba(255, 196, 70, .5), inset 0 0 0 1px rgba(255, 255, 255, .5); font-size: 5.1cqw; font-weight: 800; letter-spacing: -.01em; line-height: 1; text-transform: uppercase; white-space: nowrap; translate: -50% 0; }
+.mg-banner a.mg-play { color: #26074f; }
+.mg-play svg { flex: none; width: .8em; height: .8em; }
+.mg-play::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 26%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .42), transparent); transform: translateX(-130%); animation: mg-shine 5s ease-in-out infinite; }
+.mg-play:active { transform: scale(.98); }
+
+.mg-week { position: absolute; right: 4.4cqw; bottom: 0; left: 4.4cqw; display: flex; align-items: center; gap: 2.2cqw; height: 6.2cqw; font-size: 3.1cqw; font-weight: 700; line-height: 1; pointer-events: none; text-transform: uppercase; white-space: nowrap; transition: opacity .2s; }
+.mg-week.is-waiting { opacity: 0; }
+.mg-tier { display: inline-flex; align-items: center; gap: .9cqw; padding-right: 2.2cqw; border-right: 1px solid rgba(255, 255, 255, .22); color: #f0b27c; }
+.mg-tier svg { width: 1.15em; height: 1.15em; }
+.mg-won { color: #cbb6ea; font-variant-numeric: tabular-nums; }
+.mg-won b { color: #fff; font-size: 1.3em; font-weight: 800; }
+.mg-text { margin-left: auto; font-weight: 800; letter-spacing: -.02em; }
+.mg-track { position: absolute; right: 0; bottom: .3cqw; left: 0; height: max(2px, .5cqw); overflow: hidden; border-radius: 9px; background: rgba(255, 255, 255, .12); }
+.mg-track i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #8a4bff, #d59bff); transform-origin: 0 50%; transition: transform .5s; }
+
+/* Tablets, phones held sideways and computers: the words and the button on the left, the fighters beside them. */
+@media (min-width: 700px) {
+  .mg-banner { aspect-ratio: 2400 / 774; }
+  .mg-words { top: 3.6cqw; left: 3cqw; }
+  .mg-top { gap: .8cqw; font-size: max(10px, 1.45cqw); }
+  .mg-words h2 { margin-top: .9cqw; }
+  .mg-words h2 span { font-size: 4.8cqw; }
+  .mg-words h2 span + span { font-size: 3.3cqw; }
+  .mg-words h2::after { width: 20cqw; height: 2px; margin-top: .7cqw; }
+  .mg-game { top: 0; bottom: 4.4cqw; width: 29%; }
+  .mg-game.is-knockout-kang { right: 34%; left: auto; }
+  .mg-game span { bottom: .9cqw; font-size: 2.2cqw; }
+  .is-knockout-kang span { right: 0; left: 0; text-align: center; transform-origin: 50% 50%; }
+  .is-gorilla-smash span { right: 3cqw; }
+  .mg-play { bottom: 6.6cqw; left: 3cqw; gap: 1cqw; width: 23cqw; height: 5cqw; border-radius: 1.3cqw; font-size: 2.5cqw; translate: none; }
+  .mg-week { right: 3cqw; left: 3cqw; gap: 1.4cqw; height: 3.9cqw; font-size: max(10.5px, 1.5cqw); }
+  .mg-tier { gap: .5cqw; padding-right: 1.4cqw; }
+}
+
+@keyframes mg-shine { 0%, 55% { transform: translateX(-130%); } 85%, 100% { transform: translateX(420%); } }
+@media (prefers-reduced-motion: reduce) { .mg-play::after { animation: none; } .mg-track i { transition: none; } }

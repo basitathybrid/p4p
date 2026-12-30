@@ -1,0 +1,41 @@
+import { Link } from 'react-router-dom'
+import { MINI_GAMES } from '../../data/gameTiles'
+import { useRoomFeatures } from '../../roomFeatures'
+import { useGamesWeek } from '../../useGamesWeek'
+import { bannerStanding } from '../../miniGamesBanner'
+import phoneArt from '../../assets/home/mini-games-phone.jpg'
+import wideArt from '../../assets/home/mini-games-wide.jpg'
+import { GameMark, GameMarkColors } from './GameMarks'
+import { Icon } from './Icon'
+import './MiniGamesBanner.css'
+
+// On Home, only where the room has the free points games: the two open games, and what the player
+// won of this week's points. The words are real text on top of the picture, so they stay sharp.
+export function MiniGamesBanner() {
+  const on = useRoomFeatures('customer').features.free_games === true
+  return on ? <Banner /> : null
+}
+
+function Banner() {
+  const { data } = useGamesWeek()
+  const { tier, won, limit, percent, text } = bannerStanding(data)
+  return (
+    <section className="mg-banner" aria-label="P4P mini games">
+      <GameMarkColors />
+      <picture><source media="(min-width: 700px)" srcSet={wideArt} width="2400" height="774" /><img src={phoneArt} width="1290" height="929" alt="" decoding="sync" fetchPriority="high" /></picture>
+      <Link to="/customer/games" className="mg-all" aria-label="See the mini games" tabIndex={-1} />
+      <div className="mg-words">
+        <p className="mg-top"><b>New</b> P4P mini games</p>
+        <h2><span>Throw down.</span><span>Stack bonus points.</span></h2>
+      </div>
+      {MINI_GAMES.map(({ id, name }) => <Link key={id} to={`/customer/games/${id}`} className={`mg-game is-${id}`} aria-label={`Play ${name}`}><span>{name}</span></Link>)}
+      <Link to="/customer/games" className="mg-play"><GameMark name="play" /> Play now</Link>
+      <div className={`mg-week${data ? '' : ' is-waiting'}`}>
+        {limit && <span className="mg-tier"><Icon name="shield" /> {tier}</span>}
+        {limit && <span className="mg-won" aria-label={`${won} of ${limit} points won this week`}><b>{won}</b> / {limit}</span>}
+        <span className="mg-text">{text}</span>
+        {limit && <span className="mg-track" aria-hidden="true"><i style={{ transform: `scaleX(${percent / 100})` }} /></span>}
+      </div>
+    </section>
+  )
+}

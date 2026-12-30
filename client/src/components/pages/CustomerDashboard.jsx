@@ -29,6 +29,7 @@ import { initials } from '../../initials'
 import { AppLayout, useAppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { CustomerMobileHome } from '../ui/CustomerMobileHome'
 import { GamesHomeBanner } from '../ui/GamePanels'
+import { MiniGamesBanner } from '../ui/MiniGamesBanner'
 import { transactionTone, transactionWord } from '../../transactionWords'
 import { MissionCarousel } from '../ui/MissionCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
@@ -525,6 +526,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
     <div className="customer-dashboard-shell">
       <div className="dashboard-inner">
         <ChampionshipHome />
+        <MiniGamesBanner />
         <HomeLine />
         {countdown && <DesktopCountdown planned={countdown} profileImage={profileImage} onReload={onReload} />}
         <BonusNotice where="home" />

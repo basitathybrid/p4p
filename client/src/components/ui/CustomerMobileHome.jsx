@@ -25,6 +25,7 @@ import { initials } from '../../initials'
 import { Icon } from './Icon'
 import { useAppLayout } from '../layout/AppLayout'
 import { GamesHomeBanner } from './GamePanels'
+import { MiniGamesBanner } from './MiniGamesBanner'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { welcomeFor, welcomeName, welcomeTier, countdownFor, setupSteps, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
 import { useBirthdayStatus } from '../../useBirthdayStatus'
@@ -202,6 +203,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   return (
     <div className="customer-mobile-home">
       <ChampionshipHome />
+      <MiniGamesBanner />
       <HomeLine />
       {countdown && <DiamondCountdown planned={countdown} title={`You'll be ${welcomeTier(countdown)} in`} steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />}
       <BonusNotice where="home" />
