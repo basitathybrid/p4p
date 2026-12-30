@@ -2136,6 +2136,19 @@ const MIGRATIONS = [
         ADD UNIQUE KEY uq_phone_change_new_room (waiting_new, asked_room_id)`);
     },
   },
+  {
+    // The game account form the staff send in the chat: which form a message is, and what the
+    // player ticked and wrote on it. One form can be sent in once.
+    id: '088_chat_request_forms',
+    async up(conn) {
+      await conn.query('ALTER TABLE support_messages ADD COLUMN request_card VARCHAR(10) NULL');
+      await conn.query(`ALTER TABLE game_account_requests
+        ADD COLUMN needs VARCHAR(80) NULL,
+        ADD COLUMN player_note VARCHAR(200) NULL,
+        ADD COLUMN chat_message_id BIGINT UNSIGNED NULL,
+        ADD UNIQUE KEY uq_game_account_chat (chat_message_id)`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

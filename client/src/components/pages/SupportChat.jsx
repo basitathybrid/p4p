@@ -8,6 +8,8 @@ import { ChosenFilePicture, SupportAttachment } from '../ui/SupportAttachment'
 import { SupportFieldIcon } from '../ui/SupportFieldIcon'
 import { StaffPushLine } from '../ui/StaffPush'
 import { SavedRepliesPopup } from '../ui/SavedReplies'
+import { RequestCard, RequestCardButton } from '../ui/RequestCard'
+import { isChatLocked, isOn, useRoomFeatures } from '../../roomFeatures'
 import { useGrowingBox, useKeyboardFit } from '../ui/chatFit'
 import { fillReply, slashMatches, slashSearch, withReply } from '../../savedReplies'
 import './SupportChat.css'
@@ -123,6 +125,22 @@ export function SupportChatPage({ role }) {
     }
     return response
   }, [token])
+
+  // Staff: a short form for the player, about a lost game ID or a new game account.
+  const { features } = useRoomFeatures(role)
+  const canSendForms = !isCustomer && !phone.startsWith('anon:') && isOn(features, 'game_accounts') && !isChatLocked(features)
+  async function sendForm(kind) {
+    if (sending) return
+    setSending(true)
+    setSendError('')
+    pinnedToBottom.current = true
+    try {
+      await request(`${conversationUrl}/request-card`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind }) })
+      setRevision((value) => value + 1)
+    } catch (err) {
+      if (openPhone.current === phone) setSendError(err.message)
+    } finally { setSending(false) }
+  }
 
   const savedApi = useMemo(() => {
     const url = `${base}/saved-replies`
@@ -524,7 +542,7 @@ export function SupportChatPage({ role }) {
                     <strong className={message.answeredByYou ? 'is-you' : undefined}>{senderLabel(message)}</strong>
                     <time dateTime={new Date(supportMessageTime(message)).toISOString()}>{time}</time>
                   </header>
-                  {message.body && <p>{message.body}</p>}
+                  {message.card ? <RequestCard message={message} isPlayer={isCustomer} onSent={() => setRevision((value) => value + 1)} /> : message.body && <p>{message.body}</p>}
                   {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} videoLink={videoLink} onDownload={download} onResize={scrollToNewest} />}
                 </article>)}
               </div>
@@ -534,6 +552,7 @@ export function SupportChatPage({ role }) {
                 <input ref={fileInput} id="support-file" className="support-sr-only" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v" onChange={(event) => { setFile(event.target.files[0] || null); setSendError('') }} aria-invalid={Boolean(fileError)} aria-describedby={fileError ? 'support-file-error' : undefined} disabled={repliesOff || sending} />
                 <label htmlFor="support-file" className="support-round-button support-attach-button" title={`Attach a photo, video or PDF, up to ${SUPPORT_MAX_ATTACHMENT_LABEL}`}><Icon name="paperclip" /><span className="support-sr-only">Attachment (images, PDF, MP4, MOV, 3GP or WebM, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</span></label>
                 {!isCustomer && <button type="button" className="support-round-button" title="Saved replies" aria-label="Saved replies" disabled={repliesOff} onClick={() => setSavedOpen(true)}><Icon name="saved-reply" /></button>}
+                {canSendForms && <RequestCardButton key={phone} onSend={sendForm} disabled={repliesOff || sending} />}
                 {slashList.length > 0 && !repliesOff && (
                   <ul className="support-slash" id="support-slash" role="listbox" aria-label="Saved replies">
                     {slashList.map((reply, index) => (

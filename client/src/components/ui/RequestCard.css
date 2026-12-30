@@ -1,0 +1,74 @@
+/* The game account form in the chat (RequestCard.jsx): the staff's button and the card. */
+.rq-send { flex: none; }
+.rq-menu {
+  position: absolute; z-index: 3; bottom: calc(100% + 6px); left: 8px; width: min(330px, calc(100% - 16px)); box-sizing: border-box; padding: 10px;
+  border: 1.5px solid #f5c542; border-radius: 16px; background: #1a0b2d; box-shadow: 0 -6px 26px rgba(0, 0, 0, .6);
+}
+.rq-menu p { margin: 0 4px 8px; color: #d9c6f0; font-size: 12.5px; font-weight: 700; }
+.app-shell .support-chat .rq-menu button {
+  display: flex; align-items: center; gap: 11px; width: 100%; margin: 0; padding: 9px 11px; border: 1px solid rgba(245, 197, 66, .45); border-radius: 12px; background: #2a1145; text-align: left;
+}
+.app-shell .support-chat .rq-menu button + button { margin-top: 7px; }
+.app-shell .support-chat .rq-menu button:hover { background: #4a1b86; }
+.rq-menu svg { flex: none; width: 21px; height: 21px; color: #ffd95a; }
+.rq-menu b { display: block; color: #fff; font-size: 14.5px; }
+.rq-menu small { display: block; margin-top: 1px; color: #cdb7e6; font-size: 12.5px; line-height: 1.3; }
+
+.support-message:has(.rq-card) { width: 350px; }
+.rq-card { padding: 4px 0 3px; }
+.rq-card h3 { display: flex; align-items: center; gap: 7px; margin: 0; color: #fff; font-size: 15.5px; font-weight: 800; }
+.rq-card h3 svg { flex: none; width: 19px; height: 19px; color: #ffd95a; }
+.rq-card fieldset { min-width: 0; margin: 9px 0 0; padding: 0; border: 0; }
+.rq-card legend { margin-bottom: 6px; padding: 0; color: #d9c6f0; font-size: 12.5px; font-weight: 700; }
+.rq-card input:is([type='radio'], [type='checkbox']) { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; }
+
+.rq-games { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.rq-games label {
+  position: relative; display: grid; grid-column: span 2; place-items: center; gap: 3px; box-sizing: border-box; padding: 5px 3px; border: 1px solid rgba(245, 197, 66, .35); border-radius: 10px;
+  background: #160c28; color: #e8dbf7; font-size: 11px; font-weight: 700; line-height: 1.15; text-align: center; cursor: pointer;
+}
+.rq-games label:nth-child(n + 4) { grid-column: span 3; }
+.rq-games img { width: 100%; height: 30px; object-fit: contain; }
+.rq-games label.is-on { border-color: #ffd95a; background: #4a1b86; color: #fff; box-shadow: 0 0 0 1px #ffd95a; }
+
+.rq-tick { position: relative; display: flex; align-items: center; gap: 9px; min-height: 34px; color: #f5efff; font-size: 14.5px; cursor: pointer; }
+.rq-tick i { display: grid; flex: none; place-items: center; width: 20px; height: 20px; box-sizing: border-box; border: 1.5px solid rgba(245, 197, 66, .75); border-radius: 6px; background: #160c28; }
+.rq-tick svg { width: 15px; height: 15px; color: #2a0c55; opacity: 0; stroke-width: 3; }
+.rq-tick input:checked + i { border-color: #ffd95a; background: #ffd95a; }
+.rq-tick input:checked + i svg { opacity: 1; }
+.rq-games label:focus-within, .rq-tick input:focus-visible + i { outline: 2px solid #e5c4ff; outline-offset: 2px; }
+.rq-card textarea {
+  display: block; width: 100%; box-sizing: border-box; margin-top: 4px; padding: 8px 11px; border: 1px solid rgba(245, 197, 66, .7); border-radius: 11px; background: #160c28; color: #fff; font: inherit; font-size: 16px; line-height: 1.35; resize: none;
+}
+.rq-card textarea::placeholder { color: #a993c4; }
+.rq-card textarea:focus { border-color: #f5c542; outline: none; box-shadow: 0 0 10px #c94dff66; }
+
+.app-shell .support-chat .rq-gold {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 40px; box-sizing: border-box; margin: 10px 0 0; padding: 0 14px;
+  border: 0; border-radius: 99px; background: linear-gradient(180deg, #ffe169, #f9a825); color: #2a0c55; font-size: 14.5px; font-weight: 800; text-decoration: none;
+}
+.rq-saved { display: flex; align-items: center; gap: 9px; margin-top: 8px; padding: 8px 10px; border: 1px solid rgba(245, 197, 66, .55); border-radius: 11px; background: #3a1563; color: #f5efff; font-size: 13px; line-height: 1.35; text-decoration: none; }
+.rq-saved svg { flex: none; width: 18px; height: 18px; color: #ffd95a; }
+.rq-saved b { color: #ffd95a; }
+
+.support-message .rq-card p { font-size: 14px; }
+.support-message .rq-card .rq-error { margin-top: 8px; color: #ffb3c4; font-size: 13.5px; font-weight: 700; }
+.support-message .rq-card .rq-game { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 6px; }
+.rq-game span { color: #cdb7e6; font-size: 12px; }
+.rq-told { display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 4px 0 0; padding: 0; list-style: none; color: #e8dbf7; font-size: 13.5px; }
+.rq-told li { display: flex; align-items: center; gap: 4px; }
+.rq-told svg { flex: none; width: 14px; height: 14px; color: #ffd95a; }
+.support-message .rq-card .rq-quote { margin-top: 5px; color: #d9c6f0; font-style: italic; }
+.support-message .rq-card .rq-state { margin-top: 8px; padding: 6px 10px; border-radius: 9px; font-size: 13px; font-weight: 700; }
+.rq-state.is-waiting { background: #f6b73c26; color: #fde68a; }
+.rq-state.is-done { background: #1f6f4a59; color: #bbf7d0; }
+.rq-state.is-no { background: #b91c1c40; color: #fecaca; }
+
+/* The narrowest phones: the staff's four buttons leave room for the words. */
+@media (max-width: 359px) {
+  .support-message:has(.rq-card) { max-width: 94%; }
+  .rq-games label { padding-inline: 1px; font-size: 10.5px; }
+  .app-shell .support-chat .support-compose:has(.rq-send) { gap: 4px; padding-inline: 7px; }
+  .app-shell .support-chat .support-compose:has(.rq-send) .support-round-button { width: 36px; height: 40px; border-radius: 18px; }
+  .support-compose:has(.rq-send) textarea { padding-inline: 10px; }
+}

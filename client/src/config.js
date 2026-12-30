@@ -52,6 +52,7 @@ const config = {
     GameAccounts: {
       Me: `${ROOT_URL}game-accounts/me`,
       Request: `${ROOT_URL}game-accounts/me/requests`,
+      ChatForm: (id) => `${ROOT_URL}game-accounts/me/chat-forms/${id}`,
       Logins: `${ROOT_URL}game-accounts/me/logins`,
       Password: (id) => `${ROOT_URL}game-accounts/me/requests/${id}/password`,
       Summary: `${ROOT_URL}game-accounts/summary`,

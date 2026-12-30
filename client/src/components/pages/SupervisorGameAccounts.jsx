@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import config from '../../config'
+import { needLabels } from '../../accountNeeds'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { ACCOUNTS_CHANGED_EVENT } from '../../waitingNumbers'
 import { AppLayout } from '../layout/AppLayout'
@@ -53,7 +54,7 @@ function Details({ request, onClose, onDone }) {
       </div>
       <dl className="gc-kv">
         <div><dt>Game</dt><dd>{request.game}</dd></div>
-        <div><dt>Account type</dt><dd>{TYPES[request.accountType]}</dd></div>
+        {request.needs.length ? <div><dt>Player needs</dt><dd>{needLabels(request.needs).join(', ')}</dd></div> : <div><dt>Account type</dt><dd>{TYPES[request.accountType]}</dd></div>}
         <div><dt>Full name</dt><dd className="gc-copyable">{request.fullName}</dd></div>
         <div><dt>Email</dt><dd className="gc-copyable">{request.email}</dd></div>
         <div><dt>Phone / WhatsApp</dt><dd className="gc-copyable">{request.phone}</dd></div>
@@ -61,6 +62,7 @@ function Details({ request, onClose, onDone }) {
         <div><dt>Status</dt><dd><StatusPill status={request.status} /></dd></div>
         {request.processedAt && <div><dt>{request.status === 'completed' ? 'Approved' : 'Rejected'}</dt><dd>{formatDateTime(request.processedAt)}{request.processedBy ? ` · ${request.processedBy}` : ''}</dd></div>}
       </dl>
+      {request.note && <div className="gc-note"><span>Note from the player</span>{request.note}</div>}
       {request.message && <div className="gc-note"><span>Message to the player</span>{request.message}</div>}
 
       {pending && rejecting && (
@@ -140,7 +142,7 @@ function Requests() {
                 <td data-label="Request"><b>#{request.code}</b><small>{formatDateTime(request.createdAt)}</small></td>
                 <td data-label="Player"><b>{request.player.name}</b><small>{request.player.phone}</small>{request.player.isWaiting && <small className="ga-waiting">Waiting for approval</small>}</td>
                 <td data-label="Game">{request.game}</td>
-                <td data-label="Account">{request.accountType === 'new' ? 'New' : 'Existing'}</td>
+                <td data-label="Account">{request.needs.length ? needLabels(request.needs).join(', ') : request.accountType === 'new' ? 'New' : 'Existing'}</td>
                 <td data-label="Contact"><b>{request.fullName}</b><small>{request.phone}</small></td>
                 <td data-label="Status"><StatusPill status={request.status} /></td>
                 <td className="gc-view-cell"><button type="button" className="gc-btn" onClick={() => setOpen(request)}><Icon name="eye" /> View</button></td>
@@ -158,7 +160,7 @@ export function SupervisorGameAccountsPage() {
   return (
     <AppLayout route="supervisor">
       <div className="page-header compact"><StaffTitle picture="complete">Game Accounts</StaffTitle></div>
-      <p className="gc-intro">Players asking for an account in a game. Set it up in the game, then approve it with the Mobile ID and password.</p>
+      <p className="gc-intro">Players asking for an account in a game, or for a lost ID or password. Set it up in the game, then approve it with the Mobile ID and password.</p>
       <section className="supervisor-audit-panel card-light gc-supervisor"><Requests /></section>
     </AppLayout>
   )

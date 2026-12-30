@@ -6,6 +6,8 @@ const { createNotification, notifySupervisors } = require('./notificationService
 const { requestRoomId } = require('./gameRooms');
 const { GAMES } = require('./gameCredit');
 const { lock, unlock } = require('./gameLoginVault');
+const { NEEDS, NOTE_MAX, readNeeds } = require('./accountNeeds');
+const { chatChanged } = require('./supportChat');
 
 // "Need an account for your favorite game? Ask here": players ask the staff to open a game
 // account for them, or to add or recover one they have. The staff do it by hand in the game, then
@@ -60,6 +62,19 @@ function readRequest(body) {
   return { request: { game, accountType: body.accountType, fullName, email, phone } };
 }
 
+// The form the staff sent in the chat, as the player filled it in: { answer } or { problem }.
+// The name, email and phone number are those of their account.
+function readChatForm(body) {
+  const game = GAMES.find((name) => name === body?.game);
+  if (!game) return { problem: 'Choose a game.' };
+  const needs = Object.keys(NEEDS).filter((need) => Array.isArray(body?.needs) && body.needs.includes(need));
+  if (!needs.length) return { problem: 'Tick what you need.' };
+  const typed = needs.includes('other') ? String(body?.note ?? '').trim() : '';
+  const note = cleanLine(typed, NOTE_MAX);
+  if (needs.includes('other') && !note) return { problem: typed ? `Your note can be up to ${NOTE_MAX} characters.` : 'Write what you need.' };
+  return { answer: { game, needs, note, accountType: needs.includes('new_account') ? 'new' : 'existing' } };
+}
+
 // The login the staff typed, checked: { login } or { problem }.
 function readLogin(body) {
   const mobileId = cleanLine(body?.mobileId, 64);
@@ -77,6 +92,8 @@ function formatRequest(row, { forStaff = false } = {}) {
     game: row.game_name,
     accountType: row.account_type,
     status: row.status,
+    needs: readNeeds(row.needs),
+    note: row.player_note || null,
     message: row.staff_message || null,
     mobileId: row.login_id || null,
     loginSentAt: row.login_sent_at || null,
@@ -126,9 +143,22 @@ router.get('/me/logins', requireCustomerAuth, async (req, res) => {
   }
 });
 
-router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }), async (req, res) => {
+router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }), (req, res) => {
   const { request, problem } = readRequest(req.body);
   if (problem) return invalid(res, problem);
+  return createRequest(req, res, request);
+});
+
+// The answer to a form the staff sent in the chat.
+router.post('/me/chat-forms/:messageId', requireCustomerAuth, express.json({ limit: '4kb' }), (req, res) => {
+  const messageId = positiveId(req.params.messageId);
+  if (!messageId) return invalid(res, 'Invalid form.');
+  const { answer, problem } = readChatForm(req.body);
+  if (problem) return invalid(res, problem);
+  return createRequest(req, res, answer, messageId);
+});
+
+async function createRequest(req, res, request, messageId = null) {
   const phone = req.customerPhone;
   const gameRoomId = requestRoomId(req);
   const refuse = async (conn, status, code, message) => {
@@ -141,9 +171,20 @@ router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }),
     conn = await db.getConnection();
     await conn.beginTransaction();
     // Locking the player's account row makes two quick taps take turns, so nothing is sent twice.
-    const [[account]] = await conn.query('SELECT name, status FROM applications WHERE phone = ? AND game_room_id = ? FOR UPDATE', [phone, gameRoomId]);
+    const [[account]] = await conn.query('SELECT name, email, phone, status FROM applications WHERE phone = ? AND game_room_id = ? FOR UPDATE', [phone, gameRoomId]);
     if (!account) return await refuse(conn, 404, 'NOT_FOUND', 'Account not found.');
     if (account.status === 'rejected') return await refuse(conn, 403, 'FORBIDDEN', 'You are not in this game room.');
+
+    if (messageId) {
+      // Only a form that was sent to this player, in this game room, and not answered yet.
+      const [[form]] = await conn.query(
+        `SELECT m.id, r.id AS request_id FROM support_messages m LEFT JOIN game_account_requests r ON r.chat_message_id = m.id
+         WHERE m.id = ? AND m.customer_phone = ? AND m.game_room_id = ? AND m.request_card IS NOT NULL`,
+        [messageId, phone, gameRoomId],
+      );
+      if (!form) return await refuse(conn, 404, 'NOT_FOUND', 'This form is not here anymore. Please ask our team for a new one.');
+      if (form.request_id) return await refuse(conn, 409, 'ALREADY_SENT', 'You already sent this form.');
+    }
 
     const [waiting] = await conn.query(
       "SELECT game_name FROM game_account_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'pending'",
@@ -153,22 +194,27 @@ router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }),
       return await refuse(conn, 409, 'ALREADY_WAITING', `Your ${request.game} request is already waiting. Our team will contact you soon.`);
     }
 
+    const needs = request.needs || [];
     const [{ insertId: id }] = await conn.query(
-      `INSERT INTO game_account_requests (customer_phone, game_room_id, game_name, account_type, full_name, email, contact_phone)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [phone, gameRoomId, request.game, request.accountType, request.fullName, request.email, request.phone],
+      `INSERT INTO game_account_requests (customer_phone, game_room_id, game_name, account_type, full_name, email, contact_phone, needs, player_note, chat_message_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [phone, gameRoomId, request.game, request.accountType, request.fullName ?? String(account.name || '').slice(0, 100), request.email ?? String(account.email || '').slice(0, 254),
+        request.phone ?? account.phone, needs.join(',') || null, request.note || null, messageId],
     );
-    await writeAuditLog(req.user, 'game_account_requested', 'customer', phone, { request: requestCode(id), game: request.game, accountType: request.accountType }, conn);
+    await writeAuditLog(req.user, 'game_account_requested', 'customer', phone, { request: requestCode(id), game: request.game, accountType: request.accountType, ...(needs.length ? { needs: needs.map((need) => NEEDS[need]).join(', ') } : {}) }, conn);
     await notifySupervisors({
       connection: conn,
       gameRoomId,
       title: 'New game account request',
-      message: `${account.name || 'A player'} ${request.accountType === 'new' ? 'asked for a new' : 'needs help with an existing'} ${request.game} account.`,
+      message: needs.length
+        ? `${account.name || 'A player'}, ${request.game}: ${needs.map((need) => NEEDS[need]).join(', ')}.`
+        : `${account.name || 'A player'} ${request.accountType === 'new' ? 'asked for a new' : 'needs help with an existing'} ${request.game} account.`,
       eventKey: `game-account:new:${id}`,
       actionUrl: '/supervisor/game-accounts',
       metadata: { kind: 'game_account', requestId: id, actionLabel: 'Open game account requests' },
     });
     await conn.commit();
+    if (messageId) chatChanged(phone, gameRoomId);
 
     const [[row]] = await db.query('SELECT * FROM game_account_requests WHERE id = ?', [id]);
     return res.status(201).json({ success: true, request: formatRequest(row) });
@@ -178,7 +224,7 @@ router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }),
   } finally {
     conn?.release();
   }
-});
+}
 
 // The password of the player's own game account, only when they tap Show or Copy.
 router.get('/me/requests/:id/password', requireCustomerAuth, async (req, res) => {
@@ -271,6 +317,7 @@ async function finishRequest(req, res, status, message, login = null) {
       actionUrl: done ? '/customer/game-logins' : '/customer/request-account',
     });
     await conn.commit();
+    if (row.chat_message_id) chatChanged(row.customer_phone, row.game_room_id);
     const [[updated]] = await db.query(`${STAFF_SELECT} WHERE r.id = ?`, [id]);
     return res.json({ success: true, request: formatRequest(updated, { forStaff: true }) });
   } catch (error) {

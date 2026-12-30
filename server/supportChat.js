@@ -6,6 +6,8 @@ const jwt = require('jsonwebtoken');
 const db = require('./db');
 const { requireAuth, signAnonymousSupportToken } = require('./auth');
 const { DEFAULT_GAME_ROOM_ID, requestRoomId, findRoomByCode, roomIdFromPayload } = require('./gameRooms');
+const { isFeatureOn } = require('./roomFeatures');
+const { CARDS, readNeeds } = require('./accountNeeds');
 const { router: savedRepliesRouter } = require('./savedReplies');
 const { storeChatAttachment, readChatAttachment, readChatAttachmentPart, removeChatAttachment } = require('./services/chatAttachmentStorage');
 
@@ -433,6 +435,20 @@ router.post('/conversations/:phone/read', authorizeConversation, express.json({ 
   }
 });
 
+// What became of the game account forms among these messages, by message.
+async function cardAnswers(rows) {
+  const ids = rows.filter((row) => row.requestCard).map((row) => row.id);
+  if (!ids.length) return new Map();
+  const [answers] = await db.query(
+    'SELECT id, chat_message_id, game_name, needs, player_note, status, staff_message FROM game_account_requests WHERE chat_message_id IN (?)',
+    [ids],
+  );
+  // No login here: the staff who only answer chats never see one.
+  return new Map(answers.map((row) => [Number(row.chat_message_id), {
+    code: `GA-${String(row.id).padStart(4, '0')}`, game: row.game_name, needs: readNeeds(row.needs), note: row.player_note || null, status: row.status, message: row.staff_message || null,
+  }]));
+}
+
 router.get('/conversations/:phone/messages', authorizeConversation, async (req, res) => {
   const before = Number(req.query.before || Number.MAX_SAFE_INTEGER);
   if (!Number.isSafeInteger(before) || before < 1) return res.status(400).json({ success: false, message: 'Invalid cursor.' });
@@ -440,11 +456,12 @@ router.get('/conversations/:phone/messages', authorizeConversation, async (req, 
     const filter = getConversationFilter(req);
     const [rows] = await db.query(
       `SELECT id, sender_role AS senderRole, sender_name AS senderName, sender_staff_id AS senderStaffId, body,
-              attachment_name AS attachmentName, attachment_type AS attachmentType, created_at AS createdAt,
+              attachment_name AS attachmentName, attachment_type AS attachmentType, request_card AS requestCard, created_at AS createdAt,
               TIMESTAMPDIFF(SECOND, created_at, NOW()) AS secondsAgo
        FROM support_messages WHERE ${filter.sql} AND ${retentionFilter} AND id < ?
        ORDER BY id DESC LIMIT 51`, [...filter.params, before],
     );
+    const answers = await cardAnswers(rows);
     let prechatDetails = null;
     if (req.chatSessionId && isStaff(req.user)) {
       prechatDetails = await getPrechatDetails(req.chatSessionId);
@@ -453,8 +470,9 @@ router.get('/conversations/:phone/messages', authorizeConversation, async (req, 
       success: true,
       // secondsAgo comes from the database clock, so browsers can show the real moment
       // whatever time zone the database or this server runs in.
-      messages: rows.slice(0, 50).reverse().map(({ senderStaffId, ...message }) => ({
+      messages: rows.slice(0, 50).reverse().map(({ senderStaffId, requestCard, ...message }) => ({
         ...message,
+        ...(requestCard ? { card: { kind: requestCard, answer: answers.get(Number(message.id)) || null } } : {}),
         // Staff see which replies are their own (who answered is the sender's name). Older
         // replies saved no account, so they match by name. Players never get staff account IDs.
         ...(isStaff(req.user) && ['supervisor', 'basic'].includes(message.senderRole) ? {
@@ -475,7 +493,7 @@ router.get('/conversations/:phone/messages', authorizeConversation, async (req, 
   }
 });
 
-async function insertMessage(req, res, body, name, type, data) {
+async function insertMessage(req, res, body, name, type, data, card = null) {
   const senderName = req.user.role === 'customer'
     ? 'Customer'
     : req.user.role === 'anonymous'
@@ -488,10 +506,10 @@ async function insertMessage(req, res, body, name, type, data) {
     const attachmentKey = data ? await storeChatAttachment(type, data) : null;
     try {
       await db.execute(
-        `INSERT INTO support_messages (customer_phone, anonymous_session_id, sender_role, sender_name, sender_staff_id, body, attachment_name, attachment_type, attachment_key, game_room_id)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO support_messages (customer_phone, anonymous_session_id, sender_role, sender_name, sender_staff_id, body, attachment_name, attachment_type, attachment_key, game_room_id, request_card)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         [req.chatPhone || null, req.chatSessionId || null, req.user.role, senderName, isStaff(req.user) ? Number(req.user.id) || null : null,
-          body, name, type, attachmentKey, req.chatRoomId],
+          body, name, type, attachmentKey, req.chatRoomId, card],
       );
     } catch (error) {
       if (attachmentKey) await removeChatAttachment(attachmentKey).catch(() => {});
@@ -510,6 +528,23 @@ router.post('/conversations/:phone/messages', authorizeConversation, express.jso
   const body = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
   if (!body || body.length > 4000) return res.status(400).json({ success: false, message: 'Message must contain 1 to 4000 characters.' });
   return insertMessage(req, res, body, null, null, null);
+});
+
+// The staff send the player a short form: lost game ID, or a new game account. The player answers it
+// in the chat (gameAccounts.js), and it then waits for the supervisors like every other request.
+router.post('/conversations/:phone/request-card', authorizeConversation, express.json({ limit: '1kb' }), async (req, res) => {
+  const { kind } = req.body || {};
+  if (!isStaff(req.user)) return res.status(403).json({ success: false, message: 'Access denied.' });
+  if (typeof kind !== 'string' || !Object.hasOwn(CARDS, kind)) return res.status(400).json({ success: false, message: 'Choose a form to send.' });
+  if (!req.chatPhone) return res.status(400).json({ success: false, message: 'Only players with an account can get this form.' });
+  try {
+    const [canAsk, usesLiveChat] = await Promise.all([isFeatureOn(req.chatRoomId, 'game_accounts'), isFeatureOn(req.chatRoomId, 'live_chat')]);
+    if (!canAsk || usesLiveChat) return res.status(403).json({ success: false, code: 'FEATURE_OFF', message: canAsk ? 'Players use Live Chat in this game room, so they would not see this form.' : 'Game account requests are switched off in this game room.' });
+  } catch (error) {
+    console.error('send request form failed:', error);
+    return res.status(500).json({ success: false, message: 'Unable to send the form.' });
+  }
+  return insertMessage(req, res, CARDS[kind], null, null, null, kind);
 });
 
 router.post('/conversations/:phone/attachments', authorizeConversation,
@@ -640,4 +675,7 @@ function startChatRetention() {
   timer.unref();
 }
 
-module.exports = { router, startChatRetention, deleteExpiredMessages, validateFile, chatFileType, playVideo };
+// Open chats of this player show the change at once.
+const chatChanged = (phone, gameRoomId) => events.emit('message', `customer:${phone}`, Number(gameRoomId));
+
+module.exports = { router, chatChanged, startChatRetention, deleteExpiredMessages, validateFile, chatFileType, playVideo };
