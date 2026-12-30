@@ -12,8 +12,10 @@ import { watchInstall } from './installApp'
 import { watchPush } from './pushApp'
 import { watchLive } from './live'
 import { stopBoxZoom } from './boxZoom'
+import { watchPlaces } from './scrollPlace'
 
 stopBoxZoom()
+watchPlaces()
 initAnalytics()
 watchLive()
 watchInstall(config.REST_API.Customer.HomeScreen)

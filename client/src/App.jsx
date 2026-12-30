@@ -49,6 +49,7 @@ import { HOME_PATH, isFullScreenPage, isHomePath, OLD_HOME_PATHS, waitingRedirec
 import { MESSENGER_HOME, isMessengerPage } from './messengerOnly'
 import { AppLayout, PlainLayout } from './components/layout/AppLayout'
 import { GlobalLoader } from './components/ui/GlobalLoader'
+import { openPlace } from './scrollPlace'
 import { trackPageView } from './analytics'
 import { pageOpened, useRefreshes } from './live'
 import { StaffAccessContext, mayOpenPage } from './staffAccess'
@@ -195,23 +196,14 @@ function FeatureGate({ role, children }) {
 }
 
 function App() {
-  const { pathname, hash } = useLocation()
+  const { pathname, hash, key, state } = useLocation()
   const navigationType = useNavigationType()
 
-  // Every page opens at its top. Going back keeps the browser's own place on the page, and a
-  // link to a part of a page (#...) goes to that part.
+  // Every page opens at its top. Going back, or the staff's Home button, returns to the place where that
+  // page was left; tabs and filters on the same page move nothing (scrollPlace.js).
   useLayoutEffect(() => {
-    if (navigationType !== 'POP') {
-      if (!hash) window.scrollTo(0, 0)
-      return undefined
-    }
-    // Back on a page that is still loading: cards appearing above would push the place down.
-    const page = document.documentElement
-    page.style.overflowAnchor = 'none'
-    const loaded = window.setTimeout(() => { page.style.overflowAnchor = '' }, 2000)
-    return () => { window.clearTimeout(loaded); page.style.overflowAnchor = '' }
-    // Only when the page itself changes, not when its filters or tabs do.
-  }, [pathname])
+    openPlace({ type: navigationType, step: key, page: pathname, hash, keepPlace: Boolean(state?.keepPlace) })
+  }, [key])
 
   useEffect(() => {
     if (!isHomePath(pathname)) endAnonymousSupportSession()

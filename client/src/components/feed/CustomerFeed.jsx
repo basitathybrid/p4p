@@ -1,6 +1,7 @@
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import { useRemembered } from '../../useRemembered'
+import { useStaffRemembered } from '../../staffMemory'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AppLayout } from '../layout/AppLayout'
@@ -40,11 +41,11 @@ function usePhotoChanges() {
   return changes
 }
 
-// Players only: a supervisor's answers are never kept beside a player's.
+// A supervisor's answers are kept apart from a player's.
 function useRememberedFor(role, key, initial = null) {
-  const remembered = useRemembered(key, initial)
-  const plain = useState(initial)
-  return role === ROLE ? remembered : plain
+  const player = useRemembered(key, initial)
+  const staff = useStaffRemembered(role, key, initial)
+  return role === ROLE ? player : staff
 }
 
 function useViewer(role = ROLE) {
@@ -66,7 +67,7 @@ export function FeedHomeSection({ role = ROLE }) {
 
 function FeedHomeSectionContent({ role }) {
   const [state, setState] = useRememberedFor(role, 'feedHome', { loading: true, posts: [], newCount: 0, hasMore: false, error: '' })
-  const [waiting, setWaiting] = useState(0)
+  const [waiting, setWaiting] = useRememberedFor(role, 'feedWaiting', 0)
   const viewer = useViewer(role)
   const photoChanges = usePhotoChanges()
   const refreshes = useRefreshes()
@@ -76,7 +77,7 @@ function FeedHomeSectionContent({ role }) {
   useEffect(() => {
     if (!isStaff) return
     feedRequest(role, '/manage/summary').then((data) => setWaiting(data.pendingPosts + data.openReports)).catch(() => {})
-  }, [isStaff, role])
+  }, [isStaff, role, setWaiting])
 
   useEffect(() => {
     let alive = true

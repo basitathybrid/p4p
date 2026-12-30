@@ -8,6 +8,7 @@ import { staffStats } from '../../staffSummary'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
 import { AppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { mayUse, useStaffAccess } from '../../staffAccess'
+import { useStaffRemembered } from '../../staffMemory'
 import { BasicMobileHome } from '../ui/SupervisorMobileHome'
 import { Icon, StatusBadge, TierBadge } from '../ui/Icon'
 import { CustomerUsageProfile } from '../ui/CustomerUsageProfile'
@@ -48,7 +49,7 @@ const DEFAULT_THRESHOLDS = [
 
 // The numbers at the top of the staff home; reloaded when a player is approved or rejected here.
 function useStaffStats() {
-  const [summary, setSummary] = useState(null)
+  const [summary, setSummary] = useStaffRemembered('basic', 'summary')
 
   useEffect(() => {
     let active = true
@@ -65,7 +66,7 @@ function useStaffStats() {
       active = false
       window.removeEventListener(CUSTOMER_STATUS_UPDATED_EVENT, load)
     }
-  }, [])
+  }, [setSummary])
 
   return staffStats(summary)
 }

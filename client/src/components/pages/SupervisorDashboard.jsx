@@ -20,6 +20,7 @@ import { PhoneChangeRequests } from '../ui/PhoneChangeRequests'
 import { SupervisorMobileHome } from '../ui/SupervisorMobileHome'
 import { RoomLinkBox } from '../ui/RoomLinkBox'
 import { FeedHomeSection } from '../feed/CustomerFeed'
+import { useStaffRemembered } from '../../staffMemory'
 import { notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
 import { SupervisorTierManagement } from './SupervisorRecords'
 import { PICTURES, StaffTitle, TilePicture } from '../ui/PageTitle'
@@ -655,7 +656,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
 export function SupervisorDashboard() {
   const location = useLocation()
   const isCompact = useIsCompactLayout()
-  const [statusCounts, setStatusCounts] = useState({ submitted: 0, pendingReview: 0, decided: 0, active: 0 })
+  const [statusCounts, setStatusCounts] = useStaffRemembered('supervisor', 'counts', { submitted: 0, pendingReview: 0, decided: 0, active: 0 })
   const { profileImage } = useProfilePicture('supervisor')
   const isMaster = useIsMasterSupervisor()
   const { platformOwner } = useRoomFeatures('supervisor')

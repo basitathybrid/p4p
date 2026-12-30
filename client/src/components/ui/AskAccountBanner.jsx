@@ -1,3 +1,4 @@
+import { useRemembered } from '../../useRemembered'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import dragon from '../../assets/dragon/ask.png'
@@ -14,7 +15,7 @@ import { useRefreshes } from '../../live'
 export function AskAccountBanner() {
   const { features } = useRoomFeatures('customer')
   const on = isPathOn(features, '/customer/request-account')
-  const [logins, setLogins] = useState([])
+  const [logins, setLogins] = useRemembered('gameLogins', [])
   const refreshes = useRefreshes()
   useEffect(() => {
     if (!on) return undefined
@@ -22,7 +23,7 @@ export function AskAccountBanner() {
     const load = () => { if (!document.hidden) requestJson(config.REST_API.GameAccounts.Logins, 'customer').then((data) => { if (!gone) setLogins(data.logins) }).catch(() => {}) }
     load()
     return () => { gone = true }
-  }, [on, refreshes])
+  }, [on, refreshes, setLogins])
   if (!on) return null
   return (
     <div className="ask-account-home">

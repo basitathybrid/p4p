@@ -1,3 +1,4 @@
+import { useRemembered } from '../../useRemembered'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import config from '../../config'
 import { SLICE, pointsText, prizeList, sliceLabel, stopAngle, topPrize } from '../../dailySpin'
@@ -152,7 +153,7 @@ const visit = (day) => `${window.localStorage.getItem('p4p_customer_token')}:${d
 export function DailySpinHome({ onWon }) {
   const { features } = useRoomFeatures('customer')
   const on = features.daily_spin === true
-  const [spin, setSpin] = useState(null)
+  const [spin, setSpin] = useRemembered('dailySpin')
   const [open, setOpen] = useState(false)
   const missionsOn = isOn(features, 'daily_missions')
   // After the spin, once the wheel is closed: first the prize, then today's missions.
@@ -168,7 +169,7 @@ export function DailySpinHome({ onWon }) {
     // An answer from just before the spin was saved must not hide what was won.
     setSpin((current) => (current?.mine && data.spin && !data.spin.mine && data.spin.day === current.day ? current : data.spin))
     return data.spin
-  }).catch(() => null), [])
+  }).catch(() => null), [setSpin])
 
   // The first look, and again on every new day while the app stays open.
   const offer = useCallback(() => load().then((loaded) => {
