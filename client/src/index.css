@@ -2,7 +2,9 @@ html {
   line-height: 1.5;
   font-weight: 400;
   color: #1f2937;
-  background: #f3f5f9;
+  background: #12051f;
+  /* index.html says dark, for the first moment only; boxes and lists keep their light look. */
+  color-scheme: light;
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;

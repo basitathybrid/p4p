@@ -5,6 +5,9 @@
     <link rel="icon" type="image/png" href="/favicon.png?v=2" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2" />
     <meta name="theme-color" content="#10091e" />
+    <!-- Dark from the first moment: without this the screen is white until the app's styles arrive. -->
+    <meta name="color-scheme" content="dark" />
+    <style>html { background: #12051f; }</style>
     <!-- Added to a phone's Home Screen it opens like an app (src/installApp.js). The supervisor's and
          the basic user's pages have their own icons. Written here, because an iPhone reads these once, while the page loads. -->
     <script>
@@ -12,12 +15,19 @@
         var manifest = /^\/supervisor/i.test(path) ? '/manifest-staff.json' : /^\/basic-?user/i.test(path) ? '/manifest-basic.json' : '/manifest.json'
         document.write('<link rel="manifest" href="' + manifest + '" />' +
           '<meta name="apple-mobile-web-app-title" content="' + (manifest === '/manifest.json' ? 'Play4Perks' : 'P4P Staff') + '" />')
+        // The iPhone's and iPad's launch screen, white unless there is a picture of exactly the
+        // screen's size: public/launch, plain dark. Android makes its own from the manifest.
+        if (!('standalone' in navigator)) return
+        var dpr = window.devicePixelRatio, wide = Math.min(screen.width, screen.height) * dpr, high = Math.max(screen.width, screen.height) * dpr
+        if ((' 640x1136 750x1334 1242x2208 1125x2436 828x1792 1242x2688 1170x2532 1179x2556 1206x2622 1260x2736 1284x2778 1290x2796 1320x2868 1488x2266 1536x2048 1620x2160 1640x2360 1668x2224 1668x2388 1668x2420 2048x2732 2064x2752 ').indexOf(' ' + wide + 'x' + high + ' ') < 0) return
+        document.write('<meta name="apple-mobile-web-app-capable" content="yes" />' +
+          '<link rel="apple-touch-startup-image" media="(orientation: portrait)" href="/launch/' + wide + 'x' + high + '.png" />' +
+          '<link rel="apple-touch-startup-image" media="(orientation: landscape)" href="/launch/' + high + 'x' + wide + '.png" />')
       })(location.pathname)
     </script>
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Play4Perks</title>
     <!-- What Facebook, Messenger, WhatsApp and others show when a link to the app is posted. No og:url:
@@ -37,6 +47,9 @@
   </head>
   <body>
     <div id="root"></div>
+    <!-- The styles stand here and not in the head (vite.config.js moves the app's own): there they would
+         hold back the dark page. The app still waits for them. -->
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <script src="/app-config.js"></script>
     <script type="module" src="/src/main.jsx"></script>
   </body>

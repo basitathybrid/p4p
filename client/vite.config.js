@@ -20,7 +20,23 @@ const earlyPictures = {
   },
 }
 
+// Moves the app's stylesheet from the head to the end of the page, so the dark background of
+// index.html is painted at once. The app itself (a module) still waits for the styles.
+const darkFirst = {
+  name: 'dark-first',
+  apply: 'build',
+  transformIndexHtml: {
+    order: 'post',
+    handler(html) {
+      const styles = html.match(/<link rel="stylesheet"[^>]*href="\/assets\/[^>]*>/g)
+      if (!styles) throw new Error('The stylesheet of the build was not found in index.html.')
+      const rest = styles.reduce((page, tag) => page.replace(tag, ''), html)
+      return rest.replace('</body>', () => `  ${styles.join('\n    ')}\n  </body>`)
+    },
+  },
+}
+
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), earlyPictures],
+  plugins: [react(), earlyPictures, darkFirst],
 })
