@@ -12,19 +12,19 @@ import { loadPush } from '../../pushApp'
 import { HomeLine } from '../ui/PushApp'
 import { BonusNotice } from '../ui/BonusRules'
 import { PerkPass } from '../ui/PerkPass'
-import { MemberLabel, memberClass } from '../ui/MemberLabel'
 import { tierProgress } from '../../tierProgress'
 import { useMyCashback } from './Cashback'
+import { customerUsage } from '../../customerUsage'
+import { GameLogins } from './GameLogins'
+import { MemberCard } from '../ui/MemberCard'
 import myDepositsPicture from '../../assets/gold/deposits.png'
 import myPointsPicture from '../../assets/gold/points.png'
 import myRewardsPicture from '../../assets/gold/rewards.png'
-import { ClaimRewardsButton, EarnHomeCard } from '../ui/EarnHomeCard'
 import { ChampionshipHome, PromoHomeCards } from '../ui/PromoCard'
 import { DailySpinHome } from '../ui/DailySpin'
 import { GorillaOpening } from '../ui/GorillaOpening'
 import { SetupPopup } from '../ui/SetupPopup'
 import { VerifyAgainPopup } from '../ui/VerifyAgainPopup'
-import { PictureButton } from '../ui/PictureButton'
 import { initials } from '../../initials'
 import { AppLayout, useAppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { CustomerMobileHome } from '../ui/CustomerMobileHome'
@@ -47,7 +47,7 @@ import dailyMissionsPicture from '../../assets/gold/missions.png'
 import referFriendPicture from '../../assets/gold/refer.png'
 import completeProfilePicture from '../../assets/gold/complete-profile.png'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
-import { isOn, useRoomFeatures } from '../../roomFeatures'
+import { isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
 import { buildHomeStats } from '../../homeStats'
 import { PageTitle, TilePicture } from '../ui/PageTitle'
 import { useRefreshes } from '../../live'
@@ -240,12 +240,11 @@ function CustomerOverview({ application, usage, profileImage }) {
   )
 }
 
-function CustomerTransactionsTable({ transactions, total, showViewAll = false }) {
+function CustomerTransactionsTable({ transactions, total }) {
   return (
     <div className="panel-card transactions-card">
       <div className="panel-header">
-        <h3 className="has-heading-picture">{showViewAll && <TilePicture name="transactions" className="heading-picture" />}{showViewAll ? 'Recent Transactions' : 'Transaction History'} <span className="transaction-count">({total} total)</span></h3>
-        {showViewAll && <Link to="/customer/transactions" className="view-link">View All →</Link>}
+        <h3 className="has-heading-picture">Transaction History <span className="transaction-count">({total} total)</span></h3>
       </div>
       <div className="table-scroll">
         <table>
@@ -280,12 +279,11 @@ function CustomerTransactionsTable({ transactions, total, showViewAll = false })
 }
 
 // Phones and tablets: a short list instead of the wide desktop table.
-function CustomerRecentTransactionsList({ transactions, title = 'Recent Transactions', total = null, showViewAll = true }) {
+function CustomerTransactionsList({ transactions, title, total }) {
   return (
     <section className="panel-card cm-tx-card">
       <div className="panel-header">
-        <h3 className="has-heading-picture">{showViewAll && <TilePicture name="transactions" className="heading-picture" />}{title}{total !== null && <> <span className="transaction-count">({total} total)</span></>}</h3>
-        {showViewAll && <Link to="/customer/transactions" className="view-link">View All →</Link>}
+        <h3 className="has-heading-picture">{title} <span className="transaction-count">({total} total)</span></h3>
       </div>
       {transactions.length === 0 ? (
         <p className="cm-tx-empty">No transactions yet.</p>
@@ -309,7 +307,7 @@ function CustomerRecentTransactionsList({ transactions, title = 'Recent Transact
 }
 
 const SECTION_TITLES = {
-  profile: 'My Profile',
+  profile: 'My Profile & Logins',
   tiers: 'Tiers & Rewards',
 }
 
@@ -319,11 +317,9 @@ function DesktopCountdown({ planned, profileImage, onReload }) {
   return <DiamondCountdown planned={planned} title={`You'll be ${welcomeTier(planned)} in`} steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />
 }
 
-function CustomerApprovedDashboard({ application, usage, transactions, pointsBalance = null, summary = null, section = null, onReload }) {
+function CustomerApprovedDashboard({ application, usage, pointsBalance = null, summary = null, section = null, onReload }) {
   const isCompact = useIsCompactLayout()
-  const welcome = welcomeFor(usage)
   const countdown = countdownFor(usage)
-  const accountName = application?.name || ''
   const profileImageKey = `p4p_customer_profile_image_${application?.phone || 'demo'}`
   const { profileImage } = useProfilePicture('customer', profileImageKey)
   // Show the missions and points from the last visit at once; the fetch below refreshes them.
@@ -486,6 +482,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
         <div className="dashboard-inner">
           <PageTitle picture={section} title={SECTION_TITLES[section]} />
           {section === 'profile' && <PerkPass application={application} tier={usage?.reward_tier || 'Bronze'} profileImage={profileImage} />}
+          {section === 'profile' && isPathOn(features, '/customer/game-logins') && <GameLogins />}
           {section === 'tiers' && (
             <TierSection usage={usage}>{statsSection}</TierSection>
           )}
@@ -515,7 +512,6 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
             refreshing={missionsRefreshing}
             onRefresh={() => { setMissionsRefreshing(true); setMissionsReload((count) => count + 1) }}
           />}
-          <CustomerRecentTransactionsList transactions={transactions.slice(0, 3)} />
         </CustomerMobileHome>
       </div>
     )
@@ -536,34 +532,7 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
         <DailySpinHome onWon={onSpinWon} />
         <AskAccountBanner />
         <PromoHomeCards />
-        <section className="welcome-banner">
-          <div className="welcome-brand">
-            <PictureButton hasPicture={Boolean(profileImage)} className="welcome-profile-upload">
-              {profileImage ? <img src={profileImage} alt={`${accountName}'s profile`} /> : <Icon name="user" />}
-            </PictureButton>
-            <div className="welcome-brand-tagline">Profile Picture</div>
-          </div>
-
-          <div className="welcome-copy">
-            {usage && (
-              <Link to="/customer/tiers" className={`${memberClass({ tier: usage.reward_tier, welcome })} welcome-member`}>
-                <MemberLabel tier={usage.reward_tier || 'Bronze'} welcome={welcome} />
-              </Link>
-            )}
-            <h1>
-              {accountName ? <>Welcome back, <span className="gold-name">{accountName}</span>! 👋</> : 'Welcome back! 👋'}
-            </h1>
-            <p>Play more. Earn more. Get exclusive perks with Play4Perks.</p>
-          </div>
-
-          <div className="welcome-art" aria-hidden="true">
-            <img src={welcomeBannerArt} alt="" className="welcome-game-art" />
-          </div>
-          <div className="welcome-earn">
-            <EarnHomeCard key={usage?.reward_tier} />
-            <ClaimRewardsButton claim={summary?.claim} />
-          </div>
-        </section>
+        {!isOn(features, 'cashback') && <MemberCard application={application} usage={usage} profileImage={profileImage} claim={summary?.claim} />}
 
         <section className="top-cards-grid">
           <CustomerOverview application={application} usage={usage} profileImage={profileImage} />
@@ -576,12 +545,6 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
         {missionsOn && missionsSection}
 
         {statsSection}
-
-        <CustomerTransactionsTable
-          transactions={transactions}
-          total={usage?.transactionTotal ?? transactions.length}
-          showViewAll
-        />
 
         {ctaSection}
       </div>
@@ -670,7 +633,7 @@ function CustomerStatusCard({ status, application, usage = null, onReload }) {
 }
 
 function dashboardStateFromSession(data) {
-  return { loading: false, error: null, status: data.status, application: data.application, usage: { ...data.usage, period_days: data.periodDays, next_period_days: data.nextPeriodDays, tier_thresholds: data.tierThresholds || [], tier_welcome: data.tierWelcome || null, transactionTotal: data.transactionTotal }, transactions: data.transactions || [], pointsBalance: data.pointsBalance ?? null, summary: data.summary || null }
+  return { loading: false, error: null, status: data.status, application: data.application, usage: customerUsage(data), transactions: data.transactions || [], pointsBalance: data.pointsBalance ?? null, summary: data.summary || null }
 }
 
 export function CustomerDashboard({ section = null }) {
@@ -741,7 +704,7 @@ export function CustomerDashboard({ section = null }) {
     return <CustomerStatusCard status={state.status} application={state.application} usage={state.usage} onReload={reload} />
   }
 
-  return <CustomerApprovedDashboard application={state.application} usage={state.usage} transactions={state.transactions} pointsBalance={state.pointsBalance} summary={state.summary} section={section} onReload={reload} />
+  return <CustomerApprovedDashboard application={state.application} usage={state.usage} pointsBalance={state.pointsBalance} summary={state.summary} section={section} onReload={reload} />
 }
 
 export function CustomerPage({ section = null }) {
@@ -799,11 +762,10 @@ function CustomerTransactions() {
     <div className="customer-transactions-page">
       <PageTitle picture="transactions" title="Transactions" />
       {isCompact ? (
-        <CustomerRecentTransactionsList
+        <CustomerTransactionsList
           transactions={state.transactions}
           title="Transaction History"
           total={state.pagination?.total ?? state.transactions.length}
-          showViewAll={false}
         />
       ) : (
         <CustomerTransactionsTable

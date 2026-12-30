@@ -141,7 +141,7 @@ function AppShell({ route, messengerOnly, children }) {
   // The same pictures as the Quick Actions tiles.
   const customerSidebar = [
     { label: 'Home', picture: homePicture, to: '/customer' },
-    { label: 'View My Profile', picture: myProfilePicture, to: '/customer/profile' },
+    { label: 'My Profile & Logins', picture: myProfilePicture, to: '/customer/profile' },
     { label: 'Community Feed', picture: communityFeedPicture, to: '/customer/feed' },
     { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
     { label: 'Daily Missions', picture: dailyMissionsPicture, to: '/customer/missions' },

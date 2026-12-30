@@ -88,3 +88,6 @@
   .cb-rates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cb-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+/* The player's own card above it, moved here from Home. */
+.cb-my-card:not(:empty) { margin-bottom: 14px; }
+.cb-my-card .welcome-banner { margin: 0; }

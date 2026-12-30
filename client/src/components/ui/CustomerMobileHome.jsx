@@ -17,46 +17,29 @@ import transactionsPicture from '../../assets/gold/transactions.png'
 import dragonLoungePicture from '../../assets/gold/dragon.png'
 import { MovingPicture } from './MovingPicture'
 import { tileTurn } from '../../tileMotion'
-import myDepositsPicture from '../../assets/gold/deposits.png'
-import myPointsPicture from '../../assets/gold/points.png'
-import cashPicture from '../../assets/gold/cash.svg'
-import { PictureButton } from './PictureButton'
-import { initials } from '../../initials'
 import { Icon } from './Icon'
 import { useAppLayout } from '../layout/AppLayout'
 import { GamesHomeBanner } from './GamePanels'
 import { MiniGamesBanner } from './MiniGamesBanner'
 import { FeedHomeSection } from '../feed/CustomerFeed'
-import { welcomeFor, welcomeName, welcomeTier, countdownFor, setupSteps, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
+import { welcomeTier, countdownFor, setupSteps } from '../../tierWelcome'
 import { useBirthdayStatus } from '../../useBirthdayStatus'
-import { MemberLabel, memberClass } from './MemberLabel'
 import { DiamondCountdown } from './DiamondCountdown'
 import { HomeLine } from './PushApp'
 import { BonusNotice } from './BonusRules'
-import { tierProgress } from '../../tierProgress'
-import { ClaimRewardsButton, EarnHomeCard } from './EarnHomeCard'
-import { cashValue, pointsRate } from '../../homeStats'
+import { MemberCard } from './MemberCard'
 import { PICTURES } from './PageTitle'
 import { ChampionshipHome, PromoHomeCards } from './PromoCard'
 import { DailySpinHome } from './DailySpin'
 import { GorillaOpening } from './GorillaOpening'
 import { SetupPopup } from './SetupPopup'
 import { VerifyAgainPopup } from './VerifyAgainPopup'
-import { isChatLocked, isPathOn, useRoomFeatures } from '../../roomFeatures'
+import { isChatLocked, isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
 
 // Phone and tablet home screen for customers: a summary card, at most one prompt,
 // tiles that scroll up and down, and "See all" for every tile at once.
 
 const PROMPT_DISMISS_KEY = 'p4p_customer_prompt_dismissed'
-
-function formatMoney(value) {
-  return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`
-}
-
-// An amount is never cut off: on phones a long one takes the picture's place too.
-function StatValue({ children }) {
-  return <b className={children.length > 7 ? 'is-long' : undefined}>{children}</b>
-}
 
 function formatShortPoints(points) {
   if (points >= 1000000) return `${Math.floor(points / 100000) / 10}M pts`
@@ -143,15 +126,8 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
   const [showAllTiles, setShowAllTiles] = useState(false)
   const [dismissedPrompt, setDismissedPrompt] = useState(() => window.sessionStorage.getItem(PROMPT_DISMISS_KEY) || '')
 
-  const name = application?.name || ''
-  const firstName = name.split(' ')[0]
-  const tier = usage?.reward_tier || 'Bronze'
-  const welcome = welcomeFor(usage)
   const countdown = countdownFor(usage)
-  const progress = tierProgress(usage)
   const points = Number(pointsBalance || 0)
-  // Points are worth money only where they can be turned into game credit.
-  const creditOn = isPathOn(features, '/customer/game-credit')
   const missionsLeft = missions.filter((mission) => !mission.completed).length
 
   const choice = choosePrompt({ birthday, profileImage, counting: Boolean(countdown) })
@@ -175,7 +151,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     { label: 'Cashback', picture: cashbackPicture, motion: 'cashback', to: '/customer/cashback' },
     { label: 'Birthday Rewards', picture: birthdayPicture, motion: 'birthday', to: '/customer/birthday', badge: birthdayTileBadge, hot: birthdayTileBadge?.text === 'Today' },
     { label: 'Claim Game Credit', picture: claimCreditPicture, motion: 'claim', to: '/customer/game-credit', badge: points > 0 ? { text: formatShortPoints(points), tone: 'gold' } : null, hot: points > 0 },
-    { label: 'My Profile', picture: myProfilePicture, motion: 'profile', to: '/customer/profile' },
+    { label: 'My Profile & Logins', picture: myProfilePicture, motion: 'profile', to: '/customer/profile' },
     { label: 'Refer a Friend', picture: referFriendPicture, motion: 'refer', to: '/customer/refer' },
     { label: 'Settings', picture: settingsPicture, motion: 'settings', to: '/customer/settings' },
     { label: 'Chat With Us', picture: chatPicture, motion: 'chat', to: '/customer/chat', badge: unreadChatCount > 0 ? { text: unreadChatCount > 99 ? '99+' : String(unreadChatCount), tone: 'red' } : null },
@@ -213,62 +189,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
       <DailySpinHome onWon={onSpinWon} />
       <AskAccountBanner />
       <PromoHomeCards />
-      <section className={`cm-summary${welcome ? ' is-welcome' : ''}`} aria-label="Your membership">
-        <div className="cm-summary-top">
-          <PictureButton hasPicture={Boolean(profileImage)} className="cm-summary-photo">
-            {profileImage ? <img src={profileImage} alt="" /> : initials(name)}
-          </PictureButton>
-          <Link to="/customer/tiers" className="cm-summary-who" aria-label="See your tier and rewards">
-          <span className="cm-summary-name">
-            <strong>{firstName ? `Hi, ${firstName}!` : 'Welcome back!'}<span> 👋</span></strong>
-            {/* Welcome Month is named under the boxes; here there is only room for the tier. */}
-            <span className={memberClass({ tier, welcome })}><MemberLabel tier={tier} /></span>
-          </span>
-          </Link>
-          <ClaimRewardsButton claim={claim} />
-        </div>
-        <EarnHomeCard key={usage?.reward_tier} />
-        <Link to="/customer/tiers" className="cm-summary-more">
-          <span className="cm-summary-stats">
-            <span className="cm-stat">
-              <span className="stat-picture"><img src={myPointsPicture} alt="" /></span>
-              <span><small>Points Balance</small><StatValue>{pointsBalance === null || pointsBalance === undefined ? '—' : points.toLocaleString('en-US')}</StatValue></span>
-            </span>
-            {creditOn && <span className="cm-stat is-cash">
-              <span className="stat-picture"><img src={cashPicture} alt="" /></span>
-              <span><small>Cash Value (Rewards)</small><StatValue>{cashValue(pointsBalance, pointsPerDollar)}</StatValue></span>
-            </span>}
-            <span className="cm-stat">
-              <span className="stat-picture"><img src={myDepositsPicture} alt="" /></span>
-              <span><small>Deposits</small><StatValue>{formatMoney(progress.volume)}</StatValue></span>
-            </span>
-          </span>
-          {creditOn && pointsPerDollar > 0 && <span className="points-rate"><i aria-hidden="true">i</i>{pointsRate(pointsPerDollar)}</span>}
-          {welcome && (
-            <span className="cm-tier cm-welcome">
-              <span className="cm-tier-row">
-                <span>{welcomeName(welcome)} until {shortDate(welcome.endsOn)}</span>
-                <b>{daysLeftLabel(welcome)}</b>
-              </span>
-              <span className="cm-tier-track"><span style={{ width: `${Math.max(3, elapsedPercent(welcome))}%` }} /></span>
-              <span className="cm-welcome-earned">
-                Your earned tier: <b>{welcome.earnedTier}</b>
-                {progress.next ? ` · ${formatMoney(progress.toGo)} to ${progress.next.name}` : ' · top tier'}
-              </span>
-            </span>
-          )}
-          {!usage?.tier_override && !welcome && (
-            <span className="cm-tier">
-              <span className="cm-tier-row">
-                <span>{progress.next ? `${tier} → ${progress.next.name}` : `${tier} · top tier`}</span>
-                <b>{progress.next ? `${formatMoney(progress.toGo)} to go` : 'Top tier reached'}</b>
-              </span>
-              <span className="cm-tier-track"><span style={{ width: `${progress.percent}%` }} /></span>
-              <span>{progress.periodText}</span>
-            </span>
-          )}
-        </Link>
-      </section>
+      {!isOn(features, 'cashback') && <MemberCard application={application} usage={usage} profileImage={profileImage} pointsBalance={pointsBalance} pointsPerDollar={pointsPerDollar} claim={claim} />}
 
       <GamesHomeBanner />
 

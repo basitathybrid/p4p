@@ -16,3 +16,7 @@
 .gl-card > .gl-error { color: #ffb3c4; }
 .gl-empty { color: #cdb9ea; }
 .gl-empty a { color: #ffd56b; font-weight: 700; }
+/* Under the Perk Pass, on My Profile & Logins. */
+.gl-head { margin: 26px 0 12px; }
+.gl-head h2 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; }
+.gl-head p { margin: 4px 0 0; color: #cdb9ea; font-size: 13.5px; }

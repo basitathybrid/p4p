@@ -5,6 +5,7 @@ import { notifyAuditLogUpdated } from '../../auditEvents'
 import { bonusForStaff, bonusNotice } from '../../bonusRules'
 import { POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import { useRemembered } from '../../useRemembered'
+import chest from '../../assets/bonus-chest.svg'
 import { Icon } from './Icon'
 import './BonusRules.css'
 import { useRefreshes } from '../../live'
@@ -35,17 +36,22 @@ export function useBonus() {
   return bonus
 }
 
-// "Load $15 more to unlock free rewards", or what is left of a Bronze player's month.
+// "Bonus points maxed", "Free rewards locked", or what is left of a Bronze player's 30 days: the chained
+// chest (Damian's picture, 2026-12-31; drawn by test-data/bonus-chest/draw.py).
 export function BonusNotice({ where }) {
   const notice = bonusNotice(useBonus(), where)
   if (!notice) return null
   return (
     <section className={`bonus-notice is-${notice.tone}`} aria-label="Free rewards">
-      <span className="bonus-coin"><Icon name={notice.tone === 'open' ? 'gift' : 'lock'} /></span>
+      <img src={chest} alt="" width="596" height="536" />
       <div>
         <b>{notice.title}</b>
-        <small>{notice.text}</small>
-        <span className="bonus-meter"><span className="bonus-track" aria-hidden="true"><i style={{ width: `${notice.percent}%` }} /></span><em>{notice.count}</em></span>
+        <p>{notice.text} <strong>{notice.strong}</strong></p>
+        <span className="bonus-track" aria-hidden="true"><i style={{ width: `${notice.percent}%` }} /></span>
+        <span className="bonus-foot">
+          {notice.resets && <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 14.500a8.200 8.200 0 1 0 .6-6.700M4.300 3.800v4.300h4.300M12 7.500V12l3 2.200" fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round" /></svg>{notice.resets}</span>}
+          <em>{notice.count}</em>
+        </span>
       </div>
     </section>
   )

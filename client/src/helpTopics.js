@@ -30,7 +30,7 @@ export function helpTopics(facts = {}, isOn = () => true) {
     {
       id: 'account', feature: 'game_accounts', picture: 'ids', title: 'Need a Game Account?', short: 'Request a Mobile ID for your favorite game.',
       flow: ['games', 'waiting', 'ids'],
-      steps: ['Choose the game you want to play and send the request.', 'The team makes your account.', 'Your Mobile ID and password show under My Game Logins.'],
+      steps: ['Choose the game you want to play and send the request.', 'The team makes your account.', 'Your Mobile ID and password show under My Profile & Logins.'],
       link: { to: '/customer/request-account', label: 'Request an account' },
     },
     {

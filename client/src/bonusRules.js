@@ -5,24 +5,28 @@ const dayText = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US'
 // The Bronze limit runs for 30 days from the player's sign-up day, again and again.
 const againOn = ({ resetsOn }) => (resetsOn ? `Starts again on ${dayText(resetsOn)}` : 'Starts again every 30 days')
 
-// What a player reads: { tone, title, text, percent } or null when there is nothing to say.
+// What a player reads: { tone, title, text, strong, resets, count, percent } or null when there is nothing
+// to say. `strong` ends the text and stands out; `resets` is when the 30 days start again.
 // where: 'home' (only when nothing free is possible now), 'rewards', or 'claims' (only the lock).
 export function bonusNotice(bonus, where = 'rewards') {
   if (!bonus) return null
   if (!bonus.unlocked) {
-    const toGo = Math.max(0.01, bonus.needed - bonus.loaded)
+    const toGo = `${formatMoney(Math.max(0.01, bonus.needed - bonus.loaded))}${bonus.loaded ? ' more' : ''}`
     return {
       tone: 'locked', percent: Math.min(100, (bonus.loaded / bonus.needed) * 100), count: `${formatMoney(bonus.loaded)} of ${formatMoney(bonus.needed)}`,
-      title: where === 'claims' ? `Load ${formatMoney(toGo)}${bonus.loaded ? ' more' : ''} to unlock claims` : `Load ${formatMoney(toGo)}${bonus.loaded ? ' more' : ''} to unlock free rewards`,
-      text: where === 'claims' ? 'Your points are safe and stay in your balance.' : 'Bonus points, birthday freeplay and claims.',
+      title: where === 'claims' ? 'Claims locked' : 'Free rewards locked', resets: '',
+      text: where === 'claims' ? 'Your points are safe. Unlock claims:' : 'Unlock points, birthday freeplay and claims:', strong: `Load ${toGo}.`,
     }
   }
   if (where === 'claims' || bonus.limit === null) return null
-  const percent = Math.min(100, (bonus.used / bonus.limit) * 100)
-  const count = `${formatMoney(Math.min(bonus.used, bonus.limit))} of ${formatMoney(bonus.limit)} used`
-  if (bonus.left === 0) return { tone: 'full', percent: 100, count, title: 'You got all your free rewards for now', text: `${againOn(bonus)}, or reach Silver for no limit.` }
+  const base = {
+    percent: Math.min(100, (bonus.used / bonus.limit) * 100), strong: 'Silver Member.',
+    count: `${formatMoney(Math.min(bonus.used, bonus.limit))} of ${formatMoney(bonus.limit)} used`,
+    resets: bonus.resetsOn ? `Resets ${dayText(bonus.resetsOn)}` : 'Resets every 30 days',
+  }
+  if (bonus.left === 0) return { ...base, tone: 'full', percent: 100, title: 'Bonus points maxed', text: 'Unlock more by becoming a' }
   if (where === 'home') return null
-  return { tone: 'open', percent, count, title: `${formatMoney(bonus.left)} of free rewards left`, text: `Bronze limit. ${againOn(bonus)}. Reach Silver for no limit.` }
+  return { ...base, tone: 'open', title: `${formatMoney(bonus.left)} of rewards left`, text: 'No limit once you are a' }
 }
 
 // The same for staff, in a player's record.

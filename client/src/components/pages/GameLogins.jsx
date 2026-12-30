@@ -4,7 +4,7 @@ import config from '../../config'
 import { gamePicture } from '../../data/popularGames'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
-import { PageTitle } from '../ui/PageTitle'
+import { PageTitle, TilePicture } from '../ui/PageTitle'
 import { requestJson } from './GameCredit'
 import './GameLogins.css'
 import { useRefreshes } from '../../live'
@@ -54,7 +54,8 @@ function Login({ login }) {
   )
 }
 
-function GameLogins() {
+// On its own page (the staff's messages open it) and under the Perk Pass on the profile.
+export function GameLogins({ alone = false }) {
   const [logins, setLogins] = useState(null)
   const [error, setError] = useState('')
   const refreshes = useRefreshes()
@@ -63,7 +64,9 @@ function GameLogins() {
   }, [refreshes])
   return (
     <div className="gl-page">
-      <PageTitle picture="complete" title="My Game Logins" note="Keep these private. Never share your password." />
+      {alone ? <PageTitle picture="complete" title="My Game Logins" note="Keep these private. Never share your password." /> : (
+        <header className="gl-head"><h2><TilePicture name="complete" className="heading-picture" />My Game Logins</h2><p>Keep these private. Never share your password.</p></header>
+      )}
       {error && <div className="status-banner error" role="alert">{error}</div>}
       {logins?.length === 0 && <p className="gl-empty">No game logins yet. <Link to="/customer/request-account">Request a game account</Link></p>}
       {/* A login sent again starts hidden. */}
@@ -73,5 +76,5 @@ function GameLogins() {
 }
 
 export function GameLoginsPage() {
-  return <AppLayout route="customer"><GameLogins /></AppLayout>
+  return <AppLayout route="customer"><GameLogins alone /></AppLayout>
 }

@@ -212,6 +212,11 @@ test('Promos, from switching on to points, refunds and removal', { skip: !ready 
   assert.equal(await count("promo_settings WHERE enabled = 1"), 0);
   assert.equal(await count('notifications WHERE event_key = ? AND recipient_id = ?', [`promo-done:${happyId}`, String(supervisor.id)]), 1);
   assert.equal((await seen(fay)).filter((promo) => promo.ended).length, 2);
+  // Removed from the staff's list: players no longer read that it ended either (Damian, 2026-12-31).
+  const happySettings = await one("SELECT rules FROM promo_settings WHERE game_room_id = 1 AND kind = 'happy_hour'");
+  await db.query("UPDATE promo_settings SET rules = JSON_SET(rules, '$.removed', true) WHERE game_room_id = 1 AND kind = 'happy_hour'");
+  assert.deepEqual((await seen(fay)).filter((promo) => promo.ended).map((promo) => promo.kind), ['first_players']);
+  await db.query("UPDATE promo_settings SET rules = ? WHERE game_room_id = 1 AND kind = 'happy_hour'", [typeof happySettings.rules === 'string' ? happySettings.rules : JSON.stringify(happySettings.rules)]);
   assert.equal((await call('PUT', 'promos/happy_hour', staff, happy)).status, 200);
 
   // No player limit: the points come with the next check, once, and a refund takes them back.

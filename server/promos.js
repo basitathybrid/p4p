@@ -311,9 +311,9 @@ async function endRun(conn, gameRoomId, promo, at, by) {
 }
 
 // A promo that came to its own end less than a day ago: { run, rules, day, until }, or null. One
-// that a supervisor stopped early just disappears.
+// that a supervisor stopped early, or removed from their list, just disappears.
 async function endedPromo(conn, gameRoomId, promo, now) {
-  if (!promo.runId) return null;
+  if (!promo.runId || promo.removed) return null;
   const [[row]] = await conn.query(`${RUN_SQL} WHERE id = ? AND game_room_id = ?`, [promo.runId, gameRoomId]);
   if (!row) return null;
   const run = readRun(row);

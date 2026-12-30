@@ -17,6 +17,9 @@ import { PageTitle, StaffTitle } from '../ui/PageTitle'
 import { TierPicture } from '../ui/TierPicture'
 import { useRefreshes } from '../../live'
 import { MasterOnly } from '../ui/MasterOnly'
+import { MemberCard } from '../ui/MemberCard'
+import { useProfilePicture } from '../../useProfilePicture'
+import { customerUsage } from '../../customerUsage'
 
 const API = config.REST_API.Cashback
 
@@ -106,10 +109,28 @@ function PlayerCashback() {
   )
 }
 
+// The player's card, moved here from Home. What Home loaded last shows at once.
+function MyCard() {
+  const [account, setAccount] = useState(() => recallCustomerData('session'))
+  const refreshes = useRefreshes()
+  useEffect(() => {
+    let open = true
+    requestJson(config.REST_API.Customer.Session, 'customer').then((data) => { rememberCustomerData('session', data); if (open) setAccount(data) }).catch(() => {})
+    return () => { open = false }
+  }, [refreshes])
+  const phone = account?.application?.phone || 'demo'
+  const { profileImage } = useProfilePicture('customer', `p4p_customer_profile_image_${phone}`)
+  if (account?.status !== 'approved') return null
+  const { application, summary, pointsBalance } = account
+  const usage = customerUsage(account)
+  return <MemberCard application={application} usage={usage} profileImage={profileImage} pointsBalance={pointsBalance} pointsPerDollar={summary?.pointsPerDollar} claim={summary?.claim} />
+}
+
 export function CustomerCashbackPage() {
   return (
     <AppLayout route="customer">
       <PageTitle picture="cashback" title="Cashback" />
+      <div className="cb-my-card"><MyCard /></div>
       <PlayerCashback />
     </AppLayout>
   )

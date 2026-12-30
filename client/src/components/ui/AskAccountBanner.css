@@ -41,9 +41,3 @@
 }
 
 /* Only there once the staff sent a login. */
-.game-logins-link { display: flex; align-items: center; gap: 12px; padding: 8px 14px 8px 10px; border: 1.5px solid rgba(245, 197, 66, .8); border-radius: 18px; background: var(--player-card); color: #fff; text-decoration: none; }
-.game-logins-link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-.game-logins-link .stat-picture { flex: none; width: 40px; height: 40px; }
-.game-logins-link > span:not(.stat-picture) { flex: 1; display: grid; min-width: 0; font-size: 15px; }
-.game-logins-link small { overflow: hidden; color: #cdb9ea; font-size: 12.5px; text-overflow: ellipsis; white-space: nowrap; }
-.game-logins-link > svg { flex: none; width: 18px; height: 18px; color: #ffc83d; }

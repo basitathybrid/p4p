@@ -2,7 +2,7 @@ export const roles = {
   customer: {
     name: 'Customer',
     path: '/customer',
-    sidebar: ['Home', 'Rewards', 'Transactions', 'Play & Earn', 'My Profile', 'Support', 'FAQ'],
+    sidebar: ['Home', 'Rewards', 'Transactions', 'Play & Earn', 'My Profile & Logins', 'Support', 'FAQ'],
     user: {
       name: 'Ava Johnson',
       role: 'Customer',
