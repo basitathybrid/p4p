@@ -13,9 +13,13 @@ import { watchPush } from './pushApp'
 import { watchLive } from './live'
 import { stopBoxZoom } from './boxZoom'
 import { watchPlaces } from './scrollPlace'
+import { isDue as gorillaIsDue } from './gorilla/seen'
+import { watchSound } from './gorilla/sound'
+import { gorillaGate } from './setupRules'
 
 stopBoxZoom()
 watchPlaces()
+watchSound(() => !gorillaGate.isClear() && gorillaIsDue())
 initAnalytics()
 watchLive()
 watchInstall(config.REST_API.Customer.HomeScreen)

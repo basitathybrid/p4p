@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { comeAgain, isDue, setSeen } from './seen.js'
 import { mayPlay, playerMark, seenMark, sharpness, startPlace, today } from './rules.js'
 
 const token = (payload, sign = 'x') => `h.${Buffer.from(JSON.stringify(payload)).toString('base64url')}.${sign}`
@@ -35,4 +36,15 @@ test('he comes out of the banner, or near the top when it is out of sight', () =
   assert.deepEqual(startPlace({ left: 0, top: 60, bottom: 238, width: 390, height: 178 }, 390, 844), { x: 0, y: 60, w: 390, h: 178 })
   assert.equal(startPlace({ left: 0, top: -400, bottom: -222, width: 390, height: 178 }, 390, 844).y, 844 * .12)
   assert.equal(startPlace(null, 1440, 900).w, 700)
+})
+
+test('after a sign-in he comes again the same day, but not at the next visit', () => {
+  const kept = new Map([['p4p_customer_token', token({ phone: '12025550101', gameRoomId: 1 })]])
+  globalThis.window = { localStorage: { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) } }
+  assert.equal(isDue(), true)
+  setSeen()
+  assert.equal(isDue(), false)
+  comeAgain()
+  assert.equal(isDue(), true)
+  delete globalThis.window
 })

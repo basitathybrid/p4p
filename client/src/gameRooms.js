@@ -6,6 +6,10 @@ import { cleanRoomCode } from './roomCode'
 // link (/r/<game room ID> or /signup?room=<game room ID>); the room it names is kept in
 // this browser so the sign-up form and the visitor chat know which room the player came for.
 
+// Whether a player's page with data was open since the app was loaded.
+let dashboardShown = false
+export const noteDashboard = () => { dashboardShown = true }
+
 const LINK_KEY = 'p4p_room_link'
 export function rememberRoomLink(code) {
   const clean = cleanRoomCode(code)
@@ -48,8 +52,9 @@ export const ROOM_STATUS_LABELS = {
 
 // Opens another of the player's rooms: a new sign-in for that room, then a full page load so
 // every page loads that room's points, missions and settings (cached data belongs to the old
-// sign-in, so none of it is reused).
-export async function switchGameRoom(gameRoomId, path = '/customer') {
+// sign-in, so none of it is reused). Right after signing in to the same room as last time there is nothing
+// old yet: `navigate` then opens the page without a new load, which also keeps the gorilla's sound open.
+export async function switchGameRoom(gameRoomId, path = '/customer', navigate = null) {
   const token = window.localStorage.getItem('p4p_customer_token')
   const response = await fetch(config.REST_API.GameRooms.Switch(gameRoomId), {
     method: 'POST',
@@ -59,5 +64,6 @@ export async function switchGameRoom(gameRoomId, path = '/customer') {
   if (!response.ok || !data.token) throw new Error(data.message || 'Unable to open this game room.')
   window.localStorage.setItem('p4p_customer_token', data.token)
   askForGameRoom(false)
-  window.location.assign(path)
+  if (navigate && !dashboardShown) navigate(path, { replace: true })
+  else window.location.assign(path)
 }

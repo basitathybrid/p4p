@@ -26,7 +26,7 @@ const FEATURES = [
   { key: 'support_chat', label: 'Support Chat', description: 'Players and visitors chat with the staff.' },
   // The next two are off until they are switched on, unlike the others.
   { key: 'live_chat', label: 'LiveChat for players', description: 'Players and visitors get the website’s LiveChat button, and see our own chat locked with “Coming soon”. Staff keep their chat page.', offAtFirst: true },
-  { key: 'gorilla_show', label: 'Freeplay Kingz gorilla', description: 'Once a day the gorilla king jumps out of the banner when a player opens the app. A tap skips him. Made for Freeplay Kingz.', offAtFirst: true },
+  { key: 'gorilla_show', label: 'Freeplay Kingz gorilla', description: 'The gorilla king jumps out of the banner when a player signs in, and once a day when the app is opened. A tap skips him. Made for Freeplay Kingz.', offAtFirst: true },
   { key: 'welcome_month', label: 'Free Tier', description: 'Every player at least Silver, Gold or Diamond for some days or months, like Diamond Welcome Month.', givesRewards: true },
 ];
 const FEATURE_KEYS = new Set(FEATURES.map((feature) => feature.key));

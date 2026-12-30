@@ -3,7 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigationType, useParam
 import './App.css'
 import './liveliness.css'
 import config from './config'
-import { rememberRoomLink } from './gameRooms'
+import { noteDashboard, rememberRoomLink } from './gameRooms'
 import { mustChooseGameRoom } from './roomChoice'
 import { CustomerPage, CustomerTransactionsPage } from './components/pages/CustomerDashboard'
 import { BasicUserPage } from './components/pages/BasicUserDashboard'
@@ -140,6 +140,7 @@ function ProtectedRoute({ children, allowedRole }) {
   if (allowedRole === 'customer' && mustChooseGameRoom(pathname)) return <Navigate to="/customer/choose-room" replace />
 
   if (allowedRole === 'customer') {
+    if (!isFullScreenPage(pathname)) noteDashboard()
     const elsewhere = waitingRedirect(pathname, waiting)
     if (elsewhere) return <Navigate to={elsewhere} replace />
     // No menus while waiting: only a way back.

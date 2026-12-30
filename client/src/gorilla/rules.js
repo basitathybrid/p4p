@@ -1,4 +1,5 @@
-// When the gorilla jumps out of the banner: once a day (US Eastern) for each player on this device.
+// When the gorilla jumps out of the banner: after a sign-in (seen.js), and once a day (US Eastern) for each
+// player on this device.
 
 import { EASTERN_TIME_ZONE } from '../easternTime.js'
 

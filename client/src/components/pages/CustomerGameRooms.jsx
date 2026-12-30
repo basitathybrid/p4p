@@ -121,7 +121,8 @@ export function ChooseGameRoomPage() {
     setBusyId(room.gameRoomId)
     setSwitchError('')
     try {
-      await switchGameRoom(room.gameRoomId, pageOfChosenRoom(room))
+      const sameRoom = room.gameRoomId === currentId && room.status === 'approved'
+      await switchGameRoom(room.gameRoomId, pageOfChosenRoom(room), sameRoom ? navigate : null)
     } catch (openError) {
       setSwitchError(openError.message)
       setBusyId(null)
