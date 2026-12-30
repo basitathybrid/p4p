@@ -1,16 +1,19 @@
 import { useState } from 'react'
 import { activeFilterCount } from '../../playerFilters'
+import { DateBox } from './DateBox'
 import { Icon } from './Icon'
 
 export function RangeField({ label, name, type = 'number', from, to, filters, onChange }) {
-  const numberProps = type === 'number' ? { min: '0', inputMode: 'decimal' } : {}
+  const box = (key, caption) => (type === 'date'
+    ? <DateBox caption={caption} label={`${name} ${caption.toLowerCase()}`} value={filters[key]} onChange={(value) => onChange(key, value)} />
+    : <input aria-label={`${name} ${caption.toLowerCase()}`} type="number" min="0" inputMode="decimal" value={filters[key]} onChange={(event) => onChange(key, event.target.value)} placeholder={caption} />)
   return (
     <div className="field is-range" role="group" aria-label={label}>
       <span className="field-label">{label}</span>
       <div className="mini-inputs">
-        <input aria-label={`${name} from`} type={type} {...numberProps} value={filters[from]} onChange={(event) => onChange(from, event.target.value)} placeholder="From" />
+        {box(from, 'From')}
         <span aria-hidden="true">–</span>
-        <input aria-label={`${name} to`} type={type} {...numberProps} value={filters[to]} onChange={(event) => onChange(to, event.target.value)} placeholder="To" />
+        {box(to, 'To')}
       </div>
     </div>
   )

@@ -1,0 +1,32 @@
+/* The class three times: the filters have rules of their own for boxes, almost as strong. */
+.date-box.date-box.date-box { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 18px; align-items: center; column-gap: 6px; box-sizing: border-box; min-width: 0; height: 52px; padding: 7px 10px; border: 1px solid rgba(245, 197, 66, .55); border-radius: 10px; background: rgba(16, 3, 46, .92); transition: border-color .15s, box-shadow .15s; }
+.date-box.date-box.date-box:hover { border-color: rgba(245, 197, 66, .9); }
+.date-box.date-box.date-box:focus-within { border-color: #f5c542; box-shadow: 0 0 0 2px rgba(245, 197, 66, .28); }
+.date-box.is-set { border-color: #f5c542; }
+.date-box > em { grid-area: 1 / 1; color: rgba(228, 214, 255, .72); font-size: 11px; font-style: normal; font-weight: 600; line-height: 14px; }
+.date-box > b { display: none; grid-area: 2 / 1; overflow: hidden; color: rgba(228, 214, 255, .5); font-size: 14px; font-weight: 500; line-height: 20px; letter-spacing: -.01em; white-space: nowrap; }
+.date-box.is-set > b { color: #fff; font-weight: 700; }
+.date-box > svg { grid-area: 1 / 2 / 3 / 3; width: 18px; height: 18px; color: #f5c542; pointer-events: none; }
+.date-box.date-box.date-box > input[type='date'] { grid-area: 2 / 1; box-sizing: border-box; width: 100%; min-width: 0; height: 20px; min-height: 0; margin: 0; padding: 0; border: 0; outline: 0; background: none; box-shadow: none; color: rgba(228, 214, 255, .5); font-size: 14px; font-weight: 500; line-height: 20px; color-scheme: dark; }
+.date-box.date-box.date-box.is-set > input[type='date'], .date-box.date-box.date-box > input[type='date']:focus { color: #fff; }
+/* The browser's own calendar button lies unseen over ours. */
+.date-box.date-box.date-box > input[type='date']::-webkit-calendar-picker-indicator { position: absolute; top: 0; right: 0; width: 38px; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer; }
+
+@media (hover: none) and (pointer: coarse) {
+  .date-box > b { display: block; }
+  .date-box.date-box.date-box > input[type='date'] { grid-area: auto; position: absolute; inset: 0; z-index: 1; width: 100%; height: 100%; opacity: 0; appearance: none; }
+  .date-box.date-box.date-box > input[type='date']::-webkit-calendar-picker-indicator { width: 100%; }
+}
+
+/* Narrow places: the smallest phones, and the staff's half-width panel on a small computer. */
+@media (max-width: 359px) {
+  .date-box.date-box.date-box { grid-template-columns: minmax(0, 1fr) 15px; column-gap: 3px; padding: 7px 8px; }
+  .date-box > b { font-size: 13px; letter-spacing: -.03em; }
+  .date-box > svg { width: 15px; height: 15px; }
+}
+@media (min-width: 1025px) and (max-width: 1320px) {
+  .basic-shell .player-filters .field.is-type ~ .field.is-range { grid-column: span 6; }
+  .basic-shell .date-box.date-box.date-box { grid-template-columns: minmax(0, 1fr) 15px; column-gap: 3px; padding: 7px 8px; }
+  .basic-shell .date-box.date-box.date-box > input[type='date'] { font-size: 13px; letter-spacing: -.03em; }
+  .basic-shell .date-box > svg { width: 15px; height: 15px; }
+}
