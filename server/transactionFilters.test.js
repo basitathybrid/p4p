@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { transactionWhere } = require('./transactionFilters');
+const { depositDays, transactionWhere } = require('./transactionFilters');
 
 test('no filters still keeps to the game room', () => {
   assert.deepEqual(transactionWhere({}, 2), { sql: 't.game_room_id = ?', params: [2] });
@@ -24,4 +24,13 @@ test('filters that make no sense are refused', () => {
   for (const query of [{ type: 'x' }, { status: 'toString' }, { dateFrom: '2026-02-30' }, { dateFrom: '2026-12-02', dateTo: '2026-12-01' }]) {
     assert.ok(transactionWhere(query, 1).error, JSON.stringify(query));
   }
+});
+
+test('the deposit total is for the chosen dates, and for today when none are chosen', () => {
+  const today = '2026-12-30';
+  assert.deepEqual(depositDays({}, today), { from: today, to: today });
+  assert.deepEqual(depositDays({ dateFrom: '', dateTo: ' ', search: 'Ann' }, today), { from: today, to: today });
+  assert.deepEqual(depositDays({ dateFrom: '2026-12-15', dateTo: '2026-12-15' }, today), { from: '2026-12-15', to: '2026-12-15' });
+  assert.deepEqual(depositDays({ dateFrom: '2026-12-15' }, today), { from: '2026-12-15', to: null });
+  assert.deepEqual(depositDays({ dateTo: '2026-12-15' }, today), { from: null, to: '2026-12-15' });
 });

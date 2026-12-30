@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
-  activeFilterCount, EMPTY_PLAYER_FILTERS, EMPTY_TRANSACTION_FILTERS, TRANSACTION_FILTER_FIELDS, playersWithStatus, statusChips, transactionTone,
+  activeFilterCount, depositDaysText, EMPTY_PLAYER_FILTERS, EMPTY_TRANSACTION_FILTERS, TRANSACTION_FILTER_FIELDS, playersWithStatus, statusChips, transactionTone,
 } from './playerFilters.js'
 
 test('the Filters button counts filters in use, not the search box', () => {
@@ -26,4 +26,12 @@ test('the status buttons count every status, and Left only shows when somebody l
   assert.equal(statusChips(players, 'left').at(-1).value, 'left')
   assert.equal(playersWithStatus(players, 'approved').length, 2)
   assert.equal(playersWithStatus(players, '').length, 3)
+})
+
+test('the deposit total above All Transactions says which days it is for', () => {
+  assert.equal(depositDaysText({ from: '2026-12-30', to: '2026-12-30', isToday: true }), 'today')
+  assert.equal(depositDaysText({ from: '2026-12-15', to: '2026-12-15' }), 'on Dec 15, 2026')
+  assert.equal(depositDaysText({ from: '2026-12-01', to: '2026-12-15' }), 'Dec 1 – Dec 15, 2026')
+  assert.equal(depositDaysText({ from: '2026-12-15', to: null }), 'since Dec 15, 2026')
+  assert.equal(depositDaysText({ from: null, to: '2026-12-15' }), 'up to Dec 15, 2026')
 })

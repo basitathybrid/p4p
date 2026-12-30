@@ -1,3 +1,5 @@
+import { rangeText, shortDay } from './roomNumbers.js'
+
 // The filters on Player Details (supervisors and staff) and All Transactions (supervisors).
 export const EMPTY_PLAYER_FILTERS = {
   search: '', tier: '', status: '', transactionType: '',
@@ -12,6 +14,13 @@ const FILTER_FIELDS = [
 
 export const EMPTY_TRANSACTION_FILTERS = { search: '', type: '', status: '', dateFrom: '', dateTo: '' }
 export const TRANSACTION_FILTER_FIELDS = [['type'], ['status'], ['dateFrom', 'dateTo']]
+
+// Which days the deposit total above All Transactions is for.
+export function depositDaysText({ from, to, isToday }) {
+  if (isToday) return 'today'
+  if (from && to) return from === to ? `on ${shortDay(from, true)}` : rangeText({ from, to })
+  return from ? `since ${shortDay(from, true)}` : `up to ${shortDay(to, true)}`
+}
 
 // How many filters are in use besides the search box, so the Filters button can say so while
 // they are folded away. A from/to pair counts once.

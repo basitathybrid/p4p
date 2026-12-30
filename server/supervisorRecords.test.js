@@ -5,6 +5,7 @@ process.env.JWT_SECRET = 'supervisor-records-test-secret';
 const db = require('./db');
 require('./gameRooms').isActiveStaff = async () => true; // staff accounts here are all switched on
 const { app } = require('./index');
+const { easternDateString } = require('./easternTime');
 const { signSupervisorToken, signBasicUserToken, signCustomerToken } = require('./auth');
 
 test('supervisor records endpoints enforce access and return paginated transactions and saved tiers', async () => {
@@ -54,10 +55,17 @@ test('supervisor records endpoints enforce access and return paginated transacti
     assert.deepEqual(queries[1].params, [1, 50, 100]);
     assert.match(queries[1].sql, /WHERE t\.game_room_id = \?/);
     assert.match(queries[1].sql, /ORDER BY t\.transaction_datetime DESC, t\.transaction_id DESC/);
-    // Today's completed deposits, for the same game room only.
-    assert.deepEqual(body.today, { deposits: 2, amount: 45.5 });
-    assert.equal(queries[2].params[0], 1);
+    // Today's completed deposits when no dates are chosen, for the same game room only.
+    const today = easternDateString();
+    assert.deepEqual(body.depositTotal, { from: today, to: today, isToday: true, deposits: 2, amount: 45.5 });
+    assert.deepEqual(queries[2].params, [1, `${today} 00:00:00`, `${today} 00:00:00`]);
     assert.match(queries[2].sql, /WHERE t\.game_room_id = \?/);
+    // With dates chosen, the deposits of those days; the search does not change them.
+    const dated = await fetch(`${base}/transactions?dateFrom=2026-12-15&dateTo=2026-12-16&search=Ann`, { headers: auth(token) });
+    assert.deepEqual((await dated.json()).depositTotal, { from: '2026-12-15', to: '2026-12-16', isToday: false, deposits: 2, amount: 45.5 });
+    const [, , datedSum] = queries.splice(3);
+    assert.deepEqual(datedSum.params, [1, '2026-12-15 00:00:00', '2026-12-16 00:00:00']);
+    assert.match(datedSum.sql, /= 'completed'/);
     assert.equal((await fetch(`${base}/transactions?status=nonsense`, { headers: auth(token) })).status, 400);
     const tierResponse = await fetch(`${base}/tier-configuration`, { headers: auth(token) });
     assert.equal(tierResponse.status, 200);

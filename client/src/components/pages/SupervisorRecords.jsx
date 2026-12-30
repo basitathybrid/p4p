@@ -4,7 +4,7 @@ import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { StatusBadge, TierBadge } from '../ui/Icon'
 import { TransactionFilters } from '../ui/TransactionFilters'
-import { EMPTY_TRANSACTION_FILTERS, transactionTone } from '../../playerFilters'
+import { depositDaysText, EMPTY_TRANSACTION_FILTERS, transactionTone } from '../../playerFilters'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
 import { TierPeriodForm } from '../ui/TierPeriodForm'
 import { SupervisorWelcomeMonth } from '../ui/SupervisorWelcomeMonth'
@@ -66,7 +66,7 @@ export function SupervisorAuditPage() {
 export function SupervisorTransactionsPage() {
   const [transactions, setTransactions] = useState([])
   const [pagination, setPagination] = useState({ page: 1, pageCount: 1, total: 0 })
-  const [today, setToday] = useState(null)
+  const [depositTotal, setDepositTotal] = useState(null)
   const [filters, setFilters] = useState(EMPTY_TRANSACTION_FILTERS)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(true)
@@ -98,7 +98,7 @@ export function SupervisorTransactionsPage() {
         if (!response.ok) throw new Error(data.message || 'Unable to load transactions.')
         setTransactions(data.transactions)
         setPagination(data.pagination)
-        setToday(data.today || null)
+        setDepositTotal(data.depositTotal || null)
       })
       .catch((loadError) => {
         if (!controller.signal.aborted) setError(loadError.message || 'Unable to load transactions.')
@@ -118,9 +118,9 @@ export function SupervisorTransactionsPage() {
       <section className="supervisor-directory-panel transactions-panel card-light" aria-label="All transactions">
         <p className="supervisor-directory-intro">Every transaction from your P4P players, newest first.</p>
         <div className="transactions-today">
-          <span>Completed game room deposits today</span>
-          <strong>{today ? formatCurrency(today.amount) : '—'}</strong>
-          <small>{today ? `${today.deposits.toLocaleString('en-US')} deposit${today.deposits === 1 ? '' : 's'} from P4P players, US Eastern time` : ''}</small>
+          <span>Completed game room deposits {depositTotal ? depositDaysText(depositTotal) : ''}</span>
+          <strong>{depositTotal ? formatCurrency(depositTotal.amount) : '—'}</strong>
+          <small>{depositTotal ? `${depositTotal.deposits.toLocaleString('en-US')} deposit${depositTotal.deposits === 1 ? '' : 's'} from P4P players, US Eastern time` : ''}</small>
         </div>
         <TransactionFilters filters={filters} onChange={updateFilter} onClear={clearFilters} />
         <div className="data-table-header">{loading ? 'Loading transactions...' : error ? '' : `${pagination.total.toLocaleString('en-US')} transaction${pagination.total === 1 ? '' : 's'}${filtered ? ' found' : ''}`}</div>

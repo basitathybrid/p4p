@@ -71,4 +71,11 @@ function transactionWhere(query, gameRoomId) {
   return { sql: where.join(' AND '), params };
 }
 
-module.exports = { transactionWhere, COMPLETED_DEPOSIT_SQL };
+// The days the deposit total on that page is for: the dates chosen in the filter, or today.
+function depositDays(query, today) {
+  const from = String(query.dateFrom ?? '').trim() || null;
+  const to = String(query.dateTo ?? '').trim() || null;
+  return from || to ? { from, to } : { from: today, to: today };
+}
+
+module.exports = { depositDays, transactionWhere, COMPLETED_DEPOSIT_SQL };

@@ -10,7 +10,7 @@ const { signCustomerToken, signSupervisorToken, signBasicUserToken, requireCusto
 const { importTransactions } = require('./transactionService');
 const { writeAuditLog } = require('./auditLog');
 const { easternDateString, easternIso } = require('./easternTime');
-const { COMPLETED_DEPOSIT_SQL, transactionWhere } = require('./transactionFilters');
+const { COMPLETED_DEPOSIT_SQL, depositDays, transactionWhere } = require('./transactionFilters');
 const { FROZEN_MESSAGE, requestRoomId, isPlayerInRoom, listMemberships, findRoomByCode, toRoomId } = require('./gameRooms');
 const { requireMaster } = require('./masterOnly');
 
@@ -1747,14 +1747,17 @@ app.get('/api/supervisor/transactions', requireSupervisorAuth, async (req, res) 
        LIMIT ? OFFSET ?`,
       [...filter.params, pageSize, (page - 1) * pageSize],
     );
-    // Today's completed deposits (US Eastern day), whatever filters are on.
-    const [[today]] = await db.query(
+    // The completed deposits of the chosen dates, or of today (US Eastern days). The other filters
+    // only change the list.
+    const today = easternDateString();
+    const days = depositDays(req.query, today);
+    const range = transactionWhere({ dateFrom: days.from, dateTo: days.to }, roomId);
+    const [[sum]] = await db.query(
       `SELECT COUNT(*) AS deposits, COALESCE(SUM(t.transaction_amount), 0) AS amount FROM transactions t
-       WHERE t.game_room_id = ? AND t.transaction_datetime >= ? AND t.transaction_datetime < ? + INTERVAL 1 DAY
-         AND ${COMPLETED_DEPOSIT_SQL}`,
-      [roomId, `${easternDateString()} 00:00:00`, `${easternDateString()} 00:00:00`],
+       WHERE ${range.sql} AND ${COMPLETED_DEPOSIT_SQL}`,
+      range.params,
     );
-    return res.status(200).json({ success: true, transactions: withEasternTimes(transactions, 'transactionDate'), pagination: { page, pageSize, pageCount, total: Number(total) }, today: { deposits: Number(today?.deposits || 0), amount: Number(today?.amount || 0) } });
+    return res.status(200).json({ success: true, transactions: withEasternTimes(transactions, 'transactionDate'), pagination: { page, pageSize, pageCount, total: Number(total) }, depositTotal: { ...days, isToday: days.from === today && days.to === today, deposits: Number(sum?.deposits || 0), amount: Number(sum?.amount || 0) } });
   } catch (error) {
     console.error('load supervisor transactions failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load transactions.' });
