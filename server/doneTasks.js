@@ -53,6 +53,10 @@ const TASKS = {
     value: (row) => idOf(row, 'requestId'),
     open: "SELECT id AS value FROM player_phone_changes WHERE asked_room_id = ? AND id IN (?) AND status = 'pending'",
   },
+  helps: {
+    value: (row) => idOf(row, 'helpId'),
+    open: "SELECT id AS value FROM chat_help_requests WHERE game_room_id = ? AND id IN (?) AND status = 'open'",
+  },
   // Asked of the platform owner, so not tied to the room the alert is in.
   gamerooms: {
     value: (row) => idOf(row, 'requestId'),
@@ -66,7 +70,7 @@ const TASKS = {
 
 const BY_KIND = {
   signup: 'players', player_details: 'players', game_credit: 'claims', game_account: 'accounts', birthday_id: 'ids',
-  birthday_freeplay_day: 'birthdays', referral: 'referrals', feed_pending: 'posts', phone_change: 'phones',
+  birthday_freeplay_day: 'birthdays', referral: 'referrals', feed_pending: 'posts', phone_change: 'phones', chat_help: 'helps',
   gameroom_request: 'gamerooms', feature_request: 'features',
 };
 

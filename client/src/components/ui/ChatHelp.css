@@ -1,0 +1,28 @@
+/* "Ask a manager" over an open chat (ChatHelp.jsx). The windows use the styles of SavedReplies.css. */
+.mgr-row { display: flex; flex: none; justify-content: flex-end; margin: 0 0 8px; }
+.app-shell .support-chat .mgr-ask {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; width: auto; min-height: 36px; margin: 0; padding: 0 14px;
+  border: 1px solid rgba(245, 197, 66, .8); border-radius: 99px; background: #2a1145; color: #ffd95a; font-size: 13.5px; font-weight: 700;
+}
+.app-shell .support-chat .mgr-ask:hover { background: #4a1b86; }
+.mgr-ask svg { flex: none; width: 17px; height: 17px; }
+.mgr-bar {
+  display: flex; flex: none; align-items: center; gap: 10px; box-sizing: border-box; margin: 0 0 8px; padding: 8px 10px 8px 12px;
+  border: 1.5px solid #f5c542; border-radius: 14px; background: #3a1563; color: #fff;
+}
+.mgr-bar > svg { flex: none; width: 21px; height: 21px; color: #ffd95a; }
+.mgr-bar p { flex: 1; min-width: 0; margin: 0; }
+.mgr-bar b { display: block; font-size: 14px; line-height: 1.3; overflow-wrap: anywhere; }
+.mgr-bar small { display: -webkit-box; overflow: hidden; color: #dccbf2; font-size: 12.5px; line-height: 1.35; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+.mgr-bar .mgr-problem { color: #ffb3c4; font-weight: 700; }
+.app-shell .support-chat .mgr-bar button { flex: none; width: auto; min-height: 38px; margin: 0; padding: 0 16px; border-radius: 99px; font-size: 13.5px; font-weight: 800; white-space: nowrap; }
+.app-shell .support-chat .mgr-bar .mgr-gold { border: 0; background: linear-gradient(180deg, #ffe169, #f9a825); color: #2a0c55; }
+.app-shell .support-chat .mgr-bar .mgr-plain { border: 1px solid rgba(245, 197, 66, .6); background: none; color: #fff; }
+.support-conversation-list button .support-inbox-wait.manager { width: fit-content; background: #f5c54233; border-color: #f5c542; color: #ffe08a; }
+
+@media (max-width: 700px), (max-height: 500px) {
+  .support-thread-open .mgr-row { margin: 7px 10px 0; }
+  .support-thread-open .mgr-bar { margin: 7px 10px 0; }
+  /* The keyboard is open: the room goes to the messages. */
+  .support-thread-open.is-tight :is(.mgr-row, .mgr-bar) { display: none; }
+}

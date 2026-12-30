@@ -14,7 +14,7 @@ const FEATURE_PATHS = [
   ['cashback', ['/customer/cashback', '/supervisor/cashback']],
   ['game_lounge', ['/supervisor/lounge-reports']],
   ['community_feed', ['/customer/feed', '/supervisor/community']],
-  ['support_chat', ['/customer/chat', '/supervisor/chat', '/basic-user/chat']],
+  ['support_chat', ['/customer/chat', '/supervisor/chat', '/supervisor/incident-reports', '/basic-user/chat']],
 ]
 
 export function featureForPath(to) {

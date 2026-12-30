@@ -51,6 +51,7 @@ test('unread counts and read receipts are scoped to each recipient and shared by
   db.query = async (sql, params = []) => {
     if (sql.startsWith('SELECT is_active FROM game_rooms')) return [[{ is_active: 1 }]];
     if (sql.includes('FROM applications WHERE')) return [[{ status: 'approved', phone: params[0], name: 'Player' }]];
+    if (sql.includes('FROM chat_help_requests')) return [[]];
     if (sql.includes('is_active = 1')) return [[{ id: params[0] }]];
     if (sql.includes('SELECT id FROM support_messages')) return [[{ id: 1 }]];
     if (sql.includes('COUNT(*) AS unreadCount')) {
@@ -126,6 +127,7 @@ test('support chat isolates customers, prevents staff initiation and streams upd
     if (sql.startsWith('SELECT is_active FROM game_rooms')) return [[{ is_active: 1 }]];
     calls.push({ sql, params });
     if (sql.includes('FROM applications WHERE')) return [[{ status: 'approved', phone: params[0], name: 'Registered Player' }]];
+    if (sql.includes('FROM chat_help_requests')) return [[]];
     if (sql.includes('is_active = 1')) return [params[0] === 99 ? [] : [{ id: params[0] }]];
     if (sql.includes('SELECT id FROM support_messages')) return [params[0] === 'new-customer' ? [] : [{ id: 1 }]];
     if (sql.includes('attachment_data FROM support_messages')) return [[]];
@@ -221,6 +223,7 @@ test('anonymous support sessions can message staff and are available in the shar
   let sessionId;
   db.query = async (sql, params = []) => {
     if (sql.startsWith('SELECT is_active FROM game_rooms')) return [[{ is_active: 1 }]];
+    if (sql.includes('FROM chat_help_requests')) return [[]];
     if (sql.includes('is_active = 1')) return [[{ id: params[0] }]];
     if (sql.includes('SELECT id FROM support_messages WHERE anonymous_session_id')) return [[{ id: 1 }]];
     if (sql.includes('JSON_EXTRACT(prechat_details')) {
@@ -435,6 +438,7 @@ test('disconnected anonymous sessions are inactive and may reconnect only during
   const execute = db.execute;
   db.query = async (sql, params = []) => {
     if (sql.startsWith('SELECT is_active FROM game_rooms')) return [[{ is_active: 1 }]];
+    if (sql.includes('FROM chat_help_requests')) return [[]];
     if (sql.includes('is_active = 1')) return [[{ id: params[0] }]];
     if (sql.includes('SELECT id FROM support_messages WHERE anonymous_session_id')) return [[{ id: 1 }]];
     if (sql.includes('JSON_EXTRACT(prechat_details')) return [[prechatDetails]];
@@ -494,6 +498,7 @@ test('after a server restart, visitors with messages get their chat back; others
   const unknown = randomUUID();
   db.query = async (sql, params = []) => {
     if (sql.startsWith('SELECT is_active FROM game_rooms')) return [[{ is_active: 1 }]];
+    if (sql.includes('FROM chat_help_requests')) return [[]];
     if (sql.includes('is_active = 1')) return [[{ id: params[0] }]];
     if (sql.includes('SELECT id FROM support_messages WHERE anonymous_session_id')) return [params[0] === known ? [{ id: 1 }] : []];
     if (sql.includes('JSON_EXTRACT(prechat_details')) return [[prechatDetails]];
@@ -599,6 +604,7 @@ test('staff see who answered each reply and which replies are theirs; players ge
   db.query = async (sql, params = []) => {
     if (sql.startsWith('SELECT is_active FROM game_rooms')) return [[{ is_active: 1 }]];
     if (sql.includes('FROM applications WHERE')) return [[{ status: 'approved', phone: params[0], name: 'Player One' }]];
+    if (sql.includes('FROM chat_help_requests')) return [[]];
     if (sql.includes('is_active = 1')) return [[{ id: params[0] }]];
     if (sql.includes('SELECT id FROM support_messages')) return [[{ id: 1 }]];
     if (sql.includes('FROM support_messages WHERE customer_phone')) return [[

@@ -1,6 +1,7 @@
 import { choosePush, hidePushLine, turnOffPush, turnOnPush } from '../../pushApp'
 import { openInstallGuide } from '../../installApp'
 import { isPathOn, useRoomFeatures } from '../../roomFeatures'
+import { useIsMasterSupervisor } from '../../bannerAccess'
 import { mayUse, useStaffAccess } from '../../staffAccess'
 import { Icon } from './Icon'
 import { Help, Switch, usePush } from './PushApp'
@@ -13,6 +14,8 @@ const KINDS = [
   { kind: 'claims', label: 'Claims', note: 'A player asked for game credit', path: '/supervisor/game-credit' },
   { kind: 'accounts', label: 'Game accounts', note: 'A player asked for a game account', path: '/supervisor/game-accounts' },
   { kind: 'chat', label: 'Chat messages', note: 'A player wrote and nobody has read it yet', path: '/supervisor/chat' },
+  { kind: 'help', label: 'Calls for a manager', note: 'A VA needs your help in a chat', path: '/supervisor/chat' },
+  { kind: 'incidents', label: 'Incident reports', note: 'A manager wrote what happened in a chat', path: '/supervisor/incident-reports', masterOnly: true },
   { kind: 'birthday', label: 'Birthday Freeplay', note: 'A birthday today, or an ID to check', path: '/supervisor/birthday-freeplay' },
   { kind: 'referrals', label: 'Referral bonuses', note: 'A bonus is ready for your approval', path: '/supervisor/referrals' },
   { kind: 'phones', label: 'New phone numbers', note: 'A player asked to change their phone number', path: '/supervisor/approvals' },
@@ -58,6 +61,7 @@ export function StaffPushSettings({ role = 'supervisor' }) {
   const { known, way, on, off, quiet, busy, problem } = usePush()
   const { features, platformOwner } = useRoomFeatures(role)
   const chat = mayUse(useStaffAccess(), 'chat')
+  const isMaster = useIsMasterSupervisor(role === 'supervisor')
   if (!chat || !known || !way) return null
   return (
     <section className="account-settings-card push-settings">
@@ -71,7 +75,7 @@ export function StaffPushSettings({ role = 'supervisor' }) {
           {on && (
             <>
               {role !== 'basic' && <div className="staff-push-kinds">
-                {KINDS.filter(({ path, ownerOnly }) => (!ownerOnly || platformOwner) && isPathOn(features, path)).map(({ kind, label, note }) => (
+                {KINDS.filter(({ path, ownerOnly, masterOnly }) => (!ownerOnly || platformOwner) && (!masterOnly || isMaster) && isPathOn(features, path)).map(({ kind, label, note }) => (
                   <Switch key={kind} label={label} note={note} checked={!off.includes(kind)} disabled={busy} onChange={(next) => choosePush({ off: next ? off.filter((item) => item !== kind) : [...off, kind] })} />
                 ))}
               </div>}

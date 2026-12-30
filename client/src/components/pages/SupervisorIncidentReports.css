@@ -1,0 +1,20 @@
+/* Incident Reports. The list comes from SupervisorMessages.css and SupervisorFeatureRequests.css. */
+.ir-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px 20px; }
+.ir-top p { max-width: 52ch; }
+.ir-top .mm-field { flex: none; width: 230px; }
+.ir-list ul { margin-top: 8px; }
+.ir-list li { gap: 6px; padding: 14px 0; }
+.ir-list li.is-opened { margin: 6px 0; padding: 12px; border: 1.5px solid #f5c542; border-radius: 14px; background: rgba(74, 27, 134, .35); }
+.ir-list .ir-note { font-style: italic; }
+.ir-list dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 2px 0; }
+.ir-list dl div { padding: 9px 12px; border: 1px solid rgba(245, 197, 66, .3); border-radius: 11px; background: #170a28; }
+.ir-list dt { color: #ffd86b; font-size: .78rem; font-weight: 700; }
+.ir-list dd { margin: 2px 0 0; color: #f1e8fc; font-size: .9rem; line-height: 1.45; overflow-wrap: anywhere; white-space: pre-line; }
+.ir-chat { display: inline-flex; align-items: center; justify-self: start; gap: 7px; min-height: 36px; color: #ffd95a; font-size: .86rem; font-weight: 700; text-decoration: none; }
+.ir-chat svg { width: 17px; height: 17px; }
+.fr-head em.is-cancelled { color: #cdb7e6; }
+@media (max-width: 640px) {
+  .ir-top { flex-direction: column; align-items: stretch; }
+  .ir-top .mm-field { width: auto; }
+  .ir-list dl { grid-template-columns: minmax(0, 1fr); }
+}

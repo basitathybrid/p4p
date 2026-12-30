@@ -4,7 +4,7 @@ process.env.JWT_SECRET ||= 'push-test-secret';
 const { kindOf, isQuietFor, readChoices, staffMessage } = require('./staffPush');
 
 test('Only what needs a supervisor is sent', () => {
-  const kinds = { 'signup:1:x': 'players', 'player-details:1:1:1': 'players', 'game-credit:new:4': 'claims', 'game-account:new:4': 'accounts', 'birthday-freeplay-day:2026-12-29:1': 'birthday', 'birthday-id:1:1': 'birthday', 'birthday-id-check:7': 'birthday', 'referral:3:approve:1': 'referrals', 'gameroom-request:new:2': 'gamerooms', 'feature-request:new:2': 'features' };
+  const kinds = { 'signup:1:x': 'players', 'player-details:1:1:1': 'players', 'game-credit:new:4': 'claims', 'game-account:new:4': 'accounts', 'birthday-freeplay-day:2026-12-29:1': 'birthday', 'birthday-id:1:1': 'birthday', 'birthday-id-check:7': 'birthday', 'referral:3:approve:1': 'referrals', 'gameroom-request:new:2': 'gamerooms', 'feature-request:new:2': 'features', 'chat-help:new:3': 'help', 'chat-help:report:3': 'incidents' };
   for (const [key, kind] of Object.entries(kinds)) assert.equal(kindOf(key), kind, key);
   for (const key of ['mission-settings:x', 'tier-welcome:started:1', 'game-credit:4:completed', 'promo-done:1', 'left:1:1:1', 'feature-request:2:answer:1', null]) assert.equal(kindOf(key), null, String(key));
 });

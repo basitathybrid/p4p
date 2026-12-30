@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import config from '../../config'
 import { sendSupportFile, supportSendingText, formatSupportTime, leaveSupportChat, formatSupportWaiting, getSupportAttachmentError, getSupportSenderName, getSupportWaitLevel, SUPPORT_MAX_ATTACHMENT_LABEL, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED, supportMessageTime, withSupportMessageTimes } from '../../supportChat'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import { ChosenFilePicture, SupportAttachment } from '../ui/SupportAttachment'
 import { SupportFieldIcon } from '../ui/SupportFieldIcon'
 import { StaffPushLine } from '../ui/StaffPush'
 import { SavedRepliesPopup } from '../ui/SavedReplies'
+import { ChatHelp } from '../ui/ChatHelp'
 import { RequestCard, RequestCardButton } from '../ui/RequestCard'
 import { isChatLocked, isOn, useRoomFeatures } from '../../roomFeatures'
 import { useGrowingBox, useKeyboardFit } from '../ui/chatFit'
@@ -90,6 +91,8 @@ export function SupportChatPage({ role }) {
   const [revision, setRevision] = useState(0)
   const [conversationActive, setConversationActive] = useState(null)
   const [prechatDetails, setPrechatDetails] = useState(null)
+  // Staff: the open call for a manager in this chat.
+  const [help, setHelp] = useState(null)
   const fileInput = useRef(null)
   const messageBox = useRef(null)
   const openPhone = useRef(phone)
@@ -141,6 +144,23 @@ export function SupportChatPage({ role }) {
       if (openPhone.current === phone) setSendError(err.message)
     } finally { setSending(false) }
   }
+
+  // Call a manager, take it back, or finish it with the report.
+  const helpUrls = { ask: `${conversationUrl}/help`, cancel: `${conversationUrl}/help/cancel`, report: `${base}/help/${help?.id}/report` }
+  const sendHelp = (what, body = {}) => request(helpUrls[what], { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  // A manager's alert names the call; it opens that player's chat.
+  const [address, setAddress] = useSearchParams()
+  const [linkProblem, setLinkProblem] = useState('')
+  const calledTo = role === 'supervisor' ? address.get('help') : null
+  useEffect(() => {
+    if (!calledTo) return undefined
+    let gone = false
+    setLinkProblem('')
+    request(`${base}/help/${encodeURIComponent(calledTo)}`).then((response) => response.json())
+      .then(({ conversation }) => { if (!gone) { setPhone(conversation); setAddress({}, { replace: true }) } })
+      .catch((problem) => { if (!gone) setLinkProblem(problem.message) })
+    return () => { gone = true }
+  }, [base, calledTo, request, setAddress])
 
   const savedApi = useMemo(() => {
     const url = `${base}/saved-replies`
@@ -217,6 +237,7 @@ export function SupportChatPage({ role }) {
     setMessageMore(false)
     setConversationActive(null)
     setPrechatDetails(null)
+    setHelp(null)
     setLoading(Boolean(phone))
     setFile(null)
     setSendError('')
@@ -283,6 +304,7 @@ export function SupportChatPage({ role }) {
         if (!controller.signal.aborted) {
           setConversationActive(data.isActive)
           setPrechatDetails(data.prechatDetails || null)
+          setHelp(data.help || null)
         }
         fresh = [...withSupportMessageTimes(data.messages, previous), ...fresh]
         hasMore = data.hasMore
@@ -493,6 +515,7 @@ export function SupportChatPage({ role }) {
         </div>}
         <p role="status">Live updates: {connection}. Messages and attachments are kept for 30 days.</p>
         {error && <div className="status-banner error" role="alert">{error}</div>}
+        {linkProblem && !phone && <div className="status-banner error" role="alert">{linkProblem}</div>}
         <div className="support-chat-layout">
           {!isCustomer && <aside aria-label="Support conversations" className="support-inbox">
             <h2>Conversations</h2>
@@ -501,7 +524,7 @@ export function SupportChatPage({ role }) {
             {inboxLoading && <p role="status">Loading conversations...</p>}
             {!inboxLoading && !conversations.length && !error && <p>No conversations yet.</p>}
             <div className="support-conversation-list" role="region" aria-label="Conversation list" tabIndex={0}>
-              {conversations.map((item) => <button key={item.phone} type="button" className={phone === item.phone ? 'selected' : ''} onClick={() => setPhone(item.phone)}>{item.name}{Number(item.unreadCount) > 0 && <span className="support-inbox-unread" aria-label={`${item.unreadCount} unread messages`}>{Number(item.unreadCount) > 99 ? '99+' : item.unreadCount}</span>}<small>{item.isAnonymous ? `Anonymous visitor · ${item.isActive ? 'Active' : 'Inactive'}` : item.phone}</small>{item.isWaiting && <small className="support-waiting">Waiting for approval</small>}<InboxTimes item={item} /></button>)}
+              {conversations.map((item) => <button key={item.phone} type="button" className={phone === item.phone ? 'selected' : ''} onClick={() => setPhone(item.phone)}>{item.name}{Number(item.unreadCount) > 0 && <span className="support-inbox-unread" aria-label={`${item.unreadCount} unread messages`}>{Number(item.unreadCount) > 99 ? '99+' : item.unreadCount}</span>}<small>{item.isAnonymous ? `Anonymous visitor · ${item.isActive ? 'Active' : 'Inactive'}` : item.phone}</small>{item.isWaiting && <small className="support-waiting">Waiting for approval</small>}{item.needsManager && <small className="support-inbox-wait manager">Manager needed</small>}<InboxTimes item={item} /></button>)}
               {inboxMore && <button type="button" onClick={loadMoreInbox}>Load more conversations</button>}
             </div>
           </aside>}
@@ -514,6 +537,7 @@ export function SupportChatPage({ role }) {
                   <small>{selectedConversation?.isAnonymous ? `Anonymous visitor · ${selectedConversation.isActive ? 'Active' : 'Inactive'}` : (selectedConversation?.phone || '')}{selectedConversation?.isWaiting ? ' · Waiting for approval' : ''}</small>
                 </div>
               </div>}
+              {!isCustomer && loadedPhone === phone && <ChatHelp key={phone} role={role} help={help} send={sendHelp} onChanged={() => setRevision((value) => value + 1)} />}
               {prechatDetails && <section className="support-prechat-details" aria-label="Visitor details">
                 <h2>Visitor details</h2>
                 <dl>

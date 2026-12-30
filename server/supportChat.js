@@ -8,6 +8,7 @@ const { requireAuth, signAnonymousSupportToken } = require('./auth');
 const { DEFAULT_GAME_ROOM_ID, requestRoomId, findRoomByCode, roomIdFromPayload } = require('./gameRooms');
 const { isFeatureOn } = require('./roomFeatures');
 const { CARDS, readNeeds } = require('./accountNeeds');
+const { addChatHelp, openHelp, forStaff, chatsNeedingHelp } = require('./chatHelp');
 const { router: savedRepliesRouter } = require('./savedReplies');
 const { storeChatAttachment, readChatAttachment, readChatAttachmentPart, removeChatAttachment } = require('./services/chatAttachmentStorage');
 
@@ -243,6 +244,10 @@ router.use(async (req, res, next) => {
 });
 
 router.use('/saved-replies', savedRepliesRouter);
+addChatHelp(router, {
+  authorizeConversation,
+  changed: ({ chatPhone, chatSessionId, chatRoomId }) => events.emit('message', chatSessionId ? `anonymous:${chatSessionId}` : `customer:${chatPhone}`, chatRoomId),
+});
 
 router.post('/anonymous/session/end', (req, res) => {
   if (req.user.role !== 'anonymous') return res.status(403).json({ success: false, message: 'Access denied.' });
@@ -363,6 +368,7 @@ router.get('/conversations', async (req, res) => {
   const before = Number(req.query.before || Number.MAX_SAFE_INTEGER);
   if (!Number.isSafeInteger(before) || before < 1) return res.status(400).json({ success: false, message: 'Invalid cursor.' });
   try {
+    const needHelp = await chatsNeedingHelp(requestRoomId(req));
     const [rows] = await db.query(
       `SELECT CASE WHEN m.customer_phone IS NULL THEN CONCAT('anon:', m.anonymous_session_id) ELSE m.customer_phone END AS phone,
               CASE WHEN m.customer_phone IS NULL THEN COALESCE(
@@ -399,6 +405,7 @@ router.get('/conversations', async (req, res) => {
     const conversations = rows.slice(0, 50).map((row) => ({
       ...row,
       isWaiting: Boolean(Number(row.isWaiting)),
+      needsManager: needHelp.has(row.phone),
       lastMessageSecondsAgo: row.lastMessageSecondsAgo === null || row.lastMessageSecondsAgo === undefined
         ? null : Math.max(0, Number(row.lastMessageSecondsAgo)),
       waitingSeconds: row.waitingSeconds === null || row.waitingSeconds === undefined
@@ -486,6 +493,7 @@ router.get('/conversations/:phone/messages', authorizeConversation, async (req, 
       hasMore: rows.length > 50,
       isActive: req.chatSessionId ? isAnonymousSessionActive(req.chatSessionId) : true,
       ...(isStaff(req.user) && req.chatSessionId ? { prechatDetails } : {}),
+      ...(isStaff(req.user) ? { help: forStaff(await openHelp({ phone: req.chatPhone, sessionId: req.chatSessionId, roomId: req.chatRoomId }), req.user) } : {}),
     });
   } catch (error) {
     console.error('load support messages failed:', error);

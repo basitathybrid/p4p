@@ -27,6 +27,8 @@ const KINDS = {
   claims: { events: /^game-credit:new:/, one: 'claim', many: 'claims', url: '/supervisor/game-credit?tab=requests' },
   accounts: { events: /^game-account:new:/, one: 'game account request', many: 'game account requests', url: '/supervisor/game-accounts' },
   chat: { events: null, one: 'chat message', many: 'chat messages', url: '/supervisor/chat' },
+  help: { events: /^chat-help:new:/, one: 'call for a manager', many: 'calls for a manager', url: '/supervisor/chat' },
+  incidents: { events: /^chat-help:report:/, one: 'incident report', many: 'incident reports', url: '/supervisor/incident-reports' },
   birthday: { events: /^birthday-(freeplay-day|id|id-check):/, one: 'birthday', many: 'birthdays', url: '/supervisor/birthday-freeplay' },
   referrals: { events: /^referral:\d+:approve:/, one: 'referral bonus', many: 'referral bonuses', url: '/supervisor/referrals' },
   phones: { events: /^phone-change:new:/, one: 'phone number to approve', many: 'phone numbers to approve', url: '/supervisor/approvals' },
@@ -93,7 +95,8 @@ async function openNotices(supervisorIds) {
   if (!supervisorIds.length) return [];
   const [rows] = await db.query(
     `SELECT n.id, n.recipient_id AS supervisorId, n.title, n.event_key AS eventKey, n.action_url AS url, n.game_room_id AS roomId, UNIX_TIMESTAMP(n.created_at) AS at,
-       JSON_UNQUOTE(JSON_EXTRACT(n.metadata, '$.phone')) AS phone, JSON_EXTRACT(n.metadata, '$.requestId') AS requestId, JSON_EXTRACT(n.metadata, '$.referralId') AS referralId
+       JSON_UNQUOTE(JSON_EXTRACT(n.metadata, '$.phone')) AS phone, JSON_EXTRACT(n.metadata, '$.requestId') AS requestId, JSON_EXTRACT(n.metadata, '$.referralId') AS referralId,
+       JSON_EXTRACT(n.metadata, '$.helpId') AS helpId
      FROM notifications n JOIN game_rooms r ON r.id = n.game_room_id AND r.is_active = 1
      WHERE n.recipient_role = 'supervisor' AND n.recipient_id IN (?) AND n.read_at IS NULL AND n.created_at >= NOW() - INTERVAL ? HOUR
      ORDER BY n.id LIMIT 5000`,
@@ -106,17 +109,19 @@ async function openNotices(supervisorIds) {
     const [found] = await db.query(sql, [values]);
     return new Set(found.map((row) => String(row.value)));
   };
-  const [players, claims, accounts, referrals, phones] = await Promise.all([
+  const [players, claims, accounts, referrals, phones, helps] = await Promise.all([
     waiting('players', 'phone', "SELECT CONCAT(phone, '@', game_room_id) AS value FROM applications WHERE phone IN (?) AND status = 'pending_review' AND left_at IS NULL"),
     waiting('claims', 'requestId', "SELECT id AS value FROM game_credit_requests WHERE id IN (?) AND status = 'pending'"),
     waiting('accounts', 'requestId', "SELECT id AS value FROM game_account_requests WHERE id IN (?) AND status = 'pending'"),
     waiting('referrals', 'referralId', "SELECT id AS value FROM referrals WHERE id IN (?) AND status = 'waiting' AND qualified_at_utc IS NOT NULL"),
     waiting('phones', 'requestId', "SELECT id AS value FROM player_phone_changes WHERE id IN (?) AND status = 'pending'"),
+    waiting('help', 'helpId', "SELECT id AS value FROM chat_help_requests WHERE id IN (?) AND status = 'open'"),
   ]);
   return notices.filter((notice) => {
     if (notice.kind === 'players') return players.has(`${notice.phone}@${notice.roomId}`);
     if (notice.kind === 'claims') return claims.has(String(notice.requestId));
     if (notice.kind === 'accounts') return accounts.has(String(notice.requestId));
+    if (notice.kind === 'help') return helps.has(String(notice.helpId));
     if (notice.kind === 'phones') return phones.has(String(notice.requestId));
     return notice.kind !== 'referrals' || referrals.has(String(notice.referralId));
   });

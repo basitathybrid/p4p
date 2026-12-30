@@ -34,6 +34,7 @@ export const SUPERVISOR_HOME_TILES = [
   { label: 'Birthday Freeplay', picture: 'birthday', to: '/supervisor/birthday-freeplay', tone: 'pink' },
   { label: 'Refer a Friend', picture: 'refer', to: '/supervisor/referrals', tone: 'purple' },
   { label: 'Staff', picture: 'staff', to: '/supervisor/staff', tone: 'blue', masterOnly: true },
+  { label: 'Incident Reports', picture: 'incident', to: '/supervisor/incident-reports', tone: 'orange', masterOnly: true },
   { label: 'Request a Feature', picture: 'idea', to: '/supervisor/feature-requests', tone: 'gold', masterOnly: true, notOwner: true },
   { label: 'Game Room Features', picture: 'features', to: '/supervisor/features', tone: 'purple', ownerOnly: true },
   { label: 'Feature Requests', picture: 'idea', to: '/supervisor/feature-requests', tone: 'gold', ownerOnly: true },

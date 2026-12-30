@@ -2149,6 +2149,32 @@ const MIGRATIONS = [
         ADD UNIQUE KEY uq_game_account_chat (chat_message_id)`);
     },
   },
+  {
+    // A basic user calls a manager into a chat; the supervisor who helped writes the report.
+    id: '089_chat_help_requests',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS chat_help_requests (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        game_room_id INT UNSIGNED NOT NULL,
+        customer_phone VARCHAR(20) NULL,
+        anonymous_session_id CHAR(36) NULL,
+        player_name VARCHAR(255) NULL,
+        asked_by_id BIGINT UNSIGNED NOT NULL,
+        asked_by_name VARCHAR(255) NOT NULL,
+        note VARCHAR(300) NULL,
+        status ENUM('open', 'done', 'cancelled') NOT NULL DEFAULT 'open',
+        open_mark VARCHAR(80) NULL,
+        issue VARCHAR(1000) NULL,
+        actions VARCHAR(1000) NULL,
+        finished_by_id BIGINT UNSIGNED NULL,
+        finished_by_name VARCHAR(255) NULL,
+        created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        finished_at TIMESTAMP NULL,
+        UNIQUE KEY uq_chat_help_open (open_mark),
+        KEY idx_chat_help_room (game_room_id, status, id)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {
