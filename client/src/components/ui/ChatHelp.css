@@ -19,6 +19,9 @@
 .app-shell .support-chat .mgr-bar .mgr-gold { border: 0; background: linear-gradient(180deg, #ffe169, #f9a825); color: #2a0c55; }
 .app-shell .support-chat .mgr-bar .mgr-plain { border: 1px solid rgba(245, 197, 66, .6); background: none; color: #fff; }
 .support-conversation-list button .support-inbox-wait.manager { width: fit-content; background: #f5c54233; border-color: #f5c542; color: #ffe08a; }
+/* In the report's window: the call ended while it was being written. */
+.mgr-ended { margin: 0 0 14px; padding: 9px 12px; border: 1px solid #f5c542; border-radius: 12px; background: #f5c5421f; color: #fff; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.mgr-ended b { color: #ffd95a; }
 
 @media (max-width: 700px), (max-height: 500px) {
   .support-thread-open .mgr-row { margin: 7px 10px 0; }

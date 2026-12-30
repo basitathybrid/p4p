@@ -112,4 +112,16 @@ test('A basic user calls a manager, who writes what happened for the master', { 
   assert.equal((await call('POST', `${chat}/help/cancel`, secondVa)).status, 409);
   assert.equal((await call('POST', `${chat}/help/cancel`, va)).status, 200);
   assert.equal((await call('GET', '/incident-reports?staff=ch-va', master.token)).body.reports[0].status, 'cancelled');
+
+  // Taken back while a manager was writing: the report can still be sent, once, by this room only.
+  const { id: takenBack } = await one("SELECT id FROM chat_help_requests WHERE status = 'cancelled'");
+  assert.deepEqual((({ status, finishedBy }) => [status, finishedBy])((await call('GET', `/help/${takenBack}`, manager.token)).body), ['cancelled', null]);
+  const late = (token) => call('POST', `/help/${takenBack}/report`, token, good);
+  assert.equal((await late(otherMaster.token)).status, 404);
+  assert.equal((await late(va)).status, 403);
+  assert.equal((await late(manager.token)).status, 200);
+  const again = await late(master.token);
+  assert.deepEqual([again.status, again.body.message], [409, 'ch-manager already finished this one.']);
+  assert.deepEqual((({ status, finishedBy }) => [status, finishedBy])((await call('GET', `/help/${takenBack}`, master.token)).body), ['done', 'ch-manager']);
+  assert.equal((await call('GET', '/incident-reports?staff=ch-va', master.token)).body.reports[0].status, 'done');
 });

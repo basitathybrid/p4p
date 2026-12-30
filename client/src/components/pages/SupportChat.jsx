@@ -9,6 +9,7 @@ import { SupportFieldIcon } from '../ui/SupportFieldIcon'
 import { StaffPushLine } from '../ui/StaffPush'
 import { SavedRepliesPopup } from '../ui/SavedReplies'
 import { ChatHelp } from '../ui/ChatHelp'
+import { writerOf } from '../../reportDrafts'
 import { RequestCard, RequestCardButton } from '../ui/RequestCard'
 import { isChatLocked, isOn, useRoomFeatures } from '../../roomFeatures'
 import { useGrowingBox, useKeyboardFit } from '../ui/chatFit'
@@ -146,8 +147,9 @@ export function SupportChatPage({ role }) {
   }
 
   // Call a manager, take it back, or finish it with the report.
-  const helpUrls = { ask: `${conversationUrl}/help`, cancel: `${conversationUrl}/help/cancel`, report: `${base}/help/${help?.id}/report` }
-  const sendHelp = (what, body = {}) => request(helpUrls[what], { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const helpUrls = { ask: `${conversationUrl}/help`, cancel: `${conversationUrl}/help/cancel` }
+  const lookAtCall = useCallback((id) => request(`${base}/help/${id}`).then((response) => response.json()), [base, request])
+  const sendHelp = (what, body = {}, callId = null) => request(what === 'report' ? `${base}/help/${callId}/report` : helpUrls[what], { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   // A manager's alert names the call; it opens that player's chat.
   const [address, setAddress] = useSearchParams()
   const [linkProblem, setLinkProblem] = useState('')
@@ -537,7 +539,7 @@ export function SupportChatPage({ role }) {
                   <small>{selectedConversation?.isAnonymous ? `Anonymous visitor · ${selectedConversation.isActive ? 'Active' : 'Inactive'}` : (selectedConversation?.phone || '')}{selectedConversation?.isWaiting ? ' · Waiting for approval' : ''}</small>
                 </div>
               </div>}
-              {!isCustomer && loadedPhone === phone && <ChatHelp key={phone} role={role} help={help} send={sendHelp} onChanged={() => setRevision((value) => value + 1)} />}
+              {!isCustomer && loadedPhone === phone && <ChatHelp key={phone} role={role} help={help} chat={phone} writer={writerOf(token)} look={lookAtCall} send={sendHelp} onChanged={() => setRevision((value) => value + 1)} />}
               {prechatDetails && <section className="support-prechat-details" aria-label="Visitor details">
                 <h2>Visitor details</h2>
                 <dl>

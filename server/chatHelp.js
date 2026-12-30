@@ -128,7 +128,8 @@ function addChatHelp(router, { authorizeConversation, changed }) {
     }
   });
 
-  // Finished only together with the report.
+  // Finished only together with the report. A call that was taken back can still get one: the manager
+  // may have been writing it, or helped all the same.
   router.post('/help/:id/report', json, async (req, res) => {
     if (req.user.role !== 'supervisor') return problem(res, 403, 'FORBIDDEN', 'Only supervisors write the report.');
     const report = readReport(req.body);
@@ -140,10 +141,10 @@ function addChatHelp(router, { authorizeConversation, changed }) {
       connection = await db.getConnection();
       await connection.beginTransaction();
       const [[help]] = await connection.query('SELECT customer_phone AS phone, anonymous_session_id AS sessionId, status, finished_by_name AS finishedBy FROM chat_help_requests WHERE id = ? AND game_room_id = ? FOR UPDATE', [id, roomId]);
-      if (!help || help.status !== 'open') {
+      if (!help || help.status === 'done') {
         await connection.rollback();
         if (!help) return problem(res, 404, 'NOT_FOUND', 'This call for help was not found.');
-        return problem(res, 409, 'NOT_OPEN', help.finishedBy ? `${help.finishedBy} already finished this one.` : 'Help is no longer needed here.');
+        return problem(res, 409, 'NOT_OPEN', `${help.finishedBy || 'Someone else'} already finished this one.`);
       }
       await connection.query(
         `UPDATE chat_help_requests SET status = 'done', issue = ?, actions = ?, finished_by_id = ?, finished_by_name = ?, finished_at = NOW(), open_mark = NULL WHERE id = ?`,
@@ -162,19 +163,19 @@ function addChatHelp(router, { authorizeConversation, changed }) {
     }
   });
 
-  // An alert names the call, not the player: this tells which chat to open.
+  // An alert names the call, not the player: this tells which chat to open, and how the call ended.
   router.get('/help/:id', async (req, res) => {
     if (req.user.role !== 'supervisor') return problem(res, 403, 'FORBIDDEN', 'Access denied.');
     try {
       const [[row]] = await db.query(
-        `SELECT h.customer_phone AS phone, h.anonymous_session_id AS sessionId, h.player_name AS name, h.game_room_id AS roomId, room.name AS room
+        `SELECT h.customer_phone AS phone, h.anonymous_session_id AS sessionId, h.player_name AS name, h.status, h.finished_by_name AS finishedBy, h.game_room_id AS roomId, room.name AS room
          FROM chat_help_requests h JOIN game_rooms room ON room.id = h.game_room_id WHERE h.id = ?`,
         [Number(req.params.id) || 0],
       );
       if (!row || (Number(row.roomId) !== requestRoomId(req) && !await isOwnerRequest(req))) return problem(res, 404, 'NOT_FOUND', 'This chat was not found.');
       // A grandmaster hears from every room, but reads the chats of the one that is open.
       if (Number(row.roomId) !== requestRoomId(req)) return problem(res, 409, 'OTHER_ROOM', `This chat is in ${row.room}. Open that game room first.`);
-      return res.json({ success: true, conversation: conversationOf(row), name: row.name });
+      return res.json({ success: true, conversation: conversationOf(row), name: row.name, status: row.status, finishedBy: row.finishedBy });
     } catch (error) {
       console.error('find the chat of a call failed:', error);
       return problem(res, 500, 'SERVER_ERROR', 'Unable to open the chat.');
