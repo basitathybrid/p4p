@@ -24,7 +24,7 @@ export const LEGAL_PARTS = [
       ] },
       { title: 'Points & Rewards', text: [
         'You may earn points through eligible daily missions, referral offers and promotions while those offers are active. Each offer may have its own requirements and limits, which will be displayed in the platform.',
-        'Some game rooms have free games. They give points up to a weekly limit for your tier, shown on the Games page. A week runs from Monday to Sunday, US Eastern time.',
+        'Some game rooms have free games. The points you win fill a weekly meter, shown on the Games page; how many it holds depends on your tier. Once the meter is full you can claim all its points. A week runs from Monday to Sunday, US Eastern time: points in a meter that is not full by Monday 12 AM are lost. A full meter stays yours until you claim it.',
         'The current points-to-game-credit conversion rate is displayed in the app. For example, if the current rate is 100 points = $1 in game credit, that rate applies while displayed. Conversion rates may change.',
         'Only eligible deposits successfully completed after your Play4Perks account is created count toward rewards.',
         'Pending, failed, reversed or refunded deposits do not qualify. If a deposit is later refunded, reversed or found to be ineligible, we may remove or adjust the points, cashback or tier progress earned from it.',

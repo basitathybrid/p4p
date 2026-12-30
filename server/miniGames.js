@@ -2,6 +2,12 @@
 // Play4Perks point, up to a weekly limit per tier for all these games together (Damian, 2026-12-30).
 // A week is Monday to Sunday, US Eastern.
 //
+// All or nothing (Damian, 2026-12-31): the points of a week first fill a meter. Only when everything the
+// player can win that week is in it, they can claim it; what is not full by Monday 12 AM is gone. A full
+// meter stays theirs until they claim it, also after that Monday. A row's earned_points are what it put
+// in the meter, full_at when that meter was full, claimed_at when it was claimed. The claim itself is
+// one row of the game CLAIM with the points, so the balance and every total count it by themselves.
+//
 // The games run in the player's browser, so what they report is never trusted as it is:
 //   - a run is started here, belongs to one player and one game, and starting another one ends it;
 //   - points count only as fast as the game can really give them, measured with the server's clock;
@@ -12,16 +18,17 @@ const express = require('express');
 const db = require('./db');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
-const { requestRoomId } = require('./gameRooms');
+const { leftSql, requestRoomId } = require('./gameRooms');
 const { requireMaster } = require('./masterOnly');
 const { loadConfig } = require('./gameCredit');
 const { bonusStatus, dayText, refusal } = require('./bonusRules');
-const { addDays, easternDateString } = require('./easternTime');
+const { addDays, easternDateString, easternIso } = require('./easternTime');
 
 const TIERS = ['Bronze', 'Silver', 'Gold', 'Diamond'];
 const DEFAULT_LIMITS = { Bronze: 500, Silver: 1000, Gold: 1500, Diamond: 2500 };
 const MAX_LIMIT = 1000000;
 const RUN_HOURS = 2;
+const CLAIM = 'weekly-claim';
 
 // `steps`: the points a run can stand at, and the fewest seconds it takes to get there.
 const GAMES = {
@@ -51,17 +58,32 @@ function readSettings(body) {
   return { enabled: body.enabled, limits };
 }
 
-// Where a player stands this week. `left` is what can still be won now; `message` says why nothing can.
-function standing({ limits, bonus, won, week }) {
+// Where a player stands this week. `progress` is in the meter now, `ready` waits to be claimed
+// (`readyWeek` of it from this week) and `done` was claimed this week. `left` is what can still be won
+// now, `target` the full meter; `message` says why nothing more can be won.
+function standing({ limits, bonus, progress = 0, ready = 0, readyWeek = 0, done = 0, week }) {
   const tier = TIERS.includes(bonus.tier) ? bonus.tier : 'Bronze';
   const limit = limits[tier];
+  const won = done + readyWeek + progress;
   const weekLeft = Math.max(0, limit - won);
-  const left = bonus.leftPoints === null ? weekLeft : Math.min(weekLeft, bonus.leftPoints);
+  // Bronze's $25 in 30 days: what waits in the meter will count there too.
+  const freeLeft = bonus.leftPoints === null ? Infinity : Math.max(0, bonus.leftPoints - ready - progress);
   const nextWeek = addDays(week, 7);
-  const refused = refusal(bonus);
-  const reason = refused?.code === 'BONUS_LOCKED' ? 'locked' : weekLeft === 0 ? 'week' : refused ? 'bonus' : null;
-  const message = reason === 'week' ? `You won all your ${limit.toLocaleString('en-US')} points of this week. New points start on ${dayText(nextWeek)}.` : reason ? refused.message : null;
-  return { tier, limit, won, left, reason, message, nextWeek };
+  const locked = refusal(bonus)?.code === 'BONUS_LOCKED';
+  const left = locked ? 0 : Math.min(weekLeft, freeLeft);
+  const reason = locked ? 'locked' : left > 0 ? null : ready + progress > 0 ? 'claim' : weekLeft === 0 ? 'week' : 'bonus';
+  const waiting = ready + (left === 0 && !locked ? progress : 0);
+  const messages = {
+    locked: () => refusal(bonus).message,
+    claim: () => `Your meter is full. Claim your ${waiting.toLocaleString('en-US')} points on the Games page.`,
+    week: () => `You won all your ${limit.toLocaleString('en-US')} points of this week. New points start on ${dayText(nextWeek)}.`,
+    bonus: () => (refusal(bonus) || refusal({ ...bonus, leftPoints: 0 })).message,
+  };
+  return {
+    tier, limit, won, claimed: done, left, reason, message: reason ? messages[reason]() : null, nextWeek,
+    target: locked ? limit : won + left, ready: waiting, endsAt: easternIso(`${nextWeek} 00:00:00`),
+    nextTier: TIERS.slice(TIERS.indexOf(tier) + 1).find((name) => limits[name] > limit) || null,
+  };
 }
 
 // ---------- Reading ----------
@@ -77,10 +99,29 @@ const isApproved = async (conn, gameRoomId, phone, lock = false) => {
   return row?.status === 'approved';
 };
 
+const thisWeek = () => weekStart(easternDateString());
+
+// What a player has put in the meter. Nothing from before they left the room counts.
+async function readMeter(conn, gameRoomId, phone, week) {
+  const [[row]] = await conn.query(
+    `SELECT COALESCE(SUM(IF(week_start = ? AND full_at IS NULL, earned_points, 0)), 0) AS progress,
+       COALESCE(SUM(IF(full_at IS NOT NULL AND claimed_at IS NULL, earned_points, 0)), 0) AS ready,
+       COALESCE(SUM(IF(week_start = ? AND full_at IS NOT NULL AND claimed_at IS NULL, earned_points, 0)), 0) AS readyWeek,
+       COALESCE(SUM(IF(week_start = ? AND claimed_at IS NOT NULL, earned_points, 0)), 0) AS done
+     FROM mini_game_runs WHERE game_room_id = ? AND phone = ? AND created_at > ${leftSql('left_at', 'mini_game_runs.phone', 'mini_game_runs.game_room_id')}`,
+    [week, week, week, gameRoomId, phone],
+  );
+  return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Number(value)]));
+}
+
 async function readStanding(conn, gameRoomId, phone, limits, week) {
-  const bonus = await bonusStatus(conn, phone, gameRoomId);
-  const [[row]] = await conn.query('SELECT COALESCE(SUM(earned_points), 0) AS won FROM mini_game_runs WHERE game_room_id = ? AND phone = ? AND week_start = ?', [gameRoomId, phone, week]);
-  return standing({ limits, bonus, won: Number(row.won), week });
+  const [bonus, meter] = [await bonusStatus(conn, phone, gameRoomId), await readMeter(conn, gameRoomId, phone, week)];
+  const now = standing({ limits, bonus, ...meter, week });
+  // The meter is full: from here on these points are the player's to claim, whatever happens later.
+  if (now.reason === 'claim' && meter.progress > 0) {
+    await conn.query('UPDATE mini_game_runs SET full_at = NOW() WHERE game_room_id = ? AND phone = ? AND week_start = ? AND full_at IS NULL AND earned_points > 0', [gameRoomId, phone, week]);
+  }
+  return now;
 }
 
 // ---------- Pages ----------
@@ -103,7 +144,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
     const gameRoomId = requestRoomId(req);
     const settings = await getSettings(db, gameRoomId);
     if (!settings.enabled || !(await isApproved(db, gameRoomId, req.customerPhone))) return res.json({ success: true, week: null });
-    return res.json({ success: true, week: await readStanding(db, gameRoomId, req.customerPhone, settings.limits, weekStart(easternDateString())) });
+    return res.json({ success: true, week: await readStanding(db, gameRoomId, req.customerPhone, settings.limits, thisWeek()) });
   } catch (error) {
     return serverError(res, 'load free games', error);
   }
@@ -123,7 +164,7 @@ router.post('/runs', requireCustomerAuth, express.json({ limit: '1kb' }), async 
     const settings = await getSettings(conn, gameRoomId);
     let [run, week] = [null, null];
     if (approved && settings.enabled) {
-      const monday = weekStart(easternDateString());
+      const monday = thisWeek();
       week = await readStanding(conn, gameRoomId, phone, settings.limits, monday);
       await conn.query('UPDATE mini_game_runs SET ended = 1 WHERE game_room_id = ? AND phone = ? AND ended = 0', [gameRoomId, phone]);
       if (week.left > 0) {
@@ -155,16 +196,18 @@ router.put('/runs/:id', requireCustomerAuth, express.json({ limit: '1kb' }), asy
     const settings = await getSettings(conn, gameRoomId);
     if (!settings.enabled) return await stop(409, 'GAMES_OFF', 'The games do not give points right now.');
     const [[run]] = await conn.query(
-      `SELECT id, game, seen_points, earned_points, ended, DATE_FORMAT(week_start, '%Y-%m-%d') AS week, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS seconds
+      `SELECT id, game, seen_points, earned_points, ended, full_at IS NOT NULL AS closed, DATE_FORMAT(week_start, '%Y-%m-%d') AS week, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS seconds
        FROM mini_game_runs WHERE run_id = ? AND game_room_id = ? AND phone = ?`,
       [String(req.params.id).slice(0, 36), gameRoomId, phone],
     );
     if (!run) return await stop(404, 'NOT_FOUND', 'This game was not found.');
     if (Number(run.ended) || Number(run.seconds) > RUN_HOURS * 3600 || !Object.hasOwn(GAMES, run.game)) return await stop(409, 'RUN_OVER', 'This game is over. Start a new one.');
+    if (run.week !== thisWeek()) return await stop(409, 'NEW_WEEK', 'A new week has started. Play again to win its points.');
     const before = await readStanding(conn, gameRoomId, phone, settings.limits, run.week);
     const seen = Math.max(Number(run.seen_points), believable(run.game, points, Number(run.seconds)));
-    const added = Math.min(seen - Number(run.seen_points), before.left);
-    await conn.query('UPDATE mini_game_runs SET seen_points = ?, points = points + ?, earned_points = earned_points + ?, ended = ? WHERE id = ?', [seen, added, added, ended ? 1 : 0, run.id]);
+    // A run whose points already filled the meter gives no more, also when the player's tier went up.
+    const added = Number(run.closed) ? 0 : Math.min(seen - Number(run.seen_points), before.left);
+    await conn.query('UPDATE mini_game_runs SET seen_points = ?, earned_points = earned_points + ?, ended = ? WHERE id = ?', [seen, added, ended ? 1 : 0, run.id]);
     const week = added ? await readStanding(conn, gameRoomId, phone, settings.limits, run.week) : before;
     await conn.commit();
     return res.json({ success: true, added, runPoints: Number(run.earned_points) + added, week });
@@ -176,14 +219,47 @@ router.put('/runs/:id', requireCustomerAuth, express.json({ limit: '1kb' }), asy
   }
 });
 
+// The full meter goes into the balance, once.
+router.post('/claim', requireCustomerAuth, async (req, res) => {
+  const gameRoomId = requestRoomId(req);
+  const phone = req.customerPhone;
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const stop = async (...problem) => { await conn.rollback(); return refuse(res, ...problem); };
+    if (!(await isApproved(conn, gameRoomId, phone, true))) return await stop(403, 'NOT_APPROVED', 'You can claim points once your account is approved.');
+    const settings = await getSettings(conn, gameRoomId);
+    const week = thisWeek();
+    // Fills the meter first, should this be the moment it became full. Points won before the games were switched off stay claimable.
+    await readStanding(conn, gameRoomId, phone, settings.limits, week);
+    const { ready } = await readMeter(conn, gameRoomId, phone, week);
+    if (!ready) return await stop(409, 'NOT_FULL', 'Win all your points of this week first. Then you can claim them.');
+    const bonus = await bonusStatus(conn, phone, gameRoomId);
+    const refused = refusal(bonus) || (bonus.leftPoints !== null && bonus.leftPoints < ready ? refusal({ ...bonus, leftPoints: 0 }) : null);
+    if (refused) return await stop(409, refused.code, `${refused.message} Your ${ready.toLocaleString('en-US')} points stay here until then.`);
+    await conn.query(
+      `UPDATE mini_game_runs SET claimed_at = NOW(), ended = 1 WHERE game_room_id = ? AND phone = ? AND full_at IS NOT NULL AND claimed_at IS NULL
+         AND created_at > ${leftSql('left_at', 'mini_game_runs.phone', 'mini_game_runs.game_room_id')}`, [gameRoomId, phone]);
+    await conn.query('INSERT INTO mini_game_runs (run_id, game_room_id, phone, game, week_start, points, ended, full_at, claimed_at) VALUES (?, ?, ?, ?, ?, ?, 1, NOW(), NOW())', [crypto.randomUUID(), gameRoomId, phone, CLAIM, week, ready]);
+    const now = await readStanding(conn, gameRoomId, phone, settings.limits, week);
+    await conn.commit();
+    return res.json({ success: true, claimed: ready, week: settings.enabled ? now : null });
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    return serverError(res, 'claim free game points', error);
+  } finally {
+    conn.release();
+  }
+});
+
 router.get('/manage', requireSupervisorAuth, async (req, res) => {
   try {
     const gameRoomId = requestRoomId(req);
-    const week = weekStart(easternDateString());
+    const week = thisWeek();
     const [settings, { pointsPerDollar }, [players]] = await Promise.all([
       getSettings(db, gameRoomId), loadConfig(db, gameRoomId),
       db.query(
-        `SELECT r.phone, MAX(a.name) AS name, SUM(r.earned_points) AS points FROM mini_game_runs r
+        `SELECT r.phone, MAX(a.name) AS name, SUM(r.earned_points) AS points, SUM(IF(r.claimed_at IS NULL, 0, r.earned_points)) AS claimed FROM mini_game_runs r
          LEFT JOIN applications a ON a.phone = r.phone AND a.game_room_id = r.game_room_id
          WHERE r.game_room_id = ? AND r.week_start = ? GROUP BY r.phone HAVING points > 0 ORDER BY points DESC, r.phone`,
         [gameRoomId, week],
@@ -193,7 +269,8 @@ router.get('/manage', requireSupervisorAuth, async (req, res) => {
       success: true, ...settings, pointsPerDollar,
       week: {
         from: week, to: addDays(week, 6), players: players.length, points: players.reduce((sum, row) => sum + Number(row.points), 0),
-        top: players.slice(0, 5).map((row) => ({ phone: row.phone, name: row.name || 'Player', points: Number(row.points) })),
+        claimed: players.reduce((sum, row) => sum + Number(row.claimed), 0),
+        top: players.slice(0, 5).map((row) => ({ phone: row.phone, name: row.name || 'Player', points: Number(row.points), claimed: Number(row.claimed) > 0 })),
       },
     });
   } catch (error) {
@@ -228,6 +305,6 @@ router.put('/settings', requireSupervisorAuth, requireMaster, express.json({ lim
   }
 });
 
-const gameName = (game) => GAMES[game]?.name || 'Free game';
+const gameName = (game) => (game === CLAIM ? 'the mini games' : GAMES[game]?.name || 'Free game');
 
 module.exports = { router, DEFAULT_LIMITS, GAMES, believable, gameName, readSettings, standing, weekStart };

@@ -1,6 +1,6 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import config from './config'
-import { useRefreshes } from './live'
+import { REFRESH_EVENT, useRefreshes } from './live'
 import { useRemembered } from './useRemembered'
 
 export async function requestMiniGames(url, options = {}) {
@@ -26,5 +26,28 @@ export function useGamesWeek() {
     return () => { current = false }
   }, [refreshes, setData])
   const setWeek = useCallback((week) => setData({ week }), [setData])
-  return { data, setWeek }
+  // The full meter goes into the balance: every other number on the page then loads again.
+  const claim = useCallback(async () => {
+    const answer = await requestMiniGames(config.REST_API.MiniGames.Claim, { method: 'POST' })
+    setData({ week: answer.week })
+    window.dispatchEvent(new Event(REFRESH_EVENT))
+    return answer.claimed
+  }, [setData])
+  return { data, setWeek, claim }
+}
+
+// The time now, every 20 seconds, for the countdown to Monday 12 AM. Then the new week is loaded.
+export function useCountdown(endsAt) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!endsAt) return undefined
+    const end = Date.parse(endsAt)
+    const wait = end - Date.now()
+    const look = () => setNow(Date.now())
+    const timer = setInterval(look, 20000)
+    const over = wait > 0 && wait < 2 ** 31 ? setTimeout(() => window.dispatchEvent(new Event(REFRESH_EVENT)), wait + 1500) : null
+    document.addEventListener('visibilitychange', look)
+    return () => { clearInterval(timer); clearTimeout(over); document.removeEventListener('visibilitychange', look) }
+  }, [endsAt])
+  return now
 }

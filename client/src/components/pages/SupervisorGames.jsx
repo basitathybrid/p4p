@@ -121,7 +121,7 @@ function FreeGamePoints() {
     <section className="arrange-games free-games" aria-labelledby="free-games-title">
       <header>
         <h2 id="free-games-title">Free points games</h2>
-        <p>The most points a player can win each week in all free games together. A week starts on Monday, US Eastern.</p>
+        <p>The most points a player can win each week in all free games together. They must win all of them to claim them. What is not full by Monday 12 AM, US Eastern, is gone.</p>
       </header>
       <MasterOnly>
         <form onSubmit={save} noValidate>
@@ -145,7 +145,7 @@ function FreeGamePoints() {
         </form>
       </MasterOnly>
       <footer>
-        <b>This week: {formatPoints(week.points)} points to {formatPoints(week.players)} {week.players === 1 ? 'player' : 'players'}</b>
+        <b>This week: {formatPoints(week.points)} points won by {formatPoints(week.players)} {week.players === 1 ? 'player' : 'players'}, {formatPoints(week.claimed || 0)} claimed</b>
         {week.top.length > 0 && <ol>{week.top.map((player) => <li key={player.phone}><span>{player.name}</span><b>{formatPoints(player.points)}</b></li>)}</ol>}
       </footer>
     </section>

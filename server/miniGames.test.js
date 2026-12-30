@@ -21,7 +21,7 @@ test('a week is Monday to Sunday', () => {
 });
 
 test('each tier has its own limit, and the rules for everything free come first', () => {
-  const at = (bonus, won = 0) => standing({ limits: DEFAULT_LIMITS, bonus: { unlocked: true, leftPoints: null, tier: 'Bronze', ...bonus }, won, week: '2026-12-28' });
+  const at = (bonus, done = 0) => standing({ limits: DEFAULT_LIMITS, bonus: { unlocked: true, leftPoints: null, tier: 'Bronze', ...bonus }, done, week: '2026-12-28' });
   assert.deepEqual(['Bronze', 'Silver', 'Gold', 'Diamond'].map((tier) => at({ tier }).left), [500, 1000, 1500, 2500]);
   assert.equal(at({}, 480).left, 20);
   assert.match(at({}, 500).message, /all your 500 points of this week\. New points start on Jan 4/);
@@ -30,6 +30,23 @@ test('each tier has its own limit, and the rules for everything free come first'
   assert.deepEqual([at({ leftPoints: 0 }).reason, at({ unlocked: false, leftPoints: 0 }).reason], ['bonus', 'locked']);
   // A limit the master account made smaller never goes below nothing.
   assert.equal(at({}, 900).left, 0);
+});
+
+test('the points of a week are all or nothing, until Monday 12 AM Eastern', () => {
+  const at = (meter, bonus) => standing({ limits: DEFAULT_LIMITS, bonus: { unlocked: true, leftPoints: null, tier: 'Bronze', ...bonus }, week: '2026-12-28', ...meter });
+  const part = at({ progress: 120 });
+  assert.deepEqual([part.won, part.target, part.left, part.ready, part.reason, part.endsAt, part.nextTier], [120, 500, 380, 0, null, '2027-01-04T00:00:00-05:00', 'Silver']);
+  const full = at({ progress: 500 });
+  assert.deepEqual([full.left, full.ready, full.reason], [0, 500, 'claim']);
+  assert.match(full.message, /Claim your 500 points/);
+  assert.deepEqual([at({ ready: 500, readyWeek: 500 }).reason, at({ done: 500 }).reason], ['claim', 'week']);
+  // A full meter of the week before waits, while the new week fills its own.
+  assert.deepEqual([at({ ready: 500, progress: 20 }).ready, at({ ready: 500, progress: 20 }).left], [500, 480]);
+  // Moving up opens more; a smaller rest of Bronze's $25 makes a smaller meter.
+  assert.deepEqual([at({ done: 500 }, { tier: 'Silver' }).left, at({ done: 500 }, { tier: 'Silver' }).target], [500, 1000]);
+  assert.deepEqual([at({ progress: 100 }, { leftPoints: 300 }).target, at({ progress: 300 }, { leftPoints: 300 }).reason], [300, 'claim']);
+  assert.deepEqual([at({ progress: 100 }, { unlocked: false, leftPoints: 0 }).reason, at({ progress: 100 }, { unlocked: false, leftPoints: 0 }).ready], ['locked', 0]);
+  assert.equal(at({}, { tier: 'Diamond' }).nextTier, null);
 });
 
 test('settings are whole numbers for all four tiers', () => {
@@ -42,4 +59,5 @@ test('settings are whole numbers for all four tiers', () => {
 test('games have a name for the points history', () => {
   assert.equal(gameName('gorilla-smash'), 'Gorilla Smash');
   assert.equal(gameName('gone'), 'Free game');
+  assert.equal(gameName('weekly-claim'), 'the mini games');
 });

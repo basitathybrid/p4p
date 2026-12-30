@@ -2229,6 +2229,19 @@ const MIGRATIONS = [
       if (rows.length === 0) await conn.query('ALTER TABLE customer_usage ADD COLUMN tier_override_up TINYINT(1) NOT NULL DEFAULT 0 AFTER tier_override');
     },
   },
+  {
+    // A week's points of the free games are claimed together once the meter is full (miniGames.js).
+    // What was won before is in the balance already: it counts as claimed.
+    id: '093_mini_games_claim',
+    async up(conn) {
+      const [rows] = await conn.query(
+        `SELECT 1 FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'mini_game_runs' AND column_name = 'claimed_at'`
+      );
+      if (rows.length === 0) await conn.query('ALTER TABLE mini_game_runs ADD COLUMN full_at DATETIME NULL, ADD COLUMN claimed_at DATETIME NULL');
+      await conn.query('UPDATE mini_game_runs SET full_at = created_at, claimed_at = created_at WHERE points > 0 AND claimed_at IS NULL');
+    },
+  },
 ];
 
 async function migrateDatabase() {

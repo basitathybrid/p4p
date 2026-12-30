@@ -7,7 +7,7 @@ import { useOrderedGames } from '../../useOrderedGames'
 import { useRoomFeatures } from '../../roomFeatures'
 import { AppLayout } from '../layout/AppLayout'
 import { GameMark, GameMarkColors } from '../ui/GameMarks'
-import { BigGames, MiniGames, Picture, PlayLink } from '../ui/GamePanels'
+import { BigGames, FreeGamesPanel, Picture, PlayLink } from '../ui/GamePanels'
 import { Icon } from '../ui/Icon'
 
 const TRENDING = 4
@@ -37,7 +37,7 @@ function PopularGames() {
     <div className="games-page">
       <GameMarkColors />
       <h1 className="games-page-name">Games</h1>
-      {freeGames && <section className="mini-games" aria-labelledby="mini-games-title"><MiniGames /></section>}
+      {freeGames && <FreeGamesPanel />}
 
       <div className="games-search">
         <label>

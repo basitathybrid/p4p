@@ -71,6 +71,60 @@
 .mini-games .games-arrow.is-next { right: -4px; }
 @media (max-width: 350px) { .mini-game-pill .game-mark { display: none; } }
 
+/* The free games panel of the Games page: high cards that slide out at the right edge. */
+.fg-panel { --pad: 14px; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; overflow: hidden; padding: 14px var(--pad) 16px; border: 1.5px solid #7b35c9; border-radius: 22px; background: radial-gradient(110% 60% at 50% 0, #34105f, #17062c 62%, #1d0838); }
+.fg-panel::before, .fg-panel::after { position: absolute; right: 12%; left: 12%; height: 2px; background: linear-gradient(90deg, transparent, #d98dff, transparent); box-shadow: 0 0 14px 2px #b13dff99; content: ''; }
+.fg-panel::before { top: -1px; }
+.fg-panel::after { bottom: -1px; }
+.fg-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.fg-head h2 { min-width: 0; margin: 0; color: #f3ebff; font-size: clamp(14px, 4.1vw, 17px); font-weight: 600; line-height: 1.25; text-wrap: balance; }
+.fg-head h2 b { padding-right: .08em; font-size: 1.5em; font-style: italic; font-weight: 800; letter-spacing: -.03em; line-height: 1; }
+.fg-meter { display: grid; flex: none; gap: 5px; width: clamp(112px, 33vw, 150px); }
+.fg-meter > span:first-child { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: 11px; line-height: 1; white-space: nowrap; }
+.fg-meter em { color: #ffb877; font-style: italic; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.fg-meter b { color: #fff; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.fg-meter b i { color: #cbb6ea; font-style: normal; font-weight: 700; }
+.fg-track { display: block; overflow: hidden; height: 10px; border: 1px solid #ffc93a; border-radius: 999px; background: #0e0319; }
+.fg-track i { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #ff9a0c, #ffe27a); transform-origin: 0 50%; transition: transform .6s ease; }
+.fg-head.is-waiting .fg-meter, .fg-foot.is-waiting > * { visibility: hidden; }
+/* Two cards and a part of the third, so it shows that there are more. */
+.fg-row { --gap: 10px; --cards: 2.15; display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - var(--pad) - 2 * var(--gap)) / var(--cards)); gap: var(--gap); margin: 0 calc(-1 * var(--pad)); padding: 3px var(--pad); overflow-x: auto; overscroll-behavior-x: contain; scroll-padding: var(--pad); scroll-snap-type: x mandatory; scrollbar-width: none; }
+.fg-row::-webkit-scrollbar { display: none; }
+.fg-row .mini-game { aspect-ratio: 1080 / 1584; border: 1.5px solid #9a4be0; border-radius: 16px; background: #12041f; box-shadow: 0 0 10px #a93dff59; }
+.fg-row .mini-game img, .fg-row .mini-game.is-soon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fg-row .mini-game.is-gorilla-smash { border-color: #c4443c; }
+.fg-row .mini-game.is-soon { border-color: color-mix(in srgb, var(--tone) 75%, #12041f); }
+.fg-row .mini-game.is-open .mini-game-pill { position: absolute; right: 9%; bottom: 3.2%; left: 9%; gap: .45em; min-height: 28px; margin: 0; padding: 0 4px; border: 1.5px solid #d98dff; background: linear-gradient(#a13cf5, #5a11b4); box-shadow: 0 0 12px #b13dff99, inset 0 1px 0 #ffffff59; font-size: clamp(9.5px, 3vw, 13px); font-style: normal; font-weight: 700; letter-spacing: .01em; }
+.fg-row .mini-game-pill .game-mark { display: block; width: auto; height: 1.4em; }
+.fg-panel .games-dots { margin: -6px 0 -8px; }
+.fg-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
+.fg-foot > div { flex: 1 1 220px; min-width: 0; }
+.fg-foot strong { display: inline-block; font-size: 16px; font-weight: 800; letter-spacing: .02em; line-height: 1.25; text-transform: uppercase; }
+.fg-foot p { margin: 2px 0 0; color: #c9a9f0; font-size: 13.5px; line-height: 1.4; }
+.fg-foot p b { color: #fff; font-weight: 800; }
+.fg-button { display: inline-flex; flex: 0 1 auto; align-items: center; justify-content: center; min-height: 44px; padding: 0 24px; border: 0; border-radius: 999px; background: linear-gradient(#fff0ae, #ffcf56 45%, #f0a52a); box-shadow: 0 0 18px #ffb51f80, inset 0 1px 0 #fff9; color: #26074f; font: inherit; font-size: 15px; font-weight: 800; text-decoration: none; white-space: nowrap; cursor: pointer; }
+.fg-button:disabled { opacity: .7; cursor: default; }
+@media (max-width: 480px) { .fg-foot .fg-button { flex: 1 1 100%; } }
+@media (min-width: 700px) {
+  .fg-panel { --pad: 20px; gap: 14px; padding-block: 18px 20px; border-radius: 28px; }
+  .fg-head h2 { font-size: 20px; }
+  .fg-meter { width: 220px; }
+  .fg-meter > span:first-child, .fg-meter b { font-size: 13px; }
+  .fg-track { height: 12px; }
+  .fg-row { --gap: 14px; --cards: 4.35; }
+  .fg-row .mini-game { border-radius: 18px; }
+  .fg-foot strong { font-size: 19px; }
+  .fg-foot p { font-size: 15px; }
+}
+@media (min-width: 1025px) { .fg-row { --cards: 5.35; } }
+@media (min-width: 1280px) { .fg-row { --cards: 6.35; } }
+@media (hover: hover) and (min-width: 700px) {
+  .fg-panel .games-arrow { width: 40px; height: 40px; margin-top: -20px; }
+  .fg-panel .games-arrow.is-prev { left: -10px; }
+  .fg-panel .games-arrow.is-next { right: -10px; }
+}
+@media (prefers-reduced-motion: reduce) { .fg-track i { transition: none; } }
+
 /* Search and Perk Pass */
 .games-search { display: flex; gap: 10px; }
 .games-search label { position: relative; display: flex; flex: 1; align-items: center; min-width: 0; }

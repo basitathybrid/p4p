@@ -236,6 +236,7 @@ const config = {
     MiniGames: {
       Me: `${ROOT_URL}mini-games/me`,
       Runs: `${ROOT_URL}mini-games/runs`,
+      Claim: `${ROOT_URL}mini-games/claim`,
       Run: (id) => `${ROOT_URL}mini-games/runs/${encodeURIComponent(id)}`,
       Manage: `${ROOT_URL}mini-games/manage`,
       Settings: `${ROOT_URL}mini-games/settings`,

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 import { MINI_GAMES } from '../../data/gameTiles'
 import { useRoomFeatures } from '../../roomFeatures'
-import { useGamesWeek } from '../../useGamesWeek'
+import { useCountdown, useGamesWeek } from '../../useGamesWeek'
 import { bannerStanding } from '../../miniGamesBanner'
 import phoneArt from '../../assets/home/mini-games-phone.jpg'
 import wideArt from '../../assets/home/mini-games-wide.jpg'
@@ -18,7 +18,7 @@ export function MiniGamesBanner() {
 
 function Banner() {
   const { data } = useGamesWeek()
-  const { tier, won, limit, percent, text } = bannerStanding(data)
+  const { tier, won, limit, percent, ready, text } = bannerStanding(data, useCountdown(data?.week?.endsAt))
   return (
     <section className="mg-banner" aria-label="P4P mini games">
       <GameMarkColors />
@@ -29,7 +29,7 @@ function Banner() {
         <h2><span>Throw down.</span><span>Stack bonus points.</span></h2>
       </div>
       {MINI_GAMES.map(({ id, name }) => <Link key={id} to={`/customer/games/${id}`} className={`mg-game is-${id}`} aria-label={`Play ${name}`}><span>{name}</span></Link>)}
-      <Link to="/customer/games" className="mg-play"><GameMark name="play" /> Play now</Link>
+      <Link to="/customer/games" className="mg-play">{ready ? 'Claim now' : <><GameMark name="play" /> Play now</>}</Link>
       <div className={`mg-week${data ? '' : ' is-waiting'}`}>
         {limit && <span className="mg-tier"><Icon name="shield" /> {tier}</span>}
         {limit && <span className="mg-won" aria-label={`${won} of ${limit} points won this week`}><b>{won}</b> / {limit}</span>}

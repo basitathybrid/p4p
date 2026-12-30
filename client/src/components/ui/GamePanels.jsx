@@ -4,7 +4,8 @@ import { LOCKED_GAMES, MINI_GAMES, TILE_SIZES, tilePicture } from '../../data/ga
 import { POPULAR_GAMES } from '../../data/popularGames'
 import { useOrderedGames } from '../../useOrderedGames'
 import { trackEvent } from '../../analytics'
-import { useGamesWeek } from '../../useGamesWeek'
+import { useCountdown, useGamesWeek } from '../../useGamesWeek'
+import { gamesPanel } from '../../miniGamesBanner'
 import { useRoomFeatures } from '../../roomFeatures'
 import { GameMark, GameMarkColors } from './GameMarks'
 import { Icon } from './Icon'
@@ -14,7 +15,7 @@ import '../pages/PopularGames.css'
 
 export const Picture = ({ id, kind }) => {
   const { src, srcSet } = tilePicture(id)
-  const [width, height] = kind === 'big' ? [960, 756] : kind === 'mini' ? [640, 676] : kind === 'soon' ? [560, 735] : [640, 533]
+  const [width, height] = kind === 'big' ? [960, 756] : kind === 'tall' ? [720, 1056] : kind === 'mini' ? [640, 676] : kind === 'soon' ? [560, 735] : [640, 533]
   return <img src={src} srcSet={srcSet} sizes={TILE_SIZES[kind]} width={width} height={height} decoding="sync" alt="" />
 }
 
@@ -71,45 +72,101 @@ function Arrows({ slider, label }) {
   )
 }
 
-// The free points games, and the locked ones after them. `home` is the banner on the Home page.
-export function MiniGames({ home = false }) {
+// The free points games, and the locked ones after them, on the Home page.
+function MiniGames() {
   const slider = useSlider(MINI_GAMES.length + LOCKED_GAMES.length)
   // `data` is null until the first answer: the line keeps its place, empty, so nothing jumps.
   const { data } = useGamesWeek()
+  const { amount, ready } = gamesPanel(data)
   const week = data?.week
   const points = !data || week
   return (
     <>
       <h2 id="mini-games-title" className="mini-games-title">
-        <GameMark name="coin" /><GameMark name="crown" />
-        <span className="games-gold">{home ? 'Mini Games' : <>Free {points && <>bonus <i>points</i> </>}games</>}</span>
-        <GameMark name="crown" /><GameMark name="coin" />
+        <GameMark name="coin" /><GameMark name="crown" /><span className="games-gold">Mini Games</span><GameMark name="crown" /><GameMark name="coin" />
       </h2>
       {points && (
         <div className={`mini-games-win${week ? '' : ' is-waiting'}`} aria-hidden={!week}>
           <GameMark name="medal" />
           <p>
-            <strong><span>Win up to</span> <b className="games-gold">{(week?.limit ?? 500).toLocaleString('en-US')}</b> <span>points per</span> <em className="games-gold">week</em></strong>
-            <small>{week?.tier || 'Bronze'} tier{week && !week.message && ` · ${week.left.toLocaleString('en-US')} left`}</small>
+            <strong><span>Win all</span> <b className="games-gold">{amount}</b> <span>points this</span> <em className="games-gold">week</em></strong>
+            <small>{week?.tier || 'Bronze'} tier{week && (ready ? ' · ready to claim' : !week.message && ` · ${week.left.toLocaleString('en-US')} to go`)}</small>
           </p>
           <GameMark name="medal" />
         </div>
       )}
-      {week?.message && <p className="mini-games-note">{week.message}</p>}
+      {ready ? <Link to="/customer/games" className="fg-button">Claim {ready} points</Link> : week?.message && <p className="mini-games-note">{week.message}</p>}
       <div className={`games-slider${slider.pages > 1 ? ' is-sliding' : ''}`}>
-        <div className="mini-games-row" ref={slider.track}>
-          {MINI_GAMES.map(({ id, name }) => (
-            <Link key={id} to={`/customer/games/${id}`} className="mini-game is-open" aria-label={`Play ${name}`}>
-              <Picture id={id} kind="mini" />
-              <span className="mini-game-pill"><GameMark name={points ? 'coin' : 'play'} />{points ? 'Free points' : 'Play now'}</span>
-            </Link>
-          ))}
-          {LOCKED_GAMES.map((id) => <div key={id} className={`mini-game is-soon is-${id}`} role="img" aria-label="Locked game, coming soon"><Picture id={id} kind="soon" /></div>)}
-        </div>
+        <div className="mini-games-row" ref={slider.track}><FreeGames kind="mini" points={points} /></div>
         <Arrows slider={slider} label="free games" />
       </div>
       <Dots slider={slider} label="Free games" />
     </>
+  )
+}
+
+function FreeGames({ kind, points }) {
+  const tall = kind === 'tall' ? '-tall' : ''
+  return (
+    <>
+      {MINI_GAMES.map(({ id, name }) => (
+        <Link key={id} to={`/customer/games/${id}`} className={`mini-game is-open is-${id}`} aria-label={`Play ${name}`}>
+          <Picture id={id + tall} kind={kind} />
+          <span className="mini-game-pill"><GameMark name={points ? 'coin' : 'play'} />{points ? 'Free points' : 'Play now'}</span>
+        </Link>
+      ))}
+      {LOCKED_GAMES.map((id) => <div key={id} className={`mini-game is-soon is-${id}`} role="img" aria-label="Locked game, coming soon"><Picture id={id + tall} kind={tall ? kind : 'soon'} /></div>)}
+    </>
+  )
+}
+
+// The top of the Games page (Damian's final design, 2026-12-31): what can be claimed, the meter, the
+// games as high cards, and under them how long is left, the claim button or how to get more.
+export function FreeGamesPanel() {
+  const slider = useSlider(MINI_GAMES.length + LOCKED_GAMES.length)
+  const { data, claim } = useGamesWeek()
+  const { amount, meter, ready, title, text, strong } = gamesPanel(data, useCountdown(data?.week?.endsAt))
+  const [state, setState] = useState({ busy: false, claimed: 0, problem: '' })
+  const waiting = data ? '' : ' is-waiting'
+  const asking = useRef(false) // a fast double tap comes before the button is off
+  const take = async () => {
+    if (asking.current) return
+    asking.current = true
+    setState({ busy: true, claimed: 0, problem: '' })
+    try {
+      const claimed = await claim()
+      setState({ busy: false, claimed, problem: '' })
+      trackEvent('claim_game_points', { points: claimed })
+    } catch (problem) {
+      setState({ busy: false, claimed: 0, problem: problem.status ? problem.message : 'Your points could not be claimed. Please check your internet and try again.' })
+    }
+    asking.current = false
+  }
+  const [before, after] = strong ? text.split(strong) : [text, '']
+  return (
+    <section className="fg-panel" aria-label="Free points games">
+      <header className={`fg-head${waiting}`}>
+        <h2>{amount ? <>Claim your <b className="games-gold">{amount}</b> points by playing!</> : 'Play our free games!'}</h2>
+        {meter && (
+          <div className="fg-meter" role="progressbar" aria-label={`${meter.tier} tier, points won this week`} aria-valuemin="0" aria-valuemax="100" aria-valuenow={meter.percent} aria-valuetext={`${meter.won} of ${meter.target} points`}>
+            <span><em>{meter.tier}</em><b>{meter.won}<i>/{meter.target}</i></b></span>
+            <span className="fg-track"><i style={{ transform: `scaleX(${meter.percent / 100})` }} /></span>
+          </div>
+        )}
+      </header>
+      <div className={`games-slider${slider.pages > 1 ? ' is-sliding' : ''}`}>
+        <div className="fg-row" ref={slider.track}><FreeGames kind="tall" points={!data || data.week} /></div>
+        <Arrows slider={slider} label="free games" />
+      </div>
+      <Dots slider={slider} label="Free games" />
+      <footer className={`fg-foot${waiting}`} aria-live="polite">
+        <div>
+          <strong className="games-gold">{state.claimed && !ready ? `+${state.claimed.toLocaleString('en-US')} points added!` : title}</strong>
+          <p>{state.problem || <>{before}{strong && <b>{strong}</b>}{after}</>}</p>
+        </div>
+        {ready && <button type="button" className="fg-button" disabled={state.busy} onClick={take}>{state.busy ? 'Claiming…' : `Claim ${ready} points`}</button>}
+      </footer>
+    </section>
   )
 }
 
@@ -142,7 +199,7 @@ export function GamesHomeBanner() {
     <div className="games-page games-home">
       <GameMarkColors />
       <section className="mini-games" aria-label="Games">
-        {freeGames && <MiniGames home />}
+        {freeGames && <MiniGames />}
         <h2 className={`mini-games-title${freeGames ? ' is-between' : ''}`}>
           <GameMark name="crown" /><span className="games-gold">Popular Games</span><GameMark name="crown" />
         </h2>

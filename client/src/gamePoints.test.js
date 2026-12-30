@@ -27,7 +27,7 @@ test('a run is started, its points sent once at a time, and the end says what wa
   await settle()
   await game.end(7)
   assert.deepEqual(api.calls, ['start', { id: 'r1', points: 3, ended: false, leaving: false }, { id: 'r1', points: 7, ended: true, leaving: false }])
-  assert.equal(shown.at(-1).result, '+7 points added to your balance. You can win 993 more this week.')
+  assert.equal(shown.at(-1).result, '+7 points in your meter. Win 993 more by Sunday night to claim them all.')
   game.points(20)
   game.leave()
   await settle()
@@ -70,6 +70,6 @@ test('leaving in the middle of a run still sends its points', async () => {
 test('the texts are honest when nothing counts', () => {
   assert.match(menuNote(null), /practice only/)
   assert.match(resultNote({ points: 20, given: 0, week: null }), /practice only/)
-  assert.equal(resultNote({ points: 0, given: 0, week }), 'No points this time. You can win 1,000 more this week.')
-  assert.equal(resultNote({ points: 1, given: 1, week }), '+1 point added to your balance. You can win 1,000 more this week.')
+  assert.equal(resultNote({ points: 0, given: 0, week }), 'No points this time. Win 1,000 more by Sunday night to claim them all.')
+  assert.equal(resultNote({ points: 1, given: 1, week }), '+1 point in your meter. Win 1,000 more by Sunday night to claim them all.')
 })

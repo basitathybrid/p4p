@@ -72,7 +72,7 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   assert.equal((await call('PUT', 'mini-games/settings', master, on)).status, 200);
   assert.equal((await call('GET', 'mini-games/me', mine)).body.week.left, 1000);
 
-  // One point in the game is one point in the balance, and the same report twice counts once.
+  // One point in the game is one point in the meter, not yet in the balance, and the same report twice counts once.
   const before = await points(phones[0]);
   const first = await begin();
   assert.ok(first.run);
@@ -82,7 +82,9 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   assert.equal(same.reduce((sum, answer) => sum + answer.body.added, 0), 5);
   const last = (await report(first.run, { points: 12, ended: true })).body;
   assert.deepEqual([last.added, last.runPoints, last.week.won, last.week.left], [0, 12, 12, 988]);
-  assert.equal(await points(phones[0]), before + 12);
+  assert.equal(await points(phones[0]), before);
+  const claim = (token = mine) => call('POST', 'mini-games/claim', token);
+  assert.deepEqual([(await claim()).body.code, (await call('POST', 'mini-games/claim', master)).status], ['NOT_FULL', 403]);
   assert.equal((await report(first.run, { points: 20, ended: true })).body.code, 'RUN_OVER');
 
   // Cheating: too fast, too many, wrong numbers, somebody else's run, two runs at once.
@@ -106,13 +108,41 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   assert.equal(nearly.week.left, 8);
   await age(nearly.run, 60);
   const capped = (await report(nearly.run, { points: 20, ended: true })).body;
-  assert.deepEqual([capped.added, capped.week.left, capped.week.reason], [8, 0, 'week']);
+  assert.deepEqual([capped.added, capped.week.left, capped.week.reason, capped.week.ready], [8, 0, 'claim', 30]);
   assert.equal((await begin()).run, null);
+  // The full meter is claimed once, however often the button is pressed.
+  const claims = await Promise.all(Array.from({ length: 5 }, () => claim()));
+  assert.deepEqual(claims.map((answer) => answer.status).sort(), [200, 409, 409, 409, 409]);
+  assert.equal(await points(phones[0]), before + 30);
+  const after = (await call('GET', 'mini-games/me', mine)).body.week;
+  assert.deepEqual([after.reason, after.won, after.ready], ['week', 30, 0]);
   player = { ...player, tier: 'Gold' };
-  assert.equal((await begin()).week.left, 1470);
+  const higher = await begin();
+  assert.deepEqual([higher.week.left, higher.week.target, higher.week.won], [1470, 1500, 30]);
+  await age(higher.run, 60);
+  await report(higher.run, { points: 9, ended: false });
   player = { ...player, tier: 'Silver' };
   await db.query('UPDATE mini_game_runs SET week_start = ?', [addDays(weekStart(easternDateString()), -7)]);
-  assert.equal((await begin()).week.left, 30);
+  // A new week: the 9 points that did not fill the meter are gone, and a game from last week gives nothing.
+  assert.equal((await report(higher.run, { points: 20, ended: true })).body.code, 'NEW_WEEK');
+  const fresh = await begin();
+  assert.deepEqual([fresh.week.left, fresh.week.won, fresh.week.ready], [30, 0, 0]);
+  assert.equal((await claim()).body.code, 'NOT_FULL');
+  // Full on Sunday, claimed on Tuesday: it is still theirs.
+  await age(fresh.run, 60); await report(fresh.run, { points: 20, ended: true });
+  const rest = await begin(); await age(rest.run, 60);
+  assert.equal((await report(rest.run, { points: 20, ended: true })).body.week.ready, 30);
+  await db.query('UPDATE mini_game_runs SET week_start = ?', [addDays(weekStart(easternDateString()), -7)]);
+  const later = (await call('GET', 'mini-games/me', mine)).body.week;
+  assert.deepEqual([later.ready, later.won, later.left], [30, 0, 30]);
+  // The rules for everything free still come first, and the points wait.
+  player = { ...player, tier: 'Bronze', usedPoints: 2480 };
+  const waits = await claim();
+  assert.deepEqual([waits.status, waits.body.code], [409, 'BONUS_LIMIT']);
+  assert.match(waits.body.message, /30 points stay here/);
+  player = { ...player, tier: 'Silver', usedPoints: 0 };
+  assert.deepEqual([(await claim()).body.claimed, await points(phones[0])], [30, before + 60]);
+  await db.query('UPDATE mini_game_runs SET week_start = ?', [addDays(weekStart(easternDateString()), -7)]);
 
   // The rules for everything free: the $25 unlock, and Bronze's $25 in 30 days.
   player = { ...player, tier: 'Bronze', loaded: 10 };
@@ -121,16 +151,19 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   player = { ...player, loaded: 25, usedPoints: 2497 };
   const little = await begin();
   await age(little.run, 60);
-  assert.equal((await report(little.run, { points: 20, ended: true })).body.added, 3);
+  const small = (await report(little.run, { points: 20, ended: true })).body;
+  assert.deepEqual([small.added, small.week.target, small.week.ready], [3, 3, 3]);
+  assert.equal((await claim()).body.claimed, 3);
+  player = { ...player, usedPoints: 2500 };
   // These points are part of what the real rules count.
-  assert.ok((await readPlayer(db, phones[0], 1, new Date())).usedPoints >= 33);
+  assert.ok((await readPlayer(db, phones[0], 1, new Date())).usedPoints >= 63);
 
   // The staff see it in the player's history and on their own page.
   const history = (await call('GET', `supervisor/customers/${phones[0]}/mission-rewards`, master)).body;
-  assert.ok(history.rewards.some((reward) => reward.description === 'Won in Knockout Kang' && reward.points === 12));
+  assert.ok(history.rewards.some((reward) => reward.description === 'Won in the mini games' && reward.points === 30));
   assert.equal(history.pagination.total, history.rewards.length);
   const manage = (await call('GET', 'mini-games/manage', master)).body;
-  assert.deepEqual([manage.week.points, manage.week.players, manage.week.top[0].points], [3, 1, 3]);
+  assert.deepEqual([manage.week.points, manage.week.claimed, manage.week.players, manage.week.top[0].points], [3, 3, 1, 3]);
 
   // Not approved: nothing to win.
   await db.query("UPDATE applications SET status = 'pending_review' WHERE phone = ?", [phones[1]]);

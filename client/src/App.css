@@ -5209,9 +5209,9 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 
 .tier-override-controls .tier-override-hint {
   margin: 0;
+  color: #d9cbef;
   font-size: 0.82rem;
   line-height: 1.4;
-  opacity: 0.8;
 }
 
 .manual-tier-cell {

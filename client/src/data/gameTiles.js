@@ -1,11 +1,12 @@
 // The painted tiles of the Games page, by game id: `tiles/<id>.jpg` for the lists, `<id>-big.jpg`
-// for the two big ones in the slider. `small/` holds the same pictures for phones.
+// for the two big ones in the slider. `small/` holds the same pictures for phones. `<id>-tall.jpg` are the high cards of the free games panel.
 const urls = (files) => Object.fromEntries(Object.entries(files).map(([path, url]) => [path.split('/').pop().replace('.jpg', ''), url]))
 const large = urls(import.meta.glob('../assets/games/tiles/*.jpg', { eager: true, query: '?url', import: 'default' }))
 const small = urls(import.meta.glob('../assets/games/tiles/small/*.jpg', { eager: true, query: '?url', import: 'default' }))
 
 export function tilePicture(id) {
   const big = id.endsWith('-big')
+  if (id.endsWith('-tall')) return { src: large[id], srcSet: `${small[id]} 480w, ${large[id]} ${id.startsWith('soon-') ? 640 : 720}w` }
   return { src: large[id], srcSet: `${small[id]} ${big ? 560 : 320}w, ${large[id]} ${big ? 960 : id.startsWith('soon-') ? 560 : 640}w` }
 }
 
@@ -13,6 +14,7 @@ export function tilePicture(id) {
 export const TILE_SIZES = {
   mini: '(min-width: 1025px) 200px, (min-width: 761px) 160px, 22vw',
   soon: '(min-width: 1025px) 200px, (min-width: 761px) 160px, 22vw',
+  tall: '(min-width: 1025px) 190px, (min-width: 700px) 170px, 40vw',
   big: '(min-width: 1025px) 380px, 46vw',
   tile: '(min-width: 1280px) 140px, (min-width: 1025px) 240px, 23vw',
 }

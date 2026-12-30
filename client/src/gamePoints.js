@@ -8,14 +8,14 @@ const PRACTICE = 'These points are for practice only.'
 // Before a run. `week` is null when the games give no points in this game room.
 export function menuNote(week) {
   if (!week) return PRACTICE
-  return week.message || `1 point = 1 Play4Perks point · ${number(week.left)} left this week`
+  return week.message || `1 point = 1 Play4Perks point · ${number(week.left)} more to fill your meter`
 }
 
 // After a run that has reported everything.
 export function resultNote({ points, given, week }) {
   if (!week) return PRACTICE
-  const added = given ? `+${pointsText(given)} added to your balance.` : points ? '' : 'No points this time.'
-  return [added, week.message || `You can win ${number(week.left)} more this week.`].filter(Boolean).join(' ')
+  const added = given ? `+${pointsText(given)} in your meter.` : points ? '' : 'No points this time.'
+  return [added, week.message || `Win ${number(week.left)} more by Sunday night to claim them all.`].filter(Boolean).join(' ')
 }
 
 const REPORT_MS = 4000
