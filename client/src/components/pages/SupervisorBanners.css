@@ -1,0 +1,76 @@
+/* Home Banners (master account). Every photo is a card with the same five tools under it; purple is the
+   one colour of a main button, gold only marks. */
+.hb-page { display: grid; gap: 16px; }
+.hb-panel { display: grid; align-content: start; gap: 14px; min-width: 0; padding: 18px; border: 1px solid rgba(245, 197, 66, .28); border-radius: 18px; background: linear-gradient(165deg, #2a1055, #170730 70%); color: #fff; }
+.hb-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.hb-head h2 { margin: 0; color: #fff; font-size: 17px; }
+.hb-head p, .hb-note { margin: 3px 0 0; color: #cbbde8; font-size: 13px; line-height: 1.45; }
+.hb-count { flex: none; padding: 4px 11px; border-radius: 999px; background: rgba(255, 255, 255, .08); color: #e6dcfa; font-size: 12px; font-weight: 700; white-space: nowrap; }
+.hb-panel .status-banner { margin: 0; padding: 9px 13px; border-radius: 11px; font-size: 13.5px; }
+
+.hb-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 14px; margin: 0; padding: 0; list-style: none; }
+.hb-card { display: grid; min-width: 0; overflow: hidden; border: 1px solid rgba(255, 255, 255, .1); border-radius: 14px; background: #12062a; }
+.hb-photo { position: relative; display: block; width: 100%; padding: 0; border: 0; background: #0d0420; cursor: pointer; }
+.hb-photo img { display: block; width: 100%; aspect-ratio: 3 / 1; object-fit: cover; }
+.hb-photo:focus-visible { outline: 2px solid #f5c542; outline-offset: -2px; }
+.hb-card.is-hidden img { opacity: .35; }
+.hb-number, .hb-state { position: absolute; top: 8px; display: inline-flex; align-items: center; height: 24px; border-radius: 999px; background: rgba(13, 4, 32, .82); color: #fff; font-size: 12px; font-weight: 700; }
+.hb-number { left: 8px; justify-content: center; width: 24px; }
+.hb-state { right: 8px; gap: 6px; padding: 0 10px; }
+.hb-state::before { width: 7px; height: 7px; border-radius: 50%; background: #3ddc84; content: ''; }
+.hb-card.is-hidden .hb-state::before { background: #9a8bbd; }
+
+.hb-tools { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.hb-tools button { display: grid; justify-items: center; align-content: center; gap: 3px; height: 54px; padding: 0; border: 0; background: none; color: #ddd1f5; font: inherit; font-size: 11.5px; font-weight: 600; cursor: pointer; }
+.hb-tools button + button { box-shadow: -1px 0 rgba(255, 255, 255, .06); }
+.hb-tools svg { width: 18px; height: 18px; }
+.hb-tools button.is-delete { color: #ff9db0; }
+.hb-tools button:disabled { opacity: .35; cursor: default; }
+.hb-tools button:focus-visible { outline: 2px solid #f5c542; outline-offset: -2px; }
+.hb-confirm { display: flex; align-items: center; gap: 8px; min-height: 54px; padding: 0 10px 0 14px; font-size: 13.5px; }
+.hb-confirm b { flex: 1; min-width: 0; font-weight: 650; }
+.hb-panel > .hb-confirm { min-height: 44px; padding: 0; }
+
+.hb-add-place { display: grid; min-width: 0; }
+.hb-add { display: grid; justify-items: center; align-content: center; gap: 3px; width: 100%; min-height: 132px; padding: 14px; border: 1.5px dashed rgba(190, 140, 255, .5); border-radius: 14px; background: rgba(153, 50, 255, .08); color: #fff; font: inherit; cursor: pointer; }
+.hb-add > * { pointer-events: none; }
+.hb-add-icon { display: grid; place-items: center; width: 38px; height: 38px; margin-bottom: 4px; border-radius: 50%; background: linear-gradient(135deg, #8a22f0, #b63bff); }
+.hb-add-icon svg { width: 20px; height: 20px; }
+.hb-add strong { font-size: 14.5px; }
+.hb-add-hint { color: #cbbde8; font-size: 12.5px; }
+.hb-add.is-over { border-color: #d9a8ff; background: rgba(153, 50, 255, .28); }
+.hb-add:focus-visible { outline: 2px solid #f5c542; outline-offset: 2px; }
+.hb-add:disabled { cursor: wait; }
+
+.hb-pair { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.hb-pair .hb-panel { grid-template-rows: auto 1fr auto; }
+.hb-logo { display: flex; align-items: center; gap: 14px; min-width: 0; min-height: 84px; padding: 12px 14px; border-radius: 14px; background: #12062a; }
+.hb-logo > span:last-child { display: grid; gap: 2px; min-width: 0; }
+.hb-logo strong { font-size: 15px; }
+.hb-logo small { color: #cbbde8; font-size: 12.5px; }
+.hb-buttons, .hb-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.hb-main, .hb-quiet, .hb-confirm button { flex: none; min-height: 44px; padding: 0 18px; border: 0; border-radius: 12px; color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.hb-main { background: linear-gradient(135deg, #8a22f0, #b63bff); }
+.hb-quiet, .hb-confirm button { background: rgba(255, 255, 255, .09); }
+.hb-confirm button { min-height: 40px; padding: 0 14px; }
+.hb-confirm button.is-danger { background: #d83a52; }
+.hb-main:disabled { background: rgba(255, 255, 255, .08); color: #a99bc8; cursor: default; }
+.hb-main:focus-visible, .hb-quiet:focus-visible, .hb-confirm button:focus-visible { outline: 2px solid #f5c542; outline-offset: 2px; }
+.hb-preview { display: grid; place-content: center; grid-template-columns: minmax(0, 1fr); min-height: 84px; padding: 12px; overflow: hidden; border-radius: 14px; background: #12062a; }
+.hb-field { position: relative; flex: 1; min-width: 0; }
+.hb-field input { box-sizing: border-box; width: 100%; min-height: 44px; padding: 0 58px 0 14px; border: 1px solid rgba(255, 255, 255, .16); border-radius: 12px; background: #0d0420; color: #fff; font: inherit; font-size: 16px; }
+.hb-field input:focus-visible { border-color: #f5c542; outline: none; }
+.hb-field small { position: absolute; top: 0; right: 14px; line-height: 44px; color: #a99bc8; font-size: 12px; pointer-events: none; }
+
+@media (hover: none) { .hb-mouse { display: none; } }
+@media (hover: hover) {
+  .hb-tools button:hover:not(:disabled) { background: rgba(165, 48, 255, .28); color: #fff; }
+  .hb-add:hover:not(:disabled) { background: rgba(153, 50, 255, .2); }
+  .hb-main:hover:not(:disabled) { filter: brightness(1.12); }
+}
+@media (min-width: 720px) { .hb-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 420px) { .hb-panel { padding: 14px; } }
+@media (max-width: 359px) {
+  .hb-field small { display: none; }
+  .hb-field input { padding-right: 14px; }
+}

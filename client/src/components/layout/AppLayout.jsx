@@ -30,6 +30,7 @@ import { useAccountsWaiting, useProblemsWaiting } from '../../waitingNumbers'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import { useBellRing, useLogoShine } from '../../liveliness'
 import { warmUpPlayerPages } from '../../warmUp'
+import { warmUpMasterPages } from '../../warmUpStaff'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import play4PerksRoundLogo from '../../assets/play4perks-logo-round.png'
 import play4PerksIcon from '../../assets/play4perks-icon.png'
@@ -285,6 +286,13 @@ function AppShell({ route, messengerOnly, children }) {
     const timer = window.setTimeout(() => warmUpPlayerPages(warmCredit), 2000)
     return () => window.clearTimeout(timer)
   }, [route, warmCredit])
+
+  // Arrange Games is a menu tap away for a master account: it opens with its games already there.
+  useEffect(() => {
+    if (route !== 'supervisor' || !isMasterSupervisor) return undefined
+    const timer = window.setTimeout(warmUpMasterPages, 300)
+    return () => window.clearTimeout(timer)
+  }, [route, isMasterSupervisor])
 
   // The games' pictures are big: they are fetched early, so the Games page opens with them.
   useEffect(() => (route === 'customer' ? warmGamePictures() : undefined), [route])
@@ -951,7 +959,7 @@ function AppShell({ route, messengerOnly, children }) {
           {/* One place for all pages, so the banner stays still when the page under it changes. */}
           {route === 'customer' && (onPlayerHome ? homeBanner ?? (cachedSession ? cachedSession.status === 'approved' : Boolean(recallCustomerData('banners')?.banners?.length)) : showsPageBanner(location.pathname)) && <HomeBannerCarousel onPage={!onPlayerHome} />}
           {isStaffPortal && !messengerOnly && (location.pathname !== currentRole.path || location.hash) && (
-            <Link to={currentRole.path} className="supervisor-mobile-back">
+            <Link to={currentRole.path} state={{ keepPlace: true }} className="supervisor-mobile-back">
               <Icon name="chevron" className="supervisor-mobile-back-icon" />
               <span>Home</span>
             </Link>

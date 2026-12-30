@@ -1,27 +1,39 @@
-.arrange-games { display: grid; gap: 12px; width: 100%; max-width: 720px; padding: 18px; border: 1px solid rgba(245, 197, 66, .45); border-radius: 18px; background: linear-gradient(160deg, #2c0f5e, #180733); }
-.arrange-games h2 { margin: 0; color: #fff; font-size: 19px; }
-.arrange-games p { margin: -6px 0 0; color: #d9ccf5; font-size: 13.5px; line-height: 1.5; }
-.arrange-games .status-banner { margin: 0; }
-.arrange-games-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.arrange-games-list li { display: flex; align-items: center; gap: 12px; min-width: 0; padding: 8px 10px; border: 1px solid rgba(245, 197, 66, .3); border-radius: 14px; background: rgba(13, 4, 32, .5); }
-.arrange-games-list li:first-child { border-color: #f5c542; }
-.arrange-games-number { flex: none; width: 20px; color: #ffcf55; font-size: 16px; font-weight: 800; text-align: center; }
-.arrange-games-picture { flex: none; display: grid; place-items: center; width: 76px; height: 46px; }
-.arrange-games-picture img { max-width: 100%; max-height: 100%; border-radius: 6px; object-fit: contain; }
-.arrange-games-name { flex: 1; min-width: 0; color: #fff; font-size: 15px; overflow-wrap: anywhere; }
-.arrange-games-name b { display: block; font-weight: 700; }
-.arrange-games-name small { color: #ffcf55; font-size: 12px; }
-.arrange-games-buttons { flex: none; display: flex; gap: 8px; }
-.arrange-games-buttons button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid rgba(245, 197, 66, .6); border-radius: 12px; background: #3a1677; color: #ffe08a; cursor: pointer; }
-.arrange-games-buttons button:disabled { opacity: .35; cursor: default; }
-.arrange-games-buttons button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+/* One quiet panel; thin lines between the games instead of a frame around each. */
+.arrange-games { width: 100%; max-width: 640px; overflow: hidden; border: 1px solid rgba(245, 197, 66, .28); border-radius: 18px; background: linear-gradient(165deg, #2a1055, #170730 70%); }
+.arrange-games header { padding: 16px 18px 12px; }
+.arrange-games h2 { margin: 0; color: #fff; font-size: 17px; }
+.arrange-games p { margin: 3px 0 0; color: #cbbde8; font-size: 13px; line-height: 1.45; }
+.arrange-games .status-banner { margin: 0 18px 12px; padding: 9px 13px; border-radius: 11px; font-size: 13.5px; }
+.arrange-games-list { margin: 0; padding: 0; list-style: none; }
+.arrange-games-list li { display: flex; align-items: center; gap: 14px; min-width: 0; height: 64px; padding: 0 18px; border-top: 1px solid rgba(255, 255, 255, .07); }
+.arrange-games-list li:first-child { background: linear-gradient(90deg, rgba(245, 197, 66, .13), transparent 75%); }
+.arrange-games-number { flex: none; width: 14px; color: #a893d4; font-size: 14px; font-weight: 700; text-align: center; }
+.arrange-games-list li:first-child .arrange-games-number { color: #ffcf55; }
+.arrange-games-picture { flex: none; display: grid; place-items: center; width: 84px; height: 44px; padding: 3px; border-radius: 10px; background: #0d0420; }
+.arrange-games-picture img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.arrange-games-name { flex: 1; min-width: 0; color: #fff; font-size: 15px; line-height: 1.25; }
+.arrange-games-name b { display: block; font-weight: 650; overflow-wrap: anywhere; }
+.arrange-games-name small { display: block; margin-top: 1px; color: #ffcf55; font-size: 11.5px; }
+/* Up and down as one control. */
+.arrange-games-buttons { flex: none; display: flex; border-radius: 12px; background: rgba(255, 255, 255, .07); }
+.arrange-games-buttons button { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; color: #fff; cursor: pointer; }
+.arrange-games-buttons button:first-child { border-radius: 12px 0 0 12px; }
+.arrange-games-buttons button + button { border-radius: 0 12px 12px 0; box-shadow: -1px 0 rgba(255, 255, 255, .09); }
+.arrange-games-buttons button:disabled { color: rgba(255, 255, 255, .22); cursor: default; }
+.arrange-games-buttons button:focus-visible { outline: 2px solid #f5c542; outline-offset: -2px; }
 .arrange-games-buttons svg { width: 20px; height: 20px; }
-.arrange-games-buttons .is-up { transform: rotate(-90deg); }
-.arrange-games-buttons .is-down { transform: rotate(90deg); }
+@media (hover: hover) { .arrange-games-buttons button:hover:not(:disabled) { background: rgba(165, 48, 255, .45); } }
 @media (max-width: 420px) {
-  .arrange-games { padding: 14px; }
-  .arrange-games-list li { gap: 8px; padding: 8px; }
-  .arrange-games-picture { width: 56px; height: 40px; }
-  .arrange-games-number { width: 14px; }
-  .arrange-games-buttons { gap: 6px; }
+  .arrange-games header { padding: 14px 14px 10px; }
+  .arrange-games .status-banner { margin: 0 14px 10px; }
+  .arrange-games-list li { gap: 10px; height: 60px; padding: 0 10px 0 14px; }
+  .arrange-games-picture { width: 68px; height: 40px; }
+  .arrange-games-buttons button { width: 42px; }
+}
+@media (max-width: 1024px) { .arrange-games { max-width: none; } }
+@media (max-width: 359px) {
+  .arrange-games-list li { gap: 8px; padding: 0 8px 0 10px; }
+  .arrange-games-picture { width: 52px; }
+  .arrange-games-name { font-size: 13.5px; }
+  .arrange-games-buttons button { width: 40px; }
 }

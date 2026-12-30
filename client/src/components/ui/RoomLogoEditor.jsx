@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { BANNER_TYPES, makeLogo } from '../../bannerImage'
-import { Icon } from './Icon'
 import { TilePicture } from './PageTitle'
 import { RoomLogo } from './RoomLogo'
 
@@ -64,38 +63,33 @@ export function RoomLogoEditor() {
   const off = loading || busy
 
   return (
-    <section className="banner-admin card-light room-logo-admin" aria-labelledby="room-logo-title">
-      <div className="banner-admin-head">
+    <section className="hb-panel" aria-labelledby="room-logo-title">
+      <header className="hb-head">
         <div>
           <h2 id="room-logo-title">Game room logo</h2>
-          <p>Players see it beside your game room&apos;s name when they sign in. A square logo looks best.</p>
+          <p>Players see it beside your game room&apos;s name when they sign in.</p>
         </div>
-      </div>
+      </header>
       <input ref={fileRef} type="file" accept={BANNER_TYPES.join(',')} aria-label="Game room logo file" hidden onChange={picked} />
-      <div className="room-logo-row">
-        <div className="room-logo-preview">
-          <RoomLogo gameRoomId={gameRoomId} version={logo}><TilePicture name="games" className="is-row" /></RoomLogo>
-          <span>
-            <strong>{logo ? 'Your logo' : 'No logo yet'}</strong>
-            <small>{logo ? 'This is what players see' : 'Players see this picture for now'}</small>
-          </span>
-        </div>
-        <div className="banner-admin-actions">
-          {confirming ? (
-            <>
-              <button type="button" className="is-danger" disabled={off} onClick={() => run(() => send({ method: 'DELETE', headers: headers() }, 'Logo removed. Players see the usual picture again.'))}>Yes, remove</button>
-              <button type="button" disabled={off} onClick={() => setConfirming(false)}>Keep</button>
-            </>
-          ) : (
-            <>
-              <button type="button" className="is-upload" disabled={off} onClick={() => fileRef.current?.click()}>
-                <Icon name="upload" /> {busy ? 'Saving...' : logo ? 'Change logo' : 'Add logo'}
-              </button>
-              {logo && <button type="button" className="is-danger-outline" disabled={off} onClick={() => setConfirming(true)}>Remove</button>}
-            </>
-          )}
-        </div>
+      <div className="hb-logo">
+        <RoomLogo gameRoomId={gameRoomId} version={logo}><TilePicture name="games" className="is-row" /></RoomLogo>
+        <span>
+          <strong>{logo ? 'Your logo' : 'No logo yet'}</strong>
+          <small>{logo ? 'This is what players see' : 'A square picture looks best'}</small>
+        </span>
       </div>
+      {confirming ? (
+        <div className="hb-confirm" role="group" aria-label="Remove the logo?">
+          <b>Remove your logo?</b>
+          <button type="button" disabled={off} onClick={() => setConfirming(false)}>Keep</button>
+          <button type="button" className="is-danger" disabled={off} onClick={() => run(() => send({ method: 'DELETE', headers: headers() }, 'Logo removed. Players see the usual picture again.'))}>Remove</button>
+        </div>
+      ) : (
+        <div className="hb-buttons">
+          <button type="button" className="hb-main" disabled={off} onClick={() => fileRef.current?.click()}>{busy ? 'Saving...' : logo ? 'Change logo' : 'Add logo'}</button>
+          {logo && <button type="button" className="hb-quiet" disabled={off} onClick={() => setConfirming(true)}>Remove</button>}
+        </div>
+      )}
       {status.message && <div className={`status-banner ${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.message}</div>}
     </section>
   )

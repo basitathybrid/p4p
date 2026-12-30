@@ -1,13 +1,16 @@
 import { CommunityName } from '../ui/CommunityName'
+import { rememberStaffData, recallStaffData } from '../../staffMemory'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
+import { GlobalLoader } from '../ui/GlobalLoader'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { BANNER_TYPES, makeCover, openBannerImage } from '../../bannerImage'
 import { CoverPhotoEditor } from '../ui/CoverPhotoEditor'
 import { StaffTitle } from '../ui/PageTitle'
 import { RoomLogoEditor } from '../ui/RoomLogoEditor'
+import './SupervisorBanners.css'
 
 // Master account only: the banners that slide across the top of the customer home screen.
 
@@ -19,7 +22,7 @@ function headers(extra = {}) {
 }
 
 function SupervisorBanners() {
-  const [state, setState] = useState({ loading: true, forbidden: false, error: '', banners: [], maxBanners: 6 })
+  const [state, setState] = useState(() => ({ loading: true, forbidden: false, error: '', banners: [], maxBanners: 6, ...recallStaffData('supervisor', 'banners') }))
   const [status, setStatus] = useState({ type: '', message: '' })
   const [busy, setBusy] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(null)
@@ -36,7 +39,12 @@ function SupervisorBanners() {
   const [nameStatus, setNameStatus] = useState({ type: '', message: '' })
   const [nameBusy, setNameBusy] = useState(false)
 
-  const apply = (data) => setState((previous) => ({ ...previous, loading: false, banners: data.banners, maxBanners: data.maxBanners }))
+  const apply = (data) => {
+    const next = { loading: false, banners: data.banners, maxBanners: data.maxBanners }
+    // Shown at once when the page is opened again.
+    rememberStaffData('supervisor', 'banners', next)
+    setState((previous) => ({ ...previous, ...next }))
+  }
 
   const load = useCallback(async () => {
     try {
@@ -170,9 +178,9 @@ function SupervisorBanners() {
     }, banner.isActive ? 'Photo hidden from players.' : 'Players see this photo now.')
   }
 
-  if (state.loading) return <p role="status">Loading banners...</p>
+  if (state.loading) return <GlobalLoader message="Loading banners..." />
   if (state.forbidden) {
-    return <div className="banner-admin card-light"><p className="banner-admin-note">Only the master account can change the home banners.</p></div>
+    return <div className="hb-panel"><p className="hb-note">Only the master account can change the home banners.</p></div>
   }
   if (state.error) return <div className="status-banner error" role="alert">{state.error}</div>
 
@@ -182,114 +190,115 @@ function SupervisorBanners() {
   const nameChanged = community.draft.trim() !== community.saved
 
   return (
-    <>
-    <RoomLogoEditor />
-    <section className="banner-admin card-light" aria-labelledby="banner-admin-title">
-      <div className="banner-admin-head">
-        <div>
-          <h2 id="banner-admin-title">Cover photos</h2>
-          <p>These photos slide across the top of every player&apos;s home page. Any photo works.</p>
-        </div>
-      </div>
-      <input ref={fileRef} type="file" accept={TYPES.join(',')} hidden onChange={(event) => picked(event, null)} />
-      <input ref={replaceRef} type="file" accept={TYPES.join(',')} hidden onChange={(event) => picked(event, replaceTarget.current)} />
+    <div className="hb-page">
+      <section className="hb-panel" aria-labelledby="banner-admin-title">
+        <header className="hb-head">
+          <div>
+            <h2 id="banner-admin-title">Cover photos</h2>
+            <p>These photos slide across the top of every player&apos;s home page.</p>
+          </div>
+          <span className="hb-count">{banners.length} of {maxBanners}</span>
+        </header>
+        <input ref={fileRef} type="file" accept={TYPES.join(',')} hidden onChange={(event) => picked(event, null)} />
+        <input ref={replaceRef} type="file" accept={TYPES.join(',')} hidden onChange={(event) => picked(event, replaceTarget.current)} />
 
-      {full ? (
-        <p className="banner-admin-full">You have {maxBanners} photos, which is the most. To use a new one, tap <b>Change photo</b> on any photo below.</p>
-      ) : (
-        <button
-          type="button"
-          className={`cover-drop${dropping ? ' is-over' : ''}`}
-          disabled={busy || preparing}
-          onClick={() => fileRef.current?.click()}
-          onDragOver={(event) => { event.preventDefault(); setDropping(true) }}
-          onDragLeave={() => setDropping(false)}
-          onDrop={drop}
-        >
-          <Icon name="upload" />
-          <strong>{preparing ? 'Opening your photo...' : 'Add a photo'}</strong>
-          <span className="cover-drop-touch">Tap here and pick a photo</span>
-          <span className="cover-drop-mouse">Click here to pick a photo, or drag one into this box</span>
-        </button>
-      )}
+        {pending && (
+          <CoverPhotoEditor
+            key={`${pending.file.name}-${pending.file.size}-${pending.file.lastModified}`}
+            photo={pending}
+            title={pending.target ? `Change photo ${pending.target.number}` : 'Add a photo'}
+            busy={busy || preparing}
+            error={pendingError}
+            onSave={savePending}
+            onChooseAgain={choosePendingAgain}
+            onCancel={() => { setPending(null); setPendingError('') }}
+          />
+        )}
 
-      {pending && (
-        <CoverPhotoEditor
-          key={`${pending.file.name}-${pending.file.size}-${pending.file.lastModified}`}
-          photo={pending}
-          title={pending.target ? `Change photo ${pending.target.number}` : 'Add a photo'}
-          busy={busy || preparing}
-          error={pendingError}
-          onSave={savePending}
-          onChooseAgain={choosePendingAgain}
-          onCancel={() => { setPending(null); setPendingError('') }}
-        />
-      )}
+        {status.message && <div ref={statusRef} className={`status-banner ${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.message}</div>}
 
-      {status.message && <div ref={statusRef} className={`status-banner ${status.type}`} role={status.type === 'error' ? 'alert' : 'status'}>{status.message}</div>}
-
-      {banners.length === 0 ? (
-        <p className="banner-admin-empty">No photos yet. Add your first one above.</p>
-      ) : (
-        <ol className="banner-admin-list">
+        <ol className="hb-list">
           {banners.map((banner, index) => (
-            <li key={banner.id} className={banner.isActive ? '' : 'is-hidden'}>
-              <span className="banner-admin-number">{index + 1}</span>
-              <button type="button" className="cover-photo-button" disabled={busy || preparing} onClick={() => chooseReplacement(banner, index)} aria-label={`Change photo ${index + 1}`}>
+            <li key={banner.id} className={`hb-card${banner.isActive ? '' : ' is-hidden'}`}>
+              <button type="button" className="hb-photo" disabled={busy || preparing} onClick={() => chooseReplacement(banner, index)} aria-label={`Change photo ${index + 1}`}>
                 <img src={config.REST_API.Banners.Image(banner.id, banner.version)} alt="" />
+                <span className="hb-number">{index + 1}</span>
+                <span className="hb-state">{banner.isActive ? 'Live' : 'Hidden'}</span>
               </button>
-              <div className="banner-admin-actions">
-                <button type="button" className="is-upload" disabled={busy || preparing} onClick={() => chooseReplacement(banner, index)}>
-                  <Icon name="upload" /> Change photo
-                </button>
-                <span className={`banner-admin-state${banner.isActive ? ' is-on' : ''}`}>{banner.isActive ? 'Players see this' : 'Hidden'}</span>
-                <button type="button" disabled={busy || index === 0} onClick={() => move(index, -1)} aria-label={`Move photo ${index + 1} up`}>↑ Up</button>
-                <button type="button" disabled={busy || index === banners.length - 1} onClick={() => move(index, 1)} aria-label={`Move photo ${index + 1} down`}>↓ Down</button>
-                <button type="button" disabled={busy} onClick={() => toggle(banner)}>{banner.isActive ? 'Hide' : 'Show'}</button>
-                {confirmDelete === banner.id ? (
-                  <>
-                    <button type="button" className="is-danger" disabled={busy}
-                      onClick={() => send(config.REST_API.Banners.ManageItem(banner.id), { method: 'DELETE', headers: headers() }, 'Photo deleted.')}>
-                      Yes, delete
-                    </button>
-                    <button type="button" disabled={busy} onClick={() => setConfirmDelete(null)}>Keep</button>
-                  </>
-                ) : (
-                  <button type="button" className="is-danger-outline" disabled={busy} onClick={() => setConfirmDelete(banner.id)}>Delete</button>
-                )}
-              </div>
+              {confirmDelete === banner.id ? (
+                <div className="hb-confirm" role="group" aria-label={`Delete photo ${index + 1}?`}>
+                  <b>Delete this photo?</b>
+                  <button type="button" disabled={busy} onClick={() => setConfirmDelete(null)}>Keep</button>
+                  <button type="button" className="is-danger" disabled={busy}
+                    onClick={() => send(config.REST_API.Banners.ManageItem(banner.id), { method: 'DELETE', headers: headers() }, 'Photo deleted.')}>
+                    Delete
+                  </button>
+                </div>
+              ) : (
+                <div className="hb-tools">
+                  <button type="button" disabled={busy || preparing} onClick={() => chooseReplacement(banner, index)} aria-label={`Change photo ${index + 1}`}><Icon name="image" />Change</button>
+                  <button type="button" disabled={busy || index === 0} onClick={() => move(index, -1)} aria-label={`Move photo ${index + 1} earlier`}><Icon name="chevron-left" />Earlier</button>
+                  <button type="button" disabled={busy || index === banners.length - 1} onClick={() => move(index, 1)} aria-label={`Move photo ${index + 1} later`}><Icon name="chevron" />Later</button>
+                  <button type="button" disabled={busy} onClick={() => toggle(banner)} aria-label={`${banner.isActive ? 'Hide' : 'Show'} photo ${index + 1}`}><Icon name={banner.isActive ? 'eyeOff' : 'eye'} />{banner.isActive ? 'Hide' : 'Show'}</button>
+                  <button type="button" className="is-delete" disabled={busy} onClick={() => setConfirmDelete(banner.id)} aria-label={`Delete photo ${index + 1}`}><Icon name="trash" />Delete</button>
+                </div>
+              )}
             </li>
           ))}
+          {!full && (
+            <li className="hb-add-place">
+              <button
+                type="button"
+                className={`hb-add${dropping ? ' is-over' : ''}`}
+                disabled={busy || preparing}
+                onClick={() => fileRef.current?.click()}
+                onDragOver={(event) => { event.preventDefault(); setDropping(true) }}
+                onDragLeave={() => setDropping(false)}
+                onDrop={drop}
+              >
+                <span className="hb-add-icon"><Icon name="plus" /></span>
+                <strong>{preparing ? 'Opening your photo...' : 'Add a photo'}</strong>
+                <span className="hb-add-hint">Any photo works<span className="hb-mouse">, or drag one here</span></span>
+              </button>
+            </li>
+          )}
         </ol>
-      )}
-    </section>
-    <section className="banner-admin card-light community-name-admin" aria-labelledby="community-name-title">
-      <div>
-        <h2 id="community-name-title">Community name</h2>
-        <p>Shown in bold under the cover photos on every player&apos;s home screen, with &ldquo;Official Gaming Community&rdquo; beneath it. Leave it empty to show nothing.</p>
+      </section>
+
+      <div className="hb-pair">
+        <RoomLogoEditor />
+        <section className="hb-panel" aria-labelledby="community-name-title">
+          <header className="hb-head">
+            <div>
+              <h2 id="community-name-title">Community name</h2>
+              <p>Shown under the cover photos. Leave it empty to show nothing.</p>
+            </div>
+          </header>
+          {community.draft.trim() && (
+            <div className="hb-preview" aria-label="Preview of what players will see">
+              <CommunityName name={community.draft.trim()} />
+            </div>
+          )}
+          <form className="hb-name" onSubmit={saveCommunityName}>
+            <span className="hb-field">
+              <input
+                id="community-name-input"
+                aria-labelledby="community-name-title"
+                type="text"
+                value={community.draft}
+                maxLength={community.max}
+                placeholder="e.g. BamBam Games"
+                autoComplete="off"
+                onChange={(event) => setCommunity((previous) => ({ ...previous, draft: event.target.value }))}
+              />
+              <small>{community.draft.length}/{community.max}</small>
+            </span>
+            <button type="submit" className="hb-main" disabled={nameBusy || !nameChanged}>{nameBusy ? 'Saving...' : 'Save'}</button>
+          </form>
+          {nameStatus.message && <div className={`status-banner ${nameStatus.type}`} role={nameStatus.type === 'error' ? 'alert' : 'status'}>{nameStatus.message}</div>}
+        </section>
       </div>
-      <form className="community-name-form" onSubmit={saveCommunityName}>
-        <input
-          id="community-name-input"
-          aria-labelledby="community-name-title"
-          type="text"
-          value={community.draft}
-          maxLength={community.max}
-          placeholder="e.g. BamBam Games"
-          autoComplete="off"
-          onChange={(event) => setCommunity((previous) => ({ ...previous, draft: event.target.value }))}
-        />
-        <button type="submit" className="banner-admin-add" disabled={nameBusy || !nameChanged}>{nameBusy ? 'Saving...' : 'Save name'}</button>
-      </form>
-      <p className="community-name-count">{community.draft.length} / {community.max}</p>
-      {community.draft.trim() && (
-        <div className="community-name-preview" aria-label="Preview of what players will see">
-          <CommunityName name={community.draft.trim()} />
-        </div>
-      )}
-      {nameStatus.message && <div className={`status-banner ${nameStatus.type}`} role={nameStatus.type === 'error' ? 'alert' : 'status'}>{nameStatus.message}</div>}
-    </section>
-    </>
+    </div>
   )
 }
 
