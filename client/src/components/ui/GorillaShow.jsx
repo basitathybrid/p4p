@@ -55,7 +55,11 @@ function Stage({ entrance }) {
   return createPortal(
     <div ref={stage} className="gorilla-stage" role="dialog" aria-modal="true" aria-label="The gorilla king">
       <canvas ref={canvas} aria-hidden="true" />
-      <span className="gorilla-skip">{quiet ? 'Tap for sound' : 'Tap to skip'}</span>
+      {quiet ? (
+        <span className="gorilla-skip is-quiet" role="img" aria-label="Sound is off. Tap to hear him.">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5l5 4v-13l-5 4H4z" fill="currentColor" /><path d="m16 9.5 5 5m0-5-5 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+        </span>
+      ) : <span className="gorilla-skip">Tap to skip</span>}
     </div>,
     document.body,
   )

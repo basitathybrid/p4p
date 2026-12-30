@@ -3,7 +3,7 @@
 // (GorillaOpening.jsx). GorillaShow.jsx draws him, outside the pages, so he stays while they change.
 
 import { gorillaGate } from '../setupRules.js'
-import { forgetOpening } from './opening.js'
+import { forgetOpening, setCame } from './opening.js'
 import { mayPlay } from './rules.js'
 import { closeSound, openSound } from './sound.js'
 
@@ -45,6 +45,7 @@ export async function gorillaEnters({ from, isReady }) {
   const ready = await Promise.race([mine.loading, new Promise((resolve) => setTimeout(resolve, LATE_MS, null))])
   if (!ready || mine.dropped || document.hidden) { closeSound(); return { showing: false, stop() {} } }
   mine.used = true
+  setCame()
   gorillaGate.set(false)
   return new Promise((resolve) => {
     const show = { ready, from, isReady, end: null }
@@ -55,6 +56,8 @@ export async function gorillaEnters({ from, isReady }) {
 
 // Out of the banner on Home and back into it. `ready` is his video and sound with the way to play them.
 export function gorillaVisits({ ready, from }) {
+  setCame()
+  openSound() // nothing was touched: some browsers and installed apps allow it all the same
   gorillaGate.set(false)
   set({ ready, from, goesBack: true, isReady: () => true, onStarted() {}, onCovered() {}, onEnd: () => { set(null); gorillaGate.set(true) } })
 }

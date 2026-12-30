@@ -1,34 +1,30 @@
-// Knows when the player has just opened the app, for the gorilla on Home: a new window, or back after a while.
+// Knows when the player opens the app and the gorilla is due on Home: at most once in three hours, on this device.
 
-import { isOpening } from './rules.js'
+import { isDue } from './rules.js'
 
-const SEEN_KEY = 'p4p_app_seen'
+const CAME_KEY = 'p4p_gorilla_came'
 const FRESH_MS = 15000 // later than this Home was not what they opened the app for
 
 let openedAt = 0
 const listeners = new Set()
 
 const look = () => {
-  try { if (isOpening(window.sessionStorage.getItem(SEEN_KEY))) openedAt = Date.now() } catch { /* nothing is remembered: he does not come */ }
-}
-const seen = () => {
-  // Loaded again for a new version before he came: it still counts as opened.
-  if (isJustOpened()) return
-  try { window.sessionStorage.setItem(SEEN_KEY, String(Date.now())) } catch { /* as above */ }
+  try { if (isDue(window.localStorage.getItem(CAME_KEY))) openedAt = Date.now() } catch { /* nothing is remembered: he does not come */ }
 }
 
 export const isJustOpened = () => openedAt > 0 && Date.now() - openedAt < FRESH_MS
-export function forgetOpening() {
-  openedAt = 0
-  seen()
+export const forgetOpening = () => { openedAt = 0 }
+export function setCame() {
+  forgetOpening()
+  try { window.localStorage.setItem(CAME_KEY, String(Date.now())) } catch { /* as above */ }
 }
 export function onOpening(listener) { listeners.add(listener); return () => listeners.delete(listener) }
 
+// A page that loads, or an app that comes back from the background.
 if (typeof window !== 'undefined') {
   look()
-  window.addEventListener('pagehide', seen)
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { seen(); return }
+    if (document.hidden) return
     look()
     if (isJustOpened()) listeners.forEach((listener) => listener())
   })

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { isOpening, mayPlay, sharpness, startPlace } from './rules.js'
+import { isDue, mayPlay, sharpness, startPlace } from './rules.js'
 
 test('not with less movement asked for, nor on a slow or saving connection', () => {
   assert.equal(mayPlay(), true)
@@ -22,10 +22,12 @@ test('he comes out of the logo, or the middle when it is out of sight', () => {
   assert.equal(startPlace(null, 1440, 900).w, 60)
 })
 
-test('opening the app: a new window or back after half an hour, not a page that loads again', () => {
+test('opening the app: again after three hours', () => {
   const now = Date.UTC(2026, 11, 30, 18)
-  assert.equal(isOpening(null, now), true)
-  assert.equal(isOpening(String(now - 5000), now), false)
-  assert.equal(isOpening(String(now - 29 * 60000), now), false)
-  assert.equal(isOpening(String(now - 30 * 60000), now), true)
+  const hours = (count) => String(now - count * 3600000)
+  assert.equal(isDue(null, now), true)
+  assert.equal(isDue(hours(0), now), false)
+  assert.equal(isDue(hours(2.9), now), false)
+  assert.equal(isDue(hours(3), now), true)
+  assert.equal(isDue(hours(-5), now), true)
 })

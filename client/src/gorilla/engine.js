@@ -121,6 +121,21 @@ export function gorilla({ canvas, video, banner, W, H, D = 2, sound, onCovered, 
     x.globalCompositeOperation = 'source-over'
   }
 
+  // The back of a piece: polished gold, whose shine runs over it while it turns (Damian, 2026-12-30). The gold of the
+  // app's titles, with the deep amber of his crown at the ends.
+  const edge = 'rgba(255,224,138,.95)'
+  const turnOf = (piece, f) => Math.sign(piece.spin || 1) * (4.2 + Math.abs(piece.spin) * 1.5) * f
+  function gold(piece, turn) {
+    const R = piece.R ||= Math.max(...piece.p.map((q) => Math.hypot(q[0] - piece.m[0], q[1] - piece.m[1])))
+    const g = x.createLinearGradient(-R, -R * .8, R, R * .8), at = .5 + .34 * Math.sin(turn * 1.3 + piece.tone * 6)
+    g.addColorStop(0, '#a85208'); g.addColorStop(at * .5, '#f08c10'); g.addColorStop(at - .1, '#ffcf45'); g.addColorStop(at, '#fff6cf'); g.addColorStop(at + .1, '#ffcf45')
+    g.addColorStop(at + (1 - at) * .55, '#f08c10'); g.addColorStop(at + (1 - at) * .8, '#ffb52a'); g.addColorStop(1, '#7c3a06')
+    return g
+  }
+  const outline = (piece) => { x.beginPath(); piece.p.forEach((q, n) => (n ? x.lineTo(q[0] - piece.m[0], q[1] - piece.m[1]) : x.moveTo(q[0] - piece.m[0], q[1] - piece.m[1]))); x.closePath() }
+  // Seen from the side a piece is a thin line, never nothing.
+  const flat = (turn) => { const c = Math.cos(turn); return Math.abs(c) < .06 ? .06 * (Math.sign(c) || 1) : c }
+
   // The pieces fall towards the player and down; behind them is the page.
   function drawFall(fall, dt) {
     x.setTransform(D, 0, 0, D, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = 'source-over'
@@ -131,13 +146,15 @@ export function gorilla({ canvas, video, banner, W, H, D = 2, sound, onCovered, 
       if (fade <= 0) continue
       const push = f * .35, px = piece.m[0] + (piece.m[0] - cx) * push + piece.vx * f * .4, py = piece.m[1] + (piece.m[1] - cy) * push + (piece.vy * .7 * f + 1700 * f * f) * unit
       if (py > H * 1.7) continue
-      const near = 1 + f * .22
-      x.save(); x.globalAlpha = fade; x.translate(px, py); x.rotate(piece.spin * f * .5); x.scale(near, near * (Math.cos(piece.spin * f * .9) * .85 + .15)); x.translate(-piece.m[0], -piece.m[1])
+      const near = 1 + f * .22, turn = turnOf(piece, f), side = flat(turn)
+      x.save(); x.globalAlpha = fade; x.translate(px, py); x.rotate(piece.spin * f * .5); x.scale(near, near * side)
+      if (side < 0) { outline(piece); x.fillStyle = gold(piece, turn); x.fill(); x.strokeStyle = edge; x.lineWidth = 1.3 * unit; x.stroke(); x.restore(); continue }
+      x.translate(-piece.m[0], -piece.m[1])
       x.beginPath(); piece.p.forEach((q, n) => (n ? x.lineTo(...q) : x.moveTo(...q))); x.closePath()
       x.fillStyle = glass; x.fill()
-      const shine = clamp(f * 5) * (.06 + piece.tone * .16); x.fillStyle = `rgba(215,225,255,${shine})`; x.fill()
+      const shine = clamp(f * 5) * (.06 + piece.tone * .16); x.fillStyle = `rgba(255,226,160,${shine})`; x.fill()
       // Until a piece moves, its own colour closes the thin line to the next one.
-      x.strokeStyle = f > 0 ? 'rgba(255,255,255,.75)' : glass; x.lineWidth = f > 0 ? 1.1 * unit : 1.5; x.stroke(); x.restore()
+      x.strokeStyle = f > 0 ? edge : glass; x.lineWidth = f > 0 ? 1.1 * unit : 1.5; x.stroke(); x.restore()
     }
     sparkle(dt)
     const flash = .55 * Math.exp(-fall * 22)
@@ -151,9 +168,10 @@ export function gorilla({ canvas, video, banner, W, H, D = 2, sound, onCovered, 
       if (fade <= 0) continue
       const px = piece.m[0] + piece.vx * f * .5, py = piece.m[1] + (piece.vy * f + 1900 * f * f) * unit
       if (py > H + 200) continue
-      x.save(); x.translate(px, py); x.rotate(piece.spin * f); x.scale(1 - f * .15, Math.cos(piece.spin * f * .8) * .9 + .1)
-      x.beginPath(); piece.p.forEach((q, i) => (i ? x.lineTo(q[0] - piece.m[0], q[1] - piece.m[1]) : x.moveTo(q[0] - piece.m[0], q[1] - piece.m[1]))); x.closePath()
-      x.fillStyle = `rgba(${piece.tone > .5 ? '225,232,255' : '120,90,190'},${(.1 + piece.tone * .22) * fade})`; x.fill(); x.strokeStyle = `rgba(255,255,255,${.75 * fade})`; x.lineWidth = 1.1 * unit; x.stroke(); x.restore()
+      const turn = turnOf(piece, f), side = flat(turn)
+      x.save(); x.globalAlpha = fade; x.translate(px, py); x.rotate(piece.spin * f * .6); x.scale(1 - f * .15, side * (1 - f * .15))
+      outline(piece)
+      x.fillStyle = side < 0 ? gold(piece, turn) : `rgba(${piece.tone > .5 ? '255,232,178' : '120,90,190'},${.12 + piece.tone * .22})`; x.fill(); x.strokeStyle = edge; x.lineWidth = 1.2 * unit; x.stroke(); x.restore()
     }
   }
 

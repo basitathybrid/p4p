@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { allowed, gorillaVisits } from '../../gorilla/entrance'
 import { forgetOpening, isJustOpened, onOpening } from '../../gorilla/opening'
+import { closeSound, openSound } from '../../gorilla/sound'
 import { useRoomFeatures } from '../../roomFeatures'
 import { gorillaGate } from '../../setupRules'
 
@@ -19,7 +20,7 @@ function bannerPlace() {
 const bannerIsThere = () => !document.querySelector('.global-loader') && [...document.querySelectorAll('.cm-banners.is-home img')].some((picture) => picture.complete && picture.naturalWidth)
 
 // On Home, first of all: a player who opens the app already signed in sees the gorilla king leap out of the banner and
-// back into it. Not after a tap on the room (he came out of its logo), nor when a page only loads again.
+// back into it, at most once in three hours. His coming out of the room's logo counts too.
 export function GorillaOpening() {
   const { features } = useRoomFeatures('customer')
   const known = Object.keys(features).length > 0
@@ -35,7 +36,11 @@ export function GorillaOpening() {
     let gone = false
     let look = 0
     let loaded = null
-    const giveUp = () => { gone = true; clearInterval(look); loaded?.forget(); goOn() }
+    // Any touch while the app is still opening already allows his sound.
+    const touches = ['touchend', 'click', 'keydown']
+    touches.forEach((name) => window.addEventListener(name, openSound))
+    const listenNoMore = () => touches.forEach((name) => window.removeEventListener(name, openSound))
+    const giveUp = () => { gone = true; listenNoMore(); closeSound(); clearInterval(look); loaded?.forget(); goOn() }
     const timer = setTimeout(giveUp, known ? VIDEO_MS : FEATURES_MS)
     if (known) {
       import('../../gorilla/show').then(async ({ play, prepare }) => {
@@ -47,7 +52,7 @@ export function GorillaOpening() {
           gone = true
           clearInterval(look)
           clearTimeout(timer)
-          forgetOpening()
+          listenNoMore()
           gorillaVisits({ ready, from: bannerPlace() })
         }, 60)
       }).catch(() => { if (!gone) giveUp() })
@@ -56,6 +61,8 @@ export function GorillaOpening() {
       clearTimeout(timer)
       if (gone) return
       gone = true
+      listenNoMore()
+      closeSound()
       clearInterval(look)
       loaded?.forget()
       gorillaGate.set(true)

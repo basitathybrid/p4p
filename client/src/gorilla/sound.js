@@ -5,15 +5,16 @@ let context = null
 // Called inside the tap.
 export function openSound() {
   try {
-    if (!context || context.state === 'closed') {
-      context = new (window.AudioContext || window.webkitAudioContext)()
-      // Some iPhones open the sound only when something is played, so a silent moment is.
+    if (!context || context.state === 'closed') context = new (window.AudioContext || window.webkitAudioContext)()
+    if (context.state !== 'running') {
+      const opened = context.resume().catch(() => {})
+      // Some iPhones open the sound only when something is played inside the touch, so a silent moment is.
       const silent = context.createBufferSource()
       silent.buffer = context.createBuffer(1, 1, 22050)
       silent.connect(context.destination)
       silent.start(0)
+      return opened
     }
-    if (context.state !== 'running') return context.resume().catch(() => {})
   } catch { context = null }
   return Promise.resolve()
 }
