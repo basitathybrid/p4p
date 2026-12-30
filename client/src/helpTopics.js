@@ -42,7 +42,7 @@ export function helpTopics(facts = {}, isOn = () => true) {
     {
       id: 'deposits', picture: 'transactions', title: 'Deposits', short: 'Add funds and track your deposits.',
       flow: ['deposits', 'transactions', 'tiers'],
-      steps: ['Send your deposit with PayFe, the way your gameroom told you.', 'Use the same phone number as here, so we know it is yours.', 'It shows under Transactions, usually within 15 minutes, and counts toward your tier.'],
+      steps: ['Send your deposit with PayFe, the way your gameroom told you.', 'Use the same phone number as here, so we know it is yours. New number on PayFe? Change it here too: View My Profile, then Change.', 'It shows under Transactions, usually within 15 minutes, and counts toward your tier.'],
       link: { to: '/customer/transactions', label: 'My transactions' },
     },
     {

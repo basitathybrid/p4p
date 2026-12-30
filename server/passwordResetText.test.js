@@ -34,6 +34,7 @@ async function start(t) {
     if (sql.includes('SELECT 1 FROM customers')) return [accounts.has(params[0]) ? [{ 1: 1 }] : []];
     if (sql.includes('UPDATE customers SET password_hash = ? WHERE phone = ?')) { accounts.set(params[1], params[0]); return [{ affectedRows: 1 }]; }
     if (sql.includes('DELETE FROM player_passkeys WHERE phone = ?')) { passkeysRemoved.push(params[0]); return [{ affectedRows: 1 }]; }
+    if (sql.includes('UPDATE player_phone_changes')) return [{ affectedRows: 0 }];
     throw new Error(`Unexpected query: ${sql}`);
   });
   const server = app.listen(0);

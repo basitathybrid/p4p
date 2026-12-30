@@ -1,0 +1,41 @@
+// Players who changed their phone number (phoneChange.js). For KEEP_DAYS after the change the old
+// number still belongs to them: PayFe may send a deposit under it a little later, and nobody else
+// can sign up with it. After that it is free; phone companies keep a number at least 45 days.
+const db = require('./db');
+
+const KEEP_DAYS = 30;
+
+const utcMs = (value) => Date.parse(`${String(value).replace(' ', 'T').slice(0, 19)}Z`);
+
+// Pure: the number a deposit made at `at` (UTC) belongs to now. Changes are in the order they were
+// made; only later ones are followed, so going back to an old number does not go round in circles.
+function currentPhone(changes, phone, at) {
+  let now = String(phone);
+  for (const change of changes) {
+    if (change.oldPhone === now && !(utcMs(at) > utcMs(change.changedAt) + KEEP_DAYS * 86400000)) now = change.newPhone;
+  }
+  return now;
+}
+
+// Returns (phone, atUtc) => phone for a batch of deposits. `at` that cannot be read counts as before the change.
+async function loadMovedPhones(conn = db) {
+  const [rows] = await conn.query(
+    `SELECT old_phone AS oldPhone, new_phone AS newPhone, DATE_FORMAT(decided_at_utc, '%Y-%m-%d %H:%i:%s') AS changedAt
+     FROM player_phone_changes WHERE status = 'approved' ORDER BY decided_at_utc, id`,
+  );
+  return (phone, at) => (rows.length ? currentPhone(rows, phone, at) : String(phone));
+}
+
+// The change that took this number away in the last KEEP_DAYS, while that player still exists.
+async function recentlyMoved(phone, conn = db) {
+  const [[row]] = await conn.query(
+    `SELECT c.new_phone AS newPhone, player.password_hash AS passwordHash FROM player_phone_changes c
+     JOIN customers player ON player.phone = c.new_phone
+     WHERE c.old_phone = ? AND c.status = 'approved' AND c.decided_at_utc > UTC_TIMESTAMP() - INTERVAL ? DAY
+     ORDER BY c.id DESC LIMIT 1`,
+    [phone, KEEP_DAYS],
+  );
+  return row || null;
+}
+
+module.exports = { KEEP_DAYS, currentPhone, loadMovedPhones, recentlyMoved };

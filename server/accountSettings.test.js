@@ -60,6 +60,7 @@ test('customers and supervisors can update their own account names and emails', 
       return [{ affectedRows: 1 }];
     }
     if (sql.includes('FROM supervisors') && sql.includes('WHERE id = ?')) return [[supervisor]];
+    if (sql.includes('UPDATE player_phone_changes')) return [{ affectedRows: 0 }];
     throw new Error(`Unexpected query: ${sql}`);
   };
   db.getConnection = async () => {

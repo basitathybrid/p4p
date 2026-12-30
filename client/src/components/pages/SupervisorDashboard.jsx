@@ -16,6 +16,7 @@ import { useRoomFeatures } from '../../roomFeatures'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
 import { ReviewButton, ReviewField, ReviewNote, ReviewPlayer, ReviewTop } from '../ui/ReviewSheet'
 import { StaffPushLine } from '../ui/StaffPush'
+import { PhoneChangeRequests } from '../ui/PhoneChangeRequests'
 import { SupervisorMobileHome } from '../ui/SupervisorMobileHome'
 import { RoomLinkBox } from '../ui/RoomLinkBox'
 import { FeedHomeSection } from '../feed/CustomerFeed'
@@ -749,6 +750,7 @@ export function SupervisorApprovalsPage() {
           <p>Review applications, update customer details, and record approval decisions.</p>
         </div>
       </div>
+      <PhoneChangeRequests />
       <SupervisorTable approvalsOnly />
     </AppLayout>
   )

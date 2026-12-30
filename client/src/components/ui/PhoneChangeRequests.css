@@ -1,0 +1,15 @@
+/* New phone numbers on Members Approval. The cards and buttons are those of the gameroom requests. */
+.pc-card { margin-bottom: 16px; }
+.pc-numbers { display: flex; align-items: center; gap: 14px; margin: 0; }
+.pc-numbers > svg { flex: none; width: 20px; height: 20px; color: #ffd975; }
+.pc-numbers > div { min-width: 0; }
+.pc-numbers dt { color: #dda6ff; font-size: .76rem; font-weight: 700; }
+.pc-numbers dd { margin: 0; color: #fff; font-size: 1rem; font-weight: 800; white-space: nowrap; }
+.pc-numbers small { color: #c9bfe3; font-size: .78rem; }
+.pc-proof { display: flex; align-items: center; gap: 7px; margin: 0; color: #7ee8a8; font-size: .84rem; line-height: 1.35; }
+.pc-proof svg { flex: none; width: 16px; height: 16px; }
+@media (max-width: 400px) {
+  .pc-numbers { gap: 8px; }
+  .pc-numbers > svg { width: 15px; height: 15px; }
+  .pc-numbers dd { font-size: .88rem; }
+}

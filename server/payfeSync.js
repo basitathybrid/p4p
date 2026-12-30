@@ -13,6 +13,7 @@ const { fetchReport, formatPayfeUtc, readConfig } = require('./payfeClient');
 const { processReport, planChanges } = require('./payfeReport');
 const { requireSupervisorAuth } = require('./auth');
 const { isPlatformOwner } = require('./roomFeatures');
+const { loadMovedPhones } = require('./movedPhones');
 const { writeAuditLog } = require('./auditLog');
 const { applyPayfeRewards, firstFullDay, getRewardsSetting } = require('./payfeRewards');
 const { toEasternWallTime } = require('./easternTime');
@@ -148,6 +149,9 @@ async function loadStoredSends(conn, gameRoomId, transactionIds) {
 
 async function saveRoom(conn, gameRoomId, transactions) {
   if (!transactions.length) return { inserted: 0, updated: 0, unchanged: 0, statusChanges: 0 };
+  // A deposit under a number the player has just changed is still theirs.
+  const phoneNow = await loadMovedPhones(conn);
+  for (const transaction of transactions) transaction.phone = phoneNow(transaction.phone, transaction.occurredAtUtc);
   const references = transactions.map((transaction) => transaction.referenceId);
   const transactionIds = [...new Set(transactions.map((transaction) => transaction.transactionId))];
   const [storedRows] = await conn.query(

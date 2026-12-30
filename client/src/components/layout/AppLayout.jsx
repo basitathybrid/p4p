@@ -405,7 +405,7 @@ function AppShell({ route, messengerOnly, children }) {
         const data = await response.json().catch(() => null)
         // The room's master switched this staff account off, or the game room was frozen: sign out
         // at once.
-        if (response.status === 401 && ['ACCOUNT_OFF', 'ROOM_FROZEN'].includes(data?.code)) {
+        if (response.status === 401 && ['ACCOUNT_OFF', 'ROOM_FROZEN', 'NUMBER_CHANGED'].includes(data?.code)) {
           window.sessionStorage.setItem('p4p_login_notice', data.message)
           handleLogout()
           return

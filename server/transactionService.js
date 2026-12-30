@@ -8,6 +8,7 @@ const { DEFAULT_THRESHOLDS, getTierThresholds, tierForVolume: calculateTier } = 
 const { createTierChangeNotification } = require('./notificationService');
 const { freeTierNow, liftedTier } = require('./tierWelcome');
 const { toEasternWallTime } = require('./easternTime');
+const { loadMovedPhones } = require('./movedPhones');
 
 const TRANSACTION_TYPES = new Set(['buy', 'send', 'receive', 'sell']);
 const REQUIRED_HEADERS = [
@@ -258,13 +259,16 @@ async function importTransactions(csv, actor, gameRoomId, { fileName = '' } = {}
     );
     const freezes = (freezeRows || []).map((row) => [toEasternWallTime(row.from_utc), row.to_utc ? toEasternWallTime(row.to_utc) : '9999']);
 
+    // (These times are US Eastern; a few hours do not matter for the 30 days.)
+    const phoneNow = await loadMovedPhones(conn);
+
     for (const row of parsedRows) {
       if (row.error) {
         report.invalid.push({ row: row.rowNumber, reason: row.error });
         continue;
       }
 
-      const normalizedPhone = normalizePhone(row.phone);
+      const normalizedPhone = phoneNow(normalizePhone(row.phone), row.transactionDate);
       if (!approvedPhones.has(normalizedPhone)) {
         report.unmatched.push({ row: row.rowNumber, transactionId: row.transactionId, phone: row.phone });
         continue;

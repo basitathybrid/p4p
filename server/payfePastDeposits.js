@@ -8,6 +8,7 @@
 const db = require('./db');
 const { fetchReport, formatPayfeUtc } = require('./payfeClient');
 const { processReport } = require('./payfeReport');
+const { loadMovedPhones } = require('./movedPhones');
 
 // PayFe's own report starts on October 15, 2026.
 const FIRST_DAY = Date.parse('2026-10-01T00:00:00Z');
@@ -30,9 +31,10 @@ async function saveWeek(conn, room, rows, end, finished) {
   const isRefund = (item) => item.kind === 'refund' || (sends.has(item.transactionId) && sends.get(item.transactionId).referenceId !== item.referenceId);
   const deposits = completed.filter((item) => item.type === 'send' && !isRefund(item));
   if (deposits.length) {
+    const phoneNow = await loadMovedPhones(conn);
     await conn.query(
       'INSERT IGNORE INTO payfe_past_deposits (reference_id, transaction_id, game_room_id, phone, amount_usd, occurred_at_utc) VALUES ?',
-      [deposits.map((item) => [item.referenceId, item.transactionId, room.id, item.phone, item.amountUsd, item.occurredAtUtc])],
+      [deposits.map((item) => [item.referenceId, item.transactionId, room.id, phoneNow(item.phone, item.occurredAtUtc), item.amountUsd, item.occurredAtUtc])],
     );
   }
   const refunded = completed.filter(isRefund).map((item) => item.transactionId);

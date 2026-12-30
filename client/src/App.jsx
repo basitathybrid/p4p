@@ -109,7 +109,7 @@ function ProtectedRoute({ children, allowedRole }) {
         const data = await response.json().catch(() => null)
         // The room's master switched this staff account off, or the game room was frozen: say so
         // on the login page.
-        if (response.status === 401 && ['ACCOUNT_OFF', 'ROOM_FROZEN'].includes(data?.code)) window.sessionStorage.setItem('p4p_login_notice', data.message)
+        if (response.status === 401 && ['ACCOUNT_OFF', 'ROOM_FROZEN', 'NUMBER_CHANGED'].includes(data?.code)) window.sessionStorage.setItem('p4p_login_notice', data.message)
         if (response.ok && data?.role === allowedRole) {
           setWaiting(Boolean(data.waiting))
           setMessengerOnly(Boolean(data.messengerOnly))

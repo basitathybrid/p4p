@@ -6,6 +6,7 @@ import { shareText } from '../../referrals'
 import { useRemembered } from '../../useRemembered'
 import { requestJson } from '../pages/GameCredit'
 import lion from '../../assets/perk-lion.svg'
+import { PhoneChange } from './PhoneChange'
 import { PictureButton } from './PictureButton'
 import { Popup } from './Popup'
 import { QrCode } from './QrCode'
@@ -216,7 +217,7 @@ export function PerkPass({ application, tier, profileImage }) {
       <div className="pp-details">
         <dl className="pp-box pp-rows">
           <div><dt><Drawing name="user" />Name</dt><dd>{player.name || '—'}</dd></div>
-          <div><dt><Drawing name="phone" />Phone Number</dt><dd>{player.phone || '—'}</dd></div>
+          <div><dt><Drawing name="phone" />Phone Number</dt><dd className="pp-phone"><span>{player.phone || '—'}</span><PhoneChange /></dd></div>
           <div><dt><Drawing name="mail" />Email Address</dt><dd>{player.email || '—'}</dd></div>
         </dl>
         <section className="pp-box pp-social" aria-label="Social links">

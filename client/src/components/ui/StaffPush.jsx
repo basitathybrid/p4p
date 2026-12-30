@@ -15,6 +15,7 @@ const KINDS = [
   { kind: 'chat', label: 'Chat messages', note: 'A player wrote and nobody has read it yet', path: '/supervisor/chat' },
   { kind: 'birthday', label: 'Birthday Freeplay', note: 'A birthday today, or an ID to check', path: '/supervisor/birthday-freeplay' },
   { kind: 'referrals', label: 'Referral bonuses', note: 'A bonus is ready for your approval', path: '/supervisor/referrals' },
+  { kind: 'phones', label: 'New phone numbers', note: 'A player asked to change their phone number', path: '/supervisor/approvals' },
   { kind: 'gamerooms', label: 'Gameroom requests', note: 'A gameroom wants to join Play4Perks', path: '/supervisor/features', ownerOnly: true },
   { kind: 'features', label: 'Feature requests', note: 'A game room asks for something new', path: '/supervisor/feature-requests', ownerOnly: true },
 ]

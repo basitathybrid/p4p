@@ -89,6 +89,7 @@ const {
 const { flagPlayerForPayfeRewards } = require('./payfeRewards');
 const passwordReset = require('./passwordReset');
 const signupProblems = require('./signupProblems');
+const phoneChange = require('./phoneChange');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -101,6 +102,8 @@ app.use(roomChanges.watchChanges);
 app.use('/api/updates', roomChanges.router);
 app.use('/api/features', roomFeaturesRouter);
 app.use('/api/staff', require('./staff').router);
+app.use('/api/customer/phone-change', phoneChange.playerRouter);
+app.use('/api/phone-changes', phoneChange.staffRouter);
 app.use('/api/payfe-sync', payfeSyncRouter);
 app.get('/api/support-video/:token', playVideo);
 app.use('/api/support', requireFeature('support_chat'), lockPlayerChat, supportChatRouter);
@@ -383,13 +386,15 @@ app.post('/api/signup/request', async (req, res) => {
     if (!created.success) {
       if (REFUSED[created.code]) signupProblems.noteRefused(payload, REFUSED[created.code]);
       if (created.code === 'TOO_MANY_TRIES') return tooManyTexts(res, created.retryAfterSeconds);
-      const statusCode = ['PHONE_EXISTS', 'ACCOUNT_EXISTS'].includes(created.code) ? 409 : created.code === 'SIGNUP_LOCKED' ? 423 : 400;
+      const statusCode = ['PHONE_EXISTS', 'ACCOUNT_EXISTS', 'NUMBER_CHANGED'].includes(created.code) ? 409 : created.code === 'SIGNUP_LOCKED' ? 423 : 400;
       const message = created.code === 'INVALID_PASSWORD'
         ? 'Password must be at least 8 characters.'
         : created.code === 'INVALID_GAME_ROOM'
           ? 'We could not find that game room ID. Check the number with your game room.'
         : created.code === 'INVALID_REFERRAL_CODE'
           ? 'That referral code does not work for this game room. Check it, or leave it empty.'
+        : created.code === 'NUMBER_CHANGED'
+          ? 'This number was changed to a new one a short time ago. Log in with the new number.'
         : created.code === 'PHONE_EXISTS'
           ? 'This phone number is already registered.'
         : created.code === 'ACCOUNT_EXISTS'
@@ -587,6 +592,10 @@ app.post('/api/auth/login', async (req, res) => {
         code: 'SIGNUP_UNFINISHED',
         message: 'You did not finish signing up: the code from the text message was never entered. Please sign up again and we will text you a new code.',
       });
+    }
+
+    if (customerResult.code === 'NUMBER_CHANGED') {
+      return res.status(409).json({ success: false, code: 'NUMBER_CHANGED', message: 'Your phone number was changed. Log in with your new number and the same password.' });
     }
 
     return res.status(401).json({

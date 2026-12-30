@@ -29,8 +29,8 @@ export function requestProblems(form, hasProof) {
   return problems
 }
 
-// 12125550100 as people write it.
+// 12125550100 as people write it. The space does not break, so a number stays on one line.
 export function niceUsPhone(phone) {
   const digits = String(phone).replace(/\D/g, '').replace(/^1(?=\d{10}$)/, '')
-  return digits.length === 10 ? `(${digits.slice(0, 3)}) ${digits.slice(3, 6)}-${digits.slice(6)}` : String(phone)
+  return digits.length === 10 ? `(${digits.slice(0, 3)})\u00a0${digits.slice(3, 6)}-${digits.slice(6)}` : String(phone)
 }

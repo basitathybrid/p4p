@@ -67,6 +67,17 @@
 .pp-rows > div + div { border-top: 1px solid rgba(190, 120, 255, .3); }
 .pp-rows dt { display: flex; align-items: center; gap: 9px; color: #dda6ff; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
 .pp-rows dd { overflow-wrap: anywhere; color: #fff; font-size: 14px; font-weight: 700; line-height: 1.25; }
+.pp-phone { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pp .pp-change { position: relative; flex: none; padding: 5px 11px; border: 1px solid rgba(255, 201, 60, .75); border-radius: 99px; background: rgba(123, 32, 255, .3); color: #ffe08a; font: inherit; font-size: 12px; font-weight: 800; line-height: 1.2; cursor: pointer; }
+.pp .pp-change::after { content: ''; position: absolute; inset: -9px -6px; }
+.pp-phone > span { white-space: nowrap; }
+@media (max-width: 360px) {
+  .pp-rows > div:has(.pp-phone) { gap: 6px; }
+  .pp-rows .pp-phone { gap: 5px; font-size: 12.5px; }
+  .pp .pp-change { padding: 5px 8px; font-size: 11.5px; }
+}
+.pp .pp-change.is-waiting { border-color: #7ee8a8; color: #7ee8a8; }
+.pp .pp-change:focus-visible { outline: 2px solid #ffd95a; outline-offset: 2px; }
 .pp-box svg { flex: none; }
 .pp-rows dt svg { width: 19px; height: 19px; color: #ffd23f; }
 .pp-social { display: flex; align-items: center; gap: 10px; min-height: 58px; padding: 6px 4px 6px 14px; border-color: #c06bff; }
@@ -129,4 +140,8 @@
 .pp-form input { box-sizing: border-box; width: 100%; min-height: 46px; padding: 0 14px; border: 1px solid rgba(200, 140, 255, .55); border-radius: 12px; background: #12032a; color: #fff; font: inherit; font-size: 16px; font-weight: 600; }
 .pp-form input:focus-visible { outline: 2px solid #ffd95a; outline-offset: 1px; }
 .pp-form .pp-error { margin: 0; color: #ff9da6; }
+.pp-form h2 + .pp-error { margin-top: 12px; }
 .pp-save { min-height: 46px; border: 0; border-radius: 99px; background: linear-gradient(180deg, #ffe08a, #f5a81c); color: #2a0d4f; font: inherit; font-size: 15px; font-weight: 800; cursor: pointer; }
+.pp-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
+.pp-form .pp-links button { min-height: 40px; padding: 0 4px; border: 0; background: none; color: #ffd95a; font: inherit; font-size: 13.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pp-form .pp-links button:disabled { color: #b7a8d6; text-decoration: none; cursor: default; }

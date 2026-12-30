@@ -5,6 +5,7 @@ const { notifySignupPending } = require('./notificationService');
 const { findRoomByCode, listMemberships } = require('./gameRooms');
 const { flagPlayerForPayfeRewards } = require('./payfeRewards');
 const referrals = require('./referrals');
+const { recentlyMoved } = require('./movedPhones');
 
 const MAX_ATTEMPTS = 3;
 const MIN_PASSWORD_LENGTH = 8;
@@ -150,6 +151,9 @@ async function loginCustomer(phone, password) {
     // They never typed their sign-up code. Only said to someone who knows the password they chose.
     const [[unfinished]] = await db.query('SELECT password_hash FROM signup_sessions WHERE phone = ?', [normalizedPhone]);
     const theirs = unfinished?.password_hash && await bcrypt.compare(String(password), unfinished.password_hash);
+    // Their number was changed. Also only said to someone who knows the password.
+    const moved = theirs ? null : await recentlyMoved(normalizedPhone);
+    if (moved && await bcrypt.compare(String(password), moved.passwordHash)) return { success: false, code: 'NUMBER_CHANGED' };
     return { success: false, code: theirs ? 'SIGNUP_UNFINISHED' : 'INVALID_CREDENTIALS' };
   }
 
@@ -165,6 +169,8 @@ async function loginCustomer(phone, password) {
 async function updateCustomerPassword(phone, password) {
   const passwordHash = await bcrypt.hash(String(password), 10);
   await db.query('UPDATE customers SET password_hash = ? WHERE phone = ?', [passwordHash, normalizePhone(phone)]);
+  // Whoever knew the old password may have asked for another phone number.
+  await db.query("UPDATE player_phone_changes SET status = 'cancelled', decided_at_utc = UTC_TIMESTAMP() WHERE old_phone = ? AND status = 'pending'", [normalizePhone(phone)]);
 }
 
 // takeText (optional) counts the text about to be sent: { ok, retryAfterSeconds }. It is asked last,
@@ -224,6 +230,9 @@ async function createSignupSession(payload, { takeText } = {}) {
     if (!referral || referral.gameRoomId !== room.id) return { success: false, code: 'INVALID_REFERRAL_CODE' };
     referralCode = referral.code;
   }
+
+  // Another player's number until a short time ago: deposits under it may still be theirs.
+  if (await recentlyMoved(phone)) return { success: false, code: 'NUMBER_CHANGED' };
 
   const otpCode = generateOtpCode();
   const passwordHash = await bcrypt.hash(String(payload.password), 10);

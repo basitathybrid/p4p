@@ -2103,6 +2103,29 @@ const MIGRATIONS = [
       if (!columns.length) await conn.query('ALTER TABLE basic_users ADD COLUMN access_areas VARCHAR(255) NULL');
     },
   },
+  {
+    // Players who ask for another phone number, and the changes made (phoneChange.js, movedPhones.js).
+    // One request at a time per player, and per new number.
+    id: '086_player_phone_changes',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS player_phone_changes (
+        id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+        old_phone VARCHAR(20) NOT NULL,
+        new_phone VARCHAR(20) NOT NULL,
+        asked_room_id INT UNSIGNED NOT NULL,
+        status ENUM('pending', 'approved', 'rejected', 'cancelled') NOT NULL DEFAULT 'pending',
+        created_at_utc DATETIME NOT NULL,
+        decided_at_utc DATETIME NULL,
+        decided_by VARCHAR(255) NULL,
+        waiting_old VARCHAR(20) GENERATED ALWAYS AS (CASE WHEN status = 'pending' THEN old_phone END) STORED,
+        waiting_new VARCHAR(20) GENERATED ALWAYS AS (CASE WHEN status = 'pending' THEN new_phone END) STORED,
+        UNIQUE KEY uq_phone_change_old (waiting_old),
+        UNIQUE KEY uq_phone_change_new (waiting_new),
+        KEY idx_phone_change_old (old_phone, status),
+        KEY idx_phone_change_new (new_phone, status)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

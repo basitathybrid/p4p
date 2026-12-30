@@ -49,6 +49,11 @@ const TASKS = {
     value: (row) => Number(row.eventKey.split(':')[1]) || 0,
     open: "SELECT run_id AS value FROM promo_awards WHERE game_room_id = ? AND run_id IN (?) AND status = 'waiting'",
   },
+  // About the player, not one room: whichever of their rooms answers, all are done.
+  phones: {
+    value: (row) => idOf(row, 'requestId'),
+    open: "SELECT id AS value FROM player_phone_changes WHERE ? > 0 AND id IN (?) AND status = 'pending'",
+  },
   // Asked of the platform owner, so not tied to the room the alert is in.
   gamerooms: {
     value: (row) => idOf(row, 'requestId'),
@@ -62,7 +67,7 @@ const TASKS = {
 
 const BY_KIND = {
   signup: 'players', player_details: 'players', game_credit: 'claims', game_account: 'accounts', birthday_id: 'ids',
-  birthday_freeplay_day: 'birthdays', referral: 'referrals', feed_pending: 'posts',
+  birthday_freeplay_day: 'birthdays', referral: 'referrals', feed_pending: 'posts', phone_change: 'phones',
   gameroom_request: 'gamerooms', feature_request: 'features',
 };
 

@@ -14,6 +14,6 @@ test('the gameroom form says what is missing', () => {
 })
 
 test('phone numbers are easy to read', () => {
-  assert.equal(niceUsPhone('12125550100'), '(212) 555-0100')
+  assert.equal(niceUsPhone('12125550100'), '(212)\u00a0555-0100')
   assert.equal(niceUsPhone('99'), '99')
 })

@@ -115,6 +115,7 @@ const config = {
       PerkPass: `${ROOT_URL}customer/perk-pass`,
       Passkeys: `${ROOT_URL}customer/passkeys`,
       SocialLinks: `${ROOT_URL}customer/social-links`,
+      PhoneChange: `${ROOT_URL}customer/phone-change`,
       Transactions: `${ROOT_URL}customer/transactions`,
       Details: `${ROOT_URL}customer/details`,
       Profile: `${ROOT_URL}customer/profile`,
@@ -145,6 +146,10 @@ const config = {
       Request: `${ROOT_URL}signup/request`,
       Verify: `${ROOT_URL}signup/verify`,
       Resend: `${ROOT_URL}signup/resend`,
+    },
+    PhoneChanges: {
+      List: `${ROOT_URL}phone-changes`,
+      Answer: (id, answer) => `${ROOT_URL}phone-changes/${encodeURIComponent(id)}/${answer}`,
     },
     SignupProblems: {
       List: `${ROOT_URL}signup-problems`,
