@@ -35,15 +35,54 @@ function web(W, H, cx, cy, seed) {
   return { cx, cy, pieces, lines }
 }
 
+// The mirror is gold metal, front and back (Damian, 2026-12-30): polished like his crown, in the crown's own colours,
+// from dark amber over deep orange gold to a thin bright light. Every piece shows its own part of one plate.
+// `gleam`: only its light, see-through where the metal is dark, so his face stays clear behind the cracks.
+const PLATE = 384, CROWN = [[0, 58, 22, 3], [.2, 112, 50, 7], [.42, 176, 92, 20], [.62, 221, 137, 36], [.78, 247, 180, 66], [.9, 255, 217, 128], [1, 255, 246, 214]]
+const plates = {}
+function goldPlate(gleam = false) {
+  if (plates[gleam]) return plates[gleam]
+  const plate = plates[gleam] = document.createElement('canvas'); plate.width = plate.height = PLATE
+  const x = plate.getContext('2d'), image = x.createImageData(PLATE, PLATE), turn = Math.PI * 2 / PLATE
+  const shades = Array.from({ length: 256 }, (_, n) => { const v = n / 255, k = Math.max(1, CROWN.findIndex((c) => c[0] >= v)), [a, b] = [CROWN[k - 1], CROWN[k]], z = (v - a[0]) / (b[0] - a[0]); return [1, 2, 3].map((c) => mix(a[c], b[c], z)) })
+  for (let row = 0, o = 0; row < PLATE; row++) for (let col = 0; col < PLATE; col++, o += 4) {
+    // Soft waves bent by other waves: what polished metal mirrors of a dark room with a few lamps.
+    const u = col * turn, w = row * turn, bend = Math.sin(w + 1.3 * Math.sin(u)) * .9 + Math.sin(2 * w - u) * .45
+    const wave = .5 + .5 * Math.sin(2 * u + bend * 1.7), lamp = Math.max(0, Math.sin(u + w + bend * 1.2)) ** 14
+    const v = clamp(.12 + wave ** 1.5 * .66 + lamp * .5), color = shades[Math.round((gleam ? Math.min(v, .76) : v) * 255)]
+    image.data[o] = color[0]; image.data[o + 1] = color[1]; image.data[o + 2] = color[2]; image.data[o + 3] = gleam ? 255 * clamp((v - .4) / .6) ** 1.4 : 255
+  }
+  x.putImageData(image, 0, 0)
+  return plate
+}
+// A cut edge like the rim of the crown: bright where it faces the light, dark amber where it does not.
+function bevel(x, piece, ox, oy, unit, strong = 1) {
+  const { p, m } = piece
+  for (let n = 0; n < p.length; n++) {
+    const a = p[n], b = p[(n + 1) % p.length], inner = [a, b].map((q) => { const d = Math.hypot(m[0] - q[0], m[1] - q[1]) || 1, k = Math.min(.2, 6 * unit / d); return [q[0] + (m[0] - q[0]) * k, q[1] + (m[1] - q[1]) * k] })
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; let light = ((b[1] - a[1]) * -.5 + (b[0] - a[0]) * .86) / long
+    if ((b[1] - a[1]) * (m[0] - a[0]) - (b[0] - a[0]) * (m[1] - a[1]) > 0) light = -light
+    x.beginPath(); x.moveTo(a[0] + ox, a[1] + oy); x.lineTo(b[0] + ox, b[1] + oy); x.lineTo(inner[1][0] + ox, inner[1][1] + oy); x.lineTo(inner[0][0] + ox, inner[0][1] + oy); x.closePath()
+    x.fillStyle = light > 0 ? `rgba(255,222,140,${strong * (.3 + .6 * light)})` : `rgba(66,25,3,${strong * (.35 - .5 * light)})`; x.fill()
+  }
+}
+// Lays the plate over a piece of size `R` around `m`, `slid` along by the light.
+const layPlate = (pattern, m, R, angle, slid) => pattern.setTransform(new DOMMatrix().translate(m[0], m[1]).rotate(angle).scale(R * 2.4 / PLATE).translate(slid * PLATE, 0))
+const sizeOf = (piece) => (piece.R ||= Math.max(...piece.p.map((q) => Math.hypot(q[0] - piece.m[0], q[1] - piece.m[1]))))
+
 function crackPicture(W, H, D, webs, reach) {
   const c = document.createElement('canvas'); c.width = W * D; c.height = H * D
   const x = c.getContext('2d'); x.scale(D, D); x.lineJoin = 'round'; x.lineCap = 'round'
+  const metal = x.createPattern(goldPlate(true), 'repeat'), last = webs.at(-1)
   for (const { cx, cy, lines, pieces } of webs) {
-    for (const piece of pieces) if (piece.ring < reach) { // glass that caught the light
+    for (const piece of pieces) if (piece.ring < reach) { // gold that caught the light
       x.beginPath(); piece.p.forEach((q, i) => (i ? x.lineTo(...q) : x.moveTo(...q))); x.closePath()
-      x.fillStyle = piece.tone > .6 ? `rgba(255,255,255,${(piece.tone - .6) * (piece.ring < 2 ? .75 : .28)})` : `rgba(0,0,0,${(.6 - piece.tone) * .22})`; x.fill()
+      if (cx !== last.cx) continue
+      layPlate(metal, piece.m, sizeOf(piece), 20 + piece.tone * 50, piece.tone)
+x.globalAlpha = (webs.length > 1 ? .5 : .3) * (piece.tone > .6 ? 1 : .45); x.fillStyle = metal; x.fill(); x.globalAlpha = 1
+      if (piece.ring > 1) bevel(x, piece, 0, 0, Math.max(.6, W / 1100), webs.length > 1 ? .5 : .25)
     }
-    for (const [color, wide, off] of [['rgba(0,0,0,.55)', 3, 1], ['rgba(190,215,255,.28)', 3, 0], ['rgba(255,255,255,.9)', .8, 0]]) for (const line of lines) {
+    for (const [color, wide, off] of [['rgba(48,18,2,.8)', 3.4, 1], ['rgba(214,126,30,.85)', 2.4, 0], ['rgba(255,226,150,.95)', .8, 0]]) for (const line of lines) {
       if (line.ring >= reach) continue
       const points = line.ring === undefined ? line.p.slice(0, Math.min(line.p.length, line.end + (reach > 5 ? 3 : 0), reach + 1)) : line.p
       // Jagged, and thinner the further it runs.
@@ -55,7 +94,7 @@ function crackPicture(W, H, D, webs, reach) {
         x.strokeStyle = color; x.lineWidth = line.w * wide * Math.max(.28, .85 - far * .1) * Math.max(.7, W / 800); x.stroke()
       }
     }
-    const g = x.createRadialGradient(cx, cy, 0, cx, cy, W * .09); g.addColorStop(0, 'rgba(255,255,255,.75)'); g.addColorStop(.35, 'rgba(255,255,255,.2)'); g.addColorStop(1, 'rgba(255,255,255,0)')
+    const g = x.createRadialGradient(cx, cy, 0, cx, cy, W * .09); g.addColorStop(0, 'rgba(255,238,176,.8)'); g.addColorStop(.35, 'rgba(251,219,137,.24)'); g.addColorStop(1, 'rgba(217,164,58,0)')
     x.fillStyle = g; x.fillRect(cx - W * .1, cy - W * .1, W * .2, W * .2)
   }
   return c
@@ -96,10 +135,11 @@ export function gorilla({ canvas, video, banner, W, H, D = 2, sound, onCovered, 
     if (navigator.userActivation?.hasBeenActive) navigator.vibrate?.(i ? [160, 40, 90] : [120, 30, 60])
   }
 
-  // The screen as it is now, painted on the pieces of the glass.
+  // The screen as it is now, seen in the gold mirror and painted on its pieces.
   function takeGlass() {
     const shot = document.createElement('canvas'); shot.width = canvas.width; shot.height = canvas.height
-    shot.getContext('2d').drawImage(canvas, 0, 0)
+    const sx = shot.getContext('2d'); sx.drawImage(canvas, 0, 0)
+    sx.globalCompositeOperation = 'color'; sx.globalAlpha = .85; sx.fillStyle = '#c97a1e'; sx.fillRect(0, 0, shot.width, shot.height)
     glass = x.createPattern(shot, 'no-repeat'); glass.setTransform(new DOMMatrix().scale(1 / D))
   }
   function shatter(now) {
@@ -115,23 +155,18 @@ export function gorilla({ canvas, video, banner, W, H, D = 2, sound, onCovered, 
     for (const s of sparks) {
       s.age += dt; if (s.age > s.life) continue
       s.vy += 1100 * dt * unit; s.vx *= 1 - dt * 1.4; s.x += s.vx * dt; s.y += s.vy * dt
-      const a = 1 - s.age / s.life; x.strokeStyle = s.glass ? `rgba(235,242,255,${a})` : `rgba(255,${190 * a + 50 | 0},60,${a})`; x.lineWidth = s.s; x.beginPath(); x.moveTo(s.x, s.y); x.lineTo(s.x - s.vx * .03, s.y - s.vy * .03); x.stroke()
+      const a = 1 - s.age / s.life; x.strokeStyle = s.glass ? `rgba(255,226,150,${a})` : `rgba(255,${190 * a + 50 | 0},60,${a})`; x.lineWidth = s.s; x.beginPath(); x.moveTo(s.x, s.y); x.lineTo(s.x - s.vx * .03, s.y - s.vy * .03); x.stroke()
       if (!s.glass) { x.strokeStyle = `rgba(255,110,20,${a * .28})`; x.lineWidth = s.s * 4; x.stroke() }
     }
     x.globalCompositeOperation = 'source-over'
   }
 
-  // The back of a piece: polished gold, whose shine runs over it while it turns (Damian, 2026-12-30). The gold of the
-  // app's titles, with the deep amber of his crown at the ends.
-  const edge = 'rgba(255,224,138,.95)'
+  const metal = x.createPattern(goldPlate(), 'repeat')
   const turnOf = (piece, f) => Math.sign(piece.spin || 1) * (4.2 + Math.abs(piece.spin) * 1.5) * f
-  function gold(piece, turn) {
-    const R = piece.R ||= Math.max(...piece.p.map((q) => Math.hypot(q[0] - piece.m[0], q[1] - piece.m[1])))
-    const g = x.createLinearGradient(-R, -R * .8, R, R * .8), at = .5 + .34 * Math.sin(turn * 1.3 + piece.tone * 6)
-    g.addColorStop(0, '#a85208'); g.addColorStop(at * .5, '#f08c10'); g.addColorStop(at - .1, '#ffcf45'); g.addColorStop(at, '#fff6cf'); g.addColorStop(at + .1, '#ffcf45')
-    g.addColorStop(at + (1 - at) * .55, '#f08c10'); g.addColorStop(at + (1 - at) * .8, '#ffb52a'); g.addColorStop(1, '#7c3a06')
-    return g
-  }
+  // The light runs over the metal while the piece turns.
+  const fillGold = (piece, turn, m = [0, 0]) => { layPlate(metal, m, sizeOf(piece), 20 + piece.tone * 50, piece.tone + turn * .16); x.fillStyle = metal; x.fill() }
+  // A thin dark line round the piece, and its shining rim.
+  const cut = (piece, ox = -piece.m[0], oy = -piece.m[1]) => { x.strokeStyle = 'rgba(66,25,3,.9)'; x.lineWidth = 1.3 * unit; x.stroke(); bevel(x, piece, ox, oy, unit) }
   const outline = (piece) => { x.beginPath(); piece.p.forEach((q, n) => (n ? x.lineTo(q[0] - piece.m[0], q[1] - piece.m[1]) : x.moveTo(q[0] - piece.m[0], q[1] - piece.m[1]))); x.closePath() }
   // Seen from the side a piece is a thin line, never nothing.
   const flat = (turn) => { const c = Math.cos(turn); return Math.abs(c) < .06 ? .06 * (Math.sign(c) || 1) : c }
@@ -148,20 +183,21 @@ export function gorilla({ canvas, video, banner, W, H, D = 2, sound, onCovered, 
       if (py > H * 1.7) continue
       const near = 1 + f * .22, turn = turnOf(piece, f), side = flat(turn)
       x.save(); x.globalAlpha = fade; x.translate(px, py); x.rotate(piece.spin * f * .5); x.scale(near, near * side)
-      if (side < 0) { outline(piece); x.fillStyle = gold(piece, turn); x.fill(); x.strokeStyle = edge; x.lineWidth = 1.3 * unit; x.stroke(); x.restore(); continue }
+      if (side < 0) { outline(piece); fillGold(piece, turn); cut(piece); x.restore(); continue }
       x.translate(-piece.m[0], -piece.m[1])
       x.beginPath(); piece.p.forEach((q, n) => (n ? x.lineTo(...q) : x.moveTo(...q))); x.closePath()
       x.fillStyle = glass; x.fill()
-      const shine = clamp(f * 5) * (.06 + piece.tone * .16); x.fillStyle = `rgba(255,226,160,${shine})`; x.fill()
+      if (f > 0) { x.globalAlpha = fade * clamp(f * 5) * (.34 + piece.tone * .3); fillGold(piece, turn, piece.m); x.globalAlpha = fade }
       // Until a piece moves, its own colour closes the thin line to the next one.
-      x.strokeStyle = f > 0 ? edge : glass; x.lineWidth = f > 0 ? 1.1 * unit : 1.5; x.stroke(); x.restore()
+      if (f > 0) cut(piece, 0, 0); else { x.strokeStyle = glass; x.lineWidth = 1.5; x.stroke() }
+      x.restore()
     }
     sparkle(dt)
     const flash = .55 * Math.exp(-fall * 22)
     if (flash > .02) { x.fillStyle = `rgba(255,244,225,${flash})`; x.fillRect(0, 0, W, H) }
   }
 
-  // The banner's picture is there again while the clear pieces fall over the page.
+  // The banner's picture is there again while the gold pieces fall over the page.
   function drawPieces(fall) {
     for (const piece of webs[1].pieces) {
       const f = Math.max(0, fall - piece.late), fade = 1 - ease((f - .55) / .35)
@@ -171,7 +207,11 @@ export function gorilla({ canvas, video, banner, W, H, D = 2, sound, onCovered, 
       const turn = turnOf(piece, f), side = flat(turn)
       x.save(); x.globalAlpha = fade; x.translate(px, py); x.rotate(piece.spin * f * .6); x.scale(1 - f * .15, side * (1 - f * .15))
       outline(piece)
-      x.fillStyle = side < 0 ? gold(piece, turn) : `rgba(${piece.tone > .5 ? '255,232,178' : '120,90,190'},${.12 + piece.tone * .22})`; x.fill(); x.strokeStyle = edge; x.lineWidth = 1.2 * unit; x.stroke(); x.restore()
+      // Still see-through where the mirror hangs together, so he is seen leaping back; solid metal once it is loose.
+      x.globalAlpha = fade * (side < 0 ? 1 : .4 + .6 * clamp(f / .28)); fillGold(piece, turn)
+      // The front keeps what the mirror showed, in gold.
+      if (side > 0) { x.save(); x.translate(-piece.m[0], -piece.m[1]); x.globalAlpha = fade * .5 * clamp(f / .28); x.beginPath(); piece.p.forEach((q, n) => (n ? x.lineTo(...q) : x.moveTo(...q))); x.closePath(); x.fillStyle = glass; x.fill(); x.restore(); outline(piece) }
+      x.globalAlpha = fade; cut(piece); x.restore()
     }
   }
 
@@ -250,7 +290,7 @@ export function gorilla({ canvas, video, banner, W, H, D = 2, sound, onCovered, 
       requestAnimationFrame(step)
       return
     }
-    if (goesBack && !left && (video.ended || video.currentTime >= AWAY)) left = now
+    if (goesBack && !left && (video.ended || video.currentTime >= AWAY)) { left = now; takeGlass() }
     // The video is over before he is back; from then on the clock goes on by itself.
     const t = left ? AWAY + (now - left) / 1000 : goesBack ? video.currentTime : video.ended ? BREAK : Math.min(BREAK, video.currentTime)
     if (goesBack && t >= FALL && !fell) { fell = true; onBreak?.() }

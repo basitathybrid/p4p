@@ -20,7 +20,7 @@ function bannerPlace() {
 const bannerIsThere = () => !document.querySelector('.global-loader') && [...document.querySelectorAll('.cm-banners.is-home img')].some((picture) => picture.complete && picture.naturalWidth)
 
 // On Home, first of all: a player who opens the app already signed in sees the gorilla king leap out of the banner and
-// back into it, at most once in three hours. His coming out of the room's logo counts too.
+// back into it. gorilla/opening.js knows when.
 export function GorillaOpening() {
   const { features } = useRoomFeatures('customer')
   const known = Object.keys(features).length > 0
