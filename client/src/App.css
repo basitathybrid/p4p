@@ -4632,6 +4632,7 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .transactions-table .status-badge { white-space: nowrap; }
 .transactions-table td:nth-child(5) { min-width: 104px; }
 .transactions-table small { color: rgba(228, 214, 255, 0.72); }
+.transactions-panel .supervisor-directory-intro, .transactions-panel .data-table-header { color: rgba(228, 214, 255, 0.86); }
 .transactions-today { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 12px 0; padding: 12px 14px; border: 1px solid rgba(244, 197, 66, 0.4); border-radius: 12px; background: rgba(16, 3, 46, 0.58); }
 .transactions-today span { color: #f6ebff; font-size: 0.85rem; }
 .transactions-today strong { color: #f4c542; font-size: 1.3rem; }
