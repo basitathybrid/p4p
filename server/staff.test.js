@@ -286,10 +286,11 @@ test("a master gets their own room's player link; other staff get nothing", asyn
 });
 
 test('what a basic user may open: only what is chosen, and nothing unknown', () => {
-  const { AREAS, mayOpen, readAreas, storedAreas, toColumns, effectiveAreas } = require('./staffAccess');
+  const { AREAS, USUAL, mayOpen, readAreas, storedAreas, toColumns, effectiveAreas } = require('./staffAccess');
   const opens = {
     players: ['basic/customers', 'supervisor/customers?q=1', 'bonus/players/1919', 'internal/customers/1919/profile?page=1'],
     edit_players: ['review/applications/1919', 'internal/customers/1919/status'],
+    approve_players: ['basic/approvals', 'basic/approvals/1919/decision'],
     tiers: ['tier-thresholds'],
     game_credit: ['game-credit/config'],
     missions: ['supervisor/missions'],
@@ -308,9 +309,11 @@ test('what a basic user may open: only what is chosen, and nothing unknown', () 
   assert.equal(readAreas(['edit_players', 'chat']), null, 'changing players needs seeing them');
   assert.deepEqual(readAreas(['chat', 'players']), ['players', 'chat']);
   assert.deepEqual(toColumns(['chat']), { messengerOnly: 1, accessAreas: null });
-  assert.deepEqual(toColumns(AREAS), { messengerOnly: 0, accessAreas: null });
+  assert.deepEqual(toColumns(USUAL), { messengerOnly: 0, accessAreas: null });
+  assert.deepEqual([USUAL.includes('approve_players'), effectiveAreas({ access_areas: null })], [false, USUAL], 'approving is never given by itself');
+  assert.equal(toColumns(AREAS).accessAreas, AREAS.join(','));
   assert.equal(storedAreas({ access_areas: null }), null);
-  for (const areas of [['chat'], AREAS, ['players', 'tiers']]) {
+  for (const areas of [['chat'], AREAS, USUAL, ['approve_players'], ['players', 'tiers']]) {
     const kept = toColumns(areas);
     assert.deepEqual(effectiveAreas({ messenger_only: kept.messengerOnly, access_areas: kept.accessAreas }), areas);
   }

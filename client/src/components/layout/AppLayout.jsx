@@ -228,6 +228,7 @@ function AppShell({ route, messengerOnly, children }) {
     'PayFe Sync': '/supervisor/payfe-sync',
   }
   const basicPaths = {
+    'Members Approval': '/basic-user/approvals',
     'Player Details': '/basic-user/customers',
     'Rewards & Tiers': '/basic-user/tiers',
     'Game Credit Configuration': '/basic-user/game-credit-configuration',

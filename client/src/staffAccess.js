@@ -5,6 +5,7 @@ import { createContext, useContext } from 'react'
 export const STAFF_AREAS = [
   { id: 'players', label: 'Player Details', note: 'See players, deposits and history', paths: ['/basic-user/customers'] },
   { id: 'edit_players', label: 'Change player details', note: 'Name, email and IDs, or reject', needs: 'players', paths: [] },
+  { id: 'approve_players', label: 'Approve new players', note: 'See who is waiting, approve or reject', paths: ['/basic-user/approvals'] },
   { id: 'tiers', label: 'Rewards & Tiers', note: 'View only', paths: ['/basic-user/tiers'] },
   { id: 'game_credit', label: 'Game Credit Configuration', note: 'View only', paths: ['/basic-user/game-credit-configuration'] },
   { id: 'missions', label: 'Daily Missions', note: 'View only', paths: ['/basic-user/missions'] },
@@ -13,8 +14,12 @@ export const STAFF_AREAS = [
   { id: 'chat', label: 'Support Chat', note: 'Read and answer players', paths: ['/basic-user/chat'] },
 ]
 
-// `access` is null for everything, else a list of area names. Home and Settings are always open.
-export const mayUse = (access, area) => !access || access.includes(area)
+// Approving new players is only for those it was ticked for: an account with "everything" does not have it.
+const USUAL = STAFF_AREAS.map((area) => area.id).filter((id) => id !== 'approve_players')
+export const isUsualAccess = (access) => !access || (access.length === USUAL.length && USUAL.every((id) => access.includes(id)))
+
+// `access` is null for the usual pages, else a list of area names. Home and Settings are always open.
+export const mayUse = (access, area) => (access || USUAL).includes(area)
 
 export function mayOpenPage(access, path) {
   const page = String(path || '').split(/[?#]/)[0].replace(/\/+$/, '').toLowerCase()

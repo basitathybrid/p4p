@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { notifyAuditLogUpdated } from '../../auditEvents'
-import { STAFF_AREAS, toggleArea } from '../../staffAccess'
+import { STAFF_AREAS, isUsualAccess, toggleArea } from '../../staffAccess'
 import { Icon } from '../ui/Icon'
 import { RoomLinkBox } from '../ui/RoomLinkBox'
 import './SupervisorStaff.css'
@@ -153,7 +153,7 @@ function RowButton({ icon, tone = '', children, ...rest }) {
 
 function StaffRow({ person, busy, canSetMaster, onReset, onSwitch, onDelete, onMaster, onAccess }) {
   const [editing, setEditing] = useState(false)
-  const limited = person.role === 'basic' && !person.messengerOnly && person.access.length < STAFF_AREAS.length
+  const limited = person.role === 'basic' && !person.messengerOnly && !isUsualAccess(person.access)
   const locked = person.isMaster || person.isGrandmaster
   return (
     <li className={`staff-row${person.isActive ? '' : ' is-off'}`}>
@@ -327,7 +327,7 @@ function SupervisorStaff() {
       <p className="staff-intro">
         Add the people who help run your game room. Everyone you add works in this room only.
         Switching someone off signs them out at once and you can switch them back on later; deleting removes their login for good.
-        With Edit access you choose which pages a basic user can open.
+        With Edit access you choose which pages a basic user can open, and if they may approve new players.
       </p>
       <RoomLinkBox />
       {status.message && (

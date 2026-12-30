@@ -129,6 +129,7 @@ const config = {
       Customers: `${ROOT_URL}basic/customers`,
       Summary: `${ROOT_URL}basic/summary`,
       Push: `${ROOT_URL}basic/push`,
+      Approvals: `${ROOT_URL}basic/approvals`,
     },
     Supervisor: {
       Profile: `${ROOT_URL}supervisor/profile`,

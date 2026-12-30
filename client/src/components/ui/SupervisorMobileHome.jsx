@@ -101,6 +101,7 @@ export function SupervisorMobileHome({ stats }) {
 // supervisors, with only the screens staff can open.
 export const BASIC_HOME_TILES = [
   { label: 'Home', picture: 'home', to: '/basic-user', tone: 'home', current: true },
+  { label: 'Members Approval', picture: 'approvals', to: '/basic-user/approvals', tone: 'blue', badge: 'approvals' },
   { label: 'Player Details', picture: 'players', to: '/basic-user/customers', tone: 'cyan' },
   { label: 'Rewards & Tiers', picture: 'tiers', to: '/basic-user/tiers', tone: 'gold' },
   { label: 'Game Credit Configuration', picture: 'creditSettings', to: '/basic-user/game-credit-configuration', tone: 'gold' },
@@ -119,7 +120,7 @@ const BASIC_STAT_ITEMS = [
   { label: 'Diamond', tone: 'blue' },
 ]
 
-export function BasicMobileHome({ stats }) {
+export function BasicMobileHome({ stats, waiting = 0 }) {
   const { unreadChatCount } = useAppLayout()
   const { features } = useRoomFeatures('basic')
   const access = useStaffAccess()
@@ -147,6 +148,9 @@ export function BasicMobileHome({ stats }) {
           >
             <TilePicture name={tile.picture} className="supervisor-mobile-tile-picture" />
             <span className="supervisor-mobile-tile-label">{tile.label}</span>
+            {tile.badge === 'approvals' && waiting > 0 && (
+              <span className="supervisor-mobile-tile-badge" aria-label={`${waiting} waiting for approval`}>{waiting > 99 ? '99+' : waiting}</span>
+            )}
             {tile.badge === 'chat' && unreadChatCount > 0 && (
               <span className="supervisor-mobile-tile-badge" aria-label={`${unreadChatCount} unread chat messages`}>
                 {unreadChatCount > 99 ? '99+' : unreadChatCount}

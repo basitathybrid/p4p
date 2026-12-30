@@ -137,6 +137,14 @@ function requireBasicUserAuth(req, res, next) {
   return requireAuth('basic')(req, res, next);
 }
 
+// Basic users the room's master chose to approve new players. An account without a list of its own has all
+// pages, but not this one.
+function requireApproverAuth(req, res, next) {
+  return requireBasicUserAuth(req, res, () => (req.staffAccess?.includes('approve_players')
+    ? next()
+    : res.status(403).json({ success: false, code: 'NO_ACCESS', message: 'Your account cannot approve players. Please ask your game room’s master.' })));
+}
+
 // Supervisors and staff (PayFe basic users). Use it only on routes that read: staff can
 // look at configuration and approvals but never change them.
 function requireStaffViewAuth(req, res, next) {
@@ -156,6 +164,7 @@ module.exports = {
   requireCustomerAuth,
   requireSupervisorAuth,
   requireBasicUserAuth,
+  requireApproverAuth,
   requireStaffViewAuth,
   requireAuth,
 };

@@ -109,12 +109,42 @@ test('a grandmaster chooses the masters of each game room', { skip: !ready && 'n
   assert.equal((await call(ann.token, 'PATCH', '/review/applications/1919', { name: 'X' })).body.code, 'NO_ACCESS', 'sees players, changes nothing');
   assert.equal((await call(ann.token, 'POST', '/internal/customers/1919/status', { status: 'rejected' })).body.code, 'NO_ACCESS');
 
+  // Approving new players: only for whom the master ticked it, only players who are waiting, only this room's.
+  const [waits, extra, away] = ['1', '2', '3'].map((n) => `1888${stamp.slice(-6)}${n}`);
+  const apply = (phone, room) => db.query("INSERT INTO applications (profile_id, phone, game_room_id, name, email, player_mobile_id, status, submitted_at) VALUES (?, ?, ?, 'New Player', 'n@example.test', 'M1', 'pending_review', NOW())", [`gm-${room}-${phone}`.slice(0, 36), phone, room]);
+  await apply(waits, other); await apply(extra, other); await apply(away, 1);
+  const setStatus = (phone) => call(ann.token, 'POST', `/internal/customers/${phone}/status`, { status: 'approved' });
+  await access(master.token(), ann.id, require('./staffAccess').USUAL);
+  for (const [method, path] of [['GET', ''], ['GET', `/${waits}`], ['PATCH', `/${waits}`], ['POST', `/${waits}/decision`]]) {
+    assert.equal((await call(ann.token, method, `/basic/approvals${path}`, method === 'GET' ? undefined : { decision: 'approved' })).body.code, 'NO_ACCESS', `${method} ${path}`);
+  }
+  assert.equal((await call(ann.token, 'GET', '/basic/summary')).body.waiting, undefined);
+  assert.equal((await setStatus(waits)).body.code, 'NO_ACCESS', 'no way round it');
+  await access(master.token(), ann.id, ['edit_players', 'players', 'approve_players']);
+  assert.equal((await call(ann.token, 'GET', '/basic/summary')).body.waiting, 2);
+  assert.deepEqual((await call(ann.token, 'GET', '/basic/approvals')).body.applications.map((item) => item.phone).sort(), [waits, extra].sort());
+  assert.equal((await call(ann.token, 'GET', `/basic/approvals/${away}`)).status, 404, "not another room's player");
+  assert.equal((await call(ann.token, 'POST', `/basic/approvals/${away}/decision`, { decision: 'approved' })).status, 404);
+  assert.equal((await call(ann.token, 'GET', '/review/applications')).status, 403, 'the full list and its Excel file stay with supervisors');
+  assert.equal((await call(ann.token, 'POST', `/basic/approvals/${waits}/decision`, { decision: 'approved' })).body.code, 'MISSING_REQUIRED_FIELDS', 'the Player ID is needed first');
+  assert.equal((await setStatus(waits)).body.code, 'NO_ACCESS', 'nor past the needed IDs');
+  assert.equal((await call(ann.token, 'PATCH', `/basic/approvals/${waits}`, { playerId: '1234567' })).status, 200);
+  const approved = await call(ann.token, 'POST', `/basic/approvals/${waits}/decision`, { decision: 'approved', reviewer: 'Someone else' });
+  assert.deepEqual([approved.status, approved.body.application.status], [200, 'approved']);
+  const [[kept]] = await db.query('SELECT review_reviewer AS reviewer FROM applications WHERE phone = ? AND game_room_id = ?', [waits, other]);
+  assert.equal(kept.reviewer, 'gm-ann', 'their own name is kept');
+  assert.equal((await call(ann.token, 'POST', `/basic/approvals/${waits}/decision`, { decision: 'rejected' })).body.code, 'REVIEW_CLOSED');
+  assert.equal((await call(ann.token, 'POST', `/basic/approvals/${extra}/decision`, { decision: 'rejected' })).body.application.status, 'rejected');
+  await access(master.token(), ann.id, ['players']);
+  assert.equal((await call(ann.token, 'GET', '/basic/approvals')).body.code, 'NO_ACCESS', 'taken away at once');
+  await db.query('DELETE FROM applications WHERE phone IN (?)', [[waits, extra, away]]);
+
   const onlyChat = await access(master.token(), ann.id, ['chat']);
   assert.equal(onlyChat.body.staff.messengerOnly, true, 'only the chat is the messenger-only account');
   assert.equal((await call(ann.token, 'GET', '/auth/session')).body.messengerOnly, true);
-  const again = await access(inOther, ann.id, require('./staffAccess').AREAS);
+  const again = await access(inOther, ann.id, require('./staffAccess').USUAL);
   assert.equal(again.body.staff.messengerOnly, false);
   assert.deepEqual([await status('/tier-thresholds'), await status('/basic/customers')], [200, 200]);
   const [[noted]] = await db.query("SELECT COUNT(*) AS total FROM audit_logs WHERE action = 'staff_access_changed' AND target_id = ?", [String(ann.id)]);
-  assert.equal(Number(noted.total), 3);
+  assert.equal(Number(noted.total), 6);
 });

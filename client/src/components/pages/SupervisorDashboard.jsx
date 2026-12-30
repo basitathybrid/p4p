@@ -20,10 +20,23 @@ import { PhoneChangeRequests } from '../ui/PhoneChangeRequests'
 import { SupervisorMobileHome } from '../ui/SupervisorMobileHome'
 import { RoomLinkBox } from '../ui/RoomLinkBox'
 import { FeedHomeSection } from '../feed/CustomerFeed'
+import { mayUse, useStaffAccess } from '../../staffAccess'
 import { useStaffRemembered } from '../../staffMemory'
 import { notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
 import { SupervisorTierManagement } from './SupervisorRecords'
 import { PICTURES, StaffTitle, TilePicture } from '../ui/PageTitle'
+
+// Members Approval is the same page for a supervisor and for a basic user who may approve.
+const reviewApi = (role) => {
+  const list = role === 'basic' ? config.REST_API.Basic.Approvals : config.REST_API.Review.Applications
+  const key = role === 'basic' ? 'p4p_basic_token' : 'p4p_supervisor_token'
+  return {
+    list,
+    one: (phone) => `${list}/${phone}`,
+    decision: (phone) => `${list}/${phone}/decision`,
+    headers: () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem(key) || ''}` }),
+  }
+}
 
 const SUPERVISOR_HEADERS = () => ({
   'Content-Type': 'application/json',
@@ -113,9 +126,11 @@ const DASHBOARD_SECTIONS = ['approvals', 'workflow', 'customers', 'audit', 'tier
 const MAIN_SECTIONS = ['approvals', 'workflow', 'customers', 'audit']
 const SIDE_SECTIONS = ['uploads', 'tiers']
 
-function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = false, sections = approvalsOnly ? ['approvals'] : DASHBOARD_SECTIONS }) {
+function SupervisorTable({ role = 'supervisor', onStatusCountsChange = () => {}, approvalsOnly = false, sections = approvalsOnly ? ['approvals'] : DASHBOARD_SECTIONS }) {
   const location = useLocation()
   const navigate = useNavigate()
+  const access = useStaffAccess()
+  const api = reviewApi(role)
   const compact = useIsCompactLayout()
   const loadedRef = useRef(false)
   // On phones and tablets an application opens as a screen of its own. It is a step in the browser's
@@ -164,8 +179,8 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
     setLoading(true)
 
     try {
-      const response = await fetch(config.REST_API.Review.Applications, {
-        headers: SUPERVISOR_HEADERS(),
+      const response = await fetch(api.list, {
+        headers: api.headers(),
       })
       const data = await response.json()
 
@@ -248,8 +263,8 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
       window.scrollTo(0, 0)
     }
     try {
-      const response = await fetch(config.REST_API.Review.GetApplicationByPhone(phone), {
-        headers: SUPERVISOR_HEADERS(),
+      const response = await fetch(api.one(phone), {
+        headers: api.headers(),
       })
       const data = await response.json()
       if (!response.ok) throw new Error(data.message || 'Unable to load application details.')
@@ -263,9 +278,9 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
   }
 
   const saveApplicationDetails = async (phone) => {
-    const response = await fetch(config.REST_API.Review.GetApplicationByPhone(phone), {
+    const response = await fetch(api.one(phone), {
       method: 'PATCH',
-      headers: SUPERVISOR_HEADERS(),
+      headers: api.headers(),
       body: JSON.stringify({
         name: form.name,
         email: form.email,
@@ -303,9 +318,9 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
       // Persist any edits the supervisor made before recording the decision.
       await saveApplicationDetails(selectedApplication.phone)
 
-      const response = await fetch(config.REST_API.Review.SubmitDecision(selectedApplication.phone), {
+      const response = await fetch(api.decision(selectedApplication.phone), {
         method: 'POST',
-        headers: SUPERVISOR_HEADERS(),
+        headers: api.headers(),
         body: JSON.stringify({
           decision,
           reviewer: roles.supervisor.user.name,
@@ -317,7 +332,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
         throw new Error(data.message || `Unable to mark application ${decision}.`)
       }
 
-      taskDone('supervisor', 'POST')
+      taskDone(role, 'POST')
       await loadApplications()
       if (openedPhone) {
         navigate(location.pathname, { replace: true, state: { decided: true } })
@@ -461,7 +476,8 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
   if (!showMain && !showSide) return null
 
   const approvedCount = statusCounts.active
-  const approvedMembersList = (
+  // The Excel file with everyone's details stays with the supervisors.
+  const approvedMembersList = role === 'supervisor' && (
     <section className="supervisor-reports-panel approved-members-export card-light">
       <div>
         <h3 className="staff-heading"><TilePicture name="approved" />Approved Members List</h3>
@@ -519,7 +535,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
         <ReviewTop
           title="Application Details"
           onBack={() => (location.state?.opened ? navigate(-1) : navigate(location.pathname, { replace: true }))}
-          action={<Link className="rv-square" to="/supervisor/customers" aria-label="Find a player"><Icon name="user-search" /></Link>}
+          action={(role === 'supervisor' || mayUse(access, 'players')) && <Link className="rv-square" to={role === 'basic' ? '/basic-user/customers' : '/supervisor/customers'} aria-label="Find a player"><Icon name="user-search" /></Link>}
         />
         {status.message && <div className={`status-banner ${status.type}`} role="status">{status.message}</div>}
         {details}
@@ -741,9 +757,9 @@ export function SupervisorPage() {
   )
 }
 
-export function SupervisorApprovalsPage() {
+function ApprovalsPage({ role }) {
   return (
-    <AppLayout route="supervisor">
+    <AppLayout route={role}>
       <div className="page-header compact approvals-page-header rv-hides">
         <div className="page-header-copy">
           <span className="page-header-kicker">Customer onboarding</span>
@@ -751,11 +767,14 @@ export function SupervisorApprovalsPage() {
           <p>Review applications, update customer details, and record approval decisions.</p>
         </div>
       </div>
-      <PhoneChangeRequests />
-      <SupervisorTable approvalsOnly />
+      {role === 'supervisor' && <PhoneChangeRequests />}
+      <SupervisorTable role={role} approvalsOnly />
     </AppLayout>
   )
 }
+
+export const SupervisorApprovalsPage = () => <ApprovalsPage role="supervisor" />
+export const BasicApprovalsPage = () => <ApprovalsPage role="basic" />
 
 function SupervisorSectionPage({ title, sections }) {
   return (

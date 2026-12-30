@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { initials } from '../../initials'
 import { useProfilePicture } from '../../useProfilePicture'
@@ -68,11 +68,11 @@ function useStaffStats() {
     }
   }, [setSummary])
 
-  return staffStats(summary)
+  return { stats: staffStats(summary), waiting: Number(summary?.waiting) || 0 }
 }
 
 function StaffMobileHome() {
-  return <BasicMobileHome stats={useStaffStats()} />
+  return <BasicMobileHome {...useStaffStats()} />
 }
 
 // Staff see the tier thresholds read only; only supervisors change them (Tier Configuration).
@@ -131,7 +131,8 @@ function BasicUserTable() {
   const [changingStatus, setChangingStatus] = useState(false)
   const selectedCustomer = customers.find((customer) => customer.phone === selectedPhone) || null
   // The room's master may let this person see players without changing them.
-  const mayEdit = mayUse(useStaffAccess(), 'edit_players')
+  const access = useStaffAccess()
+  const mayEdit = mayUse(access, 'edit_players')
   const canEditProfile = mayEdit && selectedCustomer?.status === 'approved'
   const canChangeStatus = mayEdit && selectedCustomer && selectedCustomer.status !== 'pending_review'
 
@@ -249,7 +250,7 @@ function BasicUserTable() {
         {box('playerMobileId', 'card', 'Player Mobile ID')}
         {box('playerId', 'hash', 'Player ID', { inputMode: 'numeric' })}
         <ReviewField icon="layers" label="Tier" value={selectedCustomer.rewardTier} />
-        {selectedCustomer.status === 'pending_review' && <ReviewNote>A supervisor approves or rejects this application.</ReviewNote>}
+        {selectedCustomer.status === 'pending_review' && <ReviewNote>{mayUse(access, 'approve_players') ? 'Approve or reject this player on the Members Approval page.' : 'A supervisor approves or rejects this application.'}</ReviewNote>}
         {profileStatus.message && <div className={`status-banner ${profileStatus.type}`} role="alert">{profileStatus.message}</div>}
         {canChangeStatus && (
           <div className="rv-buttons">
@@ -349,7 +350,7 @@ const TIER_ORDER = ['Bronze', 'Silver', 'Gold', 'Diamond']
 
 export function BasicUserDashboard() {
   const access = useStaffAccess()
-  const stats = useStaffStats()
+  const { stats, waiting } = useStaffStats()
   const { profileImage } = useProfilePicture('basic')
   const [profileImageFailed, setProfileImageFailed] = useState(false)
 
@@ -386,6 +387,14 @@ export function BasicUserDashboard() {
           </div>
         ))}
       </div>
+      {mayUse(access, 'approve_players') && (
+        <Link to="/basic-user/approvals" className="basic-waiting card-light">
+          <TilePicture name="waiting" className="is-row" />
+          <span>Waiting for Approval</span>
+          <strong>{waiting}</strong>
+          <Icon name="chevron" />
+        </Link>
+      )}
       {mayUse(access, 'edit_players') && (
         <div className="view-only-alert">
           <Icon name="info" /> Select an approved player to edit their details.

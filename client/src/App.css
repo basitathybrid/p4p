@@ -11567,3 +11567,19 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .master-only.is-view-only :is(input:not([type='checkbox']), select, .gc-money, .cb-rate-input, .threshold-amount) { border-color: rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04); box-shadow: none; }
 .master-only.is-view-only :is(.gc-money, .cb-rate-input) input { background: none; }
 .missions-header + .staff-view-only-note, .ref-title + .staff-view-only-note { margin-top: 12px; }
+
+/* A basic user who may approve new players sees at once that someone is waiting. */
+.basic-waiting { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 10px 16px; border: 1px solid rgba(245, 197, 66, .45); border-radius: 14px; background: rgba(42, 14, 86, .82); color: #fff; font-weight: 700; text-decoration: none; }
+.basic-waiting img { display: block; width: 32px; height: 32px; object-fit: contain; }
+.basic-waiting strong { margin-left: auto; color: #ffd95a; font-size: 22px; }
+.basic-waiting svg { flex: none; width: 18px; height: 18px; color: #ffd95a; }
+.basic-waiting:hover { border-color: #f4c542; }
+.basic-waiting:focus-visible { outline: 2px solid #f4c542; outline-offset: 2px; }
+
+/* Members Approval in the basic users' frame: the same colors as the supervisors' page. */
+.basic-shell .approvals-page-header > .page-header-copy { grid-column: 1 / -1; width: 100%; max-width: none; }
+.basic-shell .supervisor-queue { border: 1px solid rgba(245, 197, 66, .32); background: linear-gradient(160deg, rgba(42, 14, 86, .82), rgba(18, 6, 40, .9)); box-shadow: none; }
+.basic-shell .queue-item { border: 1px solid rgba(245, 197, 66, .32); background: rgba(123, 32, 255, .06); }
+.basic-shell .queue-name { color: #f6ebff; }
+.basic-shell .queue-phone, .basic-shell .queue-meta, .basic-shell .queue-details { color: rgba(228, 214, 255, .72); }
+.basic-shell .queue-details.is-sent { color: #7ee8a8; }

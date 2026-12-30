@@ -14,6 +14,8 @@ test('only chosen pages open; Home and Settings always do', () => {
   assert.equal(mayOpenPage(['chat'], '/Basic-User/Chat?phone=1'), true)
   for (const page of ['/basic-user', '/basic-user/settings']) assert.equal(mayOpenPage(['chat'], page), true)
   assert.equal(mayUse(['players'], 'edit_players'), false)
+  assert.equal(mayOpenPage(null, '/basic-user/approvals'), false, 'approving players is never given by itself')
+  assert.equal(mayOpenPage(['approve_players'], '/basic-user/approvals'), true)
 })
 
 test('changing player details goes together with seeing players', () => {

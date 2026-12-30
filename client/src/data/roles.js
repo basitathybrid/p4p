@@ -20,7 +20,7 @@ export const roles = {
   basic: {
     name: 'Basic User',
     path: '/basic-user',
-    sidebar: ['Dashboard', 'Player Details', 'Rewards & Tiers', 'Game Credit Configuration', 'Daily Missions', 'Birthday Freeplay', 'ID Verifications', 'Support Chat', 'Settings'],
+    sidebar: ['Dashboard', 'Members Approval', 'Player Details', 'Rewards & Tiers', 'Game Credit Configuration', 'Daily Missions', 'Birthday Freeplay', 'ID Verifications', 'Support Chat', 'Settings'],
     user: { name: 'Staff', role: 'PayFe Basic User' },
     customers: [
       ['Ava Johnson', '+1 (919) 555-0147', 'Gold', '$12,450.00', '28', 'May 26, 2026'],

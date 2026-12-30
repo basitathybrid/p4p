@@ -6,7 +6,7 @@ require('dotenv').config();
 const db = require('./db');
 const { migrateDatabase } = require('./database/migrate');
 const { startOtpVerification, checkOtpVerification, sendReviewDecisionSms } = require('./services/twilioService');
-const { signCustomerToken, signSupervisorToken, signBasicUserToken, requireCustomerAuth, requireSupervisorAuth, requireBasicUserAuth, requireStaffViewAuth, requireAuth } = require('./auth');
+const { signCustomerToken, signSupervisorToken, signBasicUserToken, requireCustomerAuth, requireSupervisorAuth, requireBasicUserAuth, requireApproverAuth, requireStaffViewAuth, requireAuth } = require('./auth');
 const { importTransactions } = require('./transactionService');
 const { writeAuditLog } = require('./auditLog');
 const { easternDateString, easternIso } = require('./easternTime');
@@ -1576,7 +1576,8 @@ app.get('/api/basic/summary', requireBasicUserAuth, async (req, res) => {
       approved += total;
       if (row.tier in tiers) tiers[row.tier] += total;
     }
-    return res.status(200).json({ success: true, signups, approved, tiers });
+    const waiting = rows.reduce((sum, row) => sum + (row.status === 'pending_review' ? Number(row.total) : 0), 0);
+    return res.status(200).json({ success: true, signups, approved, tiers, ...(req.staffAccess?.includes('approve_players') ? { waiting } : {}) });
   } catch (error) {
     console.error('load staff summary failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load the numbers.' });
@@ -1944,6 +1945,10 @@ app.all('/api/internal/customers/:phone/status', (req, res, next) => (
     if (rows[0].left_at) {
       return res.status(409).json({ success: false, code: 'PLAYER_LEFT', message: 'This player deleted your game room. They can ask to join again.' });
     }
+    // A new player is approved or rejected on the approval page, by a supervisor or whom the room's master chose for it.
+    if (req.user.role === 'basic' && rows[0].status === 'pending_review') {
+      return res.status(403).json({ success: false, code: 'NO_ACCESS', message: 'This player is waiting for approval. Please ask your supervisor.' });
+    }
     if (rows[0].status === status) {
       return res.status(200).json({ success: true, status });
     }
@@ -2175,7 +2180,7 @@ app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requ
   }
 });
 
-app.get('/api/review/applications/:phone', requireSupervisorAuth, requirePlayerInRoom, async (req, res) => {
+async function openApplication(req, res) {
   try {
     const application = await getApplication(req.params.phone, requestRoomId(req));
 
@@ -2190,9 +2195,10 @@ app.get('/api/review/applications/:phone', requireSupervisorAuth, requirePlayerI
     console.error('get application failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load application.', error: error.message });
   }
-});
+}
+app.get('/api/review/applications/:phone', requireSupervisorAuth, requirePlayerInRoom, openApplication);
 
-app.patch('/api/review/applications/:phone', requireAuth(), requirePlayerInRoom, async (req, res) => {
+async function saveApplication(req, res) {
   if (!['basic', 'supervisor'].includes(req.user.role)) {
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied.' });
   }
@@ -2230,12 +2236,13 @@ app.patch('/api/review/applications/:phone', requireAuth(), requirePlayerInRoom,
     console.error('update application failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to update application.', error: error.message });
   }
-});
+}
+app.patch('/api/review/applications/:phone', requireAuth(), requirePlayerInRoom, saveApplication);
 
-app.post('/api/review/applications/:phone/decision', requireSupervisorAuth, requirePlayerInRoom, async (req, res) => {
+async function decideOnApplication(req, res) {
   try {
     const decision = String(req.body?.decision || '').toLowerCase();
-    const reviewer = req.body?.reviewer || 'PayFe Supervisor';
+    const reviewer = req.user.role === 'basic' ? req.user.name || req.user.username || 'Basic user' : req.body?.reviewer || 'PayFe Supervisor';
     const result = await decideApplication(req.params.phone, requestRoomId(req), decision, reviewer);
 
     if (!result.success) {
@@ -2272,7 +2279,31 @@ app.post('/api/review/applications/:phone/decision', requireSupervisorAuth, requ
     console.error('application decision failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to complete review decision.', error: error.message });
   }
+}
+app.post('/api/review/applications/:phone/decision', requireSupervisorAuth, requirePlayerInRoom, decideOnApplication);
+
+// The same for a basic user the room's master chose for it: only players who are waiting for approval.
+const onlyWaiting = async (req, res, next) => {
+  try {
+    const application = await getApplication(req.params.phone, requestRoomId(req));
+    if (application?.status === 'pending_review') return next();
+    return res.status(409).json({ success: false, code: 'REVIEW_CLOSED', message: 'This application has already been reviewed.' });
+  } catch (error) {
+    console.error('check application failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load this application.' });
+  }
+};
+app.get('/api/basic/approvals', requireApproverAuth, async (req, res) => {
+  try {
+    return res.json({ success: true, applications: await listApplications('pending_review', requestRoomId(req)) });
+  } catch (error) {
+    console.error('list waiting players failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load applications.' });
+  }
 });
+app.get('/api/basic/approvals/:phone', requireApproverAuth, requirePlayerInRoom, onlyWaiting, openApplication);
+app.patch('/api/basic/approvals/:phone', requireApproverAuth, requirePlayerInRoom, onlyWaiting, saveApplication);
+app.post('/api/basic/approvals/:phone/decision', requireApproverAuth, requirePlayerInRoom, onlyWaiting, decideOnApplication);
 
 // The name of the uploaded file, sent URL-encoded so any language works. Only kept for the history.
 function uploadFileName(header) {

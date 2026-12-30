@@ -8,6 +8,7 @@ import { mustChooseGameRoom } from './roomChoice'
 import { CustomerPage, CustomerTransactionsPage } from './components/pages/CustomerDashboard'
 import { BasicUserPage } from './components/pages/BasicUserDashboard'
 import {
+  BasicApprovalsPage,
   SupervisorApprovalsPage,
   SupervisorCustomersPage,
   SupervisorPage,
@@ -257,6 +258,7 @@ function App() {
       <Route path="/customer/join-room" element={<ProtectedRoute allowedRole="customer"><JoinGameRoomPage /></ProtectedRoute>} />
       <Route path="/basic-user" element={<ProtectedRoute allowedRole="basic"><BasicUserPage /></ProtectedRoute>} />
       <Route path="/basic-user/customers" element={<ProtectedRoute allowedRole="basic"><BasicUserPage section="customers" /></ProtectedRoute>} />
+      <Route path="/basic-user/approvals" element={<ProtectedRoute allowedRole="basic"><BasicApprovalsPage /></ProtectedRoute>} />
       <Route path="/basic-user/tiers" element={<ProtectedRoute allowedRole="basic"><BasicUserPage section="tiers" /></ProtectedRoute>} />
       <Route path="/basic-user/chat" element={<ProtectedRoute allowedRole="basic"><SupportChatPage role="basic" /></ProtectedRoute>} />
       <Route path="/basic-user/game-credit-configuration" element={<ProtectedRoute allowedRole="basic"><BasicGameCreditConfigPage /></ProtectedRoute>} />
