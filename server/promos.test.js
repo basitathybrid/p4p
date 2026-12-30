@@ -156,3 +156,20 @@ test('the login bonus needs only players and points: no deposit, once, by itself
   assert.deepEqual(Object.keys(rules), Object.keys(DEFAULTS.login_bonus));
   for (const wrong of [{ players: 0 }, { points: 0 }, { players: 1.5 }, { points: 1000001 }]) assert.ok(readSettings('login_bonus', { enabled: true, players: 25, points: 300, ...wrong }).error);
 });
+
+test('a happy hour without a player limit gives its points at once; where places can run out, deposits are checked first', () => {
+  const justNow = '2027-01-05 20:00:00';
+  const hour = [dep('a', 'ana', 50, '20:00:05'), dep('b', 'ben', 50, '20:59:59'), dep('c', 'cara', 50, '21:00:00'), dep('d', 'dan', 50, '20:30:00', 'Refunded'), dep('e', 'eva', 49, '20:31:00')];
+  const result = go([happy()], hour, [], justNow);
+  assert.deepEqual(short(result), ['ana:1:3000:given', 'ben:2:3000:given']);
+  assert.deepEqual(why(result), ['c:outside_hours', 'd:refunded', 'e:too_small']);
+  assert.deepEqual(short(go([happy({ approval: true })], hour.slice(0, 1), [], justNow)), ['ana:1:3000:waiting']);
+  assert.deepEqual(short(go([happy({ players: 5 })], hour.slice(0, 1), [], justNow)), ['ana:1:3000:checking']);
+  // Both on: the bigger promo decides whether it is checked first.
+  const both = [dep('f', 'fay', 100, '20:10:00')];
+  assert.deepEqual(short(go([first(), happy()], both, [], justNow)), ['fay:1:3000:given']);
+  assert.deepEqual(short(go([first({ points: 5000 }), happy()], both, [], justNow)), ['fay:1:5000:checking']);
+  // One that was sent earlier and arrives later still gets its points.
+  const late = go([happy()], [dep('z', 'dan', 50, '20:00:01'), ...hour.slice(0, 1)], [given('a', 'ana', 1, { kind: 'happy_hour', runId: 2, day: '2027-01-05' })], justNow);
+  assert.deepEqual(short(late), ['dan:2:3000:given']);
+});

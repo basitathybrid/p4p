@@ -214,6 +214,25 @@ test('Promos, from switching on to points, refunds and removal', { skip: !ready 
   assert.equal((await seen(fay)).filter((promo) => promo.ended).length, 2);
   assert.equal((await call('PUT', 'promos/happy_hour', staff, happy)).status, 200);
 
+  // No player limit: the points come with the next check, once, and a refund takes them back.
+  const evaBefore = await points(eva);
+  const quick = await deposit(eva, 50, 4000);
+  assert.equal((await check(4030)).given, 1);
+  await Promise.all([check(4040), check(4040)]);
+  assert.equal(await points(eva), evaBefore + 3000);
+  await db.query("UPDATE transactions SET transaction_status = 'Refunded' WHERE transaction_id = ?", [quick]);
+  assert.equal((await check(4060)).takenBack, 1);
+  assert.equal(await points(eva), evaBefore);
+  // With a player limit the first minutes are still for checking who was first.
+  assert.equal((await call('PUT', 'promos/happy_hour', staff, { ...happy, players: 50 })).status, 200);
+  const caraBefore = await points(cara);
+  await deposit(cara, 50, 4100);
+  assert.equal((await check(4130)).checking, 1);
+  assert.equal(await points(cara), caraBefore);
+  assert.equal((await check(4800)).given, 1);
+  assert.equal(await points(cara), caraBefore + 3000);
+  assert.equal((await call('PUT', 'promos/happy_hour', staff, happy)).status, 200);
+
   // ----- The staff's own picture behind the alert box -----
   const base = `http://127.0.0.1:${server.address().port}/api/promo-picture`;
   const png = Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), Buffer.from('promo')]);

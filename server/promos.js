@@ -9,7 +9,8 @@
 //
 // decide() is the only place that says who gets what. It goes through the deposits in the order
 // PayFe says they were sent. A deposit is "checking" for the first minutes, because one that was
-// sent earlier can still arrive; after that it is given (or waits for a supervisor). A deposit
+// sent earlier can still arrive; after that it is given (or waits for a supervisor). A happy hour
+// without a player limit has no places to lose, so its points are given at once. A deposit
 // that fits both promos gets the bigger one. What was given stays given: a deposit that shows up
 // late never takes a place away from someone.
 //
@@ -125,6 +126,9 @@ const rulesAt = (run, at) => run.versions.findLast((version) => version.at <= at
 const rulesNow = (run) => run.versions.at(-1);
 const inRun = (run, at) => at >= run.from && (!run.to || at < run.to);
 
+// Only where places can run out does it matter who was first, so only there a deposit is checked first.
+const givesAtOnce = (run) => run.kind === 'happy_hour' && !rulesNow(run).players;
+
 // The places of the first players bonus belong to a run; those of the happy hour to a day, also
 // when it was switched off and on again that day.
 const groupKey = (kind, runId, day) => (kind === 'happy_hour' ? `day:${day}` : `run:${runId}`);
@@ -189,7 +193,7 @@ function decide({ runs, deposits, awards, settledUntil, blocked = new Map() }) {
     won.push({
       runId: best.run.id, kind: best.run.kind, day, transactionId: deposit.id, phone: deposit.phone, at: deposit.at,
       sent: deposit.sent, points: best.rules.points, place,
-      status: deposit.at > settledUntil ? 'checking' : best.rules.approval ? 'waiting' : 'given',
+      status: deposit.at > settledUntil && !givesAtOnce(best.run) ? 'checking' : best.rules.approval ? 'waiting' : 'given',
     });
   }
   return { won, missed };
