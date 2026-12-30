@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
 import config from '../../config'
 import { useIsMasterSupervisor } from '../../bannerAccess'
 import { notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
@@ -126,7 +127,8 @@ function DeletePlayer({ customer, onDeleted, onClose }) {
 
 export function SupervisorCustomerDirectory({ titled = true }) {
   const [customers, setCustomers] = useState([])
-  const [selectedPhone, setSelectedPhone] = useState('')
+  // The Analytics page opens a player here.
+  const [selectedPhone, setSelectedPhone] = useState(useLocation().state?.phone || '')
   const [filters, setFilters] = useState(EMPTY_PLAYER_FILTERS)
   // The status is picked here, not by the server, so every button can show its own number.
   const [status, setStatus] = useState('')

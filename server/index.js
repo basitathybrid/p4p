@@ -620,6 +620,8 @@ app.use('/api/supervisor/feature-requests', require('./featureRequests').router)
 app.use('/api/supervisor/players', require('./playerRemoval').router);
 app.use('/api/supervisor/scan', require('./signupScan').router);
 app.use('/api/supervisor/messages', require('./masterMessages').router);
+// The Analytics page. Not called that here: ad blockers stop addresses with that word.
+app.use('/api/supervisor/room-numbers', require('./roomAnalytics').router);
 app.use('/api/supervisor/push', require('./staffPush').router);
 app.use('/api/basic/push', require('./staffPush').basicRouter);
 

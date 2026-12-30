@@ -210,6 +210,8 @@ const config = {
       Rewards: (roomId) => `${ROOT_URL}payfe-sync/rooms/${encodeURIComponent(roomId)}/rewards`,
     },
     Messages: `${ROOT_URL}supervisor/messages`,
+    // The Analytics page. Not called that here: ad blockers stop addresses with that word.
+    RoomNumbers: `${ROOT_URL}supervisor/room-numbers`,
     GameroomRequests: {
       Send: `${ROOT_URL}gameroom-requests`,
       List: `${ROOT_URL}supervisor/gameroom-requests`,
