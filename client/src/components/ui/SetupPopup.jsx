@@ -141,7 +141,7 @@ export function SetupPopup() {
     }
     if (!wanted || !due()) { setupGate.set(true); return undefined }
     const show = () => {
-      if (document.hidden || document.querySelector('dialog[open], [aria-modal="true"]')) return false
+      if (document.hidden || !gorillaGate.isClear() || document.querySelector('dialog[open], [aria-modal="true"]')) return false
       try { window.sessionStorage.setItem(SHOWN_KEY, shownMark(token())) } catch { return true }
       setupGate.set(false)
       setOpen(true)

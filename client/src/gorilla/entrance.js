@@ -1,7 +1,9 @@
 // The gorilla opens a game room: the room list starts him, he covers the change of page, and the new page
-// is behind the glass when it breaks. GorillaShow.jsx draws him, outside the pages, so he stays while they change.
+// is behind the glass when it breaks. Opening the app on Home, already signed in, brings him out of the banner
+// (GorillaOpening.jsx). GorillaShow.jsx draws him, outside the pages, so he stays while they change.
 
 import { gorillaGate } from '../setupRules.js'
+import { forgetOpening } from './opening.js'
 import { mayPlay } from './rules.js'
 import { closeSound, openSound } from './sound.js'
 
@@ -16,7 +18,7 @@ export const entranceStore = {
   get: () => current,
 }
 
-const allowed = () => mayPlay({ still: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, connection: navigator.connection })
+export const allowed = () => mayPlay({ still: window.matchMedia?.('(prefers-reduced-motion: reduce)').matches, connection: navigator.connection })
 
 // While the player looks at the list: his video and sound are fetched. Answers with a way to drop them.
 let waiting = null
@@ -37,6 +39,7 @@ export function getGorillaReady() {
 // cannot come) with { showing, stop }; the caller then opens the page. `isReady` tells when that page can be seen.
 export async function gorillaEnters({ from, isReady }) {
   const mine = waiting
+  forgetOpening()
   if (!mine || !allowed()) return { showing: false, stop() {} }
   openSound()
   const ready = await Promise.race([mine.loading, new Promise((resolve) => setTimeout(resolve, LATE_MS, null))])
@@ -48,4 +51,10 @@ export async function gorillaEnters({ from, isReady }) {
     const answer = { showing: true, stop: () => show.end?.() }
     set({ ...show, onStarted: (stop) => { show.end = stop }, onCovered: () => resolve(answer), onEnd: () => { set(null); gorillaGate.set(true); resolve(answer) } })
   })
+}
+
+// Out of the banner on Home and back into it. `ready` is his video and sound with the way to play them.
+export function gorillaVisits({ ready, from }) {
+  gorillaGate.set(false)
+  set({ ready, from, goesBack: true, isReady: () => true, onStarted() {}, onCovered() {}, onEnd: () => { set(null); gorillaGate.set(true) } })
 }

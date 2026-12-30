@@ -1,9 +1,11 @@
 // The gorilla jumps out of the room's logo, fills the screen and hits the glass twice. Then the glass breaks,
-// his picture falls down with it, and the page behind is there.
+// his picture falls down with it, and the page behind is there. When the app is opened he comes out of the banner
+// on Home instead (`goesBack`), and leaps back into it while the glass falls.
 // Everything is drawn on one see-through canvas over the page, so it is the same on every device.
 // Places are in the video's own measure (VW wide); times are seconds of the video, which starts 1 second in.
 const VW = 480, VH = 853.3, STRIP = [251, 454]
 const COME = [0, .14], OUT = [.16, .5], HITS = [1.6, 2.27], BREAK = 2.8, FALL_SECONDS = 1.3
+const AWAY = 2.9, BACK = [2.95, 3.4], LEAVE = [3.4, 3.75], FALL = 3.05, END = 4.2 // when he goes back
 const HOLD_MS = 6000 // for the page behind him to be ready; the glass stays whole meanwhile
 const STUCK_MS = 1500 // a video that stands still never keeps the player waiting
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v))
@@ -60,14 +62,15 @@ function crackPicture(W, H, D, webs, reach) {
 }
 
 // `banner`: where he starts. `onCovered` is told once he hides the whole page, `isReady` is asked before the glass breaks.
-export function gorilla({ canvas, video, banner, W, H, D = 2, sound, onCovered, onBreak, isReady = () => true, onEnd }) {
+export function gorilla({ canvas, video, banner, W, H, D = 2, sound, onCovered, onBreak, isReady = () => true, goesBack = false, onEnd }) {
   canvas.width = Math.round(W * D); canvas.height = Math.round(H * D)
   const x = canvas.getContext('2d'); x.imageSmoothingQuality = 'medium' // 'high' costs a phone half its frames
   // Full size: the whole screen is covered. Wide screens show him as tall as possible, with dark sides.
   const wide = W / H > 1
   const full = wide ? Math.min(W / VW, H / 560) : Math.max(W / VW, H / VH) * 1.03
   const faceY = wide ? 330 : W / H > .65 ? 325 : 395
-  const small = Math.max(banner.w / VW, banner.h / 203)
+  const [across, down] = [banner.w / VW, banner.h / 203]
+  const small = goesBack && across > down * 1.15 ? down : Math.max(across, down)
   const bannerCam = { s: small, x: banner.x + banner.w / 2, y: banner.y + banner.h / 2, fx: VW / 2, fy: (STRIP[0] + STRIP[1]) / 2 }
   const fullCam = { s: full, x: W / 2, y: H / 2, fx: VW / 2, fy: wide ? faceY : clamp(faceY, H / 2 / full, VH - H / 2 / full) }
   const place = (vx, vy) => [fullCam.x + (vx - fullCam.fx) * full, fullCam.y + (vy - fullCam.fy) * full]
@@ -81,7 +84,7 @@ export function gorilla({ canvas, video, banner, W, H, D = 2, sound, onCovered, 
   // On wide screens his picture melts into the dark at both sides.
   const soft = document.createElement('canvas'); soft.width = wide ? bw : 1; soft.height = wide ? bh : 1; const fx = soft.getContext('2d')
   const sides = fx.createLinearGradient(0, 0, bw, 0); for (const [at, a] of [[0, 0], [.2, 1], [.8, 1], [1, 0]]) sides.addColorStop(at, `rgba(0,0,0,${a})`)
-  let last = 0, running = true, hit = 0, seen = -1, moved = 0, covered = false, held = 0, broken = 0, glass = null
+  let last = 0, running = true, hit = 0, seen = -1, moved = 0, covered = false, held = 0, broken = 0, glass = null, left = 0, fell = false
 
   function burst(i) {
     if (sparks.length > 150) sparks.splice(0, 70)
@@ -141,9 +144,23 @@ export function gorilla({ canvas, video, banner, W, H, D = 2, sound, onCovered, 
     if (flash > .02) { x.fillStyle = `rgba(255,244,225,${flash})`; x.fillRect(0, 0, W, H) }
   }
 
+  // The banner's picture is there again while the clear pieces fall over the page.
+  function drawPieces(fall) {
+    for (const piece of webs[1].pieces) {
+      const f = Math.max(0, fall - piece.late), fade = 1 - ease((f - .55) / .35)
+      if (fade <= 0) continue
+      const px = piece.m[0] + piece.vx * f * .5, py = piece.m[1] + (piece.vy * f + 1900 * f * f) * unit
+      if (py > H + 200) continue
+      x.save(); x.translate(px, py); x.rotate(piece.spin * f); x.scale(1 - f * .15, Math.cos(piece.spin * f * .8) * .9 + .1)
+      x.beginPath(); piece.p.forEach((q, i) => (i ? x.lineTo(q[0] - piece.m[0], q[1] - piece.m[1]) : x.moveTo(q[0] - piece.m[0], q[1] - piece.m[1]))); x.closePath()
+      x.fillStyle = `rgba(${piece.tone > .5 ? '225,232,255' : '120,90,190'},${(.1 + piece.tone * .22) * fade})`; x.fill(); x.strokeStyle = `rgba(255,255,255,${.75 * fade})`; x.lineWidth = 1.1 * unit; x.stroke(); x.restore()
+    }
+  }
+
   // `wait`: seconds the glass is holding; the embers go on, so it never looks stuck.
   function draw(t, dt, wait = 0) {
-    const size = ease((t - OUT[0]) / (OUT[1] - OUT[0]))
+    const size = ease((t - OUT[0]) / (OUT[1] - OUT[0])) * (goesBack ? 1 - ease((t - BACK[0]) / (BACK[1] - BACK[0])) : 1)
+    const fallen = goesBack && t >= FALL
     const since = HITS.map((h) => t - h)
     const roar = ease((t - .88) / .14) * (1 - ease((t - 1.36) / .14)), stare = ease((t - .5) / .25) * (1 - ease((t - .8) / .1))
     let kick = 0, punch = 0
@@ -157,7 +174,7 @@ export function gorilla({ canvas, video, banner, W, H, D = 2, sound, onCovered, 
     x.clearRect(0, 0, W, H)
     // The window he comes through grows from the banner to the whole screen.
     const w = { x: mix(banner.x, -4, size), y: mix(banner.y, -4, size), w: mix(banner.w, W + 8, size), h: mix(banner.h, H + 8, size) }
-    {
+    if (!goesBack || t < LEAVE[1]) {
       bx.drawImage(video, 0, 0, bw, bh)
       if (wide) { fx.globalCompositeOperation = 'copy'; fx.drawImage(buffer, 0, 0); fx.globalCompositeOperation = 'destination-in'; fx.fillStyle = sides; fx.fillRect(0, 0, bw, bh) }
       const front = wide ? soft : buffer
@@ -190,14 +207,15 @@ export function gorilla({ canvas, video, banner, W, H, D = 2, sound, onCovered, 
       // Embers rise around him.
       x.globalCompositeOperation = 'lighter'
       for (const e of embers) { const y = H - ((e.y + e.v * (t + wait + 5) * 1.6) % (H + 20)), ex = e.x + Math.sin(t * 2 + e.p) * 14; x.fillStyle = `rgba(255,${130 + e.p * 10 | 0},40,${size * (.35 + .35 * Math.sin(t * 9 + e.p))})`; x.beginPath(); x.arc(ex, y, e.s * unit, 0, 7); x.fill() }
-      // He comes up out of the logo.
-      const hidden = 1 - ease((t - COME[0]) / (COME[1] - COME[0]))
+      // He comes up out of the logo or the banner, and melts back into the banner.
+      const hidden = 1 - ease((t - COME[0]) / (COME[1] - COME[0])) * (goesBack ? 1 - ease((t - LEAVE[0]) / (LEAVE[1] - LEAVE[0])) : 1)
       if (hidden > 0) { x.globalCompositeOperation = 'destination-out'; x.fillStyle = `rgba(0,0,0,${hidden})`; x.fillRect(w.x, w.y, w.w, w.h) }
       x.globalCompositeOperation = 'source-over'
       x.restore()
     }
     // The cracked glass.
-    if (since[0] >= 0) { const p = pictures[since[1] >= 0 ? 1 : 0]; x.save(); x.translate(W / 2 + sx * .35, H / 2 + sy * .35); x.scale(1 + punch * .15, 1 + punch * .15); x.drawImage(p, -W / 2, -H / 2, W, H); x.restore() }
+    if (fallen) drawPieces(t - FALL)
+    else if (since[0] >= 0) { const p = pictures[since[1] >= 0 ? 1 : 0]; x.save(); x.translate(W / 2 + sx * .35, H / 2 + sy * .35); x.scale(1 + punch * .15, 1 + punch * .15); x.drawImage(p, -W / 2, -H / 2, W, H); x.restore() }
     sparkle(dt)
     // One white flash per hit.
     const flash = since.reduce((m, s) => Math.max(m, s >= 0 ? .75 * Math.exp(-s * 26) : 0), 0)
@@ -214,11 +232,15 @@ export function gorilla({ canvas, video, banner, W, H, D = 2, sound, onCovered, 
       requestAnimationFrame(step)
       return
     }
-    const t = video.ended ? BREAK : Math.min(BREAK, video.currentTime)
-    if (t !== seen) { seen = t; moved = now } else if (t < BREAK && now - moved > STUCK_MS) return stop()
+    if (goesBack && !left && (video.ended || video.currentTime >= AWAY)) left = now
+    // The video is over before he is back; from then on the clock goes on by itself.
+    const t = left ? AWAY + (now - left) / 1000 : goesBack ? video.currentTime : video.ended ? BREAK : Math.min(BREAK, video.currentTime)
+    if (goesBack && t >= FALL && !fell) { fell = true; onBreak?.() }
+    if (goesBack && t >= END) return stop()
+    if (t !== seen) { seen = t; moved = now } else if ((goesBack || t < BREAK) && now - moved > STUCK_MS) return stop()
     if (!covered && t > OUT[1] + .04) { covered = true; onCovered?.() }
     while (hit < 2 && t >= HITS[hit]) burst(hit++)
-    if (t >= BREAK && !held) { held = now; video.pause() }
+    if (!goesBack && t >= BREAK && !held) { held = now; video.pause() }
     draw(t, dt, held ? (now - held) / 1000 : 0)
     if (held && (isReady() || now - held > HOLD_MS)) shatter(now)
     requestAnimationFrame(step)

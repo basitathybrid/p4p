@@ -5,6 +5,11 @@ export function mayPlay({ still = false, connection = null } = {}) {
   return !still && !connection?.saveData && !['slow-2g', '2g', '3g'].includes(connection?.effectiveType)
 }
 
+// Whether the app was just opened. `seen`: when this window last had the player, nothing for a new one. A page that
+// loads again is not an opening; coming back to an app that waited in the background for a while is.
+const AWAY_MS = 30 * 60 * 1000
+export const isOpening = (seen, now = Date.now()) => !Number(seen) || now - Number(seen) >= AWAY_MS
+
 // How finely it is drawn: sharp, but never more points than an ordinary phone or computer can move.
 const MOST_POINTS = 2600000
 export const sharpness = (width, height, ratio = 1) => Math.min(2.5, Math.max(1, ratio), Math.max(.75, Math.sqrt(MOST_POINTS / (width * height))))

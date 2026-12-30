@@ -5,7 +5,7 @@ import small from '../assets/gorilla/king-phone.mp4'
 import howl from '../assets/gorilla/king-sound.mp4'
 import { gorilla, hitSound } from './engine.js'
 import { sharpness, startPlace } from './rules.js'
-import { closeSound, readySound } from './sound.js'
+import { closeSound, openSound, readySound } from './sound.js'
 
 const LOAD_MS = 4000
 
@@ -56,21 +56,28 @@ function speaker(context, voice, from) {
   return { ...hitSound(context, volume), quiet: () => volume.gain.setTargetAtTime(0, context.currentTime, .06) }
 }
 
-// Plays him in `canvas`, out of the place `from`. `onEnd` is told once, however it ends. Answers with a way to stop him.
-export async function play({ canvas, video, voice, from, onCovered, onBreak, isReady, onEnd }) {
+// Plays him in `canvas`, out of the place `from` (`goesBack`: and into it again). `onEnd` is told once, however it
+// ends; `onSound` when he can be heard. Answers with ways to stop him and, inside a tap, to hear him.
+export async function play({ canvas, video, voice, from, goesBack, onCovered, onBreak, isReady, onEnd, onSound }) {
   const [W, H] = [window.innerWidth, window.innerHeight]
   // Everything is drawn beforehand; the video starts only when nothing else is left to do.
   let sound = null
+  let over = false
   const run = gorilla({
-    canvas, video, W, H, onCovered, onBreak, isReady,
+    canvas, video, W, H, goesBack, onCovered, onBreak, isReady,
     banner: startPlace(from, W, H),
     D: sharpness(W, H, window.devicePixelRatio),
     sound: { hit: (i) => sound?.hit(i) },
-    onEnd() { sound?.quiet(); closeSound(900); onEnd() },
+    onEnd() { over = true; sound?.quiet(); closeSound(900); onEnd() },
   })
   const context = await readySound()
   await video.play()
   run.start()
-  if (context) sound = speaker(context, voice, video.currentTime)
-  return run.stop
+  const speak = (open) => {
+    if (!open || sound || over) return
+    sound = speaker(open, voice, video.currentTime)
+    onSound?.()
+  }
+  speak(context)
+  return { stop: run.stop, hear: () => openSound().then(readySound).then(speak) }
 }
