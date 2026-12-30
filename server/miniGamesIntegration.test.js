@@ -76,7 +76,7 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   const before = await points(phones[0]);
   const first = await begin();
   assert.ok(first.run);
-  await age(first.run, 60);
+  await age(first.run, 90);
   assert.equal((await report(first.run, { points: 7, ended: false })).body.added, 7);
   const same = await Promise.all(Array.from({ length: 6 }, () => report(first.run, { points: 12, ended: false })));
   assert.equal(same.reduce((sum, answer) => sum + answer.body.added, 0), 5);
@@ -106,7 +106,7 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   await call('PUT', 'mini-games/settings', master, { enabled: true, limits: { ...DEFAULT_LIMITS, Silver: 30 } });
   const nearly = await begin();
   assert.equal(nearly.week.left, 8);
-  await age(nearly.run, 60);
+  await age(nearly.run, 90);
   const capped = (await report(nearly.run, { points: 20, ended: true })).body;
   assert.deepEqual([capped.added, capped.week.left, capped.week.reason, capped.week.ready], [8, 0, 'claim', 30]);
   assert.equal((await begin()).run, null);
@@ -119,7 +119,7 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   player = { ...player, tier: 'Gold' };
   const higher = await begin();
   assert.deepEqual([higher.week.left, higher.week.target, higher.week.won], [1470, 1500, 30]);
-  await age(higher.run, 60);
+  await age(higher.run, 90);
   await report(higher.run, { points: 9, ended: false });
   player = { ...player, tier: 'Silver' };
   await db.query('UPDATE mini_game_runs SET week_start = ?', [addDays(weekStart(easternDateString()), -7)]);
@@ -129,8 +129,8 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   assert.deepEqual([fresh.week.left, fresh.week.won, fresh.week.ready], [30, 0, 0]);
   assert.equal((await claim()).body.code, 'NOT_FULL');
   // Full on Sunday, claimed on Tuesday: it is still theirs.
-  await age(fresh.run, 60); await report(fresh.run, { points: 20, ended: true });
-  const rest = await begin(); await age(rest.run, 60);
+  await age(fresh.run, 90); await report(fresh.run, { points: 20, ended: true });
+  const rest = await begin(); await age(rest.run, 90);
   assert.equal((await report(rest.run, { points: 20, ended: true })).body.week.ready, 30);
   await db.query('UPDATE mini_game_runs SET week_start = ?', [addDays(weekStart(easternDateString()), -7)]);
   const later = (await call('GET', 'mini-games/me', mine)).body.week;
@@ -144,13 +144,24 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   assert.deepEqual([(await claim()).body.claimed, await points(phones[0])], [30, before + 60]);
   await db.query('UPDATE mini_game_runs SET week_start = ?', [addDays(weekStart(easternDateString()), -7)]);
 
+  // Leaving the room after claiming and coming back does not give the same week again; what was in the meter is lost.
+  await db.query('UPDATE mini_game_runs SET week_start = ? WHERE claimed_at IS NOT NULL ORDER BY id DESC LIMIT 4', [weekStart(easternDateString())]);
+  const [[usedUp]] = await db.query('SELECT SUM(earned_points) AS points FROM mini_game_runs WHERE claimed_at IS NOT NULL AND week_start = ?', [weekStart(easternDateString())]);
+  assert.ok(Number(usedUp.points) >= 30);
+  await db.query('INSERT INTO player_room_exits (phone, game_room_id, left_at, left_at_utc, left_at_eastern, points_lost) VALUES (?, 1, NOW() + INTERVAL 1 SECOND, UTC_TIMESTAMP(), NOW(), 0)', [phones[0]]);
+  await new Promise((done) => setTimeout(done, 1100));
+  const back = await begin();
+  assert.deepEqual([back.run, back.week.reason, back.week.left], [null, 'week', 0]);
+  await db.query('DELETE FROM player_room_exits WHERE phone = ?', [phones[0]]);
+  await db.query('UPDATE mini_game_runs SET week_start = ?', [addDays(weekStart(easternDateString()), -7)]);
+
   // The rules for everything free: the $25 unlock, and Bronze's $25 in 30 days.
   player = { ...player, tier: 'Bronze', loaded: 10 };
   const locked = await begin();
   assert.deepEqual([locked.run, locked.week.reason], [null, 'locked']);
   player = { ...player, loaded: 25, usedPoints: 2497 };
   const little = await begin();
-  await age(little.run, 60);
+  await age(little.run, 90);
   const small = (await report(little.run, { points: 20, ended: true })).body;
   assert.deepEqual([small.added, small.week.target, small.week.ready], [3, 3, 3]);
   assert.equal((await claim()).body.claimed, 3);
@@ -173,7 +184,7 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   // Switched off in the middle of a run: nothing more is given, and what was won stays.
   player = { ...player, usedPoints: 0 };
   const half = await begin();
-  await age(half.run, 60);
+  await age(half.run, 90);
   const kept = await points(phones[0]);
   await call('PUT', 'mini-games/settings', master, { enabled: false, limits: DEFAULT_LIMITS });
   assert.equal((await report(half.run, { points: 20, ended: true })).body.code, 'GAMES_OFF');

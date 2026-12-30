@@ -32,8 +32,9 @@ const CLAIM = 'weekly-claim';
 
 // `steps`: the points a run can stand at, and the fewest seconds it takes to get there.
 const GAMES = {
-  // Five clean hits are a point; punches come at most five a second.
-  'knockout-kang': { name: 'Knockout Kang', steps: Array.from({ length: 20 }, (_, index) => [index + 1, index + 1]) },
+  // Five clean hits are a point. 15,000 fights played by a program in the game's own engine: the fastest had
+  // 20 points after 104 seconds (Big Tank goes down and gets up again); three quarters of that is asked.
+  'knockout-kang': { name: 'Knockout Kang', steps: [1, 2, 9, 11, 14, 19, 22, 28, 30, 36, 39, 40, 49, 50, 58, 60, 61, 69, 70, 77].map((least, index) => [index + 1, least]) },
   // A cleared wave gives 5, 5, 10, 10 and 20. Its enemies arrive over 20, 27, 35, 45 and 64 seconds; four fifths of that is asked.
   'gorilla-smash': { name: 'Gorilla Smash', steps: [[5, 16], [10, 40], [20, 71], [30, 110], [50, 164]] },
 };
@@ -101,14 +102,16 @@ const isApproved = async (conn, gameRoomId, phone, lock = false) => {
 
 const thisWeek = () => weekStart(easternDateString());
 
-// What a player has put in the meter. Nothing from before they left the room counts.
+// What a player has put in the meter. Nothing from before they left the room counts, but what they claimed
+// this week does: leaving the room and coming back never gives the same week twice.
 async function readMeter(conn, gameRoomId, phone, week) {
+  const here = `created_at > ${leftSql('left_at', 'mini_game_runs.phone', 'mini_game_runs.game_room_id')}`;
   const [[row]] = await conn.query(
-    `SELECT COALESCE(SUM(IF(week_start = ? AND full_at IS NULL, earned_points, 0)), 0) AS progress,
-       COALESCE(SUM(IF(full_at IS NOT NULL AND claimed_at IS NULL, earned_points, 0)), 0) AS ready,
-       COALESCE(SUM(IF(week_start = ? AND full_at IS NOT NULL AND claimed_at IS NULL, earned_points, 0)), 0) AS readyWeek,
+    `SELECT COALESCE(SUM(IF(week_start = ? AND full_at IS NULL AND ${here}, earned_points, 0)), 0) AS progress,
+       COALESCE(SUM(IF(full_at IS NOT NULL AND claimed_at IS NULL AND ${here}, earned_points, 0)), 0) AS ready,
+       COALESCE(SUM(IF(week_start = ? AND full_at IS NOT NULL AND claimed_at IS NULL AND ${here}, earned_points, 0)), 0) AS readyWeek,
        COALESCE(SUM(IF(week_start = ? AND claimed_at IS NOT NULL, earned_points, 0)), 0) AS done
-     FROM mini_game_runs WHERE game_room_id = ? AND phone = ? AND created_at > ${leftSql('left_at', 'mini_game_runs.phone', 'mini_game_runs.game_room_id')}`,
+     FROM mini_game_runs WHERE game_room_id = ? AND phone = ?`,
     [week, week, week, gameRoomId, phone],
   );
   return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Number(value)]));

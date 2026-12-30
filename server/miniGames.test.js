@@ -3,8 +3,8 @@ const assert = require('node:assert/strict');
 const { DEFAULT_LIMITS, believable, gameName, readSettings, standing, weekStart } = require('./miniGames');
 
 test('a run counts no faster than the game can be played, and no more than it can give', () => {
-  assert.equal(believable('knockout-kang', 20, 2), 2);
-  assert.equal(believable('knockout-kang', 20, 60), 20);
+  assert.equal(believable('knockout-kang', 20, 21), 6);
+  assert.equal(believable('knockout-kang', 20, 60), 16);
   assert.equal(believable('knockout-kang', 900, 6000), 20);
   assert.equal(believable('gorilla-smash', 50, 5), 0);
   assert.equal(believable('gorilla-smash', 50, 45), 10);
