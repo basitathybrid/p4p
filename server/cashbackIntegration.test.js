@@ -533,4 +533,43 @@ test('one 30-day period for tiers and cashback, from deposits to points and refu
   await db.query('DELETE FROM game_credit_requests WHERE customer_phone = ?', [ANN]);
   await db.query('UPDATE game_credit_settings SET claim_day = 1');
   await db.query('DELETE FROM deposit_points');
+
+  // ----- A tier set by hand, up and down, through the staff page's own calls -----
+  await noFree();
+  await clear();
+  await db.query("DELETE FROM notifications WHERE event_key LIKE 'tier-change:%'");
+  const setTier = async (tier) => { const answer = await welcomeApp(`review/customers/${BEN}/tier`, 'POST', { tier }); return { status: answer.status, body: await answer.json() }; };
+  const revert = async () => (await welcomeApp(`review/customers/${BEN}/tier/revert`, 'POST')).status;
+  const byHand = async () => { const [[row]] = await db.query(`SELECT reward_tier AS earned, tier_override AS given, tier_override_up AS up, ${shownTierSql('')} AS seen FROM customer_usage WHERE phone = ? AND game_room_id = 1`, [BEN]); return [row.earned, row.given, row.up, row.seen]; };
+  const lastNews = async () => (await one("SELECT title FROM notifications WHERE recipient_id = ? AND event_key LIKE 'tier-change:%' ORDER BY id DESC LIMIT 1", [BEN]))?.title;
+  await refresh(BEN);
+  assert.deepEqual(await byHand(), ['Bronze', null, 0, 'Bronze']);
+  assert.deepEqual([(await setTier('Bronze')).status, (await setTier('Bronze')).body.code], [400, 'SAME_TIER']);
+  assert.deepEqual((await setTier('Diamond')).body, { success: true, tier: 'Diamond', shownTier: 'Diamond' });
+  assert.deepEqual([await byHand(), await lastNews()], [['Bronze', 'Diamond', 1, 'Diamond'], 'Tier upgraded']);
+  const ben = signCustomerToken(BEN, 1);
+  const given = await app2('customer/session', 'GET', ben);
+  assert.deepEqual([given.body.usage?.reward_tier, given.body.usage?.tier_override, given.body.usage?.tier_override_up], ['Diamond', 'Diamond', 1]);
+  assert.deepEqual([(await call('GET', '/me', ben)).body.current.tier, (await call('GET', '/me', ben)).body.current.rateNow], ['Diamond', 5]);
+  assert.equal(await earnedBy(await deposit(BEN, 100, day0)), 5, 'the cashback of the tier they were given');
+  assert.deepEqual(await byHand(), ['Bronze', 'Diamond', 1, 'Diamond']);
+  // Given Silver, their own deposits can still take them higher.
+  await setTier('Silver');
+  assert.equal((await byHand())[3], 'Silver');
+  await deposit(BEN, 9500, day0);
+  assert.deepEqual(await byHand(), ['Gold', 'Silver', 1, 'Gold']);
+  assert.equal((await app2('customer/session', 'GET', ben)).body.usage.tier_override, null, 'then it is their own tier');
+  // Down holds them, and stays down when their deposits are gone.
+  await setTier('Silver');
+  assert.deepEqual([await byHand(), await lastNews()], [['Gold', 'Silver', 0, 'Silver'], 'Tier changed']);
+  assert.equal(await earnedBy(await deposit(BEN, 100, day0)), 2, 'held down to the Silver rate');
+  await giveFree(BEN, 0, 29, { restarts: 0 });
+  assert.equal((await byHand())[3], 'Silver', 'also during free days');
+  assert.equal(await revert(), 200);
+  assert.equal((await byHand())[3], 'Diamond');
+  // Free days already give more than the tier by hand: nothing changes for them now.
+  await setTier('Bronze');
+  await revert();
+  await noFree();
+  assert.deepEqual([await byHand(), await revert()], [['Gold', null, 0, 'Gold'], 404]);
 });

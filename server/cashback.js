@@ -9,8 +9,7 @@ const { requireMaster } = require('./masterOnly');
 const { loadConfig } = require('./gameCredit');
 const { easternDateString, toEasternWallTime } = require('./easternTime');
 const { COUNTED_DEPOSIT_SQL, getPeriodLengths, getPeriodDays, lengthAt } = require('./tierPeriod');
-const { TIER_RANK } = require('./tierService');
-const { customerWelcomeStatus } = require('./tierWelcome');
+const { customerWelcomeStatus, shownTierSql } = require('./tierWelcome');
 const service = require('./cashbackService');
 
 const LIST_LIMIT = 100;
@@ -67,15 +66,13 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
       const rules = await service.buildRules(db, gameRoomId, settings);
       const free = await customerWelcomeStatus(phone, gameRoomId);
       const [[usage]] = await db.query(
-        `SELECT reward_tier, tier_override, DATE_FORMAT(period_from, '%Y-%m-%d %H:%i:%s') AS period_from, DATE_FORMAT(period_ends, '%Y-%m-%d') AS period_ends,
+        `SELECT ${shownTierSql('')} AS shown, DATE_FORMAT(period_from, '%Y-%m-%d %H:%i:%s') AS period_from, DATE_FORMAT(period_ends, '%Y-%m-%d') AS period_ends,
            DATE_FORMAT(counting_from, '%Y-%m-%d %H:%i:%s') AS counting_from
          FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
         [phone, gameRoomId],
       );
-      // The tier on the player's own screens: a tier set by hand can only hold it down.
-      const earned = usage?.reward_tier || 'Bronze';
-      const shown = free.active ? free.tier : earned;
-      const tier = usage?.tier_override && TIER_RANK[usage.tier_override] < TIER_RANK[shown] ? usage.tier_override : shown;
+      // The tier on the player's own screens.
+      const tier = usage?.shown || (free.active ? free.tier : 'Bronze');
       const counting = nowWall() >= rules.from;
       const earnedSince = (from) => (from ? sum(player.deposits.filter((row) => row.at >= from), 'cashback') : 0);
       current = {

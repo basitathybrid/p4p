@@ -2218,6 +2218,17 @@ const MIGRATIONS = [
         SELECT id, 1, '{"Bronze":500,"Silver":1000,"Gold":1500,"Diamond":2500}' FROM game_rooms WHERE id = 1`);
     },
   },
+  {
+    // A tier set by hand can also move a player up (1). The ones set before only hold down (0).
+    id: '092_tier_by_hand_up',
+    async up(conn) {
+      const [rows] = await conn.query(
+        `SELECT 1 FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'customer_usage' AND column_name = 'tier_override_up'`
+      );
+      if (rows.length === 0) await conn.query('ALTER TABLE customer_usage ADD COLUMN tier_override_up TINYINT(1) NOT NULL DEFAULT 0 AFTER tier_override');
+    },
+  },
 ];
 
 async function migrateDatabase() {

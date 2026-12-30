@@ -71,6 +71,7 @@ test('the Tiers page explains only what is true for this player', () => {
   assert.match(during, /You are Diamond until Jan 31.*keep it until Mar 1/)
   const byHand = tierGuide({ ...usage, tier_override: 'Bronze' }, { cashback: { ...cashback, tier: 'Bronze', rateNow: 1 } })
   assert.deepEqual(byHand.map((item) => item.title), ['What your tier does', 'Your tier right now'])
+  assert.match(text({ ...usage, tier_override: 'Gold', tier_override_up: 1 }), /moved you up to Gold.*move higher/)
 })
 
 test('another length shows everywhere, and the next one may differ', () => {

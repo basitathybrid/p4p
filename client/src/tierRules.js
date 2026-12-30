@@ -47,7 +47,7 @@ export function staffTierRules(who, days = 30) {
     ...(who === 'basic' ? [] : [
       { icon: 'edit', title: 'Changing the amounts', text: 'Everyone in the game room is counted again at once, so some players can move up or down straight away.' },
       { icon: 'clock', title: 'Changing the days', text: `Players finish the ${days} days they are in. The new number counts from their next ones.` },
-      { icon: 'user', title: 'A tier set by hand', text: 'It only holds a player lower than what they earned, also during a free tier, until it is taken back. It never lifts anyone.' },
+      { icon: 'user', title: 'A tier set by hand', text: 'You can move a player up or down. It stays until you choose Revert to Normal. Moved up, they get everything of that tier, and their deposits can still take them higher. Moved down, they are held there, also during a free tier.' },
     ]),
     { icon: 'calendar', title: 'When a day ends', text: 'At midnight US Eastern time. A player whose tier changes then gets a notification.' },
   ]

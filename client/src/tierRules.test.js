@@ -26,5 +26,6 @@ test('staff read who may change it', () => {
   assert.match(staffTierRules('grandmaster')[0].text, /every game room/)
   assert.match(staffTierRules('master')[0].text, /this game room’s master/)
   assert.match(staffTierRules('supervisor')[0].text, /not change it/)
+  assert.match(staffTierRules('master').find((rule) => rule.title === 'A tier set by hand').text, /up or down/)
   assert.equal(staffTierRules('basic').some((rule) => /Changing/.test(rule.title)), false)
 })

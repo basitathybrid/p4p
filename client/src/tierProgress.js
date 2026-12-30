@@ -54,7 +54,7 @@ export function tierGuide(usage, { cashback = null, loungeOn = false } = {}) {
   }
 
   if (usage?.tier_override) {
-    guide.push({ icon: 'user', title: 'Your tier right now', text: `Your game room has set your tier to ${usage.tier_override}. Ask your game room if you have a question about it.` })
+    guide.push({ icon: 'user', title: 'Your tier right now', text: Number(usage.tier_override_up) ? `Your game room moved you up to ${usage.tier_override}. Your deposits go on counting, so you can move higher too.` : `Your game room has set your tier to ${usage.tier_override}. Ask your game room if you have a question about it.` })
     return guide
   }
 

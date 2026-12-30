@@ -13,6 +13,7 @@ export function TierOverview({ usage, rates = {} }) {
   const welcome = welcomeFor(usage)
   const earned = welcome ? welcome.earnedTier : tier
   const setByRoom = Boolean(usage?.tier_override)
+  const movedUp = setByRoom && Boolean(Number(usage.tier_override_up))
   const progress = tierProgress(usage)
   const { tiers, volume, next, days } = progress
   const byName = tiers.findIndex((item) => item.name === earned)
@@ -29,7 +30,7 @@ export function TierOverview({ usage, rates = {} }) {
           </div>
           {welcome && <div className="tier-now-welcome"><b>{welcomeName(welcome)}</b><span>until {shortDate(welcome.endsOn)} · {daysLeftLabel(welcome)}</span></div>}
         </div>
-        {setByRoom ? <p className="tier-now-note">Your game room set this tier for you.</p> : (
+        {setByRoom ? <p className="tier-now-note">{movedUp ? 'Your game room moved you up to this tier. Your deposits still count toward a higher one.' : 'Your game room set this tier for you.'}</p> : (
           <>
             <div className="tier-now-row">
               <span>{welcome ? 'Earned so far' : 'Now'}: <b>{earned}</b></span>
@@ -64,7 +65,7 @@ export function TierOverview({ usage, rates = {} }) {
                   <span className={`tier-all-state is-${state}`}>
                     {state === 'reached' ? <><Icon name="check" /> Reached</>
                       : state === 'current' ? (welcome ? "You've earned this" : "You're here")
-                        : setByRoom ? 'Locked' : `${formatDollars(Math.max(0, item.minimum - volume))} to go`}
+                        : setByRoom && !movedUp ? 'Locked' : `${formatDollars(Math.max(0, item.minimum - volume))} to go`}
                   </span>
                 </li>
               )

@@ -5207,6 +5207,20 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
   border-top: 1px solid rgba(245, 197, 66, 0.22);
 }
 
+.tier-override-controls .tier-override-hint {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  opacity: 0.8;
+}
+
+.manual-tier-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
 .tier-override-controls select {
   width: 100%;
   box-sizing: border-box;

@@ -1,13 +1,15 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { shownTierSql, earnedTierSql, easternMidnightUtc, nameOf, liftedTier, validateEndDate, validateStartDate } = require('./tierWelcome');
+const { shownTierSql, earnedTierSql, easternMidnightUtc, nameOf, liftedTier, seenTier, validateEndDate, validateStartDate } = require('./tierWelcome');
 const { easternDateString, addDays } = require('./easternTime');
 const { currentPeriod, walkPeriods, newDaysMessage } = require('./tierPeriod');
 
 test('a hand-set tier wins, then the welcome month, then the earned tier', () => {
-  // The hand-set tier only ever holds a player down (LEAST), the free tier only lifts (GREATEST).
-  assert.match(shownTierSql('u'), /^ELT\(LEAST\(COALESCE\(u\.tier_override \+ 0, 4\), GREATEST\(COALESCE\(u\.reward_tier \+ 0, 1\)/);
-  assert.match(earnedTierSql(''), /^ELT\(LEAST\(COALESCE\(tier_override \+ 0, 4\), COALESCE\(reward_tier \+ 0, 1\)\), 'Bronze'/);
+  // Set down it holds the player (LEAST); set up it lifts them, like the free tier (GREATEST).
+  assert.match(shownTierSql('u'), /^ELT\(LEAST\(COALESCE\(CASE WHEN u\.tier_override_up = 0 THEN u\.tier_override \+ 0 END, 4\), GREATEST\(GREATEST\(/);
+  assert.match(earnedTierSql(''), /GREATEST\(COALESCE\(reward_tier \+ 0, 1\), COALESCE\(CASE WHEN tier_override_up = 1 THEN tier_override \+ 0 END, 1\)\)/);
+  assert.deepEqual([seenTier('Bronze', null, 'Gold', true), seenTier('Diamond', null, 'Gold', true), seenTier('Bronze', 'Diamond', 'Gold', true)], ['Gold', 'Diamond', 'Diamond'], 'up: at least that tier');
+  assert.deepEqual([seenTier('Gold', 'Diamond', 'Silver'), seenTier('Bronze', null, 'Silver'), seenTier('Gold', null)], ['Silver', 'Bronze', 'Gold'], 'down: at most that tier');
   assert.deepEqual([liftedTier('Bronze', 'Silver'), liftedTier('Gold', 'Silver'), liftedTier('Silver', null)], ['Silver', 'Gold', 'Silver']);
 });
 
@@ -132,6 +134,8 @@ test('what a player reads when their days are over', () => {
   assert.match(newDaysMessage(row({ tier: 'Bronze', ends: null }), now).text, /^You are now Bronze and your deposits start again from \$0/);
   assert.equal(newDaysMessage(row({ previousTier: 'Bronze', tier: 'Bronze' }), now), null);
   assert.equal(newDaysMessage(row({ override: 'Bronze', tier: 'Silver' }), now), null, 'held down by hand');
+  assert.equal(newDaysMessage(row({ override: 'Diamond', up: true, tier: 'Bronze' }), now), null, 'moved up by hand: they still see Diamond');
+  assert.match(newDaysMessage(row({ override: 'Silver', up: true, tier: 'Bronze' }), now).text, /^You are now Silver/);
   const silver = { tier: 'Silver', restarts: false, from: '2027-02-01 00:00:00', to: '2027-03-03 00:00:00', endsOn: '2027-03-02' };
   assert.match(newDaysMessage(row({ tier: 'Bronze', freeDays: [silver] }), now).text, /^You are now Silver/);
   assert.equal(newDaysMessage(row({ freeDays: [freeMonth('2027-01-11 00:00:00', '2027-02-09')] }), now), null, 'that has its own message');

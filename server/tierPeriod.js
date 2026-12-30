@@ -142,7 +142,7 @@ async function recountPlayers(conn, gameRoomId, { phone = null, phones = phone ?
   const params = [gameRoomId, ...(phones ? [phones] : [])];
   // Locked first, so a deposit coming in right now is counted before or after this, never missed.
   const [players] = await conn.query(
-    `SELECT phone, reward_tier, tier_override, DATE_FORMAT(period_ends, '%Y-%m-%d') AS period_ends FROM customer_usage WHERE game_room_id = ?${only} FOR UPDATE`, params,
+    `SELECT phone, reward_tier, tier_override, tier_override_up, DATE_FORMAT(period_ends, '%Y-%m-%d') AS period_ends FROM customer_usage WHERE game_room_id = ?${only} FOR UPDATE`, params,
   );
   if (!players.length) return [];
   const [rows] = await conn.query(
@@ -165,7 +165,7 @@ async function recountPlayers(conn, gameRoomId, { phone = null, phones = phone ?
       'UPDATE customer_usage SET period_volume = ?, period_renew = ?, period_from = ?, period_ends = ?, counting_from = ?, reward_tier = ?, tier_day = ? WHERE phone = ? AND game_room_id = ?',
       [volume, renew, from, ends, countingFrom, tier, today, player.phone, gameRoomId],
     );
-    results.push({ phone: player.phone, previousTier: player.reward_tier, tier, override: player.tier_override, previousEnds: player.period_ends, ends, freeDays });
+    results.push({ phone: player.phone, previousTier: player.reward_tier, tier, override: player.tier_override, up: Boolean(Number(player.tier_override_up)), previousEnds: player.period_ends, ends, freeDays });
   }
   return results;
 }
@@ -175,16 +175,18 @@ const rank = (tier) => TIERS.indexOf(tier) + 1;
 const dateText = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 // Pure: what a player reads when their days are over, or null when nothing they see changes. A tier
-// set by hand holds them down, and free days lift them, so only a tier they really see is news.
+// set by hand holds them down or lifts them, and free days lift them, so only a tier they really see is news.
 // The end of the free Diamond days has its own message (tierWelcome.js).
-function newDaysMessage({ previousTier, tier, override, previousEnds, ends, freeDays }, { now, days }) {
+function newDaysMessage({ previousTier, tier, override, up = false, previousEnds, ends, freeDays }, { now, days }) {
   if (freeDays.some((free) => free.restarts && free.endsOn === previousEnds)) return null;
   const lifted = Math.max(1, ...freeDays.filter((free) => free.from <= now && now < free.to).map((free) => rank(free.tier)));
-  const seen = (name) => Math.min(rank(override) || TIERS.length, Math.max(rank(name), lifted));
+  const least = Math.max(lifted, up ? rank(override) : 1);
+  const most = (!up && rank(override)) || TIERS.length;
+  const seen = (name) => Math.min(most, Math.max(rank(name), least));
   const before = seen(previousTier);
   const after = seen(tier);
-  // Lifted by free days, or held down by hand, both before and after: they see no difference.
-  if (before === after && (after > rank(tier) || (override && rank(override) <= after))) return null;
+  // Lifted by free days or by hand, or held down by hand, both before and after: they see no difference.
+  if (before === after && (after > rank(tier) || (override && most <= after))) return null;
   if (rank(tier) > 1 && after === rank(tier)) {
     return before === after
       ? { title: `You stay ${tier}`, text: `Your deposits earned ${tier} again: you keep it until ${dateText(ends)}. New deposits now count for the days after that.` }

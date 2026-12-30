@@ -52,18 +52,26 @@ const freeRankSql = (table) => `COALESCE((SELECT MAX(free.tier + 0) FROM free_ti
   WHERE free.game_room_id = ${table}.game_room_id AND free.phone = ${table}.phone AND free.ends_at > UTC_TIMESTAMP()), 1)`;
 
 const columnsOf = (alias) => (name) => (alias ? `${alias}.${name}` : name);
-const earnedRankSql = (alias) => `COALESCE(${columnsOf(alias)('reward_tier')} + 0, 1)`;
+// A tier set by hand goes one of two ways (tier_override_up). Down: it holds the player down, never up;
+// when their period is over and they earn less, it waits until they earn more again. Up: they have at
+// least that tier, and still move higher when their deposits or a free tier give more.
+const setBy = (alias, up) => `CASE WHEN ${columnsOf(alias)('tier_override_up')} = ${up ? 1 : 0} THEN ${columnsOf(alias)('tier_override')} + 0 END`;
+const depositRankSql = (alias) => `COALESCE(${columnsOf(alias)('reward_tier')} + 0, 1)`;
+const earnedRankSql = (alias) => `GREATEST(${depositRankSql(alias)}, COALESCE(${setBy(alias, true)}, 1))`;
 const liftedRankSql = (alias) => `GREATEST(${earnedRankSql(alias)}, ${freeRankSql(alias || 'customer_usage')})`;
 
-// A tier set by hand is always lower than what the player had earned. It holds them down, never
-// up: when their period is over and they earn less, it waits until they earn more again.
-const heldSql = (alias, rankSql) => `ELT(LEAST(COALESCE(${columnsOf(alias)('tier_override')} + 0, ${TIERS.length}), ${rankSql}), ${TIERS.map((tier) => `'${tier}'`).join(', ')})`;
+const heldSql = (alias, rankSql) => `ELT(LEAST(COALESCE(${setBy(alias, false)}, ${TIERS.length}), ${rankSql}), ${TIERS.map((tier) => `'${tier}'`).join(', ')})`;
 
 // True when a hand-set tier decides what the player is shown right now.
-const overrideAppliesSql = (alias = 'u') => `(${columnsOf(alias)('tier_override')} IS NOT NULL AND ${columnsOf(alias)('tier_override')} + 0 <= ${liftedRankSql(alias)})`;
+const overrideAppliesSql = (alias = 'u') => `(COALESCE(${setBy(alias, false)} <= ${liftedRankSql(alias)}, FALSE)
+  OR COALESCE(${setBy(alias, true)} > GREATEST(${depositRankSql(alias)}, ${freeRankSql(alias || 'customer_usage')}), FALSE))`;
+
+// True when a player's own tier (their free days aside) is one the game room gave them.
+const givenSql = (alias = 'u') => `COALESCE(${setBy(alias, true)} > ${depositRankSql(alias)}, FALSE)`;
+const HELD_DOWN_SQL = '(u.tier_override IS NOT NULL AND u.tier_override_up = 0)';
 
 // The tier a player is shown: the higher of what their volume earned and the free tier
-// they have, held down by a hand-set tier. `alias` is the customer_usage table
+// they have, held down or lifted by a hand-set tier. `alias` is the customer_usage table
 // alias ('' when the table is not aliased).
 const shownTierSql = (alias = 'u') => heldSql(alias, liftedRankSql(alias));
 
@@ -154,6 +162,12 @@ async function freeTierNow(conn, gameRoomId, phone) {
   return TIERS[Number(row?.place || 0) - 1] || null;
 }
 
+// What a player who earned `tier` is shown with a tier set by hand, in either direction, and `free`.
+function seenTier(tier, free, override = null, up = false) {
+  const lifted = liftedTier(liftedTier(tier, free), up ? override : null);
+  return override && !up && rank(override) < rank(lifted) ? override : lifted;
+}
+
 // What a player who earned `tier` is shown while `free` is on.
 const liftedTier = (tier, free) => (rank(free) > rank(tier) ? free : tier);
 
@@ -180,7 +194,7 @@ async function plannedMonth(gameRoomId, conn = db) {
 async function customerWelcomeStatus(phone, gameRoomId, conn = db) {
   if (!gameRoomId) return { active: false };
   const [[usage]] = await conn.query(
-    `SELECT ${earnedTierSql('')} AS earnedTier, tier_override AS held FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
+    `SELECT ${earnedTierSql('')} AS earnedTier, CASE WHEN tier_override_up = 0 THEN tier_override END AS held FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
     [phone, gameRoomId],
   );
   const [[free]] = await conn.query(
@@ -207,7 +221,7 @@ async function customerWelcomeStatus(phone, gameRoomId, conn = db) {
     };
   }
   const { planned } = await readSettings(conn, gameRoomId);
-  // A tier set by hand still wins then, so that player gets no countdown. Nor does one whose own
+  // A tier that holds a player down still wins then, so that player gets no countdown. Nor does one whose own
   // tier is already as high.
   if (!planned || usage?.held || (!planned.restarts && rank(usage?.earnedTier) >= rank(planned.tier))) return { active: false };
   return { active: false, planned: await plannedMonth(gameRoomId, conn) };
@@ -304,7 +318,7 @@ async function sendEndNotifications(conn, gameRoomId, { tier, restarts, days }, 
     await notifyAllPlayers(conn, {
       gameRoomId,
       title: say(name, 'has ended', 'have ended'),
-      messageSql: `CONCAT('You are now ', ${earnedTierSql()}, ', the tier your deposits earned. New deposits can move you up.')`,
+      messageSql: `CONCAT('You are now ', ${earnedTierSql()}, IF(${givenSql()}, ', set by your game room.', ', the tier your deposits earned.'), ' New deposits can move you up.')`,
       whereSql: `${liftedOnly({ tier, restarts })} AND ${mine}`,
       whereParams: params,
       keyPrefix: `tier-welcome:end:${stamp}:`,
@@ -315,7 +329,8 @@ async function sendEndNotifications(conn, gameRoomId, { tier, restarts, days }, 
   await notifyAllPlayers(conn, {
     gameRoomId,
     title: 'Your Diamond Welcome Month has ended',
-    messageSql: `CASE ${earnedTierSql()}
+    messageSql: `CASE IF(${givenSql()}, 'given', ${earnedTierSql()})
+      WHEN 'given' THEN CONCAT('You are now ', ${earnedTierSql()}, ', set by your game room. New deposits still count.')
       WHEN 'Diamond' THEN CONCAT('Your deposits earned Diamond, so you stay Diamond until ', ${until}, '. Well played!')
       WHEN 'Bronze' THEN 'You are now Bronze. Every deposit moves you up.'
       ELSE CONCAT('You are now ', ${earnedTierSql()}, ', the tier your deposits earned. You keep it until ', ${until}, ', and new deposits can move you up.') END`,
@@ -373,7 +388,7 @@ async function remindPlayers() {
       await notifyAllPlayers(conn, {
         gameRoomId: group.room,
         title: `${REMINDER_DAYS} days left of ${group.tier}`,
-        messageSql: `CASE WHEN ${earnedTierSql()} = 'Diamond'
+        messageSql: `CASE WHEN ${earnedTierSql()} = 'Diamond' AND NOT ${givenSql()}
             THEN CONCAT(?, '. You earned Diamond, so you stay Diamond.')
             ELSE CONCAT(?, '. You will then move to ', ${earnedTierSql()}, '. Deposits until then can earn you a higher tier.') END`,
         params: Array(2).fill(`Your ${say(nameOf(group.tier, group.days, restarts), 'ends', 'end')} on ${dateLabel(group.endsOn)}`),
@@ -434,7 +449,7 @@ async function welcomePlayers(conn, gameRoomId, { tier, restarts, text, keyPrefi
     gameRoomId,
     title: `Welcome to ${tier}!`,
     // A player whose tier is held down by hand does not get the Diamond rewards.
-    messageSql: "CONCAT(?, '.', IF(u.tier_override IS NULL, ?, ''), ' Keep playing to earn your own tier.')",
+    messageSql: `CONCAT(?, '.', IF(${HELD_DOWN_SQL}, '', ?), ' Keep playing to earn your own tier.')`,
     params: [text, offers.length ? ` You get ${offers.join(' and ')}.` : ''],
     whereSql: `${liftedOnly({ tier, restarts })}${phones ? ' AND a.phone IN (?)' : ''}`,
     whereParams: phones ? [phones] : [],
@@ -523,7 +538,7 @@ async function remindBeforePlannedMonths({ now = new Date() } = {}) {
         CASE WHEN ${NO_PHOTO} AND ${noBirthday} THEN 'add your photo and set up your birthday freeplay.'
              WHEN ${NO_PHOTO} THEN 'add your photo.'
              ELSE 'set up your birthday freeplay.' END)`,
-      whereSql: `u.tier_override IS NULL AND (${NO_PHOTO} OR ${noBirthday}) AND ${liftedOnly({ tier: room.tier, restarts: restartsFor(room.tier, room.days) })}`,
+      whereSql: `NOT ${HELD_DOWN_SQL} AND (${NO_PHOTO} OR ${noBirthday}) AND ${liftedOnly({ tier: room.tier, restarts: restartsFor(room.tier, room.days) })}`,
       keyPrefix: `tier-welcome:soon${wait === 1 ? 1 : REMINDER_DAYS}:${room.startsOn}:`,
       actionUrl: '/customer',
       actionLabel: 'Finish setup',
@@ -768,7 +783,7 @@ module.exports = {
   earnedTierSql,
   freeTierNow,
   giveFreeDays,
-  liftedTier,
+  liftedTier, seenTier,
   nameOf,
   customerWelcomeStatus,
   startWelcomeMonthJobs,

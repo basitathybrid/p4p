@@ -329,7 +329,8 @@ export function SupervisorTierManagement() {
       const data = await response.json()
       if (!response.ok) throw new Error(data.message || 'Unable to update customer tier.')
       await loadManualTierCustomers()
-      setTierStatus({ type: 'success', message: 'Customer tier updated.' })
+      const shown = data.shownTier || selectedTier
+      setTierStatus({ type: 'success', message: shown === selectedTier ? `The player is now ${selectedTier}.` : `Saved. The player stays ${shown} until their free days end.` })
       notifyAuditLogUpdated()
     } catch (error) {
       setTierStatus({ type: 'error', message: error.message || 'Unable to update customer tier.' })
@@ -403,6 +404,7 @@ export function SupervisorTierManagement() {
         {periodDays && <TierPeriodForm days={periodDays} onSaved={setPeriodDays} />}
         {isMaster && <div className="tier-override-controls">
           <strong>Manual Customer Tier</strong>
+          <p className="tier-override-hint">Move a player up or down. It stays until you revert it.</p>
           {tierStatus.message && <div className={`status-banner ${tierStatus.type}`} role={tierStatus.type === 'error' ? 'alert' : 'status'}>{tierStatus.message}</div>}
           <div className="tier-customer-picker" ref={customerPickerRef}>
             <button
@@ -476,7 +478,7 @@ export function SupervisorTierManagement() {
                 {manualTierCustomers.map((customer) => (
                   <tr key={customer.phone}>
                     <td>{customer.name}<br /><small>{formatPhone(customer.phone)}</small></td>
-                    <td><TierBadge label={customer.rewardTier} /></td>
+                    <td><span className="manual-tier-cell"><TierBadge label={customer.rewardTier} /><small>{Number(customer.movedUp) ? '▲ Up' : '▼ Down'}</small></span></td>
                     <td><TierBadge label={customer.originalTier} /></td>
                     <td>{formatCurrency(customer.lifetimeVolume)}</td>
                     <td>{formatActivityDate(customer.lastActivityAt)}</td>

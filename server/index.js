@@ -68,7 +68,7 @@ const { router: communityFeedRouter, startFeedCleanup } = require('./communityFe
 const { clearDoneTasks } = require('./doneTasks');
 const { router: roomFeaturesRouter, requireFeature, isFeatureOn, lockPlayerChat } = require('./roomFeatures');
 const { router: payfeSyncRouter, startPayfeSync } = require('./payfeSync');
-const { router: tierWelcomeRouter, shownTierSql, overrideAppliesSql, freeTierNow, liftedTier, giveFreeDays, customerWelcomeStatus, plannedMonth, startWelcomeMonthJobs } = require('./tierWelcome');
+const { router: tierWelcomeRouter, shownTierSql, overrideAppliesSql, freeTierNow, seenTier, giveFreeDays, customerWelcomeStatus, plannedMonth, startWelcomeMonthJobs } = require('./tierWelcome');
 const {
   createSignupSession,
   verifySignupOtp,
@@ -1465,7 +1465,7 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
       `SELECT lifetime_transaction_volume, period_volume, period_renew, DATE_FORMAT(period_from, '%Y-%m-%d %H:%i:%s') AS period_from, DATE_FORMAT(period_ends, '%Y-%m-%d') AS period_ends, transaction_count, last_activity_at,
               ${shownTierSql('')} AS reward_tier,
               reward_tier AS original_reward_tier,
-              CASE WHEN ${overrideAppliesSql('')} THEN tier_override END AS tier_override
+              CASE WHEN ${overrideAppliesSql('')} THEN tier_override END AS tier_override, tier_override_up
        FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
       [req.customerPhone, requestRoomId(req)]
     );
@@ -1520,6 +1520,7 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
         reward_tier: tierWelcome.active ? tierWelcome.tier : 'Bronze',
         original_reward_tier: 'Bronze',
         tier_override: null,
+        tier_override_up: 0,
       },
       tierThresholds,
       periodDays,
@@ -2017,7 +2018,7 @@ app.put('/api/tier-thresholds', requireAuth(), requireMaster, async (req, res) =
       const nextTier = usage.tier;
       if (usage.previousTier !== nextTier) {
         const free = await freeTierNow(conn, roomId, usage.phone);
-        const [shownBefore, shownNow] = [liftedTier(usage.previousTier, free), liftedTier(nextTier, free)];
+        const [shownBefore, shownNow] = [usage.previousTier, nextTier].map((tier) => seenTier(tier, free, usage.override, usage.up));
         if (shownBefore !== shownNow) await createTierChangeNotification({
           connection: conn,
           phone: usage.phone,
@@ -2074,7 +2075,7 @@ app.put('/api/tier-period', requireSupervisorAuth, requireMaster, async (req, re
 app.get('/api/review/customers/manual-tiers', requireSupervisorAuth, async (req, res) => {
   try {
     const [customers] = await db.query(
-            `SELECT a.name, a.phone, u.tier_override AS rewardTier,
+            `SELECT a.name, a.phone, u.tier_override AS rewardTier, u.tier_override_up AS movedUp,
               u.reward_tier AS originalTier,
               u.lifetime_transaction_volume AS lifetimeVolume,
               u.period_volume AS periodVolume,
@@ -2104,24 +2105,28 @@ app.post('/api/review/customers/:phone/tier', requireSupervisorAuth, requireMast
     const conn = await db.getConnection();
     try {
       const [usageRows] = await conn.query(
-        'SELECT reward_tier, tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ?',
+        `SELECT reward_tier, tier_override, ${shownTierSql('')} AS shown FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
         [normalizePhone(req.params.phone), requestRoomId(req)],
       );
       if (!usageRows[0]) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Customer usage not found.' });
       const automaticTier = usageRows[0].reward_tier;
-      if (TIER_RANK[tier] >= TIER_RANK[automaticTier]) {
-        return res.status(400).json({ success: false, code: 'NOT_A_DOWNGRADE', message: `Customer automatically qualifies for ${automaticTier} and can only be manually downgraded.` });
+      if (tier === automaticTier) {
+        return res.status(400).json({ success: false, code: 'SAME_TIER', message: usageRows[0].tier_override
+          ? `Their deposits already give ${tier}. Use Revert to Normal to go back to it.`
+          : `This player is already ${tier}. Choose another tier.` });
       }
       await conn.query(
-        'UPDATE customer_usage SET tier_override = ?, tier_override_by = ? WHERE phone = ? AND game_room_id = ?',
-        [tier, req.user.name || req.user.username || 'Supervisor', normalizePhone(req.params.phone), requestRoomId(req)]
+        'UPDATE customer_usage SET tier_override = ?, tier_override_up = ?, tier_override_by = ? WHERE phone = ? AND game_room_id = ?',
+        [tier, TIER_RANK[tier] > TIER_RANK[automaticTier] ? 1 : 0, req.user.name || req.user.username || 'Supervisor', normalizePhone(req.params.phone), requestRoomId(req)]
       );
+      const [[now]] = await conn.query(`SELECT ${shownTierSql('')} AS shown FROM customer_usage WHERE phone = ? AND game_room_id = ?`, [normalizePhone(req.params.phone), requestRoomId(req)]);
+      // Only what the player sees change is news: free days can already give them more.
       await createTierChangeNotification({
         connection: conn,
         phone: normalizePhone(req.params.phone),
         gameRoomId: requestRoomId(req),
-        previousTier: usageRows[0].tier_override || usageRows[0].reward_tier,
-        newTier: tier,
+        previousTier: usageRows[0].shown,
+        newTier: now.shown,
       });
       await writeAuditLog(req.user, 'customer_tier_changed', 'customer', normalizePhone(req.params.phone), {
         previousTier: usageRows[0].tier_override || usageRows[0].reward_tier,
@@ -2129,7 +2134,7 @@ app.post('/api/review/customers/:phone/tier', requireSupervisorAuth, requireMast
         automaticTier,
         reason: 'manual_override',
       }, conn);
-      return res.status(200).json({ success: true, tier });
+      return res.status(200).json({ success: true, tier, shownTier: now.shown });
     } finally {
       conn.release();
     }
@@ -2145,7 +2150,7 @@ app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requ
   try {
     await conn.beginTransaction();
     const [usageRows] = await conn.query(
-      'SELECT reward_tier, tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ? AND tier_override IS NOT NULL',
+      `SELECT reward_tier, tier_override, ${shownTierSql('')} AS shown FROM customer_usage WHERE phone = ? AND game_room_id = ? AND tier_override IS NOT NULL`,
       [phone, requestRoomId(req)]
     );
     if (!usageRows[0]) {
@@ -2155,15 +2160,16 @@ app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requ
 
     const tier = usageRows[0].reward_tier;
     await conn.query(
-      'UPDATE customer_usage SET tier_override = NULL, tier_override_by = NULL WHERE phone = ? AND game_room_id = ?',
+      'UPDATE customer_usage SET tier_override = NULL, tier_override_up = 0, tier_override_by = NULL WHERE phone = ? AND game_room_id = ?',
       [phone, requestRoomId(req)]
     );
+    const [[now]] = await conn.query(`SELECT ${shownTierSql('')} AS shown FROM customer_usage WHERE phone = ? AND game_room_id = ?`, [phone, requestRoomId(req)]);
     await createTierChangeNotification({
       connection: conn,
       phone,
       gameRoomId: requestRoomId(req),
-      previousTier: usageRows[0].tier_override || usageRows[0].reward_tier,
-      newTier: tier,
+      previousTier: usageRows[0].shown,
+      newTier: now.shown,
     });
     await writeAuditLog(req.user, 'customer_tier_changed', 'customer', phone, {
       previousTier: usageRows[0].tier_override || usageRows[0].reward_tier,

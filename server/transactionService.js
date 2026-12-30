@@ -6,7 +6,7 @@ const { takeBackDepositPoints } = require('./depositPoints');
 const { refreshPlayerCashback } = require('./cashbackService');
 const { DEFAULT_THRESHOLDS, getTierThresholds, tierForVolume: calculateTier } = require('./tierService');
 const { createTierChangeNotification } = require('./notificationService');
-const { freeTierNow, liftedTier } = require('./tierWelcome');
+const { freeTierNow, seenTier } = require('./tierWelcome');
 const { toEasternWallTime } = require('./easternTime');
 const { loadMovedPhones } = require('./movedPhones');
 
@@ -166,11 +166,11 @@ async function refreshPlayerRewards(conn, phone, gameRoomId, { thresholds, trans
   }
 
   const [change] = await recountPlayers(conn, gameRoomId, { phone, thresholds: tiers });
-  // While a tier is free, a change below it is not seen, so it is not news: the message at the
+  // While a tier is free or set by hand, a change behind it is not seen, so it is not news: the message at the
   // end tells each player.
   if (change) {
     const free = await freeTierNow(conn, gameRoomId, phone);
-    const [previousTier, newTier] = [liftedTier(change.previousTier, free), liftedTier(change.tier, free)];
+    const [previousTier, newTier] = [change.previousTier, change.tier].map((tier) => seenTier(tier, free, change.override, change.up));
     if (previousTier !== newTier) await createTierChangeNotification({ connection: conn, phone, gameRoomId, previousTier, newTier });
   }
 

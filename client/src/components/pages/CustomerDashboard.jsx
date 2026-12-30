@@ -217,7 +217,7 @@ function CustomerOverview({ application, usage, profileImage }) {
             <p className="tier-welcome-earned">Your earned tier: <b>{earnedTier}</b>. {afterWelcomeText(welcome)}</p>
           </div>
         ) : (
-          <p>From your deposits in these {progress.days} days</p>
+          <p>{usage?.tier_override ? 'Set by your game room' : `From your deposits in these ${progress.days} days`}</p>
         )}
         {!usage?.tier_override && (
           <>

@@ -43,7 +43,7 @@ async function getSettings(conn, gameRoomId) {
 }
 
 // Everything needed to work out a deposit, in one plain object that can be locked in with it.
-async function buildRules(conn, gameRoomId, settings, tierCap = null) {
+async function buildRules(conn, gameRoomId, settings, byHand = null) {
   const thresholds = await getTierThresholds(conn, gameRoomId);
   return {
     steps: TIERS.map((tier, index) => ({
@@ -54,8 +54,9 @@ async function buildRules(conn, gameRoomId, settings, tierCap = null) {
     })),
     limit: settings.monthlyLimit,
     from: `${settings.startDate} 00:00:00`,
-    // A tier set by hand holds the player down, here as on their screen.
-    cap: tierCap,
+    // A tier set by hand holds the player down or lifts them, here as on their screen.
+    cap: byHand && !Number(byHand.tier_override_up) ? byHand.tier_override : null,
+    floor: byHand && Number(byHand.tier_override_up) ? byHand.tier_override : null,
   };
 }
 
@@ -75,7 +76,7 @@ function workOut(deposits, freeDays = [], lengths = []) {
     const { steps } = rules;
     const placeOf = (tier) => steps.findIndex((step) => step.tier === tier);
     const cap = rules.cap ? placeOf(rules.cap) : steps.length - 1;
-    const least = Math.max(held, ...freeDays.filter((free) => at >= free.from && at < free.to).map((free) => placeOf(free.tier)));
+    const least = Math.max(held, rules.floor ? placeOf(rules.floor) : 0, ...freeDays.filter((free) => at >= free.from && at < free.to).map((free) => placeOf(free.tier)));
     const total = before + cents(amount);
     const amounts = steps.map(() => 0);
     steps.forEach((step, tier) => {
@@ -143,8 +144,8 @@ async function refreshPlayerCashback(conn, phone, gameRoomId, { tell = true } = 
   const stored = new Map(storedRows.map((row) => [row.transaction_id, row]));
   let rulesNow = null;
   if (running) {
-    const [[usage]] = await conn.query('SELECT tier_override FROM customer_usage WHERE phone = ? AND game_room_id = ?', [phone, gameRoomId]);
-    rulesNow = await buildRules(conn, gameRoomId, settings, usage?.tier_override || null);
+    const [[usage]] = await conn.query('SELECT tier_override, tier_override_up FROM customer_usage WHERE phone = ? AND game_room_id = ?', [phone, gameRoomId]);
+    rulesNow = await buildRules(conn, gameRoomId, settings, usage || null);
   }
   const [rows] = await conn.query(
     `SELECT transaction_id AS id, transaction_amount AS amount, DATE_FORMAT(transaction_datetime, '%Y-%m-%d %H:%i:%s') AS at
