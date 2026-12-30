@@ -13,6 +13,7 @@ import { watchPush } from './pushApp'
 import { watchLive } from './live'
 import { stopBoxZoom } from './boxZoom'
 import { watchPlaces } from './scrollPlace'
+import { CrashScreen } from './components/ui/CrashScreen'
 
 stopBoxZoom()
 watchPlaces()
@@ -23,8 +24,10 @@ watchPush({ customer: config.REST_API.Customer.Push, supervisor: config.REST_API
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
+    <CrashScreen>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </CrashScreen>
   </StrictMode>,
 )

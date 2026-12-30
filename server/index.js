@@ -101,6 +101,7 @@ app.use(cors({ maxAge: 86400 }));
 const roomChanges = require('./roomChanges');
 app.use(roomChanges.watchChanges);
 app.use('/api/updates', roomChanges.router);
+app.use('/api/crash-reports', require('./crashReports').router);
 app.use('/api/features', roomFeaturesRouter);
 app.use('/api/staff', require('./staff').router);
 app.use('/api/customer/phone-change', phoneChange.playerRouter);

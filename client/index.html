@@ -8,6 +8,14 @@
     <!-- Dark from the first moment: without this the screen is white until the app's styles arrive. -->
     <meta name="color-scheme" content="dark" />
     <style>html { background: #12051f; }</style>
+    <style>
+      .oops { box-sizing: border-box; display: grid; place-content: center; justify-items: center; gap: 12px; min-height: 100vh; min-height: 100dvh; padding: 24px; color: #fff; font: 500 16px/1.45 Manrope, system-ui, Arial, sans-serif; text-align: center; }
+      .oops img { width: 84px; height: 84px; border-radius: 20px; }
+      .oops b { font-size: 22px; line-height: 1.2; }
+      .oops p { max-width: 320px; margin: 0; color: #d6c8ef; }
+      .oops button { min-width: 180px; min-height: 48px; margin-top: 6px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #ffe08a, #f5a81c); color: #2a0d4f; font: inherit; font-weight: 800; cursor: pointer; }
+      .oops a { padding: 10px; color: #ffd76a; font-size: 14.5px; }
+    </style>
     <!-- Added to a phone's Home Screen it opens like an app (src/installApp.js). The supervisor's and
          the basic user's pages have their own icons. Written here, because an iPhone reads these once, while the page loads. -->
     <script>
@@ -24,6 +32,48 @@
           '<link rel="apple-touch-startup-image" media="(orientation: portrait)" href="/launch/' + wide + 'x' + high + '.png" />' +
           '<link rel="apple-touch-startup-image" media="(orientation: landscape)" href="/launch/' + high + 'x' + wide + '.png" />')
       })(location.pathname)
+    </script>
+    <!-- Never only the dark background: a Reload button when the app does not load, or breaks later
+         (src/components/ui/CrashScreen.jsx), and a report to our server (server/crashReports.js). What
+         could not be sent goes with the next visit. Plain script, so it also works without the app. -->
+    <script>
+      window.p4pOops = (function () {
+        var KEY = 'p4p_crash', told = {}
+        function send(body) {
+          var api = window.__APP_CONFIG__ && window.__APP_CONFIG__.API_URL
+          if (!api) return
+          fetch(api.replace(/\/?$/, '/') + 'crash-reports', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true })
+            .then(function (answer) { if (answer.status < 500) localStorage.removeItem(KEY) }).catch(function () {})
+        }
+        function report(kind, text) {
+          if (told[kind]) return
+          told[kind] = true
+          try {
+            var build = document.querySelector('script[src*="/assets/"]')
+            var body = JSON.stringify({ kind: kind, text: String(text || '').slice(0, 1500), page: location.pathname, build: build ? build.getAttribute('src') : '', at: new Date().toISOString() })
+            localStorage.setItem(KEY, body)
+            send(body)
+          } catch (e) { /* Only a report. */ }
+        }
+        function html(title, text) {
+          var area = (/^\/(supervisor|basic-user|customer)(?=\/|$)/.exec(location.pathname) || ['/'])[0]
+          return '<img src="/apple-touch-icon.png?v=2" alt=""><b>' + title + '</b><p>' + text + '</p><button type="button" onclick="location.reload()">Reload</button><a href="' + area + '">Go to Home</a>'
+        }
+        // Into the app's own place: it takes this away by itself when it does arrive.
+        function show(kind, title, text, why) {
+          var root = document.getElementById('root')
+          if (!root || root.childElementCount) return
+          root.innerHTML = '<div class="oops" role="alert">' + html(title, text) + '</div>'
+          report(kind, why)
+        }
+        window.addEventListener('error', function (event) {
+          var file = event.target && event.target.tagName === 'SCRIPT' && event.target.src
+          if (file) { if (file.indexOf('/assets/') > 0) show('not-loaded', 'The app could not load', 'Check your internet and tap Reload.', file) } else if (/\/assets\//.test(event.filename || '')) show('start', 'Something went wrong', 'Tap Reload to continue.', event.error && event.error.stack || event.message)
+        }, true)
+        setTimeout(function () { show('slow', 'Still loading', 'This is taking longer than usual. Check your internet or tap Reload.', 'nothing shown after 20 seconds') }, 20000)
+        window.addEventListener('load', function () { try { var kept = localStorage.getItem(KEY); if (kept) send(kept) } catch (e) { /* Only a report. */ } })
+        return { report: report, html: html }
+      })()
     </script>
     <meta name="apple-mobile-web-app-status-bar-style" content="black" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
