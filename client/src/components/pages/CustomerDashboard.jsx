@@ -21,7 +21,6 @@ import myRewardsPicture from '../../assets/gold/rewards.png'
 import { ClaimRewardsButton, EarnHomeCard } from '../ui/EarnHomeCard'
 import { ChampionshipHome, PromoHomeCards } from '../ui/PromoCard'
 import { DailySpinHome } from '../ui/DailySpin'
-import { GorillaShow } from '../ui/GorillaShow'
 import { SetupPopup } from '../ui/SetupPopup'
 import { VerifyAgainPopup } from '../ui/VerifyAgainPopup'
 import { PictureButton } from '../ui/PictureButton'
@@ -534,7 +533,6 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
         <HomeLine />
         {countdown && <DesktopCountdown planned={countdown} profileImage={profileImage} onReload={onReload} />}
         <BonusNotice where="home" />
-        <GorillaShow />
         <SetupPopup />
         <VerifyAgainPopup />
         <DailySpinHome onWon={onSpinWon} />

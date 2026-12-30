@@ -666,6 +666,8 @@ app.use('/api/customer/passkeys', passkeys.router);
 app.get('/api/customer/game-rooms', requireCustomerAuth, async (req, res) => {
   try {
     const gameRooms = await withLogos(await listMemberships(req.customerPhone));
+    // Whether the gorilla opens the room (its picture jumps out of the logo).
+    await Promise.all(gameRooms.map(async (room) => { room.gorilla = await isFeatureOn(room.gameRoomId, 'gorilla_show'); }));
     return res.json({ success: true, gameRoomId: requestRoomId(req), gameRooms });
   } catch (error) {
     console.error('list player game rooms failed:', error);

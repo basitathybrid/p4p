@@ -5,7 +5,7 @@ import small from '../assets/gorilla/king-phone.mp4'
 import howl from '../assets/gorilla/king-sound.mp4'
 import { gorilla, hitSound } from './engine.js'
 import { sharpness, startPlace } from './rules.js'
-import { closeSound, openSound, readySound } from './sound.js'
+import { closeSound, readySound } from './sound.js'
 
 const LOAD_MS = 4000
 
@@ -56,28 +56,21 @@ function speaker(context, voice, from) {
   return { ...hitSound(context, volume), quiet: () => volume.gain.setTargetAtTime(0, context.currentTime, .06) }
 }
 
-// Plays him in `canvas`. `onEnd` is told once, however it ends; `onSound` when he can be heard.
-export async function play({ canvas, video, voice, onEnd, onSound }) {
+// Plays him in `canvas`, out of the place `from`. `onEnd` is told once, however it ends. Answers with a way to stop him.
+export async function play({ canvas, video, voice, from, onCovered, onBreak, isReady, onEnd }) {
   const [W, H] = [window.innerWidth, window.innerHeight]
-  const banner = startPlace(document.querySelector('.cm-banners.is-home .cm-banners-track')?.getBoundingClientRect(), W, H)
   // Everything is drawn beforehand; the video starts only when nothing else is left to do.
   let sound = null
-  let over = false
   const run = gorilla({
-    canvas, video, W, H, banner,
+    canvas, video, W, H, onCovered, onBreak, isReady,
+    banner: startPlace(from, W, H),
     D: sharpness(W, H, window.devicePixelRatio),
     sound: { hit: (i) => sound?.hit(i) },
-    onEnd() { over = true; sound?.quiet(); closeSound(900); onEnd() },
+    onEnd() { sound?.quiet(); closeSound(900); onEnd() },
   })
-  const listen = async () => {
-    const context = await readySound()
-    if (!context || sound || over) return
-    sound = speaker(context, voice, video.currentTime)
-    onSound()
-  }
-  await new Promise((resolve) => requestAnimationFrame(() => setTimeout(resolve)))
+  const context = await readySound()
   await video.play()
   run.start()
-  listen()
-  return { stop: run.stop, hear: () => openSound().then(listen) }
+  if (context) sound = speaker(context, voice, video.currentTime)
+  return run.stop
 }

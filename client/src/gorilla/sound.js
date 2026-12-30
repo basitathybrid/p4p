@@ -1,9 +1,8 @@
-// Phones allow sound only after a touch, and only when it is asked for during that touch. The gorilla
-// comes a few seconds after the sign-in tap, so the sound is opened with the tap and waits for him.
+// Phones allow sound only when it is asked for during a touch, so the tap on the game room opens it for the gorilla.
 
 let context = null
 
-// Called inside a touch, a click or a key press.
+// Called inside the tap.
 export function openSound() {
   try {
     if (!context || context.state === 'closed') {
@@ -30,13 +29,4 @@ export function closeSound(wait = 0) {
   const old = context
   context = null
   if (old) setTimeout(() => old.close().catch(() => {}), wait)
-}
-
-// While signing in every touch counts; on Home only while he is still to come.
-export function watchSound(stillToCome) {
-  const touched = () => {
-    const path = window.location.pathname
-    if (path === '/login' || path === '/customer/choose-room' || (path === '/customer' && stillToCome())) openSound()
-  }
-  for (const kind of ['touchend', 'click', 'keydown']) window.addEventListener(kind, touched, { capture: true, passive: true })
 }

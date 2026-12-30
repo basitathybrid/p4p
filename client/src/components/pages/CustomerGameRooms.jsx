@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
-import { ROOM_STATUS_LABELS, linkedRoomCode, switchGameRoom } from '../../gameRooms'
+import { ROOM_STATUS_LABELS, linkedRoomCode, startRoomVisit, switchGameRoom } from '../../gameRooms'
 import { cleanRoomCode, roomProblem, typedRoomCode } from '../../roomCode'
 import { RoomChoice, useRoomChoice } from '../ui/RoomChoice'
 import { askForGameRoom, findRooms, needsRoomSearch, pageOfChosenRoom, roomsToChoose } from '../../roomChoice'
@@ -15,6 +15,7 @@ import { RoomSearch } from '../ui/RoomSearch'
 import { isChatLocked, isOn } from '../../roomFeatures'
 import { MOBILE_ID_HINT, MOBILE_ID_LATER, MOBILE_ID_MAX, cleanMobileId, optionalMobileIdProblem } from '../../playerMobileId'
 import { signedOutByHand } from '../../passkey'
+import { getGorillaReady, gorillaEnters } from '../../gorilla/entrance'
 
 function authHeaders() {
   return { Authorization: `Bearer ${localStorage.getItem('p4p_customer_token')}` }
@@ -103,6 +104,17 @@ function DeleteRoom({ room, isOnly, onClose, onDeleted }) {
   )
 }
 
+// Tells when the opened room's page can be seen: no "Loading", and on Home its banner's picture (not every room has one).
+const NO_BANNER_MS = 1200
+function pageWatcher(path) {
+  let since = 0
+  return () => {
+    if (window.location.pathname !== path.split('?')[0] || document.querySelector('.global-loader')) return false
+    since ||= Date.now()
+    return [...document.querySelectorAll('.cm-banners.is-home img')].some((picture) => picture.complete) || Date.now() - since > NO_BANNER_MS
+  }
+}
+
 // Shown at every sign-in, and after a tap on the lion: which game room to open. It has no menu, so
 // the player picks a room first; the room used last is at the top.
 export function ChooseGameRoomPage() {
@@ -117,12 +129,29 @@ export function ChooseGameRoomPage() {
   const searchable = needsRoomSearch(choices)
   const shown = searchable ? findRooms(choices, search) : choices
 
-  const open = async (room) => {
+  const withGorilla = choices.some((room) => room.gorilla && room.status === 'approved')
+  useEffect(() => (withGorilla ? getGorillaReady() : undefined), [withGorilla])
+
+  const open = async (room, card) => {
     setBusyId(room.gameRoomId)
     setSwitchError('')
     try {
-      const sameRoom = room.gameRoomId === currentId && room.status === 'approved'
-      await switchGameRoom(room.gameRoomId, pageOfChosenRoom(room), sameRoom ? navigate : null)
+      const path = pageOfChosenRoom(room)
+      if (!room.gorilla || room.status !== 'approved') { await switchGameRoom(room.gameRoomId, path); return }
+      // The gorilla jumps out of the logo while the room is opened; it is there when the glass breaks.
+      const logo = card.querySelector('.room-logo, .stat-picture')?.getBoundingClientRect()
+      const entering = gorillaEnters({ from: logo, isReady: pageWatcher(path) })
+      try {
+        let go = null
+        await switchGameRoom(room.gameRoomId, path, (page) => { go = page })
+        const { showing } = await entering
+        if (!showing) { window.location.assign(go); return }
+        startRoomVisit()
+        navigate(go, { replace: true })
+      } catch (problem) {
+        entering.then((answer) => answer.stop())
+        throw problem
+      }
     } catch (openError) {
       setSwitchError(openError.message)
       setBusyId(null)
@@ -133,7 +162,7 @@ export function ChooseGameRoomPage() {
     signedOutByHand()
     for (const key of ['p4p_customer_token', 'p4p_customer_phone', 'p4p_user_role']) localStorage.removeItem(key)
     askForGameRoom(false)
-    navigate('/login', { replace: true })
+    window.location.replace('/login')
   }
 
   const onDeleted = (room, data) => {
@@ -171,7 +200,7 @@ export function ChooseGameRoomPage() {
               <button
                 type="button"
                 className={`choose-room-card${isLast ? ' is-last' : ''}`}
-                onClick={() => open(room)}
+                onClick={(event) => open(room, event.currentTarget)}
                 disabled={busyId !== null}
               >
                 <RoomLogo gameRoomId={room.gameRoomId} version={room.logo}><TilePicture name="games" className="is-row" /></RoomLogo>

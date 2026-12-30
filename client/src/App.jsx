@@ -3,7 +3,7 @@ import { Link, Navigate, Route, Routes, useLocation, useNavigationType, useParam
 import './App.css'
 import './liveliness.css'
 import config from './config'
-import { noteDashboard, rememberRoomLink } from './gameRooms'
+import { rememberRoomLink, roomVisits } from './gameRooms'
 import { mustChooseGameRoom } from './roomChoice'
 import { CustomerPage, CustomerTransactionsPage } from './components/pages/CustomerDashboard'
 import { BasicUserPage } from './components/pages/BasicUserDashboard'
@@ -57,6 +57,7 @@ import { WaitingRoomPage } from './components/pages/WaitingRoom'
 import { isChatLocked, isPathOn, useRoomFeatures } from './roomFeatures'
 import LiveChatButton from './components/ui/LiveChatButton'
 import { openLiveChat } from './liveChat'
+import { GorillaShow } from './components/ui/GorillaShow'
 import { SupervisorFeaturesPage } from './components/pages/SupervisorFeatures'
 import { SupervisorPayfeSyncPage } from './components/pages/SupervisorPayfeSync'
 import { SignupChoicePage } from './components/pages/SignupChoice'
@@ -77,7 +78,12 @@ function RoomLink() {
 // Each dashboard (customer, supervisor, basic user) keeps its own token, so a person can
 // stay signed in to several of them in different tabs at once. Only that dashboard's own
 // token is checked here: signing in to another dashboard no longer signs this one out.
-function ProtectedRoute({ children, allowedRole }) {
+// A player who opens another game room gets all of it anew (roomVisits).
+function ProtectedRoute(props) {
+  return <SignedInRoute key={props.allowedRole === 'customer' ? `room-${roomVisits()}` : props.allowedRole} {...props} />
+}
+
+function SignedInRoute({ children, allowedRole }) {
   const { pathname } = useLocation()
   const tokenKey = allowedRole === 'supervisor'
     ? 'p4p_supervisor_token'
@@ -140,7 +146,6 @@ function ProtectedRoute({ children, allowedRole }) {
   if (allowedRole === 'customer' && mustChooseGameRoom(pathname)) return <Navigate to="/customer/choose-room" replace />
 
   if (allowedRole === 'customer') {
-    if (!isFullScreenPage(pathname)) noteDashboard()
     const elsewhere = waitingRedirect(pathname, waiting)
     if (elsewhere) return <Navigate to={elsewhere} replace />
     // No menus while waiting: only a way back.
@@ -303,6 +308,7 @@ function App() {
       <Route path="/basicuserlogin" element={<BasicUserLoginPage />} />
       </Routes>
       <LiveChatButton />
+      <GorillaShow />
     </>
   )
 }

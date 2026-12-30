@@ -9,7 +9,6 @@ import { openSignup } from '../../openSignup'
 import { trackEvent } from '../../analytics'
 import { forgetSignedOut, opensByItself, shouldOfferPasskey } from '../../passkey'
 import { signedInHere } from '../../installApp'
-import { comeAgain } from '../../gorilla/seen'
 import { PasskeyOffer, PasskeySignIn } from '../ui/Passkey'
 import { ForgotPassword } from './ForgotPassword'
 
@@ -50,7 +49,6 @@ export function CustomerLoginPage() {
     localStorage.setItem('p4p_customer_token', data.token)
     localStorage.setItem('p4p_customer_phone', data.phone)
     signedInHere()
-    comeAgain()
     trackEvent('login', { method })
     // Every sign-in asks which game room to open (unless no room has the player as a member).
     const chooseRoom = data.role === 'customer' && Boolean(data.needsRoomChoice)
