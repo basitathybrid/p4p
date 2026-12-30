@@ -4,11 +4,11 @@ import { useMasterAccess } from '../../bannerAccess'
 import config from '../../config'
 import { useRefreshes } from '../../live'
 import { draftProblem, EMPTY_DRAFT, newRequestKey, playersText, reachText } from '../../masterMessage'
+import { useStaffRemembered } from '../../staffMemory'
 import { AppLayout } from '../layout/AppLayout'
+import { GlobalLoader } from '../ui/GlobalLoader'
 import { Icon } from '../ui/Icon'
 import { StaffTitle } from '../ui/PageTitle'
-import './GameCredit.css'
-import './Promos.css'
 import './SupervisorMessages.css'
 
 const API = config.REST_API.Messages
@@ -25,6 +25,32 @@ async function request(options = {}) {
 }
 
 const when = (at) => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+
+// The soft ribbon of light in the title and at the end of the page.
+function Ribbon({ className }) {
+  return (
+    <svg className={`mm-ribbon ${className}`} viewBox="0 0 700 150" preserveAspectRatio="none" aria-hidden="true">
+      <defs>
+        <linearGradient id="mm-ribbon-fill" x1="0" y1="0" x2="1" y2="0"><stop offset=".1" stopColor="#8d2be8" stopOpacity="0" /><stop offset="1" stopColor="#b63bff" stopOpacity=".5" /></linearGradient>
+        <linearGradient id="mm-ribbon-line" x1="0" y1="0" x2="1" y2="0"><stop offset=".1" stopColor="#c668ff" stopOpacity="0" /><stop offset=".7" stopColor="#d58bff" stopOpacity=".85" /><stop offset="1" stopColor="#c668ff" stopOpacity=".15" /></linearGradient>
+      </defs>
+      <path d="M0 150C250 140 430 95 700 0V62C480 128 260 150 0 150Z" fill="url(#mm-ribbon-fill)" />
+      <path d="M0 150C250 140 430 95 700 0" fill="none" stroke="url(#mm-ribbon-line)" strokeWidth="1.5" vectorEffect="non-scaling-stroke" />
+    </svg>
+  )
+}
+
+function Choice({ label, value, onChange, children }) {
+  return (
+    <label className="mm-field">
+      <span><b>{label}</b></span>
+      <span className="mm-choice">
+        <select value={value} onChange={(event) => onChange(event.target.value)}>{children}</select>
+        <Icon name="chevron-up" /><Icon name="chevron-down" />
+      </span>
+    </label>
+  )
+}
 
 // How it looks on a player's phone.
 function PhonePreview({ draft }) {
@@ -71,8 +97,8 @@ function MessageForm({ data, onSent }) {
   }
 
   return (
-    <section className="supervisor-audit-panel card-light gc-supervisor pm-card mm-form">
-      <form onSubmit={(event) => { event.preventDefault(); if (!problem) setAsking(true) }} noValidate>
+    <section className="mm-card mm-form">
+      <form onSubmit={(event) => { event.preventDefault(); if (problem) setError(problem); else setAsking(true) }} noValidate>
         <fieldset disabled={sending}>
           <label className="mm-field">
             <span><b>Title</b><small>{draft.title.length}/{data.titleMax}</small></span>
@@ -83,35 +109,29 @@ function MessageForm({ data, onSent }) {
             <textarea rows={4} value={draft.message} maxLength={data.messageMax} placeholder="What do you want to tell your players?" onChange={(event) => change({ message: event.target.value })} />
           </label>
           <div className="mm-two">
-            <label className="mm-field">
-              <span><b>Who gets it</b></span>
-              <select value={draft.group} onChange={(event) => change({ group: event.target.value })}>
-                {data.groups.map(({ key, label, players }) => <option key={key} value={key}>{label} ({players.toLocaleString('en-US')})</option>)}
-              </select>
-            </label>
-            <label className="mm-field">
-              <span><b>Tapping it opens</b></span>
-              <select value={draft.page} onChange={(event) => change({ page: event.target.value })}>
-                <option value="">Home</option>
-                {data.pages.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
-              </select>
-            </label>
+            <Choice label="Who gets it" value={draft.group} onChange={(value) => change({ group: value })}>
+              {data.groups.map(({ key, label, players }) => <option key={key} value={key}>{label} ({players.toLocaleString('en-US')})</option>)}
+            </Choice>
+            <Choice label="Tapping it opens" value={draft.page} onChange={(value) => change({ page: value })}>
+              <option value="">Home</option>
+              {data.pages.map(({ key, label }) => <option key={key} value={key}>{label}</option>)}
+            </Choice>
           </div>
           <PhonePreview draft={draft} />
           {group && <p className="mm-reach">{reachText(group)}{data.night && group.phones > 0 ? ' It is night in the US, so phones get it at 9 AM Eastern. The bell shows it right away.' : ''}</p>}
         </fieldset>
-        {error && <p className="gc-error" role="alert">{error}</p>}
+        {error && <p className="mm-error" role="alert">{error}</p>}
         {done && <div className="status-banner success" role="status">{done}</div>}
         {asking ? (
           <div className="mm-confirm" role="group" aria-label="Send this message?" ref={confirm}>
             <p><b>Send it to {playersText(group.players)}?</b> A sent message can’t be taken back.</p>
-            <div className="pm-actions">
-              <button type="button" className="gc-primary" disabled={sending} onClick={send}>{sending ? 'Sending…' : 'Yes, send it'}</button>
-              <button type="button" className="gc-secondary" disabled={sending} onClick={() => setAsking(false)}>Cancel</button>
+            <div className="mm-actions">
+              <button type="button" className="mm-send" disabled={sending} onClick={send}>{sending ? 'Sending…' : 'Yes, send it'}</button>
+              <button type="button" className="mm-cancel" disabled={sending} onClick={() => setAsking(false)}>Cancel</button>
             </div>
           </div>
         ) : (
-          <div className="pm-actions"><button type="submit" className="gc-primary" disabled={Boolean(problem)}>Send message</button></div>
+          <button type="submit" className="mm-send is-wide"><Icon name="send" />Send message</button>
         )}
       </form>
     </section>
@@ -120,9 +140,9 @@ function MessageForm({ data, onSent }) {
 
 function SentMessages({ sent }) {
   return (
-    <section className="supervisor-audit-panel card-light gc-supervisor pm-card mm-sent">
+    <section className="mm-card mm-sent">
       <h2>Sent messages</h2>
-      {sent.length === 0 ? <p className="gc-muted">Nothing sent yet.</p> : (
+      {sent.length === 0 ? <p>Nothing sent yet.</p> : (
         <ul>
           {sent.map((item) => (
             <li key={item.id}>
@@ -139,23 +159,26 @@ function SentMessages({ sent }) {
 }
 
 function Messages() {
-  const [data, setData] = useState(null)
+  const [data, setData] = useStaffRemembered('supervisor', 'messages')
   const [error, setError] = useState('')
   const refreshes = useRefreshes()
-  const load = useCallback(() => request().then((result) => { setData(result); setError('') }).catch((problem) => setError(problem.message)), [])
+  const load = useCallback(() => request().then((result) => { setData(result); setError('') }).catch((problem) => setError(problem.message)), [setData])
   useEffect(() => { load() }, [load, refreshes])
-  if (!data) return error ? <div className="status-banner error" role="alert">{error}</div> : <p className="gc-muted">Loading…</p>
-  return <div className="mm-grid"><MessageForm data={data} onSent={load} /><SentMessages sent={data.sent} /></div>
+  if (!data) return <section className="mm-card mm-form">{error ? <p className="mm-error" role="alert">{error}</p> : <GlobalLoader message="Loading..." />}</section>
+  return <><MessageForm data={data} onSent={load} /><SentMessages sent={data.sent} /></>
 }
 
 export function SupervisorMessagesPage() {
   const isMaster = useMasterAccess()
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><StaffTitle picture="message">Send a Message</StaffTitle></div>
-      {isMaster === false
-        ? <p className="staff-view-only-note"><Icon name="lock" /> Only the master account can send messages to players.</p>
-        : isMaster && <Messages />}
+      <div className="mm-page">
+        <header className="mm-title"><Ribbon className="is-title" /><StaffTitle picture="message">Send a Message</StaffTitle></header>
+        {isMaster === false
+          ? <section className="mm-card mm-form"><p className="mm-reach">Only the master account can send messages to players.</p></section>
+          : isMaster && <Messages />}
+        <Ribbon className="is-end" />
+      </div>
     </AppLayout>
   )
 }
