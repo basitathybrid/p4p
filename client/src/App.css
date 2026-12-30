@@ -4517,16 +4517,9 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .supervisor-profile-save { height: 32px; border: 1px solid rgba(245, 197, 66, 0.8); border-radius: 7px; background: linear-gradient(135deg, #8e23ee, #bb42ff); color: #fff; font-size: 0.7rem; font-weight: 700; padding: 0 14px; }
 .supervisor-profile-save:disabled { cursor: wait; opacity: 0.6; }
 @media (max-width: 760px) { .supervisor-profile-edit { grid-template-columns: minmax(0, 1fr); } }
-.supervisor-audit-section { width: min(100%, 1200px); margin: 0 auto; box-sizing: border-box; }
 .supervisor-audit-panel { min-width: 0; padding: 16px; border-radius: 16px; }
 .supervisor-audit-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .supervisor-audit-heading h3 { margin: 4px 0 0; color: #f6ebff; }
-.supervisor-audit-scroll { max-width: 100%; max-height: 520px; overflow: auto; }
-.supervisor-audit-table { min-width: 900px; }
-.supervisor-shell .supervisor-audit-table thead th { position: sticky; top: 0; z-index: 2; background: #160b29; }
-.supervisor-shell .supervisor-audit-table th, .supervisor-shell .supervisor-audit-table td { border-bottom-color: rgba(245, 197, 66, 0.32); color: #eee4ff; }
-.supervisor-shell .supervisor-audit-table tbody tr:hover { background: rgba(124, 34, 213, 0.2); }
-.supervisor-audit-details { max-width: 360px; white-space: normal !important; overflow-wrap: anywhere; }
 .supervisor-audit-pagination { display: flex; align-items: center; justify-content: flex-end; gap: 12px; margin-top: 12px; color: rgba(228, 214, 255, 0.72); font-size: 0.78rem; }
 .supervisor-audit-pagination button { padding: 7px 10px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 6px; background: rgba(16, 3, 46, 0.8); color: #f6ebff; cursor: pointer; }
 .supervisor-audit-pagination button:disabled { cursor: not-allowed; opacity: 0.5; }

@@ -1,78 +1,36 @@
-/* Send a Message, master account: the title sits on top of the form like the lid of one card. */
-.mm-page { --mm-line: rgba(190, 150, 240, .42); position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr); padding-bottom: 96px; }
-.mm-title { position: relative; overflow: hidden; min-height: 84px; padding: 12px 20px 40px; border: 1px solid var(--mm-line); border-bottom: 0; border-radius: 20px 20px 0 0; background: linear-gradient(105deg, #35106b, #4b1590 55%, #6a1aa6); }
-.mm-page .mm-title .staff-title { position: relative; margin: 0; color: #fff; font-size: clamp(22px, 2.4vw, 28px); line-height: 1.2; letter-spacing: -.01em; }
-.mm-ribbon { position: absolute; pointer-events: none; }
-.mm-ribbon.is-title { right: 0; bottom: 14px; width: min(75%, 560px); height: 100%; }
-.mm-ribbon.is-end { z-index: -1; right: -22px; bottom: 0; width: min(100%, 900px); height: 130px; opacity: .6; }
-
-.mm-card { min-width: 0; border: 1px solid var(--mm-line); border-radius: 20px; background: linear-gradient(170deg, #1d0a38, #13052a 55%, #1a0836); color: #fff; }
-.mm-form { position: relative; margin-top: -28px; padding: 20px; }
-.mm-form fieldset { display: grid; gap: 16px; min-width: 0; margin: 0; padding: 0; border: 0; }
-.mm-field { display: grid; gap: 7px; min-width: 0; }
-.mm-field > span:first-child { display: flex; justify-content: space-between; gap: 10px; }
-.mm-field b, .mm-preview > b { color: #fff; font-size: 14px; font-weight: 700; }
-.mm-field small { color: #bfaed9; font-size: 13px; font-variant-numeric: tabular-nums; }
-.mm-page .mm-field :is(input, textarea, select) {
-  box-sizing: border-box; width: 100%; min-height: 48px; margin: 0; padding: 11px 14px; border: 1px solid rgba(200, 165, 245, .7); border-radius: 11px;
-  background: #1f0f35; color: #fff; font: inherit; font-size: 16px; font-weight: 500; line-height: 1.4; color-scheme: dark;
+/* Send a Message, master account. The rest comes from Promos.css and GameCredit.css. */
+.mm-grid { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); align-items: start; gap: 16px; }
+.mm-form fieldset { display: grid; gap: 14px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.mm-field { display: grid; gap: 6px; min-width: 0; }
+.mm-field > span { display: flex; justify-content: space-between; gap: 10px; }
+.mm-field b, .mm-preview > b { color: #fff; font-size: .88rem; font-weight: 700; }
+.mm-field small { color: #b9a5d3; font-size: .78rem; font-variant-numeric: tabular-nums; }
+.mm-field :is(input, textarea, select) {
+  width: 100%; min-height: 44px; box-sizing: border-box; padding: 9px 12px; border: 1.5px solid rgba(245, 197, 66, .8); border-radius: 10px;
+  background: #170a28; color: #fff; font: inherit; font-size: 16px; font-weight: 600; line-height: 1.4; color-scheme: dark;
 }
-.mm-field textarea { display: block; min-height: 118px; resize: none; }
-.mm-field ::placeholder { color: #b7a3d3; opacity: 1; }
-.mm-page .mm-field :is(input, textarea, select):focus-visible { border-color: #e0b8ff; outline: 2px solid rgba(182, 59, 255, .6); outline-offset: 0; }
-.mm-two { display: grid; grid-template-columns: minmax(0, 1.14fr) minmax(0, 1fr); gap: 14px; }
-.mm-choice { position: relative; display: block; }
-.mm-page .mm-choice select { padding-right: 34px; background-image: none; text-overflow: ellipsis; appearance: none; }
-.mm-choice option { background: #1f0f35; }
-.mm-choice svg { position: absolute; right: 12px; width: 15px; height: 15px; color: #e6d7fb; pointer-events: none; }
-.mm-choice svg:first-of-type { top: calc(50% - 13px); }
-.mm-choice svg:last-of-type { bottom: calc(50% - 13px); }
-.mm-preview { display: grid; gap: 8px; }
-.mm-phone { display: grid; grid-template-columns: 46px minmax(0, 1fr) auto; align-items: center; gap: 11px; padding: 10px 14px 10px 11px; border-radius: 16px; background: linear-gradient(100deg, #efe6fa, #e2d3f5); color: #1b1226; }
-.mm-phone img { width: 46px; height: 46px; border-radius: 10px; background: #1a0638; object-fit: contain; }
-.mm-phone strong { display: block; font-size: 15.5px; font-weight: 750; line-height: 1.3; overflow-wrap: anywhere; }
-.mm-phone p { margin: 1px 0 0; color: #1b1226; font-size: 14.5px; line-height: 1.35; overflow-wrap: anywhere; }
-.mm-phone small { align-self: start; padding-top: 3px; color: #665a78; font-size: 13px; }
-.mm-reach { margin: 0; color: #d3c1ea; font-size: 14.5px; line-height: 1.45; }
-
-.mm-send, .mm-cancel { display: inline-flex; align-items: center; justify-content: center; gap: 12px; min-height: 48px; padding: 0 24px; border: 1px solid #b566f2; border-radius: 999px; color: #fff; font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
-.mm-send { background: linear-gradient(95deg, #4a0fa8, #6a18c4 50%, #a020c0); box-shadow: 0 4px 18px rgba(150, 40, 230, .35); }
-.mm-send.is-wide { display: flex; width: min(66%, 320px); min-width: 210px; margin: 22px auto 6px; }
-.mm-send svg { width: 23px; height: 23px; }
-.mm-cancel { background: rgba(255, 255, 255, .08); border-color: rgba(200, 165, 245, .5); }
-.mm-send:disabled, .mm-cancel:disabled { opacity: .55; cursor: default; }
-.mm-send:focus-visible, .mm-cancel:focus-visible { outline: 2px solid #ffe08a; outline-offset: 2px; }
-.mm-error { margin: 14px 0 0; padding: 10px 13px; border: 1px solid #c4506a; border-radius: 11px; background: rgba(120, 20, 50, .4); color: #ffd0da; font-size: 14px; }
-.mm-form .status-banner { margin: 14px 0 0; padding: 10px 13px; border-radius: 11px; font-size: 14px; }
-.mm-confirm { margin-top: 18px; padding: 16px; border: 1px solid rgba(200, 165, 245, .6); border-radius: 14px; background: rgba(110, 40, 190, .28); text-align: center; }
-.mm-confirm p { margin: 0; color: #e9dcff; font-size: 14.5px; line-height: 1.45; }
+.mm-field textarea { display: block; resize: vertical; }
+.mm-field ::placeholder { color: #a993c4; font-weight: 500; }
+.mm-field :is(input, textarea, select):focus-visible { outline: 2px solid #ffe08a; outline-offset: 1px; }
+.mm-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
+.mm-preview { display: grid; gap: 6px; }
+.mm-phone { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: start; gap: 11px; max-width: 420px; padding: 12px 14px; border-radius: 18px; background: #ece7f4; color: #1b1226; }
+.mm-phone img { width: 38px; height: 38px; border-radius: 9px; background: #1a0638; object-fit: contain; }
+.mm-phone strong { display: block; font-size: .92rem; font-weight: 800; line-height: 1.3; overflow-wrap: anywhere; }
+.mm-phone p { margin: 2px 0 0; color: #1b1226; font-size: .88rem; line-height: 1.35; overflow-wrap: anywhere; }
+.mm-phone small { color: #6a5f7a; font-size: .76rem; }
+.mm-reach { margin: 0; color: #cdb7e6; font-size: .86rem; line-height: 1.45; }
+.mm-confirm { margin-top: 16px; padding: 14px; border: 1.5px solid #f5c542; border-radius: 14px; background: rgba(74, 27, 134, .5); }
+.mm-confirm p { margin: 0; color: #e9dcff; font-size: .92rem; line-height: 1.45; }
 .mm-confirm p b { color: #fff; }
-.mm-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-top: 14px; }
-
-.mm-sent { margin-top: 18px; padding: 18px 20px; }
-.mm-sent h2 { margin: 0 0 4px; color: #fff; font-size: 17px; }
-.mm-sent p { margin: 0; color: #cbb9e4; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+.mm-confirm .pm-actions { margin-top: 12px; }
+.mm-form .status-banner { margin-top: 14px; }
+.mm-sent h2 { margin: 0 0 4px; color: #fff; font-size: 1.1rem; }
 .mm-sent ul { margin: 0; padding: 0; list-style: none; }
-.mm-sent li { display: grid; gap: 3px; padding: 12px 0; border-top: 1px solid rgba(190, 150, 240, .18); }
-.mm-sent li:first-child { border-top: 0; }
-.mm-sent li:last-child { padding-bottom: 0; }
-.mm-sent strong { color: #fff; font-size: 15px; overflow-wrap: anywhere; }
-.mm-sent small { color: #b9a5d3; font-size: 12.5px; }
+.mm-sent li { display: grid; gap: 3px; padding: 12px 0; border-bottom: 1px solid rgba(245, 197, 66, .2); }
+.mm-sent li:last-child { padding-bottom: 0; border-bottom: 0; }
+.mm-sent strong { color: #fff; font-size: .95rem; overflow-wrap: anywhere; }
+.mm-sent p { margin: 0; color: #d9c6f2; font-size: .88rem; line-height: 1.4; overflow-wrap: anywhere; }
+.mm-sent small { color: #b9a5d3; font-size: .78rem; }
 .mm-sent .mm-read { color: #ffd86b; font-weight: 700; }
-
-@media (hover: hover) { .mm-send:hover:not(:disabled) { filter: brightness(1.15); } .mm-cancel:hover:not(:disabled) { background: rgba(255, 255, 255, .15); } }
-/* Computers: the sent messages stand beside the form. */
-@media (min-width: 1025px) {
-  .mm-page { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; column-gap: 18px; }
-  .mm-title, .mm-form { grid-column: 1; }
-  .mm-sent { grid-row: 1 / 3; grid-column: 2; margin: 0; }
-}
-@media (max-width: 420px) {
-  .mm-title { padding: 10px 14px 38px; }
-  .mm-form { padding: 18px 16px; }
-  .mm-sent { padding: 16px; }
-  .mm-two { gap: 10px; }
-  .mm-page .mm-choice select { padding-right: 28px; padding-left: 12px; }
-  .mm-choice svg { right: 9px; }
-}
-@media (max-width: 359px) { .mm-two { grid-template-columns: minmax(0, 1fr); gap: 16px; } }
+@media (max-width: 1024px) { .mm-grid { grid-template-columns: minmax(0, 1fr); } }

@@ -599,7 +599,7 @@ function SupervisorTable({ onStatusCountsChange = () => {}, approvalsOnly = fals
         </div>
         )}
         {show('customers') && <SupervisorCustomerDirectory />}
-        {show('audit') && <SupervisorAuditLog />}
+        {show('audit') && <SupervisorAuditLog boxed />}
       </div>
       )}
 
