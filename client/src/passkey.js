@@ -3,6 +3,7 @@ import config from './config.js'
 import { deviceOf } from './installApp.js'
 
 const HERE_KEY = 'p4p_passkey' // { row, id } of the passkey this device made
+const OTHER_KEY = 'p4p_passkey_other' // the player signed in here is, as far as we know, not the passkey's
 const LATER_KEY = 'p4p_passkey_later'
 const OUT_KEY = 'p4p_signed_out' // for this tab: the player has just pressed Log out
 const LATER_DAYS = 30
@@ -15,6 +16,9 @@ const read = (key) => { try { return window.localStorage.getItem(key) } catch { 
 const write = (key, value) => { try { if (value === null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, value) } catch { /* private window */ } }
 
 export const passkeyHere = () => { try { return JSON.parse(read(HERE_KEY)) } catch { return null } }
+export const isPasskeyMine = () => Boolean(passkeyHere()) && !read(OTHER_KEY)
+// After a password we do not know whose passkey this device has, until shouldOfferPasskey asks.
+export const signedInWithPassword = () => write(OTHER_KEY, passkeyHere() ? '1' : null)
 export const askLater = () => write(LATER_KEY, String(Date.now()))
 export function isLater(value, now = Date.now()) {
   const at = Number(value)
@@ -110,12 +114,14 @@ export async function turnOnPasskey() {
       },
     })
     write(HERE_KEY, JSON.stringify({ row: data.id, id: toText(made.rawId) }))
+    write(OTHER_KEY, null)
     return data.passkeys
   } catch (error) {
     if (error?.name !== 'InvalidStateError' && error?.code !== 'ALREADY_ON') throw error
     // The device says it has one of this player's passkeys, for example from their other phone.
     const { passkeys } = await listPasskeys()
     write(HERE_KEY, JSON.stringify({ row: null, id: null }))
+    write(OTHER_KEY, null)
     return passkeys
   }
 }
@@ -152,6 +158,7 @@ export async function signInWithPasskey({ byItself = false, signal } = {}) {
       signedIn: false,
       body: { id, clientData: toText(chosen.response.clientDataJSON), deviceData: toText(chosen.response.authenticatorData), signature: toText(chosen.response.signature) },
     })
+    write(OTHER_KEY, null)
     // The last one used on this device opens next time. One on another phone (by QR code) is not here.
     if (passkeyHere()?.id !== id && chosen.authenticatorAttachment !== 'cross-platform') write(HERE_KEY, JSON.stringify({ row: null, id }))
     return data
@@ -163,10 +170,13 @@ export async function signInWithPasskey({ byItself = false, signal } = {}) {
 
 // After a password sign-in: is there something to offer on this device?
 export async function shouldOfferPasskey() {
-  if (isLater(read(LATER_KEY)) || !await canUsePasskeys()) return false
-  if (!passkeyHere()) return true
-  // Set up here once, but maybe removed since, or it was another player's.
+  const later = isLater(read(LATER_KEY))
   const here = passkeyHere()
+  if ((later && !here) || !await canUsePasskeys()) return false
+  if (!here) return true
+  // Set up here once, but maybe removed since, or it was another player's.
   const { passkeys } = await listPasskeys()
-  return !(here.row ? passkeys.some(({ id }) => id === here.row) : passkeys.length)
+  const mine = here.row ? passkeys.some(({ id }) => id === here.row) : passkeys.length > 0
+  if (mine) write(OTHER_KEY, null)
+  return !mine && !later
 }

@@ -1,10 +1,10 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { Link, Navigate, Route, Routes, useLocation, useNavigationType, useParams } from 'react-router-dom'
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useNavigationType, useParams } from 'react-router-dom'
 import './App.css'
 import './liveliness.css'
 import config from './config'
 import { rememberRoomLink, roomVisits } from './gameRooms'
-import { mustChooseGameRoom } from './roomChoice'
+import { askForGameRoom, mustChooseGameRoom } from './roomChoice'
 import { CustomerPage, CustomerTransactionsPage } from './components/pages/CustomerDashboard'
 import { BasicUserPage } from './components/pages/BasicUserDashboard'
 import {
@@ -26,7 +26,7 @@ import { CustomerGamePlayPage } from './components/pages/GamePlay'
 import { SupervisorLoungeReportsPage } from './components/pages/LoungeReports'
 import { CustomerBirthdayPage, SupervisorIdVerificationsPage, SupervisorBirthdayFreeplayPage } from './components/pages/BirthdayFreeplay'
 import { GameLoginsPage } from './components/pages/GameLogins'
-import { manifestFor, matchHomeScreenIcon } from './installApp'
+import { installForget, manifestFor, matchHomeScreenIcon } from './installApp'
 import { RequestAccountPage } from './components/pages/RequestAccount'
 import { SupervisorGameAccountsPage } from './components/pages/SupervisorGameAccounts'
 import { CustomerGameCreditPage, SupervisorGameCreditPage, BasicGameCreditConfigPage } from './components/pages/GameCredit'
@@ -51,6 +51,8 @@ import { MESSENGER_HOME, isMessengerPage } from './messengerOnly'
 import { AppLayout, PlainLayout } from './components/layout/AppLayout'
 import { GlobalLoader } from './components/ui/GlobalLoader'
 import { openPlace } from './scrollPlace'
+import { isChat, onAway } from './awayTooLong'
+import { forgetCustomerData } from './customerCache'
 import { trackPageView } from './analytics'
 import { pageOpened, useRefreshes } from './live'
 import { StaffAccessContext, mayOpenPage, useStaffAccess, worksHere } from './staffAccess'
@@ -217,6 +219,25 @@ function App() {
   useLayoutEffect(() => {
     openPlace({ type: navigationType, step: key, page: pathname, hash, keepPlace: Boolean(state?.keepPlace) })
   }, [key])
+
+  // Back after half an hour: to the sign-in page, where the face or fingerprint opens (awayTooLong.js).
+  const navigate = useNavigate()
+  useEffect(() => onAway(() => {
+    if (!/^\/customer(\/|$)/i.test(pathname)) return
+    forgetCustomerData()
+    installForget()
+    navigate('/login', { replace: true, state: { chat: isChat(pathname) } })
+  }), [pathname, navigate])
+  // The chat notification that brought them back may be heard only now: the chat opens after signing in.
+  useEffect(() => {
+    const tapped = ({ data }) => {
+      if (data?.type !== 'p4p-open' || !isChat(data.path)) return
+      if (pathname === '/login') navigate('/login', { replace: true, state: { chat: true } })
+      else if (pathname === '/customer/choose-room' && mustChooseGameRoom('/customer')) askForGameRoom(true, undefined, true)
+    }
+    navigator.serviceWorker?.addEventListener('message', tapped)
+    return () => navigator.serviceWorker?.removeEventListener('message', tapped)
+  }, [pathname, navigate])
 
   useEffect(() => {
     if (!isHomePath(pathname)) endAnonymousSupportSession()

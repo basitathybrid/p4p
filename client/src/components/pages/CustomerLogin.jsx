@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { Icon } from '../ui/Icon'
@@ -7,7 +7,7 @@ import { askForGameRoom } from '../../roomChoice'
 import { AuthField, AuthPage, PasswordEye } from '../layout/AuthPage'
 import { openSignup } from '../../openSignup'
 import { trackEvent } from '../../analytics'
-import { forgetSignedOut, opensByItself, shouldOfferPasskey } from '../../passkey'
+import { forgetSignedOut, opensByItself, shouldOfferPasskey, signedInWithPassword } from '../../passkey'
 import { signedInHere } from '../../installApp'
 import { PasskeyOffer, PasskeySignIn } from '../ui/Passkey'
 import { ForgotPassword } from './ForgotPassword'
@@ -23,8 +23,11 @@ const sanitizePhoneInput = (value) => {
 
 export function CustomerLoginPage() {
   const navigate = useNavigate()
-  // From the home page's Chat button: straight to the chat once a game room is chosen.
-  const forChat = Boolean(useLocation().state?.chat)
+  // From the home page's Chat button or a chat notification: straight to the chat once a game room is
+  // chosen. The notification may say so while Face ID is already open.
+  const toChat = Boolean(useLocation().state?.chat)
+  const chat = useRef(toChat)
+  useEffect(() => { chat.current = toChat }, [toChat])
   const [form, setForm] = useState({ identifier: '', password: '' })
   const [fieldErrors, setFieldErrors] = useState({})
   const [showPasswordReset, setShowPasswordReset] = useState(false)
@@ -49,6 +52,8 @@ export function CustomerLoginPage() {
     localStorage.setItem('p4p_customer_token', data.token)
     localStorage.setItem('p4p_customer_phone', data.phone)
     signedInHere()
+    if (method !== 'passkey') signedInWithPassword()
+    const forChat = chat.current
     trackEvent('login', { method })
     // Every sign-in asks which game room to open (unless no room has the player as a member).
     const chooseRoom = data.role === 'customer' && Boolean(data.needsRoomChoice)

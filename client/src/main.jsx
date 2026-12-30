@@ -13,9 +13,11 @@ import { watchPush } from './pushApp'
 import { watchLive } from './live'
 import { stopBoxZoom } from './boxZoom'
 import { watchPlaces } from './scrollPlace'
+import { watchAway } from './awayTooLong'
 import { CrashScreen } from './components/ui/CrashScreen'
 
 stopBoxZoom()
+watchAway()
 watchPlaces()
 initAnalytics()
 watchLive()

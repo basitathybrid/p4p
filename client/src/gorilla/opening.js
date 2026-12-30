@@ -37,6 +37,7 @@ if (typeof window !== 'undefined') {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); return }
     hiddenAt = 0
+    if (!read('localStorage', 'p4p_customer_token')) return // signed out while away: he comes from the room list
     if (isDue(read('localStorage', CAME_KEY))) backAt = Date.now()
     if (isJustOpened()) listeners.forEach((listener) => listener())
   })
