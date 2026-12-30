@@ -28,7 +28,7 @@ import { PictureButton } from '../ui/PictureButton'
 import { initials } from '../../initials'
 import { AppLayout, useAppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { CustomerMobileHome } from '../ui/CustomerMobileHome'
-import { PopularGamesCarousel } from '../ui/PopularGamesCarousel'
+import { GamesHomeBanner } from '../ui/GamePanels'
 import { MissionCarousel } from '../ui/MissionCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { Icon, StatusBadge } from '../ui/Icon'
@@ -573,13 +573,13 @@ function CustomerApprovedDashboard({ application, usage, transactions, pointsBal
           <CustomerOverview application={application} usage={usage} profileImage={profileImage} />
         </section>
 
+        <GamesHomeBanner />
+
         <div className="feed-home-desktop"><FeedHomeSection /></div>
 
         {missionsOn && missionsSection}
 
         {statsSection}
-
-        <PopularGamesCarousel wide />
 
         <CustomerTransactionsTable
           transactions={transactions}

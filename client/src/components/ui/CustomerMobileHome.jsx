@@ -24,7 +24,7 @@ import { PictureButton } from './PictureButton'
 import { initials } from '../../initials'
 import { Icon } from './Icon'
 import { useAppLayout } from '../layout/AppLayout'
-import { PopularGamesCarousel } from './PopularGamesCarousel'
+import { GamesHomeBanner } from './GamePanels'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { welcomeFor, welcomeName, welcomeTier, countdownFor, setupSteps, shortDate, elapsedPercent, daysLeftLabel } from '../../tierWelcome'
 import { useBirthdayStatus } from '../../useBirthdayStatus'
@@ -268,9 +268,9 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
         </Link>
       </section>
 
-      <FeedHomeSection />
+      <GamesHomeBanner />
 
-      <PopularGamesCarousel />
+      <FeedHomeSection />
 
       <section className="cm-quick" aria-labelledby="cm-quick-title">
         <div className="cm-tiles-head">

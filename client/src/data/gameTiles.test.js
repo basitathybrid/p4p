@@ -13,6 +13,16 @@ test('Knockout Kang and Gorilla Smash are in the free games, and every game that
   }
 })
 
+test('the locked tiles have their pictures and give away no name of a coming game', () => {
+  const locked = [...source.match(/LOCKED_GAMES = \[(.*)\]/)[1].matchAll(/'([^']+)'/g)].map(([, id]) => id)
+  assert.equal(locked.length, 6)
+  for (const id of locked) {
+    assert.match(id, /^soon-\d$/)
+    for (const folder of ['', 'small/']) assert.ok(existsSync(new URL(`../assets/games/tiles/${folder}${id}.jpg`, import.meta.url)), folder + id)
+  }
+  assert.doesNotMatch(source, /kingz.run|dragon.flight|bandit|rhino/i)
+})
+
 test('every free game has a large and a small tile picture', () => {
   for (const { id } of games) for (const folder of ['', 'small/']) {
     assert.ok(existsSync(new URL(`../assets/games/tiles/${folder}${id}.jpg`, import.meta.url)), folder + id)

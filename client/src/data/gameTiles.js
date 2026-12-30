@@ -6,12 +6,13 @@ const small = urls(import.meta.glob('../assets/games/tiles/small/*.jpg', { eager
 
 export function tilePicture(id) {
   const big = id.endsWith('-big')
-  return { src: large[id], srcSet: `${small[id]} ${big ? 560 : 320}w, ${large[id]} ${big ? 960 : 640}w` }
+  return { src: large[id], srcSet: `${small[id]} ${big ? 560 : 320}w, ${large[id]} ${big ? 960 : id.startsWith('soon-') ? 560 : 640}w` }
 }
 
 // How wide each kind of tile is drawn, for the browser to choose the small or the large picture.
 export const TILE_SIZES = {
   mini: '(min-width: 1025px) 200px, (min-width: 761px) 160px, 22vw',
+  soon: '(min-width: 1025px) 200px, (min-width: 761px) 160px, 22vw',
   big: '(min-width: 1025px) 380px, 46vw',
   tile: '(min-width: 1280px) 140px, (min-width: 1025px) 240px, 23vw',
 }
@@ -24,16 +25,15 @@ export const COMING_SOON = [
   { id: 'diamond', name: 'Diamond' },
 ]
 
-// The free points games of the panel at the top. A game with a `play` address is one of our own, in
-// public/play: it opens on its page, /customer/games/<id>. The others say "Coming soon".
+// The free points games of the panel at the top. Each is one of our own, in public/play: it opens on
+// its page, /customer/games/<id>.
 // Their points are counted by the server: a new game needs a line in GAMES of server/miniGames.js too.
 export const MINI_GAMES = [
   { id: 'knockout-kang', name: 'Knockout Kang', play: '/play/knockout-kang/index.html' },
   { id: 'gorilla-smash', name: 'Gorilla Smash', play: '/play/gorilla-smash/index.html' },
-  { id: 'kingz-run', name: 'Kingz Run' },
-  { id: 'dragon-flight', name: 'Dragon Flight' },
-  { id: 'bandit-heist', name: 'Bandit Heist' },
-  { id: 'rhino-rampage', name: 'Rhino Rampage' },
 ]
 
-export const miniGame = (id) => MINI_GAMES.find((game) => game.play && game.id === id) || null
+// The locked tiles after them: a closed, chained chest that shows nothing of the game in it. Never put a coming game's name or picture here: players can read what the app holds.
+export const LOCKED_GAMES = ['soon-1', 'soon-2', 'soon-3', 'soon-4', 'soon-5', 'soon-6']
+
+export const miniGame = (id) => MINI_GAMES.find((game) => game.id === id) || null

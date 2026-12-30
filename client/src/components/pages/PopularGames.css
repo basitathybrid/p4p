@@ -55,15 +55,20 @@
 
 .mini-game.is-open { border-color: #ffc93a; box-shadow: 0 0 9px #ffb01f8c; }
 .mini-game.is-open .mini-game-pill { border-color: #d98dff; background: linear-gradient(#a13cf5, #5a11b4); color: #fff; }
-/* With more games than fit, the arrows stand beside them and not over them. */
-.mini-games.is-sliding { padding-right: 4px; padding-left: 4px; }
-.mini-games.is-sliding .games-slider { max-width: 900px; padding: 0 20px; }
-.mini-games .games-dots { margin: -4px 0 -14px; }
+/* The locked games: a picture that fills the card, as high as the open games beside it. */
+.mini-game.is-soon { --tone: #c561ff; border-color: var(--tone); background: #0a0312; box-shadow: 0 0 8px color-mix(in srgb, var(--tone) 60%, transparent); }
+.mini-game.is-soon img { position: absolute; inset: 0; height: 100%; object-fit: cover; object-position: 50% 100%; }
+.mini-game.is-soon-1 { --tone: #2fa8ff; }
+.mini-game.is-soon-2 { --tone: #2fe562; }
+.mini-game.is-soon-3 { --tone: #ffc332; }
+.mini-game.is-soon-4 { --tone: #ff4fd8; }
+.mini-game.is-soon-6 { --tone: #ff4650; }
+/* With more games than fit, the arrows stand beside them and not over them. Fingers swipe. */
+.mini-games .games-dots { margin: -8px 0 -10px; }
 .mini-games .games-arrow { width: 28px; height: 28px; margin-top: -14px; }
 .mini-games .games-arrow svg { width: 15px; height: 15px; }
 .mini-games .games-arrow.is-prev { left: -4px; }
 .mini-games .games-arrow.is-next { right: -4px; }
-@media (max-width: 480px) { .mini-game-pill .is-lock { display: none; } }
 @media (max-width: 350px) { .mini-game-pill .game-mark { display: none; } }
 
 /* Search and Perk Pass */
@@ -118,7 +123,13 @@
 .games-none { margin: 0; padding: 28px 12px; border: 1px solid #a94be866; border-radius: 16px; color: #d9cbef; text-align: center; overflow-wrap: anywhere; }
 
 /* Fingers swipe the big games; the arrows are for a mouse. */
-@media (hover: none) { .big-games-row ~ .games-arrow { display: none; } }
+@media (hover: none) { .games-slider > .games-arrow { display: none; } }
+@media (hover: hover) {
+  .mini-games .games-slider.is-sliding { padding: 0 22px; }
+}
+@media (hover: hover) and (min-width: 761px) {
+  .mini-games .games-slider.is-sliding { max-width: 808px; padding: 0 44px; }
+}
 @media (max-width: 359px) {
   .mini-game-pill, .trend-tile-soon b { font-size: 7px; }
   .big-game-play { min-height: 26px; font-size: 12.500px; }
@@ -127,8 +138,6 @@
 @media (min-width: 761px) {
   .games-page { gap: 20px; }
   .mini-games { gap: 14px; padding: 20px 22px; border-radius: 32px; }
-  .mini-games.is-sliding { padding-right: 12px; padding-left: 12px; }
-  .mini-games.is-sliding .games-slider { padding: 0 44px; }
   .mini-games .games-arrow { width: 38px; height: 38px; margin-top: -19px; }
   .mini-games .games-arrow svg { width: 20px; height: 20px; }
   .mini-games .games-arrow.is-prev { left: 0; }
@@ -158,6 +167,8 @@
 }
 @media (min-width: 1280px) {
   .big-game-play { bottom: 6%; min-height: 44px; font-size: 17px; }
+  .mini-games .games-slider.is-sliding { max-width: 1088px; }
+  .mini-games-row { grid-auto-columns: calc((100% - 5 * var(--gap)) / 6); max-width: none; }
   .games-tiles { grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 14px 12px; }
   .trend-tile-art { border-radius: 16px; }
   .trend-tile-name { font-size: 13px; }
@@ -172,4 +183,30 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .big-game, .trend-tile-art, a.mini-game { transition: none; }
+}
+
+/* The banner on Home: mini games above, popular games below, in one frame. */
+.games-home { display: block; }
+.games-home .mini-games { gap: 10px; }
+.games-home .mini-games-title { font-size: clamp(18px, 5.4vw, 30px); }
+.games-home .mini-games-title.is-between { width: 100%; margin-top: 4px; }
+.games-home .is-between::before, .games-home .is-between::after { flex: 1; height: 1.5px; background: linear-gradient(90deg, transparent, #d76bff); content: ''; }
+.games-home .is-between::after { transform: scaleX(-1); }
+.games-home .mini-games > section { width: 100%; min-width: 0; }
+.games-home .mini-games-row { max-width: none; }
+.games-home .big-games-row { --gap: 9px; margin: 0; padding: 4px 2px; scroll-padding: 2px; }
+.games-home .big-game { border-radius: 16px; }
+.games-home .games-dots { margin: -2px 0 -6px; }
+.games-all { display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 20px; border: 1.5px solid var(--gold); border-radius: 999px; background: #140524; color: #ffe37a; font-size: 13.500px; font-weight: 700; text-decoration: none; }
+.games-all svg { width: 15px; height: 15px; }
+@media (min-width: 700px) {
+  .games-home .big-games-row { --gap: 14px; grid-auto-columns: calc((100% - 2 * var(--gap)) / 3); }
+  .games-home .big-game-play { right: 17%; bottom: 4.5%; left: 17%; min-height: 32px; font-size: 14px; }
+}
+@media (min-width: 1025px) {
+  .games-home .mini-games { padding: 18px 26px; }
+  .games-home .mini-games-row { --gap: 14px; grid-auto-columns: calc((100% - 5 * var(--gap)) / 6); }
+  .games-home .mini-games .games-slider.is-sliding { max-width: none; }
+  .games-home .big-games-row { grid-auto-columns: calc((100% - 3 * var(--gap)) / 4); }
+  .games-home .mini-game-pill { font-size: clamp(9px, .85vw, 12px); }
 }
