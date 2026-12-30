@@ -7,6 +7,8 @@ const { requireAuth, requireSupervisorAuth } = require('./auth');
 const { DEFAULT_GAME_ROOM_ID, requestRoomId, roomIdFromPayload, findRoomByCode, ROOM_CODE_PATTERN } = require('./gameRooms');
 const { writeAuditLog } = require('./auditLog');
 const { createPasswordLink, listRooms } = require('./roomOwner');
+const { readConfig: payfeKeys } = require('./payfeClient');
+const { easternDateString } = require('./easternTime');
 
 // Features the platform owner (Damian's master account) can switch on or off for each game
 // room. A room with no saved choice has the feature on. In a new room, everything that gives
@@ -308,7 +310,8 @@ function readNewRoom(body) {
 
 // Creates the room with its master supervisor inside the caller's transaction. Returns the room and
 // the secret of the password link, or { refused: [status, code, message] }. The room starts with
-// standard settings and everything that gives players something switched off (givesRewards). The
+// standard settings and everything that gives players something switched off (givesRewards). Its
+// deposits count from PayFe from today on, or nobody there would ever get points (Tap Kingz, 2026-12-30). The
 // master chooses their own password with a private link; the owner can make a new link at any time,
 // so nothing is lost when this one is. Also used when a gameroom's own request is approved.
 async function createRoom(conn, user, room) {
@@ -343,6 +346,14 @@ async function createRoom(conn, user, room) {
   );
   for (const feature of FEATURES.filter((item) => item.givesRewards)) {
     await conn.query('INSERT INTO game_room_features (game_room_id, feature_key, enabled, updated_by) VALUES (?, ?, 0, ?)', [gameRoomId, feature.key, user.id]);
+  }
+  // Only where PayFe is connected: elsewhere the deposits still come from the CSV upload.
+  const { apiKey, signingSecret } = payfeKeys();
+  if (apiKey && signingSecret) {
+    await conn.query(
+      'INSERT INTO game_room_payfe_rewards (game_room_id, enabled, start_date, updated_by) VALUES (?, 1, ?, ?)',
+      [gameRoomId, easternDateString(), 'New game room'],
+    );
   }
   const [master] = await conn.query(
     `INSERT INTO supervisors (full_name, username, email, password_hash, is_master, is_platform_owner, game_room_id)

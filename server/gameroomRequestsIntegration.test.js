@@ -12,6 +12,7 @@ test('a gameroom asks to join, the platform owner answers, and rooms ask for fea
   const { signSupervisorToken } = require('./auth');
   const { clearDoneTasks } = require('./doneTasks');
   const { eraseDueRooms } = require('./roomOwner');
+  const { easternDateString } = require('./easternTime');
   const run = async (sql, params) => (await db.query(sql, params))[0];
   await run('DELETE FROM gameroom_requests');
   await run('DELETE FROM feature_requests');
@@ -37,6 +38,9 @@ test('a gameroom asks to join, the platform owner answers, and rooms ask for fea
     });
     return { status: response.status, body: await response.json().catch(() => null) };
   };
+  const keys = { PAYFE_API_KEY: '', PAYFE_REPORT_SIGNING_SECRET: '' };
+  Object.assign(process.env, keys);
+  const payfeOf = async (id) => (await run("SELECT enabled, DATE_FORMAT(start_date, '%Y-%m-%d') AS start, updated_by AS `by` FROM game_room_payfe_rewards WHERE game_room_id = ?", [id])).map((row) => ({ ...row }));
   const alerts = async (who) => (await run("SELECT title, message, read_at IS NOT NULL AS seen, game_room_id AS room FROM notifications WHERE recipient_role = 'supervisor' AND recipient_id = ? ORDER BY id", [String(who.id)]));
 
   // ---------- Sign up as a gameroom ----------
@@ -83,12 +87,20 @@ test('a gameroom asks to join, the platform owner answers, and rooms ask for fea
   const twice = await Promise.all([approve({ username: `boss${code}`, email: `boss${code}@example.test` }), approve({ username: `boss${code}b`, email: `boss${code}b@example.test` })]);
   assert.deepEqual(twice.map(({ status }) => status).sort(), [200, 409], 'two taps make one room');
   const { room, passwordToken } = twice.find(({ status }) => status === 200).body;
+  assert.deepEqual(await payfeOf(room.id), [], 'without PayFe on the server the CSV upload stays');
   assert.equal(room.roomCode, code);
   assert.equal(room.features.promos, false, 'what gives rewards starts off');
   assert.equal((await run('SELECT COUNT(*) AS n FROM game_rooms WHERE room_code = ?', [code]))[0].n, 1);
   assert.equal((await call(null, 'POST', '/auth/set-password/check', { token: passwordToken })).body.gameRoom, 'IT Lucky Room');
   await clearDoneTasks(owner.id, 1);
   assert.equal((await alerts(owner))[0].seen, 1, 'answered, so the alert is read');
+
+  // With PayFe on the server a new room's deposits count from its first day.
+  Object.assign(process.env, { PAYFE_API_KEY: 'test-key', PAYFE_REPORT_SIGNING_SECRET: 'test-secret' });
+  const made = await call(owner, 'POST', '/features/rooms', { name: 'IT Payfe Room', roomCode: String(Number(code) + 5), masterName: 'Payfe Boss', masterUsername: `payfe${code}`, masterEmail: `payfe${code}@example.test` });
+  Object.assign(process.env, keys);
+  assert.equal(made.status, 201, JSON.stringify(made.body));
+  assert.deepEqual(await payfeOf(made.body.room.id), [{ enabled: 1, start: easternDateString(), by: 'New game room' }]);
 
   // Rejecting, and asking again: at most three times a day from one phone.
   const second = { phone: '2125550902', roomCode: String(Number(code) + 1) };
