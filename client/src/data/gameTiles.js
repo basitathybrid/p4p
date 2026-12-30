@@ -6,7 +6,7 @@ const small = urls(import.meta.glob('../assets/games/tiles/small/*.jpg', { eager
 
 export function tilePicture(id) {
   const big = id.endsWith('-big')
-  return { src: large[id], srcSet: `${small[id]} ${big ? 540 : 270}w, ${large[id]} ${big ? 800 : 540}w` }
+  return { src: large[id], srcSet: `${small[id]} ${big ? 560 : 320}w, ${large[id]} ${big ? 960 : 640}w` }
 }
 
 // How wide each kind of tile is drawn, for the browser to choose the small or the large picture.
@@ -24,12 +24,16 @@ export const COMING_SOON = [
   { id: 'diamond', name: 'Diamond' },
 ]
 
-// The free points games of the panel at the top. A game says "Coming soon" until it has a `to`,
-// the page it opens on; then its button says "Free points".
+// The free points games of the panel at the top. A game with a `play` address is one of our own, in
+// public/play: it opens on its page, /customer/games/<id>. The others say "Coming soon".
+// `points` is true only for a game whose points the server counts and gives; the rest say "Play now".
 export const MINI_GAMES = [
+  { id: 'knockout-kang', name: 'Knockout Kang', play: '/play/knockout-kang/index.html' },
   { id: 'kingz-run', name: 'Kingz Run' },
   { id: 'dragon-flight', name: 'Dragon Flight' },
   { id: 'bandit-heist', name: 'Bandit Heist' },
   { id: 'rhino-rampage', name: 'Rhino Rampage' },
 ]
 export const MINI_GAMES_WEEK = { points: 500, tier: 'Bronze' }
+
+export const miniGame = (id) => MINI_GAMES.find((game) => game.play && game.id === id) || null

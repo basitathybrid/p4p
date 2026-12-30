@@ -1,0 +1,110 @@
+{
+  "mrM": {
+    "sheet": "mr-m-victory.png",
+    "renderScale": 0.839344262295082,
+    "baseline": 623,
+    "frames": {
+      "victory0": {
+        "x": 0,
+        "y": 0,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          43,
+          18,
+          577,
+          623
+        ],
+        "visibleWidth": 534,
+        "visibleHeight": 605,
+        "offsetX": -30.0,
+        "baseline": 623
+      },
+      "victory1": {
+        "x": 627,
+        "y": 0,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          62,
+          6,
+          594,
+          621
+        ],
+        "visibleWidth": 532,
+        "visibleHeight": 615,
+        "offsetX": -25.0,
+        "baseline": 621
+      },
+      "victory2": {
+        "x": 0,
+        "y": 627,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          126,
+          14,
+          577,
+          627
+        ],
+        "visibleWidth": 451,
+        "visibleHeight": 613,
+        "offsetX": -50.0,
+        "baseline": 627
+      },
+      "victory3": {
+        "x": 627,
+        "y": 627,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          17,
+          14,
+          609,
+          627
+        ],
+        "visibleWidth": 592,
+        "visibleHeight": 613,
+        "offsetX": -35.0,
+        "baseline": 627
+      }
+    },
+    "width": 1254,
+    "height": 1254
+  },
+  "bigTank": {
+    "sheet": "victory-fighters.png",
+    "renderScale": 1.17,
+    "baseline": 440,
+    "frames": {
+      "victory0": {
+        "x": 0,
+        "y": 444,
+        "width": 444,
+        "height": 443,
+        "offsetX": -20
+      },
+      "victory1": {
+        "x": 444,
+        "y": 444,
+        "width": 443,
+        "height": 443,
+        "offsetX": -40
+      },
+      "victory2": {
+        "x": 887,
+        "y": 444,
+        "width": 443,
+        "height": 443,
+        "offsetX": -9
+      },
+      "victory3": {
+        "x": 1330,
+        "y": 444,
+        "width": 444,
+        "height": 443,
+        "offsetX": -27
+      }
+    }
+  }
+}

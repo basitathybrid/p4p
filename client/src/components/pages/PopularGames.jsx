@@ -14,7 +14,7 @@ const TRENDING = 4
 
 const Picture = ({ id, kind }) => {
   const { src, srcSet } = tilePicture(id)
-  const [width, height] = kind === 'big' ? [800, 630] : kind === 'mini' ? [540, 570] : [540, 450]
+  const [width, height] = kind === 'big' ? [960, 756] : kind === 'mini' ? [640, 676] : [640, 533]
   return <img src={src} srcSet={srcSet} sizes={TILE_SIZES[kind]} width={width} height={height} decoding="sync" alt="" />
 }
 
@@ -70,7 +70,7 @@ function Arrows({ slider, label }) {
 function MiniGames() {
   const slider = useSlider(MINI_GAMES.length)
   return (
-    <section className="mini-games" aria-labelledby="mini-games-title">
+    <section className={`mini-games${slider.pages > 1 ? ' is-sliding' : ''}`} aria-labelledby="mini-games-title">
       <h2 id="mini-games-title" className="mini-games-title">
         <GameMark name="coin" /><GameMark name="crown" />
         <span className="games-gold">Free bonus <i>points</i> games</span>
@@ -86,15 +86,15 @@ function MiniGames() {
       </div>
       <div className="games-slider">
         <div className="mini-games-row" ref={slider.track}>
-          {MINI_GAMES.map(({ id, name, to }) => {
+          {MINI_GAMES.map(({ id, name, play, points }) => {
             const inside = (
               <>
                 <Picture id={id} kind="mini" />
-                <span className="mini-game-pill"><GameMark name={to ? 'coin' : 'lock'} />{to ? 'Free points' : 'Coming soon'}</span>
+                <span className="mini-game-pill"><GameMark name={!play ? 'lock' : points ? 'coin' : 'play'} />{!play ? 'Coming soon' : points ? 'Free points' : 'Play now'}</span>
               </>
             )
-            return to
-              ? <Link key={id} to={to} className="mini-game" aria-label={`Play ${name} for free points`}>{inside}</Link>
+            return play
+              ? <Link key={id} to={`/customer/games/${id}`} className="mini-game is-open" aria-label={`Play ${name}`}>{inside}</Link>
               : <div key={id} className="mini-game" role="img" aria-label={`${name}, coming soon`}>{inside}</div>
           })}
         </div>

@@ -1,0 +1,131 @@
+{
+  "logicalFrame": {
+    "width": 512,
+    "height": 512
+  },
+  "notes": "All four poses occupy exact equal cells, without overlapping adjacent cells. Use sourceScale = existingLogicalScale * renderScale. Draw destination X at -256 * existingLogicalScale + offsetX * sourceScale, and destination Y at -frame.baseline * sourceScale. Each pose baseline aligns the knees/thigh cutoff; per-pose offsetX compensates lower-torso origin differences relative to the original guard. MrM is normalized to 512 pixels; Tank is slightly smaller to match the original standing head height. Do not multiply the logical -256 origin by renderScale.",
+  "mrM": {
+    "sheet": "mr-m-specials.png",
+    "width": 1254,
+    "height": 1254,
+    "frameWidth": 627,
+    "frameHeight": 627,
+    "logicalFrameWidth": 512,
+    "logicalFrameHeight": 512,
+    "renderScale": 0.8165869218500797,
+    "baseline": 623,
+    "faces": "right",
+    "frames": {
+      "uppercutWindup": {
+        "x": 0,
+        "y": 0,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          76,
+          3,
+          550,
+          623
+        ],
+        "visibleWidth": 474,
+        "visibleHeight": 620,
+        "offsetX": -32.216797,
+        "baseline": 623
+      },
+      "uppercut": {
+        "x": 627,
+        "y": 0,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          85,
+          3,
+          537,
+          623
+        ],
+        "visibleWidth": 452,
+        "visibleHeight": 620,
+        "offsetX": -22.216797,
+        "baseline": 623
+      },
+      "headbuttWindup": {
+        "x": 0,
+        "y": 627,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          70,
+          9,
+          566,
+          619
+        ],
+        "visibleWidth": 496,
+        "visibleHeight": 610,
+        "offsetX": -33.216797,
+        "baseline": 619
+      },
+      "headbutt": {
+        "x": 627,
+        "y": 627,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          32,
+          23,
+          570,
+          619
+        ],
+        "visibleWidth": 538,
+        "visibleHeight": 596,
+        "offsetX": -45.216797,
+        "baseline": 619
+      }
+    }
+  },
+  "bigTank": {
+    "sheet": "big-tank-specials.png",
+    "width": 1254,
+    "height": 1254,
+    "frameWidth": 627,
+    "frameHeight": 627,
+    "logicalFrameWidth": 512,
+    "logicalFrameHeight": 512,
+    "renderScale": 0.8042414355628059,
+    "baseline": 621,
+    "faces": "left",
+    "frames": {
+      "elbowWindup": {
+        "x": 0,
+        "y": 0,
+        "width": 627,
+        "height": 627,
+        "offsetX": 38,
+        "baseline": 621
+      },
+      "elbow": {
+        "x": 627,
+        "y": 0,
+        "width": 627,
+        "height": 627,
+        "offsetX": 63,
+        "baseline": 621
+      },
+      "bodyWindup": {
+        "x": 0,
+        "y": 627,
+        "width": 627,
+        "height": 627,
+        "offsetX": 31,
+        "baseline": 603
+      },
+      "body": {
+        "x": 627,
+        "y": 627,
+        "width": 627,
+        "height": 627,
+        "offsetX": 9,
+        "baseline": 602
+      }
+    }
+  }
+}

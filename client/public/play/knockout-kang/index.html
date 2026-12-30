@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#130b20">
+  <meta name="description" content="Mr. M: KNOCKOUT KANG. A Play4Perks boxing arcade. Throw uppercuts, break guards with headbutts, and dodge Big Tank's elbows and body blows. Five clean hits earn one demo point. Twenty is the limit.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Mr. M: KNOCKOUT KANG | Play4Perks</title>
+  <link rel="icon" href="./assets/p4p.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./style.css?v=12">
+</head>
+<body>
+  <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
+    <symbol id="i-fist" viewBox="0 0 48 48"><path d="M14 37 9 24c-1-4 1-8 4-8l2-7c1-4 7-4 8-1 3-4 8-2 8 2 5-2 9 2 8 6 5 0 7 5 5 9l-7 12Z"/><path d="m15 16 5 10m4-17 1 13m7-12-1 13M14 37h23v7H14Z"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 48 48"><path d="M24 5 41 12v13c0 9-9 16-17 20C16 41 7 34 7 25V12Z"/><path d="m15 24 6 6 12-14"/></symbol>
+    <symbol id="i-dodge" viewBox="0 0 48 48"><circle cx="28" cy="8" r="4"/><path d="m25 15-9 9 9 5-7 13m7-27 9 8 9-5M25 29l9 12M16 24l-9 1M4 11h12M1 17h10"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></symbol>
+    <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5M4 15v5h5m6 0h5v-5"/></symbol>
+    <symbol id="i-contract" viewBox="0 0 24 24"><path d="M9 4v5H4m16 0h-5V4M4 15h5v5m6 0v-5h5"/></symbol>
+    <symbol id="i-speaker" viewBox="0 0 24 24"><path d="m10 5-5 4H2v6h3l5 4Zm5 3a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></symbol>
+    <symbol id="i-muted" viewBox="0 0 24 24"><path d="m10 5-5 4H2v6h3l5 4Zm6 4 6 6m0-6-6 6"/></symbol>
+    <symbol id="i-crown" viewBox="0 0 48 48"><path d="m5 13 10 7L24 7l9 13 10-7-6 22H11ZM12 41h24"/></symbol>
+    <symbol id="i-uppercut" viewBox="0 0 48 48"><path d="m19 30-4-10c-1-3 1-5 4-5l1-6c1-3 5-3 6 0 3-3 6-1 6 2 4-1 7 2 6 5 4 1 5 4 3 7l-6 9Z"/><path d="m20 31-2 9h16l1-9M10 39C2 28 5 13 13 6m-7 0h7v7"/></symbol>
+    <symbol id="i-headbutt" viewBox="0 0 48 48"><path d="M9 42V30C-1 19 9 5 21 8c7 1 11 7 12 14l5 5-6 2v7h-9l-1 6Z"/><path d="m38 10 5-5m-4 14h7M27 2l2 5M10 33l12-2"/></symbol>
+    <symbol id="i-power" viewBox="0 0 48 48"><path d="m27 3-17 24h13l-3 18 19-26H26Z"/><path d="m7 8 4 6m28-8-4 7M3 35l8-3m28 9-5-6"/></symbol>
+    <symbol id="i-duck" viewBox="0 0 48 48"><circle cx="27" cy="22" r="5"/><path d="m24 28-11 7 10 6m4-11 9 4 6-5M13 35l-8 5M5 10h30l-6-5m6 5-6 5"/></symbol>
+  </defs></svg>
+  <div id="app" data-mode="ready">
+    <canvas id="arena" aria-label="Boxing ring. Mr. M faces Big Tank. Use punches, uppercut, headbutt, power punch, duck, block and dodge controls below."></canvas>
+    <div class="shade" aria-hidden="true"></div>
+    <section id="boot-intro" class="boot-intro" data-state="loading" role="dialog" aria-modal="true" aria-labelledby="boot-logo" tabindex="-1">
+      <div class="boot-orbit" aria-hidden="true"></div>
+      <div class="boot-center">
+        <div class="boot-origin">AN ORIGINAL ARCADE EXPERIENCE</div>
+        <div id="boot-logo" class="boot-logo" aria-label="P4P Games"><span class="boot-emblem" aria-hidden="true"><i></i><i></i><i></i></span><strong>P4P</strong><span class="boot-wordmark">GAMES</span></div>
+        <div class="boot-progress-panel">
+          <div class="boot-progress-label"><span>STARTUP</span><span id="boot-percent">0%</span></div>
+          <div id="boot-progress" class="boot-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Game startup progress"><span id="boot-progress-fill" class="boot-progress-fill" aria-hidden="true"></span></div>
+        </div>
+        <p id="boot-status" class="boot-status" role="status" aria-live="polite">SETTING THE STAGE</p>
+      </div>
+      <div class="boot-footer"><span>PLAY4PERKS</span><span>READY FOR YOUR NEXT ROUND.</span></div>
+    </section>
+    <div class="topline"><div class="brand">PLAY<span>4</span>PERKS<small>ARCADE</small></div><div class="top-buttons">
+      <button id="exit-demo" class="exit-demo" type="button" aria-label="Exit demo" hidden>EXIT DEMO</button>
+      <button id="sound" class="icon-btn" aria-label="Mute audio" title="Mute audio" aria-pressed="true"><svg><use href="#i-speaker"/></svg></button>
+      <button id="fullscreen" class="icon-btn" aria-label="Maximize game" title="Maximize game" aria-pressed="false"><svg><use href="#i-expand"/></svg></button>
+      <button id="pause" class="icon-btn" aria-label="Pause fight" title="Pause" hidden><svg><use href="#i-pause"/></svg></button>
+    </div></div>
+
+    <section id="intro" class="intro" aria-labelledby="title">
+      <div id="lobby-stage" class="lobby-stage" aria-label="The main event: Mr. M versus Big Tank">
+        <div class="lobby-stage-halo lobby-stage-halo-player" aria-hidden="true"></div>
+        <div class="lobby-stage-halo lobby-stage-halo-enemy" aria-hidden="true"></div>
+        <img id="lobby-mr-m" class="lobby-portrait lobby-portrait-player" src="./assets/mr-m-lobby.png?v=12" width="1159" height="1356" alt="" aria-hidden="true" loading="eager" decoding="async" fetchpriority="high">
+        <img id="lobby-big-tank" class="lobby-portrait lobby-portrait-enemy" src="./assets/big-tank-lobby.png?v=12" width="1122" height="1402" alt="" aria-hidden="true" loading="eager" decoding="async" fetchpriority="high">
+        <div id="lobby-stage-floor" class="lobby-stage-floor" aria-hidden="true"></div>
+        <div class="lobby-nameplate lobby-nameplate-player"><span>YOUR FIGHTER</span><strong>MR. M</strong></div>
+        <div class="lobby-nameplate lobby-nameplate-enemy"><span>THE HEAVY</span><strong>BIG TANK</strong></div>
+      </div>
+      <div class="intro-content">
+        <div class="lobby-kicker"><span class="lobby-live-dot" aria-hidden="true"></span>P4P ORIGINAL</div>
+        <h1 id="title" class="lobby-title"><span class="sr-only">MR. M KNOCKOUT KANG</span><img id="lobby-title-art" src="./assets/knockout-title.png?v=12" width="1774" height="887" alt="" decoding="async"></h1>
+        <p class="tagline">Big hits. Bigger comebacks.</p>
+        <div class="lobby-facts" aria-label="Five clean hits earn one point. Maximum twenty demo points per fight."><div><b>5 <span>HITS</span><i aria-hidden="true">=</i>1 <span>POINT</span></b></div><div><b>20 <span>MAX</span></b></div></div>
+        <div class="intro-actions"><button id="start" class="gold-btn" disabled>STEP INTO THE RING</button><button id="watch" class="outline-btn" disabled>WATCH DEMO</button></div>
+        <div class="intro-meta"><button id="how" class="text-btn">HOW TO PLAY</button><span id="best">BEST 0 / 20</span></div>
+        <p id="asset-status" class="asset-status sr-only" role="status">Your next round starts here.</p>
+      </div>
+    </section>
+
+    <section id="hud" class="hud" aria-label="Fight status" hidden>
+      <div class="fighter-status player-status"><div class="fighter-name"><strong>MR. M</strong><small id="lives">3 GET-UPS</small><span id="player-health-text">300 / 300</span></div><div class="health-track"><i id="player-health"></i></div><div class="stamina-row"><span>STAMINA</span><div><i id="stamina"></i></div><b id="stamina-value">100</b></div><div class="stamina-row guard-row"><span>GUARD</span><div><i id="guard"></i></div><b id="guard-value">100</b></div></div>
+      <div class="center-status"><div class="mini-title">KNOCKOUT <em>KANG</em></div><div class="clock" id="clock">2:00</div><span class="difficulty" id="difficulty">READ HIS HANDS</span></div>
+      <div class="fighter-status enemy-status"><div class="fighter-name"><span id="enemy-health-text">100</span><strong>BIG TANK</strong></div><div class="health-track"><i id="enemy-health"></i></div><div class="enemy-mood" id="enemy-mood">GUARD UP</div></div>
+    </section>
+
+    <div id="fight-band" class="fight-band" hidden>
+      <div id="fight-cue" class="fight-cue" aria-live="polite" hidden><span id="cue-type">WATCH THE WINDUP</span><strong id="cue-text">MAKE HIM MISS.</strong><i id="cue-meter"></i></div>
+      <div id="toast" class="toast" role="status"></div>
+    </div>
+    <div id="countdown" class="countdown" hidden>3</div>
+    <section id="knockdown-banner" class="knockdown-banner" aria-live="polite" hidden><strong id="knockdown-title">BIG TANK IS DOWN.</strong><span id="knockdown-copy">POINTS KEPT · CLOCK PAUSED</span></section>
+    <section id="power-banner" class="power-banner" hidden><strong id="power-title">KANG BREAKER</strong><span id="power-copy">ONE SHOT. ALL POWER.</span></section>
+    <div id="down-count" class="down-count" aria-label="Referee count from one to ten" hidden><div><b id="down-seconds">1</b><em>/ 10</em></div><span id="down-label">REFEREE COUNT</span></div>
+    <section id="celebration" class="celebration" aria-label="Winner celebration" hidden><div><span id="winner-copy">THE CHAMPION SHUFFLE</span><h2 id="winner-name">MR. M OWNS THE RING.</h2></div><button id="show-result" class="outline-btn">VIEW RESULT</button></section>
+
+    <section id="controls" class="controls" aria-label="Boxing controls" hidden>
+      <div class="attack-cluster"><div class="special-pair"><button id="uppercut" class="fight-btn special-btn uppercut-btn" aria-label="Uppercut" aria-describedby="uppercut-status"><svg><use href="#i-uppercut"/></svg><span>UPPERCUT</span><small id="uppercut-status">14 STAMINA</small><kbd>U</kbd></button><button id="headbutt" class="fight-btn special-btn headbutt-btn" aria-label="Headbutt" aria-describedby="headbutt-status"><svg><use href="#i-headbutt"/></svg><span>HEADBUTT</span><small id="headbutt-status">BREAK GUARD</small><kbd>H</kbd></button></div><div class="punch-pair"><button id="left-punch" class="fight-btn punch-btn" aria-label="Left punch"><svg><use href="#i-fist"/></svg><span id="left-punch-label">LEFT PUNCH</span><kbd>J</kbd></button><button id="right-punch" class="fight-btn punch-btn" aria-label="Right punch"><svg class="flip"><use href="#i-fist"/></svg><span id="right-punch-label">RIGHT PUNCH</span><kbd>K</kbd></button></div></div>
+      <div class="score-center"><button id="power" class="fight-btn special-btn power-btn" aria-label="Power punch" aria-describedby="power-status"><svg><use href="#i-power"/></svg><span>POWER PUNCH</span><small id="power-status">READY</small><kbd>F</kbd></button><div class="score-label">BONUS POINTS</div><div class="points"><b id="points">00</b><span>/ 20</span></div><div id="hit-ticks" class="hit-ticks" aria-label="Clean hits toward next point"><i></i><i></i><i></i><i></i><i></i></div><div class="hits-line"><b id="hits">0</b><span>/ 100 CLEAN HITS</span></div></div>
+      <div class="defense-cluster"><button id="duck" class="fight-btn special-btn duck-btn" aria-label="Duck high attack"><svg><use href="#i-duck"/></svg><span>DUCK</span><small>BEAT HIGH SHOTS</small><kbd>S</kbd></button><div class="defense-pair"><button id="block" class="fight-btn block-btn" aria-label="Hold to block"><svg><use href="#i-shield"/></svg><span>HOLD BLOCK</span><kbd>SPACE</kbd></button><button id="dodge" class="fight-btn dodge-btn" aria-label="Dodge attack"><svg><use href="#i-dodge"/></svg><span>DODGE</span><kbd>A / D</kbd></button></div></div>
+    </section>
+    <div class="fight-footer" id="fight-footer" hidden><span id="input-hint">DODGE. BREAK GUARD. COUNTER.</span><span>5 clean hits = 1 point · Demo points only</span></div>
+
+    <section id="pause-layer" class="modal-layer" hidden aria-labelledby="pause-title"><div class="modal-card pause-card"><div class="eyebrow">TIME OUT</div><h2 id="pause-title">CATCH YOUR BREATH.</h2><p id="pause-message">The fight is paused. Your points are right where you left them.</p><button id="resume" class="gold-btn">BACK IN THE RING</button><button id="quit" class="text-btn">End this fight</button></div></section>
+    <section id="result" class="modal-layer result-layer" hidden aria-labelledby="result-title"><div class="modal-card result-card"><div class="result-icon"><svg><use href="#i-crown"/></svg></div><div id="result-label" class="eyebrow">FIGHT OVER</div><h2 id="result-title">KNOCKOUT.</h2><p id="result-copy"></p><div class="result-points"><b id="result-score">0</b><span>DEMO POINTS<small>OF 20 POSSIBLE</small></span></div><div class="result-stats"><div><b id="result-hits">0</b><span>CLEAN HITS</span></div><div><b id="result-accuracy">0%</b><span>ACCURACY</span></div><div><b id="result-time">0:00</b><span>TIME IN RING</span></div></div><div id="result-progress" class="result-progress"></div><div class="result-actions"><button id="replay" class="gold-btn">RUN IT BACK</button><button id="menu" class="text-btn">Back to the ring</button></div><small class="result-note">5 clean hits = 1 point. These are practice points: they are not added to your Play4Perks points yet.</small></div></section>
+    <section id="help-layer" class="modal-layer" hidden aria-labelledby="help-title"><div class="modal-card help-card"><div class="eyebrow">KNOW YOUR OPPONENT</div><h2 id="help-title">MAKE HIM MISS.<br>MAKE IT COUNT.</h2><div class="help-grid"><div><svg><use href="#i-dodge"/></svg><h3>DUCK + BODY SHOTS</h3><p>Duck with S, then use J / K for left / right body punches while crouched. Touch: DUCK, then LEFT or RIGHT PUNCH. A / D dodges.</p></div><div><svg><use href="#i-shield"/></svg><h3>THREE COMEBACKS</h3><p>Mr. M gets up automatically at a random count: 3–5, then 5–7, then 7–9. Each return restores less health. A fourth down ends at ten.</p></div><div><svg><use href="#i-fist"/></svg><h3>SIX SIGNATURES</h3><p>Use F for power, U for uppercut, H for headbutt. Each fighter has three random knockout scenes. Tank rises at 3–9 until all 20 points are taken.</p></div></div><p class="help-rule">Every 5 clean hits earns 1 point. The referee counts 1 to 10 while a fighter is down or getting up. The round clock pauses. Reach 100 hits for all 20.</p><button id="help-close" class="gold-btn">GOT IT</button></div></section>
+    <section id="rotate" class="rotate-layer" aria-labelledby="rotate-title" hidden><div class="rotate-brand">PLAY<span>4</span>PERKS</div><div class="phone-turn" aria-hidden="true"><span></span></div><div class="eyebrow">MR. M: KNOCKOUT KANG</div><h2 id="rotate-title">TURN YOUR PHONE.<br>STEP INTO THE RING.</h2><p>This fight plays in landscape.<br>Rotate your phone sideways to continue.</p><button id="rotate-button" class="gold-btn">ENTER LANDSCAPE</button><small id="rotate-note">Your fight pauses while you rotate.</small></section>
+    <section id="display-help" class="modal-layer display-help" hidden aria-labelledby="display-title" role="dialog" aria-modal="true"><div class="modal-card"><div class="eyebrow">MORE ROOM TO FIGHT</div><h2 id="display-title">EXPANDED GAME VIEW.</h2><p id="display-copy">The game is using all the space this browser allows. For a view without browser bars on iPhone, open it from your Home Screen.</p><p id="display-steps" class="display-steps">In Safari: Share · Add to Home Screen · Open as Web App.</p><a id="open-full-game" class="outline-btn" target="_blank" rel="noopener" hidden>OPEN GAME IN A NEW TAB</a><button id="display-close" class="gold-btn">CONTINUE</button></div></section>
+    <span class="sr-only" id="announcer" role="status" aria-live="polite"></span>
+  </div>
+  <script type="module" src="./game.js?v=12"></script>
+</body>
+</html>

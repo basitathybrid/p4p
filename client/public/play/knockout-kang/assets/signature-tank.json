@@ -1,0 +1,176 @@
+{
+  "version": 7,
+  "boundsConvention": "Frame-local [left, top, right, bottom]; right/bottom exclusive; visible bounds use alpha > 16.",
+  "anchorConvention": "anchorX follows the pelvis/root horizontal axis; anchorY is the planted-boot floor baseline. Crop at bounds and draw at (bounds.left-anchorX, bounds.top-anchorY)*scale.",
+  "scaleConvention": "scale = desiredStandingHeight / fighter.standingHeight * frame.nativeScaleToStanding. All six poses share one source-art scale normalized from the 835px elbow-load standing extent; the body-hook crouch and ram crouch retain their lower natural heights.",
+  "contactConvention": "Impact contact is a frame-local [x,y] coordinate on the leading elbow, glove, or shoulder. World point = root + (contact-anchor)*scale before any camera transform.",
+  "notes": "The three PNGs are byte-for-byte unchanged imagegen originals. Each is 1774x887, two separate 887x887 frames in one horizontal row. All poses face left. Both boots are fully present; the ram rear heel pivots but the foot remains grounded. Load and impact use different anatomy and silhouettes, with no detached or extended striking fist in the elbow or ram.",
+  "bigTank": {
+    "sheet": "big-tank-elbow.png",
+    "width": 1774,
+    "height": 887,
+    "standingHeight": 601,
+    "faces": "left",
+    "frames": {
+      "elbowLoad": {
+        "sheet": "big-tank-elbow.png",
+        "x": 0,
+        "y": 0,
+        "width": 887,
+        "height": 887,
+        "bounds": [
+          113,
+          23,
+          826,
+          858
+        ],
+        "anchorX": 470,
+        "anchorY": 858,
+        "anchor": {
+          "x": 470,
+          "y": 858
+        },
+        "nativeScaleToStanding": 0.719760479,
+        "visibleWidth": 713,
+        "visibleHeight": 835,
+        "heightToStanding": 1.0,
+        "widthToStanding": 0.853892
+      },
+      "elbowImpact": {
+        "sheet": "big-tank-elbow.png",
+        "x": 887,
+        "y": 0,
+        "width": 887,
+        "height": 887,
+        "bounds": [
+          69,
+          30,
+          802,
+          859
+        ],
+        "anchorX": 444,
+        "anchorY": 859,
+        "anchor": {
+          "x": 444,
+          "y": 859
+        },
+        "nativeScaleToStanding": 0.719760479,
+        "visibleWidth": 733,
+        "visibleHeight": 829,
+        "heightToStanding": 0.992814,
+        "widthToStanding": 0.877844,
+        "contact": [
+          153,
+          282
+        ],
+        "contactPart": "elbow"
+      },
+      "bodyHookLoad": {
+        "sheet": "big-tank-bodyhook.png",
+        "x": 0,
+        "y": 0,
+        "width": 887,
+        "height": 887,
+        "bounds": [
+          78,
+          47,
+          847,
+          866
+        ],
+        "anchorX": 463,
+        "anchorY": 866,
+        "anchor": {
+          "x": 463,
+          "y": 866
+        },
+        "nativeScaleToStanding": 0.719760479,
+        "visibleWidth": 769,
+        "visibleHeight": 819,
+        "heightToStanding": 0.980838,
+        "widthToStanding": 0.920958
+      },
+      "bodyHookImpact": {
+        "sheet": "big-tank-bodyhook.png",
+        "x": 887,
+        "y": 0,
+        "width": 887,
+        "height": 887,
+        "bounds": [
+          6,
+          47,
+          844,
+          867
+        ],
+        "anchorX": 442,
+        "anchorY": 867,
+        "anchor": {
+          "x": 442,
+          "y": 867
+        },
+        "nativeScaleToStanding": 0.719760479,
+        "visibleWidth": 838,
+        "visibleHeight": 820,
+        "heightToStanding": 0.982036,
+        "widthToStanding": 1.003593,
+        "contact": [
+          8,
+          393
+        ],
+        "contactPart": "glove"
+      },
+      "ramLoad": {
+        "sheet": "big-tank-ram.png",
+        "x": 0,
+        "y": 0,
+        "width": 887,
+        "height": 887,
+        "bounds": [
+          93,
+          64,
+          825,
+          839
+        ],
+        "anchorX": 445,
+        "anchorY": 839,
+        "anchor": {
+          "x": 445,
+          "y": 839
+        },
+        "nativeScaleToStanding": 0.719760479,
+        "visibleWidth": 732,
+        "visibleHeight": 775,
+        "heightToStanding": 0.928144,
+        "widthToStanding": 0.876647
+      },
+      "ramImpact": {
+        "sheet": "big-tank-ram.png",
+        "x": 887,
+        "y": 0,
+        "width": 887,
+        "height": 887,
+        "bounds": [
+          12,
+          124,
+          842,
+          839
+        ],
+        "anchorX": 440,
+        "anchorY": 839,
+        "anchor": {
+          "x": 440,
+          "y": 839
+        },
+        "nativeScaleToStanding": 0.719760479,
+        "visibleWidth": 830,
+        "visibleHeight": 715,
+        "heightToStanding": 0.856287,
+        "widthToStanding": 0.994012,
+        "contact": [
+          14,
+          321
+        ],
+        "contactPart": "shoulder"
+      }
+    }
+  }
+}

@@ -1,0 +1,475 @@
+{
+  "version": 6,
+  "boundsConvention": "Frame-local [left, top, right, bottom]; right/bottom exclusive; visible bounds use alpha > 16.",
+  "anchorConvention": "anchorX is the pelvis/root horizontal axis; anchorY is the planted boot floor baseline, both frame-local. Place cropped art at (bounds.left-anchorX, bounds.top-anchorY)*scale. Do not recenter by bounds.",
+  "scaleConvention": "scale = desiredStandingHeight / fighter.standingHeight * frame.nativeScaleToStanding. Each pose retains its natural height change and original aspect ratio.",
+  "contactConvention": "contact is a frame-local [x,y] point on the leading knuckle edge of powerImpact. World point = root + (contact-anchor)*scale before any canvas camera transform.",
+  "notes": "All PNGs are unchanged imagegen outputs. MrM power frames use adjusted source rectangles to retain the rear boot. Big Tank power is one column by two rows. Only the top-left load and bottom-right duck of mr-m-technique.png are used; the two improved uppercut poses come from mr-m-uppercut.png. Footwork is short grounded stepping, not the previous high-knee shuffle.",
+  "mrM": {
+    "sheet": "mr-m-footwork.png",
+    "width": 1254,
+    "height": 1254,
+    "standingHeight": 605,
+    "faces": "right",
+    "frames": {
+      "uppercutLoad": {
+        "sheet": "mr-m-technique.png",
+        "x": 0,
+        "y": 0,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          104,
+          8,
+          515,
+          627
+        ],
+        "anchorX": 307,
+        "anchorY": 627,
+        "anchor": {
+          "x": 307,
+          "y": 627
+        },
+        "nativeScaleToStanding": 0.975806451613,
+        "sourceStandingHeight": 620,
+        "visibleWidth": 411,
+        "visibleHeight": 619,
+        "heightToStanding": 0.998387097,
+        "widthToStanding": 0.662903226,
+        "face": [
+          365,
+          83
+        ]
+      },
+      "uppercutDrive": {
+        "sheet": "mr-m-uppercut.png",
+        "x": 0,
+        "y": 0,
+        "width": 887,
+        "height": 887,
+        "bounds": [
+          98,
+          17,
+          745,
+          877
+        ],
+        "anchorX": 442,
+        "anchorY": 877,
+        "anchor": {
+          "x": 442,
+          "y": 877
+        },
+        "nativeScaleToStanding": 0.697808535179,
+        "sourceStandingHeight": 867,
+        "visibleWidth": 647,
+        "visibleHeight": 860,
+        "heightToStanding": 0.991926182,
+        "widthToStanding": 0.746251442,
+        "face": [
+          510,
+          126
+        ],
+        "contact": [
+          685,
+          158
+        ],
+        "contactKind": "upper-knuckles"
+      },
+      "uppercutFinish": {
+        "sheet": "mr-m-uppercut.png",
+        "x": 887,
+        "y": 0,
+        "width": 887,
+        "height": 887,
+        "bounds": [
+          116,
+          11,
+          755,
+          878
+        ],
+        "anchorX": 465,
+        "anchorY": 878,
+        "anchor": {
+          "x": 465,
+          "y": 878
+        },
+        "nativeScaleToStanding": 0.697808535179,
+        "sourceStandingHeight": 867,
+        "visibleWidth": 639,
+        "visibleHeight": 867,
+        "heightToStanding": 1.0,
+        "widthToStanding": 0.737024221,
+        "face": [
+          480,
+          105
+        ],
+        "contact": [
+          676,
+          58
+        ],
+        "contactKind": "upper-knuckles"
+      },
+      "duck": {
+        "sheet": "mr-m-technique.png",
+        "x": 627,
+        "y": 627,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          61,
+          84,
+          471,
+          617
+        ],
+        "anchorX": 266,
+        "anchorY": 617,
+        "anchor": {
+          "x": 266,
+          "y": 617
+        },
+        "nativeScaleToStanding": 0.975806451613,
+        "sourceStandingHeight": 620,
+        "visibleWidth": 410,
+        "visibleHeight": 533,
+        "heightToStanding": 0.859677419,
+        "widthToStanding": 0.661290323,
+        "face": [
+          337,
+          154
+        ]
+      },
+      "powerLoad": {
+        "sheet": "mr-m-power.png",
+        "x": 0,
+        "y": 0,
+        "width": 688,
+        "height": 1024,
+        "bounds": [
+          35,
+          26,
+          678,
+          997
+        ],
+        "anchorX": 352,
+        "anchorY": 997,
+        "anchor": {
+          "x": 352,
+          "y": 997
+        },
+        "nativeScaleToStanding": 0.621788283659,
+        "sourceStandingHeight": 973,
+        "visibleWidth": 643,
+        "visibleHeight": 971,
+        "heightToStanding": 0.997944502,
+        "widthToStanding": 0.660842754,
+        "face": [
+          430,
+          132
+        ]
+      },
+      "powerImpact": {
+        "sheet": "mr-m-power.png",
+        "x": 688,
+        "y": 0,
+        "width": 848,
+        "height": 1024,
+        "bounds": [
+          10,
+          26,
+          829,
+          999
+        ],
+        "anchorX": 373,
+        "anchorY": 999,
+        "anchor": {
+          "x": 373,
+          "y": 999
+        },
+        "nativeScaleToStanding": 0.621788283659,
+        "sourceStandingHeight": 973,
+        "visibleWidth": 819,
+        "visibleHeight": 973,
+        "heightToStanding": 1.0,
+        "widthToStanding": 0.841726619,
+        "face": [
+          420,
+          130
+        ],
+        "contact": [
+          827,
+          178
+        ],
+        "contactKind": "front-knuckles"
+      },
+      "shuffle0": {
+        "sheet": "mr-m-footwork.png",
+        "x": 0,
+        "y": 0,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          118,
+          7,
+          516,
+          624
+        ],
+        "anchorX": 317,
+        "anchorY": 624,
+        "anchor": {
+          "x": 317,
+          "y": 624
+        },
+        "nativeScaleToStanding": 0.980551053485,
+        "sourceStandingHeight": 617,
+        "visibleWidth": 398,
+        "visibleHeight": 617,
+        "heightToStanding": 1.0,
+        "widthToStanding": 0.645056726,
+        "face": [
+          344,
+          80
+        ]
+      },
+      "shuffle1": {
+        "sheet": "mr-m-footwork.png",
+        "x": 627,
+        "y": 0,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          77,
+          8,
+          536,
+          622
+        ],
+        "anchorX": 270,
+        "anchorY": 622,
+        "anchor": {
+          "x": 270,
+          "y": 622
+        },
+        "nativeScaleToStanding": 0.980551053485,
+        "sourceStandingHeight": 617,
+        "visibleWidth": 459,
+        "visibleHeight": 614,
+        "heightToStanding": 0.995137763,
+        "widthToStanding": 0.743922204,
+        "face": [
+          313,
+          80
+        ]
+      },
+      "shuffle2": {
+        "sheet": "mr-m-footwork.png",
+        "x": 0,
+        "y": 627,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          137,
+          3,
+          507,
+          618
+        ],
+        "anchorX": 317,
+        "anchorY": 618,
+        "anchor": {
+          "x": 317,
+          "y": 618
+        },
+        "nativeScaleToStanding": 0.980551053485,
+        "sourceStandingHeight": 617,
+        "visibleWidth": 370,
+        "visibleHeight": 615,
+        "heightToStanding": 0.996758509,
+        "widthToStanding": 0.599675851,
+        "face": [
+          344,
+          83
+        ]
+      },
+      "shuffle3": {
+        "sheet": "mr-m-footwork.png",
+        "x": 627,
+        "y": 627,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          91,
+          3,
+          496,
+          617
+        ],
+        "anchorX": 285,
+        "anchorY": 617,
+        "anchor": {
+          "x": 285,
+          "y": 617
+        },
+        "nativeScaleToStanding": 0.980551053485,
+        "sourceStandingHeight": 617,
+        "visibleWidth": 405,
+        "visibleHeight": 614,
+        "heightToStanding": 0.995137763,
+        "widthToStanding": 0.656401945,
+        "face": [
+          313,
+          83
+        ]
+      }
+    }
+  },
+  "bigTank": {
+    "sheet": "big-tank-footwork.png",
+    "width": 1254,
+    "height": 1254,
+    "standingHeight": 601,
+    "faces": "left",
+    "frames": {
+      "powerLoad": {
+        "x": 0,
+        "y": 0,
+        "width": 1254,
+        "height": 627,
+        "bounds": [
+          390,
+          22,
+          877,
+          615
+        ],
+        "anchorX": 630,
+        "anchorY": 615,
+        "anchor": {
+          "x": 630,
+          "y": 615
+        },
+        "nativeScaleToStanding": 1.013490725,
+        "visibleWidth": 487,
+        "visibleHeight": 593,
+        "heightToStanding": 1.0,
+        "widthToStanding": 0.821248,
+        "sheet": "big-tank-power.png"
+      },
+      "powerImpact": {
+        "x": 0,
+        "y": 627,
+        "width": 1254,
+        "height": 627,
+        "bounds": [
+          300,
+          19,
+          930,
+          612
+        ],
+        "anchorX": 626,
+        "anchorY": 612,
+        "anchor": {
+          "x": 626,
+          "y": 612
+        },
+        "nativeScaleToStanding": 1.013490725,
+        "visibleWidth": 630,
+        "visibleHeight": 593,
+        "heightToStanding": 1.0,
+        "widthToStanding": 1.062395,
+        "sheet": "big-tank-power.png",
+        "contact": [
+          301,
+          129
+        ]
+      },
+      "shuffle0": {
+        "x": 0,
+        "y": 0,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          109,
+          18,
+          550,
+          619
+        ],
+        "anchorX": 331,
+        "anchorY": 619,
+        "anchor": {
+          "x": 331,
+          "y": 619
+        },
+        "nativeScaleToStanding": 1.0,
+        "visibleWidth": 441,
+        "visibleHeight": 601,
+        "heightToStanding": 1.0,
+        "widthToStanding": 0.733777
+      },
+      "shuffle1": {
+        "x": 627,
+        "y": 0,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          87,
+          24,
+          525,
+          620
+        ],
+        "anchorX": 298,
+        "anchorY": 620,
+        "anchor": {
+          "x": 298,
+          "y": 620
+        },
+        "nativeScaleToStanding": 1.0,
+        "visibleWidth": 438,
+        "visibleHeight": 596,
+        "heightToStanding": 0.991681,
+        "widthToStanding": 0.728785
+      },
+      "shuffle2": {
+        "x": 0,
+        "y": 627,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          67,
+          25,
+          545,
+          617
+        ],
+        "anchorX": 317,
+        "anchorY": 617,
+        "anchor": {
+          "x": 317,
+          "y": 617
+        },
+        "nativeScaleToStanding": 1.0,
+        "visibleWidth": 478,
+        "visibleHeight": 592,
+        "heightToStanding": 0.985025,
+        "widthToStanding": 0.795341
+      },
+      "shuffle3": {
+        "x": 627,
+        "y": 627,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          82,
+          20,
+          535,
+          618
+        ],
+        "anchorX": 302,
+        "anchorY": 618,
+        "anchor": {
+          "x": 302,
+          "y": 618
+        },
+        "nativeScaleToStanding": 1.0,
+        "visibleWidth": 453,
+        "visibleHeight": 598,
+        "heightToStanding": 0.995008,
+        "widthToStanding": 0.753744
+      }
+    }
+  }
+}

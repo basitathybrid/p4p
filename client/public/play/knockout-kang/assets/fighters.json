@@ -1,0 +1,201 @@
+{
+  "frameOrder": [
+    "guard",
+    "jab",
+    "cross",
+    "block",
+    "dodge",
+    "hurt"
+  ],
+  "logicalCell": {
+    "width": 512,
+    "height": 512
+  },
+  "notes": "V11 Mr M uses unmodified transparent 1254px source PNGs, frame sheet overrides, and explicit renderScale into the shared 512px logical frame. Source rectangles are intentionally nonuniform to retain the extended gloves. Tank geometry is unchanged.",
+  "mrM": {
+    "file": "mr-m-sheet.png",
+    "width": 1254,
+    "height": 1254,
+    "faces": "right",
+    "baseline": 614,
+    "frames": [
+      {
+        "x": 0,
+        "y": 0,
+        "width": 550,
+        "height": 627,
+        "bounds": [
+          32,
+          3,
+          493,
+          614
+        ],
+        "visibleWidth": 461,
+        "visibleHeight": 611,
+        "pose": "guard",
+        "sheet": "mr-m-sheet.png",
+        "baseline": 614,
+        "offsetX": 7.783203
+      },
+      {
+        "x": 550,
+        "y": 0,
+        "width": 704,
+        "height": 627,
+        "bounds": [
+          30,
+          4,
+          695,
+          614
+        ],
+        "visibleWidth": 665,
+        "visibleHeight": 610,
+        "pose": "jab",
+        "sheet": "mr-m-sheet.png",
+        "baseline": 614,
+        "offsetX": -11.216797
+      },
+      {
+        "x": 0,
+        "y": 627,
+        "width": 704,
+        "height": 627,
+        "bounds": [
+          20,
+          4,
+          676,
+          615
+        ],
+        "visibleWidth": 656,
+        "visibleHeight": 611,
+        "pose": "cross",
+        "sheet": "mr-m-sheet.png",
+        "baseline": 615,
+        "offsetX": 17.783203
+      },
+      {
+        "x": 704,
+        "y": 627,
+        "width": 550,
+        "height": 627,
+        "bounds": [
+          14,
+          3,
+          470,
+          615
+        ],
+        "visibleWidth": 456,
+        "visibleHeight": 612,
+        "pose": "block",
+        "sheet": "mr-m-sheet.png",
+        "baseline": 615,
+        "offsetX": 21.783203
+      },
+      {
+        "x": 0,
+        "y": 0,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          32,
+          25,
+          616,
+          621
+        ],
+        "visibleWidth": 584,
+        "visibleHeight": 596,
+        "pose": "dodge",
+        "sheet": "mr-m-reactions.png",
+        "baseline": 621,
+        "offsetX": -122.216797
+      },
+      {
+        "x": 627,
+        "y": 0,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          10,
+          22,
+          600,
+          620
+        ],
+        "visibleWidth": 590,
+        "visibleHeight": 598,
+        "pose": "hurt",
+        "sheet": "mr-m-reactions.png",
+        "baseline": 620,
+        "offsetX": -45.216797
+      }
+    ],
+    "renderScale": 0.8165869218500797,
+    "eyeCrop": [
+      0.48,
+      0.07,
+      0.23,
+      0.12
+    ]
+  },
+  "bigTank": {
+    "file": "big-tank-sheet.png",
+    "width": 1024,
+    "height": 1536,
+    "faces": "left",
+    "baseline": 503,
+    "frames": [
+      {
+        "pose": "guard",
+        "x": 0,
+        "y": 0,
+        "width": 496,
+        "height": 512,
+        "offsetX": 0
+      },
+      {
+        "pose": "jab",
+        "x": 496,
+        "y": 0,
+        "width": 528,
+        "height": 512,
+        "offsetX": -16
+      },
+      {
+        "pose": "cross",
+        "x": 0,
+        "y": 512,
+        "width": 528,
+        "height": 512,
+        "offsetX": 0
+      },
+      {
+        "pose": "block",
+        "x": 544,
+        "y": 512,
+        "width": 480,
+        "height": 512,
+        "offsetX": 32
+      },
+      {
+        "pose": "dodge",
+        "x": 0,
+        "y": 1024,
+        "width": 512,
+        "height": 512,
+        "offsetX": 0
+      },
+      {
+        "pose": "hurt",
+        "x": 512,
+        "y": 1024,
+        "width": 512,
+        "height": 512,
+        "offsetX": 0
+      }
+    ]
+  },
+  "arena": {
+    "file": "arena-bg.png",
+    "width": 1672,
+    "height": 941
+  }
+}

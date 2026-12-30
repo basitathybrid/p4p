@@ -51,6 +51,18 @@
 .mini-game-pill { display: flex; align-items: center; justify-content: center; gap: .3em; margin: 0 5% 7%; padding: .38em .3em; border: 1px solid #ffc93a; border-radius: 999px; background: #0e0319; font-size: clamp(7px, 1.8vw, 14px); font-weight: 800; font-style: italic; line-height: 1.2; text-transform: uppercase; white-space: nowrap; }
 .mini-game-pill .game-mark { width: auto; height: 1.35em; }
 
+.mini-game.is-open { border-color: #ffc93a; box-shadow: 0 0 9px #ffb01f8c; }
+.mini-game.is-open .mini-game-pill { border-color: #d98dff; background: linear-gradient(#a13cf5, #5a11b4); color: #fff; }
+/* With more games than fit, the arrows stand beside them and not over them. */
+.mini-games.is-sliding { padding-right: 4px; padding-left: 4px; }
+.mini-games.is-sliding .games-slider { max-width: 900px; padding: 0 20px; }
+.mini-games .games-dots { margin: -4px 0 -14px; }
+.mini-games .games-arrow { width: 28px; height: 28px; margin-top: -14px; }
+.mini-games .games-arrow svg { width: 15px; height: 15px; }
+.mini-games .games-arrow.is-prev { left: -4px; }
+.mini-games .games-arrow.is-next { right: -4px; }
+@media (max-width: 480px) { .mini-game-pill .is-lock { display: none; } }
+
 /* Search and Perk Pass */
 .games-search { display: flex; gap: 10px; }
 .games-search label { position: relative; display: flex; flex: 1; align-items: center; min-width: 0; }
@@ -105,7 +117,6 @@
 /* Fingers swipe the big games; the arrows are for a mouse. */
 @media (hover: none) { .big-games-row ~ .games-arrow { display: none; } }
 @media (max-width: 359px) {
-  .mini-game-pill .is-lock { display: none; }
   .mini-game-pill, .trend-tile-soon b { font-size: 7px; }
   .big-game-play { min-height: 26px; font-size: 12.500px; }
 }
@@ -113,6 +124,12 @@
 @media (min-width: 761px) {
   .games-page { gap: 20px; }
   .mini-games { gap: 14px; padding: 20px 22px; border-radius: 32px; }
+  .mini-games.is-sliding { padding-right: 12px; padding-left: 12px; }
+  .mini-games.is-sliding .games-slider { padding: 0 44px; }
+  .mini-games .games-arrow { width: 38px; height: 38px; margin-top: -19px; }
+  .mini-games .games-arrow svg { width: 20px; height: 20px; }
+  .mini-games .games-arrow.is-prev { left: 0; }
+  .mini-games .games-arrow.is-next { right: 0; }
   .mini-games-title { font-size: 32px; }
   .big-games-row { --gap: 18px; }
   .big-game { border-radius: 26px; }

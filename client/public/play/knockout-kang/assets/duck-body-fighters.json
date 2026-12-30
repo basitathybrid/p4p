@@ -1,0 +1,125 @@
+{
+  "version": 8,
+  "boundsConvention": "Frame-local [left,top,right,bottom], right/bottom exclusive. Visible bounds use alpha > 16.",
+  "anchorConvention": "anchorX is the pelvis/root axis; anchorY is the planted-boot floor baseline. Crop destination is (bounds.left-anchorX,bounds.top-anchorY)*scale.",
+  "scaleConvention": "scale = desiredStandingHeight / 605 * nativeScaleToStanding. New poses share the same source-standing-height calibration (606) as the existing MrM duck pose.",
+  "pointConvention": "face is a frame-local camera focus. contact is the leading glove knuckle edge; the load frame labels a guard position and the two strike frames label body-shot contacts.",
+  "notes": "One column, three 1024x512 rows. All PNG pixels are unchanged imagegen output with genuine alpha. The fighter remains crouched in every frame, with full boots and distinct left-lead/right-rear punching arms. Return to the existing duck pose after recovery. BigTank has no frame overrides.",
+  "mrM": {
+    "sheet": "mr-m-duck-body.png",
+    "width": 1024,
+    "height": 1536,
+    "standingHeight": 605,
+    "faces": "right",
+    "frames": {
+      "duckBodyLoad": {
+        "sheet": "mr-m-duck-body.png",
+        "x": 0,
+        "y": 0,
+        "width": 1024,
+        "height": 512,
+        "bounds": [
+          289,
+          21,
+          706,
+          485
+        ],
+        "anchorX": 499,
+        "anchorY": 485,
+        "anchor": {
+          "x": 499,
+          "y": 485
+        },
+        "nativeScaleToStanding": 1.050347222222,
+        "sourceStandingHeight": 576,
+        "visibleWidth": 417,
+        "visibleHeight": 464,
+        "heightToStanding": 0.805555556,
+        "widthToStanding": 0.723958333,
+        "face": [
+          590,
+          94
+        ],
+        "contact": [
+          677,
+          166
+        ],
+        "contactKind": "guard-glove"
+      },
+      "duckBodyLeft": {
+        "sheet": "mr-m-duck-body.png",
+        "x": 0,
+        "y": 512,
+        "width": 1024,
+        "height": 488,
+        "bounds": [
+          274,
+          17,
+          816,
+          458
+        ],
+        "anchorX": 475,
+        "anchorY": 458,
+        "anchor": {
+          "x": 475,
+          "y": 458
+        },
+        "nativeScaleToStanding": 1.050347222222,
+        "sourceStandingHeight": 576,
+        "visibleWidth": 542,
+        "visibleHeight": 441,
+        "heightToStanding": 0.765625,
+        "widthToStanding": 0.940972222,
+        "face": [
+          570,
+          82
+        ],
+        "contact": [
+          814,
+          179
+        ],
+        "contactKind": "body-shot-knuckles"
+      },
+      "duckBodyRight": {
+        "sheet": "mr-m-duck-body.png",
+        "x": 0,
+        "y": 1000,
+        "width": 1024,
+        "height": 536,
+        "bounds": [
+          262,
+          21,
+          780,
+          488
+        ],
+        "anchorX": 485,
+        "anchorY": 488,
+        "anchor": {
+          "x": 485,
+          "y": 488
+        },
+        "nativeScaleToStanding": 1.050347222222,
+        "sourceStandingHeight": 576,
+        "visibleWidth": 518,
+        "visibleHeight": 467,
+        "heightToStanding": 0.810763889,
+        "widthToStanding": 0.899305556,
+        "face": [
+          590,
+          93
+        ],
+        "contact": [
+          778,
+          195
+        ],
+        "contactKind": "body-shot-knuckles"
+      }
+    }
+  },
+  "bigTank": {
+    "sheet": "big-tank-footwork.png",
+    "standingHeight": 601,
+    "faces": "left",
+    "frames": {}
+  }
+}

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { getLoungeGame } from '../../data/popularGames'
+import { miniGame } from '../../data/gameTiles'
 import { GameLounge } from '../ui/GameLounge'
 import './GamePlay.css'
 import { trackEvent } from '../../analytics'
@@ -42,9 +43,29 @@ function SizeIcon({ smaller = false }) {
 
 export function CustomerGamePlayPage() {
   const { slug } = useParams()
+  const mini = miniGame(slug)
+  if (mini) return <MiniGame game={mini} />
   const game = getLoungeGame(slug)
   if (!game) return <Navigate to="/customer/games" replace />
   return game.opensApart ? <GameApart game={game} /> : <GameInside game={game} />
+}
+
+// One of our own free games. It fills the screen and is played with the phone on its side: on an
+// upright phone the page itself is turned, so it also works with rotation lock on.
+function MiniGame({ game }) {
+  useEffect(() => { trackEvent('open_game', { game_name: game.name, where: 'mini' }) }, [game])
+  const sideways = useMedia('(orientation: portrait) and (pointer: coarse)')
+  // On touch screens it fills the screen already. The browser's own full screen would undo our
+  // turn on an upright phone and stop the fight, so only computers get it.
+  const touch = useMedia('(pointer: coarse)')
+  return (
+    <div className={`mini-game-page${sideways ? ' is-sideways' : ''}`}>
+      <iframe src={game.play} title={`${game.name} game`} allow={touch ? "autoplay; fullscreen 'none'" : 'autoplay; fullscreen'} />
+      <Link to="/customer/games" className="mini-game-back" aria-label="Back to games">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+      </Link>
+    </div>
+  )
 }
 
 // The game opens on its own page, from the Play button; the lounge chat stays here.

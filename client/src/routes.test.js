@@ -13,7 +13,7 @@ test('home routes include the main address and the old ones', () => {
 })
 
 test('only the room choice and an open game fill the screen without the header', () => {
-  for (const path of ['/customer/choose-room', '/customer/games/golden-dragon', '/customer/games/golden-dragon/']) {
+  for (const path of ['/customer/choose-room', '/customer/games/golden-dragon', '/customer/games/golden-dragon/', '/customer/games/knockout-kang']) {
     assert.equal(isFullScreenPage(path), true, path)
   }
   for (const path of ['/customer', '/customer/games', '/customer/games/', '/customer/join-room', '/supervisor/games', '/supervisor']) {

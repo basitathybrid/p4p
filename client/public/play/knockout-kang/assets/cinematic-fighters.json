@@ -1,0 +1,430 @@
+{
+  "version": 8,
+  "boundsConvention": "Frame-local [left, top, right, bottom], right/bottom exclusive. Content bounds use alpha > 16.",
+  "anchorConvention": "anchorX is the pelvis/root horizontal axis. anchorY is the planted-boot floor baseline. Both are frame-local. Place cropped source at (bounds.left-anchorX,bounds.top-anchorY)*scale.",
+  "scaleConvention": "scale = desiredStandingHeight / fighter.standingHeight * frame.nativeScaleToStanding. Existing standingHeight values 605 and 601 are preserved for merging into advancedFrames.",
+  "pointConvention": "face is an approximate frame-local camera focus on the face. contact is a frame-local visible striking-surface point: forehead for headbutts, upper knuckle contour for uppercuts. Transform either by root + (point-anchor)*scale.",
+  "notes": "All three new PNGs are unchanged imagegen originals. Big Tank recovery uses adjusted rectangles: recoverStand begins at source y605 to preserve scalp pixels above the nominal row; sitRight ends at y600 to avoid sampling that scalp. The two uppercut overrides reuse the unchanged existing mr-m-uppercut.png and preserve all previous frame metadata, adding only contact coordinates.",
+  "mrM": {
+    "sheet": "mr-m-recovery.png",
+    "width": 1254,
+    "height": 1254,
+    "standingHeight": 605,
+    "faces": "right",
+    "frames": {
+      "sitLeft": {
+        "sheet": "mr-m-recovery.png",
+        "x": 0,
+        "y": 0,
+        "width": 627,
+        "height": 595,
+        "bounds": [
+          85,
+          66,
+          566,
+          583
+        ],
+        "anchorX": 311,
+        "anchorY": 583,
+        "anchor": {
+          "x": 311,
+          "y": 583
+        },
+        "nativeScaleToStanding": 0.896296296296,
+        "sourceStandingHeight": 675,
+        "visibleWidth": 481,
+        "visibleHeight": 517,
+        "heightToStanding": 0.765925926,
+        "widthToStanding": 0.712592593,
+        "face": [
+          260,
+          144
+        ],
+        "groundShadow": {
+          "center": [
+            311,
+            526
+          ],
+          "radiusX": 180,
+          "radiusY": 22,
+          "angle": 0
+        }
+      },
+      "sitRight": {
+        "sheet": "mr-m-recovery.png",
+        "x": 627,
+        "y": 0,
+        "width": 627,
+        "height": 595,
+        "bounds": [
+          96,
+          71,
+          578,
+          583
+        ],
+        "anchorX": 322,
+        "anchorY": 583,
+        "anchor": {
+          "x": 322,
+          "y": 583
+        },
+        "nativeScaleToStanding": 0.896296296296,
+        "sourceStandingHeight": 675,
+        "visibleWidth": 482,
+        "visibleHeight": 512,
+        "heightToStanding": 0.758518519,
+        "widthToStanding": 0.714074074,
+        "face": [
+          340,
+          147
+        ],
+        "groundShadow": {
+          "center": [
+            322,
+            526
+          ],
+          "radiusX": 180,
+          "radiusY": 22,
+          "angle": 0
+        }
+      },
+      "kneel": {
+        "sheet": "mr-m-recovery.png",
+        "x": 0,
+        "y": 595,
+        "width": 627,
+        "height": 659,
+        "bounds": [
+          69,
+          123,
+          604,
+          640
+        ],
+        "anchorX": 379,
+        "anchorY": 640,
+        "anchor": {
+          "x": 379,
+          "y": 640
+        },
+        "nativeScaleToStanding": 0.916666666667,
+        "sourceStandingHeight": 660,
+        "visibleWidth": 535,
+        "visibleHeight": 517,
+        "heightToStanding": 0.783333333,
+        "widthToStanding": 0.810606061,
+        "face": [
+          450,
+          193
+        ]
+      },
+      "recoverStand": {
+        "sheet": "mr-m-recovery.png",
+        "x": 627,
+        "y": 595,
+        "width": 627,
+        "height": 659,
+        "bounds": [
+          100,
+          13,
+          518,
+          640
+        ],
+        "anchorX": 296,
+        "anchorY": 640,
+        "anchor": {
+          "x": 296,
+          "y": 640
+        },
+        "nativeScaleToStanding": 0.964912280702,
+        "sourceStandingHeight": 627,
+        "visibleWidth": 418,
+        "visibleHeight": 627,
+        "heightToStanding": 1.0,
+        "widthToStanding": 0.666666667,
+        "face": [
+          330,
+          75
+        ]
+      },
+      "headbuttLoad": {
+        "sheet": "mr-m-headbutt.png",
+        "x": 0,
+        "y": 0,
+        "width": 1254,
+        "height": 627,
+        "bounds": [
+          348,
+          17,
+          879,
+          626
+        ],
+        "anchorX": 612,
+        "anchorY": 626,
+        "anchor": {
+          "x": 612,
+          "y": 626
+        },
+        "nativeScaleToStanding": 0.856940509915,
+        "sourceStandingHeight": 706,
+        "visibleWidth": 531,
+        "visibleHeight": 609,
+        "heightToStanding": 0.862606232,
+        "widthToStanding": 0.752124646,
+        "face": [
+          752,
+          129
+        ],
+        "contact": [
+          775,
+          86
+        ],
+        "contactKind": "forehead"
+      },
+      "headbuttImpact": {
+        "sheet": "mr-m-headbutt.png",
+        "x": 0,
+        "y": 627,
+        "width": 1254,
+        "height": 627,
+        "bounds": [
+          288,
+          14,
+          937,
+          603
+        ],
+        "anchorX": 660,
+        "anchorY": 603,
+        "anchor": {
+          "x": 660,
+          "y": 603
+        },
+        "nativeScaleToStanding": 0.856940509915,
+        "sourceStandingHeight": 706,
+        "visibleWidth": 649,
+        "visibleHeight": 589,
+        "heightToStanding": 0.83427762,
+        "widthToStanding": 0.919263456,
+        "face": [
+          906,
+          119
+        ],
+        "contact": [
+          935,
+          81
+        ],
+        "contactKind": "forehead"
+      },
+      "uppercutDrive": {
+        "sheet": "mr-m-uppercut.png",
+        "x": 0,
+        "y": 0,
+        "width": 887,
+        "height": 887,
+        "bounds": [
+          98,
+          17,
+          745,
+          877
+        ],
+        "anchorX": 442,
+        "anchorY": 877,
+        "anchor": {
+          "x": 442,
+          "y": 877
+        },
+        "nativeScaleToStanding": 0.697808535179,
+        "sourceStandingHeight": 867,
+        "visibleWidth": 647,
+        "visibleHeight": 860,
+        "heightToStanding": 0.991926182,
+        "widthToStanding": 0.746251442,
+        "face": [
+          510,
+          126
+        ],
+        "contact": [
+          685,
+          158
+        ],
+        "contactKind": "upper-knuckles"
+      },
+      "uppercutFinish": {
+        "sheet": "mr-m-uppercut.png",
+        "x": 887,
+        "y": 0,
+        "width": 887,
+        "height": 887,
+        "bounds": [
+          116,
+          11,
+          755,
+          878
+        ],
+        "anchorX": 465,
+        "anchorY": 878,
+        "anchor": {
+          "x": 465,
+          "y": 878
+        },
+        "nativeScaleToStanding": 0.697808535179,
+        "sourceStandingHeight": 867,
+        "visibleWidth": 639,
+        "visibleHeight": 867,
+        "heightToStanding": 1.0,
+        "widthToStanding": 0.737024221,
+        "face": [
+          480,
+          105
+        ],
+        "contact": [
+          676,
+          58
+        ],
+        "contactKind": "upper-knuckles"
+      }
+    }
+  },
+  "bigTank": {
+    "sheet": "big-tank-recovery.png",
+    "width": 1254,
+    "height": 1254,
+    "standingHeight": 601,
+    "faces": "left",
+    "frames": {
+      "sitLeft": {
+        "sheet": "big-tank-recovery.png",
+        "x": 0,
+        "y": 0,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          84,
+          76,
+          555,
+          567
+        ],
+        "anchorX": 321,
+        "anchorY": 567,
+        "anchor": {
+          "x": 321,
+          "y": 567
+        },
+        "nativeScaleToStanding": 1.001666667,
+        "sourceStandingHeight": 600,
+        "visibleWidth": 471,
+        "visibleHeight": 491,
+        "heightToStanding": 0.818333,
+        "widthToStanding": 0.785,
+        "face": [
+          256,
+          148
+        ],
+        "groundShadow": {
+          "center": [
+            321,
+            496
+          ],
+          "radiusX": 180,
+          "radiusY": 22,
+          "angle": 0
+        }
+      },
+      "sitRight": {
+        "sheet": "big-tank-recovery.png",
+        "x": 627,
+        "y": 0,
+        "width": 627,
+        "height": 600,
+        "bounds": [
+          71,
+          76,
+          547,
+          568
+        ],
+        "anchorX": 309,
+        "anchorY": 568,
+        "anchor": {
+          "x": 309,
+          "y": 568
+        },
+        "nativeScaleToStanding": 1.001666667,
+        "sourceStandingHeight": 600,
+        "visibleWidth": 476,
+        "visibleHeight": 492,
+        "heightToStanding": 0.82,
+        "widthToStanding": 0.793333,
+        "face": [
+          356,
+          148
+        ],
+        "groundShadow": {
+          "center": [
+            309,
+            496
+          ],
+          "radiusX": 180,
+          "radiusY": 22,
+          "angle": 0
+        }
+      },
+      "kneel": {
+        "sheet": "big-tank-recovery.png",
+        "x": 0,
+        "y": 627,
+        "width": 627,
+        "height": 627,
+        "bounds": [
+          76,
+          115,
+          604,
+          590
+        ],
+        "anchorX": 328,
+        "anchorY": 590,
+        "anchor": {
+          "x": 328,
+          "y": 590
+        },
+        "nativeScaleToStanding": 1.001666667,
+        "sourceStandingHeight": 600,
+        "visibleWidth": 528,
+        "visibleHeight": 475,
+        "heightToStanding": 0.791667,
+        "widthToStanding": 0.88,
+        "face": [
+          220,
+          193
+        ]
+      },
+      "recoverStand": {
+        "sheet": "big-tank-recovery.png",
+        "x": 627,
+        "y": 605,
+        "width": 627,
+        "height": 649,
+        "bounds": [
+          88,
+          17,
+          543,
+          617
+        ],
+        "anchorX": 314,
+        "anchorY": 617,
+        "anchor": {
+          "x": 314,
+          "y": 617
+        },
+        "nativeScaleToStanding": 1.001666667,
+        "sourceStandingHeight": 600,
+        "visibleWidth": 455,
+        "visibleHeight": 600,
+        "heightToStanding": 1.0,
+        "widthToStanding": 0.758333,
+        "face": [
+          254,
+          94
+        ]
+      }
+    }
+  }
+}
