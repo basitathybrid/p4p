@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Mr. M: KNOCKOUT KANG | Play4Perks</title>
   <link rel="icon" href="./assets/p4p.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=13">
+  <link rel="stylesheet" href="./style.css?v=14">
 </head>
 <body>
   <svg class="svg-defs" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><defs>
@@ -90,8 +90,8 @@
 
     <section id="controls" class="controls" aria-label="Boxing controls" hidden>
       <div class="attack-cluster"><div class="special-pair"><button id="uppercut" class="fight-btn special-btn uppercut-btn" aria-label="Uppercut" aria-describedby="uppercut-status"><svg><use href="#i-uppercut"/></svg><span>UPPERCUT</span><small id="uppercut-status">14 STAMINA</small><kbd>U</kbd></button><button id="headbutt" class="fight-btn special-btn headbutt-btn" aria-label="Headbutt" aria-describedby="headbutt-status"><svg><use href="#i-headbutt"/></svg><span>HEADBUTT</span><small id="headbutt-status">BREAK GUARD</small><kbd>H</kbd></button></div><div class="punch-pair"><button id="left-punch" class="fight-btn punch-btn" aria-label="Left punch"><svg><use href="#i-fist"/></svg><span id="left-punch-label">LEFT PUNCH</span><kbd>J</kbd></button><button id="right-punch" class="fight-btn punch-btn" aria-label="Right punch"><svg class="flip"><use href="#i-fist"/></svg><span id="right-punch-label">RIGHT PUNCH</span><kbd>K</kbd></button></div></div>
-      <div class="score-center"><button id="power" class="fight-btn special-btn power-btn" aria-label="Power punch" aria-describedby="power-status"><svg><use href="#i-power"/></svg><span>POWER PUNCH</span><small id="power-status">READY</small><kbd>F</kbd></button><div class="score-label">BONUS POINTS</div><div class="points"><b id="points">00</b><span>/ 20</span></div><div id="hit-ticks" class="hit-ticks" aria-label="Clean hits toward next point"><i></i><i></i><i></i><i></i><i></i></div><div class="hits-line"><b id="hits">0</b><span>/ 100 CLEAN HITS</span></div></div>
-      <div class="defense-cluster"><button id="duck" class="fight-btn special-btn duck-btn" aria-label="Duck high attack"><svg><use href="#i-duck"/></svg><span>DUCK</span><small>BEAT HIGH SHOTS</small><kbd>S</kbd></button><div class="defense-pair"><button id="block" class="fight-btn block-btn" aria-label="Hold to block"><svg><use href="#i-shield"/></svg><span>HOLD BLOCK</span><kbd>SPACE</kbd></button><button id="dodge" class="fight-btn dodge-btn" aria-label="Dodge attack"><svg><use href="#i-dodge"/></svg><span>DODGE</span><kbd>A / D</kbd></button></div></div>
+      <div class="score-center"><div class="score-label">BONUS POINTS</div><div class="points"><b id="points">00</b><span>/ 20</span></div><div id="hit-ticks" class="hit-ticks" aria-label="Clean hits toward next point"><i></i><i></i><i></i><i></i><i></i></div><div class="hits-line"><b id="hits">0</b><span>/ 100 CLEAN HITS</span></div></div>
+      <div class="defense-cluster"><div class="special-pair"><button id="power" class="fight-btn special-btn power-btn" aria-label="Power punch" aria-describedby="power-status"><svg><use href="#i-power"/></svg><span>POWER</span><small id="power-status">READY</small><kbd>F</kbd></button><button id="duck" class="fight-btn special-btn duck-btn" aria-label="Duck high attack"><svg><use href="#i-duck"/></svg><span>DUCK</span><small>HIGH SHOTS</small><kbd>S</kbd></button></div><div class="defense-pair"><button id="block" class="fight-btn block-btn" aria-label="Hold to block"><svg><use href="#i-shield"/></svg><span>HOLD BLOCK</span><kbd>SPACE</kbd></button><button id="dodge" class="fight-btn dodge-btn" aria-label="Dodge attack"><svg><use href="#i-dodge"/></svg><span>DODGE</span><kbd>A / D</kbd></button></div></div>
     </section>
     <div class="fight-footer" id="fight-footer" hidden><span id="input-hint">DODGE. BREAK GUARD. COUNTER.</span><span>5 clean hits = 1 point</span></div>
 
@@ -103,6 +103,6 @@
     <span class="sr-only" id="announcer" role="status" aria-live="polite"></span>
   </div>
   <script src="/play/points.js?v=1"></script>
-  <script type="module" src="./game.js?v=13"></script>
+  <script type="module" src="./game.js?v=14"></script>
 </body>
 </html>

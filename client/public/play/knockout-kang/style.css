@@ -81,10 +81,11 @@
 /* V6: a distinct power control, a crouch action, and the referee count. */
 .fighter-name small{font-size:10px;letter-spacing:.06em;color:#e6bc79;font-weight:800;margin:0 auto 0 12px;white-space:nowrap}
 .defense-cluster{display:flex;flex-direction:column;align-items:flex-end;gap:22px;pointer-events:auto}
-.duck-btn{width:100%;border-color:#80d1c9;background:radial-gradient(ellipse at 40% 10%,#244946,#11222b 85%)}
+.duck-btn{border-color:#80d1c9;background:radial-gradient(ellipse at 40% 10%,#244946,#11222b 85%)}
 .duck-btn svg{fill:none;stroke:#b4f8df}.duck-btn small{color:#b4e6d9}
-.power-btn{pointer-events:auto;min-width:150px;width:150px;height:70px;min-height:44px;margin:0 auto 18px;border-color:#ffe2a0;background:linear-gradient(135deg,#724123,#53243f 55%,#251a42);box-shadow:0 0 22px #e9b86640,inset 0 1px #ffe2a088}
-.power-btn svg{position:absolute;left:10px;width:25px;height:25px;fill:#ffdf8a;stroke:#ffde9b}.power-btn span{font-size:12px;margin-left:20px}.power-btn small{font-size:10px;margin-left:18px}.power-btn kbd{left:auto;right:6px;top:5px}.power-btn::after{background:#ffe1a2}
+/* Beside Duck, not between the two fighters. */
+.power-btn{border-color:#ffe2a0;background:linear-gradient(135deg,#724123,#53243f 55%,#251a42);box-shadow:0 0 22px #e9b86640,inset 0 1px #ffe2a088}
+.power-btn svg{fill:#ffdf8a;stroke:#ffde9b}.power-btn::after{background:#ffe1a2}
 .power-banner{position:absolute;z-index:9;left:20px;right:20px;bottom:30px;text-align:center;display:flex;flex-direction:column;gap:5px;pointer-events:none;filter:drop-shadow(0 3px 9px #000)}
 .power-banner strong{font:italic 900 clamp(28px,5vw,58px)/1 Impact,'Arial Black',sans-serif;letter-spacing:.035em;color:#ffe1a1}
 .power-banner span{font-size:12px;letter-spacing:.14em;font-weight:800;color:#e4c8f7}
@@ -94,13 +95,12 @@
 .down-count span{font-size:10px;letter-spacing:.13em;font-weight:800;color:#ecd8fa;margin-top:7px}
 .down-count[data-target=player]{left:12%;top:31%}
 @media(max-height:600px) and (orientation:landscape){
- .fighter-name small{font-size:8px;letter-spacing:0;margin-left:6px}.defense-cluster{gap:10px}.duck-btn{height:57px}
- .power-btn{width:132px;min-width:132px;height:51px;margin-bottom:11px}.power-btn svg{left:7px;width:20px;height:20px}.power-btn span{font-size:10px;margin-left:18px}.power-btn small{font-size:8px}
+ .fighter-name small{font-size:8px;letter-spacing:0;margin-left:6px}.defense-cluster{gap:10px}
  .power-banner{bottom:18px}.power-banner strong{font-size:35px}.power-banner span{font-size:10px}
  .down-count{top:27%}.down-count b{font-size:58px}.down-count span{font-size:9px;margin-top:5px}
  #app[data-cinematic="camera-pan"] .knockdown-banner,#app[data-cinematic="slow-motion-punch"] .knockdown-banner,#app[data-cinematic="impact"] .knockdown-banner{top:auto;bottom:22px}
 }
-@media(max-width:740px) and (orientation:landscape){.power-btn{width:111px;min-width:111px;height:49px}.power-btn span{font-size:9px}.power-btn svg{width:17px;left:6px}.power-btn small{font-size:8px}.duck-btn{height:53px}.fighter-name small{font-size:7px;margin-left:5px}}
+@media(max-width:740px) and (orientation:landscape){.fighter-name small{font-size:7px;margin-left:5px}}
 
 /* V7: referee count continues through the recovery close-up. */
 .down-count>div{display:flex;align-items:baseline;gap:8px}
