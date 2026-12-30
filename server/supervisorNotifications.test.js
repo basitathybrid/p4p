@@ -68,6 +68,7 @@ test('verified sign-ups and supervisor notifications commit together, and failur
         if (failNotification) throw new Error('notification insert failed');
         return [{}];
       }
+      if (sql.startsWith('SET TRANSACTION')) return [{}];
       throw new Error(`Unexpected query: ${sql}`);
     },
   };

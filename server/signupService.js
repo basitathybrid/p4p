@@ -6,6 +6,7 @@ const { findRoomByCode, listMemberships } = require('./gameRooms');
 const { flagPlayerForPayfeRewards } = require('./payfeRewards');
 const referrals = require('./referrals');
 const { recentlyMoved } = require('./movedPhones');
+const { beginCalmly, tryAgain } = require('./busyDatabase');
 
 const MAX_ATTEMPTS = 3;
 const MIN_PASSWORD_LENGTH = 8;
@@ -176,6 +177,11 @@ async function updateCustomerPassword(phone, password) {
 // takeText (optional) counts the text about to be sent: { ok, retryAfterSeconds }. It is asked last,
 // so a refused sign-up neither counts nor replaces anything.
 async function createSignupSession(payload, { takeText } = {}) {
+  let text = null; // one text is counted, however often it is tried
+  return signUpOnce(payload, { takeText: takeText && ((phone) => { text ||= takeText(phone); return text; }) });
+}
+
+const signUpOnce = tryAgain(async (payload, { takeText }) => {
   if (!isValidUsPhone(payload.phone)) {
     return { success: false, code: 'INVALID_PHONE' };
   }
@@ -239,7 +245,7 @@ async function createSignupSession(payload, { takeText } = {}) {
   const conn = await db.getConnection();
 
   try {
-    await conn.beginTransaction();
+    await beginCalmly(conn);
     // A finished lockout is forgotten.
     await conn.query('DELETE FROM signup_sessions WHERE phone = ? AND locked_until IS NOT NULL AND locked_until <= NOW()', [phone]);
     const [[session]] = await conn.query(
@@ -308,7 +314,7 @@ async function createSignupSession(payload, { takeText } = {}) {
   } finally {
     conn.release();
   }
-}
+});
 
 // Before a code is checked or another is sent: is this the sign-up filled in on this device, and
 // is it still open? Nothing is counted here, so a stranger cannot lock someone's sign-up.
@@ -332,12 +338,12 @@ async function renewSignup(phone) {
   await db.query('UPDATE signup_sessions SET otp_created_at = NOW() WHERE phone = ?', [normalizePhone(phone)]);
 }
 
-async function verifySignupOtp(phone, otpCode, twilioVerified = false, signupKey = undefined) {
+const verifySignupOtp = tryAgain(async (phone, otpCode, twilioVerified = false, signupKey = undefined) => {
   const normalizedPhone = normalizePhone(phone);
   const conn = await db.getConnection();
 
   try {
-    await conn.beginTransaction();
+    await beginCalmly(conn);
     const [[session]] = await conn.query(
       `SELECT *, TIMESTAMPDIFF(SECOND, otp_created_at, NOW()) AS age_seconds,
               locked_until IS NOT NULL AND NOW() < locked_until AS is_locked,
@@ -421,11 +427,11 @@ async function verifySignupOtp(phone, otpCode, twilioVerified = false, signupKey
   } finally {
     conn.release();
   }
-}
+});
 
 // A player already signed in asks to join another game room. The room's staff approve it
 // like a sign-up. Their name, email and socials are copied from their current membership.
-async function joinGameRoom(phone, { roomCode, playerId, playerMobileId }, fromRoomId) {
+const joinGameRoom = tryAgain(async (phone, { roomCode, playerId, playerMobileId }, fromRoomId) => {
   const normalizedPhone = normalizePhone(phone);
   const room = await findRoomByCode(roomCode);
   if (!room) return { success: false, code: 'INVALID_GAME_ROOM' };
@@ -437,7 +443,7 @@ async function joinGameRoom(phone, { roomCode, playerId, playerMobileId }, fromR
 
   const conn = await db.getConnection();
   try {
-    await conn.beginTransaction();
+    await beginCalmly(conn);
     const [[current]] = await conn.query(
       'SELECT * FROM applications WHERE phone = ? AND game_room_id = ? FOR UPDATE',
       [normalizedPhone, fromRoomId],
@@ -484,7 +490,7 @@ async function joinGameRoom(phone, { roomCode, playerId, playerMobileId }, fromR
   } finally {
     conn.release();
   }
-}
+});
 
 // Staff edit a player's application in their own room.
 async function updateApplication(phone, gameRoomId, updates) {
