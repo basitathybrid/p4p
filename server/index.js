@@ -704,9 +704,10 @@ app.post('/api/customer/game-rooms/join', requireCustomerAuth, async (req, res) 
         INVALID_PLAYER_ID: 'Player ID must be numeric.',
         ALREADY_MEMBER: 'You are already a member of this game room.',
         ALREADY_PENDING: 'You already asked to join this game room. It is waiting for approval.',
+        NUMBER_CHANGED: 'You already play in this game room with your new phone number. Log in with that number.',
         NOT_FOUND: 'Your account could not be found.',
       };
-      const statusCode = ['ALREADY_MEMBER', 'ALREADY_PENDING'].includes(result.code) ? 409 : result.code === 'NOT_FOUND' ? 404 : 400;
+      const statusCode = ['ALREADY_MEMBER', 'ALREADY_PENDING', 'NUMBER_CHANGED'].includes(result.code) ? 409 : result.code === 'NOT_FOUND' ? 404 : 400;
       return res.status(statusCode).json({ success: false, code: result.code, message: messages[result.code] || 'Unable to join this game room.' });
     }
     await writeAuditLog(
@@ -1267,7 +1268,9 @@ function registerAccountProfilePictureRoutes(route, auth, table, accountType, ge
       }
       if (account.profile_image_key) {
         try {
-          await removeProfileImage(account.profile_image_key);
+          // While a player's game rooms decide about a new phone number, two logins share one picture.
+          const [[shared]] = table === 'customers' ? await db.query('SELECT 1 AS found FROM customers WHERE profile_image_key = ? LIMIT 1', [account.profile_image_key]) : [[]];
+          if (!shared) await removeProfileImage(account.profile_image_key);
         } catch (error) {
           console.error('remove previous profile picture failed:', error);
         }

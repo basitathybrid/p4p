@@ -25,7 +25,7 @@ function Request({ item, onDone }) {
     try {
       await requestJson(API.Answer(item.id, asking), 'supervisor', { method: 'POST' })
       notifyAuditLogUpdated()
-      onDone(asking === 'approve' ? `${item.name} now logs in with ${niceUsPhone(item.newPhone)}.` : `${item.name} keeps their old number.`)
+      onDone(asking === 'approve' ? `${item.name} now logs in here with ${niceUsPhone(item.newPhone)}.` : `${item.name} keeps their old number.`)
     } catch (problem) {
       setError(problem.message)
       setBusy(false)
@@ -44,13 +44,13 @@ function Request({ item, onDone }) {
         <div><dt>New number</dt><dd>{niceUsPhone(item.newPhone)}</dd><small>PayFe: {deposits(item.newDeposits)}</small></div>
       </dl>
       <p className="pc-proof"><Icon name="check" /> They typed their password and the code we texted to the new number.</p>
-      {item.otherRooms > 0 && <p className="gr-none">They play in {item.otherRooms} more game room{item.otherRooms === 1 ? '' : 's'}. The number changes there too.</p>}
+      {item.otherRooms > 0 && <p className="gr-none">They play in {item.otherRooms} more game room{item.otherRooms === 1 ? '' : 's'}. Each one decides for itself.</p>}
       {error && <p className="status-banner error" role="alert">{error}</p>}
       {asking ? (
         <div className={`room-ask${asking === 'reject' ? ' is-danger' : ''}`} role="group" aria-label={`Phone number of ${item.name}`}>
           <p>{asking === 'approve'
-            ? <>Move everything of <b>{item.name}</b> to {niceUsPhone(item.newPhone)}? They log in with it from now on. It cannot be changed again for 30 days.</>
-            : <>Reject this? <b>{item.name}</b> keeps the old number and is told so.</>}</p>
+            ? <>Move everything <b>{item.name}</b> has in your game room to {niceUsPhone(item.newPhone)}? They log in here with it from now on. It cannot be changed again for 30 days.</>
+            : <>Reject this? <b>{item.name}</b> keeps the old number in your game room and is told so.</>}</p>
           <div>
             <button type="button" className={`room-btn ${asking === 'approve' ? 'is-main' : 'is-danger'}`} disabled={busy} onClick={decide}>{busy ? 'One moment…' : asking === 'approve' ? 'Yes, change it' : 'Yes, reject'}</button>
             <button type="button" className="room-btn" disabled={busy} onClick={() => setAsking('')}>Cancel</button>

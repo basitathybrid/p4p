@@ -450,6 +450,11 @@ async function joinGameRoom(phone, { roomCode, playerId, playerMobileId }, fromR
       'SELECT status FROM applications WHERE phone = ? AND game_room_id = ? FOR UPDATE',
       [normalizedPhone, room.id],
     );
+    // They play there already, with their new number.
+    if (!existing && await recentlyMoved(normalizedPhone, { conn, gameRoomId: room.id })) {
+      await conn.rollback();
+      return { success: false, code: 'NUMBER_CHANGED' };
+    }
     if (existing && existing.status !== 'rejected') {
       await conn.rollback();
       return { success: false, code: existing.status === 'approved' ? 'ALREADY_MEMBER' : 'ALREADY_PENDING', gameRoom: room };

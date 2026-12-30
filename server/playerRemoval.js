@@ -71,7 +71,7 @@ async function removePlayer(conn, phone, roomId, actor) {
   if (elsewhere) {
     await conn.query('UPDATE customers SET last_game_room_id = NULL WHERE phone = ? AND last_game_room_id = ?', mine);
   } else {
-    files.profile = await column('SELECT profile_image_key AS value FROM customers WHERE phone = ? AND profile_image_key IS NOT NULL', [phone]);
+    files.profile = await column('SELECT profile_image_key AS value FROM customers WHERE phone = ? AND profile_image_key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM customers other WHERE other.profile_image_key = customers.profile_image_key AND other.phone <> customers.phone)', [phone]);
     await conn.query('DELETE FROM customer_home_screen WHERE phone = ?', [phone]);
     await conn.query('DELETE FROM push_subscriptions WHERE phone = ?', [phone]);
     await conn.query('DELETE FROM player_passkeys WHERE phone = ?', [phone]);

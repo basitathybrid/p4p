@@ -291,7 +291,7 @@ async function eraseRoom(conn, roomId) {
     profile: [
       ...await column('SELECT profile_image_key AS value FROM supervisors WHERE game_room_id = ? AND profile_image_key IS NOT NULL'),
       ...await column('SELECT profile_image_key AS value FROM basic_users WHERE game_room_id = ? AND profile_image_key IS NOT NULL'),
-      ...(onlyHere.length ? await column('SELECT profile_image_key AS value FROM customers WHERE phone IN (?) AND profile_image_key IS NOT NULL', [onlyHere]) : []),
+      ...(onlyHere.length ? await column('SELECT profile_image_key AS value FROM customers WHERE phone IN (?) AND profile_image_key IS NOT NULL AND NOT EXISTS (SELECT 1 FROM customers other WHERE other.profile_image_key = customers.profile_image_key AND other.phone NOT IN (?))', [onlyHere, onlyHere]) : []),
     ],
   };
 

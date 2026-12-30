@@ -49,10 +49,9 @@ const TASKS = {
     value: (row) => Number(row.eventKey.split(':')[1]) || 0,
     open: "SELECT run_id AS value FROM promo_awards WHERE game_room_id = ? AND run_id IN (?) AND status = 'waiting'",
   },
-  // About the player, not one room: whichever of their rooms answers, all are done.
   phones: {
     value: (row) => idOf(row, 'requestId'),
-    open: "SELECT id AS value FROM player_phone_changes WHERE ? > 0 AND id IN (?) AND status = 'pending'",
+    open: "SELECT id AS value FROM player_phone_changes WHERE asked_room_id = ? AND id IN (?) AND status = 'pending'",
   },
   // Asked of the platform owner, so not tied to the room the alert is in.
   gamerooms: {

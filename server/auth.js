@@ -116,7 +116,7 @@ function requireAuth(requiredRole) {
         return res.status(403).json({ success: false, code: 'NOT_APPROVED', message: 'The staff must approve you in this game room first.' });
       }
       if (await gameRooms.isRoomFrozen(req.gameRoomId)) return res.status(401).json(ROOM_FROZEN);
-      if (await recentlyMoved(req.customerPhone)) return res.status(401).json({ success: false, code: 'NUMBER_CHANGED', message: 'Your phone number was changed. Log in with your new number and the same password.' });
+      if (await recentlyMoved(req.customerPhone, { gameRoomId: req.gameRoomId })) return res.status(401).json({ success: false, code: 'NUMBER_CHANGED', message: 'Your phone number was changed. Log in with your new number and the same password.' });
       return res.status(401).json({ success: false, code: 'NOT_A_MEMBER', message: 'Please log in again.' });
     }, (error) => {
       console.error('membership check failed:', error);

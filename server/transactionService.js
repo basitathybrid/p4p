@@ -260,7 +260,7 @@ async function importTransactions(csv, actor, gameRoomId, { fileName = '' } = {}
     const freezes = (freezeRows || []).map((row) => [toEasternWallTime(row.from_utc), row.to_utc ? toEasternWallTime(row.to_utc) : '9999']);
 
     // (These times are US Eastern; a few hours do not matter for the 30 days.)
-    const phoneNow = await loadMovedPhones(conn);
+    const phoneNow = await loadMovedPhones(conn, gameRoomId);
 
     for (const row of parsedRows) {
       if (row.error) {

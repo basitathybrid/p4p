@@ -2126,6 +2126,16 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Each game room answers for itself (user, 2026-12-30): one request per room of the player.
+    id: '087_phone_changes_per_room',
+    async up(conn) {
+      await conn.query(`ALTER TABLE player_phone_changes
+        DROP INDEX uq_phone_change_old, DROP INDEX uq_phone_change_new,
+        ADD UNIQUE KEY uq_phone_change_old_room (waiting_old, asked_room_id),
+        ADD UNIQUE KEY uq_phone_change_new_room (waiting_new, asked_room_id)`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

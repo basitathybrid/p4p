@@ -17,23 +17,27 @@ function currentPhone(changes, phone, at) {
   return now;
 }
 
-// Returns (phone, atUtc) => phone for a batch of deposits. `at` that cannot be read counts as before the change.
-async function loadMovedPhones(conn = db) {
+// Returns (phone, atUtc) => phone for a batch of deposits to one game room: each room approved the
+// change for itself. `at` that cannot be read counts as before the change.
+async function loadMovedPhones(conn, gameRoomId) {
   const [rows] = await conn.query(
     `SELECT old_phone AS oldPhone, new_phone AS newPhone, DATE_FORMAT(decided_at_utc, '%Y-%m-%d %H:%i:%s') AS changedAt
-     FROM player_phone_changes WHERE status = 'approved' ORDER BY decided_at_utc, id`,
+     FROM player_phone_changes WHERE status = 'approved' AND asked_room_id = ? ORDER BY decided_at_utc, id`,
+    [gameRoomId],
   );
   return (phone, at) => (rows.length ? currentPhone(rows, phone, at) : String(phone));
 }
 
-// The change that took this number away in the last KEEP_DAYS, while that player still exists.
-async function recentlyMoved(phone, conn = db) {
+// The change that took this number away in the last KEEP_DAYS (in one game room, or in any), while
+// that player still exists.
+async function recentlyMoved(phone, { conn = db, gameRoomId = null } = {}) {
   const [[row]] = await conn.query(
     `SELECT c.new_phone AS newPhone, player.password_hash AS passwordHash FROM player_phone_changes c
      JOIN customers player ON player.phone = c.new_phone
      WHERE c.old_phone = ? AND c.status = 'approved' AND c.decided_at_utc > UTC_TIMESTAMP() - INTERVAL ? DAY
+       ${gameRoomId ? 'AND c.asked_room_id = ?' : ''}
      ORDER BY c.id DESC LIMIT 1`,
-    [phone, KEEP_DAYS],
+    [phone, KEEP_DAYS, ...(gameRoomId ? [gameRoomId] : [])],
   );
   return row || null;
 }

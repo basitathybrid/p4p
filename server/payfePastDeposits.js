@@ -31,7 +31,7 @@ async function saveWeek(conn, room, rows, end, finished) {
   const isRefund = (item) => item.kind === 'refund' || (sends.has(item.transactionId) && sends.get(item.transactionId).referenceId !== item.referenceId);
   const deposits = completed.filter((item) => item.type === 'send' && !isRefund(item));
   if (deposits.length) {
-    const phoneNow = await loadMovedPhones(conn);
+    const phoneNow = await loadMovedPhones(conn, room.id);
     await conn.query(
       'INSERT IGNORE INTO payfe_past_deposits (reference_id, transaction_id, game_room_id, phone, amount_usd, occurred_at_utc) VALUES ?',
       [deposits.map((item) => [item.referenceId, item.transactionId, room.id, phoneNow(item.phone, item.occurredAtUtc), item.amountUsd, item.occurredAtUtc])],

@@ -145,3 +145,19 @@
 .pp-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 18px; }
 .pp-form .pp-links button { min-height: 40px; padding: 0 4px; border: 0; background: none; color: #ffd95a; font: inherit; font-size: 13.5px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .pp-form .pp-links button:disabled { color: #b7a8d6; text-decoration: none; cursor: default; }
+.pp-alert { display: grid; justify-items: center; gap: 6px; margin-top: 14px; padding: 13px 14px; border: 1px solid rgba(255, 201, 60, .75); border-radius: 14px; background: rgba(255, 190, 40, .12); }
+.pp-alert svg { width: 26px; height: 26px; color: #ffd23f; }
+.pp-form .pp-alert p { margin: 0; color: #fff; }
+.pp-alert strong { color: #ffd95a; font-size: 20px; white-space: nowrap; }
+.pp-form .pp-alert ~ .pp-save { width: 100%; margin-top: 14px; }
+.pp-rooms { display: grid; gap: 6px; margin: 12px 0 0; padding: 0; list-style: none; }
+.pp-rooms li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 36px; padding: 0 12px; border: 1px solid rgba(200, 140, 255, .4); border-radius: 10px; background: #1d0840; color: #fff; font-size: 13.5px; text-align: left; }
+.pp-rooms span { min-width: 0; overflow-wrap: anywhere; }
+.pp-rooms b { flex: none; color: #ffd95a; font-size: 12.5px; }
+.pp-rooms .is-approved b { color: #7ee8a8; }
+.pp-rooms .is-rejected b { color: #ff9da6; }
+@media (max-height: 430px) {
+  .pp-alert { margin-top: 8px; padding: 8px 12px; gap: 3px; }
+  .pp-alert svg { display: none; }
+  .pp-form .pp-alert + p, .pp-form .pp-alert ~ .pp-save { margin-top: 8px; }
+}

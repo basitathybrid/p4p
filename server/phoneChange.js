@@ -1,8 +1,10 @@
 // A player changes their phone number (user, 2026-12-30: some change it on PayFe and then need it
 // here too). The phone number is the player's login and the key of everything they have, so:
 //   1. they are signed in, type their password, and type the code texted to the new number;
-//   2. a supervisor of one of their game rooms approves it;
-//   3. everything moves to the new number in one database transaction, or nothing does.
+//   2. every game room they play in gets a request of its own, and its supervisors decide;
+//   3. what they have in that room moves to the new number in one database transaction, or nothing does.
+// Until every room said yes the player has two logins: the new number for the rooms that approved,
+// the old one for the rest. The last approval brings the two together.
 // The old number stays theirs for a while (movedPhones.js).
 const express = require('express');
 const bcrypt = require('bcryptjs');
@@ -36,46 +38,73 @@ async function phoneTables(conn) {
   const [columns] = await conn.query(
     `SELECT c.table_name AS tableName, c.column_name AS columnName, c.extra AS extra FROM information_schema.columns c
      JOIN information_schema.tables t ON t.table_schema = c.table_schema AND t.table_name = c.table_name AND t.table_type = 'BASE TABLE'
-     WHERE c.table_schema = DATABASE() AND (c.column_name IN (?) OR c.extra LIKE '%on update%') AND c.table_name NOT IN (?)`,
+     WHERE c.table_schema = DATABASE() AND (c.column_name IN (?) OR c.column_name = 'game_room_id' OR c.extra LIKE '%on update%') AND c.table_name NOT IN (?)`,
     [PHONE_COLUMNS, NOT_PLAYERS],
   );
   const stamps = new Map(columns.filter((column) => /on update/i.test(column.extra)).map((column) => [column.tableName, column.columnName]));
-  return columns.filter((column) => PHONE_COLUMNS.includes(column.columnName)).map((column) => ({ ...column, stamp: stamps.get(column.tableName) }));
+  const perRoom = new Set(columns.filter((column) => column.columnName === 'game_room_id').map((column) => column.tableName));
+  return columns.filter((column) => PHONE_COLUMNS.includes(column.columnName))
+    .map((column) => ({ ...column, stamp: stamps.get(column.tableName), perRoom: perRoom.has(column.tableName) }));
+}
+
+// The login itself: password, picture, and on which devices the app is installed.
+async function moveLogin(conn, from, to, roomId, isLast) {
+  const [[there]] = await conn.query('SELECT phone FROM customers WHERE phone = ? FOR UPDATE', [to]);
+  if (!there && isLast) return; // moves with the other tables
+  if (!there) {
+    await conn.query(
+      `INSERT INTO customers (phone, password_hash, profile_image_key, created_at, last_game_room_id, choose_room_on_login)
+       SELECT ?, password_hash, profile_image_key, created_at, ?, 0 FROM customers WHERE phone = ?`,
+      [to, roomId, from],
+    );
+  }
+  await conn.query('INSERT IGNORE INTO customer_home_screen (phone, device, added_at) SELECT ?, device, added_at FROM customer_home_screen WHERE phone = ?', [to, from]);
+  if (!isLast) return;
+  const [[old]] = await conn.query('SELECT profile_image_key AS picture FROM customers WHERE phone = ?', [from]);
+  await conn.query('UPDATE customers SET profile_image_key = COALESCE(profile_image_key, ?) WHERE phone = ?', [old?.picture || null, to]);
+  await conn.query('DELETE FROM customers WHERE phone = ?', [from]);
+  await conn.query('DELETE FROM customer_home_screen WHERE phone = ?', [from]);
 }
 
 // Inside the caller's transaction, on a connection whose foreign key checks are off: parents and
-// children change one after the other. Everything is counted again before it may be saved.
-async function movePlayer(conn, from, to) {
+// children change one after the other. Moves what the player has in one game room; `isLast` also
+// moves the login and whatever is left. Everything is counted again before it may be saved.
+async function movePlayer(conn, from, to, roomId, isLast) {
   await conn.query('DELETE FROM signup_sessions WHERE phone IN (?)', [[from, to]]);
   await conn.query('DELETE FROM signup_problems WHERE phone IN (?)', [[from, to]]);
-  const tables = await phoneTables(conn);
+  await moveLogin(conn, from, to, roomId, isLast);
+  const tables = (await phoneTables(conn)).filter((table) => isLast || table.perRoom);
+  const here = isLast ? '' : ' AND game_room_id = ?';
+  const room = isLast ? [] : [roomId];
   for (const { tableName, columnName, stamp } of tables) {
     // The "last changed" time stays: nothing about the row itself is new.
-    await conn.query(`UPDATE ?? SET ?? = ?${stamp ? ', ?? = ??' : ''} WHERE ?? = ?`,
-      [tableName, columnName, to, ...(stamp ? [stamp, stamp] : []), columnName, from]);
+    await conn.query(`UPDATE ?? SET ?? = ?${stamp ? ', ?? = ??' : ''} WHERE ?? = ?${here}`,
+      [tableName, columnName, to, ...(stamp ? [stamp, stamp] : []), columnName, from, ...room]);
   }
   // Places where the number is part of a longer text.
   const inside = [
     ['applications', 'profile_id', `profile-${from}`, `profile-${to}`],
     ['promo_awards', 'transaction_id', `login:${from}`, `login:${to}`],
-    ['feed_likes', 'liker_key', `c:${from}`, `c:${to}`],
-    ['feed_images', 'uploader_key', `c:${from}`, `c:${to}`],
   ];
-  for (const [table, column, before, after] of inside) await conn.query('UPDATE ?? SET ?? = ? WHERE ?? = ?', [table, column, after, column, before]);
-  for (const table of ['feed_posts', 'feed_comments']) await conn.query("UPDATE ?? SET author_id = ? WHERE author_role = 'customer' AND author_id = ?", [table, to, from]);
-  await conn.query('UPDATE feed_seen SET viewer_key = REPLACE(viewer_key, ?, ?) WHERE viewer_key LIKE ?', [`c:${from}@`, `c:${to}@`, `c:${from}@%`]);
+  for (const [table, column, before, after] of inside) await conn.query(`UPDATE ?? SET ?? = ? WHERE ?? = ?${here}`, [table, column, after, column, before, ...room]);
+  const ofPosts = isLast ? '' : ' AND post_id IN (SELECT id FROM feed_posts WHERE game_room_id = ?)';
+  for (const [table, column] of [['feed_likes', 'liker_key'], ['feed_images', 'uploader_key']]) {
+    await conn.query(`UPDATE ?? SET ?? = ? WHERE ?? = ?${ofPosts}`, [table, column, `c:${to}`, column, `c:${from}`, ...room]);
+  }
+  for (const table of ['feed_posts', 'feed_comments']) await conn.query(`UPDATE ?? SET author_id = ? WHERE author_role = 'customer' AND author_id = ?${here}`, [table, to, from, ...room]);
+  await conn.query('UPDATE feed_seen SET viewer_key = REPLACE(viewer_key, ?, ?) WHERE viewer_key LIKE ?', [`c:${from}@`, `c:${to}@`, `c:${from}@${isLast ? '%' : roomId}`]);
   // Their own notices, and the staff's alerts about them, whose buttons open the player by number.
   await conn.query(
     `UPDATE notifications SET recipient_id = IF(recipient_role = 'customer' AND recipient_id = ?, ?, recipient_id),
        event_key = REPLACE(event_key, ?, ?), action_url = REPLACE(action_url, ?, ?),
        metadata = CAST(REPLACE(CAST(metadata AS CHAR), ?, ?) AS JSON)
-     WHERE (recipient_role = 'customer' AND recipient_id = ?)
+     WHERE ((recipient_role = 'customer' AND recipient_id = ?)
         OR (game_room_id IN (SELECT game_room_id FROM applications WHERE phone = ?)
-            AND (event_key LIKE ? OR action_url LIKE ? OR JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.phone')) = ?))`,
-    [from, to, from, to, from, to, from, to, from, to, `%:${from}%`, `%${from}%`, from],
+            AND (event_key LIKE ? OR action_url LIKE ? OR JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.phone')) = ?)))${here}`,
+    [from, to, from, to, from, to, from, to, from, to, `%:${from}%`, `%${from}%`, from, ...room],
   );
   for (const { tableName, columnName } of tables) {
-    const [[row]] = await conn.query('SELECT COUNT(*) AS still FROM ?? WHERE ?? = ?', [tableName, columnName, from]);
+    const [[row]] = await conn.query(`SELECT COUNT(*) AS still FROM ?? WHERE ?? = ?${here}`, [tableName, columnName, from, ...room]);
     if (Number(row.still)) throw new Error(`phone change left rows in ${tableName}.${columnName}`);
   }
 }
@@ -87,27 +116,60 @@ async function hasOwnAccount(conn, phone) {
   return rows.length > 0;
 }
 
-// What the player sees: a waiting request, else how the last one ended.
+// Two numbers of one player: a room has approved the change from one to the other.
+async function areLinked(conn, one, other) {
+  const [[row]] = await conn.query(
+    "SELECT 1 AS found FROM player_phone_changes WHERE status = 'approved' AND ((old_phone = ? AND new_phone = ?) OR (old_phone = ? AND new_phone = ?)) LIMIT 1",
+    [one, other, other, one],
+  );
+  return Boolean(row);
+}
+
+const roomsOf = async (conn, phone) => (await conn.query(
+  `SELECT a.game_room_id AS id, r.name, a.name AS player FROM applications a JOIN game_rooms r ON r.id = a.game_room_id
+   WHERE a.phone = ? AND a.status = 'approved' AND a.left_at IS NULL ORDER BY a.game_room_id`,
+  [phone],
+))[0];
+
+// What the player sees, with either number: the answer of every game room to their last change.
 async function myRequest(phone) {
-  const [[row]] = await db.query(
-    `SELECT id, new_phone AS newPhone, status, DATE_FORMAT(COALESCE(decided_at_utc, created_at_utc), '%Y-%m-%dT%H:%i:%sZ') AS at,
-            decided_at_utc > UTC_TIMESTAMP() - INTERVAL 7 DAY AS isRecent
-     FROM player_phone_changes WHERE (old_phone = ? AND status IN ('pending', 'rejected')) OR (new_phone = ? AND status = 'approved')
-     ORDER BY id DESC LIMIT 1`,
+  // A room they left, or were removed from, has nothing to answer any more.
+  await db.query(
+    `UPDATE player_phone_changes c LEFT JOIN applications a ON a.phone = c.old_phone AND a.game_room_id = c.asked_room_id AND a.status = 'approved' AND a.left_at IS NULL
+     SET c.status = 'cancelled', c.decided_at_utc = UTC_TIMESTAMP() WHERE c.old_phone = ? AND c.status = 'pending' AND a.phone IS NULL`,
+    [phone],
+  );
+  const [[last]] = await db.query(
+    `SELECT old_phone AS oldPhone, new_phone AS newPhone FROM player_phone_changes
+     WHERE (old_phone = ? AND status <> 'cancelled') OR (new_phone = ? AND status = 'approved') ORDER BY id DESC LIMIT 1`,
     [phone, phone],
   );
-  if (!row || (row.status !== 'pending' && !Number(row.isRecent))) return null;
-  return { id: Number(row.id), newPhone: row.newPhone, status: row.status, at: row.at };
+  if (!last) return null;
+  // Approved with nobody's name: a room that had nothing to decide yet (approve, below).
+  const [rows] = await db.query(
+    `SELECT c.asked_room_id AS roomId, r.name, c.status, c.status = 'pending' OR c.decided_at_utc > UTC_TIMESTAMP() - INTERVAL 7 DAY AS isRecent
+     FROM player_phone_changes c JOIN game_rooms r ON r.id = c.asked_room_id
+     WHERE c.old_phone = ? AND c.new_phone = ? AND c.status <> 'cancelled' AND (c.status <> 'approved' OR c.decided_by IS NOT NULL) ORDER BY c.id`,
+    [last.oldPhone, last.newPhone],
+  );
+  if (!rows.some((row) => Number(row.isRecent))) return null;
+  const rooms = [...new Map(rows.map((row) => [Number(row.roomId), { name: row.name, status: row.status }])).values()];
+  const status = ['pending', 'rejected'].find((one) => rooms.some((room) => room.status === one)) || 'approved';
+  return { newPhone: last.newPhone, isOld: last.oldPhone === phone, status, rooms };
 }
+
+const view = async (phone) => ({ request: await myRequest(phone), rooms: (await roomsOf(db, phone)).map((room) => room.name), keepDays: KEEP_DAYS });
 
 async function checkMayAsk(phone, newPhone) {
   if (newPhone === phone) throw new Refusal(400, 'SAME_PHONE', 'This is already your phone number.');
   const [[waiting]] = await db.query("SELECT 1 AS found FROM player_phone_changes WHERE old_phone = ? AND status = 'pending'", [phone]);
   if (waiting) throw new Refusal(409, 'ALREADY_WAITING', 'You already asked to change your number. Your game room will answer soon.');
+  // Once in KEEP_DAYS. Asking the rooms that did not say yes again, for the same number, is no new change.
   const [[last]] = await db.query(
     `SELECT DATE_FORMAT(decided_at_utc + INTERVAL ? DAY, '%M %e') AS again FROM player_phone_changes
-     WHERE new_phone = ? AND status = 'approved' AND decided_at_utc > UTC_TIMESTAMP() - INTERVAL ? DAY ORDER BY id DESC LIMIT 1`,
-    [KEEP_DAYS, phone, KEEP_DAYS],
+     WHERE status = 'approved' AND decided_at_utc > UTC_TIMESTAMP() - INTERVAL ? DAY AND (new_phone = ? OR (old_phone = ? AND new_phone <> ?))
+     ORDER BY id DESC LIMIT 1`,
+    [KEEP_DAYS, KEEP_DAYS, phone, phone, newPhone],
   );
   if (last) throw new Refusal(409, 'TOO_SOON', `You can change your number once in ${KEEP_DAYS} days. You can do it again after ${last.again}.`);
 }
@@ -155,7 +217,7 @@ const answer = (what, work) => async (req, res) => {
 const playerRouter = express.Router();
 playerRouter.use(requireCustomerAuth, express.json({ limit: '2kb' }));
 
-playerRouter.get('/', answer('load phone change', async (req) => ({ request: await myRequest(req.customerPhone) })));
+playerRouter.get('/', answer('load phone change', async (req) => view(req.customerPhone)));
 
 playerRouter.post('/code', answer('phone change code', async (req) => {
   const phone = req.customerPhone;
@@ -187,29 +249,36 @@ playerRouter.post('/confirm', answer('ask phone change', async (req) => {
   });
   if (!check.ok) throw new Refusal(400, 'CODE_INVALID', 'This code is wrong or has expired. Check it, or ask for a new one.');
   // Only said to someone who has the phone in hand.
-  if (await hasOwnAccount(db, newPhone)) throw new Refusal(409, 'PHONE_TAKEN', TAKEN);
-  if (await recentlyMoved(newPhone)) throw new Refusal(409, 'PHONE_TAKEN', 'This number was used by another player a short time ago. Please write to your game room.');
+  if (!await areLinked(db, phone, newPhone)) {
+    if (await hasOwnAccount(db, newPhone)) throw new Refusal(409, 'PHONE_TAKEN', TAKEN);
+    if (await recentlyMoved(newPhone)) throw new Refusal(409, 'PHONE_TAKEN', 'This number was used by another player a short time ago. Please write to your game room.');
+  }
+  const [[other]] = await db.query("SELECT 1 AS found FROM player_phone_changes WHERE new_phone = ? AND old_phone <> ? AND status = 'pending' LIMIT 1", [newPhone, phone]);
+  if (other) throw new Refusal(409, 'ALREADY_WAITING', 'A change to this number is already waiting. Your game room will answer soon.');
 
   const conn = await db.getConnection();
   try {
     await conn.beginTransaction();
-    const [saved] = await conn.query(
-      "INSERT INTO player_phone_changes (old_phone, new_phone, asked_room_id, status, created_at_utc) VALUES (?, ?, ?, 'pending', UTC_TIMESTAMP())",
-      [phone, newPhone, requestRoomId(req)],
-    );
-    const [rooms] = await conn.query("SELECT game_room_id AS id, name FROM applications WHERE phone = ? AND status = 'approved'", [phone]);
+    // Every game room gets its own request: its own supervisors decide.
+    const rooms = await roomsOf(conn, phone);
+    let first = 0;
     for (const room of rooms) {
+      const [saved] = await conn.query(
+        "INSERT INTO player_phone_changes (old_phone, new_phone, asked_room_id, status, created_at_utc) VALUES (?, ?, ?, 'pending', UTC_TIMESTAMP())",
+        [phone, newPhone, room.id],
+      );
+      first ||= saved.insertId;
       await notifySupervisors({
         connection: conn, gameRoomId: room.id, title: 'New phone number to approve',
-        message: `${room.name} asked to change their phone number.`, eventKey: `phone-change:new:${saved.insertId}`,
+        message: `${room.player} asked to change their phone number.`, eventKey: `phone-change:new:${saved.insertId}`,
         actionUrl: '/supervisor/approvals#phone-changes', metadata: { kind: 'phone_change', requestId: saved.insertId, actionLabel: 'Open the request' },
       });
     }
     await createNotification({
       connection: conn, gameRoomId: requestRoomId(req), recipientRole: 'customer', recipientId: phone, type: 'info',
       title: 'You asked to change your number',
-      message: `Your game room checks it first. The new number ends in ${ending(newPhone)}. Was this not you? Cancel it in your profile and change your password.`,
-      eventKey: `phone-change:asked:${saved.insertId}`, actionUrl: '/customer/profile', metadata: { kind: 'phone_change_asked', actionLabel: 'View my profile' },
+      message: `${rooms.length > 1 ? 'Each of your game rooms checks it' : 'Your game room checks it'} first. The new number ends in ${ending(newPhone)}. Was this not you? Cancel it in your profile and change your password.`,
+      eventKey: `phone-change:asked:${first}`, actionUrl: '/customer/profile', metadata: { kind: 'phone_change_asked', actionLabel: 'View my profile' },
     });
     await writeAuditLog({ role: 'customer', name: 'Player (from the app)', gameRoomId: requestRoomId(req) }, 'phone_change_asked', 'customer', phone, { newPhone }, conn);
     await conn.commit();
@@ -222,25 +291,25 @@ playerRouter.post('/confirm', answer('ask phone change', async (req) => {
   }
   tryLimit.clear(`from:${phone}`);
   tryLimit.clear(`to:${newPhone}`);
-  return { request: await myRequest(phone) };
+  return view(phone);
 }));
 
 playerRouter.delete('/', answer('cancel phone change', async (req) => {
   const [result] = await db.query("UPDATE player_phone_changes SET status = 'cancelled', decided_at_utc = UTC_TIMESTAMP() WHERE old_phone = ? AND status = 'pending'", [req.customerPhone]);
   if (result.affectedRows) await writeAuditLog({ role: 'customer', name: 'Player (from the app)', gameRoomId: requestRoomId(req) }, 'phone_change_cancelled', 'customer', req.customerPhone, {});
-  return { request: await myRequest(req.customerPhone) };
+  return view(req.customerPhone);
 }));
 
 // ---------- The staff ----------
 
-// Requests of players approved in this game room, with what helps to decide: deposits under both numbers.
+// This game room's own requests, with what helps to decide: deposits under both numbers.
 const SENT = "payment.game_room_id = member.game_room_id AND payment.kind = 'payment' AND LOWER(payment.transaction_type) = 'send' AND LOWER(payment.transaction_status) = 'completed'";
 const WAITING_SQL = `SELECT c.id, c.old_phone AS oldPhone, c.new_phone AS newPhone, member.name, member.player_mobile_id AS mobileId,
     DATE_FORMAT(c.created_at_utc, '%Y-%m-%dT%H:%i:%sZ') AS at,
     (SELECT COUNT(*) FROM payfe_transactions payment WHERE payment.phone = c.old_phone AND ${SENT}) AS oldDeposits,
     (SELECT COUNT(*) FROM payfe_transactions payment WHERE payment.phone = c.new_phone AND ${SENT}) AS newDeposits,
-    (SELECT COUNT(*) FROM applications other WHERE other.phone = c.old_phone AND other.status = 'approved' AND other.game_room_id <> member.game_room_id) AS otherRooms
-  FROM player_phone_changes c JOIN applications member ON member.phone = c.old_phone AND member.game_room_id = ? AND member.status = 'approved'
+    (SELECT COUNT(*) FROM applications other WHERE other.phone = c.old_phone AND other.status = 'approved' AND other.left_at IS NULL AND other.game_room_id <> member.game_room_id) AS otherRooms
+  FROM player_phone_changes c JOIN applications member ON member.phone = c.old_phone AND member.game_room_id = c.asked_room_id AND c.asked_room_id = ? AND member.status = 'approved'
   WHERE c.status = 'pending'`;
 
 async function approve(req, id) {
@@ -253,28 +322,49 @@ async function approve(req, id) {
     locked = true;
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');
     await conn.beginTransaction();
-    const [[change]] = await conn.query('SELECT id, old_phone AS oldPhone, new_phone AS newPhone, status FROM player_phone_changes WHERE id = ? FOR UPDATE', [id]);
-    if (change?.status !== 'pending') throw new Refusal(409, 'ALREADY_ANSWERED', 'This request was already answered or cancelled.');
+    const roomId = requestRoomId(req);
+    const [[change]] = await conn.query('SELECT old_phone AS oldPhone, new_phone AS newPhone, status FROM player_phone_changes WHERE id = ? AND asked_room_id = ? FOR UPDATE', [id, roomId]);
+    if (!change) throw new Refusal(404, 'NOT_FOUND', 'This request does not exist.');
+    if (change.status !== 'pending') throw new Refusal(409, 'ALREADY_ANSWERED', 'This request was already answered or cancelled.');
     const { oldPhone, newPhone } = change;
     await conn.query('SELECT phone FROM customers WHERE phone = ? FOR UPDATE', [oldPhone]);
-    const [members] = await conn.query('SELECT game_room_id AS roomId, status, name FROM applications WHERE phone = ? FOR UPDATE', [oldPhone]);
-    const here = members.find((member) => Number(member.roomId) === requestRoomId(req) && member.status === 'approved');
+    const [members] = await conn.query('SELECT game_room_id AS roomId, status, left_at AS leftAt, name FROM applications WHERE phone = ? FOR UPDATE', [oldPhone]);
+    const here = members.find((member) => Number(member.roomId) === roomId && member.status === 'approved');
     if (!here) throw new Refusal(404, 'NOT_FOUND', 'This player is not in your game room any more.');
-    if (await hasOwnAccount(conn, newPhone)) {
+    const [taken] = await conn.query('SELECT game_room_id AS roomId FROM applications WHERE phone = ?', [newPhone]);
+    const isTaken = (member) => taken.some((row) => Number(row.roomId) === Number(member.roomId));
+    if (isTaken(here) || (await hasOwnAccount(conn, newPhone) && !await areLinked(conn, oldPhone, newPhone))) {
       throw new Refusal(409, 'PHONE_TAKEN', 'Someone signed up with the new number in the meantime. Reject this request, and sort out the second account with the player first.');
     }
-    await movePlayer(conn, oldPhone, newPhone);
-    await conn.query("UPDATE player_phone_changes SET status = 'approved', decided_at_utc = UTC_TIMESTAMP(), decided_by = ? WHERE id = ?", [String(req.user.name || req.user.username || '').slice(0, 255), id]);
-    for (const member of members) {
-      // Deposits they already made with the new number count now, by the usual rules.
-      if (member.status === 'approved') await flagPlayerForPayfeRewards(conn, newPhone, member.roomId);
-      await writeAuditLog({ ...req.user, gameRoomId: member.roomId }, 'phone_changed', 'customer', newPhone, { from: oldPhone, to: newPhone }, conn);
+    // The last game room they play in: the login and whatever is left (rooms that never approved
+    // them, or that they left) goes along.
+    const others = members.filter((member) => member !== here);
+    const isLast = !others.some((member) => (member.status === 'approved' && !member.leftAt) || isTaken(member));
+    await movePlayer(conn, oldPhone, newPhone, roomId, isLast);
+    await conn.query("UPDATE player_phone_changes SET status = 'approved', decided_at_utc = UTC_TIMESTAMP(), decided_by = ? WHERE id = ?", [String(req.user.name || req.user.username || 'Supervisor').slice(0, 255), id]);
+    // Deposits they already made with the new number count now, by the usual rules.
+    await flagPlayerForPayfeRewards(conn, newPhone, roomId);
+    if (isLast) await conn.query("UPDATE player_phone_changes SET status = 'cancelled', decided_at_utc = UTC_TIMESTAMP() WHERE old_phone = ? AND status = 'pending'", [oldPhone]);
+    for (const member of isLast ? others : []) {
+      await conn.query("INSERT INTO player_phone_changes (old_phone, new_phone, asked_room_id, status, created_at_utc, decided_at_utc) VALUES (?, ?, ?, 'approved', UTC_TIMESTAMP(), UTC_TIMESTAMP())", [oldPhone, newPhone, member.roomId]);
     }
+    await writeAuditLog({ ...req.user, gameRoomId: roomId }, 'phone_changed', 'customer', newPhone, { from: oldPhone, to: newPhone }, conn);
+    const [[room]] = await conn.query('SELECT name FROM game_rooms WHERE id = ?', [roomId]);
     await createNotification({
-      connection: conn, gameRoomId: here.roomId, recipientRole: 'customer', recipientId: newPhone, type: 'success', title: 'Your phone number is changed ✅',
-      message: 'Log in with your new number and the same password. Everything you had is still here.',
+      connection: conn, gameRoomId: roomId, recipientRole: 'customer', recipientId: newPhone, type: 'success', title: 'Your phone number is changed ✅',
+      message: isLast ? 'Log in with your new number and the same password. Everything you had is still here.'
+        : `${room.name} uses your new number now. Everything you had here is still here. Your other game rooms decide for themselves: use your old number there until they approve.`,
       eventKey: `phone-change:done:${id}`, actionUrl: '/customer/profile', metadata: { kind: 'phone_change_done', actionLabel: 'View my profile' },
     });
+    // The old number still opens the other rooms: say it there too, where they are likely to look.
+    if (!isLast) {
+      const stays = others.find((member) => member.status === 'approved' && !member.leftAt);
+      if (stays) await createNotification({
+        connection: conn, gameRoomId: stays.roomId, recipientRole: 'customer', recipientId: oldPhone, type: 'success', title: `${room.name} approved your new number ✅`.slice(0, 150),
+        message: `Log in with your new number to play in ${room.name}. This number still opens your other game rooms.`,
+        eventKey: `phone-change:partly:${id}`, actionUrl: '/customer/profile', metadata: { kind: 'phone_change_partly', actionLabel: 'View my profile' },
+      });
+    }
     await conn.commit();
     return { name: here.name, newPhone };
   } catch (error) {
@@ -301,7 +391,7 @@ async function reject(req, id) {
   await writeAuditLog(req.user, 'phone_change_rejected', 'customer', change.oldPhone, { newPhone: change.newPhone });
   await createNotification({
     gameRoomId: requestRoomId(req), recipientRole: 'customer', recipientId: change.oldPhone, type: 'info', title: 'Your number was not changed',
-    message: 'Your game room did not approve the new phone number. Keep using your old one, and write to them if you have a question.',
+    message: 'This game room did not approve your new phone number. Keep using your old one here, and write to them if you have a question.',
     eventKey: `phone-change:rejected:${id}`, actionUrl: '/customer/chat', metadata: { kind: 'phone_change_rejected', actionLabel: 'Write to my game room' },
   });
   return { name: change.name };

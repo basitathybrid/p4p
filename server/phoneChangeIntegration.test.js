@@ -70,21 +70,21 @@ test('A player changes their phone number and keeps everything', { skip: !ready 
 
   // ---------- Something in every table that holds a number, whatever it is ----------
   await withoutChecks(async (conn) => {
-    for (const { tableName, columnName } of await phoneTables(conn)) {
-      const [[has]] = await conn.query('SELECT 1 AS found FROM ?? WHERE ?? = ? LIMIT 1', [tableName, columnName, OLD]);
+    for (const { tableName, columnName, perRoom } of await phoneTables(conn)) for (const roomId of perRoom ? [1, 77] : [1]) {
+      const [[has]] = await conn.query(`SELECT 1 AS found FROM ?? WHERE ?? = ?${perRoom ? ' AND game_room_id = ?' : ''} LIMIT 1`, [tableName, columnName, OLD, roomId]);
       if (has) continue;
       const [columns] = await conn.query("SELECT column_name AS name, data_type AS type, column_type AS choices, is_nullable AS nullable, column_default AS standard, extra AS extra FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = ?", [tableName]);
       const row = {};
       for (const column of columns) {
         if (/GENERATED|auto_increment/i.test(column.extra) && !/DEFAULT_GENERATED/i.test(column.extra)) continue;
         if (column.name === columnName) row[column.name] = OLD;
-        else if (column.name === 'game_room_id') row[column.name] = 1;
+        else if (column.name === 'game_room_id') row[column.name] = roomId;
         else if (column.nullable === 'YES' || column.standard !== null) continue;
         else if (column.type === 'enum') row[column.name] = column.choices.match(/'([^']*)'/)[1];
-        else if (/int|decimal|double|float/.test(column.type)) row[column.name] = 1;
+        else if (/int|decimal|double|float/.test(column.type)) row[column.name] = roomId;
         else if (/date|time/.test(column.type)) row[column.name] = column.type === 'date' ? '2026-12-20' : '2026-12-20 10:00:00';
         else if (column.type === 'json') row[column.name] = '{}';
-        else row[column.name] = `x${tableName}`.slice(0, 10);
+        else row[column.name] = `x${roomId}${tableName}`.slice(0, 10);
       }
       await conn.query('INSERT INTO ?? SET ?', [tableName, row]);
     }
@@ -136,35 +136,83 @@ test('A player changes their phone number and keeps everything', { skip: !ready 
   assert.equal((await ask('confirm')).body.request.status, 'pending');
   assert.equal((await call('DELETE', API, mine)).body.request, null);
 
-  // Said no.
-  assert.equal((await ask('confirm')).body.request.status, 'pending');
+  // One room said no, the other did not answer yet; then the player cancels the rest.
+  const [HERE, THERE] = [(await one('SELECT name FROM game_rooms WHERE id = 1')).name, 'Other Room'];
+  const answers = async (token) => { const { request: mineNow } = (await call('GET', API, token)).body; return [mineNow?.status, ...(mineNow?.rooms || []).map((room) => `${room.name} ${room.status}`)]; };
+  const both = await ask('confirm');
+  assert.deepEqual(both.body.rooms, [HERE, THERE]);
+  assert.equal(both.body.keepDays, 30);
   const waiting = async (token) => (await call('GET', '/phone-changes', token)).body.waiting;
   let [request] = await waiting(here.token);
+  assert.equal((await call('POST', `/phone-changes/${request.id}/reject`, there.token)).status, 409, 'not their request');
   assert.equal((await call('POST', `/phone-changes/${request.id}/reject`, here.token)).status, 200);
-  assert.equal((await call('GET', API, mine)).body.request.status, 'rejected');
+  assert.deepEqual(await answers(mine), ['pending', `${HERE} rejected`, `${THERE} pending`]);
+  assert.equal((await waiting(there.token)).length, 1);
+  assert.equal((await call('DELETE', API, mine)).body.request.status, 'rejected');
+  assert.equal((await waiting(there.token)).length, 0);
   assert.equal((await ask('confirm')).body.request.status, 'pending');
 
   // ---------- The staff ----------
   assert.equal((await call('GET', '/phone-changes', basic)).status, 403);
   assert.equal((await call('GET', '/phone-changes', mine)).status, 403);
   [request] = await waiting(here.token);
+  const [theirs] = await waiting(there.token);
+  assert.notEqual(theirs.id, request.id, 'each room has its own request');
   assert.deepEqual({ ...request, id: 0, at: 0, oldDeposits: 0 }, { id: 0, at: 0, oldPhone: OLD, newPhone: NEW, name: 'Mover', mobileId: 'M-1', oldDeposits: 0, newDeposits: 2, otherRooms: 1 });
   assert.equal((await waiting(there.token)).length, 1);
   await run("UPDATE applications SET status = 'pending_review' WHERE phone = ? AND game_room_id = 77", [OLD]);
   assert.equal((await waiting(there.token)).length, 0);
-  assert.equal((await call('POST', `/phone-changes/${request.id}/approve`, there.token)).status, 404, 'not their player');
+  assert.equal((await call('POST', `/phone-changes/${theirs.id}/approve`, there.token)).status, 404, 'not their player');
   await run("UPDATE applications SET status = 'approved' WHERE phone = ? AND game_room_id = 77", [OLD]);
-  const alerts = async (who, room) => Number((await one("SELECT COUNT(*) AS n FROM notifications WHERE recipient_role = 'supervisor' AND recipient_id = ? AND game_room_id = ? AND read_at IS NULL AND JSON_EXTRACT(metadata, '$.requestId') = ?", [String(who.id), room, request.id])).n);
+  assert.equal((await call('POST', `/phone-changes/${request.id}/approve`, there.token)).status, 404, 'not their request');
+  const alerts = async (who, room) => Number((await one("SELECT COUNT(*) AS n FROM notifications WHERE recipient_role = 'supervisor' AND recipient_id = ? AND game_room_id = ? AND read_at IS NULL AND JSON_EXTRACT(metadata, '$.requestId') = ?", [String(who.id), room, room === 1 ? request.id : theirs.id])).n);
   await clearDoneTasks(here.id, 1);
   assert.deepEqual([await alerts(here, 1), await alerts(there, 77)], [1, 1]);
 
-  // Someone signed up with the new number meanwhile: nothing moves.
+  // Someone signed up with the new number meanwhile: nothing moves (either room).
   await run("INSERT INTO customers (phone, password_hash) VALUES (?, 'x')", [NEW]);
   assert.equal((await call('POST', `/phone-changes/${request.id}/approve`, here.token)).body.code, 'PHONE_TAKEN');
   await run('DELETE FROM customers WHERE phone = ?', [NEW]);
 
-  // ---------- Approved ----------
+  // ---------- Approved in one room only ----------
   const tables = await phoneTables(db);
+  const inRoom = async (phone, roomId) => Object.fromEntries(await Promise.all(tables.filter((table) => table.perRoom).map(async ({ tableName, columnName }) => [`${tableName}.${columnName}`, Number((await one('SELECT COUNT(*) AS n FROM ?? WHERE ?? = ? AND game_room_id = ?', [tableName, columnName, phone, roomId])).n)])));
+  const texts77 = async (phone) => {
+    const columns = await run("SELECT c.table_name AS tableName, c.column_name AS columnName FROM information_schema.columns c JOIN information_schema.columns r ON r.table_schema = c.table_schema AND r.table_name = c.table_name AND r.column_name = 'game_room_id' WHERE c.table_schema = DATABASE() AND c.data_type IN ('varchar', 'char', 'text', 'mediumtext', 'longtext', 'json')");
+    const found = [];
+    for (const { tableName, columnName } of columns) {
+      if (['audit_logs', ...NOT_PLAYERS].includes(tableName)) continue;
+      if (Number((await one('SELECT COUNT(*) AS n FROM ?? WHERE game_room_id = 77 AND CAST(?? AS CHAR) LIKE ?', [tableName, columnName, `%${phone}%`])).n)) found.push(`${tableName}.${columnName}`);
+    }
+    return found;
+  };
+  const [first1, first77] = [await inRoom(OLD, 1), await inRoom(OLD, 77)];
+  assert.ok(Object.values(first77).every((n) => n > 0), 'every table has something to move');
+  await run("INSERT INTO notifications (recipient_role, recipient_id, title, message, event_key, game_room_id) VALUES ('customer', ?, 'T', 'M', ?, 77)", [OLD, `tier-change:${OLD}:77`]);
+  assert.equal((await call('POST', `/phone-changes/${theirs.id}/approve`, there.token)).status, 200);
+  assert.deepEqual(await inRoom(OLD, 1), first1, 'the other room is untouched');
+  assert.deepEqual(await inRoom(NEW, 77), first77);
+  assert.deepEqual(await texts77(OLD), []);
+  assert.deepEqual([await clearDoneTasks(there.id, 77) > 0, await alerts(there, 77), await alerts(here, 1)], [true, 0, 1]);
+  const signIn = (phone) => call('POST', '/auth/login', null, { phone, password: 'TestOnly123' });
+  const roomIds = async (phone) => (await signIn(phone)).body.gameRooms.map((room) => room.gameRoomId);
+  assert.deepEqual([await roomIds(OLD), await roomIds(NEW)], [[1], [77]], 'two logins until the other room answers');
+  assert.equal((await call('GET', '/customer/session', signCustomerToken(OLD, 77))).body.code, 'NUMBER_CHANGED');
+  assert.equal((await call('GET', '/customer/session', mine)).status, 200);
+  for (const token of [mine, signCustomerToken(NEW, 77)]) assert.deepEqual(await answers(token), ['pending', `${HERE} pending`, `${THERE} approved`]);
+  assert.equal((await call('POST', '/customer/game-rooms/join', mine, { roomCode: '7777777', playerMobileId: 'M' })).body.code, 'NUMBER_CHANGED', 'no second account in that room');
+  // Deposits are kept apart by room too.
+  const { loadMovedPhones } = require('./movedPhones');
+  const soon = new Date(Date.now() + 60000).toISOString();
+  assert.deepEqual([(await loadMovedPhones(db, 77))(OLD, soon), (await loadMovedPhones(db, 1))(OLD, soon)], [NEW, OLD]);
+  // The player stops the rest; another number is refused, the same one may be asked again.
+  assert.equal((await call('DELETE', API, mine)).status, 200);
+  assert.equal((await ask('code', { newPhone: '2125550825' })).body.code, 'TOO_SOON');
+  const again = await ask('confirm');
+  assert.deepEqual(again.body.request.rooms.map((room) => room.status).sort(), ['approved', 'pending']);
+  [request] = await waiting(here.token);
+
+  // ---------- Approved in the last room ----------
   const rowsOf = async (phone) => Object.fromEntries(await Promise.all(tables.map(async ({ tableName, columnName }) => [`${tableName}.${columnName}`, Number((await one('SELECT COUNT(*) AS n FROM ?? WHERE ?? = ?', [tableName, columnName, phone])).n)])));
   const points = (await call('GET', '/customer/session', mine)).body.pointsBalance;
   const before = await rowsOf(OLD);
@@ -174,15 +222,16 @@ test('A player changes their phone number and keeps everything', { skip: !ready 
   await new Promise((resolve) => { setTimeout(resolve, 1100); });
 
   // A row that is in the way stops all of it.
-  await run("INSERT INTO daily_spins (game_room_id, phone, spin_day, points, drawn_points) SELECT game_room_id, ?, spin_day, 1, 1 FROM daily_spins WHERE phone = ? LIMIT 1", [NEW, OLD]);
+  await run("INSERT INTO daily_spins (game_room_id, phone, spin_day, points, drawn_points) SELECT game_room_id, ?, spin_day, 1, 1 FROM daily_spins WHERE phone = ? AND game_room_id = 1 LIMIT 1", [NEW, OLD]);
   assert.equal((await call('POST', `/phone-changes/${request.id}/approve`, here.token)).status, 500);
   assert.deepEqual(await rowsOf(OLD), before, 'nothing moved');
-  await run('DELETE FROM daily_spins WHERE phone = ?', [NEW]);
+  await run('DELETE FROM daily_spins WHERE phone = ? AND game_room_id = 1', [NEW]);
 
-  const both = await Promise.all([1, 2].map(() => call('POST', `/phone-changes/${request.id}/approve`, here.token)));
-  assert.deepEqual(both.map((result) => result.status).sort(), [200, 409], 'two taps at once move it once');
+  const twice = await Promise.all([1, 2].map(() => call('POST', `/phone-changes/${request.id}/approve`, here.token)));
+  assert.deepEqual(twice.map((result) => result.status).sort(), [200, 409], 'two taps at once move it once');
   const after = await rowsOf(NEW);
-  for (const key of Object.keys(before)) assert.equal(after[key], before[key] + newOnes[key], key);
+  // The login and the list of devices were there already: one of each is left.
+  for (const key of Object.keys(before)) assert.equal(after[key], /^customers|home_screen/.test(key) ? 1 : before[key] + newOnes[key], key);
   assert.equal(Number((await one('SELECT updated_at = ? AS same FROM customer_usage WHERE phone = ? AND game_room_id = 1', [stamps, NEW])).same), 1);
 
   // The old number is nowhere any more, in any text of any table, but in the history.
@@ -203,7 +252,7 @@ test('A player changes their phone number and keeps everything', { skip: !ready 
     assert.equal(Number(n), 0, `${link.child} ${link.name}`);
   }
   for (let i = 0; i < 12; i += 1) assert.equal(Number((await one('SELECT @@FOREIGN_KEY_CHECKS AS on_')).on_), 1);
-  assert.deepEqual([await clearDoneTasks(here.id, 1) > 0, await clearDoneTasks(there.id, 77) > 0], [true, true]);
+  assert.equal(await clearDoneTasks(here.id, 1) > 0, true);
   assert.deepEqual([await alerts(here, 1), await alerts(there, 77)], [0, 0]);
 
   // ---------- Signing in ----------
