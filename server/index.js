@@ -10,7 +10,7 @@ const { signCustomerToken, signSupervisorToken, signBasicUserToken, requireCusto
 const { importTransactions } = require('./transactionService');
 const { writeAuditLog } = require('./auditLog');
 const { easternDateString, easternIso } = require('./easternTime');
-const { COMPLETED_DEPOSIT_SQL, depositDays, transactionWhere } = require('./transactionFilters');
+const { COMPLETED_DEPOSIT_SQL, PLAYER_TRANSACTIONS_SQL, depositDays, transactionWhere } = require('./transactionFilters');
 const { FROZEN_MESSAGE, requestRoomId, isPlayerInRoom, listMemberships, findRoomByCode, toRoomId } = require('./gameRooms');
 const { requireMaster } = require('./masterOnly');
 
@@ -1414,7 +1414,7 @@ app.get('/api/customer/transactions', requireCustomerAuth, async (req, res) => {
     let page = 1;
     if (applications[0].status === 'approved') {
       const [[{ total: transactionTotal }]] = await db.query(
-        'SELECT COUNT(*) AS total FROM transactions WHERE phone = ? AND game_room_id = ?',
+        `SELECT COUNT(*) AS total FROM transactions WHERE phone = ? AND game_room_id = ? AND ${PLAYER_TRANSACTIONS_SQL}`,
         [req.customerPhone, requestRoomId(req)],
       );
       total = Number(transactionTotal) || 0;
@@ -1423,7 +1423,7 @@ app.get('/api/customer/transactions', requireCustomerAuth, async (req, res) => {
       [transactions] = await db.query(
         `SELECT transaction_datetime, transaction_type, transaction_amount, transaction_amount_sats,
                 transaction_status, transaction_system, gr_name, transaction_id
-         FROM transactions WHERE phone = ? AND game_room_id = ? ORDER BY transaction_datetime DESC, transaction_id DESC
+         FROM transactions WHERE phone = ? AND game_room_id = ? AND ${PLAYER_TRANSACTIONS_SQL} ORDER BY transaction_datetime DESC, transaction_id DESC
          LIMIT ? OFFSET ?`,
         [req.customerPhone, requestRoomId(req), pageSize, (page - 1) * pageSize],
       );
@@ -1472,12 +1472,12 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
     const [transactionRows] = await db.query(
       `SELECT transaction_datetime, transaction_type, transaction_amount, transaction_amount_sats,
               transaction_status, transaction_system, gr_name, transaction_id
-       FROM transactions WHERE phone = ? AND game_room_id = ? ORDER BY transaction_datetime DESC LIMIT 10`,
+       FROM transactions WHERE phone = ? AND game_room_id = ? AND ${PLAYER_TRANSACTIONS_SQL} ORDER BY transaction_datetime DESC LIMIT 10`,
       [req.customerPhone, requestRoomId(req)]
     );
-    // Every transaction in the player's history; usage.transaction_count is completed ones only.
+    // Every transaction in the history the player sees; usage.transaction_count is completed ones only.
     const [[{ transactionTotal }]] = await db.query(
-      'SELECT COUNT(*) AS transactionTotal FROM transactions WHERE phone = ? AND game_room_id = ?',
+      `SELECT COUNT(*) AS transactionTotal FROM transactions WHERE phone = ? AND game_room_id = ? AND ${PLAYER_TRANSACTIONS_SQL}`,
       [req.customerPhone, requestRoomId(req)]
     );
     const [tierThresholds] = await db.query(

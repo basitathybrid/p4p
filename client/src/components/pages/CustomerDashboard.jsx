@@ -29,6 +29,7 @@ import { initials } from '../../initials'
 import { AppLayout, useAppLayout, useIsCompactLayout } from '../layout/AppLayout'
 import { CustomerMobileHome } from '../ui/CustomerMobileHome'
 import { GamesHomeBanner } from '../ui/GamePanels'
+import { transactionTone, transactionWord } from '../../transactionWords'
 import { MissionCarousel } from '../ui/MissionCarousel'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { Icon, StatusBadge } from '../ui/Icon'
@@ -263,10 +264,10 @@ function CustomerTransactionsTable({ transactions, total, showViewAll = false })
             ) : transactions.map((row) => (
               <tr key={row.transaction_id}>
                 <td>{formatActivityDate(row.transaction_datetime)}</td>
-                <td><span className="type-badge buy">{row.transaction_type.toUpperCase()}</span></td>
+                <td><span className="type-badge buy">{transactionWord(row.transaction_type)}</span></td>
                 <td>{row.transaction_system || '—'}{row.gr_name ? <><br /><small>{row.gr_name}</small></> : null}</td>
                 <td>{formatCurrency(row.transaction_amount)}</td>
-                <td><StatusBadge text={row.transaction_status.toUpperCase()} tone={transactionStatusTone(row.transaction_status)} /></td>
+                <td><StatusBadge text={transactionWord(row.transaction_status)} tone={transactionTone(row.transaction_status)} /></td>
                 <td>{row.transaction_id}</td>
               </tr>
             ))}
@@ -275,13 +276,6 @@ function CustomerTransactionsTable({ transactions, total, showViewAll = false })
       </div>
     </div>
   )
-}
-
-function transactionStatusTone(status) {
-  const value = String(status || '').trim().toLowerCase()
-  if (value === 'completed') return 'green'
-  if (['failed', 'cancelled', 'canceled', 'rejected', 'declined'].includes(value)) return 'red'
-  return 'orange'
 }
 
 // Phones and tablets: a short list instead of the wide desktop table.
@@ -301,9 +295,9 @@ function CustomerRecentTransactionsList({ transactions, title = 'Recent Transact
             return (
               <li key={row.transaction_id}>
                 <span className="cm-tx-date"><b>{when.date}</b><small>{when.time}</small></span>
-                <span className="cm-tx-game"><b>{row.gr_name || row.transaction_system || '—'}</b><small>{row.transaction_type}{row.transaction_id ? ` · #${row.transaction_id}` : ''}</small></span>
+                <span className="cm-tx-game"><b>{row.gr_name || row.transaction_system || '—'}</b><small>{transactionWord(row.transaction_type)}{row.transaction_id ? ` · #${row.transaction_id}` : ''}</small></span>
                 <span className="cm-tx-amount">{formatCurrency(row.transaction_amount)}</span>
-                <StatusBadge text={row.transaction_status.toUpperCase()} tone={transactionStatusTone(row.transaction_status)} />
+                <StatusBadge text={transactionWord(row.transaction_status)} tone={transactionTone(row.transaction_status)} />
               </li>
             )
           })}

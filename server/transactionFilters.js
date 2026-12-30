@@ -11,6 +11,10 @@ const STATUS_GROUPS = {
 // A completed payment from a player into the game room: the same rule that sets tiers.
 const COMPLETED_DEPOSIT_SQL = "t.transaction_type = 'send' AND LOWER(TRIM(t.transaction_status)) = 'completed' AND NULLIF(TRIM(t.gr_name), '') IS NOT NULL";
 
+// What players see of their own history: only money sent to the game room and received from it.
+// Old uploaded files also hold purchases and sales of Bitcoin, which are not part of Play4Perks.
+const PLAYER_TRANSACTIONS_SQL = "transaction_type IN ('send', 'receive')";
+
 function isDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
@@ -78,4 +82,4 @@ function depositDays(query, today) {
   return from || to ? { from, to } : { from: today, to: today };
 }
 
-module.exports = { depositDays, transactionWhere, COMPLETED_DEPOSIT_SQL };
+module.exports = { depositDays, transactionWhere, COMPLETED_DEPOSIT_SQL, PLAYER_TRANSACTIONS_SQL };
