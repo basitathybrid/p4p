@@ -16,9 +16,9 @@ test('customer transaction history is customer-scoped and paginated', async () =
     queries.push({ sql, params });
     if (sql.includes('SELECT status FROM applications')) return [[{ status: 'approved' }]];
     if (sql.includes('COUNT(*) AS total FROM transactions')) return [[{ total: 26 }]];
-    if (sql.includes('FROM transactions WHERE phone = ? AND game_room_id = ? ORDER BY')) return [[{
+    if (sql.includes('FROM transactions WHERE phone = ? AND game_room_id = ? AND transaction_type IN (\'send\', \'receive\') ORDER BY')) return [[{
       transaction_datetime: '2026-11-23 12:00:00',
-      transaction_type: 'buy',
+      transaction_type: 'send',
       transaction_amount: '25.00',
       transaction_amount_sats: '2500000',
       transaction_status: 'completed',
@@ -48,6 +48,8 @@ test('customer transaction history is customer-scoped and paginated', async () =
     assert.deepEqual(queries[1].params, [phone, 1]);
     assert.deepEqual(queries[2].params, [phone, 1, 25, 25]);
     assert.match(queries[2].sql, /WHERE phone = \?/);
+    // Purchases and sales are left out of the list and of its total.
+    for (const query of [queries[1], queries[2]]) assert.match(query.sql, /transaction_type IN \('send', 'receive'\)/);
     assert.match(queries[2].sql, /ORDER BY transaction_datetime DESC, transaction_id DESC/);
   } finally {
     db.query = originalQuery;
