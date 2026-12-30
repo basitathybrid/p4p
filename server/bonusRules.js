@@ -3,7 +3,7 @@
 //      no claims. Deposits from before they signed up count too; a refunded one does not. Staff
 //      can unlock a player by hand (bonus_unlocks), for older deposits we have no record of.
 //   2. A Bronze player gets at most $25 of free rewards in 30 days: missions,
-//      Daily Spin, comment rewards, promos, referrals and birthday freeplay together. Each
+//      Daily Spin, free games, comment rewards, promos, referrals and birthday freeplay together. Each
 //      player's 30 days start on the day they signed up to the room and then every 30 days, at
 //      midnight US Eastern.
 // Cashback is not free money (it comes from their own deposits), so it is never counted or cut.
@@ -99,12 +99,13 @@ async function readPlayer(conn, phone, gameRoomId, now) {
        (SELECT points_per_dollar FROM game_credit_settings WHERE game_room_id = ?) AS rate,
        (SELECT COALESCE(SUM(points), 0) FROM customer_points_ledger WHERE phone = ? AND game_room_id = ? AND created_at >= ${local})
          + (SELECT COALESCE(SUM(points), 0) FROM daily_spins WHERE phone = ? AND game_room_id = ? AND created_at >= ${local})
+         + (SELECT COALESCE(SUM(points), 0) FROM mini_game_runs WHERE phone = ? AND game_room_id = ? AND created_at >= ${local})
          + (SELECT COALESCE(SUM(points), 0) FROM feed_comment_awards WHERE phone = ? AND game_room_id = ? AND created_at >= ${local} AND status = 'given')
          + (SELECT COALESCE(SUM(points), 0) FROM promo_awards WHERE phone = ? AND game_room_id = ? AND created_at >= ${local} AND status = 'given')
          + (SELECT COALESCE(SUM(inviter_points), 0) FROM referrals WHERE inviter_phone = ? AND game_room_id = ? AND rewarded_at_utc >= ? AND status = 'rewarded')
          + (SELECT COALESCE(SUM(friend_points), 0) FROM referrals WHERE friend_phone = ? AND game_room_id = ? AND rewarded_at_utc >= ? AND status = 'rewarded') AS points,
        (SELECT COALESCE(SUM(amount), 0) FROM birthday_freeplay_grants WHERE customer_phone = ? AND game_room_id = ? AND given_at >= ${local} AND status = 'given') AS birthday`,
-    [...player, ...player, ...player, ...player, ...player, gameRoomId, ...Array(7).fill([...player, fromUtc]).flat()],
+    [...player, ...player, ...player, ...player, ...player, gameRoomId, ...Array(8).fill([...player, fromUtc]).flat()],
   );
   // A player who has not deposited since signing up may have no customer_usage row.
   const tier = row.tier || await freeTierNow(conn, gameRoomId, phone) || 'Bronze';

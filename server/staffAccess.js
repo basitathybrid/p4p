@@ -27,7 +27,7 @@ const MANAGE = {
   community: [/^\/api\/feed(?!\/manage\/rewards)(\/|$)/],
   lounge: [/^\/api\/lounge\/(reports|bans|nicknames)(\/|$)/],
   banners: [/^\/api\/(banners|room-logo)\/manage(\/|$)/],
-  games: [/^\/api\/games\/manage(\/|$)/],
+  games: [/^\/api\/games\/manage(\/|$)/, /^\/api\/mini-games\/(manage|settings)(\/|$)/],
   messages: [/^\/api\/supervisor\/messages(\/|$)/],
   analytics: [/^\/api\/supervisor\/room-numbers(\/|$)/],
   audit: [/^\/api\/supervisor\/audit-logs(\/|$)/],

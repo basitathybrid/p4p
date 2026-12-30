@@ -26,7 +26,7 @@ export const COMING_SOON = [
 
 // The free points games of the panel at the top. A game with a `play` address is one of our own, in
 // public/play: it opens on its page, /customer/games/<id>. The others say "Coming soon".
-// `points` is true only for a game whose points the server counts and gives; the rest say "Play now".
+// Their points are counted by the server: a new game needs a line in GAMES of server/miniGames.js too.
 export const MINI_GAMES = [
   { id: 'knockout-kang', name: 'Knockout Kang', play: '/play/knockout-kang/index.html' },
   { id: 'gorilla-smash', name: 'Gorilla Smash', play: '/play/gorilla-smash/index.html' },
@@ -35,6 +35,5 @@ export const MINI_GAMES = [
   { id: 'bandit-heist', name: 'Bandit Heist' },
   { id: 'rhino-rampage', name: 'Rhino Rampage' },
 ]
-export const MINI_GAMES_WEEK = { points: 500, tier: 'Bronze' }
 
 export const miniGame = (id) => MINI_GAMES.find((game) => game.play && game.id === id) || null

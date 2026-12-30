@@ -39,7 +39,7 @@ test('promos, bonuses and reward settings are view only without master access', 
     ['PUT', '/promos/first_players'], ['PUT', '/promos/happy_hour'], ['PUT', '/promos/login_bonus'], ['POST', '/promos/first_players/remove'],
     ['POST', '/promos/runs/999999/approve'], ['POST', '/promos/awards/999999/approve'], ['POST', '/promos/awards/999999/remove'],
     ['PUT', '/championship/settings'], ['POST', '/championship/remove'], ['PUT', '/championship/exclusions'], ['POST', '/championship/winner'],
-    ['PUT', '/spin/settings'], ['PUT', '/promo-picture/first_players'], ['DELETE', '/promo-picture/first_players'], ['PUT', '/cashback/settings'], ['PUT', '/referrals/settings'], ['PUT', '/game-credit/config'],
+    ['PUT', '/spin/settings'], ['PUT', '/mini-games/settings'], ['PUT', '/promo-picture/first_players'], ['DELETE', '/promo-picture/first_players'], ['PUT', '/cashback/settings'], ['PUT', '/referrals/settings'], ['PUT', '/game-credit/config'],
     ['POST', '/supervisor/tier-welcome/start'], ['PUT', '/supervisor/tier-welcome'], ['POST', '/supervisor/tier-welcome/stop'],
     ['PUT', '/tier-thresholds'], ['PUT', '/tier-period'], ['POST', `/review/customers/${phone}/tier`], ['POST', `/review/customers/${phone}/tier/revert`],
     ['PUT', `/bonus/players/${phone}`], ['POST', '/supervisor/missions'], ['PUT', '/supervisor/missions/999999'],
@@ -58,7 +58,7 @@ test('promos, bonuses and reward settings are view only without master access', 
   }
 
   // Everyone can still look.
-  for (const path of ['/promos/manage', '/championship/manage', '/spin/manage', '/cashback/manage', '/referrals/manage', '/game-credit/config', '/tier-thresholds', '/supervisor/missions', '/supervisor/tier-welcome', '/feed/manage/rewards', `/bonus/players/${phone}`]) {
+  for (const path of ['/promos/manage', '/championship/manage', '/spin/manage', '/mini-games/manage', '/cashback/manage', '/referrals/manage', '/game-credit/config', '/tier-thresholds', '/supervisor/missions', '/supervisor/tier-welcome', '/feed/manage/rewards', `/bonus/players/${phone}`]) {
     assert.equal((await call(other, 'GET', path)).status, 200, path);
   }
   // Daily work stays with every supervisor: these fail only because there is nothing to answer.

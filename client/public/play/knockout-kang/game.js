@@ -395,6 +395,7 @@ function startFight(isSample = false) {
   $('help-layer').hidden = true;
   $('display-help').hidden = true; resumeAfterDisplayHelp = false;
   engine.recoverySeed = sample ? 29 : Math.floor(Math.random() * 0x100000000);
+  if (!sample) window.P4PPoints?.start();
   engine.start(); engine.pause(); engine.drainEvents();
   releaseInputs(); countdown = 1.95; beforePause = 'running';
   $('input-hint').textContent = sample ? 'DEMO FIGHT · WATCH THE COUNTERS' : 'DUCK + PUNCH = BODY SHOT';
@@ -694,9 +695,10 @@ function consumeEvents() {
       else toast('YOUR GUARD IS BROKEN!', 'danger', .85, 3);
     }
     if (event.type === 'score') {
+      if (!sample) window.P4PPoints?.points(event.points);
       floaters.push({ x: width * .5, y: $('controls').offsetTop - 18, life: .75, text: '+1 POINT', color: '#ffdd8f' });
       if (!reducedMotion) $('points').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.16)' }, { transform: 'scale(1)' }], { duration: 190 });
-      $('announcer').textContent = `${event.points} of 20 demo points. ${event.hits} clean hits landed.`;
+      $('announcer').textContent = `${event.points} of 20 points. ${event.hits} clean hits landed.`;
     }
     if (event.type === 'difficulty') { toast(['', 'BIG TANK IS WAKING UP', 'THE COMBINATIONS GET MEANER', 'FINAL FIVE. STAY DISCIPLINED.'][event.difficulty], 'danger', 1, 3); audio.voice?.('tank', 'taunt'); }
     if (event.type === 'knockdown' || event.type === 'playerKnockdown') {
@@ -738,6 +740,7 @@ function consumeEvents() {
         try { localStorage.setItem('mr-m-best-v1', String(best)); } catch {}
       }
       const thisRun = generation;
+      if (!sample) window.P4PPoints?.end(event.points);
       window.dispatchEvent(new CustomEvent('mr-m:finish', { detail: finalResult }));
       if (thisRun === generation && typeof onFinish === 'function') {
         try { onFinish(finalResult); } catch (error) { console.error('KNOCKOUT KANG finish callback:', error); }
@@ -761,7 +764,7 @@ function showResult() {
   $('result-time').textContent = formatTime(result.totalElapsed ?? result.elapsed);
   [...$('result-progress').children].forEach((el, i) => el.classList.toggle('filled', i < result.points));
   $('replay').textContent = sample ? 'MY TURN' : 'RUN IT BACK';
-  $('announcer').textContent = `${won ? 'You win.' : 'Fight ended.'} ${result.points} demo points from ${result.hits} landed hits.`;
+  $('announcer').textContent = `${won ? 'You win.' : 'Fight ended.'} ${result.points} points from ${result.hits} landed hits.`;
 }
 
 function returnToMenu() {

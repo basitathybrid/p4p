@@ -22,7 +22,7 @@ const TOP = 100;
 const DEFAULT_RATE = 1000; // as in gameCredit.js
 const TIERS = ['Diamond', 'Gold', 'Silver', 'Bronze'];
 const REWARDS = {
-  missions: 'Daily missions', spin: 'Daily Spin', deposits: 'Points on deposits', first_players: 'First players bonus', happy_hour: 'Happy hour',
+  missions: 'Daily missions', spin: 'Daily Spin', free_games: 'Free games', deposits: 'Points on deposits', first_players: 'First players bonus', happy_hour: 'Happy hour',
   login_bonus: 'Login bonus', comments: 'Comment rewards', referrals: 'Refer a Friend', birthday: 'Birthday Freeplay', cashback: 'Cashback',
 };
 
@@ -95,6 +95,7 @@ function windowOf(column, clock, period) {
 const POINTS = [
   { source: "'missions'", table: 'customer_points_ledger', at: 'created_at' },
   { source: "'spin'", table: 'daily_spins', at: 'created_at' },
+  { source: "'free_games'", table: 'mini_game_runs', at: 'created_at', only: 'points > 0' },
   { source: "'deposits'", table: 'deposit_points', at: 'created_at' },
   { source: 'kind', table: 'promo_awards', at: 'created_at', only: "status = 'given'" },
   { source: "'comments'", table: 'feed_comment_awards', at: 'created_at', only: "status = 'given'" },

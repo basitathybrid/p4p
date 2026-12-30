@@ -38,9 +38,11 @@
 .mini-games-win strong > span { color: #f3e8ff; }
 .mini-games-win b { padding-right: .06em; font-size: 1.65em; font-weight: 800; letter-spacing: -.03em; }
 .mini-games-win em { padding-right: .06em; }
-.mini-games-win small { display: flex; align-items: center; gap: 8px; color: #ffd66b; font-size: clamp(8.500px, 2.3vw, 13px); font-weight: 700; letter-spacing: .2em; text-transform: uppercase; }
+.mini-games-win small { display: flex; align-items: center; gap: 8px; color: #ffd66b; font-size: clamp(8.500px, 2.3vw, 13px); font-weight: 700; letter-spacing: .14em; text-transform: uppercase; white-space: nowrap; }
 .mini-games-win small::before, .mini-games-win small::after { width: clamp(20px, 8vw, 90px); height: 1px; background: linear-gradient(90deg, transparent, #ffc93a); content: ''; }
 .mini-games-win small::after { transform: scaleX(-1); }
+.mini-games-win.is-waiting { visibility: hidden; }
+.mini-games-note { max-width: 520px; margin: -4px 0 0; color: #ffe3a1; font-size: clamp(12px, 3.3vw, 14px); line-height: 1.35; text-align: center; text-wrap: balance; }
 
 .games-slider { position: relative; min-width: 0; width: 100%; }
 .mini-games-row, .big-games-row { display: grid; grid-auto-flow: column; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
@@ -62,6 +64,7 @@
 .mini-games .games-arrow.is-prev { left: -4px; }
 .mini-games .games-arrow.is-next { right: -4px; }
 @media (max-width: 480px) { .mini-game-pill .is-lock { display: none; } }
+@media (max-width: 350px) { .mini-game-pill .game-mark { display: none; } }
 
 /* Search and Perk Pass */
 .games-search { display: flex; gap: 10px; }

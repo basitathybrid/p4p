@@ -33,7 +33,7 @@ export const STAFF_AREAS = [
   { id: 'community', group: 'Game room', label: 'Community Feed', note: 'Post, approve and remove posts', paths: ['/basic-user/community'], work: true },
   { id: 'lounge', group: 'Game room', label: 'Lounge Reports', note: 'Answer reports and block players', paths: ['/basic-user/lounge-reports'], work: true },
   { id: 'banners', group: 'Game room', label: 'Home Banners', note: 'Banners, logo and community name', paths: ['/basic-user/banners'], work: true },
-  { id: 'games', group: 'Game room', label: 'Arrange Games', note: 'The order players see', paths: ['/basic-user/games'], work: true },
+  { id: 'games', group: 'Game room', label: 'Arrange Games', note: 'Their order, and the points of the free games', paths: ['/basic-user/games'], work: true },
   { id: 'messages', group: 'Game room', label: 'Send a Message', note: 'Writes to all your players', paths: ['/basic-user/messages'], work: true },
   { id: 'analytics', group: 'Game room', label: 'Analytics', note: 'All numbers of this game room', paths: ['/basic-user/analytics'], work: true },
   { id: 'audit', group: 'Game room', label: 'Audit Logs', note: 'Who did what', paths: ['/basic-user/audit-logs'], work: true },

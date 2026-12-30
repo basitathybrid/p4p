@@ -7,9 +7,14 @@ import { orderGames } from '../../gameOrder'
 import { requestGameOrder } from '../../warmUpStaff'
 import { useStaffRemembered } from '../../staffMemory'
 import { notifyAuditLogUpdated } from '../../auditEvents'
+import { MasterOnly } from '../ui/MasterOnly'
+import { draftProblem, fromDraft, requestFreeGames, toDraft, TIERS } from '../../freeGameSettings'
+import { formatPoints } from '../../promos'
+import './GameCredit.css'
+import './Promos.css'
 import './SupervisorGames.css'
 
-// Master account only: the order of the games on the players' Games page and home page.
+// Master account only: the order of the games on the players' Games page and home page, and the points of the free games.
 
 function ArrangeGames() {
   const [order, setOrder] = useStaffRemembered('supervisor', 'gameOrder')
@@ -70,11 +75,86 @@ function ArrangeGames() {
   )
 }
 
+// How many points the free games give a week, for each tier.
+function FreeGamePoints() {
+  const [data, setData] = useStaffRemembered('supervisor', 'freeGames')
+  const [draft, setDraft] = useState(() => (data ? toDraft(data) : null))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const [status, setStatus] = useState('')
+
+  useEffect(() => {
+    let current = true
+    requestFreeGames('Manage')
+      .then((latest) => { if (current) { setData(latest); setDraft((typed) => typed || toDraft(latest)) } })
+      .catch((problem) => { if (current) setError(problem.message) })
+    return () => { current = false }
+  }, [setData])
+
+  if (!data || !draft) return error ? <div className="status-banner error" role="alert">{error}</div> : null
+  const problem = draftProblem(draft)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(toDraft(data))
+  const { week } = data
+  const change = (changes) => { setStatus(''); setError(''); setDraft((typed) => ({ ...typed, ...changes })) }
+
+  const save = async (event) => {
+    event.preventDefault()
+    if (problem || !dirty || saving) return
+    setSaving(true)
+    setError('')
+    try {
+      const saved = await requestFreeGames('Settings', { method: 'PUT', body: JSON.stringify(fromDraft(draft)) })
+      setData({ ...data, enabled: saved.enabled, limits: saved.limits, updatedBy: saved.updatedBy })
+      setDraft(toDraft(saved))
+      setStatus(saved.enabled ? 'Saved. Players see these limits now.' : 'Saved. The games are for practice only now.')
+      notifyAuditLogUpdated()
+    } catch (problem_) {
+      setError(problem_.message)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <section className="arrange-games free-games" aria-labelledby="free-games-title">
+      <header>
+        <h2 id="free-games-title">Free points games</h2>
+        <p>The most points a player can win each week in all free games together. A week starts on Monday, US Eastern.</p>
+      </header>
+      <MasterOnly>
+        <form onSubmit={save} noValidate>
+          <label className="gc-toggle">
+            <input type="checkbox" checked={draft.enabled} onChange={(event) => change({ enabled: event.target.checked })} />
+            <span aria-hidden="true" />
+            <em>{draft.enabled ? 'Games give points' : 'Practice only, no points'}</em>
+          </label>
+          <div className="free-games-limits">
+            {TIERS.map((tier) => (
+              <label className="pm-field" key={tier}>
+                <b>{tier}</b>
+                <span className="gc-money"><input inputMode="numeric" aria-label={`Points a week for ${tier}`} value={draft.limits[tier]} onChange={(event) => change({ limits: { ...draft.limits, [tier]: event.target.value.replace(/\D/g, '').slice(0, 7) } })} /></span>
+              </label>
+            ))}
+          </div>
+          {problem && <p className="gc-error" role="alert">{problem}</p>}
+          {status && <div className="status-banner success" role="status">{status}</div>}
+          {error && <p className="gc-error" role="alert">{error}</p>}
+          <div className="pm-actions"><button type="submit" className="gc-primary" disabled={!dirty || saving || Boolean(problem)}>{saving ? 'Saving…' : 'Save'}</button></div>
+        </form>
+      </MasterOnly>
+      <footer>
+        <b>This week: {formatPoints(week.points)} points to {formatPoints(week.players)} {week.players === 1 ? 'player' : 'players'}</b>
+        {week.top.length > 0 && <ol>{week.top.map((player) => <li key={player.phone}><span>{player.name}</span><b>{formatPoints(player.points)}</b></li>)}</ol>}
+      </footer>
+    </section>
+  )
+}
+
 export function SupervisorGamesPage() {
   return (
     <AppLayout route="supervisor">
       <div className="page-header compact"><StaffTitle picture="games">Arrange Games</StaffTitle></div>
-      <ArrangeGames />
+      <div className="games-settings"><ArrangeGames /><FreeGamePoints /></div>
     </AppLayout>
   )
 }

@@ -54,6 +54,7 @@ const referrals = require('./referrals');
 const promos = require('./promos');
 const championship = require('./championship');
 const dailySpin = require('./dailySpin');
+const miniGames = require('./miniGames');
 const pushNotifications = require('./pushNotifications');
 const passkeys = require('./passkeys');
 const { rewardMissions } = require('./commentRewards');
@@ -124,6 +125,7 @@ app.use('/api/bonus', require('./bonusRules').router);
 app.use('/api/promo-picture', require('./promoPicture').router);
 app.use('/api/push', pushNotifications.router);
 app.use('/api/spin', requireFeature('daily_spin'), dailySpin.router);
+app.use('/api/mini-games', miniGames.router);
 app.use('/api/cashback', requireFeature('cashback'), cashbackRouter);
 app.use('/api/banners', homeBannersRouter);
 app.use('/api/games', gameOrderRouter);
@@ -1797,9 +1799,10 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
             + (SELECT COUNT(*) FROM deposit_points WHERE phone = ? AND game_room_id = ? AND points > 0)
             + (SELECT COUNT(*) FROM promo_awards WHERE phone = ? AND game_room_id = ? AND status = 'given')
             + (SELECT COUNT(*) FROM daily_spins WHERE phone = ? AND game_room_id = ?)
+            + (SELECT COUNT(*) FROM mini_game_runs WHERE phone = ? AND game_room_id = ? AND points > 0)
             + (SELECT COUNT(*) FROM feed_comment_awards WHERE phone = ? AND game_room_id = ? AND status = 'given')
             + (SELECT COUNT(*) FROM (${CASHBACK_POINTS_SQL}) cashback) AS total`,
-      Array(6).fill([phone, roomId]).flat(),
+      Array(7).fill([phone, roomId]).flat(),
     );
     const pageCount = Math.max(1, Math.ceil(Number(total) / pageSize));
     const page = Math.min(Math.max(requestedPage, 1), pageCount);
@@ -1822,6 +1825,9 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
        SELECT CONCAT('spin-', id), points, DATE_FORMAT(spin_day, '%Y-%m-%d'), created_at, NULL, 0, NULL, 'daily_spin'
        FROM daily_spins WHERE phone = ? AND game_room_id = ?
        UNION ALL
+       SELECT CONCAT('game-', id), points, DATE_FORMAT(created_at, '%Y-%m-%d'), created_at, NULL, 0, NULL, CONCAT('mini_game:', game)
+       FROM mini_game_runs WHERE phone = ? AND game_room_id = ? AND points > 0
+       UNION ALL
        SELECT CONCAT('comment-', id), points, DATE_FORMAT(created_at, '%Y-%m-%d'), created_at, NULL, 0, NULL, 'comment_reward'
        FROM feed_comment_awards WHERE phone = ? AND game_room_id = ? AND status = 'given'
        UNION ALL
@@ -1829,7 +1835,7 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
        FROM (${CASHBACK_POINTS_SQL}) cashback
        ORDER BY activityDate DESC, awardedAt DESC, id DESC
        LIMIT ? OFFSET ?`,
-      [...Array(6).fill([phone, roomId]).flat(), pageSize, (page - 1) * pageSize],
+      [...Array(7).fill([phone, roomId]).flat(), pageSize, (page - 1) * pageSize],
     );
     return res.status(200).json({
       success: true,
@@ -1838,7 +1844,7 @@ app.get('/api/supervisor/customers/:phone/mission-rewards', requireSupervisorAut
         points: Number(reward.points),
         activityDate: reward.activityDate,
         awardedAt: reward.awardedAt,
-        description: reward.promo === 'daily_spin' ? 'Daily Spin' : reward.promo === 'comment_reward' ? 'Reward for commenting on a post' : reward.promo === 'cashback' ? `Cashback on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}` : reward.promo === 'login_bonus' ? promos.NAMES.login_bonus : reward.promo ? `${promos.NAMES[reward.promo]} on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}` : reward.deposit == null ? `Daily Mission Reward - ${reward.missionTitle}` : `Points on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}`,
+        description: reward.promo === 'daily_spin' ? 'Daily Spin' : reward.promo?.startsWith('mini_game:') ? `Won in ${miniGames.gameName(reward.promo.slice(10))}` : reward.promo === 'comment_reward' ? 'Reward for commenting on a post' : reward.promo === 'cashback' ? `Cashback on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}` : reward.promo === 'login_bonus' ? promos.NAMES.login_bonus : reward.promo ? `${promos.NAMES[reward.promo]} on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}` : reward.deposit == null ? `Daily Mission Reward - ${reward.missionTitle}` : `Points on a deposit of $${Number(reward.deposit).toLocaleString('en-US')}`,
         usesCurrentMissionTitle: Boolean(reward.usesCurrentMissionTitle),
       })),
       pagination: { page, pageSize, pageCount, total: Number(total) },

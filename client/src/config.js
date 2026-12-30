@@ -233,6 +233,13 @@ const config = {
       Order: `${ROOT_URL}games/order`,
       ManageOrder: `${ROOT_URL}games/manage/order`,
     },
+    MiniGames: {
+      Me: `${ROOT_URL}mini-games/me`,
+      Runs: `${ROOT_URL}mini-games/runs`,
+      Run: (id) => `${ROOT_URL}mini-games/runs/${encodeURIComponent(id)}`,
+      Manage: `${ROOT_URL}mini-games/manage`,
+      Settings: `${ROOT_URL}mini-games/settings`,
+    },
     RoomLogo: {
       Manage: `${ROOT_URL}room-logo/manage`,
       Image: (roomId, version) => `${ROOT_URL}room-logo/${encodeURIComponent(roomId)}/image?v=${encodeURIComponent(version)}`,

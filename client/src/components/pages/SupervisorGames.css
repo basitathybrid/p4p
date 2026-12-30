@@ -37,3 +37,20 @@
   .arrange-games-name { font-size: 13.5px; }
   .arrange-games-buttons button { width: 40px; }
 }
+
+.games-settings { display: grid; gap: 16px; align-items: start; }
+@media (min-width: 1200px) { .games-settings { grid-template-columns: repeat(2, minmax(0, 640px)); } }
+.free-games form { padding: 0 18px 16px; }
+.free-games .master-only .staff-view-only-note { margin: 0 18px 12px; }
+.free-games-limits { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 14px; }
+.free-games .status-banner { margin: 12px 0 0; }
+.free-games footer { padding: 13px 18px 15px; border-top: 1px solid rgba(255, 255, 255, .07); color: #fff; font-size: 14px; }
+.free-games footer ol { display: grid; gap: 6px; margin: 9px 0 0; padding: 0; list-style: none; }
+.free-games footer li { display: flex; justify-content: space-between; gap: 12px; color: #cbbde8; font-size: 13.5px; }
+.free-games footer li span { min-width: 0; overflow-wrap: anywhere; }
+.free-games footer li b { color: #ffcf55; font-variant-numeric: tabular-nums; }
+@media (max-width: 560px) {
+  .free-games form { padding: 0 14px 14px; }
+  .free-games footer { padding: 12px 14px 14px; }
+  .free-games-limits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

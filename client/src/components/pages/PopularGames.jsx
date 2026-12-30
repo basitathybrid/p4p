@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { COMING_SOON, MINI_GAMES, MINI_GAMES_WEEK, TILE_SIZES, tilePicture } from '../../data/gameTiles'
+import { COMING_SOON, MINI_GAMES, TILE_SIZES, tilePicture } from '../../data/gameTiles'
 import { POPULAR_GAMES } from '../../data/popularGames'
 import { searchGames } from '../../gameSearch'
 import { useOrderedGames } from '../../useOrderedGames'
 import { trackEvent } from '../../analytics'
+import { useGamesWeek } from '../../useGamesWeek'
 import { AppLayout } from '../layout/AppLayout'
 import { GameMark, GameMarkColors } from '../ui/GameMarks'
 import { Icon } from '../ui/Icon'
@@ -69,24 +70,31 @@ function Arrows({ slider, label }) {
 
 function MiniGames() {
   const slider = useSlider(MINI_GAMES.length)
+  // `data` is null until the first answer: the line keeps its place, empty, so nothing jumps.
+  const { data } = useGamesWeek()
+  const week = data?.week
+  const points = !data || week
   return (
     <section className={`mini-games${slider.pages > 1 ? ' is-sliding' : ''}`} aria-labelledby="mini-games-title">
       <h2 id="mini-games-title" className="mini-games-title">
         <GameMark name="coin" /><GameMark name="crown" />
-        <span className="games-gold">Free bonus <i>points</i> games</span>
+        <span className="games-gold">Free {points && <>bonus <i>points</i> </>}games</span>
         <GameMark name="crown" /><GameMark name="coin" />
       </h2>
-      <div className="mini-games-win">
-        <GameMark name="medal" />
-        <p>
-          <strong><span>Win up to</span> <b className="games-gold">{MINI_GAMES_WEEK.points}</b> <span>points per</span> <em className="games-gold">week</em></strong>
-          <small>For {MINI_GAMES_WEEK.tier} tier</small>
-        </p>
-        <GameMark name="medal" />
-      </div>
+      {points && (
+        <div className={`mini-games-win${week ? '' : ' is-waiting'}`} aria-hidden={!week}>
+          <GameMark name="medal" />
+          <p>
+            <strong><span>Win up to</span> <b className="games-gold">{(week?.limit ?? 500).toLocaleString('en-US')}</b> <span>points per</span> <em className="games-gold">week</em></strong>
+            <small>{week?.tier || 'Bronze'} tier{week && !week.message && ` · ${week.left.toLocaleString('en-US')} left`}</small>
+          </p>
+          <GameMark name="medal" />
+        </div>
+      )}
+      {week?.message && <p className="mini-games-note">{week.message}</p>}
       <div className="games-slider">
         <div className="mini-games-row" ref={slider.track}>
-          {MINI_GAMES.map(({ id, name, play, points }) => {
+          {MINI_GAMES.map(({ id, name, play }) => {
             const inside = (
               <>
                 <Picture id={id} kind="mini" />

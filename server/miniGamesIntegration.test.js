@@ -1,0 +1,148 @@
+// End to end on a real, empty database: only runs with GAMES_IT=1, NODE_ENV=test and a
+// database named *_test that has been migrated.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+
+const ready = process.env.GAMES_IT === '1' && process.env.NODE_ENV === 'test' && String(process.env.DB_NAME || '').endsWith('_test');
+
+test('Free games: points are counted by the server, up to the week’s limit', { skip: !ready && 'needs GAMES_IT=1 and a *_test database' }, async (t) => {
+  process.env.JWT_SECRET ||= 'games-integration-secret';
+  const db = require('./db');
+  const bonusRules = require('./bonusRules');
+  const readPlayer = bonusRules.readPlayer;
+  let player = { loaded: 25, byHand: false, tier: 'Silver', usedPoints: 0, birthdayDollars: 0, pointsPerDollar: 100 };
+  bonusRules.readPlayer = async () => player;
+  const { app } = require('./index');
+  const { signCustomerToken, signSupervisorToken } = require('./auth');
+  const { createSignupSession, verifySignupOtp, resetSignupState } = require('./signupService');
+  const { getPointsSummary } = require('./gameCredit');
+  const { DEFAULT_LIMITS, weekStart } = require('./miniGames');
+  const { addDays, easternDateString } = require('./easternTime');
+
+  const one = async (sql, params) => (await db.query(sql, params))[0][0];
+  const points = async (phone) => (await getPointsSummary(phone, 1)).available;
+  await resetSignupState();
+  await db.query('DELETE FROM mini_game_runs');
+  await db.query('DELETE FROM mini_game_settings');
+  const supervisor = async (name, master) => {
+    await db.query("INSERT INTO supervisors (username, email, password_hash, full_name, game_room_id, is_active, is_master) VALUES (?, ?, 'x', 'IT Super', 1, 1, ?) ON DUPLICATE KEY UPDATE is_active = 1, is_master = VALUES(is_master)", [name, `${name}@example.test`, master]);
+    return signSupervisorToken({ id: (await one('SELECT id FROM supervisors WHERE username = ?', [name])).id, username: name, name: 'IT Super', gameRoomId: 1 });
+  };
+  const [master, other] = [await supervisor('it-games', 1), await supervisor('it-games-other', 0)];
+  const room = await one('SELECT room_code FROM game_rooms WHERE id = 1');
+
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  t.after(async () => {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+    await resetSignupState();
+    await db.end();
+  });
+  const call = async (method, path, token, body) => {
+    const response = await fetch(`http://127.0.0.1:${server.address().port}/api/${path}`, {
+      method, headers: { ...(token ? { Authorization: `Bearer ${token}` } : {}), 'Content-Type': 'application/json' }, body: body && JSON.stringify(body),
+    });
+    return { status: response.status, body: await response.json() };
+  };
+  const phones = ['12125550410', '12125550411'];
+  for (const phone of phones) {
+    if (await one('SELECT phone FROM applications WHERE phone = ?', [phone])) continue;
+    const created = await createSignupSession({ roomCode: room.room_code, name: 'Games Player', phone, email: `g${phone}@example.test`, password: 'TestOnly123', playerMobileId: `G-${phone.slice(-9)}` });
+    assert.equal((await verifySignupOtp(phone, created.otpCode)).success, true);
+    await db.query("UPDATE applications SET status = 'approved' WHERE phone = ?", [phone]);
+  }
+  const [mine, theirs] = phones.map((phone) => signCustomerToken(phone, 1));
+  const begin = async (game = 'knockout-kang', token = mine) => (await call('POST', 'mini-games/runs', token, { game })).body;
+  const report = (run, body, token = mine) => call('PUT', `mini-games/runs/${run}`, token, body);
+  // As if the run had begun `seconds` ago.
+  const age = (run, seconds) => db.query('UPDATE mini_game_runs SET created_at = created_at - INTERVAL ? SECOND WHERE run_id = ?', [seconds, run]);
+
+  // Off: practice only.
+  assert.equal((await call('GET', 'mini-games/me', mine)).body.week, null);
+  assert.deepEqual([(await begin()).run, (await begin()).week], [null, null]);
+
+  // Only the master account changes the settings.
+  const on = { enabled: true, limits: DEFAULT_LIMITS };
+  assert.equal((await call('PUT', 'mini-games/settings', mine, on)).status, 403);
+  assert.equal((await call('GET', 'mini-games/manage', mine)).status, 403);
+  assert.equal((await call('PUT', 'mini-games/settings', other, on)).body.code, 'MASTER_ONLY');
+  assert.equal((await call('GET', 'mini-games/manage', other)).status, 200);
+  assert.equal((await call('PUT', 'mini-games/settings', master, { enabled: true, limits: { Bronze: 5 } })).status, 400);
+  assert.equal((await call('PUT', 'mini-games/settings', master, on)).status, 200);
+  assert.equal((await call('GET', 'mini-games/me', mine)).body.week.left, 1000);
+
+  // One point in the game is one point in the balance, and the same report twice counts once.
+  const before = await points(phones[0]);
+  const first = await begin();
+  assert.ok(first.run);
+  await age(first.run, 60);
+  assert.equal((await report(first.run, { points: 7, ended: false })).body.added, 7);
+  const same = await Promise.all(Array.from({ length: 6 }, () => report(first.run, { points: 12, ended: false })));
+  assert.equal(same.reduce((sum, answer) => sum + answer.body.added, 0), 5);
+  const last = (await report(first.run, { points: 12, ended: true })).body;
+  assert.deepEqual([last.added, last.runPoints, last.week.won, last.week.left], [0, 12, 12, 988]);
+  assert.equal(await points(phones[0]), before + 12);
+  assert.equal((await report(first.run, { points: 20, ended: true })).body.code, 'RUN_OVER');
+
+  // Cheating: too fast, too many, wrong numbers, somebody else's run, two runs at once.
+  const fast = await begin('gorilla-smash');
+  assert.equal((await report(fast.run, { points: 50, ended: false })).body.added, 0);
+  await age(fast.run, 45);
+  assert.equal((await report(fast.run, { points: 1000, ended: false })).body.added, 10);
+  for (const wrong of [{ points: -5, ended: true }, { points: 1.5, ended: true }, { points: '50', ended: true }, { points: 1e9, ended: true }, { points: 5 }]) {
+    assert.equal((await report(fast.run, wrong)).status, 400, JSON.stringify(wrong));
+  }
+  assert.equal((await report(fast.run, { points: 50, ended: true }, theirs)).status, 404);
+  assert.equal((await call('POST', 'mini-games/runs', mine, { game: 'constructor' })).status, 400);
+  const second = await begin();
+  assert.equal((await report(fast.run, { points: 50, ended: true })).body.code, 'RUN_OVER');
+  await age(second.run, 3 * 3600);
+  assert.equal((await report(second.run, { points: 20, ended: true })).body.code, 'RUN_OVER');
+
+  // The week's limit holds for all games together; a higher tier has more; next week starts again.
+  await call('PUT', 'mini-games/settings', master, { enabled: true, limits: { ...DEFAULT_LIMITS, Silver: 30 } });
+  const nearly = await begin();
+  assert.equal(nearly.week.left, 8);
+  await age(nearly.run, 60);
+  const capped = (await report(nearly.run, { points: 20, ended: true })).body;
+  assert.deepEqual([capped.added, capped.week.left, capped.week.reason], [8, 0, 'week']);
+  assert.equal((await begin()).run, null);
+  player = { ...player, tier: 'Gold' };
+  assert.equal((await begin()).week.left, 1470);
+  player = { ...player, tier: 'Silver' };
+  await db.query('UPDATE mini_game_runs SET week_start = ?', [addDays(weekStart(easternDateString()), -7)]);
+  assert.equal((await begin()).week.left, 30);
+
+  // The rules for everything free: the $25 unlock, and Bronze's $25 in 30 days.
+  player = { ...player, tier: 'Bronze', loaded: 10 };
+  const locked = await begin();
+  assert.deepEqual([locked.run, locked.week.reason], [null, 'locked']);
+  player = { ...player, loaded: 25, usedPoints: 2497 };
+  const little = await begin();
+  await age(little.run, 60);
+  assert.equal((await report(little.run, { points: 20, ended: true })).body.added, 3);
+  // These points are part of what the real rules count.
+  assert.ok((await readPlayer(db, phones[0], 1, new Date())).usedPoints >= 33);
+
+  // The staff see it in the player's history and on their own page.
+  const history = (await call('GET', `supervisor/customers/${phones[0]}/mission-rewards`, master)).body;
+  assert.ok(history.rewards.some((reward) => reward.description === 'Won in Knockout Kang' && reward.points === 12));
+  assert.equal(history.pagination.total, history.rewards.length);
+  const manage = (await call('GET', 'mini-games/manage', master)).body;
+  assert.deepEqual([manage.week.points, manage.week.players, manage.week.top[0].points], [3, 1, 3]);
+
+  // Not approved: nothing to win.
+  await db.query("UPDATE applications SET status = 'pending_review' WHERE phone = ?", [phones[1]]);
+  assert.ok(!(await call('POST', 'mini-games/runs', theirs, { game: 'knockout-kang' })).body.run);
+  await db.query("UPDATE applications SET status = 'approved' WHERE phone = ?", [phones[1]]);
+
+  // Switched off in the middle of a run: nothing more is given, and what was won stays.
+  player = { ...player, usedPoints: 0 };
+  const half = await begin();
+  await age(half.run, 60);
+  const kept = await points(phones[0]);
+  await call('PUT', 'mini-games/settings', master, { enabled: false, limits: DEFAULT_LIMITS });
+  assert.equal((await report(half.run, { points: 20, ended: true })).body.code, 'GAMES_OFF');
+  assert.equal(await points(phones[0]), kept);
+});

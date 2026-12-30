@@ -120,6 +120,7 @@ function handleEvent(event) {
     showBanner(`WAVE ${engine.state.waveIndex + 1} / 5`, w.name, `${w.count} enemies · Clear for +${w.reward} points`);
   }
   if (event.type === 'waveClear') {
+    window.P4PPoints?.points(engine.state.points);
     const s = engine.state, w = WAVES[s.waveIndex];
     if (s.waveIndex < 4) showBanner(`+${w.reward} GAME POINTS`, 'Wave cleared!', 'Catch your breath. The next crowd is coming.', 2.7);
     saveRun();
@@ -136,6 +137,7 @@ function handleEvent(event) {
   }
   if (event.type === 'pickup') toast(event.heal > 0 ? 'Banana break. Health restored!' : 'Banana collected.', 1100);
   if (event.type === 'victory' || event.type === 'defeat') {
+    window.P4PPoints?.end(engine.state.points);
     saveRun(true); clearInput(); audio.setActive(false);
     const currentRun = runNumber;
     clearTimeout(resultTimer);
@@ -161,7 +163,7 @@ function newRun() {
   ui.hud.hidden = false; ui.controls.hidden = false; ui.pauseButton.hidden = false; ui.bossHud.hidden = true;
   ui.pauseButton.setAttribute('aria-label', 'Pause game');
   audio.setActive(true, { restart: true });
-  engine.start(); updateHud();
+  window.P4PPoints?.start(); engine.start(); updateHud();
 }
 function startGame() {
   if (!startupIntro.dismissed || startupIntro.failed) return;
@@ -187,7 +189,8 @@ function returnToMenu() {
   if (!startupIntro.dismissed || startupIntro.failed) return;
   audio.setActive(false, { restart: true });
   orientationPaused = false; pendingStart = false;
-  runNumber++; clearTimeout(resultTimer); clearTimeout(toastTimer); ui.toast.hidden = true; clearInput(); clearVisualEffects(); engine.reset();
+  runNumber++; clearTimeout(resultTimer); clearTimeout(toastTimer); ui.toast.hidden = true; clearInput(); clearVisualEffects();
+  window.P4PPoints?.end(engine.state.points); engine.reset();
   for (const id of ['pauseScreen', 'results', 'howScreen', 'hud', 'controls', 'pauseButton', 'waveBanner', 'bossHud', 'comboDisplay']) ui[id].hidden = true;
   ui.menu.hidden = false; ui.startButton.focus({ preventScroll: true });
 }

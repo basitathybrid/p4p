@@ -24,6 +24,7 @@ export const LEGAL_PARTS = [
       ] },
       { title: 'Points & Rewards', text: [
         'You may earn points through eligible daily missions, referral offers and promotions while those offers are active. Each offer may have its own requirements and limits, which will be displayed in the platform.',
+        'The free games give points up to a weekly limit for your tier, shown on the Games page. A week runs from Monday to Sunday, US Eastern time.',
         'The current points-to-game-credit conversion rate is displayed in the app. For example, if the current rate is 100 points = $1 in game credit, that rate applies while displayed. Conversion rates may change.',
         'Only eligible deposits successfully completed after your Play4Perks account is created count toward rewards.',
         'Pending, failed, reversed or refunded deposits do not qualify. If a deposit is later refunded, reversed or found to be ineligible, we may remove or adjust the points, cashback or tier progress earned from it.',
@@ -33,7 +34,7 @@ export const LEGAL_PARTS = [
       { title: 'Unlocking Free Rewards', text: [
         'Free rewards are unlocked in a game room once you have loaded $25 in total there. Until then you cannot:',
         [
-          'Receive bonus points, such as from daily missions, the Daily Spin, promotions and referrals.',
+          'Receive bonus points, such as from daily missions, the Daily Spin, the free games, promotions and referrals.',
           'Receive Birthday Freeplay.',
           'Request game credit for your points.',
         ],

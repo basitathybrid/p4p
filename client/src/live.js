@@ -73,7 +73,7 @@ const typed = new Set()
 function isBusy() {
   for (const field of typed) if (!field.isConnected) typed.delete(field)
   const unsaved = [...typed].some((field) => !['INPUT', 'TEXTAREA'].includes(field.tagName) || ['checkbox', 'radio', 'file'].includes(field.type) || field.value)
-  return unsaved || Boolean(document.querySelector('dialog[open], [role="dialog"], [aria-modal="true"], video, main iframe'))
+  return unsaved || Boolean(document.querySelector('dialog[open], [role="dialog"], [aria-modal="true"], video, main iframe, .mini-game-page iframe, .game-play-stage iframe'))
 }
 
 // Everything the new version needs is there: during an installation it can be half copied, or the API off.

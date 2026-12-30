@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { getLoungeGame } from '../../data/popularGames'
 import { miniGame } from '../../data/gameTiles'
 import { GameLounge } from '../ui/GameLounge'
 import './GamePlay.css'
 import { trackEvent } from '../../analytics'
+import { gamePoints, menuNote } from '../../gamePoints'
+import { requestMiniGames, useGamesWeek } from '../../useGamesWeek'
+import config from '../../config'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
 
 // Phones, upright or turned sideways (a phone on its side is wide but short).
@@ -52,7 +55,39 @@ export function CustomerGamePlayPage() {
 
 // One of our own free games. It fills the screen and is played with the phone on its side: on an
 // upright phone the page itself is turned, so it also works with rotation lock on.
+// It tells us its points (public/play/points.js) and we tell it what they are worth.
 function MiniGame({ game }) {
+  const frame = useRef(null)
+  const { data, setWeek } = useGamesWeek()
+  const note = data && menuNote(data.week)
+  const show = useRef(() => {})
+  show.current = (texts) => {
+    const inside = frame.current?.contentWindow
+    if (inside) inside.dispatchEvent(new inside.CustomEvent('p4p:note', { detail: texts }))
+  }
+  const latestNote = useRef(null)
+  latestNote.current = note
+  useEffect(() => { if (note) show.current({ menu: note }) }, [note])
+  useEffect(() => {
+    const { Runs, Run } = config.REST_API.MiniGames
+    const run = gamePoints({
+      start: () => requestMiniGames(Runs, { method: 'POST', body: JSON.stringify({ game: game.id }) }),
+      report: (id, body, leaving) => requestMiniGames(Run(id), { method: 'PUT', body: JSON.stringify(body), keepalive: leaving }),
+      show: (texts) => show.current(texts),
+      onWeek: setWeek,
+    })
+    const listen = ({ detail }) => {
+      if (detail.type === 'ready') { if (latestNote.current) show.current({ menu: latestNote.current }) }
+      else if (['start', 'points', 'end'].includes(detail.type)) run[detail.type](Number(detail.points) || 0)
+    }
+    window.addEventListener('p4p:game', listen)
+    window.addEventListener('pagehide', run.leave)
+    return () => {
+      window.removeEventListener('p4p:game', listen)
+      window.removeEventListener('pagehide', run.leave)
+      run.leave()
+    }
+  }, [game, setWeek])
   useEffect(() => { trackEvent('open_game', { game_name: game.name, where: 'mini' }) }, [game])
   const sideways = useMedia('(orientation: portrait) and (pointer: coarse)')
   // On touch screens it fills the screen already. The browser's own full screen would undo our
@@ -60,7 +95,7 @@ function MiniGame({ game }) {
   const touch = useMedia('(pointer: coarse)')
   return (
     <div className={`mini-game-page${sideways ? ' is-sideways' : ''}`}>
-      <iframe src={game.play} title={`${game.name} game`} allow={touch ? "autoplay; fullscreen 'none'" : 'autoplay; fullscreen'} />
+      <iframe ref={frame} src={game.play} title={`${game.name} game`} allow={touch ? "autoplay; fullscreen 'none'" : 'autoplay; fullscreen'} />
       <Link to="/customer/games" className="mini-game-back" aria-label="Back to games">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
       </Link>

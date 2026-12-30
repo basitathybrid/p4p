@@ -2182,6 +2182,42 @@ const MIGRATIONS = [
       await conn.query('ALTER TABLE basic_users MODIFY COLUMN access_areas VARCHAR(1000) NULL');
     },
   },
+  {
+    // The free points games (miniGames.js). `points` is what the player has (converted when $1 becomes
+    // another number of points), `earned_points` stays what was won, for the weekly limit, and
+    // `seen_points` is how far the run itself got. Only Freeplay Kingz (room 1) starts with points on:
+    // every other game room's own master decides that.
+    id: '091_mini_games',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS mini_game_settings (
+        game_room_id INT UNSIGNED PRIMARY KEY,
+        enabled TINYINT(1) NOT NULL DEFAULT 0,
+        limits JSON NOT NULL,
+        updated_by VARCHAR(255) NULL,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        CONSTRAINT fk_mini_game_settings_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS mini_game_runs (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        run_id CHAR(36) NOT NULL,
+        game_room_id INT UNSIGNED NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        game VARCHAR(40) NOT NULL,
+        week_start DATE NOT NULL,
+        points INT UNSIGNED NOT NULL DEFAULT 0,
+        earned_points INT UNSIGNED NOT NULL DEFAULT 0,
+        seen_points INT UNSIGNED NOT NULL DEFAULT 0,
+        ended TINYINT(1) NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_mini_game_runs_run (run_id),
+        KEY idx_mini_game_runs_player (game_room_id, phone, week_start),
+        KEY idx_mini_game_runs_week (game_room_id, week_start),
+        CONSTRAINT fk_mini_game_runs_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query(`INSERT IGNORE INTO mini_game_settings (game_room_id, enabled, limits)
+        SELECT id, 1, '{"Bronze":500,"Silver":1000,"Gold":1500,"Diamond":2500}' FROM game_rooms WHERE id = 1`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

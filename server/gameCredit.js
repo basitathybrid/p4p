@@ -51,7 +51,7 @@ function cleanText(value, maxLength) {
   return text.length > maxLength ? null : text;
 }
 
-// My Points in one game room = points earned there from missions, deposits, promos, daily spins, comment rewards, referrals and cashback, minus points held by
+// My Points in one game room = points earned there from missions, deposits, promos, daily spins, free games, comment rewards, referrals and cashback, minus points held by
 // pending requests and used by completed ones there. Each room's points are separate, and those from
 // before the player last deleted the room from their list are gone.
 // Cashback stays stored in dollars and cents and is turned into points here, at the rate of now:
@@ -66,6 +66,7 @@ async function getPointsSummary(phone, gameRoomId, executor = db) {
          + (SELECT COALESCE(SUM(points), 0) FROM deposit_points WHERE phone = ? AND game_room_id = ? AND created_at > ${leftSql('left_at', 'deposit_points.phone', 'deposit_points.game_room_id')})
          + (SELECT COALESCE(SUM(points), 0) FROM promo_awards WHERE phone = ? AND game_room_id = ? AND created_at > ${leftSql('left_at', 'promo_awards.phone', 'promo_awards.game_room_id')} AND status = 'given')
          + (SELECT COALESCE(SUM(points), 0) FROM daily_spins WHERE phone = ? AND game_room_id = ? AND created_at > ${leftSql('left_at', 'daily_spins.phone', 'daily_spins.game_room_id')})
+         + (SELECT COALESCE(SUM(points), 0) FROM mini_game_runs WHERE phone = ? AND game_room_id = ? AND created_at > ${leftSql('left_at', 'mini_game_runs.phone', 'mini_game_runs.game_room_id')})
          + (SELECT COALESCE(SUM(points), 0) FROM feed_comment_awards WHERE phone = ? AND game_room_id = ? AND created_at > ${leftSql('left_at', 'feed_comment_awards.phone', 'feed_comment_awards.game_room_id')} AND status = 'given')
          + (SELECT FLOOR(GREATEST(0,
               (SELECT COALESCE(SUM(amount), 0) FROM cashback_deposits WHERE phone = ? AND game_room_id = ? AND deposited_at > ${leftSql('left_at_eastern', 'cashback_deposits.phone', 'cashback_deposits.game_room_id')})
@@ -73,7 +74,7 @@ async function getPointsSummary(phone, gameRoomId, executor = db) {
             ) * COALESCE((SELECT points_per_dollar FROM game_credit_settings WHERE game_room_id = ?), ${DEFAULT_RATE}))) AS earned,
        (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND created_at > ${leftSql('left_at', 'game_credit_requests.customer_phone', 'game_credit_requests.game_room_id')} AND status = 'pending') AS held,
        (SELECT COALESCE(SUM(points), 0) FROM game_credit_requests WHERE customer_phone = ? AND game_room_id = ? AND created_at > ${leftSql('left_at', 'game_credit_requests.customer_phone', 'game_credit_requests.game_room_id')} AND status = 'completed') AS used`,
-    [...Array(9).fill([phone, gameRoomId]).flat(), gameRoomId, ...Array(2).fill([phone, gameRoomId]).flat()],
+    [...Array(10).fill([phone, gameRoomId]).flat(), gameRoomId, ...Array(2).fill([phone, gameRoomId]).flat()],
   );
   const earned = Number(row.earned) || 0;
   const held = Number(row.held) || 0;
@@ -94,6 +95,7 @@ async function convertPoints(conn, gameRoomId, from, to) {
   await conn.query('UPDATE deposit_points SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
   await conn.query('UPDATE promo_awards SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
   await conn.query('UPDATE daily_spins SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
+  await conn.query('UPDATE mini_game_runs SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
   await conn.query('UPDATE feed_comment_awards SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
   // A comment reward is promised in dollars, so the ones still running follow the new rate too.
   await conn.query('UPDATE feed_comment_rewards SET points = amount_dollars * ? WHERE game_room_id = ?', [to, gameRoomId]);
