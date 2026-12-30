@@ -11,7 +11,7 @@ test('not with less movement asked for, nor on a slow or saving connection', () 
 })
 
 test('sharp on phones, and never too much to draw on big screens', () => {
-  assert.equal(sharpness(390, 844, 3), 2)
+  assert.equal(sharpness(390, 844, 3), 2.5)
   assert.ok(sharpness(1440, 900, 2) * 1440 * sharpness(1440, 900, 2) * 900 <= 2600001)
   assert.equal(sharpness(1366, 768, 1), 1)
 })

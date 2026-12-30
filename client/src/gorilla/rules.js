@@ -7,7 +7,7 @@ export function mayPlay({ still = false, connection = null } = {}) {
 
 // How finely it is drawn: sharp, but never more points than an ordinary phone or computer can move.
 const MOST_POINTS = 2600000
-export const sharpness = (width, height, ratio = 1) => Math.min(2, Math.max(1, ratio), Math.max(.75, Math.sqrt(MOST_POINTS / (width * height))))
+export const sharpness = (width, height, ratio = 1) => Math.min(2.5, Math.max(1, ratio), Math.max(.75, Math.sqrt(MOST_POINTS / (width * height))))
 
 // Where he comes out: the room's logo, or the middle of the screen when it is out of sight.
 export function startPlace(rect, width, height) {
