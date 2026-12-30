@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { notifyAuditLogUpdated } from '../../auditEvents'
-import { STAFF_AREAS, isUsualAccess, toggleArea } from '../../staffAccess'
+import { AREA_GROUPS, STAFF_AREAS, accessText, isUsualAccess, toggleArea } from '../../staffAccess'
 import { Icon } from '../ui/Icon'
 import { RoomLinkBox } from '../ui/RoomLinkBox'
 import './SupervisorStaff.css'
@@ -127,14 +127,20 @@ function AccessForm({ person, busy, onSave, onClose }) {
         <b>What {person.name} can open</b>
         <button type="button" onClick={() => setChosen(all ? [] : STAFF_AREAS.map((area) => area.id))}>{all ? 'Clear all' : 'Choose all'}</button>
       </div>
-      <div className="staff-access-list">
-        {STAFF_AREAS.map((area) => (
-          <label key={area.id}>
-            <input type="checkbox" checked={chosen.includes(area.id)} disabled={busy} onChange={() => setChosen((current) => toggleArea(current, area.id))} />
-            <span><b>{area.label}</b><small>{area.note}</small></span>
-          </label>
-        ))}
-      </div>
+      <p className="staff-access-note">They can do everything on the pages you tick, as you can. You are responsible for it; the Audit Logs show their name.</p>
+      {AREA_GROUPS.map((group) => (
+        <fieldset key={group} className="staff-access-group">
+          <legend>{group}</legend>
+          <div className="staff-access-list">
+            {STAFF_AREAS.filter((area) => area.group === group).map((area) => (
+              <label key={area.id}>
+                <input type="checkbox" checked={chosen.includes(area.id)} disabled={busy} onChange={() => setChosen((current) => toggleArea(current, area.id))} />
+                <span><b>{area.label}</b><small>{area.note}</small></span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      ))}
       {!chosen.length && <p className="staff-access-none">Choose at least one. To stop someone completely, use Switch off.</p>}
       <div className="staff-add-actions">
         <button type="submit" className="primary-btn" disabled={busy || !chosen.length}>Save access</button>
@@ -143,8 +149,6 @@ function AccessForm({ person, busy, onSave, onClose }) {
     </form>
   )
 }
-
-const accessLine = (person) => STAFF_AREAS.filter((area) => person.access.includes(area.id)).map((area) => area.label).join(', ')
 
 // One of the small buttons on a person's card. tone: '' or 'danger'.
 function RowButton({ icon, tone = '', children, ...rest }) {
@@ -164,7 +168,7 @@ function StaffRow({ person, busy, canSetMaster, onReset, onSwitch, onDelete, onM
           {person.isYou && <span className="staff-you">You</span>}
         </b>
         <small>{person.username} · {person.email}</small>
-        {limited && <small className="staff-access-line">Can open: {accessLine(person)}</small>}
+        {limited && <small className="staff-access-line">Can open: {accessText(person.access)}</small>}
       </div>
       <span className={`staff-role staff-role-${person.role}`}>{roleName(person)}</span>
       <span className={`staff-state${person.isActive ? '' : ' is-off'}`}>{person.isActive ? 'On' : 'Switched off'}</span>

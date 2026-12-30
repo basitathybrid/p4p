@@ -1,3 +1,4 @@
+import { staffPath } from '../../staffRole'
 import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { AppLayout } from '../layout/AppLayout'
@@ -85,7 +86,7 @@ function FeedTab({ summary, openApprovals }) {
           role={ROLE}
           post={post}
           inlineComments
-          commentsLink={`/supervisor/community/${post.id}`}
+          commentsLink={staffPath(`/supervisor/community/${post.id}`)}
           onDeleted={(gone) => { setPosts((list) => list.filter((item) => item.id !== gone.id)); notifyAuditLogUpdated() }}
         />
       ))}

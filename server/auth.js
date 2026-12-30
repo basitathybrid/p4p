@@ -1,7 +1,7 @@
 const jwt = require('jsonwebtoken');
 const gameRooms = require('./gameRooms');
 
-const { mayOpen } = require('./staffAccess');
+const { mayManage, mayOpen } = require('./staffAccess');
 const { recentlyMoved } = require('./movedPhones');
 
 const { roomIdFromPayload } = gameRooms;
@@ -66,7 +66,7 @@ function requireAuth(requiredRole) {
     try {
       const payload = jwt.verify(token, JWT_SECRET);
 
-      if (requiredRole && payload.role !== requiredRole) {
+      if (requiredRole && !(Array.isArray(requiredRole) ? requiredRole : [requiredRole]).includes(payload.role)) {
         return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied for this account role.' });
       }
 
@@ -130,7 +130,13 @@ function requireCustomerAuth(req, res, next) {
 }
 
 function requireSupervisorAuth(req, res, next) {
-  return requireAuth('supervisor')(req, res, next);
+  return requireAuth(['supervisor', 'basic'])(req, res, () => {
+    if (req.user.role === 'supervisor') return next();
+    // A basic user only where the room's master handed this work to them.
+    if (!mayManage(req.staffAccess, req.originalUrl)) return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied for this account role.' });
+    req.supervisorUser = req.user;
+    return next();
+  });
 }
 
 function requireBasicUserAuth(req, res, next) {

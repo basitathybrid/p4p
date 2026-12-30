@@ -1,3 +1,4 @@
+import { staffToken } from '../../staffRole'
 import { useState } from 'react'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
@@ -23,7 +24,7 @@ export function TierPeriodForm({ days, onSaved }) {
     try {
       const response = await fetch(config.REST_API.Tiers.Period, {
         method: 'PUT',
-        headers: { Authorization: `Bearer ${localStorage.getItem('p4p_supervisor_token')}`, 'Content-Type': 'application/json' },
+        headers: { Authorization: `Bearer ${staffToken()}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ days: value }),
       })
       const data = await response.json()

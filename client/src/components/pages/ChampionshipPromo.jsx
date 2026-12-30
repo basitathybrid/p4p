@@ -1,3 +1,4 @@
+import { staffToken } from '../../staffRole'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
@@ -18,7 +19,7 @@ const API = config.REST_API.Championship
 async function request(url, method = 'GET', body) {
   const response = await fetch(url, {
     cache: 'no-store', method, body: body && JSON.stringify(body),
-    headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${localStorage.getItem('p4p_supervisor_token')}` },
+    headers: { ...(body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${staffToken()}` },
   })
   const data = await response.json().catch(() => null)
   if (!response.ok) throw new Error(data?.message || 'Something went wrong. Please try again.')
@@ -42,7 +43,7 @@ export function useChampionship() {
 async function sendPicture(picture) {
   const response = await fetch(config.REST_API.Promos.Picture('championship'), {
     method: picture ? 'PUT' : 'DELETE', body: picture?.blob,
-    headers: { ...(picture ? { 'Content-Type': picture.type } : {}), Authorization: `Bearer ${localStorage.getItem('p4p_supervisor_token')}` },
+    headers: { ...(picture ? { 'Content-Type': picture.type } : {}), Authorization: `Bearer ${staffToken()}` },
   })
   const data = await response.json().catch(() => null)
   if (!response.ok) throw new Error(data?.message || 'The picture could not be saved. Please try again.')

@@ -1,3 +1,4 @@
+import { tokenRole } from './staffRole'
 import { useEffect, useState } from 'react'
 import config from './config'
 import { linkedRoomCode } from './gameRooms'
@@ -18,7 +19,7 @@ export { featureForPath, isChatLocked, isOn, isPathOn } from './roomFeaturePaths
 
 function tokenFor(role) {
   if (typeof window === 'undefined') return null
-  return role ? window.localStorage.getItem(TOKEN_KEYS[role]) : null
+  return role ? window.localStorage.getItem(TOKEN_KEYS[tokenRole(role)]) : null
 }
 
 // Visitors who came from a client's room link see that room's features.

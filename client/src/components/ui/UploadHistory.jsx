@@ -1,3 +1,4 @@
+import { staffToken } from '../../staffRole'
 import { useEffect, useState } from 'react'
 import config from '../../config'
 
@@ -12,7 +13,7 @@ export function UploadHistory({ version }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    const token = localStorage.getItem('p4p_supervisor_token')
+    const token = staffToken()
     setState((current) => ({ ...current, loading: true, error: '' }))
     fetch(`${config.REST_API.Uploads.History}?page=${page}`, {
       headers: token ? { Authorization: `Bearer ${token}` } : {}, signal: controller.signal,

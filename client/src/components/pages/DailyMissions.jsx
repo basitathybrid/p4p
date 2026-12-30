@@ -1,3 +1,4 @@
+import { staffToken } from '../../staffRole'
 import { useEffect, useMemo, useState } from 'react'
 import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
@@ -111,7 +112,7 @@ function SupervisorMissions({ readOnly = false }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    const token = window.localStorage.getItem(readOnly ? 'p4p_basic_token' : 'p4p_supervisor_token')
+    const token = staffToken()
 
     fetch(config.REST_API.Supervisor.Missions, {
       headers: { Authorization: `Bearer ${token}` },
@@ -137,7 +138,7 @@ function SupervisorMissions({ readOnly = false }) {
     setMissionError('')
     setUpdatingMissionId(mission.id)
     try {
-      const token = window.localStorage.getItem('p4p_supervisor_token')
+      const token = staffToken()
       const response = await fetch(`${config.REST_API.Supervisor.Missions}/${mission.id}/status`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
@@ -168,7 +169,7 @@ function SupervisorMissions({ readOnly = false }) {
     setDeleteError('')
     setDeleting(true)
     try {
-      const token = window.localStorage.getItem('p4p_supervisor_token')
+      const token = staffToken()
       const response = await fetch(`${config.REST_API.Supervisor.Missions}/${mission.id}`, {
         method: 'DELETE',
         headers: { Authorization: `Bearer ${token}` },
@@ -224,7 +225,7 @@ function SupervisorMissions({ readOnly = false }) {
       status: missionForm.status,
     }
     try {
-      const token = window.localStorage.getItem('p4p_supervisor_token')
+      const token = staffToken()
       const response = await fetch(
         editingMission
           ? `${config.REST_API.Supervisor.Missions}/${editingMission.id}`

@@ -1,3 +1,4 @@
+import { tokenRole } from './staffRole.js'
 import { useCallback, useState } from 'react'
 
 // What a supervisor's or basic user's Home showed last, so coming back to it shows the same at once while
@@ -7,7 +8,7 @@ const TOKEN_KEYS = { supervisor: 'p4p_supervisor_token', basic: 'p4p_basic_token
 const entries = new Map()
 
 const deviceStorage = () => (typeof window === 'undefined' ? null : window.localStorage)
-const tokenOf = (role, storage) => (storage && TOKEN_KEYS[role] ? storage.getItem(TOKEN_KEYS[role]) : null)
+const tokenOf = (role, storage) => (storage && TOKEN_KEYS[role] ? storage.getItem(TOKEN_KEYS[tokenRole(role)]) : null)
 
 export function recallStaffData(role, key, storage = deviceStorage()) {
   const token = tokenOf(role, storage)

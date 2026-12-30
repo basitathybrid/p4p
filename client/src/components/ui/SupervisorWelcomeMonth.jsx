@@ -1,3 +1,4 @@
+import { staffToken } from '../../staffRole'
 import { useCallback, useEffect, useState } from 'react'
 import config from '../../config'
 import { Icon } from './Icon'
@@ -17,7 +18,7 @@ const FREE_TIERS = ['Silver', 'Gold', 'Diamond']
 const REFRESH_MS = 30 * 1000
 
 function headers(json = false) {
-  const token = localStorage.getItem('p4p_supervisor_token')
+  const token = staffToken()
   return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...(json ? { 'Content-Type': 'application/json' } : {}) }
 }
 

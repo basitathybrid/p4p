@@ -1,3 +1,5 @@
+import { staffPath, staffToken } from '../../staffRole'
+import { mayOpenPage, useStaffAccess } from '../../staffAccess'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import config from '../../config'
@@ -30,7 +32,7 @@ async function request(url, options = {}) {
   const response = await fetch(url, {
     cache: 'no-store',
     ...options,
-    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${localStorage.getItem('p4p_supervisor_token')}` },
+    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${staffToken()}` },
   })
   const data = await response.json().catch(() => null)
   if (!response.ok) throw new Error(data?.message || 'Something went wrong. Please try again.')
@@ -441,6 +443,7 @@ function SupervisorPromos() {
   const runId = Number(params.get('winners')) || null
   const postId = Number(params.get('comments')) || null
   const { features } = useRoomFeatures('supervisor')
+  const access = useStaffAccess()
   const comments = useCommentRewards(isOn(features, 'community_feed'))
   const { contest, load: loadContest, send: sendContest } = useChampionship()
   const navigate = useNavigate()
@@ -473,11 +476,11 @@ function SupervisorPromos() {
     { key: 'happy_hour', label: PROMO_NAMES.happy_hour, icon: 'clock' },
     { key: 'login_bonus', label: PROMO_NAMES.login_bonus, icon: 'spark' },
     ...(comments.data ? [{ key: 'comment', label: 'Comment Reward', icon: 'message' }] : []),
-    ...(isOn(features, 'referrals') ? [{ key: 'referrals', label: 'Referral Bonus', icon: 'users' }] : []),
+    ...(isOn(features, 'referrals') && mayOpenPage(access, staffPath('/supervisor/referrals')) ? [{ key: 'referrals', label: 'Referral Bonus', icon: 'users' }] : []),
     ...(contest ? [{ key: 'championship', label: 'Referral Championship', icon: 'trophy' }] : []),
   ]
   const add = (type) => {
-    if (type === 'referrals') { navigate('/supervisor/referrals'); return }
+    if (type === 'referrals') { navigate(staffPath('/supervisor/referrals')); return }
     setShow('all')
     setSearch('')
     setChosen(type)

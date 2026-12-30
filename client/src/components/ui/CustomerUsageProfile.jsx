@@ -1,3 +1,4 @@
+import { tokenRole } from '../../staffRole'
 import { useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { notifyAuditLogUpdated, CUSTOMER_STATUS_UPDATED_EVENT } from '../../auditEvents'
@@ -49,7 +50,7 @@ export function CustomerUsageProfile({ phone, role }) {
       return
     }
 
-    const token = localStorage.getItem(role === 'supervisor' ? 'p4p_supervisor_token' : 'p4p_basic_token')
+    const token = localStorage.getItem(`p4p_${tokenRole(role)}_token`)
     const controller = new AbortController()
     const signature = `${role}:${phone}:${currentPage}`
     let eventKey = pageSelection.current.signature === signature ? pageSelection.current.eventKey : ''

@@ -1,3 +1,4 @@
+import { tokenRole } from '../../staffRole'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { shrinkIdPhoto } from '../../bannerImage'
@@ -26,7 +27,7 @@ const MAX_ID_BYTES = 10 * 1024 * 1024
 const ID_FILE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
 
 function authHeaders(role) {
-  const token = localStorage.getItem(role === 'supervisor' ? 'p4p_supervisor_token' : role === 'basic' ? 'p4p_basic_token' : 'p4p_customer_token')
+  const token = localStorage.getItem(`p4p_${tokenRole(role)}_token`)
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 

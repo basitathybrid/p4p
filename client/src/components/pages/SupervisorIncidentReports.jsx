@@ -1,3 +1,4 @@
+import { onBasicPages, staffToken } from '../../staffRole'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMasterAccess } from '../../bannerAccess'
@@ -18,7 +19,7 @@ const API = `${config.REST_API.Support.Base}/incident-reports`
 const STATES = { open: 'Waiting for a manager', done: 'Solved', cancelled: 'Not needed any more' }
 
 async function load(params) {
-  const response = await fetch(`${API}?${new URLSearchParams(params)}`, { cache: 'no-store', headers: { Authorization: `Bearer ${localStorage.getItem('p4p_supervisor_token')}` } })
+  const response = await fetch(`${API}?${new URLSearchParams(params)}`, { cache: 'no-store', headers: { Authorization: `Bearer ${staffToken()}` } })
   const data = await response.json().catch(() => null)
   if (!response.ok) throw new Error(data?.message || 'Something went wrong. Please try again.')
   return data
@@ -44,7 +45,7 @@ function Report({ report, owner, opened }) {
         </dl>
       )}
       {report.status === 'done' && <small>Solved by {report.finishedBy} in {took(report)}</small>}
-      {report.here && <Link className="ir-chat" to={`/supervisor/chat?help=${report.id}`}><Icon name="message" />Open the chat</Link>}
+      {report.here && !onBasicPages() && <Link className="ir-chat" to={`/supervisor/chat?help=${report.id}`}><Icon name="message" />Open the chat</Link>}
     </li>
   )
 }

@@ -1,3 +1,4 @@
+import { staffToken } from '../../staffRole'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import config from '../../config'
@@ -99,7 +100,7 @@ function DeletePlayer({ customer, onDeleted, onClose }) {
     try {
       const response = await fetch(config.REST_API.Supervisor.DeletePlayer(customer.phone), {
         method: 'DELETE',
-        headers: { Authorization: `Bearer ${localStorage.getItem('p4p_supervisor_token')}` },
+        headers: { Authorization: `Bearer ${staffToken()}` },
       })
       const data = await response.json().catch(() => null)
       if (!response.ok) throw new Error(data?.message || 'Unable to delete the player.')
@@ -161,7 +162,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
   }, [selectedPhone])
 
   useEffect(() => {
-    const token = localStorage.getItem('p4p_supervisor_token')
+    const token = staffToken()
     const controller = new AbortController()
     const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== ''))
     const timer = setTimeout(() => fetch(`${config.REST_API.Supervisor.Customers}?${query}`, {
@@ -209,7 +210,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
     setSavingProfile(true)
     setProfileStatus({ type: 'idle', message: '' })
     try {
-      const token = localStorage.getItem('p4p_supervisor_token')
+      const token = staffToken()
       const response = await fetch(config.REST_API.Review.GetApplicationByPhone(selectedCustomer.phone), {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -235,7 +236,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
     setChangingStatus(true)
     setProfileStatus({ type: 'idle', message: '' })
     try {
-      const token = localStorage.getItem('p4p_supervisor_token')
+      const token = staffToken()
       const response = await fetch(config.REST_API.Internal.CustomerStatus(selectedCustomer.phone), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
@@ -268,7 +269,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
     setExporting('table')
     setExportError('')
     try {
-      const token = localStorage.getItem('p4p_supervisor_token')
+      const token = staffToken()
       const query = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== ''))
       query.set('export', 'csv')
       const queryString = query.toString()

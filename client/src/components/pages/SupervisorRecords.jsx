@@ -1,3 +1,5 @@
+import { onBasicPages, staffPath, staffToken } from '../../staffRole'
+import { mayOpenPage, useStaffAccess } from '../../staffAccess'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
@@ -21,7 +23,7 @@ import { useIsMasterSupervisor, useMasterAccess } from '../../bannerAccess'
 import { useRefreshes } from '../../live'
 
 function supervisorHeaders() {
-  const token = localStorage.getItem('p4p_supervisor_token')
+  const token = staffToken()
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
@@ -191,10 +193,11 @@ function SupervisorTierRules() {
     return () => controller.abort()
   }, [refreshes])
   if (!data || isMaster === null) return null
-  return <StaffTierRules who={platformOwner ? 'grandmaster' : isMaster ? 'master' : 'supervisor'} days={data.periodDays} tiers={data.thresholds} rates={cashback?.enabled ? cashback.rates : null} />
+  return <StaffTierRules who={onBasicPages() ? 'given' : platformOwner ? 'grandmaster' : isMaster ? 'master' : 'supervisor'} days={data.periodDays} tiers={data.thresholds} rates={cashback?.enabled ? cashback.rates : null} />
 }
 
 export function SupervisorTierManagement() {
+  const access = useStaffAccess()
   const isMaster = useIsMasterSupervisor()
   const cashback = useCashbackRates()
   const [thresholds, setThresholds] = useState(() => thresholdsForEditing(DEFAULT_THRESHOLDS))
@@ -258,11 +261,12 @@ export function SupervisorTierManagement() {
         if (!controller.signal.aborted) setLoadingThresholds(false)
       })
 
-    fetch(config.REST_API.Review.Applications, { headers: supervisorHeaders(), signal: controller.signal })
+    // The list to choose a player from. A basic user reads it where they read players.
+    fetch(onBasicPages() ? config.REST_API.Supervisor.Customers : config.REST_API.Review.Applications, { headers: supervisorHeaders(), signal: controller.signal })
       .then(async (response) => {
         const data = await response.json()
         if (!response.ok) throw new Error(data.message || 'Unable to load approved customers.')
-        setApprovedCustomers((data.applications || []).filter((application) => application.status === 'approved'))
+        setApprovedCustomers((data.applications || data.customers || []).filter((application) => application.status === 'approved'))
       })
       .catch(() => {
         if (!controller.signal.aborted) setApprovedCustomers([])
@@ -397,7 +401,7 @@ export function SupervisorTierManagement() {
         {cashback && (
           <p className="threshold-cashback-note">
             <span>{cashback.enabled ? 'Players earn this cashback on every deposit. While a free tier is on, everyone earns at least its rate.' : 'Cashback is switched off, so players earn none now.'}</span>
-            <Link to="/supervisor/cashback?tab=settings">{isMaster ? 'Change cashback' : 'See cashback'}</Link>
+            {mayOpenPage(access, staffPath('/supervisor/cashback')) && <Link to={staffPath('/supervisor/cashback?tab=settings')}>{isMaster ? 'Change cashback' : 'See cashback'}</Link>}
           </p>
         )}
         {periodDays && <TierPeriodForm days={periodDays} onSaved={setPeriodDays} />}

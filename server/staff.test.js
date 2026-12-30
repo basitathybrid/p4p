@@ -286,7 +286,7 @@ test("a master gets their own room's player link; other staff get nothing", asyn
 });
 
 test('what a basic user may open: only what is chosen, and nothing unknown', () => {
-  const { AREAS, USUAL, mayOpen, readAreas, storedAreas, toColumns, effectiveAreas } = require('./staffAccess');
+  const { AREAS, MANAGE, USUAL, mayManage, mayOpen, readAreas, storedAreas, toColumns, effectiveAreas } = require('./staffAccess');
   const opens = {
     players: ['basic/customers', 'supervisor/customers?q=1', 'bonus/players/1919', 'internal/customers/1919/profile?page=1'],
     edit_players: ['review/applications/1919', 'internal/customers/1919/status'],
@@ -298,12 +298,19 @@ test('what a basic user may open: only what is chosen, and nothing unknown', () 
     ids: ['birthday/verifications', 'birthday/verifications/1/image'],
     chat: ['support/conversations', 'basic/push'],
   };
-  assert.deepEqual(Object.keys(opens), AREAS);
-  for (const area of AREAS) {
+  assert.deepEqual([...Object.keys(opens), ...Object.keys(MANAGE)], AREAS);
+  for (const area of Object.keys(opens)) {
     for (const [other, paths] of Object.entries(opens)) for (const path of paths) assert.equal(mayOpen([area], `/api/${path}`), area === other, `${area}: ${path}`);
     for (const path of ['auth/session', 'features', 'basic/profile', 'basic/summary', 'notifications']) assert.equal(mayOpen([area], `/api/${path}`), true);
   }
-  for (const path of ['staff', 'supervisor/anything', 'feed/posts', 'something-new', 'birthday']) assert.equal(mayOpen(AREAS, `/api/${path}`), false, path);
+  for (const path of ['staff', 'staff/basic/1/access', 'supervisor/anything', 'supervisor/game-rooms', 'supervisor/gameroom-requests', 'supervisor/profile', 'supervisor/uploads', 'payfe-sync', 'something-new', 'birthday']) assert.equal(mayOpen(AREAS, `/api/${path}`), false, path);
+  // A supervisor's or master's work: only when it was ticked, and each box opens its own.
+  assert.equal(mayManage(null, '/api/game-credit/requests'), false);
+  assert.equal(mayManage(USUAL, '/api/game-credit/config'), false, 'seeing the settings is not changing them');
+  assert.equal(mayManage(['credit_requests'], '/api/game-credit/requests/5/complete'), true);
+  assert.equal(mayManage(['credit_requests'], '/api/game-credit/config'), false);
+  assert.equal(mayManage(['community'], '/api/feed/manage/rewards/5/stop'), false);
+  assert.equal(readAreas(['players', 'manage_players']), null, 'full control needs changing them too');
   assert.equal(readAreas([]), null);
   assert.equal(readAreas(['staff']), null);
   assert.equal(readAreas(['edit_players', 'chat']), null, 'changing players needs seeing them');

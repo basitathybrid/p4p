@@ -1,3 +1,4 @@
+import { staffToken } from '../../staffRole'
 import { useCallback, useEffect, useState } from 'react'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
@@ -9,7 +10,7 @@ import { StaffTitle } from '../ui/PageTitle'
 const REFRESH_MS = 30000
 
 function supervisorHeaders() {
-  const token = localStorage.getItem('p4p_supervisor_token')
+  const token = staffToken()
   return { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }
 }
 

@@ -3,7 +3,7 @@ const db = require('./db');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { requestRoomId } = require('./gameRooms');
-const { isMasterSupervisor } = require('./homeBanners');
+const { mayActAsMaster } = require('./homeBanners');
 
 // The order of the games on the players' Games page and home page, set by each game room's
 // master account. The games themselves live in the website (client/src/data/popularGames.js);
@@ -28,7 +28,7 @@ async function getOrder(conn, gameRoomId) {
 
 async function requireMaster(req, res, next) {
   try {
-    if (await isMasterSupervisor(req.user.id, requestRoomId(req))) return next();
+    if (await mayActAsMaster(req)) return next();
     return res.status(403).json({ success: false, code: 'MASTER_ONLY', message: 'Only the master account can arrange the games.' });
   } catch (error) {
     console.error('check master account failed:', error);

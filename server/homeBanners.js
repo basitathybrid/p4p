@@ -12,6 +12,7 @@ const { DEFAULT_GAME_ROOM_ID, OWNER_IN_ROOM_SQL, requestRoomId } = require('./ga
 
 const MAX_BANNERS = 6;
 const MAX_COMMUNITY_NAME = 40;
+const { mayManage } = require('./staffAccess');
 const COMMUNITY_NAME_KEY = 'community_name';
 const MAX_BANNER_BYTES = 5 * 1024 * 1024;
 const BANNER_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -27,10 +28,17 @@ async function isMasterSupervisor(id, gameRoomId) {
   return Boolean(Number(row?.is_master));
 }
 
+// Whoever sent this request may do a master's work: the master, or a basic user the master handed it to.
+// A basic user's number says nothing about the supervisor with the same number.
+async function mayActAsMaster(req) {
+  if (req.user?.role === 'basic') return mayManage(req.staffAccess, req.originalUrl);
+  return req.user?.role === 'supervisor' && isMasterSupervisor(req.user.id, requestRoomId(req));
+}
+
 // Checked against the database on every request, so taking master away works at once.
 async function requireMaster(req, res, next) {
   try {
-    if (await isMasterSupervisor(req.user.id, requestRoomId(req))) return next();
+    if (await mayActAsMaster(req)) return next();
     return res.status(403).json({ success: false, code: 'MASTER_ONLY', message: 'Only the master account can change banners.' });
   } catch (error) {
     console.error('check master account failed:', error);
@@ -132,7 +140,7 @@ router.get('/:id/image', async (req, res) => {
 
 router.get('/access', requireSupervisorAuth, async (req, res) => {
   try {
-    return res.json({ success: true, isMaster: await isMasterSupervisor(req.user.id, requestRoomId(req)) });
+    return res.json({ success: true, isMaster: await mayActAsMaster(req) });
   } catch (error) {
     console.error('check banner access failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to check your account.' });
@@ -304,4 +312,4 @@ router.delete('/manage/:id', requireSupervisorAuth, requireMaster, async (req, r
   }
 });
 
-module.exports = { router, MAX_BANNERS, MAX_COMMUNITY_NAME, isMasterSupervisor, getCommunityName };
+module.exports = { router, MAX_BANNERS, MAX_COMMUNITY_NAME, isMasterSupervisor, mayActAsMaster, getCommunityName };

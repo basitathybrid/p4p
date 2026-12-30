@@ -11583,3 +11583,11 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
 .basic-shell .queue-name { color: #f6ebff; }
 .basic-shell .queue-phone, .basic-shell .queue-meta, .basic-shell .queue-details { color: rgba(228, 214, 255, .72); }
 .basic-shell .queue-details.is-sent { color: #7ee8a8; }
+
+/* A basic user's menu keeps one width, also on the supervisors' pages the master gave them. */
+@media (min-width: 761px) {
+  .basic-shell .sidebar { flex-basis: 210px; width: 210px; min-width: 210px; max-width: 210px; padding: 10px 10px 12px; }
+}
+@media (min-width: 761px) and (max-width: 1100px) {
+  .basic-shell .sidebar { flex-basis: 190px; width: 190px; min-width: 190px; max-width: 190px; }
+}

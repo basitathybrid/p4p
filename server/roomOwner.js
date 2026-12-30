@@ -135,7 +135,7 @@ async function isOwner(id) {
 
 async function requireOwner(req, res, next) {
   try {
-    if (await isOwner(req.user.id)) return next();
+    if (req.user.role === 'supervisor' && await isOwner(req.user.id)) return next();
     return problem(res, 403, 'FORBIDDEN', 'Only a grandmaster can do this.');
   } catch (error) {
     console.error('check platform owner failed:', error);

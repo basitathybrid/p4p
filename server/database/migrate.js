@@ -2175,6 +2175,13 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // A master may now tick many more pages for a basic user.
+    id: '090_longer_basic_user_access',
+    async up(conn) {
+      await conn.query('ALTER TABLE basic_users MODIFY COLUMN access_areas VARCHAR(1000) NULL');
+    },
+  },
 ];
 
 async function migrateDatabase() {

@@ -1,3 +1,4 @@
+import { tokenRole } from '../../staffRole'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
@@ -23,7 +24,7 @@ async function requestJson(url, role, options = {}) {
     ...options,
     headers: {
       ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      Authorization: `Bearer ${localStorage.getItem(`p4p_${role}_token`)}`,
+      Authorization: `Bearer ${localStorage.getItem(`p4p_${tokenRole(role)}_token`)}`,
     },
   })
   const data = await response.json().catch(() => null)

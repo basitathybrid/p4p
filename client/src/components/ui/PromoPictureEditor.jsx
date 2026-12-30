@@ -1,3 +1,4 @@
+import { staffToken } from '../../staffRole'
 import { useRef, useState } from 'react'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
@@ -22,7 +23,7 @@ export function PromoPictureEditor({ promo, rules, onSaved }) {
       const { body, type } = await work()
       const response = await fetch(config.REST_API.Promos.Picture(promo.kind), {
         method: body ? 'PUT' : 'DELETE', body,
-        headers: { ...(type ? { 'Content-Type': type } : {}), Authorization: `Bearer ${localStorage.getItem('p4p_supervisor_token')}` },
+        headers: { ...(type ? { 'Content-Type': type } : {}), Authorization: `Bearer ${staffToken()}` },
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok) throw new Error(data.message || 'Something went wrong. Please try again.')

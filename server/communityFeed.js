@@ -11,6 +11,7 @@ const { storeFeedImage, readFeedImage, removeFeedImage } = require('./services/f
 const { openProfileImage } = require('./services/profileImageStorage');
 const { shownTierSql } = require('./tierWelcome');
 const { isMasterSupervisor } = require('./homeBanners');
+const { mayManage } = require('./staffAccess');
 const { REFUSED } = require('./masterOnly');
 const { addReward, commentAndReward, isRunning, stopReward, manageRouter: rewardsManageRouter, offer, readReward, rewardsOf } = require('./commentRewards');
 
@@ -78,6 +79,15 @@ async function loadViewer(req, res, next) {
       if (!row) return fail(res, 403, 'FORBIDDEN', 'Your account cannot use the community feed.');
       const name = String(row.full_name || row.username || 'Supervisor').trim().slice(0, 120);
       req.viewer = { role: 'supervisor', id: String(row.id), key: `s:${row.id}`, name, isStaff: true, roomId };
+      return next();
+    }
+    // A basic user the master let work here acts as the game room's staff, under their own name and mark.
+    if (req.user.role === 'basic' && mayManage(req.staffAccess, req.originalUrl)) {
+      const inFeed = req.staffAccess.includes('community');
+      // The Promos box reaches only the comment rewards, not the feed.
+      if (!inFeed && req.method === 'GET' && !req.path.startsWith('/manage/rewards')) return fail(res, 403, 'FORBIDDEN', 'Your account cannot use the community feed.');
+      const name = String(req.user.name || req.user.username || 'Staff').trim().slice(0, 120);
+      req.viewer = { role: 'supervisor', id: `b${req.user.id}`, key: `b:${req.user.id}`, name, isStaff: true, roomId, mayReward: req.staffAccess.includes('promos'), mayPost: inFeed };
       return next();
     }
     if (req.user.role === 'customer') {
@@ -532,7 +542,9 @@ router.post('/posts', express.json({ limit: '32kb' }), async (req, res) => {
   const { reward, error: rewardProblem } = viewer.isStaff ? readReward(req.body?.reward) : { reward: null };
   if (rewardProblem) return fail(res, 400, 'VALIDATION_ERROR', rewardProblem);
   // A reward is a promo, so only the master account starts one.
-  if (reward && !(await isMasterSupervisor(viewer.id, viewer.roomId).catch(() => false))) return res.status(403).json(REFUSED);
+  // The Promos box alone writes only posts that carry a reward.
+  if (!reward && viewer.mayPost === false) return fail(res, 403, 'FORBIDDEN', 'Your account cannot use the community feed.');
+  if (reward && !(viewer.mayReward ?? await isMasterSupervisor(viewer.id, viewer.roomId).catch(() => false))) return res.status(403).json(REFUSED);
   const conn = await db.getConnection();
   try {
     if (reward && !(await isFeatureOn(viewer.roomId, 'promos'))) return fail(res, 403, 'FEATURE_OFF', 'Promos is not available here.');

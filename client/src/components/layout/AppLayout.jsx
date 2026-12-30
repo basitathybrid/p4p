@@ -14,7 +14,7 @@ import { TopbarPanel } from '../ui/TopbarPanel'
 import roles from '../../data/roles'
 import { isChatLocked, isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
 import { MESSENGER_HOME, isMessengerPage } from '../../messengerOnly'
-import { mayOpenPage, mayUse, useStaffAccess } from '../../staffAccess'
+import { mayOpenPage, mayUse, useStaffAccess, worksHere } from '../../staffAccess'
 import config from '../../config'
 import { TASK_DONE_EVENT } from '../../taskDone'
 import { useProfilePicture } from '../../useProfilePicture'
@@ -26,7 +26,7 @@ import { warmGamePictures } from '../../gamePictures'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
 import { installForget, installKnown } from '../../installApp'
 import { loadPush, pausePush } from '../../pushApp'
-import { useAccountsWaiting, useProblemsWaiting } from '../../waitingNumbers'
+import { useAccountsWaiting, useClaimsWaiting, useProblemsWaiting } from '../../waitingNumbers'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import { useBellRing, useLogoShine } from '../../liveliness'
 import { warmUpPlayerPages } from '../../warmUp'
@@ -86,7 +86,7 @@ function ShiningPicture({ src, alt = '', className = '', shining, onShone }) {
   )
 }
 
-const AppLayoutContext = createContext({ unreadChatCount: 0, accountsWaiting: 0, problemsWaiting: 0, setHomeBanner: () => {} })
+const AppLayoutContext = createContext({ unreadChatCount: 0, accountsWaiting: 0, problemsWaiting: 0, claimsWaiting: 0, setHomeBanner: () => {} })
 
 export function useAppLayout() {
   return useContext(AppLayoutContext)
@@ -109,7 +109,9 @@ const ShellContext = createContext(null)
 // The header, menus and bottom bar. App.jsx puts them around all pages of a dashboard, so they
 // stay on the screen while the page inside changes; a page's own <AppLayout> then adds nothing.
 export function AppLayout({ route, messengerOnly = false, children }) {
-  if (useContext(ShellContext) === route) return children
+  const shell = useContext(ShellContext)
+  // A supervisor's page given to a basic user stays in that person's own frame.
+  if (shell === route || (shell === 'basic' && route === 'supervisor')) return children
   return <ShellContext.Provider value={route}><AppShell route={route} messengerOnly={messengerOnly}>{children}</AppShell></ShellContext.Provider>
 }
 
@@ -171,6 +173,7 @@ function AppShell({ route, messengerOnly, children }) {
     'Sign Up Problems': PICTURES.waiting,
     'Sign Up Scanner': PICTURES.scanner,
     'Game Credit': PICTURES.claim,
+    'Game Credit Requests': PICTURES.claim,
     'Game Accounts': PICTURES.complete,
     'Game Credit Configuration': PICTURES.creditSettings,
     'All Transactions': PICTURES.transactions,
@@ -234,6 +237,24 @@ function AppShell({ route, messengerOnly, children }) {
     'Game Credit Configuration': '/basic-user/game-credit-configuration',
     'Birthday Freeplay': '/basic-user/birthday-freeplay',
     'ID Verifications': '/basic-user/id-verifications',
+    'Game Credit Requests': '/basic-user/game-credit',
+    'Sign Up Problems': '/basic-user/signup-problems',
+    'Sign Up Scanner': '/basic-user/scan',
+    'All Transactions': '/basic-user/transactions',
+    'Game Accounts': '/basic-user/game-accounts',
+    Promos: '/basic-user/promos',
+    'Daily Spin': '/basic-user/daily-spin',
+    Cashback: '/basic-user/cashback',
+    'Refer a Friend': '/basic-user/referrals',
+    'Community Feed': '/basic-user/community',
+    'Lounge Reports': '/basic-user/lounge-reports',
+    'Home Banners': '/basic-user/banners',
+    'Arrange Games': '/basic-user/games',
+    'Send a Message': '/basic-user/messages',
+    Analytics: '/basic-user/analytics',
+    'Audit Logs': '/basic-user/audit-logs',
+    'Incident Reports': '/basic-user/incident-reports',
+    'Request a Feature': '/basic-user/feature-requests',
   }
   // Analytics, Home Banners, Arrange Games, Send a Message, Incident Reports, Request a Feature and Staff are only for the room's master supervisor account.
   const isMasterSupervisor = useIsMasterSupervisor(route === 'supervisor')
@@ -263,8 +284,9 @@ function AppShell({ route, messengerOnly, children }) {
   const [expandedNotification, setExpandedNotification] = useState(null)
   const [notificationError, setNotificationError] = useState('')
   const [unreadChatCount, setUnreadChatCount] = useState(0)
-  const accountsWaiting = useAccountsWaiting(route === 'supervisor' && roomFeatures?.game_accounts === true, location.pathname)
-  const problemsWaiting = useProblemsWaiting(route === 'supervisor', location.pathname)
+  const accountsWaiting = useAccountsWaiting((route === 'supervisor' || (route === 'basic' && mayUse(access, 'game_accounts'))) && roomFeatures?.game_accounts === true, location.pathname)
+  const problemsWaiting = useProblemsWaiting(route === 'supervisor' || (route === 'basic' && mayUse(access, 'signup_problems')), location.pathname)
+  const claimsWaiting = useClaimsWaiting(route === 'basic' && mayUse(access, 'credit_requests') && isOn(roomFeatures, 'game_credit'), location.pathname)
   const [unreadChatError, setUnreadChatError] = useState('')
   const scrolled = useScrolled(route === 'customer')
   useHoldPageStill()
@@ -703,7 +725,7 @@ function AppShell({ route, messengerOnly, children }) {
   }
 
   return (
-    <div className={`app-shell ${route === 'customer' ? `customer-shell${scrolled ? ' is-scrolled' : ''}` : route === 'supervisor' ? 'supervisor-shell' : route === 'basic' ? 'basic-shell' : ''}`}>
+    <div className={`app-shell ${route === 'customer' ? `customer-shell${scrolled ? ' is-scrolled' : ''}` : route === 'supervisor' ? 'supervisor-shell' : route === 'basic' ? (worksHere(access, location.pathname) ? 'supervisor-shell is-given' : 'basic-shell') : ''}`}>
       <aside className="sidebar" ref={sidebarRef}>
         {mobileNavOpen && <div className="mobile-nav-scrim" aria-hidden="true" onClick={() => setMobileNavOpen(false)} onPointerCancel={() => setMobileNavOpen(false)} />}
         <div className="brand-block">
@@ -745,7 +767,7 @@ function AppShell({ route, messengerOnly, children }) {
           {(route === 'customer'
             ? customerSidebar
             : currentRole.sidebar
-              .filter((item) => !['Analytics', 'Home Banners', 'Arrange Games', 'Send a Message', 'Incident Reports', 'Request a Feature', 'Staff'].includes(item) || (route === 'supervisor' && isMasterSupervisor))
+              .filter((item) => !['Analytics', 'Home Banners', 'Arrange Games', 'Send a Message', 'Incident Reports', 'Request a Feature', 'Staff'].includes(item) || route === 'basic' || (route === 'supervisor' && isMasterSupervisor))
               .filter((item) => !['Game Room Features', 'Feature Requests', 'PayFe Sync'].includes(item) || (route === 'supervisor' && platformOwner))
               // The platform owner reads the requests instead of sending them.
               .filter((item) => item !== 'Request a Feature' || !platformOwner)
@@ -808,6 +830,9 @@ function AppShell({ route, messengerOnly, children }) {
                 <span className="nav-label">{item.label}</span>
                 {(item.label === 'Support Chat' || item.label === 'Chat With Us') && unreadChatCount > 0 && (
                   <span className="chat-unread-badge" aria-label={`${unreadChatCount} unread chat messages`}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>
+                )}
+                {item.label === 'Game Credit Requests' && claimsWaiting > 0 && (
+                  <span className="chat-unread-badge" aria-label={`${claimsWaiting} claims waiting`}>{claimsWaiting > 99 ? '99+' : claimsWaiting}</span>
                 )}
                 {item.label === 'Sign Up Problems' && problemsWaiting > 0 && (
                   <span className="chat-unread-badge" aria-label={`${problemsWaiting} people to contact`}>{problemsWaiting > 99 ? '99+' : problemsWaiting}</span>
@@ -967,7 +992,7 @@ function AppShell({ route, messengerOnly, children }) {
               <span>Home</span>
             </Link>
           )}
-          <AppLayoutContext.Provider value={{ unreadChatCount, accountsWaiting, problemsWaiting, setHomeBanner }}>
+          <AppLayoutContext.Provider value={{ unreadChatCount, accountsWaiting, problemsWaiting, claimsWaiting, setHomeBanner }}>
           {location.pathname.endsWith('/settings') && ['customer', 'supervisor', 'basic'].includes(route)
             ? (
               <AccountSettings

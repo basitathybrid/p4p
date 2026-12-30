@@ -77,6 +77,7 @@ function StaffMobileHome() {
 
 // Staff see the tier thresholds read only; only supervisors change them (Tier Configuration).
 function BasicTierThresholds({ withRules = false }) {
+  const access = useStaffAccess()
   const [thresholds, setThresholds] = useState(DEFAULT_THRESHOLDS)
   const [periodDays, setPeriodDays] = useState(30)
 
@@ -97,7 +98,7 @@ function BasicTierThresholds({ withRules = false }) {
       <div className="threshold-header">
         <h3 id="basic-threshold-title">Tier Thresholds</h3>
       </div>
-      <p className="staff-view-only-note"><Icon name="lock" /> View only. Only the master account can change this.</p>
+      {!mayUse(access, 'change_tiers') && <p className="staff-view-only-note"><Icon name="lock" /> View only. Only the master account can change this.</p>}
       <div className="threshold-list basic-threshold-list">
         {thresholds.map((tier) => (
           <div key={tier.name} className="threshold-item basic-threshold-item">

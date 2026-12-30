@@ -66,7 +66,8 @@ function Request({ item, onDone }) {
   )
 }
 
-export function PhoneChangeRequests() {
+// `alone`: nothing else is on the page, so it says when there is nothing to do.
+export function PhoneChangeRequests({ alone = false }) {
   const [waiting, setWaiting] = useState([])
   const [done, setDone] = useState('')
   const refreshes = useRefreshes()
@@ -76,11 +77,12 @@ export function PhoneChangeRequests() {
     const timer = window.setInterval(() => { if (!document.hidden) load() }, LOOK_AGAIN)
     return () => window.clearInterval(timer)
   }, [load, refreshes])
-  if (!waiting.length && !done) return null
+  if (!waiting.length && !done && !alone) return null
   return (
     <section className="gr-card pc-card rv-hides" id="phone-changes" aria-labelledby="phone-changes-title">
       <h2 id="phone-changes-title">New phone numbers {waiting.length > 0 && <span>{waiting.length}</span>}</h2>
       {done && <p className="status-banner success" role="status">{done}</p>}
+      {!waiting.length && !done && <p className="gc-muted">Nobody asked for a new number.</p>}
       {waiting.length > 0 && <ul className="gr-list">{waiting.map((item) => <Request key={item.id} item={item} onDone={(text) => { setDone(text); load() }} />)}</ul>}
     </section>
   )

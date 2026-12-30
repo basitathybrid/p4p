@@ -1,3 +1,5 @@
+import { staffPath } from '../../staffRole'
+import { mayOpenPage, useStaffAccess } from '../../staffAccess'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import config from '../../config'
@@ -44,7 +46,7 @@ function Result({ scan, onNext }) {
       <p>{scan.turnedDownBefore ? 'Your staff turned this player down before. Check their details again.' : text}</p>
       <div className="scan-buttons">
         <button ref={button} type="button" className="scan-main" onClick={onNext}>Scan next</button>
-        {link && <Link className="scan-second" to={`/supervisor/approvals?application=${encodeURIComponent(scan.player.phone)}#pending-applications`}>{link}</Link>}
+        {link && mayReview && <Link className="scan-second" to={staffPath(`/supervisor/approvals?application=${encodeURIComponent(scan.player.phone)}#pending-applications`)}>{link}</Link>}
       </div>
     </div>
   )
@@ -157,6 +159,7 @@ function Scanner({ roomName }) {
 }
 
 function NewPlayers({ room }) {
+  const mayReview = mayOpenPage(useStaffAccess(), staffPath('/supervisor/approvals'))
   const link = roomLinkFor(room.roomCode)
   return (
     <section className="scan-card scan-new" aria-labelledby="scan-new-title">

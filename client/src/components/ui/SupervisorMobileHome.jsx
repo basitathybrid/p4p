@@ -102,12 +102,30 @@ export function SupervisorMobileHome({ stats }) {
 export const BASIC_HOME_TILES = [
   { label: 'Home', picture: 'home', to: '/basic-user', tone: 'home', current: true },
   { label: 'Members Approval', picture: 'approvals', to: '/basic-user/approvals', tone: 'blue', badge: 'approvals' },
+  { label: 'Sign Up Problems', picture: 'waiting', to: '/basic-user/signup-problems', tone: 'orange', badge: 'problems' },
+  { label: 'Sign Up Scanner', picture: 'scanner', to: '/basic-user/scan', tone: 'gold' },
   { label: 'Player Details', picture: 'players', to: '/basic-user/customers', tone: 'cyan' },
+  { label: 'All Transactions', picture: 'transactions', to: '/basic-user/transactions', tone: 'green' },
+  { label: 'Game Credit Requests', picture: 'claim', to: '/basic-user/game-credit', tone: 'green', badge: 'claims' },
+  { label: 'Game Accounts', picture: 'complete', to: '/basic-user/game-accounts', tone: 'purple', badge: 'accounts' },
   { label: 'Rewards & Tiers', picture: 'tiers', to: '/basic-user/tiers', tone: 'gold' },
   { label: 'Game Credit Configuration', picture: 'creditSettings', to: '/basic-user/game-credit-configuration', tone: 'gold' },
   { label: 'Daily Missions', picture: 'missions', to: '/basic-user/missions', tone: 'gold' },
   { label: 'Birthday Freeplay', picture: 'birthday', to: '/basic-user/birthday-freeplay', tone: 'pink' },
   { label: 'ID Verifications', picture: 'ids', to: '/basic-user/id-verifications', tone: 'blue' },
+  { label: 'Promos', picture: 'promos', to: '/basic-user/promos', tone: 'gold' },
+  { label: 'Daily Spin', picture: 'spin', to: '/basic-user/daily-spin', tone: 'purple' },
+  { label: 'Cashback', picture: 'cashback', to: '/basic-user/cashback', tone: 'green' },
+  { label: 'Refer a Friend', picture: 'refer', to: '/basic-user/referrals', tone: 'purple' },
+  { label: 'Community Feed', picture: 'feed', to: '/basic-user/community', tone: 'gold' },
+  { label: 'Lounge Reports', picture: 'reports', to: '/basic-user/lounge-reports', tone: 'orange' },
+  { label: 'Home Banners', picture: 'banners', to: '/basic-user/banners', tone: 'purple' },
+  { label: 'Arrange Games', picture: 'games', to: '/basic-user/games', tone: 'purple' },
+  { label: 'Send a Message', picture: 'message', to: '/basic-user/messages', tone: 'gold' },
+  { label: 'Analytics', picture: 'analytics', to: '/basic-user/analytics', tone: 'purple' },
+  { label: 'Audit Logs', picture: 'audit', to: '/basic-user/audit-logs', tone: 'orange' },
+  { label: 'Incident Reports', picture: 'incident', to: '/basic-user/incident-reports', tone: 'orange' },
+  { label: 'Request a Feature', picture: 'idea', to: '/basic-user/feature-requests', tone: 'gold' },
   { label: 'Support Chat', picture: 'chat', to: '/basic-user/chat', tone: 'cyan', badge: 'chat' },
   { label: 'Settings', picture: 'settings', to: '/basic-user/settings', tone: 'slate' },
 ]
@@ -121,9 +139,13 @@ const BASIC_STAT_ITEMS = [
 ]
 
 export function BasicMobileHome({ stats, waiting = 0 }) {
-  const { unreadChatCount } = useAppLayout()
+  const { unreadChatCount, accountsWaiting, problemsWaiting, claimsWaiting } = useAppLayout()
   const { features } = useRoomFeatures('basic')
   const access = useStaffAccess()
+  const badges = {
+    approvals: [waiting, 'waiting for approval'], claims: [claimsWaiting, 'claims waiting'], chat: [unreadChatCount, 'unread chat messages'],
+    accounts: [accountsWaiting, 'game account requests waiting'], problems: [problemsWaiting, 'people to contact'],
+  }
 
   return (
     <div className="supervisor-mobile-home">
@@ -148,13 +170,8 @@ export function BasicMobileHome({ stats, waiting = 0 }) {
           >
             <TilePicture name={tile.picture} className="supervisor-mobile-tile-picture" />
             <span className="supervisor-mobile-tile-label">{tile.label}</span>
-            {tile.badge === 'approvals' && waiting > 0 && (
-              <span className="supervisor-mobile-tile-badge" aria-label={`${waiting} waiting for approval`}>{waiting > 99 ? '99+' : waiting}</span>
-            )}
-            {tile.badge === 'chat' && unreadChatCount > 0 && (
-              <span className="supervisor-mobile-tile-badge" aria-label={`${unreadChatCount} unread chat messages`}>
-                {unreadChatCount > 99 ? '99+' : unreadChatCount}
-              </span>
+            {badges[tile.badge]?.[0] > 0 && (
+              <span className="supervisor-mobile-tile-badge" aria-label={badges[tile.badge].join(' ')}>{badges[tile.badge][0] > 99 ? '99+' : badges[tile.badge][0]}</span>
             )}
           </Link>
         ))}

@@ -1,3 +1,4 @@
+import { staffPath } from '../../staffRole'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import { useRemembered } from '../../useRemembered'
@@ -72,7 +73,7 @@ function FeedHomeSectionContent({ role }) {
   const photoChanges = usePhotoChanges()
   const refreshes = useRefreshes()
   const isStaff = role === 'supervisor'
-  const feedLink = isStaff ? '/supervisor/community' : '/customer/feed'
+  const feedLink = isStaff ? staffPath('/supervisor/community') : '/customer/feed'
 
   useEffect(() => {
     if (!isStaff) return
@@ -98,13 +99,13 @@ function FeedHomeSectionContent({ role }) {
         <Link to={feedLink}>See all posts <Icon name="arrowRight" /></Link>
       </div>
       {isStaff && waiting > 0 && (
-        <Link to="/supervisor/community?tab=approvals" className="feed-waiting">
+        <Link to={staffPath('/supervisor/community?tab=approvals')} className="feed-waiting">
           <span className="feed-waiting-count">{waiting}</span>
           <span className="feed-waiting-copy"><b>Waiting for you</b><small>Member posts and reports to review</small></span>
           <span className="feed-waiting-go">Review →</span>
         </Link>
       )}
-      <ShareBar role={role} author={viewer} to={isStaff ? '/supervisor/community' : undefined} />
+      <ShareBar role={role} author={viewer} to={isStaff ? staffPath('/supervisor/community') : undefined} />
       {state.loading && <GlobalLoader message="Loading posts..." />}
       {!state.loading && !latest && <div className="feed-empty">No posts yet. Be the first to share something!</div>}
       {latest && (
@@ -193,7 +194,7 @@ function CustomerFeed() {
 function FeedPostComments({ role = ROLE }) {
   const { id } = useParams()
   const navigate = useNavigate()
-  const feed = role === ROLE ? '/customer/feed' : '/supervisor/community'
+  const feed = role === ROLE ? '/customer/feed' : staffPath('/supervisor/community')
   const [post, setPost] = useState(null)
   const [comments, setComments] = useState([])
   const [paging, setPaging] = useState({ hasMore: false, busy: false })

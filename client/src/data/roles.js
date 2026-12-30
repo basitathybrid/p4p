@@ -20,7 +20,8 @@ export const roles = {
   basic: {
     name: 'Basic User',
     path: '/basic-user',
-    sidebar: ['Dashboard', 'Members Approval', 'Player Details', 'Rewards & Tiers', 'Game Credit Configuration', 'Daily Missions', 'Birthday Freeplay', 'ID Verifications', 'Support Chat', 'Settings'],
+    // Only what the game room's master gave this person is shown (staffAccess.js).
+    sidebar: ['Dashboard', 'Analytics', 'Members Approval', 'Sign Up Problems', 'Sign Up Scanner', 'Player Details', 'All Transactions', 'Game Credit Requests', 'Game Accounts', 'Rewards & Tiers', 'Game Credit Configuration', 'Daily Missions', 'Birthday Freeplay', 'ID Verifications', 'Promos', 'Daily Spin', 'Cashback', 'Refer a Friend', 'Community Feed', 'Lounge Reports', 'Home Banners', 'Arrange Games', 'Send a Message', 'Audit Logs', 'Incident Reports', 'Request a Feature', 'Support Chat', 'Settings'],
     user: { name: 'Staff', role: 'PayFe Basic User' },
     customers: [
       ['Ava Johnson', '+1 (919) 555-0147', 'Gold', '$12,450.00', '28', 'May 26, 2026'],

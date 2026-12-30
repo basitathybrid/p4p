@@ -4,17 +4,17 @@
 // Each page and the feature it belongs to. A page that is not listed is always shown.
 const FEATURE_PATHS = [
   ['daily_missions', ['/customer/missions', '/supervisor/missions', '/basic-user/missions']],
-  ['game_credit', ['/customer/game-credit', '/supervisor/game-credit', '/basic-user/game-credit-configuration']],
-  ['game_accounts', ['/customer/request-account', '/customer/game-logins', '/supervisor/game-accounts']],
+  ['game_credit', ['/customer/game-credit', '/supervisor/game-credit', '/basic-user/game-credit', '/basic-user/game-credit-configuration']],
+  ['game_accounts', ['/customer/request-account', '/customer/game-logins', '/supervisor/game-accounts', '/basic-user/game-accounts']],
   ['birthday_freeplay', ['/customer/birthday', '/supervisor/birthday-freeplay', '/supervisor/id-verifications', '/basic-user/birthday-freeplay', '/basic-user/id-verifications']],
-  ['referrals', ['/customer/refer', '/supervisor/referrals']],
+  ['referrals', ['/customer/refer', '/supervisor/referrals', '/basic-user/referrals']],
   // The player's page is not listed: it goes back home by itself while no promo is on.
-  ['promos', ['/supervisor/promos']],
-  ['daily_spin', ['/supervisor/daily-spin']],
-  ['cashback', ['/customer/cashback', '/supervisor/cashback']],
-  ['game_lounge', ['/supervisor/lounge-reports']],
-  ['community_feed', ['/customer/feed', '/supervisor/community']],
-  ['support_chat', ['/customer/chat', '/supervisor/chat', '/supervisor/incident-reports', '/basic-user/chat']],
+  ['promos', ['/supervisor/promos', '/basic-user/promos']],
+  ['daily_spin', ['/supervisor/daily-spin', '/basic-user/daily-spin']],
+  ['cashback', ['/customer/cashback', '/supervisor/cashback', '/basic-user/cashback']],
+  ['game_lounge', ['/supervisor/lounge-reports', '/basic-user/lounge-reports']],
+  ['community_feed', ['/customer/feed', '/supervisor/community', '/basic-user/community']],
+  ['support_chat', ['/customer/chat', '/supervisor/chat', '/supervisor/incident-reports', '/basic-user/incident-reports', '/basic-user/chat']],
 ]
 
 export function featureForPath(to) {

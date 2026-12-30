@@ -26,7 +26,7 @@ const GRANDMASTER_ONLY = { success: false, code: 'GRANDMASTER_ONLY', message: 'O
 
 async function requireRoomMaster(req, res, next) {
   try {
-    if (await isMasterSupervisor(req.user.id, requestRoomId(req))) return next();
+    if (req.user.role === 'supervisor' && await isMasterSupervisor(req.user.id, requestRoomId(req))) return next();
     return res.status(403).json({ success: false, code: 'MASTER_ONLY', message: "Only the room's master account can manage staff." });
   } catch (error) {
     console.error('check master account failed:', error);
@@ -282,7 +282,7 @@ router.put('/supervisor/:id/master', requireSupervisorAuth, express.json({ limit
 
 // The master chooses what a basic user of their room may open. It counts at once (requireAuth asks
 // the database on every request).
-router.put('/basic/:id/access', requireSupervisorAuth, requireRoomMaster, express.json({ limit: '1kb' }), async (req, res) => {
+router.put('/basic/:id/access', requireSupervisorAuth, requireRoomMaster, express.json({ limit: '4kb' }), async (req, res) => {
   const areas = readAreas(req.body?.access);
   if (!areas) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose at least one page. To stop someone completely, use Switch off.' });
   let conn;

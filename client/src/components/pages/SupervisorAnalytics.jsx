@@ -1,3 +1,4 @@
+import { staffPath, staffToken } from '../../staffRole'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import dragonPicture from '../../assets/dragon/request.png'
@@ -266,7 +267,7 @@ function Numbers() {
     const controller = new AbortController()
     const params = new URLSearchParams({ range, ...(range === 'custom' ? dates : {}), ...(room ? { room } : {}) })
     setLoading(true)
-    fetch(`${config.REST_API.RoomNumbers}?${params}`, { cache: 'no-store', signal: controller.signal, headers: { Authorization: `Bearer ${localStorage.getItem('p4p_supervisor_token')}` } })
+    fetch(`${config.REST_API.RoomNumbers}?${params}`, { cache: 'no-store', signal: controller.signal, headers: { Authorization: `Bearer ${staffToken()}` } })
       .then(async (response) => {
         const result = await response.json().catch(() => null)
         if (!response.ok) throw new Error(result?.message || 'Unable to load the numbers. Please try again.')
@@ -278,7 +279,7 @@ function Numbers() {
     return () => controller.abort()
   }, [range, dates, room, refreshes])
 
-  const openPlayer = (phone) => navigate('/supervisor/customers', { state: { phone } })
+  const openPlayer = (phone) => navigate(staffPath('/supervisor/customers'), { state: { phone } })
   const preset = RANGES.find(([key]) => key === data?.period.key)?.[1]
   const periodName = !data ? '' : preset === 'Today' ? 'Today' : preset ? `Last ${preset}` : rangeText(data.period)
   const before = data ? beforeText(data.period) : ''

@@ -1,3 +1,4 @@
+import { staffToken } from '../../staffRole'
 import { useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { notifyAuditLogUpdated } from '../../auditEvents'
@@ -6,7 +7,7 @@ import { TilePicture } from './PageTitle'
 import { RoomLogo } from './RoomLogo'
 
 function headers(extra = {}) {
-  const token = localStorage.getItem('p4p_supervisor_token')
+  const token = staffToken()
   return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extra }
 }
 

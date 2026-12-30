@@ -53,7 +53,7 @@ import { GlobalLoader } from './components/ui/GlobalLoader'
 import { openPlace } from './scrollPlace'
 import { trackPageView } from './analytics'
 import { pageOpened, useRefreshes } from './live'
-import { StaffAccessContext, mayOpenPage } from './staffAccess'
+import { StaffAccessContext, mayOpenPage, useStaffAccess, worksHere } from './staffAccess'
 import { WaitingRoomPage } from './components/pages/WaitingRoom'
 import { isChatLocked, isPathOn, useRoomFeatures } from './roomFeatures'
 import LiveChatButton from './components/ui/LiveChatButton'
@@ -177,6 +177,12 @@ function SignedInRoute({ children, allowedRole }) {
   )
 }
 
+// A basic user's page: as supervisors have it where the master gave them that work, else view only.
+function Either({ work, view }) {
+  const { pathname } = useLocation()
+  return worksHere(useStaffAccess(), pathname) ? work : view
+}
+
 // A page whose feature the platform owner switched off for this game room (an old link or
 // bookmark) shows a short notice instead; the server refuses its data either way.
 function FeatureGate({ role, children }) {
@@ -257,14 +263,34 @@ function App() {
       <Route path="/customer/waiting" element={<ProtectedRoute allowedRole="customer"><WaitingRoomPage /></ProtectedRoute>} />
       <Route path="/customer/join-room" element={<ProtectedRoute allowedRole="customer"><JoinGameRoomPage /></ProtectedRoute>} />
       <Route path="/basic-user" element={<ProtectedRoute allowedRole="basic"><BasicUserPage /></ProtectedRoute>} />
-      <Route path="/basic-user/customers" element={<ProtectedRoute allowedRole="basic"><BasicUserPage section="customers" /></ProtectedRoute>} />
+      <Route path="/basic-user/customers" element={<ProtectedRoute allowedRole="basic"><Either work={<SupervisorCustomersPage />} view={<BasicUserPage section="customers" />} /></ProtectedRoute>} />
       <Route path="/basic-user/approvals" element={<ProtectedRoute allowedRole="basic"><BasicApprovalsPage /></ProtectedRoute>} />
-      <Route path="/basic-user/tiers" element={<ProtectedRoute allowedRole="basic"><BasicUserPage section="tiers" /></ProtectedRoute>} />
+      <Route path="/basic-user/tiers" element={<ProtectedRoute allowedRole="basic"><Either work={<SupervisorTierPage />} view={<BasicUserPage section="tiers" />} /></ProtectedRoute>} />
       <Route path="/basic-user/chat" element={<ProtectedRoute allowedRole="basic"><SupportChatPage role="basic" /></ProtectedRoute>} />
       <Route path="/basic-user/game-credit-configuration" element={<ProtectedRoute allowedRole="basic"><BasicGameCreditConfigPage /></ProtectedRoute>} />
-      <Route path="/basic-user/missions" element={<ProtectedRoute allowedRole="basic"><BasicMissionsPage /></ProtectedRoute>} />
-      <Route path="/basic-user/birthday-freeplay" element={<ProtectedRoute allowedRole="basic"><SupervisorBirthdayFreeplayPage role="basic" /></ProtectedRoute>} />
-      <Route path="/basic-user/id-verifications" element={<ProtectedRoute allowedRole="basic"><SupervisorIdVerificationsPage role="basic" /></ProtectedRoute>} />
+      <Route path="/basic-user/missions" element={<ProtectedRoute allowedRole="basic"><Either work={<SupervisorMissionsPage />} view={<BasicMissionsPage />} /></ProtectedRoute>} />
+      <Route path="/basic-user/birthday-freeplay" element={<ProtectedRoute allowedRole="basic"><Either work={<SupervisorBirthdayFreeplayPage />} view={<SupervisorBirthdayFreeplayPage role="basic" />} /></ProtectedRoute>} />
+      <Route path="/basic-user/id-verifications" element={<ProtectedRoute allowedRole="basic"><Either work={<SupervisorIdVerificationsPage />} view={<SupervisorIdVerificationsPage role="basic" />} /></ProtectedRoute>} />
+      {/* Supervisors' pages a master gave to a basic user (staffAccess.js). */}
+      <Route path="/basic-user/signup-problems" element={<ProtectedRoute allowedRole="basic"><SupervisorSignupProblemsPage /></ProtectedRoute>} />
+      <Route path="/basic-user/scan" element={<ProtectedRoute allowedRole="basic"><SupervisorScanPage /></ProtectedRoute>} />
+      <Route path="/basic-user/transactions" element={<ProtectedRoute allowedRole="basic"><SupervisorTransactionsPage /></ProtectedRoute>} />
+      <Route path="/basic-user/game-credit" element={<ProtectedRoute allowedRole="basic"><SupervisorGameCreditPage /></ProtectedRoute>} />
+      <Route path="/basic-user/game-accounts" element={<ProtectedRoute allowedRole="basic"><SupervisorGameAccountsPage /></ProtectedRoute>} />
+      <Route path="/basic-user/cashback" element={<ProtectedRoute allowedRole="basic"><SupervisorCashbackPage /></ProtectedRoute>} />
+      <Route path="/basic-user/promos" element={<ProtectedRoute allowedRole="basic"><SupervisorPromosPage /></ProtectedRoute>} />
+      <Route path="/basic-user/daily-spin" element={<ProtectedRoute allowedRole="basic"><SupervisorDailySpinPage /></ProtectedRoute>} />
+      <Route path="/basic-user/referrals" element={<ProtectedRoute allowedRole="basic"><SupervisorReferralsPage /></ProtectedRoute>} />
+      <Route path="/basic-user/community" element={<ProtectedRoute allowedRole="basic"><SupervisorCommunityPage /></ProtectedRoute>} />
+      <Route path="/basic-user/community/:id" element={<ProtectedRoute allowedRole="basic"><SupervisorFeedPostPage /></ProtectedRoute>} />
+      <Route path="/basic-user/lounge-reports" element={<ProtectedRoute allowedRole="basic"><SupervisorLoungeReportsPage /></ProtectedRoute>} />
+      <Route path="/basic-user/banners" element={<ProtectedRoute allowedRole="basic"><SupervisorBannersPage /></ProtectedRoute>} />
+      <Route path="/basic-user/games" element={<ProtectedRoute allowedRole="basic"><SupervisorGamesPage /></ProtectedRoute>} />
+      <Route path="/basic-user/messages" element={<ProtectedRoute allowedRole="basic"><SupervisorMessagesPage /></ProtectedRoute>} />
+      <Route path="/basic-user/analytics" element={<ProtectedRoute allowedRole="basic"><SupervisorAnalyticsPage /></ProtectedRoute>} />
+      <Route path="/basic-user/audit-logs" element={<ProtectedRoute allowedRole="basic"><SupervisorAuditPage /></ProtectedRoute>} />
+      <Route path="/basic-user/incident-reports" element={<ProtectedRoute allowedRole="basic"><SupervisorIncidentReportsPage /></ProtectedRoute>} />
+      <Route path="/basic-user/feature-requests" element={<ProtectedRoute allowedRole="basic"><SupervisorFeatureRequestsPage /></ProtectedRoute>} />
       <Route path="/basic-user/settings" element={<ProtectedRoute allowedRole="basic"><BasicUserPage /></ProtectedRoute>} />
       <Route path="/supervisor" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPage /></ProtectedRoute>} />
       <Route path="/supervisor/approvals" element={<ProtectedRoute allowedRole="supervisor"><SupervisorApprovalsPage /></ProtectedRoute>} />

@@ -35,12 +35,13 @@ export function tierRules({ days = 30, tiers = [], rates = null, staff = false }
 }
 
 // What only staff need: who may change it, and what a change does. who: 'grandmaster', 'master',
-// 'supervisor' or 'basic'.
+// 'supervisor', 'basic' or 'given' (a basic user the master lets change it).
 export function staffTierRules(who, days = 30) {
   return [
     { icon: 'lock', title: 'Who can change this', text: {
       grandmaster: 'You are a grandmaster: you can change it in every game room. Choose the room at the top first; a change counts for that room only. Each room’s master can change their own.',
       master: 'You are this game room’s master: you can change the amounts, the days, the free tier and a player’s tier. Other supervisors only see it.',
+      given: 'Your game room’s master lets you change the amounts, the days, the free tier and a player’s tier.',
     }[who] || 'You can see this page but not change it. Ask your game room’s master for a change.' },
     { icon: 'card', title: 'Which deposits count', text: 'Completed PayFe deposits to this game room, after fees, made since the player signed up. Pending, failed and refunded ones do not.' },
     ...(who === 'basic' ? [] : [

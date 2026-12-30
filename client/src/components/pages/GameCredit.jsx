@@ -1,3 +1,4 @@
+import { onBasicPages, tokenRole } from '../../staffRole'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import config from '../../config'
@@ -25,7 +26,7 @@ const STATUS_LABELS = { pending: 'Pending', completed: 'Completed', cancelled: '
 const REJECT_SUGGESTIONS = ['Wrong Mobile ID', 'Game account not found', 'Duplicate request']
 
 export async function requestJson(url, role, options = {}) {
-  const token = localStorage.getItem(`p4p_${role}_token`)
+  const token = localStorage.getItem(`p4p_${tokenRole(role)}_token`)
   const response = await fetch(url, {
     cache: 'no-store',
     ...options,
@@ -735,7 +736,8 @@ function GameCreditConfig({ role }) {
 
 export function SupervisorGameCreditPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const tab = searchParams.get('tab') === 'configuration' ? 'configuration' : 'requests'
+  // A basic user has the settings on a page of their own (BasicGameCreditConfigPage).
+  const tab = searchParams.get('tab') === 'configuration' && !onBasicPages() ? 'configuration' : 'requests'
   return (
     <AppLayout route="supervisor">
       <div className="page-header compact"><StaffTitle picture="claim">Game Credit</StaffTitle></div>
@@ -745,11 +747,11 @@ export function SupervisorGameCreditPage() {
           : 'How many points $1 of game credit costs, the day players can claim, and which amounts they can choose.'}
       </p>
       <section className="supervisor-audit-panel card-light gc-supervisor">
-        <div className="gc-tabs" role="tablist">
+        {!onBasicPages() && <div className="gc-tabs" role="tablist">
           {[['requests', 'Requests'], ['configuration', 'Configuration']].map(([value, label]) => (
             <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'is-on' : ''} onClick={() => setSearchParams({ tab: value })}>{label}</button>
           ))}
-        </div>
+        </div>}
         {tab === 'requests' ? <SupervisorRequests /> : <GameCreditConfig role="supervisor" />}
       </section>
     </AppLayout>

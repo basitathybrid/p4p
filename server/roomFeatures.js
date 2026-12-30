@@ -112,9 +112,12 @@ async function isPlatformOwner(supervisorId) {
   return Boolean(Number(row?.is_platform_owner));
 }
 
+// Never a basic user, whatever their number.
+const isOwnerRequest = async (req) => req.user?.role === 'supervisor' && isPlatformOwner(req.user.id);
+
 async function requirePlatformOwner(req, res, next) {
   try {
-    if (await isPlatformOwner(req.user.id)) return next();
+    if (await isOwnerRequest(req)) return next();
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Only a grandmaster can do this.' });
   } catch (error) {
     console.error('check platform owner failed:', error);
@@ -389,6 +392,7 @@ module.exports = {
   readFeatureRows,
   isFeatureOn,
   isPlatformOwner,
+  isOwnerRequest,
   requirePlatformOwner,
   readNewRoom,
   createRoom,

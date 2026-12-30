@@ -5,7 +5,7 @@ const express = require('express');
 const db = require('./db');
 const { requireSupervisorAuth } = require('./auth');
 const { requireMaster } = require('./masterOnly');
-const { isPlatformOwner, requirePlatformOwner } = require('./roomFeatures');
+const { isOwnerRequest, requirePlatformOwner } = require('./roomFeatures');
 const { createNotification, notifyPlatformOwner } = require('./notificationService');
 const { requestRoomId, toRoomId } = require('./gameRooms');
 const { writeAuditLog } = require('./auditLog');
@@ -35,7 +35,7 @@ router.use(requireSupervisorAuth, (req, res, next) => { res.set('Cache-Control',
 // The platform owner gets every room's requests, unanswered ones first; a master only their own room's.
 router.get('/', requireMaster, async (req, res) => {
   try {
-    const owner = await isPlatformOwner(req.user.id);
+    const owner = await isOwnerRequest(req);
     const [rows] = await db.query(
       `SELECT f.id, f.title, f.details, f.status, f.requested_by AS requestedBy, UNIX_TIMESTAMP(f.created_at) AS at, room.name AS room
        FROM feature_requests f JOIN game_rooms room ON room.id = f.game_room_id
@@ -59,7 +59,7 @@ router.post('/', express.json({ limit: '8kb' }), requireMaster, async (req, res)
   const by = req.user.name || req.user.username || 'Master';
   let conn;
   try {
-    if (await isPlatformOwner(req.user.id)) return problem(res, 409, 'OWNER', 'Requests come to you. You do not need to send one.');
+    if (await isOwnerRequest(req)) return problem(res, 409, 'OWNER', 'Requests come to you. You do not need to send one.');
     conn = await db.getConnection();
     await conn.beginTransaction();
     const [[room]] = await conn.query('SELECT name FROM game_rooms WHERE id = ? FOR UPDATE', [roomId]);

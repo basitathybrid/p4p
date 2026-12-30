@@ -1,3 +1,4 @@
+import { staffToken } from '../../staffRole'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { useMasterAccess } from '../../bannerAccess'
@@ -17,7 +18,7 @@ async function request(options = {}) {
   const response = await fetch(API, {
     cache: 'no-store',
     ...options,
-    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${localStorage.getItem('p4p_supervisor_token')}` },
+    headers: { ...(options.body ? { 'Content-Type': 'application/json' } : {}), Authorization: `Bearer ${staffToken()}` },
   })
   const data = await response.json().catch(() => null)
   if (!response.ok) throw new Error(data?.message || 'Something went wrong. Please try again.')

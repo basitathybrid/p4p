@@ -4,7 +4,7 @@
 // read for training (Damian, 2026-12-30). Players never see any of this.
 const express = require('express');
 const db = require('./db');
-const { isPlatformOwner } = require('./roomFeatures');
+const { isOwnerRequest } = require('./roomFeatures');
 const { notifySupervisors } = require('./notificationService');
 const { requestRoomId } = require('./gameRooms');
 
@@ -171,7 +171,7 @@ function addChatHelp(router, { authorizeConversation, changed }) {
          FROM chat_help_requests h JOIN game_rooms room ON room.id = h.game_room_id WHERE h.id = ?`,
         [Number(req.params.id) || 0],
       );
-      if (!row || (Number(row.roomId) !== requestRoomId(req) && !await isPlatformOwner(req.user.id))) return problem(res, 404, 'NOT_FOUND', 'This chat was not found.');
+      if (!row || (Number(row.roomId) !== requestRoomId(req) && !await isOwnerRequest(req))) return problem(res, 404, 'NOT_FOUND', 'This chat was not found.');
       // A grandmaster hears from every room, but reads the chats of the one that is open.
       if (Number(row.roomId) !== requestRoomId(req)) return problem(res, 409, 'OTHER_ROOM', `This chat is in ${row.room}. Open that game room first.`);
       return res.json({ success: true, conversation: conversationOf(row), name: row.name });
@@ -186,7 +186,7 @@ function addChatHelp(router, { authorizeConversation, changed }) {
     const before = Number(req.query.before) || Number.MAX_SAFE_INTEGER;
     const staff = clean(req.query.staff).slice(0, 255);
     try {
-      const owner = await isPlatformOwner(req.user.id);
+      const owner = await isOwnerRequest(req);
       const roomId = requestRoomId(req);
       const room = owner ? ['1 = 1', []] : ['h.game_room_id = ?', [roomId]];
       const [[rows], [people]] = await Promise.all([

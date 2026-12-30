@@ -12,7 +12,7 @@ const db = require('./db');
 const { fetchReport, formatPayfeUtc, readConfig } = require('./payfeClient');
 const { processReport, planChanges } = require('./payfeReport');
 const { requireSupervisorAuth } = require('./auth');
-const { isPlatformOwner } = require('./roomFeatures');
+const { isOwnerRequest } = require('./roomFeatures');
 const { loadMovedPhones } = require('./movedPhones');
 const { writeAuditLog } = require('./auditLog');
 const { applyPayfeRewards, firstFullDay, getRewardsSetting } = require('./payfeRewards');
@@ -348,7 +348,7 @@ const router = express.Router();
 
 async function requirePlatformOwner(req, res, next) {
   try {
-    if (await isPlatformOwner(req.user.id)) return next();
+    if (await isOwnerRequest(req)) return next();
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Only a grandmaster can see PayFe sync.' });
   } catch (error) {
     console.error('check platform owner failed:', safeError(error));

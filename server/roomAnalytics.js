@@ -10,7 +10,7 @@ const db = require('./db');
 const { requireSupervisorAuth } = require('./auth');
 const { requestRoomId } = require('./gameRooms');
 const { requireMaster } = require('./masterOnly');
-const { isPlatformOwner } = require('./roomFeatures');
+const { isOwnerRequest } = require('./roomFeatures');
 const { COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
 const { shownTierSql } = require('./tierWelcome');
 const { addDays, easternDateString, easternIso, toEasternWallTime } = require('./easternTime');
@@ -201,7 +201,7 @@ router.use((req, res, next) => { res.set('Cache-Control', 'private, no-store'); 
 router.get('/', async (req, res) => {
   try {
     const own = requestRoomId(req);
-    const owner = await isPlatformOwner(req.user.id);
+    const owner = await isOwnerRequest(req);
     const [list] = await db.query('SELECT id, name FROM game_rooms WHERE ? OR id = ? ORDER BY id', [owner, own]);
     const asked = String(req.query.room || (owner ? 'all' : own));
     const rooms = asked === 'all' && owner ? list : list.filter((room) => String(room.id) === asked);

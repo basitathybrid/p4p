@@ -1,3 +1,4 @@
+import { tokenRole } from './staffRole.js'
 import { taskDone } from './taskDone.js'
 import config from './config'
 import { fitWidth } from './bannerImage'
@@ -10,7 +11,7 @@ export const MAX_POST_LENGTH = 3000
 export const MAX_COMMENT_LENGTH = 1000
 
 export function feedToken(role) {
-  return localStorage.getItem(role === 'supervisor' ? 'p4p_supervisor_token' : 'p4p_customer_token')
+  return localStorage.getItem(`p4p_${tokenRole(role)}_token`)
 }
 
 export async function feedRequest(role, path, { method = 'GET', body, raw, headers = {} } = {}) {

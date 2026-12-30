@@ -1,3 +1,4 @@
+import { staffToken } from '../../staffRole'
 import { useEffect, useState } from 'react'
 import config from '../../config'
 
@@ -9,7 +10,7 @@ export function SupervisorMissionRewards({ phone }) {
 
   useEffect(() => {
     const controller = new AbortController()
-    const token = localStorage.getItem('p4p_supervisor_token')
+    const token = staffToken()
     setLoading(true)
     setError('')
     fetch(`${config.REST_API.Supervisor.MissionRewards(phone)}?page=${page}`, {

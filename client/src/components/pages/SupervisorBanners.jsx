@@ -1,3 +1,4 @@
+import { staffToken } from '../../staffRole'
 import { CommunityName } from '../ui/CommunityName'
 import { rememberStaffData, recallStaffData } from '../../staffMemory'
 import { useCallback, useEffect, useRef, useState } from 'react'
@@ -17,7 +18,7 @@ import './SupervisorBanners.css'
 const TYPES = BANNER_TYPES
 
 function headers(extra = {}) {
-  const token = localStorage.getItem('p4p_supervisor_token')
+  const token = staffToken()
   return { ...(token ? { Authorization: `Bearer ${token}` } : {}), ...extra }
 }
 

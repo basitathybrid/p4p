@@ -5,7 +5,7 @@ const { requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { validateFile } = require('./supportChat');
 const { requestRoomId, toRoomId } = require('./gameRooms');
-const { isMasterSupervisor } = require('./homeBanners');
+const { mayActAsMaster } = require('./homeBanners');
 
 // Each game room's own logo, chosen by that room's master account. Players see it beside the
 // room's name when they choose a game room at sign-in. No logo means the usual picture.
@@ -17,7 +17,7 @@ const router = express.Router();
 
 async function requireMaster(req, res, next) {
   try {
-    if (await isMasterSupervisor(req.user.id, requestRoomId(req))) return next();
+    if (await mayActAsMaster(req)) return next();
     return res.status(403).json({ success: false, code: 'MASTER_ONLY', message: 'Only the master account can change the game room logo.' });
   } catch (error) {
     console.error('check master account failed:', error);

@@ -1992,12 +1992,8 @@ app.get('/api/tier-thresholds', requireAuth(), async (req, res) => {
   }
 });
 
-// Only supervisors change the tier thresholds; staff see them read only.
+// Only the master, and whom the master handed it to, changes the tier thresholds; other staff see them.
 app.put('/api/tier-thresholds', requireAuth(), requireMaster, async (req, res) => {
-  if (req.user.role !== 'supervisor') {
-    return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Only supervisors can change tier thresholds.' });
-  }
-
   const thresholds = (req.body?.thresholds || []).map((tier) => ({ name: tier.name, minimum: Number(tier.minimum) }));
   if (!validateThresholds(thresholds) || thresholds.some((tier) => !Number.isFinite(tier.minimum) || tier.minimum < 0)) {
     return res.status(400).json({ success: false, code: 'INVALID_THRESHOLDS', message: 'Tier thresholds must contain Bronze, Silver, Gold and Diamond in increasing order.' });

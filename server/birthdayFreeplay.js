@@ -439,8 +439,8 @@ router.get('/verifications', requireStaffViewAuth, async (req, res) => {
         tier: row.tier,
         dateOfBirth: dayOrNull(row.date_of_birth),
         checkedWith: row.checked_with,
-        // What is on the ID is for supervisors only.
-        ...(req.user.role === 'supervisor' ? { idName: row.id_name, checkNote: row.check_note } : {}),
+        // What is on the ID is only for who checks IDs.
+        ...(req.user.role === 'supervisor' || req.staffAccess?.includes('check_ids') ? { idName: row.id_name, checkNote: row.check_note } : {}),
         idType: row.id_type,
         idTypeLabel: US_ID_TYPES[row.id_type]?.label || row.id_type,
         idState: row.id_state,

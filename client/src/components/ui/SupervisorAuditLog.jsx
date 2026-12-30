@@ -1,14 +1,21 @@
+import { staffToken } from '../../staffRole'
 import { useEffect, useRef, useState } from 'react'
 import config from '../../config'
 import { AUDIT_LOG_UPDATED_EVENT } from '../../auditEvents'
 import { auditIcon, auditLines, auditTone, dayText, plainWords, roleText, targetText, timeText } from '../../auditText'
 import { recallStaffData, rememberStaffData } from '../../staffMemory'
+import { accessChange } from '../../staffAccess'
 import { GlobalLoader } from './GlobalLoader'
 import { Icon } from './Icon'
 import './SupervisorAuditLog.css'
 
+function accessLines(details) {
+  const { before, after, ...rest } = (typeof details === 'string' ? JSON.parse(details) : details) || {}
+  return [...accessChange(before, after), ...auditLines(rest)]
+}
+
 function Entry({ log }) {
-  const lines = auditLines(log.details)
+  const lines = log.action === 'staff_access_changed' ? accessLines(log.details) : auditLines(log.details)
   return (
     <li className={`audit-entry is-${auditTone(log.action)}`}>
       <span className="audit-icon"><Icon name={auditIcon(log.action)} /></span>
@@ -57,7 +64,7 @@ export function SupervisorAuditLog({ boxed = false }) {
   }, [])
 
   useEffect(() => {
-    const token = localStorage.getItem('p4p_supervisor_token')
+    const token = staffToken()
     const controller = new AbortController()
     setLoading(true)
     setError('')

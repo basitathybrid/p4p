@@ -1,5 +1,7 @@
+import { staffToken } from './staffRole'
 import { useEffect, useState } from 'react'
 import config from './config'
+import { GAME_CREDIT_CHANGED_EVENT } from './gameCreditEvents'
 
 // Sent when a supervisor finishes a game account request.
 export const ACCOUNTS_CHANGED_EVENT = 'p4p:game-accounts-changed'
@@ -10,13 +12,13 @@ export const PROBLEMS_CHANGED_EVENT = 'p4p:signup-problems-changed'
 function useWaiting(url, changedEvent, enabled, refreshKey) {
   const [waiting, setWaiting] = useState(0)
   useEffect(() => {
-    const token = localStorage.getItem('p4p_supervisor_token')
+    const token = staffToken()
     if (!enabled || !token) return undefined
     const controller = new AbortController()
     const load = () => {
       fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: controller.signal })
         .then((response) => (response.ok ? response.json() : null))
-        .then((data) => { if (data) setWaiting(Number(data.waiting) || 0) })
+        .then((data) => { if (data) setWaiting(Number(data.waiting ?? data.pending) || 0) })
         .catch(() => {})
     }
     load()
@@ -33,3 +35,5 @@ function useWaiting(url, changedEvent, enabled, refreshKey) {
 
 export const useAccountsWaiting = (enabled, refreshKey) => useWaiting(config.REST_API.GameAccounts.Summary, ACCOUNTS_CHANGED_EVENT, enabled, refreshKey)
 export const useProblemsWaiting = (enabled, refreshKey) => useWaiting(config.REST_API.SignupProblems.Summary, PROBLEMS_CHANGED_EVENT, enabled, refreshKey)
+// Claims of game credit, for a basic user the master lets answer them.
+export const useClaimsWaiting = (enabled, refreshKey) => useWaiting(config.REST_API.GameCredit.Summary, GAME_CREDIT_CHANGED_EVENT, enabled, refreshKey)

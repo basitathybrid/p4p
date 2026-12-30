@@ -758,6 +758,8 @@ export function SupervisorPage() {
 }
 
 function ApprovalsPage({ role }) {
+  const access = useStaffAccess()
+  const gives = (area) => role === 'supervisor' || mayUse(access, area)
   return (
     <AppLayout route={role}>
       <div className="page-header compact approvals-page-header rv-hides">
@@ -767,8 +769,8 @@ function ApprovalsPage({ role }) {
           <p>Review applications, update customer details, and record approval decisions.</p>
         </div>
       </div>
-      {role === 'supervisor' && <PhoneChangeRequests />}
-      <SupervisorTable role={role} approvalsOnly />
+      {gives('phone_changes') && <PhoneChangeRequests alone={!gives('approve_players')} />}
+      {gives('approve_players') && <SupervisorTable role={role} approvalsOnly />}
     </AppLayout>
   )
 }

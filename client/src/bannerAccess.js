@@ -1,3 +1,4 @@
+import { onBasicPages } from './staffRole'
 import { useEffect, useState } from 'react'
 import config from './config'
 
@@ -17,7 +18,9 @@ function cached(token) {
 
 // true or false, or null until it is known.
 export function useMasterAccess(enabled = true) {
-  const token = typeof window !== 'undefined' ? window.localStorage.getItem('p4p_supervisor_token') : null
+  // A supervisor's page a basic user was given comes with all that can be done on it; the server checks each change.
+  const given = enabled && onBasicPages()
+  const token = typeof window !== 'undefined' && !given ? window.localStorage.getItem('p4p_supervisor_token') : null
   const [isMaster, setIsMaster] = useState(() => (enabled && token ? cached(token) : false))
 
   useEffect(() => {
@@ -35,7 +38,7 @@ export function useMasterAccess(enabled = true) {
     return () => controller.abort()
   }, [enabled, token])
 
-  return isMaster
+  return given || isMaster
 }
 
 export const useIsMasterSupervisor = (enabled = true) => Boolean(useMasterAccess(enabled))

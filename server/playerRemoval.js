@@ -7,7 +7,7 @@ const express = require('express');
 const db = require('./db');
 const { requireSupervisorAuth } = require('./auth');
 const { requestRoomId } = require('./gameRooms');
-const { isMasterSupervisor } = require('./homeBanners');
+const { mayActAsMaster } = require('./homeBanners');
 const { normalizePhone } = require('./signupService');
 const { writeAuditLog } = require('./auditLog');
 const { deleteInRounds, removeFiles } = require('./roomOwner');
@@ -87,7 +87,7 @@ router.delete('/:phone', requireSupervisorAuth, async (req, res) => {
   let conn;
   try {
     const roomId = requestRoomId(req);
-    if (!(await isMasterSupervisor(req.user.id, roomId))) {
+    if (!(await mayActAsMaster(req))) {
       return res.status(403).json({ success: false, code: 'MASTER_ONLY', message: 'Only the master account can delete players.' });
     }
     conn = await db.getConnection();
