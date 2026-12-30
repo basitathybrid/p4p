@@ -29,6 +29,7 @@ export const COMING_SOON = [
 // `points` is true only for a game whose points the server counts and gives; the rest say "Play now".
 export const MINI_GAMES = [
   { id: 'knockout-kang', name: 'Knockout Kang', play: '/play/knockout-kang/index.html' },
+  { id: 'gorilla-smash', name: 'Gorilla Smash', play: '/play/gorilla-smash/index.html' },
   { id: 'kingz-run', name: 'Kingz Run' },
   { id: 'dragon-flight', name: 'Dragon Flight' },
   { id: 'bandit-heist', name: 'Bandit Heist' },

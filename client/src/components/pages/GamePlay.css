@@ -763,10 +763,11 @@
 }
 
 /* Our own free games: the whole screen, turned on an upright phone. */
-.mini-game-page { position: fixed; inset: 0; z-index: 50; overflow: hidden; background: #130b20; }
+/* The space at the sides keeps a game's buttons out from under the phone's camera and corners. */
+.mini-game-page { position: fixed; inset: 0; z-index: 50; overflow: hidden; box-sizing: border-box; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: #130b20; }
 .mini-game-page iframe { display: block; width: 100%; height: 100%; border: 0; }
-.mini-game-page.is-sideways { inset: 0 auto auto 0; width: 100vh; width: 100dvh; height: 100vw; transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); }
-.mini-game-back { position: absolute; top: max(6px, env(safe-area-inset-top)); left: max(10px, env(safe-area-inset-left)); display: grid; place-items: center; width: 34px; height: 34px; border: 1.5px solid #ffd23f; border-radius: 50%; background: #0e0319d9; color: #ffd23f; }
+.mini-game-page.is-sideways { inset: 0 auto auto 0; width: 100vh; width: 100dvh; height: 100vw; padding: 0 env(safe-area-inset-bottom) 0 env(safe-area-inset-top); transform-origin: 0 0; transform: translateX(100vw) rotate(90deg); }
+.mini-game-back { position: absolute; top: max(6px, env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left)); display: grid; place-items: center; width: 34px; height: 34px; border: 1.5px solid #ffd23f; border-radius: 50%; background: #0e0319d9; color: #ffd23f; }
 .mini-game-back::after { position: absolute; inset: -6px; content: ''; }
 .mini-game-back svg { width: 20px; height: 20px; }
-.is-sideways .mini-game-back { top: 6px; left: max(10px, env(safe-area-inset-top)); }
+.is-sideways .mini-game-back { top: 6px; left: calc(10px + env(safe-area-inset-top)); }
