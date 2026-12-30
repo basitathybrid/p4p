@@ -127,6 +127,13 @@ function tellAccount() {
   }).catch(() => { /* told again the next time it is opened */ })
 }
 
+// Signed out: the next player on this device may be somebody else.
+export function installForget() {
+  onAccount = null
+  openedAt = {}
+  update({ guide: null })
+}
+
 // With every load of the player's account: its devices, and how many seconds ago each was opened from the icon.
 export function installKnown(devices, opened = {}) {
   onAccount = Array.isArray(devices) ? devices : []

@@ -15,6 +15,8 @@ import { RoomSearch } from '../ui/RoomSearch'
 import { isChatLocked, isOn } from '../../roomFeatures'
 import { MOBILE_ID_HINT, MOBILE_ID_LATER, MOBILE_ID_MAX, cleanMobileId, optionalMobileIdProblem } from '../../playerMobileId'
 import { signedOutByHand } from '../../passkey'
+import { forgetCustomerData } from '../../customerCache'
+import { installForget } from '../../installApp'
 import { getGorillaReady, gorillaEnters } from '../../gorilla/entrance'
 
 function authHeaders() {
@@ -162,7 +164,9 @@ export function ChooseGameRoomPage() {
     signedOutByHand()
     for (const key of ['p4p_customer_token', 'p4p_customer_phone', 'p4p_user_role']) localStorage.removeItem(key)
     askForGameRoom(false)
-    window.location.replace('/login')
+    forgetCustomerData()
+    installForget()
+    navigate('/login', { replace: true })
   }
 
   const onDeleted = (room, data) => {

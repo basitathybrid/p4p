@@ -9493,6 +9493,9 @@ a.dashboard-stat-card:focus-visible { outline: 2px solid #ffcf55; outline-offset
     cursor: pointer;
   }
 
+  /* Pressed: solid too, or the lines scrolling under it show through. */
+  .customer-shell .sidebar-nav.mobile-nav-open .nav-item.nav-logout:not(.active):active { background: #321a57 !important; }
+
   .customer-shell .sidebar-nav.mobile-nav-open .nav-logout .nav-icon {
     width: 34px;
     min-width: 34px;

@@ -21,10 +21,10 @@ import { useProfilePicture } from '../../useProfilePicture'
 import { initials } from '../../initials'
 import { useIsMasterSupervisor } from '../../bannerAccess'
 import { AccountSettings } from '../pages/AccountSettings'
-import { recallCustomerData, rememberCustomerData } from '../../customerCache'
+import { forgetCustomerData, recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { warmGamePictures } from '../../gamePictures'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
-import { installKnown } from '../../installApp'
+import { installForget, installKnown } from '../../installApp'
 import { loadPush, pausePush } from '../../pushApp'
 import { useAccountsWaiting, useProblemsWaiting } from '../../waitingNumbers'
 import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
@@ -576,9 +576,9 @@ function AppShell({ route, messengerOnly, children }) {
     }[route === 'supervisor' || route === 'basic' ? route : 'customer']
     keys.forEach((key) => localStorage.removeItem(key))
     localStorage.removeItem('p4p_user_role')
-    // A player starts with a fresh load: nothing of this sign-in is left for the next one.
-    if (route === 'supervisor' || route === 'basic') navigate(route === 'supervisor' ? '/supervisorlogin' : '/basicuserlogin')
-    else window.location.assign('/login')
+    // No full load, which would show an empty screen: what this player's visit left in memory is dropped by hand.
+    if (route === 'customer') { forgetCustomerData(); installForget() }
+    navigate(route === 'supervisor' ? '/supervisorlogin' : route === 'basic' ? '/basicuserlogin' : '/login')
   }
 
   // Phones and tablets have no side menu, so a player's picture opens the whole menu there.
