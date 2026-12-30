@@ -7,7 +7,7 @@ import { askForGameRoom } from '../../roomChoice'
 import { AuthField, AuthPage, PasswordEye } from '../layout/AuthPage'
 import { openSignup } from '../../openSignup'
 import { trackEvent } from '../../analytics'
-import { shouldOfferPasskey } from '../../passkey'
+import { forgetSignedOut, opensByItself, shouldOfferPasskey } from '../../passkey'
 import { signedInHere } from '../../installApp'
 import { PasskeyOffer, PasskeySignIn } from '../ui/Passkey'
 import { ForgotPassword } from './ForgotPassword'
@@ -36,7 +36,9 @@ export function CustomerLoginPage() {
     // They left the sign-up page to read the text.
     return openSignup() ? { type: 'success', message: 'Your sign-up is waiting for the code from the text message.', signupLink: 'Enter the code' } : { type: 'idle', message: '' }
   })
-  useEffect(() => { window.sessionStorage.removeItem('p4p_login_notice') }, [])
+  // Face or fingerprint opens by itself, once per visit to this page.
+  const [autoFace, setAutoFace] = useState(() => opensByItself(status.message))
+  useEffect(() => { window.sessionStorage.removeItem('p4p_login_notice'); forgetSignedOut() }, [])
   const [loading, setLoading] = useState(false)
   // Where to go after "Sign in faster next time", which is offered after a password sign-in.
   const [offerThen, setOfferThen] = useState(null)
@@ -145,7 +147,7 @@ export function CustomerLoginPage() {
           </AuthField>
         </div>
         <button type="submit" className="auth-button" disabled={loading}><span>{loading ? 'Logging in...' : 'Log In'}</span><Icon name="arrowRight" /></button>
-        <PasskeySignIn disabled={loading} onSignedIn={(data) => navigate(signedIn(data, 'passkey'))} onProblem={(message) => setStatus({ type: message ? 'error' : 'idle', message })} />
+        <PasskeySignIn auto={autoFace} onAuto={() => setAutoFace(false)} disabled={loading} onSignedIn={(data) => navigate(signedIn(data, 'passkey'))} onProblem={(message) => setStatus({ type: message ? 'error' : 'idle', message })} />
         <button type="button" className="auth-link" onClick={() => { setShowPasswordReset(true); setFieldErrors({}); setStatus({ type: 'idle', message: '' }) }}>Forgot password?</button>
       </form>
       <p className="auth-switch">New here? <Link to="/signup">Create an account</Link></p>

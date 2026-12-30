@@ -4,7 +4,7 @@ import { passLink, screenLink } from './perkPass.js'
 
 // The addresses of the API come from the page.
 globalThis.window ??= { location: { hostname: 'localhost' } }
-const { deviceName, isLater, passkeyProblem } = await import('./passkey.js')
+const { deviceName, forgetSignedOut, isLater, opensByItself, passkeyProblem, quietProblem, signedOutByHand } = await import('./passkey.js')
 
 test('the name of the device', () => {
   assert.equal(deviceName({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)', touchPoints: 5 }), 'iPhone')
@@ -35,4 +35,19 @@ test('the mark for staff is only in the QR code on the screen', () => {
   assert.equal(link.includes('t='), false)
   assert.equal(screenLink(link, 'ab_-1234'), `${link}&t=ab_-1234`)
   assert.equal(screenLink(link, undefined), link, 'an older server gives no mark')
+})
+
+test('Face ID opens by itself only where it is on, and not right after Log out', () => {
+  const store = () => { const kept = new Map(); return { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, value), removeItem: (key) => kept.delete(key) } }
+  Object.assign(window, { localStorage: store(), sessionStorage: store() })
+  assert.equal(opensByItself(''), false, 'not turned on here')
+  window.localStorage.setItem('p4p_passkey', '{"row":1,"id":"ab"}')
+  assert.equal(opensByItself(''), true)
+  assert.equal(opensByItself('Your game room is closed.'), false, 'a message to read first')
+  signedOutByHand()
+  assert.equal(opensByItself(''), false)
+  forgetSignedOut()
+  assert.equal(opensByItself(''), true)
+  assert.equal(quietProblem({ name: 'NotAllowedError', code: 0 }), true, 'closed by the player')
+  assert.equal(quietProblem({ code: 'UNKNOWN_PASSKEY' }), false)
 })

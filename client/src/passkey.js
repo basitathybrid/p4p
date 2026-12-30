@@ -4,6 +4,7 @@ import { deviceOf } from './installApp.js'
 
 const HERE_KEY = 'p4p_passkey' // { row, id } of the passkey this device made
 const LATER_KEY = 'p4p_passkey_later'
+const OUT_KEY = 'p4p_signed_out' // for this tab: the player has just pressed Log out
 const LATER_DAYS = 30
 const FRESH_MS = 4 * 60 * 1000 // a question works for 5 minutes
 
@@ -19,6 +20,17 @@ export function isLater(value, now = Date.now()) {
   const at = Number(value)
   return at > 0 && now - at < LATER_DAYS * 24 * 60 * 60 * 1000
 }
+
+// Face ID opens by itself on the sign-in page of a device where it is on, but not right after the
+// player pressed Log out (it would sign them straight in again) and not over a message to read.
+export const signedOutByHand = () => { try { window.sessionStorage.setItem(OUT_KEY, '1') } catch { /* private window */ } }
+export const forgetSignedOut = () => { try { window.sessionStorage.removeItem(OUT_KEY) } catch { /* private window */ } }
+export function opensByItself(message) {
+  if (message || !passkeyHere()) return false
+  try { return !window.sessionStorage.getItem(OUT_KEY) } catch { return true }
+}
+// Only our own server's answer is worth a message then; closing the question is not a problem.
+export const quietProblem = (error) => typeof error?.code !== 'string' || error.code === 'SERVER_ERROR'
 
 // Does this device have a face, fingerprint or screen code check that websites may use?
 let support = null
@@ -121,17 +133,27 @@ export async function removePasskey(row) {
   return data.passkeys
 }
 
-// The same answer as signing in with a password.
-export async function signInWithPasskey() {
+// The same answer as signing in with a password. `byItself`: ask for this device's own passkey, with
+// no list to choose from.
+export async function signInWithPasskey({ byItself = false, signal } = {}) {
   const { challenge } = await takeQuestion('sign-in')
-  const chosen = await navigator.credentials.get({ publicKey: { challenge: toBytes(challenge), rpId: window.location.hostname, userVerification: 'required', timeout: 120000 } })
+  signal?.throwIfAborted()
+  const own = byItself && passkeyHere()?.id
+  const chosen = await navigator.credentials.get({
+    signal,
+    publicKey: {
+      challenge: toBytes(challenge), rpId: window.location.hostname, userVerification: 'required', timeout: 120000,
+      ...(own && { allowCredentials: [{ type: 'public-key', id: toBytes(own), transports: ['internal'] }] }),
+    },
+  })
   const id = toText(chosen.rawId)
   try {
     const data = await request(config.REST_API.Auth.Passkey, {
       signedIn: false,
       body: { id, clientData: toText(chosen.response.clientDataJSON), deviceData: toText(chosen.response.authenticatorData), signature: toText(chosen.response.signature) },
     })
-    if (!passkeyHere()) write(HERE_KEY, JSON.stringify({ row: null, id }))
+    // The last one used on this device opens next time. One on another phone (by QR code) is not here.
+    if (passkeyHere()?.id !== id && chosen.authenticatorAttachment !== 'cross-platform') write(HERE_KEY, JSON.stringify({ row: null, id }))
     return data
   } catch (error) {
     if (error.code === 'UNKNOWN_PASSKEY') { write(HERE_KEY, null); forget(id) }

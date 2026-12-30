@@ -14,6 +14,7 @@ import { RoomLogo } from '../ui/RoomLogo'
 import { RoomSearch } from '../ui/RoomSearch'
 import { isChatLocked, isOn } from '../../roomFeatures'
 import { MOBILE_ID_HINT, MOBILE_ID_LATER, MOBILE_ID_MAX, cleanMobileId, optionalMobileIdProblem } from '../../playerMobileId'
+import { signedOutByHand } from '../../passkey'
 
 function authHeaders() {
   return { Authorization: `Bearer ${localStorage.getItem('p4p_customer_token')}` }
@@ -128,6 +129,7 @@ export function ChooseGameRoomPage() {
   }
 
   const signOut = () => {
+    signedOutByHand()
     for (const key of ['p4p_customer_token', 'p4p_customer_phone', 'p4p_user_role']) localStorage.removeItem(key)
     askForGameRoom(false)
     navigate('/login', { replace: true })

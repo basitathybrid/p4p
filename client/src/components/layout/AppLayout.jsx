@@ -50,6 +50,7 @@ import settingsPicture from '../../assets/gold/settings.png'
 import { useScrolled } from './useScrolled'
 import { askForGameRoom } from '../../roomChoice'
 import { useSwipeLeft } from '../../swipeLeft'
+import { signedOutByHand } from '../../passkey'
 import { useHoldPageStill } from './holdPageStill'
 import './PlayerHeader.css'
 import './PlayerTheme.css'
@@ -555,6 +556,7 @@ function AppShell({ route, messengerOnly, children }) {
   // Signs out of this dashboard only; other dashboards open in other tabs stay signed in.
   const handleLogout = () => {
     pausePush()
+    if (route === 'customer') signedOutByHand()
     const keys = {
       supervisor: ['p4p_supervisor_token', 'p4p_supervisor_name', 'p4p_supervisor_email'],
       basic: ['p4p_basic_token', 'p4p_basic_username', 'p4p_basic_email'],

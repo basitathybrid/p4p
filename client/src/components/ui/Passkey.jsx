@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { askLater, canUsePasskeys, listPasskeys, passkeyHere, passkeyProblem, prepareQuestion, removePasskey, signInWithPasskey, turnOnPasskey } from '../../passkey'
+import { useEffect, useRef, useState } from 'react'
+import { askLater, canUsePasskeys, listPasskeys, passkeyHere, passkeyProblem, prepareQuestion, quietProblem, removePasskey, signInWithPasskey, turnOnPasskey } from '../../passkey'
 import { AuthPage } from '../layout/AuthPage'
 import { Icon } from './Icon'
 import './Passkey.css'
@@ -14,27 +14,44 @@ function useSupport() {
   return supported
 }
 
-// On the sign-in page, below "Log In". Only on devices that can do it.
-export function PasskeySignIn({ disabled, onSignedIn, onProblem }) {
+// On the sign-in page, below "Log In". Only on devices that can do it. `auto`: open it now, without a tap.
+export function PasskeySignIn({ auto, onAuto, disabled, onSignedIn, onProblem }) {
   const supported = useSupport()
   const [busy, setBusy] = useState(false)
   useEffect(() => { if (supported) prepareQuestion('sign-in').catch(() => { /* asked again at the tap */ }) }, [supported])
-  if (!supported) return null
-  const signIn = async () => {
+  const asking = useRef(null)
+  const signIn = async (byItself) => {
+    const { signal } = asking.current = new AbortController()
     setBusy(true)
     onProblem('')
     try {
-      onSignedIn(await signInWithPasskey())
+      const data = await signInWithPasskey({ byItself, signal })
+      if (!signal.aborted) onSignedIn(data)
     } catch (error) {
-      onProblem(passkeyProblem(error, 'sign-in'))
+      if (signal.aborted) return
+      if (!byItself || !quietProblem(error)) onProblem(passkeyProblem(error, 'sign-in'))
       prepareQuestion('sign-in').catch(() => {})
       setBusy(false)
     }
   }
+  const start = useRef(null)
+  useEffect(() => { start.current = () => { onAuto(); signIn(true) } })
+  useEffect(() => {
+    if (!supported || !auto) return undefined
+    // Browsers refuse it on a page that is not in front.
+    let timer
+    const open = () => { if (document.visibilityState === 'visible') timer = window.setTimeout(() => start.current()) }
+    open()
+    document.addEventListener('visibilitychange', open)
+    return () => { window.clearTimeout(timer); document.removeEventListener('visibilitychange', open) }
+  }, [supported, auto])
+  // Leaving the page (another way in, or Forgot password) closes the question.
+  useEffect(() => () => asking.current?.abort(), [])
+  if (!supported) return null
   return (
     <>
       <span className="passkey-or" aria-hidden="true">or</span>
-      <button type="button" className="auth-second passkey-sign-in" disabled={disabled || busy} onClick={signIn}><FaceFinger /><span>{busy ? 'One moment…' : 'Sign in with face or fingerprint'}</span></button>
+      <button type="button" className="auth-second passkey-sign-in" disabled={disabled || busy} onClick={() => signIn(false)}><FaceFinger /><span>{busy ? 'One moment…' : 'Sign in with face or fingerprint'}</span></button>
     </>
   )
 }
@@ -118,7 +135,7 @@ export function PasskeySettings() {
           ))}
         </ul>
       )}
-      {offer && <button type="button" className="edit-btn" disabled={Boolean(busy)} onClick={() => act('add', turnOnPasskey, 'It is on. Next time, tap “Sign in with face or fingerprint”.')}>{busy === 'add' ? 'One moment…' : 'Turn on for this device'}</button>}
+      {offer && <button type="button" className="edit-btn" disabled={Boolean(busy)} onClick={() => act('add', turnOnPasskey, 'It is on. It opens by itself the next time you log in.')}>{busy === 'add' ? 'One moment…' : 'Turn on for this device'}</button>}
     </section>
   )
 }

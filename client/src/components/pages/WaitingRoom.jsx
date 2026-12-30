@@ -11,6 +11,7 @@ import AnonymousSupportWidget from '../ui/AnonymousSupportWidget'
 import { DiamondCountdown } from '../ui/DiamondCountdown'
 import { Icon } from '../ui/Icon'
 import { MOBILE_ID_HINT, MOBILE_ID_MAX, cleanMobileId } from '../../playerMobileId'
+import { signedOutByHand } from '../../passkey'
 import { requestJson } from './GameCredit'
 import './CustomerGameRooms.css'
 
@@ -236,7 +237,7 @@ export function WaitingRoomPage() {
         <GameAccounts checks={checks} />
         {countdown && <DiamondCountdown planned={countdown} title={`${welcomeTier(countdown)} starts in`} note={`Once you are approved, you will be ${welcomeTier(countdown)} too.`} onStart={() => setChecks((count) => count + 1)} />}
         <Link to="/customer/choose-room" className="choose-room-join"><Icon name="controller" /> Your game rooms</Link>
-        <button type="button" className="choose-room-signout" onClick={() => { signOutHere(); navigate('/login', { replace: true }) }}>Sign out</button>
+        <button type="button" className="choose-room-signout" onClick={() => { signedOutByHand(); signOutHere(); navigate('/login', { replace: true }) }}>Sign out</button>
       </section>
     </main>
   )
