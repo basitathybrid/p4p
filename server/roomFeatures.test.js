@@ -157,6 +157,11 @@ test('only the platform owner can see every room and switch features', async () 
         const response = await fetch(`${base}${bad[0]}`, { method: 'PUT', headers: headers(owner), body: bad[1] });
         assert.equal(response.status, 400);
       }
+      // The gorilla is Freeplay Kingz's alone.
+      const gorilla = (room) => fetch(`${base}/api/features/rooms/${room}/gorilla_show`, { method: 'PUT', headers: headers(owner), body: '{"enabled":true}' });
+      assert.equal((await gorilla(2)).status, 400);
+      assert.ok(!fake.queries.some(({ sql }) => sql.includes('INSERT INTO game_room_features')));
+      assert.equal((await gorilla(1)).status, 200);
       assert.equal((await fetch(`${base}/api/features/rooms/3/game_credit`, { method: 'PUT', headers: headers(owner), body: '{"enabled":false}' })).status, 404);
 
       fake.queries.length = 0;
@@ -217,4 +222,18 @@ test('timed jobs and uploads skip rooms with the feature off', () => {
   const { featureOnSql } = require('./roomFeatures');
   assert.throws(() => featureOnSql('x', 'made_up'), /Unknown feature/);
   assert.match(featureOnSql('a.game_room_id', 'game_credit'), /NOT EXISTS .* = a\.game_room_id AND .*'game_credit' AND room_feature\.enabled = 0/s);
+});
+
+test('a feature made for Freeplay Kingz is never on in another room, whatever is saved', async () => {
+  const saved = async () => [[{ feature_key: 'gorilla_show', enabled: 1 }, { feature_key: 'live_chat', enabled: 1 }]];
+  const module_ = require('./roomFeatures');
+  const before = module_.readFeatureRows;
+  module_.readFeatureRows = async () => (await saved())[0];
+  try {
+    assert.equal(await module_.isFeatureOn(1, 'gorilla_show'), true);
+    assert.equal(await module_.isFeatureOn(2, 'gorilla_show'), false);
+    assert.equal(await module_.isFeatureOn(2, 'live_chat'), true);
+  } finally {
+    module_.readFeatureRows = before;
+  }
 });

@@ -4,7 +4,7 @@ const db = require('./db');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { validateFile } = require('./supportChat');
-const { OWNER_IN_ROOM_SQL, requestRoomId } = require('./gameRooms');
+const { DEFAULT_GAME_ROOM_ID, OWNER_IN_ROOM_SQL, requestRoomId } = require('./gameRooms');
 
 // Sliding banners at the top of the customer home screen. Players see the switched-on
 // banners in order; only the master supervisor account can add, order, hide or delete them.
@@ -101,6 +101,8 @@ router.get('/', requireCustomerAuth, async (req, res) => {
     return res.json({
       success: true,
       communityName: await getCommunityName(db, requestRoomId(req)),
+      // The scenes made for Damian's own banners play only in Freeplay Kingz (2026-12-30).
+      ownScenes: requestRoomId(req) === DEFAULT_GAME_ROOM_ID,
       banners: rows.map((row) => ({ id: row.id, version: version(row) })),
     });
   } catch (error) {

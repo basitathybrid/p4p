@@ -25,7 +25,7 @@ const wantsStill = () => window.matchMedia?.('(prefers-reduced-motion: reduce)')
 // The moving version of the banner, laid over its still picture. Only the banner on show
 // moves, and the code for it is loaded when it is first needed. Players whose phone asks for
 // less motion keep the still picture.
-function BannerMotion({ src }) {
+function BannerMotion({ src, ownScenes }) {
   const canvasRef = useRef(null)
   const [on, setOn] = useState(false)
 
@@ -37,11 +37,11 @@ function BannerMotion({ src }) {
       .then(({ animateBanner }) => {
         const canvas = canvasRef.current
         const image = canvas?.parentElement.querySelector('img')
-        if (!gone && image) stop = animateBanner(canvas, image, () => setOn(true))
+        if (!gone && image) stop = animateBanner(canvas, image, () => setOn(true), ownScenes)
       })
       .catch(() => {})
     return () => { gone = true; stop?.() }
-  }, [src])
+  }, [src, ownScenes])
 
   return <canvas ref={canvasRef} className={`cm-banner-motion${on ? ' is-on' : ''}`} aria-hidden="true" />
 }
@@ -55,6 +55,7 @@ export function HomeBannerCarousel({ onPage = false }) {
   const [remembered] = useState(() => recallCustomerData('banners'))
   const [banners, setBanners] = useState(remembered?.banners || [])
   const [communityName, setCommunityName] = useState(remembered?.communityName || '')
+  const [ownScenes, setOwnScenes] = useState(remembered?.ownScenes === true)
   const [current, setCurrent] = useState(() => (lastShown < (remembered?.banners?.length || 0) ? lastShown : 0))
   // The banner that moves. It changes only after a slide has finished: the one leaving keeps moving
   // until it is out of sight, and the new one starts when the slide no longer needs the phone.
@@ -72,13 +73,14 @@ export function HomeBannerCarousel({ onPage = false }) {
       .then((response) => (response.ok ? response.json() : null))
       .then((data) => {
         if (!Array.isArray(data?.banners)) return
-        const latest = { banners: data.banners, communityName: String(data.communityName || '').trim() }
+        const latest = { banners: data.banners, communityName: String(data.communityName || '').trim(), ownScenes: data.ownScenes === true }
         rememberCustomerData('banners', latest)
         // The same ones again: nothing on the screen moves.
         setBanners((now) => (JSON.stringify(now) === JSON.stringify(latest.banners) ? now : latest.banners))
         setCurrent((now) => Math.min(now, Math.max(0, latest.banners.length - 1)))
         setMoving((now) => Math.min(now, Math.max(0, latest.banners.length - 1)))
         setCommunityName(latest.communityName)
+        setOwnScenes(latest.ownScenes)
       })
       .catch(() => {})
     return () => controller.abort()
@@ -170,7 +172,7 @@ export function HomeBannerCarousel({ onPage = false }) {
         {banners.map((banner, index) => (
           <div className="cm-banner" key={banner.id} aria-roledescription="slide" aria-label={`${index + 1} of ${banners.length}`}>
             <img crossOrigin="anonymous" onError={loadPlain} src={config.REST_API.Banners.Image(banner.id, banner.version)} alt="" loading={index === 0 ? 'eager' : 'lazy'} draggable="false" />
-            {index === moving && <BannerMotion key={drawnWidth} src={config.REST_API.Banners.Image(banner.id, banner.version)} />}
+            {index === moving && <BannerMotion key={`${drawnWidth}-${ownScenes}`} ownScenes={ownScenes} src={config.REST_API.Banners.Image(banner.id, banner.version)} />}
             {named && (
               <span className="cm-banner-blend" aria-hidden="true">
                 <img crossOrigin="anonymous" onError={loadPlain} src={config.REST_API.Banners.Image(banner.id, banner.version)} alt="" loading={index === 0 ? 'eager' : 'lazy'} draggable="false" />

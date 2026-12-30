@@ -26,9 +26,11 @@ const FEATURES = [
   { key: 'support_chat', label: 'Support Chat', description: 'Players and visitors chat with the staff.' },
   // The next two are off until they are switched on, unlike the others.
   { key: 'live_chat', label: 'LiveChat for players', description: 'Players and visitors get the website’s LiveChat button, and see our own chat locked with “Coming soon”. Staff keep their chat page.', offAtFirst: true },
-  { key: 'gorilla_show', label: 'Freeplay Kingz gorilla', description: 'The gorilla king jumps out of the game room logo when a player opens the room from the list, and breaks the glass. A tap skips him. Made for Freeplay Kingz.', offAtFirst: true },
+  { key: 'gorilla_show', label: 'Freeplay Kingz gorilla', description: 'The gorilla king jumps out of the game room logo when a player opens the room from the list, and breaks the glass. A tap skips him. Only Freeplay Kingz has him.', offAtFirst: true, onlyRoom: DEFAULT_GAME_ROOM_ID },
   { key: 'welcome_month', label: 'Free Tier', description: 'Every player at least Silver, Gold or Diamond for some days or months, like Diamond Welcome Month.', givesRewards: true },
 ];
+// `onlyRoom`: made for one game room (Damian's gorilla is for Freeplay Kingz only, 2026-12-30). It is never on in another.
+const inRoom = (feature, gameRoomId) => !feature.onlyRoom || feature.onlyRoom === Number(gameRoomId);
 const FEATURE_KEYS = new Set(FEATURES.map((feature) => feature.key));
 
 const router = express.Router();
@@ -61,6 +63,7 @@ async function roomFeatures(gameRoomId, conn = db) {
   for (const row of rows || []) {
     if (FEATURE_KEYS.has(row.feature_key)) features[row.feature_key] = Boolean(Number(row.enabled));
   }
+  for (const feature of FEATURES) if (!inRoom(feature, gameRoomId)) features[feature.key] = false;
   return features;
 }
 
@@ -214,6 +217,9 @@ router.put('/rooms/:roomId/:featureKey', requireSupervisorAuth, requirePlatformO
   const enabled = req.body?.enabled;
   if (!Number.isSafeInteger(roomId) || roomId < 1 || !FEATURE_KEYS.has(featureKey) || typeof enabled !== 'boolean') {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose a game room, a feature and on or off.' });
+  }
+  if (!inRoom(FEATURES.find((feature) => feature.key === featureKey), roomId)) {
+    return res.status(400).json({ success: false, code: 'OTHER_ROOM_ONLY', message: 'This was made for another game room and cannot be switched on here.' });
   }
 
   const conn = await db.getConnection();

@@ -110,7 +110,9 @@ function RoomControls({ room, busy, act }) {
 }
 
 // One line for each room; a tap opens it (Damian's design, 2026-12-28).
-function RoomCard({ room, catalog, open, onToggle, saving, onSwitch, passwordLink, act, isCurrent, newId }) {
+function RoomCard({ room, catalog: all, open, onToggle, saving, onSwitch, passwordLink, act, isCurrent, newId }) {
+  // Some were made for one room only (server/roomFeatures.js).
+  const catalog = all.filter((feature) => !feature.onlyRoom || feature.onlyRoom === room.id)
   const onCount = catalog.filter((feature) => room.features[feature.key]).length
   const state = room.deleteAfter ? 'Being deleted' : room.isActive ? '' : 'Frozen'
   return (

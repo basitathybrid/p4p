@@ -3,7 +3,8 @@ const assert = require('node:assert/strict');
 
 process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret';
 const db = require('./db');
-const { signSupervisorToken } = require('./auth');
+const { signCustomerToken, signSupervisorToken } = require('./auth');
+require('./gameRooms').isActiveMember = async () => true;
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 const CHANGED = new Date('2026-12-20T10:00:00Z');
@@ -39,6 +40,12 @@ test("a hidden banner's picture is only served to its own room's signed address"
     response = await fetch(`${base}/api/banners/5/image?v=${encodeURIComponent(hidden.version)}`);
     assert.equal(response.status, 200, "the room's own banner page still shows it");
     assert.equal(Buffer.from(await response.arrayBuffer()).length, PNG.length);
+
+    // The scenes made for Damian's banners are for Freeplay Kingz's players alone.
+    for (const [room, own] of [[1, true], [2, false]]) {
+      const seen = await (await fetch(`${base}/api/banners`, { headers: { Authorization: `Bearer ${signCustomerToken('+15550100001', room)}` } })).json();
+      assert.equal(seen.ownScenes, own);
+    }
 
     response = await fetch(`${base}/api/banners/6/image`);
     assert.equal(response.status, 200, 'a banner on show is public, like the home page');

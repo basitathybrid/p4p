@@ -47,10 +47,12 @@ export const signatureOf = (image) => signature(smallPixels(image))
 
 // A picture with a scene of its own gets that; any other gets the automatic one, suited to its colours.
 // Null when the browser gave an empty picture.
-export function sceneFor(image) {
+// `ownScenes`: only Freeplay Kingz gets the scenes made for its banners. Any other room gets
+// the automatic one, even for the same picture.
+export function sceneFor(image, ownScenes) {
   const pixels = smallPixels(image)
   if (isEmpty(pixels)) return null
-  const known = matchScene(signature(pixels))
+  const known = ownScenes ? matchScene(signature(pixels)) : null
   return known ? { scene: known } : { scene: ANY, look: lookOf(pixels) }
 }
 
@@ -128,7 +130,7 @@ export function startScene(canvas, image, { scene, look }, onFirstFrame) {
 // wrong, the canvas stays hidden and the still picture under it is what the player sees.
 // It draws from the picture already on the page, so nothing is downloaded twice.
 // Returns what to call to stop it.
-export function animateBanner(canvas, image, onFirstFrame) {
+export function animateBanner(canvas, image, onFirstFrame, ownScenes = false) {
   let stopped = false
   let player = null
   let observer = null
@@ -139,7 +141,7 @@ export function animateBanner(canvas, image, onFirstFrame) {
     if (stopped) return
     // Covers are always made three times as wide as high; anything else would look stretched.
     if (Math.abs(image.naturalWidth / image.naturalHeight - 3) > 0.12) return
-    const found = sceneFor(image)
+    const found = sceneFor(image, ownScenes)
     player = found && startScene(canvas, image, found, onFirstFrame)
     if (!player) {
       if (triesLeft > 1) timer = setTimeout(start, TRY_AGAIN_MS, triesLeft - 1)
