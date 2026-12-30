@@ -38,6 +38,7 @@ import { cashValue, pointsRate } from '../../homeStats'
 import { PICTURES } from './PageTitle'
 import { ChampionshipHome, PromoHomeCards } from './PromoCard'
 import { DailySpinHome } from './DailySpin'
+import { GorillaShow } from './GorillaShow'
 import { SetupPopup } from './SetupPopup'
 import { VerifyAgainPopup } from './VerifyAgainPopup'
 import { isChatLocked, isPathOn, useRoomFeatures } from '../../roomFeatures'
@@ -204,6 +205,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
       <HomeLine />
       {countdown && <DiamondCountdown planned={countdown} title={`You'll be ${welcomeTier(countdown)} in`} steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />}
       <BonusNotice where="home" />
+      <GorillaShow />
       <SetupPopup />
       <VerifyAgainPopup />
       <DailySpinHome onWon={onSpinWon} />

@@ -4,7 +4,7 @@ import hands from '../../assets/dragon/peek-hands.png'
 import { installStore, startInstall } from '../../installApp'
 import { useRefreshes } from '../../live'
 import { turnOnPush } from '../../pushApp'
-import { isDue, setupGate, setupPlan, shownMark } from '../../setupRules'
+import { gorillaGate, isDue, setupGate, setupPlan, shownMark } from '../../setupRules'
 import { Icon } from './Icon'
 import { Popup } from './Popup'
 import { Help, usePush } from './PushApp'
@@ -130,9 +130,10 @@ export function SetupPopup() {
   const [open, setOpen] = useState(false)
   const refreshes = useRefreshes()
   const wanted = plan.ready && plan.show
+  const gorillaDone = useSyncExternalStore(gorillaGate.subscribe, gorillaGate.isClear)
 
   useEffect(() => {
-    if (open) return undefined
+    if (open || !gorillaDone) return undefined
     if (!plan.ready) {
       // Too slow: the wheel need not wait any longer.
       const timer = setTimeout(() => setupGate.set(true), WAIT_MS)
@@ -155,7 +156,7 @@ export function SetupPopup() {
       timer = setInterval(() => { if (show()) clearInterval(timer) }, 1000)
     })
     return () => { gone = true; clearInterval(timer) }
-  }, [open, plan.ready, wanted, refreshes])
+  }, [open, gorillaDone, plan.ready, wanted, refreshes])
   // Leaving the home page: the next visit decides again.
   useEffect(() => () => setupGate.set(false), [])
 

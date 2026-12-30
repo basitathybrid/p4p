@@ -26,8 +26,8 @@ export function isDue(mark, token, now = Date.now()) {
 }
 
 // ---------- One pop-up at a time ----------
-// The home page's pop-ups open by themselves in this order: this one, "Please verify your birthday
-// again", the Daily Spin wheel. Each waits until those before it are closed or not needed.
+// The home page's pop-ups open by themselves in this order: the gorilla (GorillaShow.jsx), this one,
+// "Please verify your birthday again", the Daily Spin wheel. Each waits until those before it are closed or not needed.
 
 function createGate() {
   let clear = false
@@ -43,5 +43,6 @@ function createGate() {
   }
 }
 
+export const gorillaGate = createGate()
 export const setupGate = createGate()
 export const verifyGate = createGate()

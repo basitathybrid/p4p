@@ -21,7 +21,7 @@ function token() {
 const PICTURE = {
   daily_missions: 'missions', game_credit: 'claim', game_accounts: 'games', birthday_freeplay: 'birthday', referrals: 'refer',
   promos: 'promos', daily_spin: 'spin', cashback: 'cashback', game_lounge: 'reports', community_feed: 'feed', support_chat: 'chat',
-  live_chat: 'chat', welcome_month: 'tiers',
+  live_chat: 'chat', welcome_month: 'tiers', gorilla_show: 'gorilla',
 }
 
 function Switch({ checked, busy, disabled, label, onChange }) {
