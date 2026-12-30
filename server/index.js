@@ -10,7 +10,7 @@ const { signCustomerToken, signSupervisorToken, signBasicUserToken, requireCusto
 const { importTransactions } = require('./transactionService');
 const { writeAuditLog } = require('./auditLog');
 const { easternDateString, easternIso } = require('./easternTime');
-const { COMPLETED_DEPOSIT_SQL, PLAYER_TRANSACTIONS_SQL, depositDays, transactionWhere } = require('./transactionFilters');
+const { COMPLETED_DEPOSIT_SQL, SHOWN_TRANSACTIONS_SQL, TYPES: TRANSACTION_TYPES, depositDays, transactionWhere } = require('./transactionFilters');
 const { FROZEN_MESSAGE, requestRoomId, isPlayerInRoom, listMemberships, findRoomByCode, toRoomId } = require('./gameRooms');
 const { requireMaster } = require('./masterOnly');
 
@@ -1414,7 +1414,7 @@ app.get('/api/customer/transactions', requireCustomerAuth, async (req, res) => {
     let page = 1;
     if (applications[0].status === 'approved') {
       const [[{ total: transactionTotal }]] = await db.query(
-        `SELECT COUNT(*) AS total FROM transactions WHERE phone = ? AND game_room_id = ? AND ${PLAYER_TRANSACTIONS_SQL}`,
+        `SELECT COUNT(*) AS total FROM transactions WHERE phone = ? AND game_room_id = ? AND ${SHOWN_TRANSACTIONS_SQL}`,
         [req.customerPhone, requestRoomId(req)],
       );
       total = Number(transactionTotal) || 0;
@@ -1423,7 +1423,7 @@ app.get('/api/customer/transactions', requireCustomerAuth, async (req, res) => {
       [transactions] = await db.query(
         `SELECT transaction_datetime, transaction_type, transaction_amount, transaction_amount_sats,
                 transaction_status, transaction_system, gr_name, transaction_id
-         FROM transactions WHERE phone = ? AND game_room_id = ? AND ${PLAYER_TRANSACTIONS_SQL} ORDER BY transaction_datetime DESC, transaction_id DESC
+         FROM transactions WHERE phone = ? AND game_room_id = ? AND ${SHOWN_TRANSACTIONS_SQL} ORDER BY transaction_datetime DESC, transaction_id DESC
          LIMIT ? OFFSET ?`,
         [req.customerPhone, requestRoomId(req), pageSize, (page - 1) * pageSize],
       );
@@ -1472,12 +1472,12 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
     const [transactionRows] = await db.query(
       `SELECT transaction_datetime, transaction_type, transaction_amount, transaction_amount_sats,
               transaction_status, transaction_system, gr_name, transaction_id
-       FROM transactions WHERE phone = ? AND game_room_id = ? AND ${PLAYER_TRANSACTIONS_SQL} ORDER BY transaction_datetime DESC LIMIT 10`,
+       FROM transactions WHERE phone = ? AND game_room_id = ? AND ${SHOWN_TRANSACTIONS_SQL} ORDER BY transaction_datetime DESC LIMIT 10`,
       [req.customerPhone, requestRoomId(req)]
     );
     // Every transaction in the history the player sees; usage.transaction_count is completed ones only.
     const [[{ transactionTotal }]] = await db.query(
-      `SELECT COUNT(*) AS transactionTotal FROM transactions WHERE phone = ? AND game_room_id = ? AND ${PLAYER_TRANSACTIONS_SQL}`,
+      `SELECT COUNT(*) AS transactionTotal FROM transactions WHERE phone = ? AND game_room_id = ? AND ${SHOWN_TRANSACTIONS_SQL}`,
       [req.customerPhone, requestRoomId(req)]
     );
     const [tierThresholds] = await db.query(
@@ -1586,6 +1586,10 @@ app.get('/api/basic/summary', requireBasicUserAuth, async (req, res) => {
   }
 });
 
+// A player's completed transactions as their history shows them (u is customer_usage).
+const completedCountSql = (u) => `(SELECT COUNT(*) FROM transactions done WHERE done.phone = ${u}.phone AND done.game_room_id = ${u}.game_room_id
+  AND done.${SHOWN_TRANSACTIONS_SQL} AND LOWER(TRIM(done.transaction_status)) = 'completed')`;
+
 app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), async (req, res) => {
   if (!['basic', 'supervisor'].includes(req.user.role)) {
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied.' });
@@ -1598,7 +1602,6 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
     const params = [requestRoomId(req)];
     const tiers = ['Bronze', 'Silver', 'Gold', 'Diamond'];
     const statuses = ['pending_review', 'approved', 'rejected'];
-    const transactionTypes = ['buy', 'send', 'receive', 'sell'];
     const addRange = (minimumKey, maximumKey, expression, integer = false) => {
       const minimum = filters[minimumKey] === undefined || filters[minimumKey] === '' ? null : Number(filters[minimumKey]);
       const maximum = filters[maximumKey] === undefined || filters[maximumKey] === '' ? null : Number(filters[maximumKey]);
@@ -1651,12 +1654,12 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
       params.push(filters.status);
     }
     if (filters.transactionType) {
-      if (!transactionTypes.includes(filters.transactionType)) return res.status(400).json({ success: false, message: 'Select a valid transaction type.' });
+      if (!TRANSACTION_TYPES.includes(filters.transactionType)) return res.status(400).json({ success: false, message: 'Select a valid transaction type.' });
       where.push('EXISTS (SELECT 1 FROM transactions t WHERE t.phone = a.phone AND t.game_room_id = a.game_room_id AND t.transaction_type = ?)');
       params.push(filters.transactionType);
     }
     if (!addRange('minVolume', 'maxVolume', "COALESCE(u.lifetime_transaction_volume, 0)")
-      || !addRange('minCount', 'maxCount', 'COALESCE(u.transaction_count, 0)', true)
+      || !addRange('minCount', 'maxCount', completedCountSql('u'), true)
       || !addDateRange('lastActivityFrom', 'lastActivityTo', 'u.last_activity_at')
       || !addDateRange('signupFrom', 'signupTo', 'a.submitted_at')) {
       return res.status(400).json({ success: false, message: 'Enter valid filter ranges.' });
@@ -1672,12 +1675,10 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
               COALESCE(u.reward_tier, 'Bronze') AS originalTier,
               COALESCE(u.lifetime_transaction_volume, 0) AS lifetimeVolume,
               COALESCE(u.period_volume, 0) AS periodVolume,
-              COALESCE(u.transaction_count, 0) AS transactionCount,
+              ${completedCountSql('u')} AS transactionCount,
             u.last_activity_at AS lastActivityAt,
-            COALESCE(u.buy_total, 0) AS buyTotal,
             COALESCE(u.send_total, 0) AS sendTotal,
-            COALESCE(u.receive_total, 0) AS receiveTotal,
-            COALESCE(u.sell_total, 0) AS sellTotal
+            COALESCE(u.receive_total, 0) AS receiveTotal
        FROM applications a
        LEFT JOIN customer_usage u ON u.phone = a.phone AND u.game_room_id = a.game_room_id
        WHERE ${where.join(' AND ')}
@@ -1882,21 +1883,19 @@ app.get('/api/internal/customers/:phone/profile', requireAuth(), requirePlayerIn
               COALESCE(lifetime_transaction_volume, 0) AS lifetimeVolume,
               COALESCE(period_volume, 0) AS periodVolume,
               DATE_FORMAT(period_ends, '%Y-%m-%d') AS periodEnds,
-              COALESCE(transaction_count, 0) AS transactionCount,
+              ${completedCountSql('customer_usage')} AS transactionCount,
               last_activity_at AS lastActivityAt,
-              COALESCE(buy_total, 0) AS buyTotal,
               COALESCE(send_total, 0) AS sendTotal,
-              COALESCE(receive_total, 0) AS receiveTotal,
-              COALESCE(sell_total, 0) AS sellTotal
+              COALESCE(receive_total, 0) AS receiveTotal
        FROM customer_usage WHERE phone = ? AND game_room_id = ?`,
       [phone, requestRoomId(req)]
     );
     const usage = usageRows[0] || {
       rewardTier: 'Bronze', lifetimeVolume: 0, periodVolume: 0, periodEnds: null, transactionCount: 0, lastActivityAt: null,
-      buyTotal: 0, sendTotal: 0, receiveTotal: 0, sellTotal: 0,
+      sendTotal: 0, receiveTotal: 0,
     };
     const [[{ total }]] = await db.query(
-      'SELECT COUNT(*) AS total FROM transactions WHERE phone = ? AND game_room_id = ?',
+      `SELECT COUNT(*) AS total FROM transactions WHERE phone = ? AND game_room_id = ? AND ${SHOWN_TRANSACTIONS_SQL}`,
       [phone, requestRoomId(req)]
     );
     const pageCount = Math.max(1, Math.ceil(Number(total) / pageSize));
@@ -1906,7 +1905,7 @@ app.get('/api/internal/customers/:phone/profile', requireAuth(), requirePlayerIn
       `SELECT transaction_id AS transactionId, transaction_datetime AS transactionDate,
               transaction_type AS type, transaction_amount AS amount, transaction_amount_sats AS amountSats,
               transaction_status AS status, transaction_system AS transactionSystem, gr_name AS grName
-       FROM transactions WHERE phone = ? AND game_room_id = ?
+       FROM transactions WHERE phone = ? AND game_room_id = ? AND ${SHOWN_TRANSACTIONS_SQL}
        ORDER BY transaction_datetime DESC, transaction_id DESC
        LIMIT ? OFFSET ?`,
       [phone, requestRoomId(req), pageSize, offset]

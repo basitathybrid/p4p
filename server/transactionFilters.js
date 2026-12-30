@@ -1,6 +1,8 @@
-// Search and filters for the supervisor's All Transactions page.
+// Which transactions the pages show, and the search and filters of the supervisor's All Transactions page.
 
-const TYPES = ['buy', 'send', 'receive', 'sell'];
+// The types people see. Old uploaded files also hold purchases and sales of Bitcoin, which are not
+// part of Play4Perks: they stay stored, but no page shows them.
+const TYPES = ['send', 'receive'];
 const STATUS_GROUPS = {
   completed: ['completed'],
   pending: ['pending'],
@@ -11,9 +13,7 @@ const STATUS_GROUPS = {
 // A completed payment from a player into the game room: the same rule that sets tiers.
 const COMPLETED_DEPOSIT_SQL = "t.transaction_type = 'send' AND LOWER(TRIM(t.transaction_status)) = 'completed' AND NULLIF(TRIM(t.gr_name), '') IS NOT NULL";
 
-// What players see of their own history: only money sent to the game room and received from it.
-// Old uploaded files also hold purchases and sales of Bitcoin, which are not part of Play4Perks.
-const PLAYER_TRANSACTIONS_SQL = "transaction_type IN ('send', 'receive')";
+const SHOWN_TRANSACTIONS_SQL = "transaction_type IN ('send', 'receive')";
 
 function isDate(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -27,7 +27,7 @@ const like = (value) => `%${value.replace(/[\\%_]/g, '\\$&')}%`;
 // Turns the page's query into WHERE conditions on t (transactions) and a (applications).
 // Always limited to one game room. Returns { error } when a filter makes no sense.
 function transactionWhere(query, gameRoomId) {
-  const where = ['t.game_room_id = ?'];
+  const where = ['t.game_room_id = ?', `t.${SHOWN_TRANSACTIONS_SQL}`];
   const params = [gameRoomId];
   const text = (key) => String(query[key] ?? '').trim();
 
@@ -82,4 +82,4 @@ function depositDays(query, today) {
   return from || to ? { from, to } : { from: today, to: today };
 }
 
-module.exports = { depositDays, transactionWhere, COMPLETED_DEPOSIT_SQL, PLAYER_TRANSACTIONS_SQL };
+module.exports = { depositDays, transactionWhere, COMPLETED_DEPOSIT_SQL, SHOWN_TRANSACTIONS_SQL, TYPES };

@@ -66,10 +66,9 @@ test('basic customer endpoint applies dashboard filters with bound values', asyn
     assert.match(capturedQuery.sql, /a\.profile_id AS profileId/);
     assert.match(capturedQuery.sql, /a\.facebook, a\.instagram, a\.telegram/);
     assert.match(capturedQuery.sql, /a\.reviewed_at AS reviewedAt/);
-    assert.match(capturedQuery.sql, /COALESCE\(u\.buy_total, 0\) AS buyTotal/);
     assert.match(capturedQuery.sql, /COALESCE\(u\.send_total, 0\) AS sendTotal/);
     assert.match(capturedQuery.sql, /COALESCE\(u\.receive_total, 0\) AS receiveTotal/);
-    assert.match(capturedQuery.sql, /COALESCE\(u\.sell_total, 0\) AS sellTotal/);
+    assert.doesNotMatch(capturedQuery.sql, /buy_total|sell_total/);
   } finally {
     db.query = originalQuery;
     await new Promise((resolve) => server.close(resolve));

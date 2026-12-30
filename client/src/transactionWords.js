@@ -1,5 +1,5 @@
 // Transactions reach us from PayFe and from uploaded files, each with its own spelling ("COMPLETED",
-// "Completed", "Reject"). Players always read one: "Completed", "Rejected".
+// "Completed", "Reject"). Players and staff always read one: "Completed", "Rejected".
 const SAME = { reject: 'rejected', canceled: 'cancelled', complete: 'completed', refund: 'refunded' }
 
 const plain = (value) => {

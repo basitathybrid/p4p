@@ -60,10 +60,8 @@ const EXPORT_COLUMNS = [
   ['lifetimeVolume', 'Game Room Deposits (all time)'],
   ['transactionCount', 'Completed Transactions'],
   ['lastActivityAt', 'Last Activity Date'],
-  ['buyTotal', 'Buy Total (completed)'],
   ['sendTotal', 'Send Total (completed)'],
   ['receiveTotal', 'Receive Total (completed)'],
-  ['sellTotal', 'Sell Total (completed)'],
 ]
 
 function csvCell(value) {

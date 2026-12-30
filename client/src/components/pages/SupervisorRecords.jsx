@@ -13,6 +13,7 @@ import { SupervisorWelcomeMonth } from '../ui/SupervisorWelcomeMonth'
 import { StaffTierRules } from '../ui/TierRules'
 import { useRoomFeatures } from '../../roomFeatures'
 import { tierMap } from '../../data/roles'
+import { transactionWord } from '../../transactionWords'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { cleanThresholdInput, thresholdsForEditing, thresholdsForSave } from '../../tierThresholds'
@@ -43,11 +44,6 @@ function formatPhone(phone) {
 
 function formatCurrency(value) {
   return `$${Number(value || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
-}
-
-function capitalize(value) {
-  const text = String(value || '')
-  return text ? text[0].toUpperCase() + text.slice(1) : '—'
 }
 
 function formatActivityDate(value) {
@@ -136,8 +132,8 @@ export function SupervisorTransactionsPage() {
                 <tr key={transaction.transactionId}>
                   <td>{transaction.playerName || 'Unknown player'}<br /><small>{formatPhone(transaction.phone)}</small></td>
                   <td>{formatCurrency(transaction.amount)}</td>
-                  <td><StatusBadge text={capitalize(transaction.status)} tone={transactionTone(transaction.status)} /></td>
-                  <td>{capitalize(transaction.type)}</td>
+                  <td><StatusBadge text={transactionWord(transaction.status)} tone={transactionTone(transaction.status)} /></td>
+                  <td>{transactionWord(transaction.type)}</td>
                   <td>{formatActivityDate(transaction.transactionDate)}</td>
                   <td>{transaction.amountSats == null ? '—' : String(transaction.amountSats).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}</td>
                   <td>{transaction.transactionSystem || '—'}</td>

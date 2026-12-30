@@ -2,8 +2,9 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { depositDays, transactionWhere } = require('./transactionFilters');
 
-test('no filters still keeps to the game room', () => {
-  assert.deepEqual(transactionWhere({}, 2), { sql: 't.game_room_id = ?', params: [2] });
+test('no filters still keeps to the game room, and to money sent and received', () => {
+  assert.deepEqual(transactionWhere({}, 2), { sql: "t.game_room_id = ? AND t.transaction_type IN ('send', 'receive')", params: [2] });
+  for (const type of ['buy', 'sell']) assert.ok(transactionWhere({ type }, 1).error, type);
 });
 
 test('search looks at name and transaction ID, and at phones only for a phone-like search', () => {

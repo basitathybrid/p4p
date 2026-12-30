@@ -5,6 +5,7 @@ import { notifyAuditLogUpdated, CUSTOMER_STATUS_UPDATED_EVENT } from '../../audi
 import { StaffBonus } from './BonusRules'
 import { StatusBadge } from './Icon'
 import { transactionTone } from '../../playerFilters'
+import { transactionWord } from '../../transactionWords'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { shortDate } from '../../tierWelcome'
 
@@ -114,10 +115,8 @@ export function CustomerUsageProfile({ phone, role }) {
       </div>
       <h5 className="internal-totals-title">Completed transactions by type</h5>
       <div className="summary-grid internal-usage-grid">
-        <div><span>Buy Total</span><strong>{formatCurrency(usage.buyTotal)}</strong></div>
         <div><span>Send Total</span><strong>{formatCurrency(usage.sendTotal)}</strong></div>
         <div><span>Receive Total</span><strong>{formatCurrency(usage.receiveTotal)}</strong></div>
-        <div><span>Sell Total</span><strong>{formatCurrency(usage.sellTotal)}</strong></div>
       </div>
 
       <div className="internal-history-heading">
@@ -137,9 +136,9 @@ export function CustomerUsageProfile({ phone, role }) {
             {(profile?.transactions || []).map((transaction) => (
               <tr key={transaction.transactionId}>
                 <td>{formatDate(transaction.transactionDate)}</td>
-                <td>{statusLabel(transaction.type)}</td>
+                <td>{transactionWord(transaction.type)}</td>
                 <td>{formatCurrency(transaction.amount)}</td>
-                <td><StatusBadge text={statusLabel(transaction.status)} tone={transactionTone(transaction.status)} /></td>
+                <td><StatusBadge text={transactionWord(transaction.status)} tone={transactionTone(transaction.status)} /></td>
                 <td>{transaction.amountSats == null ? '—' : String(transaction.amountSats).replace(/\B(?=(\d{3})+(?!\d))/g, ',')}</td>
                 <td>{transaction.transactionSystem || '—'}</td>
                 <td>{transaction.grName || '—'}</td>
