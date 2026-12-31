@@ -271,7 +271,7 @@ function BasicUserTable() {
       <div className="rv-screen">
         <ReviewTop title="Player Details" onBack={() => navigate(-1)} />
         {details}
-        <div className="profile-panel-card card-light rv-usage"><CustomerUsageProfile phone={selectedCustomer.phone} role="basic" /></div>
+        <div className="profile-panel-card card-light rv-usage"><CustomerUsageProfile phone={selectedCustomer.phone} role="basic" disabled={selectedCustomer.disabled} /></div>
       </div>
     )
   }
@@ -342,7 +342,7 @@ function BasicUserTable() {
       {!compact && <aside className="profile-panel">
         <div className="profile-panel-card card-light">
           {details || <div className="panel-title-row"><h3>Select a player</h3></div>}
-          {details && <div className="rv-usage"><CustomerUsageProfile phone={selectedCustomer.phone} role="basic" /></div>}
+          {details && <div className="rv-usage"><CustomerUsageProfile phone={selectedCustomer.phone} role="basic" disabled={selectedCustomer.disabled} /></div>}
         </div>
       </aside>}
     </div>

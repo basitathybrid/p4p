@@ -245,6 +245,13 @@ router.put('/runs/:id', requireCustomerAuth, express.json({ limit: '4kb' }), asy
       [String(req.params.id).slice(0, 36), gameRoomId, phone],
     );
     if (!run) return await stop(404, 'NOT_FOUND', 'This game was not found.');
+    // A won level sent again because our answer got lost: it is told again, and gives nothing more.
+    if (Number(run.ended) && Number(run.earned_points) && moves && GAMES[run.game]?.levels) {
+      const week = await readStanding(conn, gameRoomId, phone, settings.limits, thisWeek());
+      const levels = await readLevels(conn, gameRoomId, phone, run.game, thisWeek());
+      await conn.commit();
+      return res.json({ success: true, added: 0, runPoints: Number(run.earned_points), week, levels });
+    }
     if (Number(run.ended) || Number(run.seconds) > RUN_HOURS * 3600 || !Object.hasOwn(GAMES, run.game)) return await stop(409, 'RUN_OVER', 'This game is over. Start a new one.');
     if (run.week !== thisWeek()) return await stop(409, 'NEW_WEEK', 'A new week has started. Play again to win its points.');
     const before = await readStanding(conn, gameRoomId, phone, settings.limits, run.week);

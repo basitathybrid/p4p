@@ -51,8 +51,9 @@ const WAITING_PATHS = /^\/api\/(auth\/session|customer\/session|customer\/game-r
 const mayUseWhileWaiting = (req) => WAITING_PATHS.test(String(req.originalUrl || '').split('?')[0].toLowerCase());
 
 // All a player can use whose account is disabled after 30 days without a load (Damian, 2026-12-31): write
-// to the staff, with their phone's notifications, and go to their other game rooms.
-const DISABLED_PATHS = /^\/api\/(auth\/session|customer\/session|customer\/game-rooms|customer\/passkeys|features|updates|support|push)(\/|$)/;
+// to the staff, answer a form they send in the chat and see the game login they get (they may need it to load),
+// with their phone's notifications, and go to their other game rooms.
+const DISABLED_PATHS = /^\/api\/(auth\/session|customer\/session|customer\/game-rooms|customer\/passkeys|features|updates|support|push|game-accounts\/me\/(chat-forms|logins|requests\/\d+\/password))(\/|$)/;
 const mayUseWhileDisabled = (req) => DISABLED_PATHS.test(String(req.originalUrl || '').split('?')[0].toLowerCase());
 
 // All a messenger-only staff account (Damian's VAs, 2026-12-29) can use: the chat with its saved

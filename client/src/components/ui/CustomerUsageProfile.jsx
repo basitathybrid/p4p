@@ -29,7 +29,7 @@ function statusLabel(status) {
   return String(status || '').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
 }
 
-export function CustomerUsageProfile({ phone, role }) {
+export function CustomerUsageProfile({ phone, role, disabled = false }) {
   const [profile, setProfile] = useState(null)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
@@ -98,8 +98,8 @@ export function CustomerUsageProfile({ phone, role }) {
         <h4>Usage Summary</h4>
         {profile?.application?.status && (
           <StatusBadge
-            text={statusLabel(profile.application.status)}
-            tone={profile.application.status === 'approved' ? 'green' : profile.application.status === 'rejected' ? 'red' : 'info'}
+            text={disabled ? 'Disabled' : statusLabel(profile.application.status)}
+            tone={disabled ? 'red' : profile.application.status === 'approved' ? 'green' : profile.application.status === 'rejected' ? 'red' : 'info'}
           />
         )}
       </div>

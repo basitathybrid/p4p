@@ -9,7 +9,7 @@ test('a level is asked for, and its point comes back with a text', async () => {
   const weeks = []
   const server = {
     start: async (level) => ({ run: 'r', seed: 7, levels: [1], week, level }),
-    report: async (run, body) => ({ added: 1, levels: [1, 2], week, run, body }),
+    report: async (run, body) => ({ added: 1, runPoints: 1, levels: [1, 2], week, run, body }),
     onWeek: (now) => weeks.push(now),
   }
   assert.deepEqual(await ask(server, { type: 'level', level: 2 }), { run: 'r', seed: 7, levels: [1], message: '' })
@@ -26,4 +26,18 @@ test('when nothing can be won the player is told why, and a lost connection neve
   assert.equal((await ask(closed, { type: 'level', level: 1 })).message, '')
   assert.equal((await ask(closed, { type: 'won', run: 'r', moves: [] })).message, 'This game is over.')
   assert.match((await ask({ start: async () => { throw new TypeError('offline') } }, { type: 'level', level: 1 })).message, /check your internet/)
+})
+
+test('a won level is sent again when the connection fails, and not when the server refuses it', async () => {
+  const waits = []
+  const wait = async (ms) => { waits.push(ms) }
+  const answers = [new TypeError('offline'), Object.assign(new Error('Something went wrong.'), { status: 500 }), { added: 0, runPoints: 1, levels: [4], week }]
+  const won = await ask({ wait, report: async () => { const answer = answers.shift(); if (answer instanceof Error) throw answer; return answer } }, { type: 'won', run: 'r', moves: [] })
+  assert.deepEqual([won.added, won.levels, waits.length], [1, [4], 2])
+  let asked = 0
+  const refused = await ask({ wait, report: async () => { asked += 1; throw Object.assign(new Error('This game is over.'), { status: 409 }) } }, { type: 'won', run: 'r', moves: [] })
+  assert.deepEqual([refused.message, asked], ['This game is over.', 1])
+  asked = 0
+  const offline = await ask({ wait, report: async () => { asked += 1; throw new TypeError('offline') } }, { type: 'won', run: 'r', moves: [] })
+  assert.deepEqual([asked, /check your internet/.test(offline.message)], [4, true])
 })

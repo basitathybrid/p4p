@@ -20,6 +20,7 @@ const endText = (at) => `${new Date(at).toLocaleString('en-US', { timeZone: 'Ame
 function messageFor(account, roomName, now = new Date()) {
   if (!account.disablesAt) return null;
   const left = Date.parse(account.disablesAt) - now.getTime();
+  if (left <= 0 && !account.disabled) return null;
   if (left <= 0) {
     return { stage: 'off', title: 'Your account is disabled', message: `No load to ${roomName} in ${DISABLE_DAYS} days. Load to open it again. Your points are safe.` };
   }
@@ -33,6 +34,19 @@ function messageFor(account, roomName, now = new Date()) {
 }
 
 const eventKeyFor = (roomId, account, stage) => `account-${stage}:${roomId}:${Math.round(Date.parse(account.disablesAt) / 1000)}`;
+
+// Once a player loads or is let in again, the earlier warnings count as read: the bell shows only what is so now.
+async function clearOldWarnings(phone, roomId) {
+  const [rows] = await db.query(
+    "SELECT id, event_key AS eventKey FROM notifications WHERE recipient_role = 'customer' AND recipient_id = ? AND game_room_id = ? AND read_at IS NULL AND event_key REGEXP '^account-(off|1|7):'",
+    [phone, roomId],
+  );
+  if (!rows.length) return;
+  const account = await accountOf(phone, roomId);
+  const now = account.disablesAt && eventKeyFor(roomId, account, 'x').split(':').pop();
+  const old = rows.filter((row) => row.eventKey.split(':').pop() !== now).map((row) => row.id);
+  if (old.length) await db.query('UPDATE notifications SET read_at = CURRENT_TIMESTAMP WHERE id IN (?)', [old]);
+}
 
 async function warnRoom(room, now = new Date()) {
   let sent = 0;
@@ -113,4 +127,4 @@ router.post('/:phone/open', requireSupervisorAuth, requireMaster, async (req, re
   }
 });
 
-module.exports = { router, eventKeyFor, messageFor, startAccountJobs, warnPlayers };
+module.exports = { router, clearOldWarnings, eventKeyFor, messageFor, startAccountJobs, warnPlayers };

@@ -14,6 +14,12 @@
 .player-number p { margin: 0; color: #fff; font-size: 14.5px; line-height: 1.5; }
 .player-number-sure { display: grid; gap: 12px; }
 .player-number .player-number-error { color: #ffb3b3; }
+@media (max-width: 360px) {
+  .player-number-now { gap: 8px; }
+  .player-number-now button { flex: none; padding-inline: 11px; }
+  .player-number b { font-size: 15px; }
+  .player-number-now button svg { display: none; }
+}
 @media (max-width: 640px) {
   .player-number form > div, .player-number form > div button, .player-number-sure button { flex: 1 1 auto; }
 }

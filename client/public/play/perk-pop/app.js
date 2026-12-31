@@ -135,6 +135,17 @@
   }
   function pointsTotal(){return APP?wonLevels.length:save.stars.filter(stars=>stars>0).length;}
   function pointEarned(level){return APP?wonLevels.includes(level):save.stars[level-1]>0;}
+  // The levels won this week. They open the next one here too, on a phone that has not seen them yet.
+  function keepWon(levels){
+    if(!levels)return;
+    wonLevels=levels;
+    save.unlocked=Math.max(save.unlocked,Math.min(12,Math.max(0,...levels)+1));
+  }
+  // What the big button plays: the first open level that still gives its point this week.
+  function levelToPlay(){
+    for(let level=1;APP&&level<=save.unlocked;level++)if(!wonLevels.includes(level))return level;
+    return save.unlocked;
+  }
   // The moves of this round, as the server plays them again. A won round is sent at once.
   function writeDown(game){
     const own=round;
@@ -144,7 +155,7 @@
         const result=play(a,b);
         if(result.ok&&own.run){
           own.moves.push([a,b??null]);
-          if(game.state.status==='won')own.sent=APP.won(own.run,own.moves).then(answer=>{own.answer=answer;if(answer.levels)wonLevels=answer.levels;});
+          if(game.state.status==='won')own.sent=APP.won(own.run,own.moves).then(answer=>{own.answer=answer;keepWon(answer.levels);});
         }
         return result;
       };
@@ -188,6 +199,7 @@
     }catch{/* Audio is optional. */}
   }
   function toast(message, duration=2400){clearTimeout(toastTimer);$('toast').textContent=message;$('toast').classList.add('visible');toastTimer=setTimeout(()=>$('toast').classList.remove('visible'),duration);}
+  function hideToast(){clearTimeout(toastTimer);$('toast').classList.remove('visible');}
   function announce(message){$('announcer').textContent=message;}
   function resumeState(){
     if(!save.active||!window.PerkEngine)return null;
@@ -207,7 +219,7 @@
   function updateLobby(){
     const resumed=refreshResumeState(),hasResume=!!resumed;
     $('playLabel').textContent=hasResume?'KEEP POPPING':'LET’S PLAY';
-    let level=save.unlocked;
+    let level=levelToPlay();
     if(hasResume)level=resumed.level;
     level=Math.max(1,Math.min(12,Number(level)||1));
     $('playSub').textContent=`${hasResume?'CONTINUE':'LEVEL '+String(level).padStart(2,'0')} · ${NAMES[level-1].toUpperCase()}`;
@@ -475,9 +487,10 @@
     level=Math.max(1,Math.min(12,Number(level)||1));
     if(APP){
       asking=true;const asked=epoch;
-      const answer=await APP.level(level);asking=false;
+      const slow=setTimeout(()=>toast('Getting your board…',9000),700);
+      const answer=await APP.level(level);asking=false;clearTimeout(slow);hideToast();
       if(asked!==epoch||pageSuspended)return;
-      round={run:answer.run,seed:answer.seed,message:answer.message,moves:[]};if(answer.levels)wonLevels=answer.levels;
+      round={run:answer.run,seed:answer.seed,message:answer.message,moves:[]};keepWon(answer.levels);
     }
     epoch++;busy=false;autoPause=false;roundPointAwarded=false;roundPointFlightShown=false;roundCompletionDispatched=false;roundConflictShown=false;selected=null;pointerStart=null;comboPlayback=false;collectionPreview=false;window.GemmaCombo?.reset?.();window.PerkFX?.reset?.();resetBoardVFX();cancelBooster();clearTimeout(hintTimer);closeDialog();
     displayedLevelPoints=pointsTotal();
@@ -488,13 +501,15 @@
     renderBoard(engine.state.board);updateStats(engine.state);$('gemmaMessage').textContent='Match pieces. Unlock a surprise.';
     saveRound(true);sound();window.PerkFX?.entrance({motion:motionEnabled()});window.PerkAudio?.play('meow');announce(`Level ${engine.state.level}. ${engine.state.moves} moves. Reach ${engine.state.target} score. ${APP?'':'Complete a new level to earn one point.'}`);
     if(!save.tutorialSeen){save.tutorialSeen=true;persist();showHow(true);}else readyHint();
+    // Said before the round, not after it.
+    if(APP&&!round.run&&round.message)toast(`Just for fun: ${round.message}`,7000);
   }
   function dispatchGameEvent(type,detail){
     const data={type,...detail};window.dispatchEvent(new CustomEvent(type,{detail}));
     if(window.parent!==window){try{const origin=new URL(document.referrer).origin;if(origin===location.origin)window.parent.postMessage(data,origin);}catch{}}
   }
   function finishLevel(){
-    if(APP&&round?.sent&&!round.answer){const token=epoch;toast('Adding your point…');round.sent.then(()=>{if(token===epoch)finishLevel();});return;}
+    if(APP&&round?.sent&&!round.answer){const token=epoch;toast('Adding your point…',30000);round.sent.then(()=>{if(token!==epoch)return;hideToast();finishLevel();});return;}
     const s=engine.state;roundPointAwarded=recordWinState(s)||roundPointAwarded;
     if(APP)roundPointAwarded=round?.answer?.added>0;
     const note=APP?round?.answer?.message||round?.message||'':'';persist({active:null});
@@ -564,7 +579,7 @@
     $('pauseHome').onclick=goHome;$('pauseCollection').onclick=showCollection;
   }
   function setupEvents(){
-    $('playButton').onclick=async()=>{if(launching||pageSuspended)return;if(!window.PerkEngine){toast('The game is still loading. Please refresh in a moment.');return;}launching=true;const launchEpoch=epoch;$('lobby').inert=true;$('playButton').disabled=true;$('playButton').classList.add('launching');window.PerkAudio?.unlock();window.PerkAudio?.play('meow',{force:true});try{await sleep(420);if(pageSuspended||launchEpoch!==epoch)return;const resumed=refreshResumeState();startLevel(resumed?.level||save.unlocked,!!resumed);}finally{launching=false;$('lobby').inert=false;$('playButton').disabled=false;$('playButton').classList.remove('launching');}};
+    $('playButton').onclick=async()=>{if(launching||pageSuspended)return;if(!window.PerkEngine){toast('The game is still loading. Please refresh in a moment.');return;}launching=true;const launchEpoch=epoch;$('lobby').inert=true;$('playButton').disabled=true;$('playButton').classList.add('launching');window.PerkAudio?.unlock();window.PerkAudio?.play('meow',{force:true});try{await sleep(420);if(pageSuspended||launchEpoch!==epoch)return;const resumed=refreshResumeState();startLevel(resumed?.level||levelToPlay(),!!resumed);}finally{launching=false;$('lobby').inert=false;$('playButton').disabled=false;$('playButton').classList.remove('launching');}};
     if($('gemmaCollectionButton'))$('gemmaCollectionButton').onclick=showCollection;
     $('levelsButton').onclick=showLevels;$('pointsButton').onclick=showPoints;$('howButton').onclick=()=>showHow(false);
     $('pauseButton').onclick=openPause;$('exitButton').onclick=goHome;$('hintButton').onclick=()=>showHint(true);
@@ -655,6 +670,6 @@
     await Promise.all(assets.map(src=>new Promise(resolve=>{const img=new Image();let done=false;const complete=ok=>{if(done)return;done=true;clearTimeout(timer);if(ok&&src.includes('tiles'))document.documentElement.classList.add('has-tiles');loaded++;const progress=Math.round(loaded/assets.length*100);if(window.P4PIntro)window.P4PIntro.setProgress(progress);else{$('loadFill').style.width=progress+'%';$('loadPercent').textContent=progress+'%';}resolve();};const timer=setTimeout(()=>complete(false),10000);img.onload=()=>complete(true);img.onerror=()=>complete(false);img.src=src;})));
     if(window.P4PIntro)await window.P4PIntro.finish();else{$('loading').classList.add('loaded');setTimeout(()=>$('loading').remove(),500);}
   }
-  if(APP)APP.levels().then(answer=>{if(answer.levels){wonLevels=answer.levels;if(screen==='lobby')updateLobby();}});
+  if(APP)APP.levels().then(answer=>{keepWon(answer.levels);if(screen==='lobby')updateLobby();});
   boot();
 })();

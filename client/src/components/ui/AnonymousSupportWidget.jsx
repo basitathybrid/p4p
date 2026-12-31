@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import config from '../../config'
 import { Icon } from './Icon'
+import { RequestCard } from './RequestCard'
 import { ChosenFilePicture, SupportAttachment } from './SupportAttachment'
 import { SupportFieldIcon } from './SupportFieldIcon'
 import { clearAnonymousSupportSession, SESSION_DETAILS_KEY, SESSION_ID_KEY, SESSION_TOKEN_KEY } from '../../anonymousSupportSession'
@@ -430,7 +431,9 @@ function SupportWidget({ role, slot, label, startOpen }) {
                   <strong>{message.senderRole === (isCustomer ? 'customer' : 'anonymous') ? 'You' : message.senderName}</strong>
                   <time dateTime={new Date(supportMessageTime(message)).toISOString()}>{formatSupportTime(new Date(supportMessageTime(message)))}</time>
                 </header>
-                {message.body && <p>{message.body}</p>}
+                {isCustomer && message.card
+                  ? <RequestCard message={message} isPlayer onSent={() => setRevision((value) => value + 1)} />
+                  : message.body && <p>{message.body}</p>}
                 {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} videoLink={videoLink} onDownload={download} onResize={scrollToNewest} />}
               </article>
             ))}

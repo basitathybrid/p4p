@@ -8,13 +8,15 @@
 //   - the day the player signed up (the owner, 2026-12-31: also for who never loaded, whenever they were approved),
 //   - the moment a master account opened it by hand.
 // Leaving the room and coming back does not start them again (account_clocks.counts_from_utc).
-// Only where PayFe's deposits count: elsewhere we could not see that somebody loaded.
+// Only where PayFe's deposits count: elsewhere we could not see that somebody loaded. And while PayFe cannot
+// be asked nobody new is disabled: their load may be one we have not seen yet.
 // This file knows only the database, because the sign-in check (auth.js) needs it.
 const db = require('./db');
 
 const DISABLE_DAYS = 30;
 const FEATURE = 'disable_inactive';
 const DAY_MS = 86400000;
+const UNSEEN_MS = 3600000;
 
 // When player `a` (applications) last loaded, UTC. NULL: never. The old uploaded list keeps US Eastern time.
 const NONE = "CAST('1000-01-01' AS DATETIME)";
@@ -40,19 +42,23 @@ const RULE_ON_SQL = `(EXISTS (SELECT 1 FROM game_room_payfe_rewards payfe WHERE 
 
 const iso = (sql) => `DATE_FORMAT(${sql}, '%Y-%m-%dT%H:%i:%sZ')`;
 const ROWS_SQL = `SELECT a.phone, ${RULE_ON_SQL} AS rule_on, ${iso(LAST_LOAD_SQL)} AS last_load,
-    ${iso('COALESCE(clock.counts_from_utc, a.signed_up_at_utc, a.submitted_at)')} AS counts_from, ${iso('clock.opened_at_utc')} AS opened_at
+    ${iso('COALESCE(clock.counts_from_utc, a.signed_up_at_utc, a.submitted_at)')} AS counts_from, ${iso('clock.opened_at_utc')} AS opened_at,
+    (SELECT ${iso('seen.window_end_utc')} FROM payfe_sync_runs seen WHERE seen.ok = 1 AND seen.run_kind <> 'manual' ORDER BY seen.id DESC LIMIT 1) AS seen_until
   FROM applications a LEFT JOIN account_clocks clock ON clock.phone = a.phone AND clock.game_room_id = a.game_room_id
   WHERE a.game_room_id = ? AND a.status = 'approved' AND a.left_at IS NULL`;
 
-// Pure: one player's account. `disablesAt` null: the rule is off in this room.
-function decide({ ruleOn, lastLoad, countsFrom, openedAt }, now = new Date()) {
+// Pure: one player's account. `disablesAt` null: the rule is off in this room. `seenUntil`: we know PayFe's
+// deposits up to then.
+function decide({ ruleOn, lastLoad, countsFrom, openedAt, seenUntil }, now = new Date()) {
   const times = [lastLoad, countsFrom, openedAt].filter(Boolean).map((value) => Date.parse(value)).filter(Number.isFinite);
   if (!ruleOn || !times.length) return { disabled: false, disablesAt: null, lastLoadAt: lastLoad || null };
   const ends = Math.max(...times) + DISABLE_DAYS * DAY_MS;
-  return { disabled: ends <= now.getTime(), disablesAt: new Date(ends).toISOString(), lastLoadAt: lastLoad || null };
+  const seen = Date.parse(seenUntil);
+  const until = now.getTime() - seen > UNSEEN_MS ? seen : now.getTime();
+  return { disabled: ends <= until, disablesAt: new Date(ends).toISOString(), lastLoadAt: lastLoad || null };
 }
 
-const fromRow = (row, now) => decide({ ruleOn: Boolean(Number(row.rule_on)), lastLoad: row.last_load, countsFrom: row.counts_from, openedAt: row.opened_at }, now);
+const fromRow = (row, now) => decide({ ruleOn: Boolean(Number(row.rule_on)), lastLoad: row.last_load, countsFrom: row.counts_from, openedAt: row.opened_at, seenUntil: row.seen_until }, now);
 
 // An approved player's account in one room. Someone who is not an approved member is not disabled:
 // other checks keep them out.

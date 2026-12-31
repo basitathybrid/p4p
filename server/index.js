@@ -745,6 +745,7 @@ app.get('/api/notifications', requireAuth(), async (req, res) => {
     const unreadOnly = String(req.query.unreadOnly || '').toLowerCase() === 'true';
     // Never in the way of the bell itself.
     if (recipient.role === 'supervisor') await clearDoneTasks(recipient.id, requestRoomId(req)).catch((error) => console.error('clear finished alerts failed:', error));
+    if (recipient.role === 'customer') await disabledAccounts.clearOldWarnings(recipient.id, requestRoomId(req)).catch((error) => console.error('clear old account warnings failed:', error));
     const notifications = await listNotifications(recipient.role, recipient.id, { limit, unreadOnly, gameRoomId: requestRoomId(req) });
     const unreadCount = await getUnreadCount(recipient.role, recipient.id, requestRoomId(req));
     return res.status(200).json({ success: true, notifications, unreadCount });

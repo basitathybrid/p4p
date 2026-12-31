@@ -13,12 +13,13 @@
     }
   });
   // A game of levels: the server deals the board and plays the moves again. No answer within 8 seconds: practice.
-  const ask = (type, detail) => new Promise((reply) => {
+  // A won level is sent again when the connection fails (levelGame.js), so it may take longer.
+  const ask = (type, detail, seconds = 8) => new Promise((reply) => {
     if (!inApp) return reply({});
-    setTimeout(() => reply({ message: 'No answer from Play4Perks. Please check your internet.' }), 8000);
+    setTimeout(() => reply({ message: 'No answer from Play4Perks, so no point yet. Please check your internet.' }), seconds * 1000);
     window.parent.dispatchEvent(new window.parent.CustomEvent('p4p:game', { detail: { type, ...detail, reply } }));
   });
   if (inApp) document.documentElement.classList.add('in-app');
-  window.P4PPoints = Object.freeze({ inApp, levels: () => ask('levels'), level: (level) => ask('level', { level }), won: (run, moves) => ask('won', { run, moves }), start: () => send('start'), points: (points) => send('points', points), end: (points) => send('end', points) });
+  window.P4PPoints = Object.freeze({ inApp, levels: () => ask('levels'), level: (level) => ask('level', { level }), won: (run, moves) => ask('won', { run, moves }, 30), start: () => send('start'), points: (points) => send('points', points), end: (points) => send('end', points) });
   document.addEventListener('DOMContentLoaded', () => send('ready'));
 })();

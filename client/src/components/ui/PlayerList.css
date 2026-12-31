@@ -83,8 +83,10 @@
   .pl-chips button { flex: 1 1 auto; padding: 0 6px; font-size: 0.76rem; }
 }
 @media (max-width: 374px) {
-  .pl-chips { gap: 4px; }
-  .pl-chips button { padding: 0 4px; font-size: 0.7rem; }
+  /* Three above two: five do not fit side by side. */
+  .pl-chips { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 5px; }
+  .pl-chips button { grid-column: span 2; padding: 0 4px; }
+  .pl-chips button:nth-child(n+4) { grid-column: span 3; }
 }
 @media (max-width: 599px) {
   .pl-filters .player-filters-more .field { grid-column: 1 / -1; }

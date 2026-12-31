@@ -216,6 +216,8 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   await age(pop.run, 120);
   const wins = await Promise.all(Array.from({ length: 6 }, () => send({ moves })));
   assert.equal(wins.reduce((sum, answer) => sum + (answer.body.added || 0), 0), 1);
+  // Sent again because the answer got lost: told again, and nothing more given.
+  assert.deepEqual(wins.map((answer) => [answer.status, answer.body.runPoints]), Array(6).fill([200, 1]));
   assert.deepEqual(wins.find((answer) => answer.body.added).body.levels, [1]);
   assert.equal(wins.find((answer) => answer.body.added).body.week.won, 1);
   // Its point is given: this week the level is only practice. Next week it gives its point again.

@@ -69,7 +69,7 @@ test('Thirty days without a load: only the messenger, until a new load', { skip:
   for (const [method, path] of [['GET', '/customer/missions'], ['GET', '/customer/profile'], ['PUT', '/customer/profile'], ['GET', '/customer/transactions'], ['GET', '/notifications'], ['GET', '/game-credit/me'],
     ['POST', '/game-credit/me/requests'], ['GET', '/cashback/me'], ['GET', '/spin/me'], ['POST', '/spin'], ['GET', '/promos/me'], ['GET', '/referrals/me'], ['GET', '/birthday/me'], ['GET', '/bonus/me'], ['GET', '/banners'], ['GET', '/games/order'],
     ['GET', '/feed/posts'], ['GET', '/lounge/games/golden-dragon/messages'], ['GET', '/Customer/Missions?x=/api/support'], ['GET', '/customer/missions/?/api/push'], ['GET', '/tier-thresholds'], ['POST', '/auth/change-password'],
-    ['GET', '/customer/phone-change'], ['POST', '/customer/phone-change'], ['PUT', '/customer/details'], ['GET', '/customer/perk-pass'], ['GET', '/game-accounts/me'], ['POST', '/game-accounts/me/requests']]) {
+    ['GET', '/customer/phone-change'], ['POST', '/customer/phone-change'], ['PUT', '/customer/details'], ['GET', '/customer/perk-pass'], ['GET', '/game-accounts/me'], ['POST', '/game-accounts/me/requests'], ['GET', '/game-accounts/me']]) {
     const answer = await call(method, path, old, method === 'GET' ? undefined : {});
     assert.deepEqual([path, answer.status, answer.body?.code], [path, 403, 'ACCOUNT_DISABLED']);
   }
@@ -78,6 +78,13 @@ test('Thirty days without a load: only the messenger, until a new load', { skip:
   assert.deepEqual([session.disabled, session.gameRooms.length, 'pointsBalance' in session, 'usage' in session], [true, 2, false, false]);
   assert.ok(session.lastLoadAt.startsWith(daysAgo(31).slice(0, 10)));
   assert.equal((await call('POST', '/support/conversations/me/messages', old, { message: 'How do I load?' })).status, 201);
+  // A form the staff send in the chat can be answered there, and the login they send back can be read.
+  await run("INSERT INTO support_messages (game_room_id, customer_phone, sender_role, sender_name, body, request_card) VALUES (80, ?, 'supervisor', 'Staff', 'Please fill this in', 'lost')", [OLD]);
+  const [form] = await run("SELECT id FROM support_messages WHERE customer_phone = ? AND request_card = 'lost'", [OLD]);
+  const sent = await call('POST', `/game-accounts/me/chat-forms/${form.id}`, old, { game: 'Golden Dragon', needs: ['lost_id'] });
+  assert.equal(sent.status, 201, JSON.stringify(sent.body));
+  assert.deepEqual((await call('GET', '/game-accounts/me/logins', old)).body.logins, []);
+  assert.equal((await call('GET', '/game-accounts/me/requests/999999/password', old)).body.code, 'NOT_FOUND');
   assert.equal((await call('GET', '/support/conversations', plain)).body.conversations.length, 1);
   assert.equal((await call('POST', '/customer/game-rooms/80/switch', old)).status, 200);
   assert.equal((await run('SELECT COUNT(*) AS total FROM customer_login_days WHERE phone = ?', [OLD]))[0].total, 0);
@@ -121,6 +128,11 @@ test('Thirty days without a load: only the messenger, until a new load', { skip:
   assert.equal((await open(master)).body.disabled, false);
   assert.equal(await disabled(old), false);
   assert.equal((await run("SELECT COUNT(*) AS total FROM audit_logs WHERE action = 'account_opened' AND target_id = ?", [OLD]))[0].total > 0, true);
+  // The bell no longer says the account is disabled, and still says that it is open again.
+  const unread = (await call('GET', '/notifications?unreadOnly=true', old)).body.notifications.map((item) => item.title);
+  assert.deepEqual([unread.includes('Your account is disabled'), unread.includes('Your account is open again')], [false, true]);
+  // A warning that still holds stays.
+  assert.ok((await call('GET', '/notifications?unreadOnly=true', fresh)).body.notifications.some((item) => item.title === 'Load today to keep your account'));
   await run('UPDATE account_clocks SET opened_at_utc = ? WHERE phone = ?', [daysAgo(30), OLD]);
   assert.equal(await disabled(old), true, 'it gives 30 days, not for good');
 

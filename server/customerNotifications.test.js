@@ -74,6 +74,8 @@ test('notification API reads and updates only the authenticated customer recipie
   const originalQuery = db.query;
   const calls = [];
   db.query = async (sql, params) => {
+    // Old warnings of the 30-day rule (disabledAccounts.js): none here.
+    if (sql.includes("REGEXP '^account-")) return [[]];
     calls.push({ sql, params });
     if (sql.includes('COUNT(*) AS count')) return [[{ count: 0 }]];
     if (sql.includes('FROM notifications n')) return [[]];

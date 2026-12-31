@@ -29,7 +29,7 @@ test('a player waiting for approval only gets the waiting page, the game account
 })
 
 test('a disabled account keeps its Home, the messenger and the list of game rooms', () => {
-  for (const path of ['/customer', '/customer/', '/customer/choose-room', '/customer/join-room']) assert.equal(disabledRedirect(path), null, path)
+  for (const path of ['/customer', '/customer/', '/customer/choose-room', '/customer/join-room', '/customer/game-logins']) assert.equal(disabledRedirect(path), null, path)
   for (const path of ['/customer/games', '/customer/games/knockout-kang', '/customer/settings', '/customer/waiting', '/customer/game-credit']) assert.equal(disabledRedirect(path), '/customer', path)
   assert.equal(disabledRedirect('/customer/chat'), '/customer?chat=1')
 })

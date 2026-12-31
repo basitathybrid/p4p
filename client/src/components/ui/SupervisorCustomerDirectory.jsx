@@ -419,7 +419,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
               </div>
             )}
             {profileStatus.message && <div className={`status-banner ${profileStatus.type}`} role="alert">{profileStatus.message}</div>}
-            <CustomerUsageProfile phone={selectedCustomer.phone} role="supervisor" />
+            <CustomerUsageProfile phone={selectedCustomer.phone} role="supervisor" disabled={selectedCustomer.disabled} />
             <SupervisorMissionRewards key={selectedCustomer.phone} phone={selectedCustomer.phone} />
           </section>
         </div>

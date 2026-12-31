@@ -76,7 +76,7 @@ function MiniGame({ game }) {
     const level = game.levels && levelGame({
       levels: () => requestMiniGames(Levels(game.id)),
       start: (number) => requestMiniGames(Runs, { method: 'POST', body: JSON.stringify({ game: game.id, level: number }) }),
-      report: (id, body) => requestMiniGames(Run(id), { method: 'PUT', body: JSON.stringify(body) }),
+      report: (id, body) => requestMiniGames(Run(id), { method: 'PUT', body: JSON.stringify(body), keepalive: true }),
       onWeek: setWeek,
     })
     const run = gamePoints({
