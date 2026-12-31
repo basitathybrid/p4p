@@ -5,11 +5,14 @@ export const LIMITS = { amount: 100, spots: 1000, days: 30 }
 
 export const offerText = ({ amount, spots }) => (spots === 1 ? `First to comment gets ${formatMoney(amount)}` : `First ${formatPoints(spots)} to comment get ${formatMoney(amount)}`)
 
-// "3 days", "20 hours", "15 minutes", rounded up. The same as timeLeft on the server.
+// "3 days", "30 hours", "1 hour 30 minutes", rounded up. The same as timeLeft on the server.
 export function timeLeft(seconds) {
-  const [size, name] = seconds >= 172800 ? [86400, 'day'] : seconds >= 3600 ? [3600, 'hour'] : [60, 'minute']
-  const left = Math.max(1, Math.ceil(seconds / size))
-  return `${left} ${name}${left === 1 ? '' : 's'}`
+  const minutes = Math.max(1, Math.ceil(seconds / 60))
+  const part = (number, name) => `${number} ${name}${number === 1 ? '' : 's'}`
+  if (seconds >= 172800) return part(Math.ceil(seconds / 86400), 'day')
+  if (seconds >= 86400) return part(Math.ceil(seconds / 3600), 'hour')
+  if (minutes < 60) return part(minutes, 'minute')
+  return part(Math.floor(minutes / 60), 'hour') + (minutes % 60 ? ` ${part(minutes % 60, 'minute')}` : '')
 }
 
 const spotsLeft = ({ spots, taken }) => {
@@ -34,13 +37,16 @@ export function rewardView(reward) {
 
 // ---------- Promos page ----------
 
-export const draftNumbers = ({ amount, spots, days }) => ({ amount: Number(amount), spots: Number(spots), days: Number(days) })
+export const draftNumbers = ({ amount, spots, days, hours, minutes }) => ({ amount: Number(amount), spots: Number(spots), days: Number(days) || 0, hours: Number(hours) || 0, minutes: Number(minutes) || 0 })
+export const draftMinutes = ({ days, hours, minutes }) => (Number(days) || 0) * 1440 + (Number(hours) || 0) * 60 + (Number(minutes) || 0)
 
 export function draftProblem({ body, ...draft }) {
-  const { amount, spots, days } = draftNumbers(draft)
+  const { amount, spots } = draftNumbers(draft)
+  const length = draftMinutes(draft)
   if (!(amount >= 1 && amount <= LIMITS.amount)) return `The reward must be from $1 to $${LIMITS.amount}.`
   if (!(spots >= 1 && spots <= LIMITS.spots)) return `The number of players must be from 1 to ${formatPoints(LIMITS.spots)}.`
-  if (!(days >= 1 && days <= LIMITS.days)) return `The number of days must be from 1 to ${LIMITS.days}.`
+  if (length < 1) return 'Write how long it runs: days, hours or minutes.'
+  if (length > LIMITS.days * 1440) return `It can run for up to ${LIMITS.days} days.`
   return body.trim() ? '' : 'Write your post first.'
 }
 
@@ -53,5 +59,5 @@ export function liveText(reward) {
   if (!reward) return 'Switched off. Hidden from players.'
   const taken = `${formatPoints(reward.taken)} of ${formatPoints(reward.spots)} spots taken`
   if (reward.state === 'open') return `Live now: ${taken}, ends in ${timeLeft(reward.secondsLeft)}`
-  return `${reward.state === 'full' ? 'Finished' : reward.state === 'ended' ? 'Its days are over' : 'Switched off'}. ${taken}.`
+  return `${reward.state === 'full' ? 'Finished' : reward.state === 'ended' ? 'Its time is over' : 'Switched off'}. ${taken}.`
 }

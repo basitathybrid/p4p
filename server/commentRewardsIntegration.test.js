@@ -142,6 +142,14 @@ test('Comment rewards, from the post to the last spot', { skip: !ready && 'needs
   assert.deepEqual([tooLate.status, tooLate.body.reward.state, tooLate.body.reward.mine], [201, 'ended', null]);
   assert.deepEqual(await missions(tokens[11]), []);
 
+  // It can run for hours or minutes only.
+  await call('POST', `feed/manage/rewards/${old.id}/stop`, staff);
+  const short = await newPost({ amount: 1, spots: 9, days: 0, hours: 0, minutes: 30 });
+  assert.ok(short.reward.secondsLeft > 1700 && short.reward.secondsLeft <= 1800, String(short.reward.secondsLeft));
+  assert.match((await missions(tokens[11]))[0].description, /ends in (30|29) minutes\.$/);
+  await call('POST', `feed/manage/rewards/${short.id}/stop`, staff);
+  assert.equal((await call('POST', 'feed/posts', staff, { body: 'x', reward: { amount: 1, spots: 9, days: 0, hours: 0, minutes: 0 } })).status, 400);
+
   // The player's history shows it, and players waiting for approval cannot comment.
   const history = (await call('GET', `supervisor/customers/${phones[0]}/mission-rewards`, staff)).body.rewards;
   assert.ok(history.some((reward) => reward.description === 'Reward for commenting on a post' && reward.points === 5 * pointsPerDollar));

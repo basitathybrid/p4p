@@ -1,5 +1,5 @@
 // "First 100 to comment on this post get $5": on the Promos page a supervisor writes a post and
-// chooses an amount, a number of spots and a number of days. Switching it on posts it to the
+// chooses an amount, a number of spots and how long it runs (days, hours and minutes). Switching it on posts it to the
 // community feed; switching it off ends the reward. One runs at a time in a game room. The points
 // are given as soon as a player comments; nobody approves them.
 //
@@ -24,11 +24,13 @@ const count = (value) => Number(value).toLocaleString('en-US');
 // The reward from the new post form: null without one, or what is wrong with it.
 function readReward(input) {
   if (input === undefined || input === null) return { reward: null };
-  const { amount, spots, days } = input;
+  const { amount, spots, days = 0, hours = 0, minutes = 0 } = input;
   if (!whole(amount, LIMITS.amount)) return { error: `The reward must be a whole number of dollars from 1 to ${LIMITS.amount}.` };
   if (!whole(spots, LIMITS.spots)) return { error: `The number of players must be a whole number from 1 to ${count(LIMITS.spots)}.` };
-  if (!whole(days, LIMITS.days)) return { error: `The number of days must be a whole number from 1 to ${LIMITS.days}.` };
-  return { reward: { amount, spots, days } };
+  // Each box may be empty (0), together they are at least a minute and at most LIMITS.days.
+  const length = [days, hours, minutes].every((value) => Number.isSafeInteger(value) && value >= 0) ? days * 1440 + hours * 60 + minutes : 0;
+  if (!whole(length, LIMITS.days * 1440)) return { error: `The reward must run from 1 minute to ${LIMITS.days} days.` };
+  return { reward: { amount, spots, minutes: length } };
 }
 
 const offer = ({ amount, spots }) => (spots === 1 ? `First to comment gets $${amount}` : `First ${count(spots)} to comment get $${amount}`);
@@ -64,12 +66,12 @@ async function isRunning(conn, gameRoomId) {
 
 const stopReward = (conn, postId, by) => conn.query('UPDATE feed_comment_rewards SET stopped_at = NOW(), stopped_by = ? WHERE post_id = ? AND stopped_at IS NULL', [by, postId]);
 
-async function addReward(conn, gameRoomId, postId, { amount, spots, days }, by) {
+async function addReward(conn, gameRoomId, postId, { amount, spots, minutes }, by) {
   const { pointsPerDollar } = await loadConfig(conn, gameRoomId);
   await conn.query(
     `INSERT INTO feed_comment_rewards (post_id, game_room_id, amount_dollars, points, spots, ends_at, created_by)
-     VALUES (?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ? DAY), ?)`,
-    [postId, gameRoomId, amount, amount * pointsPerDollar, spots, days, by],
+     VALUES (?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ? MINUTE), ?)`,
+    [postId, gameRoomId, amount, amount * pointsPerDollar, spots, minutes, by],
   );
 }
 
@@ -167,10 +169,14 @@ async function tellFull(conn, gameRoomId, postId, row) {
   });
 }
 
+// "3 days", "30 hours", "1 hour 30 minutes", rounded up. The same as timeLeft in the app.
 function timeLeft(seconds) {
-  const [size, name] = seconds >= 172800 ? [86400, 'day'] : seconds >= 3600 ? [3600, 'hour'] : [60, 'minute'];
-  const left = Math.max(1, Math.ceil(seconds / size));
-  return `${left} ${name}${left === 1 ? '' : 's'}`;
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  const part = (number, name) => `${number} ${name}${number === 1 ? '' : 's'}`;
+  if (seconds >= 172800) return part(Math.ceil(seconds / 86400), 'day');
+  if (seconds >= 86400) return part(Math.ceil(seconds / 3600), 'hour');
+  if (minutes < 60) return part(minutes, 'minute');
+  return part(Math.floor(minutes / 60), 'hour') + (minutes % 60 ? ` ${part(minutes % 60, 'minute')}` : '');
 }
 
 // The rewarded posts a player can still win, or has won while they run, as Daily Missions.

@@ -1,19 +1,21 @@
 import { useCallback, useEffect, useState } from 'react'
 import { MAX_POST_LENGTH, feedRequest, timeAgo } from '../../feedApi'
 import { notifyAuditLogUpdated } from '../../auditEvents'
-import { costText, draftNumbers, draftProblem, liveText, offerText, timeLeft } from '../../commentReward'
+import { costText, draftMinutes, draftNumbers, draftProblem, liveText, offerText, timeLeft } from '../../commentReward'
 import { formatMoney, formatPoints, matchesSearch } from '../../promos'
 import { Icon } from '../ui/Icon'
 import { TilePicture } from '../ui/PageTitle'
 import { useViewOnly } from '../../viewOnly'
+import { useCountdown } from '../../useCountdown'
 import { PromoShell, PromoTiles } from './PromoShell'
 
 // Promos page: the comment reward. The supervisor writes a post and switches it on, which posts it
 // to the community feed. Switching it off ends the reward; the post stays.
 
 const ROLE = 'supervisor'
-const FIELDS = [['amount', 'Reward', 3], ['spots', 'Players', 4], ['days', 'Days', 2]]
-const EMPTY = { body: '', amount: '5', spots: '100', days: '3' }
+const FIELDS = [['amount', 'Reward', 3], ['spots', 'Players', 4]]
+const LENGTH = [['days', 'Days', 2], ['hours', 'Hours', 2], ['minutes', 'Minutes', 2]]
+const EMPTY = { body: '', amount: '5', spots: '100', days: '3', hours: '', minutes: '' }
 
 export function useCommentRewards(enabled) {
   const [data, setData] = useState(null)
@@ -29,7 +31,8 @@ const ABOUT = 'Give a reward to the first players who comment on your post.'
 export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners, open, onOpen }) {
   const viewOnly = useViewOnly()
   const [latest] = rewards
-  const running = latest?.state === 'open' ? latest : null
+  const now = useCountdown(latest)
+  const running = now?.state === 'open' ? now : null
   const [draft, setDraft] = useState(EMPTY)
   const [flipped, setFlipped] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -62,7 +65,7 @@ export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners, ope
 
   const state = flipped
     ? { label: running ? 'Live' : 'Hidden', tone: 'wait', line: running ? 'Still live. Press Switch off to stop it.' : 'Not posted yet. Press Switch on and post.' }
-    : running ? { label: 'Live', tone: 'on', line: `ON • Ends in ${timeLeft(running.secondsLeft)}` } : { label: 'Hidden', tone: 'off', line: latest ? liveText(latest) : 'OFF • Hidden from players' }
+    : running ? { label: 'Live', tone: 'on', line: `ON • Ends in ${timeLeft(running.secondsLeft)}` } : { label: 'Hidden', tone: 'off', line: latest ? liveText(now) : 'OFF • Hidden from players' }
 
   return (
     <PromoShell id="comment" picture="chat" title="Comment Reward" about={ABOUT} state={state} open={open} onOpen={onOpen} on={on} onSwitch={(value) => flip(value !== Boolean(running))}>
@@ -84,7 +87,7 @@ export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners, ope
               <b>Your post</b>
               <textarea rows={4} maxLength={MAX_POST_LENGTH} placeholder="Example: What is your favorite game? Tell us in the comments!" value={draft.body} onChange={(event) => change({ body: event.target.value })} />
             </label>
-            <div className="pm-fields is-three">
+            <div className="pm-fields is-pair">
               {FIELDS.map(([key, label, max]) => (
                 <label className="pm-field" key={key}>
                   <b>{label}</b>
@@ -93,7 +96,18 @@ export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners, ope
                 </label>
               ))}
             </div>
-            {!draftProblem({ ...draft, body: 'x' }) && <p className="pm-cost">Players see: {offerText(draftNumbers(draft))}<br />{costText(draft, pointsPerDollar)}</p>}
+            <fieldset className="pm-length">
+              <legend>How long it runs</legend>
+              <div className="pm-fields is-three">
+                {LENGTH.map(([key, label, max]) => (
+                  <label className="pm-field" key={key}>
+                    <span className="gc-money"><input inputMode="numeric" placeholder="0" value={draft[key]} onChange={(event) => change({ [key]: event.target.value.replace(/\D/g, '').slice(0, max) })} /></span>
+                    <small>{label}</small>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            {!draftProblem({ ...draft, body: 'x' }) && <p className="pm-cost">Players see: {offerText(draftNumbers(draft))}, ends in {timeLeft(draftMinutes(draft) * 60)}<br />{costText(draft, pointsPerDollar)}</p>}
           </>
         )}
         {status && <div className="status-banner success" role="status">{status}</div>}

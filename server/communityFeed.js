@@ -13,7 +13,7 @@ const { shownTierSql } = require('./tierWelcome');
 const { isMasterSupervisor } = require('./homeBanners');
 const { mayManage } = require('./staffAccess');
 const { REFUSED } = require('./masterOnly');
-const { addReward, commentAndReward, isRunning, stopReward, manageRouter: rewardsManageRouter, offer, readReward, rewardsOf } = require('./commentRewards');
+const { addReward, commentAndReward, isRunning, stopReward, manageRouter: rewardsManageRouter, offer, readReward, rewardsOf, timeLeft } = require('./commentRewards');
 
 // Community feed: Damian and the supervisors post news and pictures for every approved member;
 // members like, comment and report, and may share their own posts, which wait for any
@@ -594,7 +594,7 @@ router.post('/posts', express.json({ limit: '32kb' }), async (req, res) => {
          SELECT 'customer', phone, ?, ?, 'info', ?, ?, ?, game_room_id
          FROM applications WHERE status = 'approved' AND game_room_id = ?`,
         [
-          reward ? `${offer(reward)}! 🎁` : `New post from ${viewer.name}`,
+          reward ? `${offer(reward)}! 🎁${reward.minutes < 1440 ? ` Only ${timeLeft(reward.minutes * 60)}` : ''}` : `New post from ${viewer.name}`,
           (reward && body ? `${viewer.name}: ${snippet(body, 120)}` : snippet(body, 140)) || `${viewer.name} shared ${imageIds.length === 1 ? 'a picture' : `${imageIds.length} pictures`}.`,
           `feed-post:${postId}`,
           `/customer/feed/${postId}`,
@@ -602,7 +602,7 @@ router.post('/posts', express.json({ limit: '32kb' }), async (req, res) => {
           viewer.roomId,
         ],
       );
-      await writeAuditLog(req.user, 'feed_post_created', 'feed_post', postId, { pictures: imageIds.length, text: snippet(body), ...(reward ? { reward: `${offer(reward)}, ${reward.days} day${reward.days === 1 ? '' : 's'}` } : {}) }, conn);
+      await writeAuditLog(req.user, 'feed_post_created', 'feed_post', postId, { pictures: imageIds.length, text: snippet(body), ...(reward ? { reward: `${offer(reward)}, ${timeLeft(reward.minutes * 60)}` } : {}) }, conn);
     } else {
       await notifySupervisors({
         connection: conn,

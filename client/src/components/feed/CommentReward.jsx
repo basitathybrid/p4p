@@ -1,11 +1,12 @@
 import { Icon } from '../ui/Icon'
 import { TilePicture } from '../ui/PageTitle'
 import { offerText, rewardView } from '../../commentReward'
+import { useCountdown } from '../../useCountdown'
 import './CommentReward.css'
 
 // The reward on a community post, for players and staff.
 export function CommentReward({ reward }) {
-  const { open, state, percent, mine } = rewardView(reward)
+  const { open, state, percent, mine } = rewardView(useCountdown(reward))
   return (
     <section className={`feed-reward${open ? '' : ' is-over'}`} aria-label="Reward for commenting">
       <TilePicture name="rewards" className="feed-reward-picture" />

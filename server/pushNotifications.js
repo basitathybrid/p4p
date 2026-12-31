@@ -15,6 +15,7 @@ const { accountsOf } = require('./disableRule');
 const { featureOnSql } = require('./roomFeatures');
 const { easternDateString, easternIso, missionDayString, toEasternWallTime } = require('./easternTime');
 const { DEFAULTS, NAMES, nextHappyHour } = require('./promos');
+const { timeLeft } = require('./commentRewards');
 const { DEFAULTS: CONTEST_DEFAULTS, contestState } = require('./championshipState');
 const { hash, claim, deliver, usedElsewhere, answer, refuse } = require('./pushTools');
 const { staffNews } = require('./staffPush');
@@ -195,7 +196,7 @@ async function promoNews(now, send) {
   }
 
   const [posts] = await db.query(
-    `SELECT r.post_id AS postId, r.game_room_id AS roomId, r.amount_dollars AS amount, r.spots FROM feed_comment_rewards r
+    `SELECT r.post_id AS postId, r.game_room_id AS roomId, r.amount_dollars AS amount, r.spots, TIMESTAMPDIFF(SECOND, NOW(), r.ends_at) AS secondsLeft FROM feed_comment_rewards r
      JOIN feed_posts p ON p.id = r.post_id AND p.status = 'approved' AND p.deleted_at IS NULL
      WHERE r.stopped_at IS NULL AND r.ends_at > NOW() AND r.created_at BETWEEN NOW() - INTERVAL ? MINUTE AND NOW() - INTERVAL ? SECOND
        AND ${featureOnSql('r.game_room_id', 'promos')} AND ${featureOnSql('r.game_room_id', 'community_feed')}`,
@@ -204,7 +205,7 @@ async function promoNews(now, send) {
   for (const post of posts) {
     if (!await claim(`comment:${post.postId}`)) continue;
     const who = Number(post.spots) === 1 ? 'The first player' : `The first ${count(post.spots)} players`;
-    sent += await tellRoom(post.roomId, { title: `Comment and get $${post.amount} 🎉`, body: `${who} to comment on our new post get it in points.`, url: `/customer/feed/${post.postId}`, tag: `comment-${post.postId}` }, send);
+    sent += await tellRoom(post.roomId, { title: `Comment and get $${post.amount} 🎉`, body: `${who} to comment on our new post get it in points.${post.secondsLeft < 86400 ? ` Ends in ${timeLeft(Number(post.secondsLeft))}.` : ''}`, url: `/customer/feed/${post.postId}`, tag: `comment-${post.postId}` }, send);
   }
   return sent;
 }

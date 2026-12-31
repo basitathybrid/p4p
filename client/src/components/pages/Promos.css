@@ -73,6 +73,10 @@
 @media (max-width: 560px) { .pm-fields.is-login_bonus > :first-child { grid-column: 1 / -1; } }
 
 /* Comment reward (CommentPromo.jsx): write, choose, then the switch. */
+.pm-fields.is-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.pm-length { min-width: 0; margin: 14px 0 0; padding: 0; border: 0; }
+.pm-length .pm-fields { margin: 0; }
+.pm-length legend { margin-bottom: 6px; padding: 0; font-size: 14px; font-weight: 700; }
 .pm-fields.is-three { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
 .pm-text { justify-items: stretch; margin-top: 14px; }
 .pm-text textarea {
