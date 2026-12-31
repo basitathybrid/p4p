@@ -7,6 +7,8 @@ const { flagPlayerForPayfeRewards } = require('./payfeRewards');
 const referrals = require('./referrals');
 const { recentlyMoved } = require('./movedPhones');
 const { keepClock } = require('./disableRule');
+const { isFeatureOn } = require('./roomFeatures');
+const { PROFILE_GAME, waitingFor, openRequest } = require('./accountRequests');
 const { beginCalmly, tryAgain } = require('./busyDatabase');
 
 const MAX_ATTEMPTS = 3;
@@ -213,8 +215,11 @@ const signUpOnce = tryAgain(async (payload, { takeText }) => {
     return { success: false, code: 'INVALID_NAME' };
   }
 
+  // "New Account? Request Account" on the form: the staff make them a Mobile ID.
+  const wantsAccount = payload.requestAccount === true;
+
   // It may be empty: a new player gets one with their first game account. Staff cannot approve without it.
-  if (String(payload.playerMobileId || '').trim().length > 64) {
+  if (!wantsAccount && String(payload.playerMobileId || '').trim().length > 64) {
     return { success: false, code: 'INVALID_PLAYER_MOBILE_ID' };
   }
 
@@ -294,11 +299,11 @@ const signUpOnce = tryAgain(async (payload, { takeText }) => {
       `INSERT INTO signup_sessions (
          phone, profile_id, name, email, player_mobile_id, player_id,
          facebook, instagram, telegram, password_hash, otp_code, otp_created_at,
-         attempts, locked_until, status, referral_code, game_room_id
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, NULL, 'otp_pending', ?, ?)`,
+         attempts, locked_until, status, referral_code, game_room_id, wants_account
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), ?, NULL, 'otp_pending', ?, ?, ?)`,
       [
-        phone, `profile-${phone}`, payload.name || '', payload.email || '', payload.playerMobileId || '', playerId || null,
-        payload.facebook || '', payload.instagram || '', payload.telegram || '', passwordHash, otpCode, attempts, referralCode, room.id,
+        phone, `profile-${phone}`, payload.name || '', payload.email || '', wantsAccount ? '' : payload.playerMobileId || '', playerId || null,
+        payload.facebook || '', payload.instagram || '', payload.telegram || '', passwordHash, otpCode, attempts, referralCode, room.id, wantsAccount ? 1 : 0,
       ],
     );
     await conn.commit();
@@ -416,6 +421,13 @@ const verifySignupOtp = tryAgain(async (phone, otpCode, twilioVerified = false, 
 
     await notifySignupPending(conn, normalizedPhone, gameRoomId);
     const application = await getApplication(normalizedPhone, gameRoomId, conn);
+    // Only now that the number is proved. It is a normal game account request from here on.
+    if (Number(session.wants_account) && await isFeatureOn(gameRoomId, 'game_accounts', conn) && !await waitingFor(conn, normalizedPhone, gameRoomId, PROFILE_GAME)) {
+      await openRequest(conn, {
+        actor: { role: 'customer', name: 'Player (sign-up)', gameRoomId },
+        phone: normalizedPhone, gameRoomId, account: application, request: { game: PROFILE_GAME, accountType: 'new' }, atSignup: true,
+      });
+    }
     await conn.commit();
 
     return {

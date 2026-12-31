@@ -2334,6 +2334,13 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // "Request Account" on the sign-up form: kept until the player types the text code.
+    id: '099_signup_wants_account',
+    async up(conn) {
+      await conn.query('ALTER TABLE signup_sessions ADD COLUMN wants_account TINYINT(1) NOT NULL DEFAULT 0');
+    },
+  },
 ];
 
 async function migrateDatabase() {

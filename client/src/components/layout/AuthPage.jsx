@@ -36,9 +36,9 @@ export function AuthPage({ title, accent, intro, status, keepForm = false, child
 }
 
 // One question of the form: its name, the gold box with an icon, and what is right or wrong with it.
-export function AuthField({ label, icon, error, note, hint, wide = false, children }) {
+export function AuthField({ label, icon, error, note, hint, wide = false, off = false, children }) {
   return (
-    <label className={`auth-field${wide ? ' is-wide' : ''}${error ? ' has-error' : ''}`}>
+    <label className={`auth-field${wide ? ' is-wide' : ''}${error ? ' has-error' : ''}${off ? ' is-off' : ''}`}>
       {label}
       <span className="auth-box">{typeof icon === 'string' ? <Icon name={icon} /> : icon}{children}</span>
       {note && <span className="auth-note"><Icon name="check" /> {note}</span>}

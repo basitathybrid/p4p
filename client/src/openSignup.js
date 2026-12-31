@@ -8,8 +8,8 @@ const store = () => {
   try { return window.localStorage } catch { return null }
 }
 
-export function keepSignup({ phone, signupKey, roomName = '' }, storage = store(), now = Date.now()) {
-  try { storage.setItem(KEY, JSON.stringify({ phone, signupKey, roomName, until: now + KEPT_MS })) } catch { /* private window: the page still works */ }
+export function keepSignup({ phone, signupKey, roomName = '', asked = false }, storage = store(), now = Date.now()) {
+  try { storage.setItem(KEY, JSON.stringify({ phone, signupKey, roomName, asked, until: now + KEPT_MS })) } catch { /* private window: the page still works */ }
 }
 
 export function openSignup(storage = store(), now = Date.now()) {

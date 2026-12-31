@@ -48,7 +48,7 @@ function fakeDatabase({ memberships = [], account = { last_game_room_id: null, c
     if (sql.includes('SELECT password_hash FROM customers')) return [[{ password_hash: await bcrypt.hash('right-password', 4) }]];
     if (sql.includes('FROM signup_sessions WHERE phone = ? AND locked_until IS NOT NULL AND locked_until > NOW()')) return [[]];
     if (sql.includes('SELECT phone FROM signup_sessions WHERE phone = ? FOR UPDATE')) return [state.sessions.slice(0, 1)];
-    if (sql.includes('INSERT INTO signup_sessions')) { state.sessions.push({ phone: params[0], game_room_id: params.at(-1) }); return [{ affectedRows: 1 }]; }
+    if (sql.includes('INSERT INTO signup_sessions')) { state.sessions.push({ phone: params[0], game_room_id: params.at(-2) }); return [{ affectedRows: 1 }]; }
     if (sql.includes('SELECT * FROM applications WHERE phone = ? AND game_room_id = ?')) {
       const row = state.memberships.find((item) => item.game_room_id === params[1]);
       return [row ? [{ phone: PHONE, name: 'Ava', email: 'ava@example.com', profile_id: 'profile-1', facebook: '', instagram: '', telegram: '', ...row }] : []];
@@ -378,7 +378,7 @@ test('the public list of registered phone numbers is gone, and room links name t
     await withServer(async (base) => {
       assert.equal((await fetch(`${base}/api/signup/registered-phones`)).status, 404);
       const found = await fetch(`${base}/api/game-rooms/7000001`);
-      assert.deepEqual((await found.json()).gameRoom, { name: 'Room Two', roomCode: '7000001', welcomePlanned: null });
+      assert.deepEqual((await found.json()).gameRoom, { name: 'Room Two', roomCode: '7000001', welcomePlanned: null, accountRequests: true });
       assert.equal((await fetch(`${base}/api/game-rooms/4040404`)).status, 404);
 
       // A visitor's chat from a room link goes to that room.

@@ -12,7 +12,7 @@ import { forgetSignup, keepSignup, openSignup } from '../../openSignup'
 import { linkedRoomCode } from '../../gameRooms'
 import { cleanRoomCode, roomProblem, typedRoomCode } from '../../roomCode'
 import { RoomChoice, useRoomChoice } from '../ui/RoomChoice'
-import { MOBILE_ID_HINT, MOBILE_ID_LATER, MOBILE_ID_MAX, cleanMobileId, optionalMobileIdProblem } from '../../playerMobileId'
+import { MOBILE_ID_HINT, MOBILE_ID_MAX, cleanMobileId, optionalMobileIdProblem } from '../../playerMobileId'
 
 const emptyForm = {
   roomCode: '',
@@ -22,6 +22,7 @@ const emptyForm = {
   password: '',
   confirmPassword: '',
   playerMobileId: '',
+  requestAccount: false,
   facebook: '',
   instagram: '',
   telegram: '',
@@ -69,7 +70,7 @@ const validateSignupForm = (form, roomChoice) => {
     errors.phone = 'Enter a valid US phone number.'
   }
 
-  const mobileIdError = optionalMobileIdProblem(form.playerMobileId)
+  const mobileIdError = form.requestAccount ? '' : optionalMobileIdProblem(form.playerMobileId)
   if (mobileIdError) errors.playerMobileId = mobileIdError
 
   if (!errors.email && !EMAIL_PATTERN.test(form.email.trim())) {
@@ -96,6 +97,9 @@ export function CustomerSignupPage() {
   const [referralError, setReferralError] = useState('')
   const roomChoice = useRoomChoice(form.roomCode)
   const { room } = roomChoice
+  // "New Account? Request Account": the staff make the Mobile ID. Not in a room that switched these requests off.
+  const canAsk = room?.accountRequests !== false
+  const asked = canAsk && form.requestAccount
   const [fieldErrors, setFieldErrors] = useState({})
   const [otpCode, setOtpCode] = useState('')
   const [showPasswords, setShowPasswords] = useState({ password: false, confirmPassword: false })
@@ -190,6 +194,11 @@ export function CustomerSignupPage() {
     })
   }
 
+  const askForAccount = (requestAccount) => {
+    setForm((current) => ({ ...current, requestAccount, playerMobileId: '' }))
+    setFieldErrors((current) => ({ ...current, playerMobileId: undefined }))
+  }
+
   const handleRequestOtp = async (event) => {
     event.preventDefault()
     setStatus({ type: 'idle', message: '' })
@@ -209,7 +218,7 @@ export function CustomerSignupPage() {
       const response = await fetch(config.REST_API.Signup.Request, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, roomCode: cleanRoomCode(form.roomCode), playerMobileId: cleanMobileId(form.playerMobileId) }),
+        body: JSON.stringify({ ...form, roomCode: cleanRoomCode(form.roomCode), playerMobileId: asked ? '' : cleanMobileId(form.playerMobileId), requestAccount: asked }),
       })
 
       const data = await response.json()
@@ -236,7 +245,7 @@ export function CustomerSignupPage() {
         return
       }
 
-      const next = { phone: form.phone, signupKey: data.signupKey, roomName: data.gameRoom?.name }
+      const next = { phone: form.phone, signupKey: data.signupKey, roomName: data.gameRoom?.name, asked }
       keepSignup(next)
       setWaiting(next)
       setOtpCode('')
@@ -346,10 +355,17 @@ export function CustomerSignupPage() {
             <AuthField label="Game Room ID" icon="gamepad" error={roomError}>
               <input {...change('roomCode')} inputMode="numeric" autoComplete="off" placeholder="7 digits" aria-required="true" />
             </AuthField>
-            <RoomChoice choice={roomChoice} missing={Boolean(fieldErrors.roomCode)} />
-            <AuthField label="Player Mobile ID (optional)" icon="gamepad" error={fieldErrors.playerMobileId} hint={MOBILE_ID_LATER}>
-              <input {...change('playerMobileId')} autoComplete="off" maxLength={MOBILE_ID_MAX} autoCapitalize="none" autoCorrect="off" spellCheck="false" placeholder={MOBILE_ID_HINT} />
+            <AuthField label="Mobile ID" icon="gamepad" error={fieldErrors.playerMobileId} off={asked}>
+              <input {...change('playerMobileId')} disabled={asked} autoComplete="off" maxLength={MOBILE_ID_MAX} autoCapitalize="none" autoCorrect="off" spellCheck="false" placeholder={asked ? 'Requested' : MOBILE_ID_HINT} />
             </AuthField>
+            {canAsk && (
+              <div className="auth-ask">
+                {asked ? <button type="button" className="auth-ask-undo" onClick={() => askForAccount(false)}>I have an ID</button> : <span>New Account?</span>}
+                <button type="button" className="auth-ask-button" disabled={asked} onClick={() => askForAccount(true)}>{asked ? 'PENDING' : 'Request Account'}</button>
+                {asked && <small role="status">Finish signing up and our team will set up your account.</small>}
+              </div>
+            )}
+            <RoomChoice choice={roomChoice} missing={Boolean(fieldErrors.roomCode)} />
             <AuthField label="Full Name" icon="user" error={fieldErrors.name}>
               <input {...change('name')} autoComplete="name" placeholder="Your name" />
             </AuthField>
@@ -433,6 +449,7 @@ export function CustomerSignupPage() {
         <div className="auth-step">
           <h2>Application Submitted</h2>
           <p>Your signup has passed SMS verification and is now in Pending Review{waiting?.roomName || room ? ` with ${waiting?.roomName || room.name}` : ''}.</p>
+          {waiting?.asked && <p>Your account request is with our team too. Log in to see your Mobile ID and password once they are ready.</p>}
           <Link to="/login" className="auth-button">Go to Login</Link>
           <button type="button" className="auth-second" onClick={startOver}>Create Another Application</button>
         </div>

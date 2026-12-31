@@ -386,6 +386,7 @@ app.post('/api/signup/request', async (req, res) => {
       email: payload.email,
       password: payload.password,
       playerMobileId: payload.playerMobileId,
+      requestAccount: payload.requestAccount === true,
       playerId: playerId || null,
       facebook: payload.facebook || '',
       instagram: payload.instagram || '',
@@ -670,7 +671,7 @@ app.get('/api/game-rooms/:code', async (req, res) => {
   try {
     const room = await findRoomByCode(req.params.code);
     if (!room) return res.status(404).json({ success: false, code: 'INVALID_GAME_ROOM', message: 'We could not find that game room ID.' });
-    return res.json({ success: true, gameRoom: { name: room.name, roomCode: room.roomCode, welcomePlanned: await plannedMonth(room.id) } });
+    return res.json({ success: true, gameRoom: { name: room.name, roomCode: room.roomCode, welcomePlanned: await plannedMonth(room.id), accountRequests: await isFeatureOn(room.id, 'game_accounts') } });
   } catch (error) {
     console.error('look up game room failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to look up the game room.' });

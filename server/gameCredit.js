@@ -8,6 +8,7 @@ const { leftSql, requestRoomId } = require('./gameRooms');
 const { requireMaster } = require('./masterOnly');
 const { mayActAsMaster } = require('./homeBanners');
 const { readClaimMobileId, sameMobileId } = require('./mobileId');
+const { PROFILE_GAME } = require('./accountRequests');
 const { bonusStatus, loadRefusal, staffRefusal } = require('./bonusRules');
 const { chosenRoom, roomIdsOf, searchDigits, searchWords, staffRooms, staffTitle } = require('./staffRooms');
 const { DAY_NAMES, DEFAULT_CLAIM_DAY, claimWindow, isClaimDay } = require('./claimDay');
@@ -16,8 +17,6 @@ const { DAY_NAMES, DEFAULT_CLAIM_DAY, claimWindow, isClaimDay } = require('./cla
 const GAMES = ['Golden Dragon', 'Magic City', 'Ultrathunder', 'Dragon Fury', '4 King Poker'];
 
 const DEFAULT_RATE = 1000;
-// The game a player's own Mobile ID (sign-up, Player Details) belongs to.
-const PROFILE_GAME = 'Golden Dragon';
 const MAX_RATE = 1000000;
 const MAX_AMOUNT = 10000;
 const MAX_OPTIONS = 20;

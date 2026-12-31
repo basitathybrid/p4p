@@ -55,3 +55,29 @@
 .app-shell .page-header.has-role.has-role { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 0; }
 .staff-role-pill { flex: none; padding: 4px 13px; border: 1px solid #d9a93a; border-radius: 999px; background: rgba(245, 197, 66, 0.1); color: #ffd76a; font-size: 0.8rem; font-weight: 700; }
 .app-shell .page-header.has-role.has-role { flex-direction: row; text-align: left; }
+
+/* Phones and tablets: the sizes of Damian's picture (2027-01-01), so the first requests or chats
+   show without scrolling. What the person is there stands beside Home, and the title has no box. */
+@media (max-width: 1024px), (max-height: 500px) {
+  .app-shell .page-header.has-role.has-role { min-height: 0; margin: 0 0 2px; padding: 0 2px; border: 0; border-radius: 0; background: none; box-shadow: none; overflow: visible; }
+  .app-shell .page-header.has-role.has-role::before, .app-shell .page-header.has-role.has-role::after { content: none; }
+  .app-shell .has-role.has-role .staff-title { gap: 11px; margin: 0; font-size: 1.5rem; line-height: 1.15; }
+  .app-shell .has-role.has-role .page-title-picture { width: 38px; height: 38px; }
+  .supervisor-mobile-back:has(+ .page-header.has-role) { min-height: 34px; margin-bottom: 8px; padding-block: 4px; font-size: 0.84rem; }
+  .supervisor-mobile-back + .page-header.has-role .staff-role-pill { position: absolute; bottom: calc(100% + 11px); left: 96px; }
+  .staff-role-pill { padding: 3px 11px; font-size: 0.76rem; }
+  .app-shell .room-tabs { margin-bottom: 9px; padding-bottom: 8px; }
+  .room-tabs-head { margin-bottom: 7px; }
+  .app-shell :is(.room-tabs-head, .room-name) h2 { font-size: 1.08rem; line-height: 1.25; }
+  :is(.room-tabs-total, .room-live) { padding: 2px 10px; font-size: 0.76rem; }
+  .room-live { gap: 6px; }
+  .room-live::before { width: 7px; height: 7px; }
+  .room-tabs-row { gap: 7px; padding: 1px 1px 3px; }
+  .app-shell .room-tabs-row button { gap: 6px; min-height: 36px; padding: 4px 11px; border-radius: 10px; font-size: 0.82rem; }
+  :is(.room-tabs-row button, .staff-segments) b { min-width: 21px; padding: 1px 6px; font-size: 0.74rem; }
+  .app-shell .room-tabs-hint { margin-top: 4px; font-size: 0.72rem; }
+  .room-name { margin-bottom: 8px; }
+  .staff-segments { margin-bottom: 8px; border-radius: 10px; }
+  .app-shell .staff-segments button { min-height: 36px; padding: 3px; font-size: 0.82rem; }
+  .app-shell .staff-search input { min-height: 38px; padding-block: 4px; border-radius: 10px; }
+}

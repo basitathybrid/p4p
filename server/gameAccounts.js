@@ -2,7 +2,8 @@ const express = require('express');
 const db = require('./db');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
-const { createNotification, notifySupervisors } = require('./notificationService');
+const { createNotification } = require('./notificationService');
+const { requestCode, waitingFor, openRequest, keepMobileId } = require('./accountRequests');
 const { requestRoomId } = require('./gameRooms');
 const { GAMES } = require('./gameCredit');
 const { lock, unlock } = require('./gameLoginVault');
@@ -28,7 +29,6 @@ router.use((req, res, next) => {
   next();
 });
 
-const requestCode = (id) => `GA-${String(id).padStart(4, '0')}`;
 const invalid = (res, message) => res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message });
 
 function failed(res, what, error) {
@@ -186,33 +186,11 @@ async function createRequest(req, res, request, messageId = null) {
       if (form.request_id) return await refuse(conn, 409, 'ALREADY_SENT', 'You already sent this form.');
     }
 
-    const [waiting] = await conn.query(
-      "SELECT game_name FROM game_account_requests WHERE customer_phone = ? AND game_room_id = ? AND status = 'pending'",
-      [phone, gameRoomId],
-    );
-    if (waiting.some((row) => row.game_name === request.game)) {
+    if (await waitingFor(conn, phone, gameRoomId, request.game)) {
       return await refuse(conn, 409, 'ALREADY_WAITING', `Your ${request.game} request is already waiting. Our team will contact you soon.`);
     }
 
-    const needs = request.needs || [];
-    const [{ insertId: id }] = await conn.query(
-      `INSERT INTO game_account_requests (customer_phone, game_room_id, game_name, account_type, full_name, email, contact_phone, needs, player_note, chat_message_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      [phone, gameRoomId, request.game, request.accountType, request.fullName ?? String(account.name || '').slice(0, 100), request.email ?? String(account.email || '').slice(0, 254),
-        request.phone ?? account.phone, needs.join(',') || null, request.note || null, messageId],
-    );
-    await writeAuditLog(req.user, 'game_account_requested', 'customer', phone, { request: requestCode(id), game: request.game, accountType: request.accountType, ...(needs.length ? { needs: needs.map((need) => NEEDS[need]).join(', ') } : {}) }, conn);
-    await notifySupervisors({
-      connection: conn,
-      gameRoomId,
-      title: 'New game account request',
-      message: needs.length
-        ? `${account.name || 'A player'}, ${request.game}: ${needs.map((need) => NEEDS[need]).join(', ')}.`
-        : `${account.name || 'A player'} ${request.accountType === 'new' ? 'asked for a new' : 'needs help with an existing'} ${request.game} account.`,
-      eventKey: `game-account:new:${id}`,
-      actionUrl: '/supervisor/game-accounts',
-      metadata: { kind: 'game_account', requestId: id, actionLabel: 'Open game account requests' },
-    });
+    const id = await openRequest(conn, { actor: req.user, phone, gameRoomId, account, request, messageId });
     await conn.commit();
     if (messageId) chatChanged(phone, gameRoomId);
 
@@ -277,8 +255,10 @@ router.get('/requests', requireSupervisorAuth, async (req, res) => {
   }
 });
 
-async function saveLogin(conn, id, { mobileId, password }) {
+async function saveLogin(conn, row, { mobileId, password }) {
+  const id = Number(row.id);
   await conn.query('UPDATE game_account_requests SET login_id = ?, login_password = ?, login_sent_at = NOW() WHERE id = ?', [mobileId, lock(password, id), id]);
+  await keepMobileId(conn, row, mobileId);
 }
 
 async function finishRequest(req, res, status, message, login = null) {
@@ -297,7 +277,7 @@ async function finishRequest(req, res, status, message, login = null) {
         ? res.status(409).json({ success: false, code: 'NOT_PENDING', message: `This request was already ${row.status}.` })
         : res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Request not found.' });
     }
-    if (login) await saveLogin(conn, id, login);
+    if (login) await saveLogin(conn, row, login);
     await conn.query(
       'UPDATE game_account_requests SET status = ?, staff_message = ?, processed_at = NOW(), processed_by = ? WHERE id = ?',
       [status, message, String(req.user.name || req.user.username || 'Supervisor').slice(0, 255), id],
@@ -358,7 +338,7 @@ router.post('/requests/:id/login', requireSupervisorAuth, express.json({ limit: 
       await conn.rollback();
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Request not found.' });
     }
-    await saveLogin(conn, id, login);
+    await saveLogin(conn, row, login);
     await writeAuditLog(req.user, 'game_account_login_changed', 'customer', row.customer_phone, { request: requestCode(id), game: row.game_name }, conn);
     await createNotification({
       connection: conn,
