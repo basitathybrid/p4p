@@ -222,7 +222,7 @@ function ReferralSettings({ settings, pointsPerDollar, onSaved }) {
       <label className="gc-toggle">
         <input type="checkbox" checked={draft.requireId} onChange={(event) => change({ requireId: event.target.checked })} />
         <span aria-hidden="true" />
-        <em>{draft.requireId ? 'On: the friend must also verify their ID (on the Birthday Rewards page)' : 'Off: the friend does not need to verify their ID'}</em>
+        <em>{draft.requireId ? 'On: the friend must also verify their ID (on the Birthday Rewards page)' : 'Off: only friends who signed up before the new ID rule can skip the ID check'}</em>
       </label>
       <SettingSuggestions kind="referrals" draft={draft} onChoose={change} />
       <div className="ref-fields">

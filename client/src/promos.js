@@ -94,7 +94,7 @@ export function mineText(promo) {
   const given = promo.mine.filter((item) => item.status === 'given').reduce((sum, item) => sum + item.points, 0)
   if (given) return { text: `You got ${number(given)} points${promo.kind === 'happy_hour' ? ' today' : ''}`, tone: 'ok' }
   if (promo.mine.some((item) => item.status === 'waiting')) return { text: 'You got a spot. Our team is approving your points.', tone: 'wait' }
-  if (promo.held && promo.placesLeft > 0) return { text: promo.held === 'locked' ? 'Load $25 in total to get this bonus.' : "You've reached max rewards for this tier. Reach Silver to earn more.", tone: 'wait' }
+  if (promo.held && promo.placesLeft > 0) return { text: { locked: 'Load $25 in total to get this bonus.', id: 'Verify your birthday to get this bonus.' }[promo.held] || "You've reached max rewards for this tier. Reach Silver to earn more.", tone: 'wait' }
   if (promo.mine.length) return { text: 'We are checking your deposit. This takes about 10 minutes.', tone: 'wait' }
   return null
 }
@@ -196,7 +196,7 @@ export function costText(kind, draft, pointsPerDollar) {
 const REASONS = {
   too_early: 'Before the promo started', full: 'All spots were taken', refunded: 'Refunded', not_completed: 'Payment not completed',
   removed: 'Removed by staff', other_promo: 'Got the other promo, which gives more', outside_hours: 'Outside the happy hour',
-  locked: 'Has not loaded $25 yet', limit: 'Bronze, already got $25 in their 30 days',
+  locked: 'Has not loaded $25 yet', id: 'Birthday not verified yet', limit: 'Bronze, already got $25 in their 30 days',
   new: 'Just arrived, being checked', too_late: 'Arrived too late from PayFe',
 }
 export const reasonText = ({ reason, minDeposit }) => (reason === 'too_small' ? `Under ${formatMoney(minDeposit)}` : REASONS[reason] || 'Did not fit the promo')

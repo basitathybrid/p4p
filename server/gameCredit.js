@@ -8,7 +8,7 @@ const { leftSql, requestRoomId } = require('./gameRooms');
 const { requireMaster } = require('./masterOnly');
 const { mayActAsMaster } = require('./homeBanners');
 const { readClaimMobileId, sameMobileId } = require('./mobileId');
-const { bonusStatus, refusal, staffRefusal } = require('./bonusRules');
+const { bonusStatus, loadRefusal, staffRefusal } = require('./bonusRules');
 const { DAY_NAMES, DEFAULT_CLAIM_DAY, claimWindow, isClaimDay } = require('./claimDay');
 
 // The games a player can ask for credit in: the Popular Games.
@@ -247,7 +247,7 @@ router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }),
       return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Your account must be approved first.' });
     }
 
-    const locked = refusal({ ...await bonusStatus(conn, phone, requestRoomId(req)), leftPoints: null });
+    const locked = loadRefusal(await bonusStatus(conn, phone, requestRoomId(req)));
     if (locked) {
       await conn.rollback();
       return res.status(403).json({ success: false, ...locked });
@@ -414,7 +414,8 @@ async function finishRequest(req, res, { status, reason = null }) {
     }
     if (status === 'completed') {
       const [[player]] = await conn.query('SELECT name FROM applications WHERE phone = ? AND game_room_id = ?', [row.customer_phone, row.game_room_id]);
-      const locked = staffRefusal({ ...await bonusStatus(conn, row.customer_phone, row.game_room_id), leftPoints: null }, player?.name || 'This player');
+      const bonus = await bonusStatus(conn, row.customer_phone, row.game_room_id);
+      const locked = loadRefusal(bonus) && staffRefusal(bonus, player?.name || 'This player');
       if (locked) {
         await conn.rollback();
         return res.status(409).json({ success: false, ...locked });

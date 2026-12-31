@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import config from '../../config'
 import { useIsMasterSupervisor } from '../../bannerAccess'
 import { notifyAuditLogUpdated } from '../../auditEvents'
@@ -40,6 +41,7 @@ export function useBonus() {
 // chest (Damian's picture, 2026-12-31; drawn by test-data/bonus-chest/draw.py).
 export function BonusNotice({ where }) {
   const notice = bonusNotice(useBonus(), where)
+  const { pathname } = useLocation()
   if (!notice) return null
   return (
     <section className={`bonus-notice is-${notice.tone}`} aria-label="Free rewards">
@@ -47,10 +49,12 @@ export function BonusNotice({ where }) {
       <div>
         <b>{notice.title}</b>
         <p>{notice.text} <strong>{notice.strong}</strong></p>
+        {notice.verify && pathname !== '/customer/birthday' && <Link className="bonus-verify" to="/customer/birthday">Verify now</Link>}
         <span className="bonus-track" aria-hidden="true"><i style={{ width: `${notice.percent}%` }} /></span>
         <span className="bonus-foot">
           {notice.resets && <span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4.2 14.500a8.200 8.200 0 1 0 .6-6.700M4.300 3.800v4.300h4.300M12 7.500V12l3 2.200" fill="none" stroke="currentColor" strokeWidth="1.900" strokeLinecap="round" strokeLinejoin="round" /></svg>{notice.resets}</span>}
-          <em>{notice.count}</em>
+          {notice.next && <span>{notice.next}</span>}
+          {notice.count && <em>{notice.count}</em>}
         </span>
       </div>
     </section>
@@ -94,8 +98,8 @@ export function StaffBonus({ phone, role }) {
           <small>{shown.text}</small>
         </div>
       )}
-      {shown && isMaster && (!bonus.unlocked || bonus.byHand) && (
-        <button type="button" disabled={busy} onClick={() => change(!bonus.unlocked)}>{busy ? 'Saving...' : bonus.unlocked ? 'Undo unlock' : 'Unlock'}</button>
+      {shown && isMaster && (!bonus.enough || bonus.byHand) && (
+        <button type="button" disabled={busy} onClick={() => change(!bonus.byHand)}>{busy ? 'Saving...' : bonus.byHand ? 'Undo unlock' : 'Unlock'}</button>
       )}
       {error && <p className="bonus-error" role="alert">{error}</p>}
     </section>

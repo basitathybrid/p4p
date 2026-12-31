@@ -52,7 +52,7 @@ test('The $25 rules, in everything that gives something free', { skip: !ready &&
       const created = await createSignupSession({ roomCode: room.room_code, name, phone, email: `b${phone}@example.test`, password: 'TestOnly123', playerMobileId: `B-${phone.slice(-9)}` });
       assert.equal((await verifySignupOtp(phone, created.otpCode)).success, true);
     }
-    await db.query("UPDATE applications SET status = 'approved' WHERE phone = ?", [phone]);
+    await db.query("UPDATE applications SET status = 'approved', id_needed = 0 WHERE phone = ?", [phone]);
   }
   const [ann, ben, cat] = [ANN, BEN, CAT].map((phone) => signCustomerToken(phone, 1));
   let next = 0;
@@ -126,7 +126,7 @@ test('The $25 rules, in everything that gives something free', { skip: !ready &&
   // Signing up later gives the old deposits nothing but the unlock.
   const late = await createSignupSession({ roomCode: room.room_code, name: 'Eve', phone: EVE, email: `b${EVE}@example.test`, password: 'TestOnly123', playerMobileId: 'B-EVE' });
   assert.equal((await verifySignupOtp(EVE, late.otpCode)).success, true);
-  await db.query("UPDATE applications SET status = 'approved' WHERE phone = ?", [EVE]);
+  await db.query("UPDATE applications SET status = 'approved', id_needed = 0 WHERE phone = ?", [EVE]);
   // The same deposit in the sync's record, or in the old upload, counts once.
   const synced = (reference, id, kind, amount) => db.query(
     `INSERT INTO payfe_transactions (reference_id, transaction_id, game_room_id, phone, transaction_type, kind, transaction_status, gr_name, occurred_at_utc, occurred_at_eastern, amount_usd)
@@ -251,7 +251,7 @@ test('The $25 rules, in everything that gives something free', { skip: !ready &&
     const created = await createSignupSession({ roomCode: room.room_code, name: 'Dee', phone: DEE, email: `b${DEE}@example.test`, password: 'TestOnly123', playerMobileId: 'B-125550604' });
     assert.equal((await verifySignupOtp(DEE, created.otpCode)).success, true);
   }
-  await db.query("UPDATE applications SET status = 'approved' WHERE phone = ?", [DEE]);
+  await db.query("UPDATE applications SET status = 'approved', id_needed = 0 WHERE phone = ?", [DEE]);
   await payfe(DEE, 30);
   await db.query("UPDATE daily_missions SET reward_points = 10 WHERE title = 'Sign in'");
   await recordCustomerLogin(DEE, 1);

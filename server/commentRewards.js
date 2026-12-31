@@ -13,7 +13,7 @@ const { requireMaster } = require('./masterOnly');
 const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { loadConfig } = require('./gameCredit');
-const { allowed, bonusStatus, money } = require('./bonusRules');
+const { allowed, bonusStatus, heldBy, money } = require('./bonusRules');
 
 const LIMITS = { amount: 100, spots: 1000, days: 30 };
 const MISSIONS_SHOWN = 5;
@@ -90,7 +90,7 @@ async function rewardsOf(postIds, phone, conn = db) {
   // A player who can get nothing free now reads that on the post, before commenting for it.
   if (phone && [...rewards.values()].some((reward) => reward.state === 'open' && !reward.mine)) {
     const bonus = await bonusStatus(conn, phone, rows[0].game_room_id);
-    const blocked = !bonus.unlocked ? 'locked' : bonus.leftPoints === 0 ? 'limit' : null;
+    const blocked = heldBy(bonus);
     if (blocked) for (const reward of rewards.values()) reward.blocked = blocked;
   }
   return rewards;

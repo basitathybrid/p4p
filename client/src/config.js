@@ -155,6 +155,10 @@ const config = {
       List: `${ROOT_URL}phone-changes`,
       Answer: (id, answer) => `${ROOT_URL}phone-changes/${encodeURIComponent(id)}/${answer}`,
     },
+    InternetNumbers: {
+      List: `${ROOT_URL}internet-numbers`,
+      One: (phone) => `${ROOT_URL}internet-numbers/${encodeURIComponent(phone)}`,
+    },
     SignupProblems: {
       List: `${ROOT_URL}signup-problems`,
       Summary: `${ROOT_URL}signup-problems/summary`,

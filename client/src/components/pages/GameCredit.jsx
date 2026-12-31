@@ -103,7 +103,7 @@ function PlayerGameCredit() {
   const now = useNow()
   const claim = data?.claim
   const bonus = useBonus()
-  const locked = bonus?.unlocked === false
+  const locked = bonus?.enough === false
   const claimOpen = isClaimOpen(claim, now) && !locked
   const available = data?.points.available ?? 0
   const pendingRequests = data?.requests.filter((request) => request.status === 'pending') || []

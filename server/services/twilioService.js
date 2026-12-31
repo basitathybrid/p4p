@@ -84,6 +84,26 @@ async function checkOtpVerification(phone, otpCode) {
   };
 }
 
+const LOOKUP_MS = 6000;
+
+// What kind of number this is: { type, carrier }, in Twilio's words ('mobile', 'nonFixedVoip', ...).
+// Each question costs money, so ask through internetNumbers.js, which remembers the answers.
+async function lookUpLineType(phone) {
+  const client = createTwilioClient();
+  if (!client) throw Object.assign(new Error('Twilio is not configured.'), { code: 'NOT_CONFIGURED' });
+  let timer;
+  const late = new Promise((resolve, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('No answer.'), { code: 'TIMEOUT' })), LOOKUP_MS); });
+  try {
+    const found = await Promise.race([client.lookups.v2.phoneNumbers(toE164Phone(phone)).fetch({ fields: 'line_type_intelligence' }), late]);
+    const line = found.lineTypeIntelligence || {};
+    // An answer without a type because of a fault at Twilio is no answer.
+    if (line.error_code) throw Object.assign(new Error('Look-up failed.'), { code: line.error_code });
+    return { type: line.type || 'unknown', carrier: line.carrier_name || null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function sendReviewDecisionSms(phone, decision) {
   const client = createTwilioClient();
   const toNumber = toE164Phone(phone);
@@ -111,4 +131,5 @@ module.exports = {
   startOtpVerification,
   checkOtpVerification,
   sendReviewDecisionSms,
+  lookUpLineType,
 };

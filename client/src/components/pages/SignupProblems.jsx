@@ -1,3 +1,4 @@
+import { onBasicPages } from '../../staffRole'
 import { useCallback, useEffect, useState } from 'react'
 import config from '../../config'
 import { describeEvent, messageFor, showPhone, textLink } from '../../signupProblems'
@@ -5,6 +6,7 @@ import { PROBLEMS_CHANGED_EVENT } from '../../waitingNumbers'
 import { AppLayout } from '../layout/AppLayout'
 import { copyText } from '../ui/CopyButton'
 import { Icon } from '../ui/Icon'
+import { InternetNumbers } from '../ui/InternetNumbers'
 import { StaffTitle } from '../ui/PageTitle'
 import { formatDateTime, requestJson } from './GameCredit'
 import './SignupProblems.css'
@@ -104,6 +106,7 @@ export function SupervisorSignupProblemsPage() {
       <div className="page-header compact"><StaffTitle picture="waiting">Sign Up Problems</StaffTitle></div>
       <p className="gc-intro">People who could not finish signing up or get into their account. Text or call them, then tap Mark contacted. They leave this list by themselves once they are in.</p>
       <section className="supervisor-audit-panel card-light gc-supervisor"><People /></section>
+      {!onBasicPages() && <InternetNumbers />}
     </AppLayout>
   )
 }

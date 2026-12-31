@@ -2278,6 +2278,34 @@ const MIGRATIONS = [
         SELECT phone, game_room_id, COALESCE(signed_up_at_utc, submitted_at) FROM applications WHERE left_at IS NOT NULL`);
     },
   },
+  {
+    // Whoever signs up from now on must verify their birthday before anything free (bonusRules.js).
+    // Everyone who is here already does not: 0 for them, 1 for every new row.
+    id: '096_new_player_checks',
+    async up(conn) {
+      const [columns] = await conn.query("SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'applications' AND column_name = 'id_needed' LIMIT 1");
+      if (!columns.length) await conn.query('ALTER TABLE applications ADD COLUMN id_needed TINYINT(1) NOT NULL DEFAULT 0');
+      await conn.query('ALTER TABLE applications ALTER COLUMN id_needed SET DEFAULT 1');
+      // What kind each phone number is (internetNumbers.js). The column is not called phone: a
+      // player who changes their number does not take this along.
+      await conn.query(`CREATE TABLE IF NOT EXISTS phone_kinds (
+        number VARCHAR(20) NOT NULL PRIMARY KEY,
+        line_type VARCHAR(20) NOT NULL,
+        carrier VARCHAR(120) NULL,
+        checked_at_utc DATETIME NOT NULL
+      )`);
+      // Players with an internet number: when the master account was told, and whether they stay.
+      await conn.query(`CREATE TABLE IF NOT EXISTS internet_numbers (
+        game_room_id INT UNSIGNED NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        found_at_utc DATETIME NOT NULL,
+        kept_by VARCHAR(255) NULL,
+        kept_at_utc DATETIME NULL,
+        PRIMARY KEY (phone, game_room_id),
+        CONSTRAINT fk_internet_numbers_member FOREIGN KEY (phone, game_room_id) REFERENCES applications(phone, game_room_id) ON DELETE CASCADE
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

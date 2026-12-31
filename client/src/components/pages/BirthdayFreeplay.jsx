@@ -18,6 +18,7 @@ import giftPicture from '../../assets/gold/birthday-gift.svg'
 import { easternMidnight } from '../../easternTime'
 import { timeUntil } from '../../tierWelcome'
 import { useRefreshes } from '../../live'
+import { isOn, useRoomFeatures } from '../../roomFeatures'
 
 function formatMoney(amount) {
   return Number(amount).toLocaleString('en-US', { style: 'currency', currency: 'USD' })
@@ -251,7 +252,7 @@ function BirthdayAmounts() {
 }
 
 // The top of the page, instead of the home banner: the name, what it is, and the gift.
-function BirthdayHero() {
+function BirthdayHero({ rewards }) {
   return (
     <header className="bday-hero">
       <svg className="bday-waves" viewBox="0 0 400 120" preserveAspectRatio="none" aria-hidden="true" focusable="false">
@@ -261,8 +262,8 @@ function BirthdayHero() {
         <path d="M236 120C276 84 316 104 350 112 376 116 392 98 400 78" />
       </svg>
       <div>
-        <h1>Birthday <em>Rewards</em></h1>
-        <p>Free play every year. The higher your tier on your birthday, the more you get.</p>
+        {rewards ? <h1>Birthday <em>Rewards</em></h1> : <h1>Verify <em>Birthday</em></h1>}
+        <p>{rewards ? 'Free play every year. The higher your tier on your birthday, the more you get.' : 'One check of your ID unlocks your free rewards.'}</p>
       </div>
       <img src={giftPicture} alt="" width="340" height="300" />
     </header>
@@ -293,9 +294,9 @@ function BirthdayCountdown({ date, onEnd }) {
   )
 }
 
-function BirthdayFreeplayCard() {
+function BirthdayFreeplayCard({ rewards }) {
   const bonus = useBonus()
-  const locked = bonus?.unlocked === false
+  const locked = bonus?.enough === false
   const [state, setState] = useRemembered('birthdayPage')
   const refreshes = useRefreshes()
   const [error, setError] = useState('')
@@ -346,14 +347,14 @@ function BirthdayFreeplayCard() {
         </div>
       )}
 
-      {canVerify && !checking && locked && <p className="bday-sub">You can verify your birthday here once your free rewards are unlocked.</p>}
+      {canVerify && !checking && locked && <p className="bday-sub">You can verify your birthday here once you have loaded $25 in total.</p>}
 
       {canVerify && !checking && !locked && (state.status === 'none' || state.status === 'rejected') && (
         <>
           <p className="bday-sub">
             {state.status === 'rejected'
               ? "We couldn't verify your ID. Please fix the issue below and try again."
-              : 'Verify your birthday once and get free play every year on your birthday.'}
+              : bonus?.idCheck ? `Verify your birthday once to unlock all free rewards${rewards ? ', and get free play every year on your birthday' : ''}.` : 'Verify your birthday once and get free play every year on your birthday.'}
           </p>
           {state.status === 'rejected' && <div className="bday-reason"><b>Reason:</b> {state.rejectReason}</div>}
           {state.idCheck ? <IdCheck idCheck={state.idCheck} rejected={state.status === 'rejected'} /> : form}
@@ -371,7 +372,7 @@ function BirthdayFreeplayCard() {
 
       {state.status === 'verified' && (
         <>
-          {state.isBirthdayToday ? (
+          {!rewards ? <p className="bday-sub">You're all set! Your birthday is verified.</p> : state.isBirthdayToday ? (
             <div className="bday-big is-today">
               <TilePicture name="birthday" className="is-row" />
               <span>Happy birthday!</span>
@@ -400,13 +401,15 @@ function BirthdayFreeplayCard() {
 }
 
 export function CustomerBirthdayPage() {
+  const { features } = useRoomFeatures('customer')
+  const rewards = isOn(features, 'birthday_freeplay')
   return (
     <AppLayout route="customer">
       <div className="bday-page">
-        <BirthdayHero />
+        <BirthdayHero rewards={rewards} />
         <BonusNotice />
-        <BirthdayAmounts />
-        <BirthdayFreeplayCard />
+        {rewards && <BirthdayAmounts />}
+        <BirthdayFreeplayCard rewards={rewards} />
       </div>
     </AppLayout>
   )

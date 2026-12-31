@@ -34,16 +34,16 @@ export function gamesPanel(data, now = Date.now()) {
       ? { text: `Become a ${week.nextTier} Member to unlock more.`, strong: `${week.nextTier} Member` }
       : { text: `New points in ${timeLeft(week.endsAt, now)}.` }) }
   }
-  if (week.reason) return { ...base, title: week.reason === 'locked' ? 'Points are locked' : 'Bonus points maxed', text: week.message }
+  if (week.reason) return { ...base, title: ['locked', 'id'].includes(week.reason) ? 'Points are locked' : 'Bonus points maxed', text: week.message }
   return { ...base, title: week.endsAt ? `${timeLeft(week.endsAt, now)} left` : '', text: `Win all ${amount} points to claim them. What is not full by Monday 12 AM ET is gone.` }
 }
 
-const REASONS = { locked: 'Load $25 to unlock points', week: 'All points won this week', bonus: 'Max rewards for this tier' }
+const REASONS = { locked: 'Load $25 to unlock points', id: 'Verify birthday to unlock', week: 'All points won this week', bonus: 'Max rewards for this tier' }
 
 // Under the numbers of the treasure meter: "68 Points to reward", or why there is nothing to win now.
 function toReward(week, won, target) {
   if (week.ready) return { count: '', note: 'Ready to claim' }
-  if (week.reason === 'locked') return { count: '', note: 'Points are locked' }
+  if (['locked', 'id'].includes(week.reason)) return { count: '', note: 'Points are locked' }
   if (week.reason === 'week') return { count: '', note: 'Reward claimed' }
   if (week.reason) return { count: '', note: week.nextTier ? `Reach ${week.nextTier} for more` : 'Max for this tier' }
   const left = Math.max(0, target - won)

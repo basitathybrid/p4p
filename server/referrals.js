@@ -18,7 +18,7 @@ const { createNotification, notifySupervisors } = require('./notificationService
 const { requestRoomId } = require('./gameRooms');
 const { requireMaster } = require('./masterOnly');
 const { loadConfig } = require('./gameCredit');
-const { allowed, bonusStatus, money, staffRefusal } = require('./bonusRules');
+const { ID_MISSING_SQL, allowed, bonusStatus, money, staffRefusal } = require('./bonusRules');
 const { easternDateString, toEasternWallTime } = require('./easternTime');
 const { featureOnSql, isFeatureOn } = require('./roomFeatures');
 const { isContestRunning } = require('./championshipState');
@@ -169,7 +169,10 @@ const FRIEND_VERIFIED_SQL = `(EXISTS (SELECT 1 FROM customer_birthdays checked
     WHERE checked.customer_phone = r.friend_phone AND checked.game_room_id = r.game_room_id)
   OR NOT ${featureOnSql('r.game_room_id', 'birthday_freeplay')})`;
 
-const idIsFine = (verified, settings) => !settings.requireId || Boolean(Number(verified));
+// A friend who may have nothing free before their ID is checked (bonusRules.js) holds the reward up
+// too, whatever the setting: otherwise invented friends would pay, and a real one lose their reward.
+const FRIEND_HELD_SQL = `${ID_MISSING_SQL('friend')} AS friend_held`;
+const idIsFine = (verified, settings, held = false) => !Number(held) && (!settings.requireId || Boolean(Number(verified)));
 
 // How many deposits a player completed in the last 30 days. `since` is made here, never typed.
 const recentDepositsSql = (phoneSql, roomSql, now = new Date()) => {
@@ -184,11 +187,11 @@ const isRegular = (deposits, settings) => Number(deposits) >= settings.regularDe
 // Pure: what the timed check should do with one referral. Supervisors are only asked when the
 // friend is verified and has deposited, the inviter is a regular player and has room left this month. Once
 // asked, a quiet month for the inviter does not withdraw it; a refund does.
-// row: { status, qualified, friendVerified, deposited, minDepositUsed, bothApproved, inviterDeposits, paidThisMonth }
+// row: { status, qualified, friendVerified, friendHeld, deposited, minDepositUsed, bothApproved, inviterDeposits, paidThisMonth }
 function nextStep(row, settings, running) {
   if (row.status === 'rewarded') return row.deposited + 0.001 < row.minDepositUsed ? 'take_back' : 'none';
   if (row.status !== 'waiting') return 'none';
-  const met = row.bothApproved && idIsFine(row.friendVerified, settings) && row.deposited + 0.001 >= settings.minDeposit;
+  const met = row.bothApproved && idIsFine(row.friendVerified, settings, row.friendHeld) && row.deposited + 0.001 >= settings.minDeposit;
   if (!met) return row.qualified ? 'unqualify' : 'none';
   const ready = running && isRegular(row.inviterDeposits, settings) && row.paidThisMonth < settings.monthlyLimit;
   return !row.qualified && ready ? 'qualify' : 'none';
@@ -284,7 +287,7 @@ async function processReferrals({ now = new Date() } = {}) {
     if (!locked) return totals;
     const [rows] = await conn.query(
       `SELECT r.*, friend.name AS friend_name, inviter.name AS inviter_name, ${DEPOSITED_SQL} AS deposited,
-              (friend.status = 'approved' AND inviter.status = 'approved') AS both_approved, ${FRIEND_VERIFIED_SQL} AS friend_verified,
+              (friend.status = 'approved' AND inviter.status = 'approved') AS both_approved, ${FRIEND_VERIFIED_SQL} AS friend_verified, ${FRIEND_HELD_SQL},
               ${featureOnSql('r.game_room_id', 'referrals')} AS feature_on,
               ${recentDepositsSql('r.inviter_phone', 'r.game_room_id', now)} AS inviter_deposits,
               (SELECT COUNT(*) FROM referrals p WHERE p.inviter_phone = r.inviter_phone AND p.game_room_id = r.game_room_id
@@ -304,6 +307,7 @@ async function processReferrals({ now = new Date() } = {}) {
         status: row.status,
         qualified: Boolean(row.qualified_at_utc),
         friendVerified: Boolean(Number(row.friend_verified)),
+        friendHeld: Boolean(Number(row.friend_held)),
         deposited: Number(row.deposited),
         minDepositUsed: Number(row.min_deposit_used || 0),
         bothApproved: Boolean(Number(row.both_approved)),
@@ -343,7 +347,7 @@ const listSql = () => `SELECT r.id, r.status, r.block_reason, r.inviter_phone, r
     DATE_FORMAT(r.joined_at_utc, '%Y-%m-%d %H:%i:%s') AS joined_utc,
     r.qualified_at_utc,
     DATE_FORMAT(r.rewarded_at_utc, '%Y-%m-%d %H:%i:%s') AS rewarded_utc,
-    friend.name AS friend_name, friend.status AS friend_status, inviter.name AS inviter_name, ${DEPOSITED_SQL} AS deposited, ${FRIEND_VERIFIED_SQL} AS friend_verified,
+    friend.name AS friend_name, friend.status AS friend_status, inviter.name AS inviter_name, ${DEPOSITED_SQL} AS deposited, ${FRIEND_VERIFIED_SQL} AS friend_verified, ${FRIEND_HELD_SQL},
     ${recentDepositsSql('r.inviter_phone', 'r.game_room_id')} AS inviter_deposits
   FROM referrals r
   JOIN applications friend ON friend.phone = r.friend_phone AND friend.game_room_id = r.game_room_id
@@ -357,7 +361,7 @@ function stageOf(row, settings, { paidThisMonth = 0 } = {}) {
   if (row.status === 'blocked' || row.status === 'rewarded') return row.status;
   if (row.friend_status === 'rejected') return 'not_approved';
   if (row.friend_status !== 'approved') return 'signed_up';
-  if (!row.qualified_at_utc && !idIsFine(row.friend_verified, settings)) return 'needs_id';
+  if (!row.qualified_at_utc && !idIsFine(row.friend_verified, settings, row.friend_held)) return 'needs_id';
   if (!row.qualified_at_utc && Number(row.deposited) + 0.001 < settings.minDeposit) return 'approved';
   if (!row.qualified_at_utc && !isRegular(row.inviter_deposits, settings)) return 'not_regular';
   return paidThisMonth >= settings.monthlyLimit ? 'next_month' : 'review';
@@ -386,7 +390,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
     const phone = req.customerPhone;
     const settings = await getSettings(db, gameRoomId);
     const rules = {
-      enabled: settings.enabled, requireId: settings.requireId && (await isFeatureOn(gameRoomId, 'birthday_freeplay')), minDeposit: settings.minDeposit, inviterReward: settings.inviterReward,
+      enabled: settings.enabled, requireId: true, minDeposit: settings.minDeposit, inviterReward: settings.inviterReward,
       friendReward: settings.friendReward, monthlyLimit: settings.monthlyLimit, regularDeposits: settings.regularDeposits,
     };
     const [[me]] = await db.query(
@@ -540,7 +544,7 @@ router.post('/:id/approve', requireSupervisorAuth, async (req, res) => {
     await conn.query('SELECT code FROM referral_codes WHERE phone = ? AND game_room_id = ? FOR UPDATE', [found.inviter_phone, gameRoomId]);
     const [[row]] = await conn.query(
       `SELECT r.*, friend.name AS friend_name, inviter.name AS inviter_name, ${DEPOSITED_SQL} AS deposited,
-              (friend.status = 'approved' AND inviter.status = 'approved') AS both_approved, ${FRIEND_VERIFIED_SQL} AS friend_verified
+              (friend.status = 'approved' AND inviter.status = 'approved') AS both_approved, ${FRIEND_VERIFIED_SQL} AS friend_verified, ${FRIEND_HELD_SQL}
        FROM referrals r
        JOIN applications friend ON friend.phone = r.friend_phone AND friend.game_room_id = r.game_room_id
        JOIN applications inviter ON inviter.phone = r.inviter_phone AND inviter.game_room_id = r.game_room_id
@@ -549,7 +553,7 @@ router.post('/:id/approve', requireSupervisorAuth, async (req, res) => {
     );
     if (row?.status !== 'waiting') return await refuse(409, 'ALREADY_CHANGED', 'This referral was already changed. Reload the page.');
     const settings = await getSettings(conn, gameRoomId);
-    if (!idIsFine(row.friend_verified, settings)) return await refuse(409, 'NOT_READY', 'This friend has not verified their ID yet.');
+    if (!idIsFine(row.friend_verified, settings, row.friend_held)) return await refuse(409, 'NOT_READY', 'This friend has not verified their ID yet.');
     if (!row.qualified_at_utc || !Number(row.both_approved) || Number(row.deposited) + 0.001 < settings.minDeposit) {
       return await refuse(409, 'NOT_READY', `This friend has not deposited $${settings.minDeposit} yet, or a deposit was refunded.`);
     }

@@ -59,8 +59,7 @@ const FEATURE_PAGES = [
   ['game_credit', 'player', 'GET', '/api/game-credit/me'],
   ['game_accounts', 'staff', 'GET', '/api/game-accounts/requests'],
   ['game_accounts', 'player', 'GET', '/api/game-accounts/me'],
-  ['birthday_freeplay', 'staff', 'GET', '/api/birthday/verifications'],
-  ['birthday_freeplay', 'player', 'GET', '/api/birthday/me'],
+  ['birthday_freeplay', 'staff', 'GET', '/api/birthday/freeplay'], // the ID check itself is open in every room
   ['referrals', 'staff', 'GET', '/api/referrals/manage'],
   ['referrals', 'player', 'GET', '/api/referrals/me'],
   ['game_lounge', 'staff', 'GET', '/api/lounge/reports'],

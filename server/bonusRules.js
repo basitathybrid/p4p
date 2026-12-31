@@ -1,4 +1,4 @@
-// Damian's two rules for everything free (2026-12-29), the same in every game room:
+// Damian's rules for everything free (2026-12-29), the same in every game room:
 //   1. Locked until the player has loaded $25 in total: no bonus points, no birthday freeplay and
 //      no claims. Deposits from before they signed up count too; a refunded one does not. Staff
 //      can unlock a player by hand (bonus_unlocks), for older deposits we have no record of.
@@ -6,6 +6,10 @@
 //      Daily Spin, free games, comment rewards, promos, referrals and birthday freeplay together. Each
 //      player's 30 days start on the day they signed up to the room and then every 30 days, at
 //      midnight US Eastern.
+//   3. Who signs up since 2026-12-31 (applications.id_needed) must also verify their birthday with
+//      their ID, once $25 is loaded: each check costs money. An unlock by hand does not replace it.
+//      Points they have by then can only be cashback, so claims need the $25 alone. In every game
+//      room, also where Birthday Freeplay itself is off.
 // Cashback is not free money (it comes from their own deposits), so it is never counted or cut.
 //
 // Everything that gives something asks bonusStatus() first and gives no more than `leftPoints`.
@@ -26,6 +30,8 @@ const FREE_FEATURES = ['daily_missions', 'daily_spin', 'free_games', 'promos', '
 
 const money = (value) => `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(Number(value)) ? 0 : 2, maximumFractionDigits: 2 })}`;
 const LOCKED_TEXT = `Load ${money(UNLOCK_DOLLARS)} in total to unlock free rewards and claims.`;
+const ID_TEXT = 'Verify your birthday on the Birthday Rewards page to unlock free rewards.';
+const ID_WAIT_TEXT = 'Your ID is being checked. Free rewards unlock once your birthday is verified.';
 const dayText = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
 const LIMIT_TEXT = "You've reached max rewards for this tier. Reach Silver to earn more."; // Damian's words, 2026-12-31
 
@@ -36,14 +42,17 @@ function periodOf(signedUpDay, today) {
   return { from, resetsOn: addDays(from, PERIOD_DAYS) };
 }
 
-// Pure: where a player stands. `leftPoints` is null when there is no limit.
-function decide({ loaded, byHand, tier, usedPoints, birthdayDollars, pointsPerDollar, resetsOn = null }) {
-  const unlocked = byHand || Math.round(loaded * 100) >= UNLOCK_DOLLARS * 100;
+// Pure: where a player stands. `leftPoints` is null when there is no limit. `enough`: the $25 are
+// loaded (or unlocked by hand). `idCheck` is 'needed' or 'waiting' (staff look at it) while the
+// player still has to be verified, else null.
+function decide({ loaded, byHand, tier, usedPoints, birthdayDollars, pointsPerDollar, resetsOn = null, idCheck = null }) {
+  const enough = byHand || Math.round(loaded * 100) >= UNLOCK_DOLLARS * 100;
+  const unlocked = enough && !idCheck;
   const limited = (tier || 'Bronze') === 'Bronze';
   const used = usedPoints + Math.round(birthdayDollars * pointsPerDollar);
   const leftPoints = !unlocked ? 0 : limited ? Math.max(0, BRONZE_DOLLARS * pointsPerDollar - used) : null;
   return {
-    unlocked, byHand, loaded, needed: UNLOCK_DOLLARS, tier: tier || 'Bronze', limit: limited ? BRONZE_DOLLARS : null,
+    unlocked, enough, idCheck, byHand, loaded, needed: UNLOCK_DOLLARS, tier: tier || 'Bronze', limit: limited ? BRONZE_DOLLARS : null,
     resetsOn: limited ? resetsOn : null,
     used: Math.floor((used * 100) / pointsPerDollar) / 100,
     leftPoints,
@@ -54,13 +63,20 @@ function decide({ loaded, byHand, tier, usedPoints, birthdayDollars, pointsPerDo
 // What can be given of `points`: all, what is left of the 30 days, or 0.
 const allowed = (status, points) => (status.leftPoints === null ? points : Math.min(points, status.leftPoints));
 
+// Only the $25: for claims, and for the ID check itself.
+const loadRefusal = (status) => (status.enough ? null : { code: 'BONUS_LOCKED', message: LOCKED_TEXT });
+
+// Why nothing can be given, in one word for the pages: 'locked', 'id', 'limit' or null.
+const heldBy = (status) => (!status.enough ? 'locked' : !status.unlocked ? 'id' : status.leftPoints === 0 ? 'limit' : null);
+
 // Why nothing can be given, for the player; null when something can.
-const refusal = (status) => (!status.unlocked ? { code: 'BONUS_LOCKED', message: LOCKED_TEXT }
+const refusal = (status) => loadRefusal(status) || (!status.unlocked ? { code: 'BONUS_ID', message: status.idCheck === 'waiting' ? ID_WAIT_TEXT : ID_TEXT }
   : status.leftPoints === 0 ? { code: 'BONUS_LIMIT', message: LIMIT_TEXT } : null);
 
 // The same for staff, about a player.
-const staffRefusal = (status, name) => (!status.unlocked
+const staffRefusal = (status, name) => (!status.enough
   ? { code: 'BONUS_LOCKED', message: `${name} has loaded ${money(status.loaded)} of the ${money(UNLOCK_DOLLARS)} that unlocks free rewards. You can unlock them in Player Details.` }
+  : !status.unlocked ? { code: 'BONUS_ID', message: status.idCheck === 'waiting' ? `${name}'s ID is waiting on the ID Verifications page. Free rewards unlock once it is approved.` : `${name} is a new player and has not verified their birthday yet. Free rewards unlock after that.` }
   : status.leftPoints === 0 ? { code: 'BONUS_LIMIT', message: `${name} is Bronze and already got ${money(BRONZE_DOLLARS)} of free rewards.${status.resetsOn ? ` It starts again on ${dayText(status.resetsOn)}.` : ''}` } : null);
 
 const REFUNDED_SQL = `EXISTS (SELECT 1 FROM payfe_transactions refund WHERE refund.refund_of_reference_id = p.reference_id
@@ -82,6 +98,10 @@ const LOADED_SQL = `(SELECT COALESCE(SUM(COALESCE(p.amount_usd, p.net_amount_usd
       AND NOT EXISTS (SELECT 1 FROM payfe_transactions same WHERE same.transaction_id = t.transaction_id AND same.game_room_id = t.game_room_id)
       AND NOT EXISTS (SELECT 1 FROM payfe_past_deposits same WHERE same.transaction_id = t.transaction_id AND same.game_room_id = t.game_room_id))`;
 
+// A member who must verify their birthday first and has not yet. `a` is their applications row.
+const ID_MISSING_SQL = (a) => `(${a}.id_needed = 1
+  AND NOT EXISTS (SELECT 1 FROM customer_birthdays checked WHERE checked.customer_phone = ${a}.phone AND checked.game_room_id = ${a}.game_room_id))`;
+
 async function readPlayer(conn, phone, gameRoomId, now) {
   const { shownTierSql, freeTierNow } = require('./tierWelcome'); // loaded here: it needs the missions, which need this file
   const player = [phone, gameRoomId];
@@ -95,6 +115,9 @@ async function readPlayer(conn, phone, gameRoomId, now) {
   const [[row]] = await conn.query(
     `SELECT ${LOADED_SQL} AS loaded,
        EXISTS (SELECT 1 FROM bonus_unlocks WHERE phone = ? AND game_room_id = ?) AS by_hand,
+       (SELECT CASE WHEN NOT ${ID_MISSING_SQL('a')} THEN NULL
+          WHEN EXISTS (SELECT 1 FROM birthday_verifications v WHERE v.customer_phone = a.phone AND v.game_room_id = a.game_room_id AND v.status = 'pending') THEN 'waiting'
+          ELSE 'needed' END FROM applications a WHERE a.phone = ? AND a.game_room_id = ?) AS id_check,
        (SELECT ${shownTierSql('u')} FROM customer_usage u WHERE u.phone = ? AND u.game_room_id = ?) AS tier,
        (SELECT points_per_dollar FROM game_credit_settings WHERE game_room_id = ?) AS rate,
        (SELECT COALESCE(SUM(points), 0) FROM customer_points_ledger WHERE phone = ? AND game_room_id = ? AND created_at >= ${local})
@@ -105,12 +128,12 @@ async function readPlayer(conn, phone, gameRoomId, now) {
          + (SELECT COALESCE(SUM(inviter_points), 0) FROM referrals WHERE inviter_phone = ? AND game_room_id = ? AND rewarded_at_utc >= ? AND status = 'rewarded')
          + (SELECT COALESCE(SUM(friend_points), 0) FROM referrals WHERE friend_phone = ? AND game_room_id = ? AND rewarded_at_utc >= ? AND status = 'rewarded') AS points,
        (SELECT COALESCE(SUM(amount), 0) FROM birthday_freeplay_grants WHERE customer_phone = ? AND game_room_id = ? AND given_at >= ${local} AND status = 'given') AS birthday`,
-    [...player, ...player, ...player, ...player, ...player, gameRoomId, ...Array(8).fill([...player, fromUtc]).flat()],
+    [...player, ...player, ...player, ...player, ...player, ...player, gameRoomId, ...Array(8).fill([...player, fromUtc]).flat()],
   );
   // A player who has not deposited since signing up may have no customer_usage row.
   const tier = row.tier || await freeTierNow(conn, gameRoomId, phone) || 'Bronze';
   return {
-    loaded: Number(row.loaded), byHand: Boolean(Number(row.by_hand)), tier,
+    loaded: Number(row.loaded), byHand: Boolean(Number(row.by_hand)), idCheck: row.id_check || null, tier,
     usedPoints: Number(row.points), birthdayDollars: Number(row.birthday), pointsPerDollar: Number(row.rate) || DEFAULT_RATE, resetsOn,
   };
 }
@@ -184,4 +207,4 @@ router.put('/players/:phone', requireSupervisorAuth, requireMaster, express.json
   }
 });
 
-module.exports = { router, UNLOCK_DOLLARS, BRONZE_DOLLARS, LOCKED_TEXT, allowed, bonusStatus, dayText, decide, LIMIT_TEXT, money, periodOf, readPlayer, refusal, staffRefusal };
+module.exports = { router, UNLOCK_DOLLARS, BRONZE_DOLLARS, ID_MISSING_SQL, LOCKED_TEXT, allowed, bonusStatus, dayText, decide, heldBy, LIMIT_TEXT, loadRefusal, money, periodOf, readPlayer, refusal, staffRefusal };

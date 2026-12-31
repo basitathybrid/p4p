@@ -6,7 +6,7 @@ const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { validateFile } = require('./supportChat');
 const { requestRoomId } = require('./gameRooms');
-const { LOCKED_TEXT, bonusStatus, dayText, LIMIT_TEXT, money: dollars, refusal, staffRefusal } = require('./bonusRules');
+const { ID_MISSING_SQL, LOCKED_TEXT, bonusStatus, dayText, LIMIT_TEXT, loadRefusal, money: dollars, staffRefusal } = require('./bonusRules');
 const { featureOnSql } = require('./roomFeatures');
 const { mustVerifyAgain } = require('./birthdayAgain');
 const { createIdChecks, webhook: diditWebhook } = require('./birthdayIdCheck');
@@ -260,6 +260,7 @@ async function playerStatus(phone, gameRoomId) {
 
 async function saveVerified(conn, row, actor) {
   const name = String(actor.name || actor.username || 'Supervisor').slice(0, 255);
+  const [[member]] = await conn.query(`SELECT ${ID_MISSING_SQL('a')} AS held, ${featureOnSql('a.game_room_id', 'birthday_freeplay')} AS freeplay FROM applications a WHERE a.phone = ? AND a.game_room_id = ?`, [row.customer_phone, row.game_room_id]);
   await conn.query(
     `INSERT INTO customer_birthdays (customer_phone, date_of_birth, verified_by, verification_id, game_room_id)
      VALUES (?, ?, ?, ?, ?)
@@ -274,7 +275,7 @@ async function saveVerified(conn, row, actor) {
     recipientRole: 'customer',
     recipientId: row.customer_phone,
     title: 'Birthday verified 🎂',
-    message: 'Your birthday is verified. Your freeplay will be added automatically on your birthday every year.',
+    message: `Your birthday is verified${Number(member?.held) ? ' and your free rewards are unlocked' : ''}.${Number(member?.freeplay ?? 1) ? ' Your freeplay will be added automatically on your birthday every year.' : ''}`,
     type: 'success',
     eventKey: `birthday-verified:${row.id}`,
     actionUrl: '/customer/birthday',
@@ -344,7 +345,7 @@ router.post('/me/verification', requireCustomerAuth,
   async (req, res) => {
     try {
       const phone = req.customerPhone;
-      const locked = refusal({ ...await bonusStatus(db, phone, requestRoomId(req)), leftPoints: null });
+      const locked = loadRefusal(await bonusStatus(db, phone, requestRoomId(req)));
       if (locked) return res.status(403).json({ success: false, ...locked });
       const { dob, error: dobError } = validateDob(req.query.dob);
       if (dobError) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: dobError });

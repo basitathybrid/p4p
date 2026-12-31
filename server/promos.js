@@ -24,7 +24,7 @@ const { createNotification, notifySupervisors } = require('./notificationService
 const { requestRoomId } = require('./gameRooms');
 const { requireMaster } = require('./masterOnly');
 const { loadConfig } = require('./gameCredit');
-const { allowed, bonusStatus, staffRefusal } = require('./bonusRules');
+const { allowed, bonusStatus, heldBy, staffRefusal } = require('./bonusRules');
 const { addDays, easternDateString, easternIso, toEasternWallTime } = require('./easternTime');
 const { isFeatureOn } = require('./roomFeatures');
 const { promoPictures } = require('./promoPicture');
@@ -135,7 +135,7 @@ const groupKey = (kind, runId, day) => (kind === 'happy_hour' ? `day:${day}` : `
 
 // Who gets what. `deposits` are { id, phone, sent, at, status }, oldest first. `awards` are the
 // stored rows; only given, waiting and removed ones matter here, they are never decided again.
-// `blocked` are players who can get nothing now (see withoutBlocked): phone -> 'locked' or 'limit'.
+// `blocked` are players who can get nothing now (see withoutBlocked): phone -> 'locked', 'id' or 'limit'.
 // Returns `won` (new or still being checked) and `missed` (with a reason per run).
 function decide({ runs, deposits, awards, settledUntil, blocked = new Map() }) {
   const groups = new Map();
@@ -212,7 +212,7 @@ async function withoutBlocked(conn, gameRoomId, input) {
     for (const phone of fresh) {
       checked.add(phone);
       const bonus = await bonusStatus(conn, phone, gameRoomId);
-      if (!allowed(bonus, 1)) blocked.set(phone, bonus.unlocked ? 'limit' : 'locked');
+      if (!allowed(bonus, 1)) blocked.set(phone, heldBy(bonus));
     }
   }
 }
@@ -384,14 +384,14 @@ async function hadLoginBonus(conn, gameRoomId, phone) {
 }
 
 // Gives the login bonus to a player who has the app open, if it is on and there is a place left.
-// Returns why the $25 rules hold it back ('locked' or 'limit'), else null. They take no place then,
+// Returns why the $25 rules hold it back ('locked', 'id' or 'limit'), else null. They take no place then,
 // and get it when they are allowed to while there still is one.
 async function giveLoginBonus(gameRoomId, phone, now = new Date()) {
   if (!(await getPromo(db, gameRoomId, 'login_bonus')).enabled || await hadLoginBonus(db, gameRoomId, phone)) return null;
   const [[member]] = await db.query("SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ? AND status = 'approved'", [phone, gameRoomId]);
   if (!member) return null;
   const bonus = await bonusStatus(db, phone, gameRoomId);
-  if (!allowed(bonus, 1)) return bonus.unlocked ? 'limit' : 'locked';
+  if (!allowed(bonus, 1)) return heldBy(bonus);
   // Busy: the app asks again within a minute.
   await withRoomLock(gameRoomId, 2, async (conn) => {
     const promo = await getPromo(conn, gameRoomId, 'login_bonus');

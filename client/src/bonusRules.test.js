@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { birthdayLimit, bonusForStaff, bonusNotice } from './bonusRules.js'
 
-const bonus = (changes) => ({ resetsOn: '2027-01-15', unlocked: true, byHand: false, loaded: 60, needed: 25, tier: 'Bronze', limit: 25, used: 10, left: 15, ...changes })
+const bonus = (changes) => ({ resetsOn: '2027-01-15', enough: changes?.unlocked !== false, idCheck: null, unlocked: true, byHand: false, loaded: 60, needed: 25, tier: 'Bronze', limit: 25, used: 10, left: 15, ...changes })
 
 test('a locked player reads how much to load', () => {
   assert.equal(bonusNotice(bonus({ unlocked: false, loaded: 0 }), 'home').strong, 'Load $25.')
@@ -28,4 +28,15 @@ test('staff read why, and what they can still give', () => {
   assert.equal(birthdayLimit(bonus({ left: 0 })).stop, true)
   assert.equal(birthdayLimit(bonus({ unlocked: false, loaded: 0 })).stop, true)
   assert.equal(birthdayLimit(bonus({ limit: null, left: null })), null)
+})
+
+test('a new player who has loaded enough is shown the way to the ID check', () => {
+  const held = bonus({ unlocked: false, enough: true, idCheck: 'needed' })
+  assert.deepEqual([bonusNotice(held, 'home').title, bonusNotice(held, 'home').verify], ['One step left', true])
+  assert.equal(bonusNotice({ ...held, idCheck: 'waiting' }).title, 'Checking your ID')
+  assert.equal(bonusNotice({ ...held, idCheck: 'waiting' }).verify, undefined)
+  assert.equal(bonusNotice(held, 'claims'), null) // claims need the $25 only
+  assert.equal(bonusNotice({ ...held, enough: false, loaded: 10 }, 'home').next, 'Then verify birthday')
+  assert.match(bonusForStaff(held).text, /verify their birthday/)
+  assert.equal(birthdayLimit(held).stop, true)
 })

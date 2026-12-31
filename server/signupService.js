@@ -182,6 +182,9 @@ async function createSignupSession(payload, { takeText } = {}) {
   return signUpOnce(payload, { takeText: takeText && ((phone) => { text ||= takeText(phone); return text; }) });
 }
 
+// The number may not be used after all.
+const dropSignup = (phone) => db.query('DELETE FROM signup_sessions WHERE phone = ?', [phone]);
+
 const signUpOnce = tryAgain(async (payload, { takeText }) => {
   if (!isValidUsPhone(payload.phone)) {
     return { success: false, code: 'INVALID_PHONE' };
@@ -399,7 +402,7 @@ const verifySignupOtp = tryAgain(async (phone, otpCode, twilioVerified = false, 
          profile_id = VALUES(profile_id), name = VALUES(name), email = VALUES(email),
          player_mobile_id = VALUES(player_mobile_id), player_id = VALUES(player_id), facebook = VALUES(facebook),
          instagram = VALUES(instagram), telegram = VALUES(telegram),
-         status = 'pending_review', submitted_at = NOW(), signed_up_at_utc = UTC_TIMESTAMP(),
+         status = 'pending_review', submitted_at = NOW(), signed_up_at_utc = UTC_TIMESTAMP(), id_needed = 1,
          left_at = NULL, details_sent_at = NULL, reviewed_at = NULL, review_decision = NULL, review_reviewer = NULL`,
       [
         normalizedPhone, gameRoomId, session.profile_id, session.name, session.email, session.player_mobile_id,
@@ -473,7 +476,7 @@ const joinGameRoom = tryAgain(async (phone, { roomCode, playerId, playerMobileId
        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending_review', NOW(), UTC_TIMESTAMP(), NULL, NULL, NULL)
        ON DUPLICATE KEY UPDATE
          player_mobile_id = VALUES(player_mobile_id), player_id = VALUES(player_id),
-         status = 'pending_review', submitted_at = NOW(), signed_up_at_utc = UTC_TIMESTAMP(),
+         status = 'pending_review', submitted_at = NOW(), signed_up_at_utc = UTC_TIMESTAMP(), id_needed = 1,
          left_at = NULL, details_sent_at = NULL, reviewed_at = NULL, review_decision = NULL, review_reviewer = NULL`,
       [
         normalizedPhone, room.id, current.profile_id, current.name, current.email, mobileId, numericPlayerId || null,
@@ -582,6 +585,7 @@ module.exports = {
   normalizePhone,
   isValidUsPhone,
   createSignupSession,
+  dropSignup,
   checkSignupKey,
   renewSignup,
   verifySignupOtp,

@@ -23,7 +23,7 @@ const { writeAuditLog } = require('./auditLog');
 const { leftSql, requestRoomId } = require('./gameRooms');
 const { requireMaster } = require('./masterOnly');
 const { loadConfig } = require('./gameCredit');
-const { bonusStatus, dayText, refusal } = require('./bonusRules');
+const { bonusStatus, dayText, heldBy, refusal } = require('./bonusRules');
 const PerkPop = require('./games/perkPopEngine');
 const { addDays, easternDateString, easternIso } = require('./easternTime');
 
@@ -89,12 +89,13 @@ function standing({ limits, bonus, progress = 0, ready = 0, readyWeek = 0, done 
   // Bronze's $25 in 30 days: what waits in the meter will count there too.
   const freeLeft = bonus.leftPoints === null ? Infinity : Math.max(0, bonus.leftPoints - ready - progress);
   const nextWeek = addDays(week, 7);
-  const locked = refusal(bonus)?.code === 'BONUS_LOCKED';
+  const locked = !bonus.unlocked;
   const left = locked ? 0 : Math.min(weekLeft, freeLeft);
-  const reason = locked ? 'locked' : left > 0 ? null : ready + progress > 0 ? 'claim' : weekLeft === 0 ? 'week' : 'bonus';
+  const reason = locked ? heldBy(bonus) : left > 0 ? null : ready + progress > 0 ? 'claim' : weekLeft === 0 ? 'week' : 'bonus';
   const waiting = ready + (left === 0 && !locked ? progress : 0);
   const messages = {
     locked: () => refusal(bonus).message,
+    id: () => refusal(bonus).message,
     claim: () => `Your meter is full. Claim your ${waiting.toLocaleString('en-US')} points on the Games page.`,
     week: () => `You won all your ${limit.toLocaleString('en-US')} points of this week. New points start on ${dayText(nextWeek)}.`,
     bonus: () => (refusal(bonus) || refusal({ ...bonus, leftPoints: 0 })).message,

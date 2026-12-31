@@ -10,6 +10,7 @@ const WORDS = {
     has_account: (count) => `Tried to sign up, but already has an account here${times(count)}`,
     has_account_elsewhere: (count) => `Tried to sign up, but already has a Play4Perks account. They must log in and choose "Add Gameroom"${times(count)}`,
     too_many_texts: () => 'Asked for too many codes. They can try again after 30 minutes',
+    internet_number: (count) => `Tried to sign up with an internet number, such as Google Voice or TextNow${times(count)}. They need a mobile number`,
     text_failed: (count) => `The code could not be texted to this number${times(count)}. Check the number with them`,
   },
   reset: {
@@ -34,6 +35,9 @@ export function messageFor(person, room, origin) {
   const hello = `Hi${first ? ` ${first}` : ''}, this is ${room.name || 'your game room'} on Play4Perks. `
   if (person.events[0]?.reason === 'has_account_elsewhere') {
     return `${hello}You already have a Play4Perks account. Log in here: ${origin}/login. Then choose "Add Gameroom" and enter ${room.roomCode}.`
+  }
+  if (person.events[0]?.reason === 'internet_number') {
+    return `${hello}We can't accept internet phone numbers, such as Google Voice or TextNow. Please sign up with the number of your mobile phone: ${origin}/signup?room=${room.roomCode}`
   }
   if (needsLogin(person)) {
     return `${hello}You already have an account. Log in here: ${origin}/login. If you don't know your password, tap "Forgot password?" and enter the newest code we send you.`

@@ -50,7 +50,7 @@ test('Refer a Friend, from sign-up to reward and refund', { skip: !ready && 'nee
     if (created.success) assert.equal((await verifySignupOtp(phone, created.otpCode)).success, true);
     return created;
   };
-  const approve = (phone) => db.query("UPDATE applications SET status = 'approved' WHERE phone = ?", [phone]);
+  const approve = (phone) => db.query("UPDATE applications SET status = 'approved', id_needed = 0 WHERE phone = ?", [phone]);
   // As when a supervisor approves the ID on the Birthday Freeplay page.
   const verify = (phone) => db.query("INSERT INTO customer_birthdays (customer_phone, date_of_birth, verified_by, game_room_id) VALUES (?, '1990-05-05', 'IT Super', 1)", [phone]);
   let nextId = 0;
@@ -70,7 +70,7 @@ test('Refer a Friend, from sign-up to reward and refund', { skip: !ready && 'nee
   const mine = (await call('GET', '/me', player)).body;
   assert.match(mine.code, /^[A-Z2-9]{7}$/);
   assert.equal((await call('GET', '/me', player)).body.code, mine.code);
-  assert.deepEqual([mine.rules.requireId, mine.rules.minDeposit, mine.rules.inviterReward, mine.rules.friendReward, mine.rules.monthlyLimit, mine.rules.regularDeposits], [false, 50, 5, 0, 3, 3]);
+  assert.deepEqual([mine.rules.requireId, mine.rules.minDeposit, mine.rules.inviterReward, mine.rules.friendReward, mine.rules.monthlyLimit, mine.rules.regularDeposits], [true, 50, 5, 0, 3, 3]);
 
   // First with the ID check switched on, further down without it.
   const idCheck = (on) => db.query('UPDATE referral_settings SET require_id = ? WHERE game_room_id = 1', [on]);

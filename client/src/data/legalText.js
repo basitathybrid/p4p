@@ -4,7 +4,7 @@
 // the words change.
 
 export const DRAFT = false
-export const UPDATED = 'December 30, 2026'
+export const UPDATED = 'December 31, 2026'
 
 export const LEGAL_PARTS = [
   {
@@ -38,6 +38,7 @@ export const LEGAL_PARTS = [
           'Receive Birthday Freeplay.',
           'Request game credit for your points.',
         ],
+        'If you signed up to the game room on or after December 31, 2026, you must also verify your birthday with your ID before you can receive bonus points or Birthday Freeplay there. You can do this once you have loaded the $25. Cashback, and game credit for it, do not need the ID check.',
         'The $25 can be one deposit or several. Deposits you completed before you signed up count toward this $25 only. Refunded deposits do not count.',
         'While your tier is Bronze, you can receive up to $25 in free rewards every 30 days in each game room. Bonus points and Birthday Freeplay count together toward this limit. The 30 days are counted from the day you signed up to that game room.',
         'This limit does not apply from Silver up. Cashback does not count toward it.',
@@ -164,10 +165,10 @@ export const LEGAL_PARTS = [
         'Any social media accounts you choose to link',
         'Your transactions from PayFe',
         'Photos, posts and chat messages you provide through the platform',
-        'Your date of birth and a photo of your ID, only for Birthday Freeplay. We use them to confirm your name, your birthday and that you are 18 or older, and to prevent false claims. We don’t use them for account recovery.',
+        'Your date of birth and a photo of your ID, for Birthday Freeplay and to unlock free rewards for new accounts. We use them to confirm your name, your birthday and that you are 18 or older, and to prevent false claims. We don’t use them for account recovery.',
       ]] },
       { title: 'ID check with a selfie', text: [
-        'To get Birthday Freeplay, you verify your birthday with Didit, our ID checking partner. It is your choice: without it you do not get Birthday Freeplay, and the rest of Play4Perks works the same.',
+        'To get Birthday Freeplay, and with a new account any free rewards, you verify your birthday with Didit, our ID checking partner. It is your choice: without it you do not get those rewards, and the rest of Play4Perks works the same.',
         [
           'On its own page, Didit takes photos of your ID and a selfie. It uses your face only to check that you are a real person and that you match the photo on your ID. It may also check your location and internet address to prevent false claims.',
           'Didit tells us the result, your name, your date of birth and details of the ID, such as its type, country and expiration date. We do not save your selfie. If the result is not clear, we also get the photo of your ID so our team can decide.',

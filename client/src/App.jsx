@@ -58,7 +58,7 @@ import { pageOpened, useRefreshes } from './live'
 import { StaffAccessContext, mayOpenPage, useStaffAccess, worksHere } from './staffAccess'
 import { WaitingRoomPage } from './components/pages/WaitingRoom'
 import { DisabledHome } from './components/pages/DisabledHome'
-import { isChatLocked, isPathOn, useRoomFeatures } from './roomFeatures'
+import { isChatLocked, mayOpenRoomPage, useRoomFeatures } from './roomFeatures'
 import LiveChatButton from './components/ui/LiveChatButton'
 import { openLiveChat } from './liveChat'
 import { GorillaShow } from './components/ui/GorillaShow'
@@ -204,7 +204,7 @@ function FeatureGate({ role, children }) {
       </div>
     )
   }
-  if (isPathOn(features, pathname)) return children
+  if (mayOpenRoomPage(features, pathname)) return children
   const home = role === 'supervisor' ? '/supervisor' : role === 'basic' ? '/basic-user' : '/customer'
   return (
     <div className="feature-off-page" role="status">

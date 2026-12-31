@@ -4,7 +4,7 @@
 //   - everything matches: the birthday is verified by itself, also when Didit's only doubt is a
 //     location that was not shared or not exact;
 //   - Didit declined it, or the player is under 18: rejected, and they can try again;
-//   - anything else: a supervisor decides, on the same page as uploaded photos.
+//   - the same person is verified or waiting on another account of the room, or anything else: a supervisor decides, on the same page as uploaded photos.
 // Didit's copy is deleted as soon as we have what we need. The ID photo is kept here only while a
 // supervisor has to look at it.
 const crypto = require('crypto');
@@ -16,7 +16,7 @@ const { requireCustomerAuth } = require('./auth');
 const { notifySupervisors } = require('./notificationService');
 const { validateFile } = require('./supportChat');
 const { requestRoomId } = require('./gameRooms');
-const { LOCKED_TEXT, bonusStatus } = require('./bonusRules');
+const { bonusStatus, loadRefusal } = require('./bonusRules');
 
 // Each finished check costs money, so a player gets a few a day.
 const CHECKS_A_DAY = 3;
@@ -105,10 +105,26 @@ function createIdChecks(rules) {
     }
   }
 
+  // One ID must not open the free rewards of several accounts: another player of the room who is
+  // verified, or waits for it, with the same birthday and the same name on the ID or the account.
+  async function sameIdElsewhere(check, { dob, idName }) {
+    if (!dob || !idName) return null;
+    const day = rules.toIsoDate(dob);
+    const [others] = await db.query(
+      `SELECT a.name, a.player_id, v.id_name FROM applications a
+       LEFT JOIN customer_birthdays b ON b.customer_phone = a.phone AND b.game_room_id = a.game_room_id
+       LEFT JOIN birthday_verifications v ON v.customer_phone = a.phone AND v.game_room_id = a.game_room_id AND v.status IN ('pending', 'approved')
+       WHERE a.game_room_id = ? AND a.phone <> ? AND (b.date_of_birth = ? OR (v.status = 'pending' AND v.date_of_birth = ?))`,
+      [check.game_room_id, check.customer_phone, day, day],
+    );
+    const other = others.find((row) => namesMatch(row.name, idName) || (row.id_name && namesMatch(row.id_name, idName)));
+    return other ? `${other.name}${other.player_id ? ` (Player ID ${other.player_id})` : ''}` : null;
+  }
+
   // Reads one check's result and acts on it, once, whoever asks first.
   async function settle(sessionId) {
     const [[check]] = await db.query(
-      `SELECT c.id, a.name FROM birthday_id_checks c
+      `SELECT c.id, c.customer_phone, c.game_room_id, a.name FROM birthday_id_checks c
        JOIN applications a ON a.phone = c.customer_phone AND a.game_room_id = c.game_room_id
        WHERE c.session_id = ? AND c.finished_at_utc IS NULL`,
       [sessionId],
@@ -117,6 +133,10 @@ function createIdChecks(rules) {
     const result = await didit.readResult(sessionId);
     const verdict = judge(result, check.name, rules.judging());
     if (verdict.action === 'wait') return 'wait';
+    if (['approve', 'review'].includes(verdict.action)) {
+      const twin = await sameIdElsewhere(check, verdict);
+      if (twin) Object.assign(verdict, { action: 'review', note: [`${twin} has the same name and birthday, so this may be a second account.`, verdict.note].filter(Boolean).join(' ').slice(0, 1000) });
+    }
 
     let photo = null;
     if (verdict.action === 'review') {
@@ -207,8 +227,8 @@ function createIdChecks(rules) {
       const [[account]] = await db.query('SELECT status FROM applications WHERE phone = ? AND game_room_id = ?', [phone, gameRoomId]);
       if (account?.status !== 'approved') return refuse(403, 'FORBIDDEN', 'Your account must be approved first.');
       // A check costs money, and there is no birthday freeplay before the player has loaded enough.
-      const bonus = await bonusStatus(db, phone, gameRoomId);
-      if (!bonus.unlocked) return refuse(403, 'BONUS_LOCKED', LOCKED_TEXT);
+      const locked = loadRefusal(await bonusStatus(db, phone, gameRoomId));
+      if (locked) return refuse(403, locked.code, locked.message);
       const current = await rules.playerStatus(phone, gameRoomId);
       if (current.status === 'verified') return refuse(409, 'ALREADY_VERIFIED', 'Your birthday is already verified.');
       if (current.status === 'pending') return refuse(409, 'ALREADY_PENDING', 'Your ID is already being checked.');

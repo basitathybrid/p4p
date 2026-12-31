@@ -57,6 +57,12 @@ const TASKS = {
     value: (row) => idOf(row, 'helpId'),
     open: "SELECT id AS value FROM chat_help_requests WHERE game_room_id = ? AND id IN (?) AND status = 'open'",
   },
+  internetNumbers: {
+    value: () => 1,
+    open: `SELECT 1 AS value FROM applications a JOIN phone_kinds k ON k.number = a.phone AND k.line_type = 'nonFixedVoip'
+      LEFT JOIN internet_numbers n ON n.phone = a.phone AND n.game_room_id = a.game_room_id
+      WHERE a.game_room_id = ? AND 1 IN (?) AND a.status IN ('approved', 'pending_review') AND a.left_at IS NULL AND n.kept_at_utc IS NULL LIMIT 1`,
+  },
   // Asked of the platform owner, so not tied to the room the alert is in.
   gamerooms: {
     value: (row) => idOf(row, 'requestId'),
@@ -71,7 +77,7 @@ const TASKS = {
 const BY_KIND = {
   signup: 'players', player_details: 'players', game_credit: 'claims', game_account: 'accounts', birthday_id: 'ids',
   birthday_freeplay_day: 'birthdays', referral: 'referrals', feed_pending: 'posts', phone_change: 'phones', chat_help: 'helps',
-  gameroom_request: 'gamerooms', feature_request: 'features',
+  gameroom_request: 'gamerooms', internet_numbers: 'internetNumbers', feature_request: 'features',
 };
 
 // Pure: the task an alert asks for, or null for one that only tells something.

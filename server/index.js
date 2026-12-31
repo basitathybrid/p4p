@@ -73,6 +73,7 @@ const { router: payfeSyncRouter, startPayfeSync } = require('./payfeSync');
 const { router: tierWelcomeRouter, shownTierSql, overrideAppliesSql, freeTierNow, seenTier, giveFreeDays, customerWelcomeStatus, plannedMonth, startWelcomeMonthJobs } = require('./tierWelcome');
 const {
   createSignupSession,
+  dropSignup,
   verifySignupOtp,
   checkSignupKey,
   renewSignup,
@@ -92,6 +93,7 @@ const {
 const { flagPlayerForPayfeRewards } = require('./payfeRewards');
 const passwordReset = require('./passwordReset');
 const signupProblems = require('./signupProblems');
+const internetNumbers = require('./internetNumbers');
 const phoneChange = require('./phoneChange');
 
 const app = express();
@@ -114,9 +116,12 @@ app.use('/api/support', requireFeature('support_chat'), lockPlayerChat, supportC
 app.use('/api/lounge', requireFeature('game_lounge'), gameLoungeRouter);
 // Didit's results; before express.json, because the signature covers the exact bytes.
 app.post('/api/didit/webhook', diditWebhook);
-app.use('/api/birthday', requireFeature('birthday_freeplay'), birthdayRouter);
+// The ID check stays open in every game room: new players need it for anything free (bonusRules.js).
+const birthdayFeature = requireFeature('birthday_freeplay');
+app.use('/api/birthday', (req, res, next) => (/^\/(me|options|verifications)(\/|$)/.test(req.path) ? next() : birthdayFeature(req, res, next)), birthdayRouter);
 app.use('/api/game-credit', requireFeature('game_credit'), gameCreditRouter);
 app.use('/api/signup-problems', signupProblems.router);
+app.use('/api/internet-numbers', internetNumbers.router);
 app.use('/api/game-accounts', requireFeature('game_accounts'), require('./gameAccounts').router);
 app.use('/api/supervisor/tier-welcome', requireFeature('welcome_month'), tierWelcomeRouter);
 // The code lookup is public and checks the code's own room, so it sits before the room's switch.
@@ -408,6 +413,14 @@ app.post('/api/signup/request', async (req, res) => {
             ? 'Signup is temporarily locked after too many incorrect OTP attempts.'
           : 'Unable to create signup request.';
       return res.status(statusCode).json({ ...created, message });
+    }
+
+    // Before the text: an internet number gets neither a code nor an account.
+    const number = normalizePhone(phone);
+    if (await internetNumbers.isInternetNumber(number)) {
+      await dropSignup(number);
+      signupProblems.noteRefused(payload, 'internet_number');
+      return res.status(400).json({ success: false, code: 'INTERNET_NUMBER', message: internetNumbers.REFUSED_TEXT });
     }
 
     const verificationResult = await startOtpVerification(phone).catch((error) => {
@@ -2419,6 +2432,7 @@ async function startServer() {
   startChatRetention();
   startFeedCleanup();
   signupProblems.startProblemCleanup();
+  internetNumbers.startJobs();
   startBirthdayJobs();
   roomOwner.startRoomJobs();
   await startWelcomeMonthJobs();

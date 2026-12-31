@@ -93,8 +93,8 @@ if (!enabled || !safeName) {
     await db.query("DELETE FROM supervisors WHERE username = 'fake-owner'");
     // Everyone signs up on 1 Dec, before every test deposit, unless a test says otherwise.
     const application = (phone, room, status, signedUpUtc = '2026-12-01 00:00:00') => db.query(
-      `INSERT INTO applications (phone, profile_id, name, email, status, submitted_at, signed_up_at_utc, game_room_id)
-       VALUES (?, ?, ?, ?, ?, NOW(), ?, ?)`,
+      `INSERT INTO applications (phone, profile_id, name, email, status, submitted_at, signed_up_at_utc, game_room_id, id_needed)
+       VALUES (?, ?, ?, ?, ?, NOW(), ?, ?, 0)`,
       [phone, `FAKE-${phone}`, `FAKE Player ${phone.slice(-2)}`, `fake${phone}@example.test`, status, signedUpUtc, room],
     );
     await application(A, 1, 'approved');
@@ -455,8 +455,8 @@ if (!enabled || !safeName) {
     const F = '12025550108'; // signs up 21 Dec 16:00 UTC (11:00 Eastern): PayFe days
     for (const [phone, signedUp] of [[E, '2026-12-20 16:00:00'], [F, '2026-12-21 16:00:00']]) {
       await db.query(
-        `INSERT INTO applications (phone, profile_id, name, email, status, submitted_at, signed_up_at_utc, game_room_id)
-         VALUES (?, ?, 'FAKE Late Joiner', ?, 'approved', NOW(), ?, 1)`,
+        `INSERT INTO applications (phone, profile_id, name, email, status, submitted_at, signed_up_at_utc, game_room_id, id_needed)
+         VALUES (?, ?, 'FAKE Late Joiner', ?, 'approved', NOW(), ?, 1, 0)`,
         [phone, `FAKE-${phone}`, `fake${phone}@example.test`, signedUp],
       );
       await db.query("INSERT INTO customers (phone, password_hash) VALUES (?, 'not-a-real-hash')", [phone]);

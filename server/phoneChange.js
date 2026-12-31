@@ -10,6 +10,7 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('./db');
 const twilioService = require('./services/twilioService');
+const internetNumbers = require('./internetNumbers');
 const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { requestRoomId } = require('./gameRooms');
 const { isValidUsPhone, normalizePhone } = require('./signupService');
@@ -225,6 +226,7 @@ playerRouter.post('/code', answer('phone change code', async (req) => {
   await checkMayAsk(phone, newPhone);
   await checkPassword(phone, req.body?.password);
   count(codeLimit, `from:${phone}`, `to:${newPhone}`);
+  if (await internetNumbers.isInternetNumber(newPhone)) throw new Refusal(400, 'INTERNET_NUMBER', internetNumbers.REFUSED_TEXT);
   try {
     await twilioService.startOtpVerification(newPhone);
   } catch (error) {
@@ -390,6 +392,7 @@ async function approve(req, id, start = null) {
 async function changeByStaff(req, oldPhone, newPhone) {
   if (newPhone === oldPhone) throw new Refusal(400, 'SAME_PHONE', 'This is already their phone number.');
   const refuse = (message) => { throw new Refusal(409, 'PHONE_TAKEN', message); };
+  if (await internetNumbers.isInternetNumber(newPhone)) throw new Refusal(400, 'INTERNET_NUMBER', 'This is an internet phone number, such as Google Voice or TextNow. Ask the player for the number of their mobile phone.');
   return approve(req, null, async (conn, roomId) => {
     const [[here]] = await conn.query("SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ? AND status = 'approved' AND left_at IS NULL FOR UPDATE", [oldPhone, roomId]);
     if (!here) throw new Refusal(404, 'NOT_FOUND', 'Only the number of an approved player in your game room can be changed.');
