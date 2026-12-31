@@ -16,7 +16,7 @@ import './DiamondShow.css'
 
 const PICTURES = [king, kingShape, logo, logoShape]
 const PICTURES_MS = 9000 // slower than this: Home goes on, and the show comes another time
-const FILM_MS = 7000 // slower than this: the show comes with the still picture of him
+const FILM_MS = 20000 // it is seen only once, so it waits this long for the film; then the still picture of him is shown
 const LEAVE_MS = 450 // as long as .is-leaving in DiamondShow.css
 const busy = () => document.hidden || document.querySelector('dialog[open], [aria-modal="true"], .global-loader')
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -26,7 +26,7 @@ const filmOf = async (src) => {
   if (calm()) return null
   const stop = new AbortController(), timer = setTimeout(() => stop.abort(), FILM_MS)
   try {
-    const answer = await fetch(src, { signal: stop.signal })
+    const answer = await fetch(src, { signal: stop.signal, priority: 'high' })
     return answer.ok ? URL.createObjectURL(new Blob([await answer.blob()], { type: 'video/mp4' })) : null
   } catch { return null } finally { clearTimeout(timer) }
 }
@@ -194,8 +194,8 @@ export function DiamondOpening({ usage }) {
     let gone = false
     const giveUp = () => { if (!gone) { gone = true; diamondGate.set(true) } }
     const timer = setTimeout(giveUp, PICTURES_MS)
-    Promise.all([filmOf(kingFilm), ...PICTURES.map(loaded)]).then(([film]) => {
-      clearTimeout(timer)
+    const pictures = Promise.all(PICTURES.map(loaded)).then(() => clearTimeout(timer))
+    Promise.all([filmOf(kingFilm), pictures]).then(([film]) => {
       if (gone) { if (film) URL.revokeObjectURL(film); return }
       const start = () => {
         if (busy() || !gorillaGate.isClear()) return
