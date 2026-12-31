@@ -554,7 +554,7 @@ async function decideApplication(phone, gameRoomId, decision, reviewer) {
     [decision, decision, reviewer || 'Supervisor', normalizedPhone, gameRoomId],
   );
   if (result.affectedRows && decision === 'approved') {
-    await keepClock(db, normalizedPhone, gameRoomId, { approvedNow: true });
+    await keepClock(db, normalizedPhone, gameRoomId);
     // Deposits PayFe already saved for this player now count for rewards.
     await require('./tierWelcome').giveFreeDays(db, gameRoomId, { phone: normalizedPhone }); // loaded here: it needs this file
     await flagPlayerForPayfeRewards(db, normalizedPhone, gameRoomId);

@@ -31,7 +31,7 @@ test('Thirty days without a load: only the messenger, until a new load', { skip:
     "INSERT INTO applications (phone, game_room_id, profile_id, name, email, player_mobile_id, player_id, status, submitted_at, signed_up_at_utc) VALUES (?, ?, 'it', 'Test Player', 'it@example.test', 'M-1', 1234567, ?, NOW() - INTERVAL ? DAY, ?)",
     [phone, room, status, days, daysAgo(days)]);
   for (const phone of phones) await run("INSERT INTO customers (phone, password_hash) VALUES (?, 'x')", [phone]);
-  await join(OLD, 80, 90); await join(OLD, 81, 90); await join(NEW, 80, 90); await join(NEVER, 80, 29); await join(LATE, 80, 50, 'pending_review');
+  await join(OLD, 80, 90); await join(OLD, 81, 90); await join(NEW, 80, 90); await join(NEVER, 80, 29); await join(LATE, 80, 5, 'pending_review');
   let count = 0;
   const load = async (phone, days, { kind = 'payment', status = 'Completed', refundOf = null, type = 'send', gr = '8080808' } = {}) => {
     const id = `it-30-${process.pid}-${count += 1}`; const at = daysAgo(days);
@@ -94,18 +94,18 @@ test('Thirty days without a load: only the messenger, until a new load', { skip:
   // Leaving the room and joining again gives no new 30 days.
   assert.equal((await call('POST', '/customer/game-rooms/80/leave', old)).status, 200);
   await run("UPDATE applications SET status = 'pending_review', left_at = NULL, submitted_at = NOW(), signed_up_at_utc = UTC_TIMESTAMP() WHERE phone = ? AND game_room_id = 80", [OLD]);
-  await keepClock(db, OLD, 80, { approvedNow: true });
+  await keepClock(db, OLD, 80);
   await run("UPDATE applications SET status = 'approved' WHERE phone = ? AND game_room_id = 80", [OLD]);
   assert.equal(await disabled(old), true);
-  // Whoever the staff approve late starts counting on that day.
+  // The first 30 days count from the sign-up, not from the approval.
   assert.equal((await call('POST', `/internal/customers/${LATE}/status`, plain, { status: 'approved' })).status, 200);
-  assert.equal((await accountOf(LATE, 80)).disabled, false);
+  assert.equal(Math.round((Date.parse((await accountOf(LATE, 80)).disablesAt) - Date.now()) / 86400000), 25);
 
   // The warnings: 7 days and 1 day before, and when it happens; each once.
   await warnPlayers(); await warnPlayers();
   const told = async (phone) => (await run("SELECT title FROM notifications WHERE recipient_role = 'customer' AND recipient_id = ? AND event_key LIKE 'account-%' ORDER BY id", [phone])).map((row) => row.title);
   assert.deepEqual([await told(OLD), await told(NEW), await told(NEVER), await told(LATE)], [['Your account is disabled'], ['Load today to keep your account'], ['Load today to keep your account'], []]);
-  await warnPlayers(new Date(Date.now() + 25 * 86400000));
+  await warnPlayers(new Date(Date.now() + 20 * 86400000));
   assert.deepEqual(await told(LATE), ['Load within 5 days to keep your account']);
 
   // Staff: in a list of their own, and in none of the numbers.

@@ -1985,7 +1985,7 @@ app.all('/api/internal/customers/:phone/status', (req, res, next) => (
     );
     // Deposits PayFe already saved for this player now count for rewards.
     if (status === 'approved') {
-      if (rows[0].status === 'pending_review') await keepClock(db, phone, roomId, { approvedNow: true });
+      if (rows[0].status === 'pending_review') await keepClock(db, phone, roomId);
       await giveFreeDays(db, roomId, { phone });
       await flagPlayerForPayfeRewards(db, phone, roomId);
     }

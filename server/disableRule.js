@@ -5,7 +5,7 @@
 //
 // The 30 days start at the latest of:
 //   - the last load to this room (a refunded one does not count),
-//   - the day the account was made (or approved, when the staff took longer),
+//   - the day the player signed up (the owner, 2026-12-31: also for who never loaded, whenever they were approved),
 //   - the moment a master account opened it by hand.
 // Leaving the room and coming back does not start them again (account_clocks.counts_from_utc).
 // Only where PayFe's deposits count: elsewhere we could not see that somebody loaded.
@@ -69,10 +69,10 @@ async function accountsOf(gameRoomId, conn = db, now = new Date()) {
 
 // The start of a member's first 30 days is kept once: when the staff approve them, or before they leave
 // the room. So asking to join again gives no new 30 days.
-async function keepClock(conn, phone, gameRoomId, { approvedNow = false } = {}) {
+async function keepClock(conn, phone, gameRoomId) {
   await conn.query(
     `INSERT INTO account_clocks (phone, game_room_id, counts_from_utc)
-     SELECT a.phone, a.game_room_id, ${approvedNow ? 'UTC_TIMESTAMP()' : 'COALESCE(a.signed_up_at_utc, a.submitted_at)'} FROM applications a WHERE a.phone = ? AND a.game_room_id = ?
+     SELECT a.phone, a.game_room_id, COALESCE(a.signed_up_at_utc, a.submitted_at) FROM applications a WHERE a.phone = ? AND a.game_room_id = ?
      ON DUPLICATE KEY UPDATE counts_from_utc = COALESCE(account_clocks.counts_from_utc, VALUES(counts_from_utc))`,
     [phone, gameRoomId],
   );
