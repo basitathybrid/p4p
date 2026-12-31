@@ -3,9 +3,11 @@ import { createPortal } from 'react-dom'
 import king from '../../assets/diamond-show/king.jpg'
 import kingShape from '../../assets/diamond-show/king-mask.png'
 import kingFilm from '../../assets/diamond-show/king.mp4'
+import sharpFilm from '../../assets/diamond-show/king-sharp.mp4'
 import logo from '../../assets/diamond-show/logo.jpg'
 import logoShape from '../../assets/diamond-show/logo-mask.png'
 import { moveKing } from '../../diamond/movingKing'
+import { bestFilm } from '../../diamond/bestFilm'
 import { paintRays, raysPicture } from '../../diamond/rays'
 import { isShown, saveSeen } from '../../diamond/seen'
 import { playShow } from '../../diamond/sound'
@@ -31,7 +33,7 @@ const film = () => {
   if (coming) return coming.film
   const stop = new AbortController()
   const one = { stop: () => stop.abort() }
-  one.film = pictures().then(() => fetch(kingFilm, { signal: stop.signal, priority: 'low' })).then(async (answer) => {
+  one.film = pictures().then(() => bestFilm(sharpFilm, kingFilm)).then((src) => fetch(src, { signal: stop.signal, priority: 'low' })).then(async (answer) => {
     if (!answer.ok) throw new Error('The film did not load.')
     return URL.createObjectURL(new Blob([await answer.blob()], { type: 'video/mp4' }))
   }).catch(() => { if (coming === one) coming = null; return null })

@@ -1,8 +1,8 @@
-// The king and his lions really move: a silent video with his picture in the top half and his shape, white on black, in
-// the bottom half. Drawn together here, so the light and the diamonds are seen behind him on every phone. Without it
+// The king and his lions really move: a silent video with his picture in the top two thirds and his shape, white on
+// black and half as high, under it. Drawn together here, so the light and the diamonds are seen behind him on every phone. Without it
 // (no WebGL, or a phone that saves its battery and plays no video) the still picture stays.
 const CORNERS = 'attribute vec2 p;varying vec2 v;void main(){v=vec2(p.x+1.,1.-p.y)*.5;gl_Position=vec4(p,0.,1.);}'
-const PICTURE = 'precision mediump float;varying vec2 v;uniform sampler2D t;void main(){vec3 c=texture2D(t,vec2(v.x,v.y*.498)).rgb;float a=texture2D(t,vec2(v.x,.502+v.y*.498)).r;a=clamp((a-.04)/.92,0.,1.);gl_FragColor=vec4(c*a,a);}'
+const PICTURE = 'precision mediump float;varying vec2 v;uniform sampler2D t;void main(){vec3 c=texture2D(t,vec2(v.x,v.y*.6655)).rgb;float a=texture2D(t,vec2(v.x,.6675+v.y*.332)).r;a=clamp((a-.04)/.92,0.,1.);gl_FragColor=vec4(c*a,a);}'
 
 function painter(canvas) {
   const gl = canvas.getContext('webgl', { premultipliedAlpha: true, antialias: false })
@@ -49,7 +49,7 @@ export function moveKing(canvas, video, { startedAt, begin, latest, onMoving }) 
       const late = due() - video.currentTime
       if (Math.abs(late) > .4 && due() < video.duration) video.currentTime = due()
       else video.playbackRate = late > .05 ? 1.15 : late < -.05 ? .88 : 1
-      if (canvas.width !== video.videoWidth) { canvas.width = video.videoWidth; canvas.height = video.videoHeight / 2 }
+      if (canvas.width !== video.videoWidth) { canvas.width = video.videoWidth; canvas.height = Math.round(video.videoHeight / 1.5) }
       paint.draw(video)
       fresh = !tells
       drawn = performance.now()
