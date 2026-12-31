@@ -553,6 +553,20 @@ test('one 30-day period for tiers and cashback, from deposits to points and refu
   assert.deepEqual([(await call('GET', '/me', ben)).body.current.tier, (await call('GET', '/me', ben)).body.current.rateNow], ['Diamond', 5]);
   assert.equal(await earnedBy(await deposit(BEN, 100, day0)), 5, 'the cashback of the tier they were given');
   assert.deepEqual(await byHand(), ['Bronze', 'Diamond', 1, 'Diamond']);
+  // The Diamond show: once, and again each time a master gives Diamond by hand, also from Diamond to Diamond.
+  const sees = async () => Boolean((await app2('customer/session', 'GET', ben)).body.diamondShow);
+  const watch = () => app2('customer/diamond-seen', 'POST', ben);
+  assert.equal(await sees(), true);
+  await watch();
+  assert.equal(await sees(), false);
+  assert.deepEqual((await setTier('Bronze')).body, { success: true, tier: 'Bronze', shownTier: 'Bronze' }, 'their own tier is the same as Revert to Normal');
+  assert.deepEqual(await byHand(), ['Bronze', null, 0, 'Bronze']);
+  assert.equal(await sees(), false);
+  await setTier('Diamond');
+  assert.equal(await sees(), true, 'up again');
+  await watch();
+  await setTier('Diamond');
+  assert.equal(await sees(), true, 'given once more');
   // Given Silver, their own deposits can still take them higher.
   await setTier('Silver');
   assert.equal((await byHand())[3], 'Silver');

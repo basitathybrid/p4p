@@ -12,5 +12,9 @@ export function saveSeen() {
   shownTo = token()
   const session = recallCustomerData('session')
   if (session?.diamondShow) rememberCustomerData('session', { ...session, diamondShow: null })
-  return fetch(config.REST_API.Customer.DiamondSeen, { method: 'POST', headers: { Authorization: `Bearer ${shownTo}` } }).catch(() => {})
+  const mine = shownTo
+  return fetch(config.REST_API.Customer.DiamondSeen, { method: 'POST', headers: { Authorization: `Bearer ${mine}` } })
+    // Saved: from now on the server's word counts, so a master who gives Diamond again shows it again without a
+    // reload. A little later, for an answer that was already on its way.
+    .then((response) => { if (response.ok) setTimeout(() => { if (shownTo === mine) shownTo = null }, 10000) }).catch(() => {})
 }

@@ -404,7 +404,7 @@ export function SupervisorTierManagement() {
         {periodDays && <TierPeriodForm days={periodDays} onSaved={setPeriodDays} />}
         {isMaster && <div className="tier-override-controls">
           <strong>Manual Customer Tier</strong>
-          <p className="tier-override-hint">Move a player up or down. It stays until you revert it.</p>
+          <p className="tier-override-hint">Move a player up or down. It stays until you change it back.</p>
           {tierStatus.message && <div className={`status-banner ${tierStatus.type}`} role={tierStatus.type === 'error' ? 'alert' : 'status'}>{tierStatus.message}</div>}
           <div className="tier-customer-picker" ref={customerPickerRef}>
             <button

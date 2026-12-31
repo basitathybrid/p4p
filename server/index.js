@@ -94,7 +94,7 @@ const { flagPlayerForPayfeRewards } = require('./payfeRewards');
 const passwordReset = require('./passwordReset');
 const signupProblems = require('./signupProblems');
 const internetNumbers = require('./internetNumbers');
-const { diamondShowFor, markDiamondSeen } = require('./diamondShow');
+const { diamondShowFor, markDiamondSeen, showAgain } = require('./diamondShow');
 const phoneChange = require('./phoneChange');
 
 const app = express();
@@ -2151,16 +2151,17 @@ app.post('/api/review/customers/:phone/tier', requireSupervisorAuth, requireMast
       );
       if (!usageRows[0]) return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Customer usage not found.' });
       const automaticTier = usageRows[0].reward_tier;
+      // Back to the tier of their deposits: the same as Revert to Normal.
+      if (tier === automaticTier && usageRows[0].tier_override) return await revertCustomerTier(req, res);
       if (tier === automaticTier) {
-        return res.status(400).json({ success: false, code: 'SAME_TIER', message: usageRows[0].tier_override
-          ? `Their deposits already give ${tier}. Use Revert to Normal to go back to it.`
-          : `This player is already ${tier}. Choose another tier.` });
+        return res.status(400).json({ success: false, code: 'SAME_TIER', message: `This player is already ${tier}. Choose another tier.` });
       }
       await conn.query(
         'UPDATE customer_usage SET tier_override = ?, tier_override_up = ?, tier_override_by = ? WHERE phone = ? AND game_room_id = ?',
         [tier, TIER_RANK[tier] > TIER_RANK[automaticTier] ? 1 : 0, req.user.name || req.user.username || 'Supervisor', normalizePhone(req.params.phone), requestRoomId(req)]
       );
       const [[now]] = await conn.query(`SELECT ${shownTierSql('')} AS shown FROM customer_usage WHERE phone = ? AND game_room_id = ?`, [normalizePhone(req.params.phone), requestRoomId(req)]);
+      if (tier === 'Diamond') await showAgain(conn, normalizePhone(req.params.phone), requestRoomId(req));
       // Only what the player sees change is news: free days can already give them more.
       await createTierChangeNotification({
         connection: conn,
@@ -2185,7 +2186,7 @@ app.post('/api/review/customers/:phone/tier', requireSupervisorAuth, requireMast
   }
 });
 
-app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requireMaster, requirePlayerInRoom, async (req, res) => {
+async function revertCustomerTier(req, res) {
   const phone = normalizePhone(req.params.phone);
   const conn = await db.getConnection();
   try {
@@ -2205,6 +2206,7 @@ app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requ
       [phone, requestRoomId(req)]
     );
     const [[now]] = await conn.query(`SELECT ${shownTierSql('')} AS shown FROM customer_usage WHERE phone = ? AND game_room_id = ?`, [phone, requestRoomId(req)]);
+    if (tier === 'Diamond') await showAgain(conn, phone, requestRoomId(req));
     await createTierChangeNotification({
       connection: conn,
       phone,
@@ -2218,7 +2220,7 @@ app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requ
       reason: 'manual_override_reverted',
     }, conn);
     await conn.commit();
-    return res.status(200).json({ success: true, tier });
+    return res.status(200).json({ success: true, tier, shownTier: now.shown });
   } catch (error) {
     await conn.rollback();
     console.error('revert customer tier override failed:', error);
@@ -2226,7 +2228,8 @@ app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requ
   } finally {
     conn.release();
   }
-});
+}
+app.post('/api/review/customers/:phone/tier/revert', requireSupervisorAuth, requireMaster, requirePlayerInRoom, revertCustomerTier);
 
 async function openApplication(req, res) {
   try {
