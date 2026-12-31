@@ -1,13 +1,11 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { allowed, gorillaVisits } from '../../gorilla/entrance'
-import { forgetOpening, isJustOpened, onOpening } from '../../gorilla/opening'
+import { FEATURES_MS, forgetOpening, isJustOpened, onOpening, startAtRoomList } from '../../gorilla/opening'
 import { isSoundShut, readySound, restSound } from '../../gorilla/sound'
-import { askForGameRoom } from '../../roomChoice'
 import { useRoomFeatures } from '../../roomFeatures'
 import { gorillaGate } from '../../setupRules'
 
-const FEATURES_MS = 2500 // for the switches of this game room to come
 const VIDEO_MS = 9000 // slower than this: the other pop-ups go on, and he comes another time
 
 const busy = () => document.hidden || document.querySelector('dialog[open], [aria-modal="true"]')
@@ -35,22 +33,19 @@ export function GorillaOpening() {
   // Before Home is painted, so it is not seen for a moment in front of the list.
   useLayoutEffect(() => {
     if (!isJustOpened()) return undefined
-    const goOn = () => { forgetOpening(); gorillaGate.set(true) }
+    const goOn = () => { forgetOpening(); restSound(); gorillaGate.set(true) }
     if (known && (!on || !allowed())) { goOn(); return undefined }
-    // Nothing was touched yet, so he would come without a sound. The player starts at the game room list, as after
-    // signing in: the tap on the room brings him with his howl (the owner, 2027-01-01).
-    const chooseRoom = () => { forgetOpening(); askForGameRoom(true); navigate('/customer/choose-room', { replace: true }) }
-    if (known && isSoundShut()) { chooseRoom(); return undefined }
+    if (known && isSoundShut()) { startAtRoomList(navigate); return undefined }
     gorillaGate.set(false)
     let gone = false
     let look = 0
     let loaded = null
-    const giveUp = () => { gone = true; restSound(); clearInterval(look); loaded?.forget(); goOn() }
+    const giveUp = () => { gone = true; clearInterval(look); loaded?.forget(); goOn() }
     const timer = setTimeout(giveUp, known ? VIDEO_MS : FEATURES_MS)
     if (known) {
       readySound().then(async (sound) => {
         if (gone) return
-        if (!sound) { chooseRoom(); return }
+        if (!sound) { startAtRoomList(navigate); return }
         const { play, prepare } = await import('../../gorilla/show')
         const ready = { ...(await prepare()), play }
         if (gone) { ready.forget(); return }

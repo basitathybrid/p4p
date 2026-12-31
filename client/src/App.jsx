@@ -62,6 +62,7 @@ import { isChatLocked, mayOpenRoomPage, useRoomFeatures } from './roomFeatures'
 import LiveChatButton from './components/ui/LiveChatButton'
 import { openLiveChat } from './liveChat'
 import { GorillaShow } from './components/ui/GorillaShow'
+import { StartAtRoomList } from './components/ui/StartAtRoomList'
 import { SupervisorFeaturesPage } from './components/pages/SupervisorFeatures'
 import { SupervisorPayfeSyncPage } from './components/pages/SupervisorPayfeSync'
 import { SignupChoicePage } from './components/pages/SignupChoice'
@@ -177,11 +178,12 @@ function SignedInRoute({ children, allowedRole }) {
   if (!mayOpenPage(access, pathname)) return <Navigate to="/basic-user" replace />
 
   // One header and menu for all pages of a dashboard: they stay put while the page inside changes.
-  return (
+  const page = (
     <StaffAccessContext.Provider value={access}><FeatureGate role={allowedRole}>
       {isFullScreenPage(pathname) ? children : <AppLayout key={allowedRole} route={allowedRole} messengerOnly={messengerOnly}>{children}</AppLayout>}
     </FeatureGate></StaffAccessContext.Provider>
   )
+  return allowedRole === 'customer' ? <StartAtRoomList home={/^\/customer\/*$/i.test(pathname)}>{page}</StartAtRoomList> : page
 }
 
 // A basic user's page: as supervisors have it where the master gave them that work, else view only.

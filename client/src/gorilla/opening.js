@@ -1,10 +1,13 @@
 // Knows when the gorilla is due on Home: the player closed the app and opened it again, or came back to it after three
 // hours. A page that only loads again (a refresh, a new version, a link) is neither.
 
+import { askForGameRoom } from '../roomChoice.js'
 import { isDue, isOpened } from './rules.js'
+import { openSound } from './sound.js'
 
 const CAME_KEY = 'p4p_gorilla_came'
 const LEFT_KEY = 'p4p_page_left'
+export const FEATURES_MS = 2500 // for the switches of this game room to come
 const FRESH_MS = 15000 // back in the app: later than this Home was not what they came for
 
 let opened = false // stays until Home is reached
@@ -17,6 +20,13 @@ export const forgetOpening = () => { opened = false; backAt = 0 }
 export function setCame() {
   forgetOpening()
   try { window.localStorage.setItem(CAME_KEY, String(Date.now())) } catch { /* nothing is remembered: he comes when the app is opened */ }
+}
+// Nothing was touched yet, so he would come without a sound. The player starts at the game room list, as after signing
+// in: the tap on the room brings him with his howl (the owner, 2027-01-01).
+export function startAtRoomList(navigate) {
+  forgetOpening()
+  askForGameRoom(true)
+  navigate('/customer/choose-room', { replace: true, state: { opening: true } })
 }
 export function onOpening(listener) { listeners.add(listener); return () => listeners.delete(listener) }
 
@@ -34,6 +44,8 @@ if (typeof window !== 'undefined') {
     try { window.sessionStorage.setItem(LEFT_KEY, String(Date.now())) } catch { /* as above */ }
   })
   window.addEventListener('pageshow', (event) => { if (event.persisted) forgetLeft() })
+  // Opened on another page (a notification) or touched while it still loads: that touch already allows his sound.
+  for (const name of ['touchend', 'click']) window.addEventListener(name, () => { if (opened && read('localStorage', 'p4p_customer_token')) openSound() }, true)
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) { hiddenAt = Date.now(); return }
     hiddenAt = 0

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
@@ -10,6 +10,7 @@ import { askForGameRoom, findRooms, needsRoomSearch, pageOfChosenRoom, roomsToCh
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import './CustomerGameRooms.css'
 import { PageTitle, TilePicture } from '../ui/PageTitle'
+import { GlobalLoader } from '../ui/GlobalLoader'
 import { RoomLogo } from '../ui/RoomLogo'
 import { RoomSearch } from '../ui/RoomSearch'
 import { isChatLocked, isOn } from '../../roomFeatures'
@@ -121,6 +122,7 @@ function pageWatcher(path) {
 // the player picks a room first; the room used last is at the top.
 export function ChooseGameRoomPage() {
   const [{ loading, rooms, currentId, error }, setMine] = useMyRooms()
+  const opening = useLocation().state?.opening === true
   const [deleting, setDeleting] = useState(null)
   const [deleted, setDeleted] = useState('')
   const [busyId, setBusyId] = useState(null)
@@ -181,6 +183,8 @@ export function ChooseGameRoomPage() {
     setMine((current) => ({ ...current, rooms: current.rooms.filter((item) => item.gameRoomId !== room.gameRoomId), currentId: data.gameRoomId }))
   }
 
+  // The app was only just opened: one loading sign, and then the whole list at once.
+  if (opening && loading) return <GlobalLoader message="Loading..." />
   return (
     <main className="choose-room-shell">
       <section className="choose-room">
