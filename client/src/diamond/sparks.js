@@ -34,10 +34,12 @@ function glow() {
   return canvas
 }
 
-// `places()` gives the middle of his hands, of his head and of UNLOCKED on the screen. Returns what stops it.
-export function runSparks(canvas, places, startedAt) {
+// `places()` gives the middle of his hands, of his head and of UNLOCKED on the screen. On a device
+// that cannot keep up it does with less, and `onSlow` is told once. Returns what stops it.
+export function runSparks(canvas, places, startedAt, onSlow) {
   const x = canvas.getContext('2d'), dot = glow()
   let [W, H, D] = [0, 0, 1]
+  let slow = false, pace = 16, seen = 0
   let stones = [], kinds = [], sparks = [], frame = 0, last = performance.now(), hits = [[TIMES.catch, 'hands', 110], [TIMES.crowned, 'head', 70], [TIMES.diamond, 'words', 40], [TIMES.unlocked, 'words', 120], [TIMES.button, 'words', 50]]
   const stone = (y) => {
     // Past the king, not over his face: he is in the middle, and on the left on a phone on its side.
@@ -45,16 +47,19 @@ export function runSparks(canvas, places, startedAt) {
     return { near, x: (beside || Math.random() < .95 ? side : rand(.2, .8)) * W, y, kind: Math.floor(rand(0, SHARDS)), size: .38 + near * .72, speed: (.09 + near * .26) * H, drift: rand(-.02, .02) * W, turn: rand(0, 6.3), spin: rand(-1.1, 1.1), roll: rand(0, 6.3), rollBy: rand(1.2, 3) }
   }
   const measure = () => {
-    D = Math.min(window.devicePixelRatio || 1, 2); W = canvas.clientWidth; H = canvas.clientHeight
+    W = canvas.clientWidth; H = canvas.clientHeight
+    D = slow ? 1 : Math.min(window.devicePixelRatio || 1, 2, Math.max(1, Math.sqrt(4e6 / (W * H || 1))))
     canvas.width = W * D; canvas.height = H * D
     const size = Math.max(46, Math.min(W, H) * .15)
     kinds = Array.from({ length: SHARDS }, (_, kind) => shard(size * D, kind))
-    stones = Array.from({ length: Math.round(Math.min(34, 14 + W / 60)) }, () => stone(rand(-1.1, -.05) * H))
+    stones = Array.from({ length: Math.round(Math.min(34, 14 + W / 60) * (slow ? .5 : 1)) }, (_, i) => stones[i] || stone(rand(-1.1, -.05) * H))
   }
   const draw = (now) => {
     frame = requestAnimationFrame(draw)
     const step = Math.min(.05, (now - last) / 1000), time = (now - startedAt) / 1000
+    pace += (Math.min(200, now - last) - pace) * .08
     last = now
+    if (!slow && ++seen > 12 && pace > 27) { slow = true; measure(); onSlow?.() }
     x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, canvas.width, canvas.height); x.scale(D, D)
     while (hits.length && time >= hits[0][0]) {
       const [when, where, count] = hits.shift(), from = places()[where]

@@ -26,14 +26,15 @@
 /* The dark room, its turning rays and the light from above. */
 .ds-back { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(90% 60% at 50% 34%, #5a16a8 0%, #2b0763 36%, #12022e 68%, #080016 100%); }
 .ds-rays {
-  top: 34%; left: 50%;
-  width: 230vmax; height: 230vmax;
-  margin: -115vmax 0 0 -115vmax;
-  background: repeating-conic-gradient(from 0deg, rgba(190, 120, 255, .2) 0 3deg, transparent 6deg 11deg, rgba(255, 196, 80, .13) 13deg 15deg, transparent 18deg 24deg);
-  -webkit-mask-image: radial-gradient(closest-side, #000 4%, rgba(0, 0, 0, .5) 26%, transparent 58%);
-  mask-image: radial-gradient(closest-side, #000 4%, rgba(0, 0, 0, .5) 26%, transparent 58%);
+  position: absolute; top: 34%; left: 50%;
+  width: 133.4vmax; height: 133.4vmax; /* painted small by diamond/rays.js */
+  margin: -66.7vmax 0 0 -66.7vmax;
+  will-change: transform;
   animation: ds-rays 1.2s ease var(--t-king) both, ds-turn 70s linear infinite;
 }
+/* A device that cannot keep up: what moves all the time and is hardly seen stands still. */
+[data-light] .ds-rays { animation-play-state: running, paused; }
+[data-light] .ds-beam, [data-light] .ds-shine.is-behind { animation-play-state: running, paused; }
 @keyframes ds-rays { from { opacity: 0; } }
 @keyframes ds-turn { to { transform: rotate(360deg); } }
 .ds-beam {

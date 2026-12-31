@@ -6,6 +6,7 @@ import kingFilm from '../../assets/diamond-show/king.mp4'
 import logo from '../../assets/diamond-show/logo.jpg'
 import logoShape from '../../assets/diamond-show/logo-mask.png'
 import { moveKing } from '../../diamond/movingKing'
+import { paintRays, raysPicture } from '../../diamond/rays'
 import { isShown, saveSeen } from '../../diamond/seen'
 import { playShow } from '../../diamond/sound'
 import { runSparks } from '../../diamond/sparks'
@@ -15,20 +16,33 @@ import { BIRTHDAY_AMOUNTS } from '../../birthdayAmounts'
 import './DiamondShow.css'
 
 const PICTURES = [king, kingShape, logo, logoShape]
-const PICTURES_MS = 9000 // slower than this: Home goes on, and the show comes another time
+const PICTURES_MS = 20000 // slower than this: Home goes on, and the show comes another time
 const FILM_MS = 20000 // it is seen only once, so it waits this long for the film; then the still picture of him is shown
 const LEAVE_MS = 450 // as long as .is-leaving in DiamondShow.css
 const busy = () => document.hidden || document.querySelector('dialog[open], [aria-modal="true"], .global-loader')
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
-const loaded = (src) => new Promise((resolve, reject) => { const picture = new Image(); picture.onload = resolve; picture.onerror = reject; picture.src = src })
-// The whole film before the show starts, so it never stops halfway. Null: the still picture is shown.
-const filmOf = async (src) => {
-  if (calm()) return null
-  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), FILM_MS)
-  try {
-    const answer = await fetch(src, { signal: stop.signal, priority: 'high' })
-    return answer.ok ? URL.createObjectURL(new Blob([await answer.blob()], { type: 'video/mp4' })) : null
-  } catch { return null } finally { clearTimeout(timer) }
+const loaded = (src) => new Promise((resolve, reject) => { const picture = new Image(); picture.onload = () => (picture.decode?.() || Promise.resolve()).then(resolve, resolve); picture.onerror = reject; picture.src = src })
+// The whole film before the show starts, so it never stops halfway. It is fetched once, after the small pictures and
+// behind everything else Home needs, also while the gorilla still plays. Null: the still picture is shown.
+let coming = null
+const pictures = () => Promise.all(PICTURES.map(loaded))
+const film = () => {
+  if (calm()) return Promise.resolve(null)
+  if (coming) return coming.film
+  const stop = new AbortController()
+  const one = { stop: () => stop.abort() }
+  one.film = pictures().then(() => fetch(kingFilm, { signal: stop.signal, priority: 'low' })).then(async (answer) => {
+    if (!answer.ok) throw new Error('The film did not load.')
+    return URL.createObjectURL(new Blob([await answer.blob()], { type: 'video/mp4' }))
+  }).catch(() => { if (coming === one) coming = null; return null })
+  coming = one
+  return one.film
+}
+const forgetFilm = () => {
+  const one = coming
+  coming = null
+  one?.stop()
+  one?.film.then((src) => { if (src) URL.revokeObjectURL(src) })
 }
 const buzz = (pattern) => { try { navigator.vibrate?.(pattern) } catch { /* not on this phone */ } }
 
@@ -61,6 +75,7 @@ function Show({ says, film, onDone }) {
   const video = useRef(null)
   const moved = useRef(null)
   const canvas = useRef(null)
+  const rays = useRef(null)
   const button = useRef(null)
   const audio = useRef(null)
   const [leaving, setLeaving] = useState(false)
@@ -79,6 +94,7 @@ function Show({ says, film, onDone }) {
     const page = document.getElementById('root')
     const before = document.activeElement
     page.inert = true
+    paintRays(rays.current)
     stage.current.focus({ preventScroll: true })
     const hold = (event) => event.preventDefault()
     const element = stage.current
@@ -89,7 +105,7 @@ function Show({ says, film, onDone }) {
     if (still) return () => { page.inert = false; before?.focus?.({ preventScroll: true }); clearTimeout(ready) }
 
     const middle = (selector) => { const box = element.querySelector(selector)?.getBoundingClientRect(); return box && { x: box.left + box.width / 2, y: box.top + box.height / 2, w: box.width } }
-    const stopSparks = runSparks(canvas.current, () => ({ hands: middle('.ds-spark'), head: middle('.ds-shine'), words: middle('.ds-title') }), startedAt)
+    const stopSparks = runSparks(canvas.current, () => ({ hands: middle('.ds-spark'), head: middle('.ds-shine'), words: middle('.ds-title') }), startedAt, () => { element.dataset.light = 'yes' })
     const stopKing = film ? moveKing(moved.current, video.current, { startedAt, begin: TIMES.king, latest: TIMES.catch - .4, onMoving: () => setMoving(true) }) : null
     const buzzes = [[TIMES.catch, 60], [TIMES.crowned, 50], [TIMES.diamond, 40], [TIMES.unlocked, [90, 40, 60]]].map(([at, pattern]) => setTimeout(() => buzz(pattern), at * 1000))
     // The sound: at once where the phone allows it, otherwise from the first touch on.
@@ -136,7 +152,7 @@ function Show({ says, film, onDone }) {
   return createPortal(
     <div ref={stage} className={`diamond-show${still ? ' is-still' : ''}${leaving ? ' is-leaving' : ''}`} style={style} role="dialog" aria-modal="true" aria-labelledby="ds-title" tabIndex={-1}>
       <svg width="0" height="0" className="ds-defs" aria-hidden="true"><linearGradient id="ds-gold" x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop offset="0" stopColor="#fff6cf" /><stop offset=".45" stopColor="#ffcf45" /><stop offset="1" stopColor="#f08c10" /></linearGradient></svg>
-      <div className="ds-back" aria-hidden="true"><i className="ds-rays" /><i className="ds-beam" /></div>
+      <div className="ds-back" aria-hidden="true"><canvas ref={rays} className="ds-rays" /><i className="ds-beam" /></div>
       <div className="ds-stage">
         <div className="ds-art" aria-hidden="true">
           <i className="ds-shine is-behind" />
@@ -189,18 +205,20 @@ export function DiamondOpening({ usage }) {
     if (!wanted) { diamondGate.set(true); return undefined }
     if (isShown()) { saveSeen(); diamondGate.set(true); return undefined } // it could not be saved before
     diamondGate.set(false)
+    film()
     if (!gorillaDone) return undefined
     let look = 0
     let gone = false
     const giveUp = () => { if (!gone) { gone = true; diamondGate.set(true) } }
     const timer = setTimeout(giveUp, PICTURES_MS)
-    const pictures = Promise.all(PICTURES.map(loaded)).then(() => clearTimeout(timer))
-    Promise.all([filmOf(kingFilm), pictures]).then(([film]) => {
-      if (gone) { if (film) URL.revokeObjectURL(film); return }
+    const late = new Promise((resolve) => { setTimeout(resolve, FILM_MS, null) })
+    Promise.all([pictures().then(() => clearTimeout(timer)), Promise.race([film(), late])]).then(([, src]) => {
+      if (gone) return
+      raysPicture()
       const start = () => {
         if (busy() || !gorillaGate.isClear()) return
         clearInterval(look)
-        setShow({ says: latest.current, film })
+        setShow({ says: latest.current, film: src })
       }
       look = setInterval(start, 150)
       start()
@@ -210,5 +228,5 @@ export function DiamondOpening({ usage }) {
   // Leaving Home: nothing there waits for it any more.
   useEffect(() => () => diamondGate.set(true), [])
 
-  return show && <Show says={show.says} film={show.film} onDone={() => { if (show.film) URL.revokeObjectURL(show.film); setShow(null); diamondGate.set(true) }} />
+  return show && <Show says={show.says} film={show.film} onDone={() => { forgetFilm(); setShow(null); diamondGate.set(true) }} />
 }

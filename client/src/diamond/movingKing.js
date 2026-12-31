@@ -36,22 +36,30 @@ export function moveKing(canvas, video, { startedAt, begin, latest, onMoving }) 
   let frame = 0
   let moving = false
   let paint = null
+  let drawn = 0
+  let fresh = true // the film has a new picture: only then it is drawn, about 24 times a second and not 60 or 120
   try { paint = painter(canvas) } catch { /* the still picture stays */ }
   if (!paint) return () => {}
   const due = () => (performance.now() - startedAt) / 1000 - begin
   const draw = () => {
     if (!moving && due() + begin > latest) { video.pause(); return }
     if (!video.ended) frame = requestAnimationFrame(draw)
-    if (video.readyState < 2) return
+    if (video.readyState < 2 || (!fresh && !video.ended && performance.now() - drawn < 120)) return
     try {
       const late = due() - video.currentTime
       if (Math.abs(late) > .4 && due() < video.duration) video.currentTime = due()
       else video.playbackRate = late > .05 ? 1.15 : late < -.05 ? .88 : 1
       if (canvas.width !== video.videoWidth) { canvas.width = video.videoWidth; canvas.height = video.videoHeight / 2 }
       paint.draw(video)
+      fresh = !tells
+      drawn = performance.now()
       if (!moving) { moving = true; onMoving() }
     } catch { cancelAnimationFrame(frame) }
   }
+  const tells = 'requestVideoFrameCallback' in video
+  const listen = () => { fresh = true; if (tells) told = video.requestVideoFrameCallback(listen) }
+  let told = 0
+  listen()
   const timer = setTimeout(() => { video.play().then(draw).catch(() => {}) }, Math.max(0, -due() * 1000))
-  return () => { clearTimeout(timer); cancelAnimationFrame(frame); video.pause() }
+  return () => { clearTimeout(timer); cancelAnimationFrame(frame); if (tells) video.cancelVideoFrameCallback(told); video.pause() }
 }
