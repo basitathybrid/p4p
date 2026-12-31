@@ -15,6 +15,14 @@ export function waitingRedirect(pathname, waiting) {
   return ['/customer/waiting', '/customer/choose-room', '/customer/join-room', '/customer/request-account', '/customer/game-logins'].includes(page) ? null : '/customer/waiting'
 }
 
+// The same for an account disabled after 30 days without a load: its Home (the "I'm sorry" sign, with the
+// messenger) and the list of game rooms.
+export function disabledRedirect(pathname) {
+  const page = pathname.toLowerCase().replace(/\/+$/, '')
+  if (['/customer', '/customer/choose-room', '/customer/join-room'].includes(page)) return null
+  return page === '/customer/chat' ? '/customer?chat=1' : '/customer'
+}
+
 // Pages that fill the screen by themselves, without the header, menus and bottom bar.
 export function isFullScreenPage(pathname) {
   return /^\/customer\/(choose-room|waiting|games\/[^/]+)\/*$/i.test(pathname)

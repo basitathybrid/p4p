@@ -13,7 +13,8 @@ import { BasicMobileHome } from '../ui/SupervisorMobileHome'
 import { Icon, StatusBadge, TierBadge } from '../ui/Icon'
 import { CustomerUsageProfile } from '../ui/CustomerUsageProfile'
 import { PlayerFilters } from '../ui/PlayerFilters'
-import { EMPTY_PLAYER_FILTERS } from '../../playerFilters'
+import { DisabledAccount } from '../ui/DisabledAccount'
+import { EMPTY_PLAYER_FILTERS, playersWithStatus } from '../../playerFilters'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
 import { TierPicture } from '../ui/TierPicture'
 import { StaffTierRules } from '../ui/TierRules'
@@ -158,7 +159,8 @@ function BasicUserTable() {
       .then(async (response) => {
         const data = await response.json()
         if (!response.ok) throw new Error(data.message || 'Unable to load players.')
-        const loadedCustomers = data.customers || []
+        // Disabled accounts only show when they are asked for.
+        const loadedCustomers = playersWithStatus(data.customers || [], filters.status)
         setCustomers(loadedCustomers)
         setSelectedPhone((current) => loadedCustomers.some((customer) => customer.phone === current)
           ? current
@@ -244,7 +246,8 @@ function BasicUserTable() {
   const details = selectedCustomer && (
     <div className="rv">
       <div className="rv-body">
-        <ReviewPlayer name={selectedCustomer.name} phone={formatPhone(selectedCustomer.phone)} status={selectedCustomer.status} />
+        <ReviewPlayer name={selectedCustomer.name} phone={formatPhone(selectedCustomer.phone)} status={selectedCustomer.disabled ? 'disabled' : selectedCustomer.status} />
+        <DisabledAccount key={selectedCustomer.phone} customer={selectedCustomer} onOpened={({ phone }) => setCustomers((current) => current.map((customer) => (customer.phone === phone ? { ...customer, disabled: false } : customer)))} />
         {box('name', 'user', 'Name')}
         <ReviewField icon="phone" label="Phone Number" value={formatPhone(selectedCustomer.phone)} />
         {box('email', 'mail', 'Email Address', { type: 'email' })}
@@ -323,7 +326,7 @@ function BasicUserTable() {
                   </td>
                   <td>{formatPhone(customer.phone)}</td>
                   <td><TierBadge label={customer.rewardTier} /></td>
-                  <td><StatusBadge text={statusLabel(customer.status)} tone={customer.status === 'approved' ? 'green' : customer.status === 'rejected' ? 'red' : 'info'} /></td>
+                  <td><StatusBadge text={customer.disabled ? 'Disabled' : statusLabel(customer.status)} tone={customer.disabled ? 'red' : customer.status === 'approved' ? 'green' : customer.status === 'rejected' ? 'red' : 'info'} /></td>
                   <td>{formatCurrency(customer.lifetimeVolume)}</td>
                   <td>{customer.transactionCount}</td>
                   <td>{formatDate(customer.lastActivityAt)}</td>

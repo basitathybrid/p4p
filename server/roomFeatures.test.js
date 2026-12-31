@@ -83,7 +83,7 @@ test('a switched-off feature is blocked for that room only, for staff and player
     1: { staff: signSupervisorToken({ id: 5, gameRoomId: 1 }), player: signCustomerToken('15550000001', 1) },
     2: { staff: signSupervisorToken({ id: 5, gameRoomId: 2 }), player: signCustomerToken('15550000002', 2) },
   };
-  assert.deepEqual([...new Set(FEATURE_PAGES.map(([key]) => key))].sort(), FEATURES.map((f) => f.key).filter((key) => !['live_chat', 'gorilla_show', 'free_games'].includes(key)).sort());
+  assert.deepEqual([...new Set(FEATURE_PAGES.map(([key]) => key))].sort(), FEATURES.map((f) => f.key).filter((key) => !['live_chat', 'gorilla_show', 'free_games', 'disable_inactive'].includes(key)).sort());
 
   const fake = fakeDatabase();
   try {

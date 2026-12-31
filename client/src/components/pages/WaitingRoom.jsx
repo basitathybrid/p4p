@@ -17,13 +17,13 @@ import './CustomerGameRooms.css'
 
 const CHECK_EVERY_MS = 30000
 
-function signOutHere() {
+export function signOutHere() {
   for (const key of ['p4p_customer_token', 'p4p_customer_phone', 'p4p_user_role']) localStorage.removeItem(key)
   askForGameRoom(false)
 }
 
 // The website's LiveChat where the game room uses it, else our own chat with that room's staff.
-function MessageTheTeam({ startOpen }) {
+export function MessageTheTeam({ startOpen }) {
   const { features } = useRoomFeatures('customer')
   const [slot, setSlot] = useState(null)
   const known = Object.keys(features).length > 0

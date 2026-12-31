@@ -8,6 +8,7 @@ const STATUS = {
   pending_review: { text: 'Pending review', icon: 'clock' },
   approved: { text: 'Approved', icon: 'check' },
   rejected: { text: 'Rejected', icon: 'x' },
+  disabled: { text: 'Disabled', icon: 'lock' },
 }
 
 // On phones and tablets the details are a screen of their own: a way back, the title, and at the

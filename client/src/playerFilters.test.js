@@ -35,3 +35,10 @@ test('the deposit total above All Transactions says which days it is for', () =>
   assert.equal(depositDaysText({ from: '2026-12-15', to: null }), 'since Dec 15, 2026')
   assert.equal(depositDaysText({ from: null, to: '2026-12-15' }), 'up to Dec 15, 2026')
 })
+
+test('disabled accounts are only in their own list', () => {
+  const list = [{ status: 'approved' }, { status: 'approved', disabled: true }, { status: 'pending_review' }]
+  assert.deepEqual(statusChips(list).map((chip) => `${chip.label} ${chip.count}`), ['All 2', 'Pending 1', 'Approved 1', 'Rejected 0', 'Disabled 1'])
+  assert.deepEqual(playersWithStatus(list, 'disabled'), [list[1]])
+  assert.equal(statusChips(list.slice(0, 1)).some((chip) => chip.value === 'disabled'), false)
+})

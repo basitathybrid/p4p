@@ -13,6 +13,8 @@ const { easternDateString, easternIso } = require('./easternTime');
 const { COMPLETED_DEPOSIT_SQL, SHOWN_TRANSACTIONS_SQL, TYPES: TRANSACTION_TYPES, depositDays, transactionWhere } = require('./transactionFilters');
 const { FROZEN_MESSAGE, requestRoomId, isPlayerInRoom, listMemberships, findRoomByCode, toRoomId } = require('./gameRooms');
 const { requireMaster } = require('./masterOnly');
+const { accountOf, accountsOf, keepClock } = require('./disableRule');
+const disabledAccounts = require('./disabledAccounts');
 
 // P3M times are stored as Eastern wall-clock time: send them with the Eastern offset.
 function withEasternTimes(rows, ...fields) {
@@ -521,7 +523,8 @@ async function openCustomerSession(phone) {
     if (await leftEveryRoom(phone)) return { status: 403, body: { success: false, code: 'NO_GAME_ROOM', message: 'You have no game room right now. To play again, sign up with a game room ID.' } };
     return { status: 401, body: { success: false, code: 'INVALID_CREDENTIALS', message: 'Phone number or password is incorrect.' } };
   }
-  await recordCustomerLogin(phone, choice.gameRoomId);
+  // A disabled account earns nothing by signing in.
+  if (!(await accountOf(phone, choice.gameRoomId)).disabled) await recordCustomerLogin(phone, choice.gameRoomId);
   await rememberCustomerRoom(phone, choice.gameRoomId);
   signupProblems.solved(phone);
   const application = await getApplication(phone, choice.gameRoomId);
@@ -620,7 +623,7 @@ app.use('/api/auth/passkey', passkeys.signInRouter(openCustomerSession));
 app.use('/api/supervisor/game-rooms', roomOwner.router);
 app.use('/api/supervisor/gameroom-requests', require('./gameroomRequests').router);
 app.use('/api/supervisor/feature-requests', require('./featureRequests').router);
-app.use('/api/supervisor/players', require('./playerRemoval').router, phoneChange.recordRouter);
+app.use('/api/supervisor/players', require('./playerRemoval').router, phoneChange.recordRouter, disabledAccounts.router);
 app.use('/api/supervisor/scan', require('./signupScan').router);
 app.use('/api/supervisor/messages', require('./masterMessages').router);
 // The Analytics page. Not called that here: ad blockers stop addresses with that word.
@@ -633,7 +636,7 @@ app.get('/api/auth/session', requireAuth(), (req, res) => {
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied.' });
   }
 
-  return res.status(200).json({ success: true, role: req.user.role, ...(req.isWaiting ? { waiting: true } : {}), ...(req.isMessengerOnly ? { messengerOnly: true } : {}), ...(req.staffAccess ? { access: req.staffAccess } : {}) });
+  return res.status(200).json({ success: true, role: req.user.role, ...(req.isWaiting ? { waiting: true } : {}), ...(req.disabledAccount ? { disabled: true } : {}), ...(req.isMessengerOnly ? { messengerOnly: true } : {}), ...(req.staffAccess ? { access: req.staffAccess } : {}) });
 });
 
 // ---------- Game rooms for players ----------
@@ -687,7 +690,7 @@ app.post('/api/customer/game-rooms/:id/switch', requireCustomerAuth, async (req,
       return res.status(404).json({ success: false, code: 'NOT_A_MEMBER', message: 'You are not a member of this game room.' });
     }
     await rememberCustomerRoom(req.customerPhone, gameRoomId, { clearChoice: true });
-    await recordCustomerLogin(req.customerPhone, gameRoomId);
+    if (!(await accountOf(req.customerPhone, gameRoomId)).disabled) await recordCustomerLogin(req.customerPhone, gameRoomId);
     return res.json({
       success: true,
       token: signCustomerToken(req.customerPhone, gameRoomId),
@@ -1461,6 +1464,14 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
       });
     }
 
+    // Disabled: only what the "I'm sorry" page shows.
+    if (req.disabledAccount) {
+      return res.json({
+        success: true, status: application.status, disabled: true, lastLoadAt: req.disabledAccount.lastLoadAt, disabledAt: req.disabledAccount.disablesAt,
+        application: { name: application.name }, gameRoomId: requestRoomId(req), gameRooms: await withLogos(await listMemberships(req.customerPhone)),
+      });
+    }
+
     await refreshCustomerMissionAwards(req.customerPhone, requestRoomId(req));
     const [usageRows] = await db.query(
       `SELECT lifetime_transaction_volume, period_volume, period_renew, DATE_FORMAT(period_from, '%Y-%m-%d %H:%i:%s') AS period_from, DATE_FORMAT(period_ends, '%Y-%m-%d') AS period_ends, transaction_count, last_activity_at,
@@ -1544,7 +1555,9 @@ app.get('/api/review/applications', requireSupervisorAuth, async (req, res) => {
     if (exportFormat && (exportFormat !== 'xlsx' || status !== 'approved')) {
       return res.status(400).json({ success: false, code: 'INVALID_EXPORT_AUDIT', message: 'Only approved-customer Excel exports are supported.' });
     }
-    const applications = await listApplications(status, requestRoomId(req));
+    const accounts = await accountsOf(requestRoomId(req));
+    const applications = (await listApplications(status, requestRoomId(req)))
+      .map((application) => (accounts.get(application.phone)?.disabled ? { ...application, disabled: true } : application));
     if (exportFormat) {
       await writeAuditLog(req.user, 'customer_data_exported', 'customer_dataset', null, {
         format: exportFormat,
@@ -1563,24 +1576,24 @@ app.get('/api/review/applications', requireSupervisorAuth, async (req, res) => {
 app.get('/api/basic/summary', requireBasicUserAuth, async (req, res) => {
   try {
     const [rows] = await db.query(
-      `SELECT a.status, ${shownTierSql('u')} AS tier, COUNT(*) AS total
+      `SELECT a.phone, a.status, ${shownTierSql('u')} AS tier
          FROM applications a
          LEFT JOIN customer_usage u ON u.phone = a.phone AND u.game_room_id = a.game_room_id
-        WHERE a.game_room_id = ?
-        GROUP BY a.status, tier`,
+        WHERE a.game_room_id = ?`,
       [requestRoomId(req)],
     );
+    const accounts = await accountsOf(requestRoomId(req));
     const tiers = { Bronze: 0, Silver: 0, Gold: 0, Diamond: 0 };
     let approved = 0;
     let signups = 0;
     for (const row of rows) {
-      const total = Number(row.total);
-      signups += total;
-      if (row.status !== 'approved') continue;
-      approved += total;
-      if (row.tier in tiers) tiers[row.tier] += total;
+      signups += 1;
+      // Disabled players have their own list, so they are in none of these numbers.
+      if (row.status !== 'approved' || accounts.get(row.phone)?.disabled) continue;
+      approved += 1;
+      if (row.tier in tiers) tiers[row.tier] += 1;
     }
-    const waiting = rows.reduce((sum, row) => sum + (row.status === 'pending_review' ? Number(row.total) : 0), 0);
+    const waiting = rows.filter((row) => row.status === 'pending_review').length;
     return res.status(200).json({ success: true, signups, approved, tiers, ...(req.staffAccess?.includes('approve_players') ? { waiting } : {}) });
   } catch (error) {
     console.error('load staff summary failed:', error);
@@ -1603,7 +1616,7 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
     const where = ['a.game_room_id = ?'];
     const params = [requestRoomId(req)];
     const tiers = ['Bronze', 'Silver', 'Gold', 'Diamond'];
-    const statuses = ['pending_review', 'approved', 'rejected'];
+    const statuses = ['pending_review', 'approved', 'rejected', 'disabled'];
     const addRange = (minimumKey, maximumKey, expression, integer = false) => {
       const minimum = filters[minimumKey] === undefined || filters[minimumKey] === '' ? null : Number(filters[minimumKey]);
       const maximum = filters[maximumKey] === undefined || filters[maximumKey] === '' ? null : Number(filters[maximumKey]);
@@ -1653,7 +1666,7 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
     if (filters.status) {
       if (!statuses.includes(filters.status)) return res.status(400).json({ success: false, message: 'Select a valid approval status.' });
       where.push('a.status = ?');
-      params.push(filters.status);
+      params.push(filters.status === 'disabled' ? 'approved' : filters.status);
     }
     if (filters.transactionType) {
       if (!TRANSACTION_TYPES.includes(filters.transactionType)) return res.status(400).json({ success: false, message: 'Select a valid transaction type.' });
@@ -1667,7 +1680,7 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
       return res.status(400).json({ success: false, message: 'Enter valid filter ranges.' });
     }
 
-    const [customers] = await db.query(
+    const [found] = await db.query(
           `SELECT a.profile_id AS profileId, a.name, a.phone, a.email,
               a.player_mobile_id AS playerMobileId, a.player_id AS playerId,
             a.facebook, a.instagram, a.telegram, IF(a.left_at IS NULL, a.status, 'left') AS status,
@@ -1687,6 +1700,12 @@ app.get(['/api/basic/customers', '/api/supervisor/customers'], requireAuth(), as
        ORDER BY a.name ASC`,
       params
     );
+    // A disabled player is marked, and with a chosen status only in their own list.
+    const accounts = await accountsOf(requestRoomId(req));
+    const customers = found.map((customer) => {
+      const account = customer.status === 'left' ? null : accounts.get(customer.phone);
+      return { ...customer, disabled: Boolean(account?.disabled), disabledAt: account?.disabled ? account.disablesAt : null };
+    }).filter((customer) => !filters.status || customer.disabled === (filters.status === 'disabled'));
     if (filters.export === 'csv') {
       await writeAuditLog(req.user, 'customer_data_exported', 'customer_dataset', null, {
         format: 'csv',
@@ -1966,6 +1985,7 @@ app.all('/api/internal/customers/:phone/status', (req, res, next) => (
     );
     // Deposits PayFe already saved for this player now count for rewards.
     if (status === 'approved') {
+      if (rows[0].status === 'pending_review') await keepClock(db, phone, roomId, { approvedNow: true });
       await giveFreeDays(db, roomId, { phone });
       await flagPlayerForPayfeRewards(db, phone, roomId);
     }
@@ -2405,6 +2425,7 @@ async function startServer() {
   referrals.startReferralJobs();
   promos.startPromoJobs();
   pushNotifications.startPushJobs();
+  disabledAccounts.startAccountJobs();
   app.listen(PORT, () => {
     console.log(`Server running on http://localhost:${PORT}`);
   });

@@ -25,3 +25,4 @@
 .bonus-staff button:disabled { opacity: .7; }
 .bonus-error { flex-basis: 100%; margin: 0; color: #ff9da6; font-size: 13px; }
 .bday-limit { display: block; margin-top: 4px; color: #ffd95a; font-size: 12.5px; }
+.bonus-staff .account-open { background: linear-gradient(180deg, #a855f7, #7a22e0); color: #fff; }

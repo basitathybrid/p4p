@@ -55,7 +55,7 @@
 .pl-status span::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .pl-status[data-status="approved"] { color: #7fe0ab; }
 .pl-status[data-status="pending_review"] { color: #ffc766; }
-.pl-status[data-status="rejected"] { color: #ff8f9c; }
+.pl-status[data-status="rejected"], .pl-status[data-status="disabled"] { color: #ff8f9c; }
 .pl-row td:nth-child(n+4):not(.pl-go) { display: none; }
 .pl-go { display: grid; grid-area: 1 / 3 / 3 / 4; color: #8d74b5; }
 .pl-go svg { width: 16px; height: 16px; }

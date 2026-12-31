@@ -11,6 +11,7 @@ const express = require('express');
 const db = require('./db');
 const webPush = require('./webPush');
 const { requireCustomerAuth } = require('./auth');
+const { accountsOf } = require('./disableRule');
 const { featureOnSql } = require('./roomFeatures');
 const { easternDateString, easternIso, missionDayString, toEasternWallTime } = require('./easternTime');
 const { DEFAULTS, NAMES, nextHappyHour } = require('./promos');
@@ -143,7 +144,9 @@ async function tellRoom(roomId, message, send, options) {
      WHERE s.active = 1 AND s.promos = 1`, [roomId],
   );
   const roomOf = await roomNames([...new Set(devices.map((device) => device.phone))]);
-  return deliver(devices.map((device) => {
+  // A bonus for opening the app is nothing for a disabled account; one for a deposit still is.
+  const accounts = message.tag === 'promo-login_bonus' ? await accountsOf(roomId) : new Map();
+  return deliver(devices.filter((device) => !accounts.get(device.phone)?.disabled).map((device) => {
     const room = roomOf(device.phone, roomId);
     return { device, options, message: room ? { ...message, body: `${message.body} (${room})` } : message };
   }), send);
@@ -209,7 +212,7 @@ async function promoNews(now, send) {
 // Once a day, to players who have not opened the app since the missions started again at 5 AM.
 async function missionReminder(now, send) {
   if (easternHour(now) !== MISSIONS_HOUR || !await claim(`missions:${missionDayString(now)}`)) return 0;
-  const [devices] = await db.query(
+  const [found] = await db.query(
     `SELECT ${DEVICE_SQL} FROM push_subscriptions s
      WHERE s.active = 1 AND s.promos = 1
        AND NOT EXISTS (SELECT 1 FROM customer_login_days d WHERE d.phone = s.phone AND d.activity_date = ?)
@@ -217,6 +220,11 @@ async function missionReminder(now, send) {
          WHERE a.phone = s.phone AND a.status = 'approved' AND ${featureOnSql('a.game_room_id', 'daily_missions')})`,
     [missionDayString(now)],
   );
+  // Not to somebody whose account is disabled in every room they play in.
+  const open = new Set();
+  const [rooms] = await db.query('SELECT id FROM game_rooms WHERE is_active = 1');
+  for (const room of rooms) for (const [phone, account] of await accountsOf(room.id)) if (!account.disabled) open.add(phone);
+  const devices = found.filter((device) => open.has(device.phone));
   const message = { title: 'Your daily missions are ready 🎯', body: 'Open Play4Perks and earn your points for today.', url: '/customer/missions', tag: 'missions' };
   return deliver(devices.map((device) => ({ device, message })), send);
 }

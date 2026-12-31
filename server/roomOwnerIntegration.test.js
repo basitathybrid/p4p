@@ -44,7 +44,7 @@ test('The platform owner opens, freezes and deletes rooms, and a master chooses 
   const created = await call('POST', '/features/rooms', owner, { name: 'IT Room', roomCode: code, masterName: 'IT Boss', masterUsername: boss, masterEmail: `${boss}@example.test` });
   assert.equal(created.status, 201);
   const { id: roomId, features } = created.body.room;
-  assert.deepEqual(Object.keys(features).filter((key) => features[key]).sort(), ['community_feed', 'game_accounts', 'game_credit', 'game_lounge', 'support_chat']);
+  assert.deepEqual(Object.keys(features).filter((key) => features[key]).sort(), ['community_feed', 'disable_inactive', 'game_accounts', 'game_credit', 'game_lounge', 'support_chat']);
   assert.equal(Number((await one('SELECT points_per_dollar AS p FROM game_credit_settings WHERE game_room_id = ?', [roomId])).p), 100);
 
   const first = created.body.passwordToken;

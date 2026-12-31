@@ -2253,6 +2253,31 @@ const MIGRATIONS = [
       if (rows.length === 0) await conn.query('ALTER TABLE mini_game_runs ADD COLUMN level TINYINT UNSIGNED NULL AFTER game');
     },
   },
+  {
+    // The 30-day rule (disableRule.js): when a member's first 30 days began, so that leaving and coming
+    // back gives no new ones, and when a master account last opened their account by hand.
+    id: '095_account_clocks',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS account_clocks (
+        phone VARCHAR(20) NOT NULL,
+        game_room_id INT UNSIGNED NOT NULL,
+        counts_from_utc DATETIME NULL,
+        opened_at_utc DATETIME NULL,
+        opened_by VARCHAR(255) NULL,
+        PRIMARY KEY (phone, game_room_id),
+        CONSTRAINT fk_account_clocks_member FOREIGN KEY (phone, game_room_id) REFERENCES applications(phone, game_room_id) ON DELETE CASCADE
+      )`);
+      // The rule is asked on every request of a player, and looks for the refund of each deposit.
+      const [indexes] = await conn.query(
+        `SELECT 1 FROM information_schema.statistics
+         WHERE table_schema = DATABASE() AND table_name = 'payfe_transactions' AND index_name = 'idx_payfe_refund_of' LIMIT 1`,
+      );
+      if (!indexes.length) await conn.query('CREATE INDEX idx_payfe_refund_of ON payfe_transactions (refund_of_reference_id)');
+      // Whoever has left already must not get a new start either.
+      await conn.query(`INSERT IGNORE INTO account_clocks (phone, game_room_id, counts_from_utc)
+        SELECT phone, game_room_id, COALESCE(signed_up_at_utc, submitted_at) FROM applications WHERE left_at IS NOT NULL`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

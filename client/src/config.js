@@ -135,6 +135,7 @@ const config = {
       Profile: `${ROOT_URL}supervisor/profile`,
       ProfilePicture: `${ROOT_URL}supervisor/profile-picture`,
       Customers: `${ROOT_URL}supervisor/customers`,
+      OpenPlayer: (phone) => `${ROOT_URL}supervisor/players/${encodeURIComponent(phone)}/open`,
       Scan: `${ROOT_URL}supervisor/scan`,
       Push: `${ROOT_URL}supervisor/push`,
       PlayerNumber: (phone) => `${ROOT_URL}supervisor/players/${encodeURIComponent(phone)}/number`,

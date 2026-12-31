@@ -3,6 +3,7 @@ const gameRooms = require('./gameRooms');
 
 const { mayManage, mayOpen } = require('./staffAccess');
 const { recentlyMoved } = require('./movedPhones');
+const disableRule = require('./disableRule');
 
 const { roomIdFromPayload } = gameRooms;
 
@@ -48,6 +49,11 @@ const ROOM_FROZEN = { success: false, code: 'ROOM_FROZEN', message: gameRooms.FR
 // else there stays closed.
 const WAITING_PATHS = /^\/api\/(auth\/session|customer\/session|customer\/game-rooms|customer\/details|customer\/passkeys|features|updates|support|game-accounts\/me)(\/|$)/;
 const mayUseWhileWaiting = (req) => WAITING_PATHS.test(String(req.originalUrl || '').split('?')[0].toLowerCase());
+
+// All a player can use whose account is disabled after 30 days without a load (Damian, 2026-12-31): write
+// to the staff, with their phone's notifications, and go to their other game rooms.
+const DISABLED_PATHS = /^\/api\/(auth\/session|customer\/session|customer\/game-rooms|customer\/passkeys|features|updates|support|push)(\/|$)/;
+const mayUseWhileDisabled = (req) => DISABLED_PATHS.test(String(req.originalUrl || '').split('?')[0].toLowerCase());
 
 // All a messenger-only staff account (Damian's VAs, 2026-12-29) can use: the chat with its saved
 // replies and phone notifications, and their own name, picture and password.
@@ -109,9 +115,19 @@ function requireAuth(requiredRole) {
     // A player's sign-in names one game room. Check on every request that they still belong to
     // it, so a sign-in kept from before (for a room that turned them down, or one they never joined)
     // opens nothing there.
-    return gameRooms.isActiveMember(req.customerPhone, req.gameRoomId).then(async (member) => {
+    // An approved player's account may be disabled: thirty days without a load (disableRule.js).
+    const standing = async () => {
+      const member = await gameRooms.isActiveMember(req.customerPhone, req.gameRoomId);
+      return { member, account: member === 'approved' ? await disableRule.accountOf(req.customerPhone, req.gameRoomId) : null };
+    };
+    return standing().then(async ({ member, account }) => {
       if (member) {
         req.isWaiting = member === 'pending_review';
+        if (account?.disabled) {
+          req.disabledAccount = account;
+          if (mayUseWhileDisabled(req)) return next();
+          return res.status(403).json({ success: false, code: 'ACCOUNT_DISABLED', message: 'Your account is disabled. Load to open it again.' });
+        }
         if (!req.isWaiting || mayUseWhileWaiting(req)) return next();
         return res.status(403).json({ success: false, code: 'NOT_APPROVED', message: 'The staff must approve you in this game room first.' });
       }

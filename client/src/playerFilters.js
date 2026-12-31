@@ -28,17 +28,19 @@ export function activeFilterCount(filters, fields = FILTER_FIELDS) {
   return fields.filter((keys) => keys.some((key) => filters[key] !== '')).length
 }
 
-// The buttons above the supervisor's list, each with its own number. "Left" (deleted the room from
-// their list) only shows when there is somebody in it.
+// The buttons above the supervisor's list, each with its own number. "Disabled" and "Left" (deleted the
+// room from their list) only show when there is somebody in them.
 export function statusChips(players, chosen = '') {
   const count = (value) => playersWithStatus(players, value).length
-  return [['', 'All'], ['pending_review', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['left', 'Left']]
+  return [['', 'All'], ['pending_review', 'Pending'], ['approved', 'Approved'], ['rejected', 'Rejected'], ['disabled', 'Disabled'], ['left', 'Left']]
     .map(([value, label]) => ({ value, label, count: count(value) }))
-    .filter((chip) => chip.value !== 'left' || chip.count > 0 || chosen === 'left')
+    .filter((chip) => !['disabled', 'left'].includes(chip.value) || chip.count > 0 || chosen === chip.value)
 }
 
+// Accounts disabled after 30 days without a load are only in their own list (Damian, 2026-12-31).
 export function playersWithStatus(players, status) {
-  return status ? players.filter((player) => player.status === status) : players
+  if (status === 'disabled') return players.filter((player) => player.disabled)
+  return players.filter((player) => !player.disabled && (!status || player.status === status))
 }
 
 // Colour for a transaction's status in a player's history.

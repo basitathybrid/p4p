@@ -5,6 +5,7 @@ process.env.JWT_SECRET = 'customer-status-test-secret';
 
 const db = require('./db');
 require('./gameRooms').isActiveStaff = async () => true; // staff accounts here are all switched on
+Object.assign(require('./disableRule'), { accountOf: async () => ({ disabled: false }), accountsOf: async () => new Map() }); // the 30-day rule has its own tests
 const { app } = require('./index');
 const { signBasicUserToken, signSupervisorToken, signCustomerToken } = require('./auth');
 

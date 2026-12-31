@@ -46,7 +46,7 @@ import { SupervisorCommunityPage } from './components/feed/SupervisorCommunity'
 import { SupportChatPage } from './components/pages/SupportChat'
 import Home from './pages/Home'
 import { endAnonymousSupportSession } from './anonymousSupportSession'
-import { HOME_PATH, isFullScreenPage, isHomePath, OLD_HOME_PATHS, waitingRedirect } from './routes'
+import { HOME_PATH, isFullScreenPage, disabledRedirect, isHomePath, OLD_HOME_PATHS, waitingRedirect } from './routes'
 import { MESSENGER_HOME, isMessengerPage } from './messengerOnly'
 import { AppLayout, PlainLayout } from './components/layout/AppLayout'
 import { GlobalLoader } from './components/ui/GlobalLoader'
@@ -57,6 +57,7 @@ import { trackPageView } from './analytics'
 import { pageOpened, useRefreshes } from './live'
 import { StaffAccessContext, mayOpenPage, useStaffAccess, worksHere } from './staffAccess'
 import { WaitingRoomPage } from './components/pages/WaitingRoom'
+import { DisabledHome } from './components/pages/DisabledHome'
 import { isChatLocked, isPathOn, useRoomFeatures } from './roomFeatures'
 import LiveChatButton from './components/ui/LiveChatButton'
 import { openLiveChat } from './liveChat'
@@ -96,11 +97,13 @@ function SignedInRoute({ children, allowedRole }) {
   const token = localStorage.getItem(tokenKey)
   const [authStatus, setAuthStatus] = useState(token ? 'checking' : 'invalid')
   const [waiting, setWaiting] = useState(false)
+  const [disabled, setDisabled] = useState(false)
   const [messengerOnly, setMessengerOnly] = useState(false)
   // What the room's master lets this basic user open; asked again when the master changes something.
   const [access, setAccess] = useState(null)
   const refreshes = useRefreshes()
-  const accessChecks = allowedRole === 'basic' ? refreshes : 0
+  // A player's too: their account may be disabled, or open again.
+  const accessChecks = allowedRole === 'supervisor' ? 0 : refreshes
   const loginPath = allowedRole === 'supervisor' ? '/supervisorlogin' : allowedRole === 'basic' ? '/basicuserlogin' : '/login'
 
   useEffect(() => {
@@ -124,6 +127,7 @@ function SignedInRoute({ children, allowedRole }) {
         if (response.status === 401 && ['ACCOUNT_OFF', 'ROOM_FROZEN', 'NUMBER_CHANGED'].includes(data?.code)) window.sessionStorage.setItem('p4p_login_notice', data.message)
         if (response.ok && data?.role === allowedRole) {
           setWaiting(Boolean(data.waiting))
+          setDisabled(Boolean(data.disabled))
           setMessengerOnly(Boolean(data.messengerOnly))
           setAccess((current) => (String(current || '') === String(data.access || '') ? current : data.access || null))
           setAuthStatus('valid')
@@ -149,10 +153,11 @@ function SignedInRoute({ children, allowedRole }) {
   if (allowedRole === 'customer' && mustChooseGameRoom(pathname)) return <Navigate to="/customer/choose-room" replace />
 
   if (allowedRole === 'customer') {
-    const elsewhere = waitingRedirect(pathname, waiting)
+    const elsewhere = disabled ? disabledRedirect(pathname) : waitingRedirect(pathname, waiting)
     if (elsewhere) return <Navigate to={elsewhere} replace />
-    // No menus while waiting: only a way back.
-    if (waiting && !isFullScreenPage(pathname)) {
+    if (disabled && /^\/customer\/*$/i.test(pathname)) return <DisabledHome />
+    // No menus while waiting or disabled: only a way back.
+    if ((waiting || disabled) && !isFullScreenPage(pathname)) {
       return (
         <PlainLayout route="customer">
           <main className="choose-room-shell">
@@ -160,7 +165,7 @@ function SignedInRoute({ children, allowedRole }) {
               {children}
               {/join-room/i.test(pathname)
                 ? <Link to="/customer/choose-room" className="choose-room-join">Your game rooms</Link>
-                : <Link to="/customer/waiting" className="choose-room-join">Back</Link>}
+                : <Link to={disabled ? '/customer' : '/customer/waiting'} className="choose-room-join">Back</Link>}
             </div>
           </main>
         </PlainLayout>

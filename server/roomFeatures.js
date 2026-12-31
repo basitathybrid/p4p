@@ -26,6 +26,7 @@ const FEATURES = [
   { key: 'game_lounge', label: 'Game Lounge chat', description: 'The chat beside each game, and its reports.' },
   { key: 'community_feed', label: 'Community Feed', description: 'Posts, comments and likes between players and staff.' },
   { key: 'support_chat', label: 'Support Chat', description: 'Players and visitors chat with the staff.' },
+  { key: 'disable_inactive', label: 'Disable after 30 days', description: 'A player without a load for 30 days keeps only the messenger until they load again. Works where PayFe deposits count.' },
   // The next two are off until they are switched on, unlike the others.
   { key: 'live_chat', label: 'LiveChat for players', description: 'Players and visitors get the website’s LiveChat button, and see our own chat locked with “Coming soon”. Staff keep their chat page.', offAtFirst: true },
   { key: 'gorilla_show', label: 'Freeplay Kingz gorilla', description: 'The gorilla king jumps out of the game room logo when a player opens the room from the list, and breaks the glass. When a signed-in player opens the app, he leaps out of the banner and back into it; when the app was left open, again after 3 hours. A tap skips him. Only Freeplay Kingz has him.', offAtFirst: true, onlyRoom: DEFAULT_GAME_ROOM_ID },

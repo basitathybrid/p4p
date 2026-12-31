@@ -196,7 +196,7 @@ function SupervisorTable({ role = 'supervisor', onStatusCountsChange = () => {},
         submitted: allApplications.length,
         pendingReview: pendingApplications.length,
         decided: allApplications.filter((item) => item.status === 'approved' || item.status === 'rejected').length,
-        active: allApplications.filter((item) => item.status === 'approved').length,
+        active: allApplications.filter((item) => item.status === 'approved' && !item.disabled).length,
       }
       setStatusCounts(nextStatusCounts)
       onStatusCountsChange(nextStatusCounts)

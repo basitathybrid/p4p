@@ -4,6 +4,7 @@ const assert = require('node:assert/strict');
 process.env.JWT_SECRET = 'basic-customer-filters-test-secret';
 
 const db = require('./db');
+Object.assign(require('./disableRule'), { accountOf: async () => ({ disabled: false }), accountsOf: async () => new Map() }); // the 30-day rule has its own tests
 const { app } = require('./index');
 const { signBasicUserToken, signSupervisorToken } = require('./auth');
 

@@ -7,6 +7,7 @@ const db = require('./db');
 require('./gameRooms').isActiveStaff = async () => true; // staff accounts here are all switched on
 // Every game room has every feature switched on in these tests.
 require('./roomFeatures').readFeatureRows = async () => [];
+Object.assign(require('./disableRule'), { accountOf: async () => ({ disabled: false }), accountsOf: async () => new Map() }); // the 30-day rule has its own tests
 const { app } = require('./index');
 const { signCustomerToken, signBasicUserToken, signAnonymousSupportToken } = require('./auth');
 const { shortName, initials } = require('./communityFeed');

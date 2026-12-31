@@ -11,6 +11,7 @@ import { EMPTY_PLAYER_FILTERS, activeFilterCount, playersWithStatus, statusChips
 import { initials } from '../../initials'
 import { Icon, StatusBadge } from './Icon'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
+import { DisabledAccount } from './DisabledAccount'
 import { PlayerNumber } from './PlayerNumber'
 import { niceUsPhone } from '../../gameroomRequest'
 import './DeletePlayer.css'
@@ -52,6 +53,7 @@ const EXPORT_COLUMNS = [
   ['instagram', 'Instagram'],
   ['telegram', 'Telegram'],
   ['status', 'Approval Status'],
+  ['disabledAt', 'Disabled Since'],
   ['submittedAt', 'Signup Date'],
   ['reviewedAt', 'Reviewed At'],
   ['reviewDecision', 'Review Decision'],
@@ -145,6 +147,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
   const [deletedName, setDeletedName] = useState('')
   const [askingDelete, setAskingDelete] = useState(false)
   const [newNumber, setNewNumber] = useState('')
+  const [openedPhone, setOpenedPhone] = useState('')
   const isMaster = useIsMasterSupervisor()
   const selectedCustomer = customers.find((customer) => customer.phone === selectedPhone) || null
   const shown = playersWithStatus(customers, status)
@@ -266,6 +269,11 @@ export function SupervisorCustomerDirectory({ titled = true }) {
     notifyCustomerStatusUpdated()
   }
 
+  const onOpened = ({ phone }) => {
+    setCustomers((current) => current.map((customer) => (customer.phone === phone ? { ...customer, disabled: false, disabledAt: null } : customer)))
+    setOpenedPhone(phone)
+  }
+
   const onNumberChanged = (newPhone) => {
     setCustomers((current) => current.map((customer) => (customer.phone === selectedPhone ? { ...customer, phone: newPhone, profileId: `profile-${newPhone}` } : customer)))
     setNewNumber(newPhone)
@@ -354,7 +362,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
                   <span className="pl-name"><b>{customer.name}</b><small>{formatPhone(customer.phone)}</small></span>
                 </td>
                 <td className="pl-tier">{customer.rewardTier}</td>
-                <td className="pl-status" data-status={customer.status}><span>{customer.status === 'pending_review' ? 'Pending' : statusLabel(customer.status)}</span></td>
+                <td className="pl-status" data-status={customer.disabled ? 'disabled' : customer.status}><span>{customer.disabled ? 'Disabled' : customer.status === 'pending_review' ? 'Pending' : statusLabel(customer.status)}</span></td>
                 <td>{shortCurrency(customer.periodVolume)}</td>
                 <td>{shortCurrency(customer.lifetimeVolume)}</td>
                 <td>{customer.transactionCount}</td>
@@ -381,7 +389,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
                 <h3 id="supervisor-customer-detail-title">{selectedCustomer.name}</h3>
                 <div className="supervisor-customer-detail-meta">
                   <span>{formatPhone(selectedCustomer.phone)}</span>
-                  <StatusBadge text={statusLabel(selectedCustomer.status)} tone={selectedCustomer.status === 'approved' ? 'green' : selectedCustomer.status === 'rejected' ? 'red' : 'info'} />
+                  <StatusBadge text={selectedCustomer.disabled ? 'Disabled' : statusLabel(selectedCustomer.status)} tone={selectedCustomer.disabled ? 'red' : selectedCustomer.status === 'approved' ? 'green' : selectedCustomer.status === 'rejected' ? 'red' : 'info'} />
                   {selectedCustomer.status !== 'left' && (
                     <button type="button" className="supervisor-status-toggle" onClick={changeCustomerStatus} disabled={changingStatus}>
                       {changingStatus ? 'Updating...' : selectedCustomer.status === 'approved' ? 'Mark Rejected' : 'Mark Approved'}
@@ -396,6 +404,8 @@ export function SupervisorCustomerDirectory({ titled = true }) {
             </header>
             {isMaster && askingDelete && <DeletePlayer customer={selectedCustomer} onDeleted={onDeleted} onClose={() => setAskingDelete(false)} />}
             {newNumber === selectedPhone && <div className="status-banner success" role="status">The number is changed to {niceUsPhone(newNumber)}. We told the player in the app.</div>}
+            <DisabledAccount key={`disabled-${selectedCustomer.phone}`} customer={selectedCustomer} onOpened={onOpened} />
+            {openedPhone === selectedPhone && <div className="status-banner success" role="status">The account is open for 30 days. We told the player.</div>}
             {canEditProfile && <PlayerNumber key={`number-${selectedCustomer.phone}`} customer={selectedCustomer} onChanged={onNumberChanged} />}
             {canEditProfile && (
               <div className="supervisor-profile-edit">

@@ -9,6 +9,7 @@ const { requireCustomerAuth, signCustomerToken } = require('./auth');
 const { listMemberships, requestRoomId } = require('./gameRooms');
 const { getPointsSummary } = require('./gameCredit');
 const { pickLoginRoom } = require('./signupService');
+const { keepClock } = require('./disableRule');
 const { recountPlayers } = require('./tierPeriod');
 const { notifySupervisors } = require('./notificationService');
 const { writeAuditLog } = require('./auditLog');
@@ -60,6 +61,7 @@ router.post('/:id/leave', requireCustomerAuth, async (req, res) => {
       return res.status(409).json({ success: false, code: 'CREDIT_WAITING', message: 'You have a game credit request waiting there. Cancel it, or wait until staff finish it, and then delete the room.' });
     }
     const { available } = await getPointsSummary(phone, roomId, conn);
+    await keepClock(conn, phone, roomId);
     // The three clocks the reward tables use.
     await conn.query(
       `INSERT INTO player_room_exits (phone, game_room_id, left_at, left_at_utc, left_at_eastern, points_lost)
