@@ -9,19 +9,25 @@ const utcMs = (value) => Date.parse(`${String(value).replace(' ', 'T').slice(0, 
 
 // Pure: the number a deposit made at `at` (UTC) belongs to now. Changes are in the order they were
 // made; only later ones are followed, so going back to an old number does not go round in circles.
+// It never leads to an account that is gone (`there` = 0): somebody whose account was deleted after the
+// change can sign up again with the old number, and their deposits are theirs (live, 2026-12-31).
 function currentPhone(changes, phone, at) {
   let now = String(phone);
+  let there = true;
   for (const change of changes) {
-    if (change.oldPhone === now && !(utcMs(at) > utcMs(change.changedAt) + KEEP_DAYS * 86400000)) now = change.newPhone;
+    if (change.oldPhone !== now || utcMs(at) > utcMs(change.changedAt) + KEEP_DAYS * 86400000) continue;
+    now = change.newPhone;
+    there = change.there === undefined || Boolean(Number(change.there));
   }
-  return now;
+  return there ? now : String(phone);
 }
 
 // Returns (phone, atUtc) => phone for a batch of deposits to one game room: each room approved the
 // change for itself. `at` that cannot be read counts as before the change.
 async function loadMovedPhones(conn, gameRoomId) {
   const [rows] = await conn.query(
-    `SELECT old_phone AS oldPhone, new_phone AS newPhone, DATE_FORMAT(decided_at_utc, '%Y-%m-%d %H:%i:%s') AS changedAt
+    `SELECT old_phone AS oldPhone, new_phone AS newPhone, DATE_FORMAT(decided_at_utc, '%Y-%m-%d %H:%i:%s') AS changedAt,
+       EXISTS (SELECT 1 FROM applications member WHERE member.phone = new_phone AND member.game_room_id = asked_room_id) AS there
      FROM player_phone_changes WHERE status = 'approved' AND asked_room_id = ? ORDER BY decided_at_utc, id`,
     [gameRoomId],
   );

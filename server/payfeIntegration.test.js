@@ -506,6 +506,41 @@ if (!enabled || !safeName) {
     await reconcile();
   });
 
+  test('12d. number changed, account deleted, signed up again with the old number: the deposits are theirs', async () => {
+    const [OLD, NEW, STAYS] = ['12025550171', '12025550172', '12025550173'];
+    const day = '2026-12-22';
+    const join = (phone, at) => db.query(
+      `INSERT INTO applications (phone, profile_id, name, email, status, submitted_at, signed_up_at_utc, game_room_id, id_needed)
+       VALUES (?, ?, 'FAKE Back', ?, 'approved', NOW(), ?, 1, 1)`, [phone, `FAKE-${phone}`, `fake${phone}@example.test`, at]);
+    await db.query('DELETE FROM player_phone_changes WHERE old_phone IN (?)', [[OLD, STAYS]]);
+    await db.query("INSERT INTO player_phone_changes (old_phone, new_phone, asked_room_id, status, created_at_utc, decided_at_utc) VALUES (?, ?, 1, 'approved', '2026-12-22 08:00:00', '2026-12-22 08:00:00')", [OLD, NEW]);
+    await join(OLD, `${day} 09:00:00`);
+    await db.query("INSERT INTO customers (phone, password_hash) VALUES (?, 'not-a-real-hash') ON DUPLICATE KEY UPDATE phone = phone", [OLD]);
+    const row = (id, time, amountUsd) => payfeRow({ phoneNumber: `+${OLD}`, transactionId: id, referenceId: `R-${id}`, transactionDateTime: `${day} ${time}`, amountUsd });
+    const first = row('FAKE-BACK1', '10:00:00', 50);
+    const check = await sync([first]);
+    assert.equal(check.ok, true);
+    const where = async (id) => (await one('SELECT phone FROM payfe_transactions WHERE transaction_id = ?', [id]))?.phone;
+    assert.deepEqual([await where('FAKE-BACK1'), await cashback(OLD)], [OLD, 50]);
+
+    // One that an earlier check had given to the number that is gone comes back, once.
+    await db.query('DELETE FROM transactions WHERE transaction_id = ?', ['FAKE-BACK1']);
+    await db.query('DELETE FROM cashback_deposits WHERE phone = ?', [OLD]);
+    await db.query('UPDATE payfe_transactions SET phone = ?, rewards_pending = 0 WHERE transaction_id = ?', [NEW, 'FAKE-BACK1']);
+    await sync([first, row('FAKE-BACK2', '11:00:00', 20)]);
+    await sync([first, row('FAKE-BACK2', '11:00:00', 20)]);
+    assert.deepEqual([await where('FAKE-BACK1'), Number((await usage(OLD)).volume), await cashback(OLD)], [OLD, 70, 70]);
+
+    // Somebody whose new number is still here keeps getting what comes under the old one.
+    await db.query("INSERT INTO player_phone_changes (old_phone, new_phone, asked_room_id, status, created_at_utc, decided_at_utc) VALUES (?, ?, 1, 'approved', '2026-12-22 08:00:00', '2026-12-22 08:00:00')", [STAYS, B]);
+    const theirs = payfeRow({ phoneNumber: `+${STAYS}`, transactionId: 'FAKE-STAYS', referenceId: 'R-FAKE-STAYS', transactionDateTime: `${day} 10:30:00`, amountUsd: 5 });
+    await sync([theirs]);
+    await sync([theirs]);
+    assert.equal(await where('FAKE-STAYS'), B);
+    await reconcile();
+    await db.query('DELETE FROM player_phone_changes WHERE old_phone IN (?)', [[OLD, STAYS]]);
+  });
+
   test('12. after three days with no successful check, the missed days are fetched in pieces with no gap', async () => {
     await db.query('DELETE FROM payfe_sync_runs');
     await db.query(`INSERT INTO payfe_sync_runs (run_kind, window_start_utc, window_end_utc, started_at, finished_at, ok)

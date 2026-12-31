@@ -21,3 +21,10 @@ test('Two changes are followed in order, and going back does not go round in cir
   assert.equal(currentPhone(back, 'B', '2026-02-06 00:00:00'), 'A');
   assert.equal(currentPhone(back, 'A', '2026-02-06 00:00:00'), 'A');
 });
+
+test('A deposit never goes to an account that is gone', () => {
+  const [first, second] = changes;
+  assert.equal(currentPhone([{ ...first, there: 0 }], 'A', '2026-01-02 00:00:00'), 'A');
+  assert.equal(currentPhone([{ ...first, there: 0 }, { ...second, there: 1 }], 'A', '2026-01-02 00:00:00'), 'C', 'B only moved on');
+  assert.equal(currentPhone([{ ...first, there: 1 }], 'A', '2026-01-02 00:00:00'), 'B');
+});

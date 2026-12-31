@@ -147,6 +147,26 @@ async function loadStoredSends(conn, gameRoomId, transactionIds) {
   return new Map(rows.map((row) => [row.transaction_id, { referenceId: row.reference_id, phone: row.phone }]));
 }
 
+// Payments kept under an account that is gone since, while PayFe's number belongs to a player of the
+// room: they go to that player, and count at the next step (payfeRewards.js) like new ones. The hourly
+// recheck covers 25 hours, so this also puts right what an earlier check gave to nobody.
+async function bringBack(conn, gameRoomId, transactions, storedByReference) {
+  const other = transactions.filter(({ referenceId, phone }) => storedByReference.has(referenceId) && storedByReference.get(referenceId).phone !== phone);
+  if (!other.length) return 0;
+  const phones = [...new Set(other.flatMap(({ referenceId, phone }) => [phone, storedByReference.get(referenceId).phone]))];
+  const [rows] = await conn.query('SELECT phone FROM applications WHERE game_room_id = ? AND phone IN (?)', [gameRoomId, phones]);
+  const members = new Set(rows.map((row) => String(row.phone)));
+  let moved = 0;
+  for (const { referenceId, phone } of other) {
+    const stored = storedByReference.get(referenceId);
+    if (members.has(stored.phone) || !members.has(phone)) continue;
+    await conn.query('UPDATE payfe_transactions SET phone = ?, rewards_pending = 1, last_changed_at = UTC_TIMESTAMP() WHERE reference_id = ? AND game_room_id = ? AND phone = ?', [phone, referenceId, gameRoomId, stored.phone]);
+    stored.phone = phone;
+    moved += 1;
+  }
+  return moved;
+}
+
 async function saveRoom(conn, gameRoomId, transactions) {
   if (!transactions.length) return { inserted: 0, updated: 0, unchanged: 0, statusChanges: 0 };
   // A deposit under a number the player has just changed is still theirs.
@@ -168,6 +188,7 @@ async function saveRoom(conn, gameRoomId, transactions) {
     }
   }
   linkStoredRefunds(transactions, storedPayments);
+  const rehomed = await bringBack(conn, gameRoomId, transactions, storedByReference);
 
   const plan = planChanges(transactions, storedByReference);
   for (const transaction of plan.inserts) {
@@ -207,6 +228,7 @@ async function saveRoom(conn, gameRoomId, transactions) {
     inserted: plan.inserts.length,
     updated: plan.updates.length,
     unchanged: plan.unchanged,
+    ...(rehomed ? { rehomed } : {}),
     statusChanges: plan.updates.filter((update) => update.statusChange).length,
   };
 }
