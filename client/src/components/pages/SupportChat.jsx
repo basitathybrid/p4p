@@ -667,6 +667,8 @@ export function SupportChatPage({ role }) {
                 </article>)}
               </div>
               {!isCustomer && phone.startsWith('anon:') && conversationActive === false && <p role="status">This visitor is no longer connected. Replies are disabled.</p>}
+              {/* The players of several game rooms can stand in one list: this says for which one the answer goes out. */}
+              {!isCustomer && chatRoom && !repliesOff && <p className="support-replying"><Icon name="crown" /><span>You’re replying as <b>{chatRoom.name}</b></span></p>}
               <form className="support-compose" onSubmit={send}>
                 <label htmlFor="support-message" className="support-sr-only">Message</label>
                 <input ref={fileInput} id="support-file" className="support-sr-only" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v" onChange={(event) => { setFile(event.target.files[0] || null); setSendError('') }} aria-invalid={Boolean(fileError)} aria-describedby={fileError ? 'support-file-error' : undefined} disabled={repliesOff || sending} />

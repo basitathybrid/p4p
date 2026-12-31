@@ -10,11 +10,13 @@ import { PICTURES, TilePicture } from '../ui/PageTitle'
 import { InstallGuide, InstallMenuItem } from '../ui/InstallApp'
 import { NotificationItem } from '../ui/NotificationItem'
 import { HelpButton } from '../ui/HelpButton'
+import { StaffSection } from '../ui/StaffSection'
 import { TopbarPanel } from '../ui/TopbarPanel'
 import roles from '../../data/roles'
 import { isChatLocked, isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
 import { MESSENGER_HOME, isMessengerPage } from '../../messengerOnly'
 import { mayOpenPage, mayUse, useStaffAccess, worksHere } from '../../staffAccess'
+import { inSections, useStaffSections } from '../../staffSections'
 import config from '../../config'
 import { TASK_DONE_EVENT } from '../../taskDone'
 import { useProfilePicture } from '../../useProfilePicture'
@@ -27,7 +29,7 @@ import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED }
 import { installForget, installKnown } from '../../installApp'
 import { loadPush, pausePush } from '../../pushApp'
 import { useAccountsWaiting, useClaimsWaiting, useProblemsWaiting } from '../../waitingNumbers'
-import { GAME_CREDIT_CHANGED_EVENT, POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
+import { POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import { useBellRing, useLogoShine } from '../../liveliness'
 import { warmUpPlayerPages } from '../../warmUp'
 import { warmUpMasterPages } from '../../warmUpStaff'
@@ -286,7 +288,8 @@ function AppShell({ route, messengerOnly, children }) {
   const [unreadChatCount, setUnreadChatCount] = useState(0)
   const accountsWaiting = useAccountsWaiting((route === 'supervisor' || (route === 'basic' && mayUse(access, 'game_accounts'))) && roomFeatures?.game_accounts === true, location.pathname)
   const problemsWaiting = useProblemsWaiting(route === 'supervisor' || (route === 'basic' && mayUse(access, 'signup_problems')), location.pathname)
-  const claimsWaiting = useClaimsWaiting(route === 'basic' && mayUse(access, 'credit_requests') && isOn(roomFeatures, 'game_credit'), location.pathname)
+  const claimsWaiting = useClaimsWaiting((route === 'supervisor' || (route === 'basic' && mayUse(access, 'credit_requests'))) && isOn(roomFeatures, 'game_credit'), location.pathname)
+  const sections = useStaffSections()
   const [unreadChatError, setUnreadChatError] = useState('')
   const scrolled = useScrolled(route === 'customer')
   useHoldPageStill()
@@ -724,6 +727,89 @@ function AppShell({ route, messengerOnly, children }) {
     }
   }
 
+  const menuItems = (route === 'customer'
+    ? customerSidebar
+    : currentRole.sidebar
+      .filter((item) => !['Analytics', 'Home Banners', 'Arrange Games', 'Send a Message', 'Incident Reports', 'Request a Feature', 'Staff'].includes(item) || route === 'basic' || (route === 'supervisor' && isMasterSupervisor))
+      .filter((item) => !['Game Room Features', 'Feature Requests', 'PayFe Sync'].includes(item) || (route === 'supervisor' && platformOwner))
+      // The platform owner reads the requests instead of sending them.
+      .filter((item) => item !== 'Request a Feature' || !platformOwner)
+      .map((item, index) => ({
+      label: index === 0 ? 'Home' : item,
+      picture: index === 0 ? PICTURES.home : staffPictures[item],
+      icon: 'info',
+    to: route === 'supervisor' && supervisorPaths[item]
+      ? supervisorPaths[item]
+      : route === 'basic' && basicPaths[item]
+      ? basicPaths[item]
+      : item === 'Support Chat'
+      ? `${currentRole.path}/chat`
+      : item === 'Settings'
+      ? `${currentRole.path}/settings`
+      : item === 'Daily Missions'
+        ? `${currentRole.path}/missions`
+        : currentRole.path,
+    }))
+  ).filter((item) => isPathOn(roomFeatures, item.to) && mayOpenPage(access, item.to) && (!messengerOnly || isMessengerPage(item.to)))
+  const menuItem = (item, index) => {
+    const isSettingsPage = location.pathname.endsWith('/settings')
+    // Several items still share a page (e.g. not-yet-built ones point at Home), so only the
+    // first item for an address counts as the current page; the others highlight on hover only.
+    const ownsPath = menuItems.findIndex((other) => other.to === item.to) === index
+    const isActive = isSettingsPage
+      ? item.label === 'Settings'
+      : location.pathname === item.to && ownsPath
+    if (route === 'supervisor' && item.label === 'Game Credit') {
+      return (
+        <GameCreditNavItem
+          key={item.label}
+          item={item}
+          isActive={isActive}
+          pending={claimsWaiting}
+          onNavigate={() => setMobileNavOpen(false)}
+        />
+      )
+    }
+    if (chatLocked && item.to === '/customer/chat') {
+      return (
+        <span key={item.label} className="nav-item is-chat-locked">
+          <span className="nav-icon has-picture"><img src={item.picture} alt="" /></span>
+          <span className="nav-label">{item.label}</span>
+          <span className="chat-soon">🔒 Coming soon</span>
+        </span>
+      )
+    }
+    return (
+      <NavLink
+        key={item.label}
+        to={item.to}
+        end={item.label !== 'Settings'}
+        // A function, so NavLink doesn't add its own "active" class by matching the address.
+        aria-current={isActive ? 'page' : 'false'}
+        className={() => `nav-item ${item.label.length > 22 ? 'nav-item-long-label' : ''} ${isActive ? 'active' : ''}`}
+        onClick={() => setMobileNavOpen(false)}
+      >
+        <span className={`nav-icon${item.picture ? ' has-picture' : ''}`}>
+          {item.picture ? <img src={item.picture} alt="" /> : <Icon name={item.icon} />}
+        </span>
+        <span className="nav-label">{item.label}</span>
+        {(item.label === 'Support Chat' || item.label === 'Chat With Us') && unreadChatCount > 0 && (
+          <span className="chat-unread-badge" aria-label={`${unreadChatCount} unread chat messages`}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>
+        )}
+        {item.label === 'Game Credit Requests' && claimsWaiting > 0 && (
+          <span className="chat-unread-badge" aria-label={`${claimsWaiting} claims waiting`}>{claimsWaiting > 99 ? '99+' : claimsWaiting}</span>
+        )}
+        {item.label === 'Sign Up Problems' && problemsWaiting > 0 && (
+          <span className="chat-unread-badge" aria-label={`${problemsWaiting} people to contact`}>{problemsWaiting > 99 ? '99+' : problemsWaiting}</span>
+        )}
+        {item.label === 'Game Accounts' && accountsWaiting > 0 && (
+          <span className="chat-unread-badge" aria-label={`${accountsWaiting} game account requests waiting`}>{accountsWaiting > 99 ? '99+' : accountsWaiting}</span>
+        )}
+      </NavLink>
+    )
+  }
+  const menuWaiting = { 'Game Credit': claimsWaiting, 'Game Accounts': accountsWaiting, 'Sign Up Problems': problemsWaiting, 'Support Chat': unreadChatCount }
+
   return (
     <div className={`app-shell ${route === 'customer' ? `customer-shell${scrolled ? ' is-scrolled' : ''}` : route === 'supervisor' ? 'supervisor-shell' : route === 'basic' ? (worksHere(access, location.pathname) ? 'supervisor-shell is-given' : 'basic-shell') : ''}`}>
       <aside className="sidebar" ref={sidebarRef}>
@@ -764,85 +850,22 @@ function AppShell({ route, messengerOnly, children }) {
         </div>
 
         <nav className={`sidebar-nav ${mobileNavOpen ? 'mobile-nav-open' : ''}`}>
-          {(route === 'customer'
-            ? customerSidebar
-            : currentRole.sidebar
-              .filter((item) => !['Analytics', 'Home Banners', 'Arrange Games', 'Send a Message', 'Incident Reports', 'Request a Feature', 'Staff'].includes(item) || route === 'basic' || (route === 'supervisor' && isMasterSupervisor))
-              .filter((item) => !['Game Room Features', 'Feature Requests', 'PayFe Sync'].includes(item) || (route === 'supervisor' && platformOwner))
-              // The platform owner reads the requests instead of sending them.
-              .filter((item) => item !== 'Request a Feature' || !platformOwner)
-              .map((item, index) => ({
-              label: index === 0 ? 'Home' : item,
-              picture: index === 0 ? PICTURES.home : staffPictures[item],
-              icon: 'info',
-            to: route === 'supervisor' && supervisorPaths[item]
-              ? supervisorPaths[item]
-              : route === 'basic' && basicPaths[item]
-              ? basicPaths[item]
-              : item === 'Support Chat'
-              ? `${currentRole.path}/chat`
-              : item === 'Settings'
-              ? `${currentRole.path}/settings`
-              : item === 'Daily Missions'
-                ? `${currentRole.path}/missions`
-                : currentRole.path,
-            }))
-          ).filter((item) => isPathOn(roomFeatures, item.to) && mayOpenPage(access, item.to) && (!messengerOnly || isMessengerPage(item.to))).map((item, index, items) => {
-            const isSettingsPage = location.pathname.endsWith('/settings')
-            // Several items still share a page (e.g. not-yet-built ones point at Home), so only the
-            // first item for an address counts as the current page; the others highlight on hover only.
-            const ownsPath = items.findIndex((other) => other.to === item.to) === index
-            const isActive = isSettingsPage
-              ? item.label === 'Settings'
-              : location.pathname === item.to && ownsPath
-            if (route === 'supervisor' && item.label === 'Game Credit') {
-              return (
-                <GameCreditNavItem
-                  key={item.label}
-                  item={item}
-                  isActive={isActive}
-                  onNavigate={() => setMobileNavOpen(false)}
-                />
-              )
-            }
-            if (chatLocked && item.to === '/customer/chat') {
-              return (
-                <span key={item.label} className="nav-item is-chat-locked">
-                  <span className="nav-icon has-picture"><img src={item.picture} alt="" /></span>
-                  <span className="nav-label">{item.label}</span>
-                  <span className="chat-soon">🔒 Coming soon</span>
-                </span>
-              )
-            }
+          {route === 'supervisor' && !messengerOnly ? inSections(menuItems).map((section) => {
+            const open = sections.isOpen(section, section.items.some((item) => location.pathname === item.to))
             return (
-              <NavLink
-                key={item.label}
-                to={item.to}
-                end={item.label !== 'Settings'}
-                // A function, so NavLink doesn't add its own "active" class by matching the address.
-                aria-current={isActive ? 'page' : 'false'}
-                className={() => `nav-item ${item.label.length > 22 ? 'nav-item-long-label' : ''} ${isActive ? 'active' : ''}`}
-                onClick={() => setMobileNavOpen(false)}
+              <StaffSection
+                key={section.id}
+                title={section.title}
+                count={section.items.length}
+                waiting={section.items.reduce((sum, item) => sum + (menuWaiting[item.label] || 0), 0)}
+                open={open}
+                onToggle={() => sections.setOpen(section, !open)}
+                className="staff-section-items"
               >
-                <span className={`nav-icon${item.picture ? ' has-picture' : ''}`}>
-                  {item.picture ? <img src={item.picture} alt="" /> : <Icon name={item.icon} />}
-                </span>
-                <span className="nav-label">{item.label}</span>
-                {(item.label === 'Support Chat' || item.label === 'Chat With Us') && unreadChatCount > 0 && (
-                  <span className="chat-unread-badge" aria-label={`${unreadChatCount} unread chat messages`}>{unreadChatCount > 99 ? '99+' : unreadChatCount}</span>
-                )}
-                {item.label === 'Game Credit Requests' && claimsWaiting > 0 && (
-                  <span className="chat-unread-badge" aria-label={`${claimsWaiting} claims waiting`}>{claimsWaiting > 99 ? '99+' : claimsWaiting}</span>
-                )}
-                {item.label === 'Sign Up Problems' && problemsWaiting > 0 && (
-                  <span className="chat-unread-badge" aria-label={`${problemsWaiting} people to contact`}>{problemsWaiting > 99 ? '99+' : problemsWaiting}</span>
-                )}
-                {item.label === 'Game Accounts' && accountsWaiting > 0 && (
-                  <span className="chat-unread-badge" aria-label={`${accountsWaiting} game account requests waiting`}>{accountsWaiting > 99 ? '99+' : accountsWaiting}</span>
-                )}
-              </NavLink>
+                {section.items.map((item) => menuItem(item, menuItems.indexOf(item)))}
+              </StaffSection>
             )
-          })}
+          }) : menuItems.map(menuItem)}
           {route === 'customer' && <InstallMenuItem onChoose={() => setMobileNavOpen(false)} />}
           {unreadChatError && <p className="chat-unread-error" role="status">{unreadChatError}</p>}
           {route === 'customer' && (
@@ -1156,35 +1179,14 @@ const GAME_CREDIT_LINKS = [
   { tab: 'configuration', label: 'Game Credit Configuration', hint: '$1 rate and credit amounts', picture: 'creditSettings' },
 ]
 
-function GameCreditNavItem({ item, isActive, onNavigate }) {
+function GameCreditNavItem({ item, isActive, pending, onNavigate }) {
   const location = useLocation()
   const navigate = useNavigate()
   const anchorRef = useRef(null)
   const closeTimer = useRef(null)
   const [flyout, setFlyout] = useState(null)
   const [expanded, setExpanded] = useState(false)
-  const [pending, setPending] = useState(0)
   const currentTab = location.pathname === item.to && new URLSearchParams(location.search).get('tab') === 'configuration' ? 'configuration' : 'requests'
-
-  useEffect(() => {
-    const token = localStorage.getItem('p4p_supervisor_token')
-    if (!token) return undefined
-    const controller = new AbortController()
-    const load = () => {
-      fetch(`${config.REST_API.GameCredit.Summary}?room=all`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: controller.signal })
-        .then((response) => (response.ok ? response.json() : null))
-        .then((data) => { if (data) setPending(Number(data.pending) || 0) })
-        .catch(() => {})
-    }
-    load()
-    const interval = window.setInterval(load, 60000)
-    window.addEventListener(GAME_CREDIT_CHANGED_EVENT, load)
-    return () => {
-      controller.abort()
-      window.clearInterval(interval)
-      window.removeEventListener(GAME_CREDIT_CHANGED_EVENT, load)
-    }
-  }, [location.pathname])
 
   useEffect(() => () => window.clearTimeout(closeTimer.current), [])
 

@@ -1,0 +1,30 @@
+.staff-section { min-width: 0; border-top: 1px solid rgba(178, 110, 255, 0.35); }
+.staff-section h2 { margin: 0; font: inherit; letter-spacing: 0; text-transform: none; }
+.app-shell .staff-section-head { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 46px; margin: 0; padding: 6px 4px; border: 0; border-radius: 8px; background: none; box-shadow: none; color: #fff; font: inherit; font-size: 1rem; font-weight: 800; line-height: 1.2; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.app-shell .staff-section-head::before { content: ''; flex: none; width: 5px; height: 19px; border-radius: 3px; background: linear-gradient(180deg, #c07bff, #7a2cf0); }
+.app-shell .staff-section-head:focus-visible { outline: 2px solid #f5c542; outline-offset: -2px; }
+.staff-section-head b { min-width: 24px; box-sizing: border-box; padding: 3px 7px; border-radius: 999px; background: #5f2aa8; color: #fff; font-size: 0.78rem; line-height: 1.2; text-align: center; }
+.staff-section-head b.is-waiting { background: #d72e55; }
+.staff-section-head svg { flex: none; width: 20px; height: 20px; margin-left: auto; color: #e2cffa; transform: rotate(-90deg); transition: transform 0.16s ease; }
+.staff-section.is-open .staff-section-head svg { transform: none; }
+.staff-section > [hidden] { display: none; }
+
+/* Phones and tablets: the square tiles. */
+.staff-sections { display: grid; }
+.staff-sections .staff-section > .supervisor-mobile-tiles { padding: 2px 0 16px; }
+.staff-sections .staff-section:last-child { border-bottom: 1px solid rgba(178, 110, 255, 0.35); }
+
+/* Computers: the side menu. */
+.sidebar-nav .staff-section-head.staff-section-head { gap: 7px; min-height: 36px; padding: 4px 2px; font-size: 12px; letter-spacing: -0.01em; }
+.sidebar-nav .staff-section-head::before { width: 4px; height: 15px; }
+.sidebar-nav .staff-section-head > span { min-width: 0; }
+.sidebar-nav .staff-section-head b { min-width: 20px; padding: 2px 6px; font-size: 11px; }
+.sidebar-nav .staff-section-head svg { width: 16px; height: 16px; }
+.sidebar-nav .staff-section-items { display: flex; flex-direction: column; gap: 8px; padding: 2px 0 10px; }
+.sidebar-nav .staff-section-items[hidden] { display: none; }
+.sidebar-nav:has(> .staff-section) { gap: 0; }
+@media (hover: hover) { .sidebar-nav .staff-section-head:hover { background: rgba(164, 90, 255, 0.18); } }
+@media (prefers-reduced-motion: reduce) { .staff-section-head svg { transition: none; } }
+/* Game Credit has a number and an arrow: they stay inside the narrow menu. */
+.sidebar-nav .staff-section-items > *, .sidebar-nav .staff-section-items .nav-item { min-width: 0; max-width: 100%; box-sizing: border-box; }
+.sidebar-nav .staff-section-items .nav-item-has-sub { gap: 6px; }

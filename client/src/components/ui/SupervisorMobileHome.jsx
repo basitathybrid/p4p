@@ -2,12 +2,31 @@ import { mayOpenPage, useStaffAccess } from '../../staffAccess'
 import { Link } from 'react-router-dom'
 import { TilePicture } from './PageTitle'
 import { TierPicture } from './TierPicture'
+import { StaffSection } from './StaffSection'
+import { inSections, useStaffSections } from '../../staffSections'
 import { useAppLayout } from '../layout/AppLayout'
 import { FeedHomeSection } from '../feed/CustomerFeed'
 import { useIsMasterSupervisor } from '../../bannerAccess'
 import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 
-// Phone and tablet home screen for supervisors: a stat strip and a grid of feature tiles.
+// One square tile; with badge = [number, what it counts] a red number stands in its corner.
+function Tile({ tile, badge }) {
+  return (
+    <Link
+      to={tile.to}
+      className={`supervisor-mobile-tile tone-${tile.tone} ${tile.current ? 'is-current' : ''}`}
+      aria-current={tile.current ? 'page' : undefined}
+    >
+      <TilePicture name={tile.picture} className="supervisor-mobile-tile-picture" />
+      <span className="supervisor-mobile-tile-label">{tile.label}</span>
+      {badge?.[0] > 0 && (
+        <span className="supervisor-mobile-tile-badge" aria-label={badge.join(' ')}>{badge[0] > 99 ? '99+' : badge[0]}</span>
+      )}
+    </Link>
+  )
+}
+
+// Phone and tablet home screen for supervisors: a stat strip and the tiles in sections (staffSections.js).
 export const SUPERVISOR_HOME_TILES = [
   { label: 'Home', picture: 'home', to: '/supervisor', tone: 'home', current: true },
   { label: 'Analytics', picture: 'analytics', to: '/supervisor/analytics', tone: 'purple', masterOnly: true },
@@ -21,7 +40,7 @@ export const SUPERVISOR_HOME_TILES = [
   { label: 'Arrange Games', picture: 'games', to: '/supervisor/games', tone: 'purple', masterOnly: true },
   { label: 'Community Feed', picture: 'feed', to: '/supervisor/community', tone: 'gold' },
   { label: 'Daily Missions', picture: 'missions', to: '/supervisor/missions', tone: 'gold' },
-  { label: 'Game Credit Requests', picture: 'claim', to: '/supervisor/game-credit?tab=requests', tone: 'green' },
+  { label: 'Game Credit Requests', picture: 'claim', to: '/supervisor/game-credit?tab=requests', tone: 'green', badge: 'claims' },
   { label: 'Game Credit Configuration', picture: 'creditSettings', to: '/supervisor/game-credit?tab=configuration', tone: 'gold' },
   { label: 'Game Accounts', picture: 'complete', to: '/supervisor/game-accounts', tone: 'purple', badge: 'accounts' },
   { label: 'Promos', picture: 'promos', to: '/supervisor/promos', tone: 'gold' },
@@ -44,9 +63,16 @@ export const SUPERVISOR_HOME_TILES = [
 ]
 
 export function SupervisorMobileHome({ stats }) {
-  const { unreadChatCount, accountsWaiting, problemsWaiting } = useAppLayout()
+  const { unreadChatCount, accountsWaiting, problemsWaiting, claimsWaiting } = useAppLayout()
   const isMaster = useIsMasterSupervisor()
   const { features, platformOwner } = useRoomFeatures('supervisor')
+  const { isOpen, setOpen } = useStaffSections()
+  const badges = {
+    chat: [unreadChatCount, 'unread chat messages'], claims: [claimsWaiting, 'game credit requests waiting'],
+    accounts: [accountsWaiting, 'game account requests waiting'], problems: [problemsWaiting, 'people to contact'],
+  }
+  const tiles = SUPERVISOR_HOME_TILES
+    .filter((tile) => (!tile.masterOnly || isMaster) && (!tile.ownerOnly || platformOwner) && !(tile.notOwner && platformOwner) && isPathOn(features, tile.to))
 
   return (
     <div className="supervisor-mobile-home">
@@ -63,34 +89,19 @@ export function SupervisorMobileHome({ stats }) {
 
       <FeedHomeSection role="supervisor" />
 
-      <nav className="supervisor-mobile-tiles" aria-label="Supervisor features">
-        {SUPERVISOR_HOME_TILES
-          .filter((tile) => (!tile.masterOnly || isMaster) && (!tile.ownerOnly || platformOwner) && !(tile.notOwner && platformOwner) && isPathOn(features, tile.to))
-          .map((tile) => (
-          <Link
-            key={tile.label}
-            to={tile.to}
-            className={`supervisor-mobile-tile tone-${tile.tone} ${tile.current ? 'is-current' : ''}`}
-            aria-current={tile.current ? 'page' : undefined}
+      <nav className="staff-sections" aria-label="Supervisor features">
+        {inSections(tiles).map((section) => (
+          <StaffSection
+            key={section.id}
+            title={section.title}
+            count={section.items.length}
+            waiting={section.items.reduce((sum, tile) => sum + (badges[tile.badge]?.[0] || 0), 0)}
+            open={isOpen(section)}
+            onToggle={() => setOpen(section, !isOpen(section))}
+            className="supervisor-mobile-tiles"
           >
-            <TilePicture name={tile.picture} className="supervisor-mobile-tile-picture" />
-            <span className="supervisor-mobile-tile-label">{tile.label}</span>
-            {tile.badge === 'chat' && unreadChatCount > 0 && (
-              <span className="supervisor-mobile-tile-badge" aria-label={`${unreadChatCount} unread chat messages`}>
-                {unreadChatCount > 99 ? '99+' : unreadChatCount}
-              </span>
-            )}
-            {tile.badge === 'problems' && problemsWaiting > 0 && (
-              <span className="supervisor-mobile-tile-badge" aria-label={`${problemsWaiting} people to contact`}>
-                {problemsWaiting > 99 ? '99+' : problemsWaiting}
-              </span>
-            )}
-            {tile.badge === 'accounts' && accountsWaiting > 0 && (
-              <span className="supervisor-mobile-tile-badge" aria-label={`${accountsWaiting} game account requests waiting`}>
-                {accountsWaiting > 99 ? '99+' : accountsWaiting}
-              </span>
-            )}
-          </Link>
+            {section.items.map((tile) => <Tile key={tile.label} tile={tile} badge={badges[tile.badge]} />)}
+          </StaffSection>
         ))}
       </nav>
     </div>
@@ -161,20 +172,7 @@ export function BasicMobileHome({ stats, waiting = 0 }) {
       </section>
 
       <nav className="supervisor-mobile-tiles" aria-label="Staff features">
-        {BASIC_HOME_TILES.filter((tile) => isPathOn(features, tile.to) && mayOpenPage(access, tile.to)).map((tile) => (
-          <Link
-            key={tile.label}
-            to={tile.to}
-            className={`supervisor-mobile-tile tone-${tile.tone} ${tile.current ? 'is-current' : ''}`}
-            aria-current={tile.current ? 'page' : undefined}
-          >
-            <TilePicture name={tile.picture} className="supervisor-mobile-tile-picture" />
-            <span className="supervisor-mobile-tile-label">{tile.label}</span>
-            {badges[tile.badge]?.[0] > 0 && (
-              <span className="supervisor-mobile-tile-badge" aria-label={badges[tile.badge].join(' ')}>{badges[tile.badge][0] > 99 ? '99+' : badges[tile.badge][0]}</span>
-            )}
-          </Link>
-        ))}
+        {BASIC_HOME_TILES.filter((tile) => isPathOn(features, tile.to) && mayOpenPage(access, tile.to)).map((tile) => <Tile key={tile.label} tile={tile} badge={badges[tile.badge]} />)}
       </nav>
     </div>
   )
