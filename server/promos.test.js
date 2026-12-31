@@ -5,7 +5,7 @@ const { decide, nextHappyHour, lastHappyHour, readSettings, DEFAULTS } = require
 const first = (over = {}, run = {}) => ({ id: 1, kind: 'first_players', from: '2027-01-05 20:00:00', to: null, versions: [{ at: '2027-01-05 20:00:00', ...DEFAULTS.first_players, players: 3, ...over }], ...run });
 const happy = (over = {}, run = {}) => ({ id: 2, kind: 'happy_hour', from: '2027-01-01 00:00:00', to: null, versions: [{ at: '2027-01-01 00:00:00', ...DEFAULTS.happy_hour, ...over }], ...run });
 const dep = (id, phone, sent, time, status = 'Completed') => ({ id, phone, sent, at: time.length > 8 ? time : `2027-01-05 ${time}`, status });
-const go = (runs, deposits, awards = [], settledUntil = '2027-01-09 00:00:00') => decide({ runs, deposits, awards, settledUntil });
+const go = (runs, deposits, awards = [], settledUntil = '2027-01-09 00:00:00', blocked = undefined) => decide({ runs, deposits, awards, settledUntil, blocked });
 const short = ({ won }) => won.map((w) => `${w.phone}:${w.place}:${w.points}:${w.status}`);
 const why = ({ missed }) => missed.map((m) => `${m.deposit.id}:${m.reason}`);
 const given = (transactionId, phone, place, extra = {}) => ({ transactionId, phone, place, status: 'given', kind: 'first_players', runId: 1, day: '2027-01-05', ...extra });
@@ -152,9 +152,20 @@ test("the staff's own title: tidied, at most 60 characters, empty by default", (
 test('the login bonus needs only players and points: no deposit, once, by itself', () => {
   const { rules, error } = readSettings('login_bonus', { enabled: true, players: 25, points: 300, minDeposit: 80, times: 0, approval: true, title: '' });
   assert.equal(error, undefined);
-  assert.deepEqual(rules, { players: 25, minDeposit: 0, points: 300, times: 1, approval: false, title: '' });
+  assert.deepEqual(rules, { players: 25, minDeposit: 0, points: 300, times: 1, approval: false, noLimit: false, title: '' });
   assert.deepEqual(Object.keys(rules), Object.keys(DEFAULTS.login_bonus));
   for (const wrong of [{ players: 0 }, { points: 0 }, { players: 1.5 }, { points: 1000001 }]) assert.ok(readSettings('login_bonus', { enabled: true, players: 25, points: 300, ...wrong }).error);
+});
+
+test('a promo that skips the $25 limit also counts for a Bronze player whose limit is reached, never for a locked one', () => {
+  const deposits = [dep('a', 'ana', 50, '20:00:05')];
+  const blockedBy = (reason, rules) => go([happy(rules)], deposits, [], '2027-01-05 21:00:00', new Map([['ana', reason]]));
+  assert.deepEqual(short(blockedBy('limit', { noLimit: true })), ['ana:1:3000:given']);
+  assert.deepEqual(why(blockedBy('limit', { noLimit: false })), ['a:limit']);
+  for (const reason of ['locked', 'id']) assert.deepEqual(why(blockedBy(reason, { noLimit: true })), [`a:${reason}`]);
+  // Rules saved before the setting: a happy hour counts for every tier, the first players bonus does not.
+  assert.equal(readSettings('happy_hour', { enabled: false, ...DEFAULTS.happy_hour, noLimit: undefined }).rules.noLimit, true);
+  assert.equal(readSettings('first_players', { enabled: false, ...DEFAULTS.first_players, noLimit: undefined }).rules.noLimit, false);
 });
 
 test('a happy hour without a player limit gives its points at once; where places can run out, deposits are checked first', () => {

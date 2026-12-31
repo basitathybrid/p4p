@@ -17,6 +17,7 @@ test('what players read', () => {
   assert.equal(offerText({ ...happy, times: 2, fromHour: 0, toHour: 24 }).text, 'Deposit $50 or more at once, 12 AM to 12 AM US Eastern.')
   assert.equal(offerText({ ...happy, times: 2 }).often, 'Up to 2 times a day for each player')
   assert.equal(offerText({ ...first, times: 0 }).often, 'You get it on every deposit')
+  assert.equal(offerText({ ...happy, noLimit: true }).often, 'Once a day for each player, full points for every tier')
 })
 
 test("the staff's own title keeps the points and the rules below it", () => {
@@ -81,8 +82,8 @@ test('days', () => {
 })
 
 test('the settings form', () => {
-  const draft = toDraft({ enabled: true, rules: { players: 300, minDeposit: 100, points: 1000, times: 1, approval: false } })
-  assert.deepEqual(fromDraft('first_players', draft), { enabled: true, players: 300, minDeposit: 100, points: 1000, times: 1, approval: false, title: '' })
+  const draft = toDraft({ enabled: true, rules: { players: 300, minDeposit: 100, points: 1000, times: 1, approval: false, noLimit: true } })
+  assert.deepEqual(fromDraft('first_players', draft), { enabled: true, players: 300, minDeposit: 100, points: 1000, times: 1, approval: false, noLimit: true, title: '' })
   assert.equal(fromDraft('first_players', { ...draft, title: ' New Year party ' }).title, 'New Year party')
   assert.equal(draftProblem('first_players', draft), '')
   assert.ok(draftProblem('first_players', { ...draft, players: '' }))

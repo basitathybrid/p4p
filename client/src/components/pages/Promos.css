@@ -28,6 +28,9 @@
 .pm-choice div button { min-height: 38px; padding: 0 14px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 999px; background: none; color: #cdb7e6; font: inherit; font-size: .85rem; font-weight: 700; cursor: pointer; }
 .pm-choice div button.is-on { border-color: #ffc83d; background: #4a1b86; color: #fff; }
 .pm-choice div button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.pm-choice > small { display: block; margin-top: 7px; line-height: 1.4; }
+.pm-tier { display: flex; align-items: center; gap: 6px; margin: 10px 2px 0; color: #cdb7e6; font-size: .82rem; font-weight: 600; }
+.pm-tier svg { width: 15px; height: 15px; flex: none; color: #ffc83d; }
 .pm-days > div button { padding: 0 11px; }
 .pm-last { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 10px 0 4px; color: #cdb7e6; font-size: .85rem; }
 .pm-last .gc-link { min-height: 32px; color: #ffcf55; font-size: .85rem; }

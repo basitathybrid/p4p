@@ -11,6 +11,8 @@
 //      Points they have by then can only be cashback, so claims need the $25 alone. In every game
 //      room, also where Birthday Freeplay itself is off.
 // Cashback is not free money (it comes from their own deposits), so it is never counted or cut.
+// Staff can let a promo skip rule 2 (`noLimit`, Damian 2026-12-31): then every tier gets its full
+// points, and they are not counted in the $25 (outside_limit = 1). Rules 1 and 3 always stay.
 //
 // Everything that gives something asks bonusStatus() first and gives no more than `leftPoints`.
 const express = require('express');
@@ -60,24 +62,24 @@ function decide({ loaded, byHand, tier, usedPoints, birthdayDollars, pointsPerDo
   };
 }
 
-// What can be given of `points`: all, what is left of the 30 days, or 0.
-const allowed = (status, points) => (status.leftPoints === null ? points : Math.min(points, status.leftPoints));
+// What can be given of `points`: all, what is left of the 30 days, or 0. `noLimit`: a promo that skips the $25 limit.
+const allowed = (status, points, noLimit = false) => (status.leftPoints === null || (noLimit && status.unlocked) ? points : Math.min(points, status.leftPoints));
 
 // Only the $25: for claims, and for the ID check itself.
 const loadRefusal = (status) => (status.enough ? null : { code: 'BONUS_LOCKED', message: LOCKED_TEXT });
 
 // Why nothing can be given, in one word for the pages: 'locked', 'id', 'limit' or null.
-const heldBy = (status) => (!status.enough ? 'locked' : !status.unlocked ? 'id' : status.leftPoints === 0 ? 'limit' : null);
+const heldBy = (status, noLimit = false) => (!status.enough ? 'locked' : !status.unlocked ? 'id' : status.leftPoints === 0 && !noLimit ? 'limit' : null);
 
 // Why nothing can be given, for the player; null when something can.
 const refusal = (status) => loadRefusal(status) || (!status.unlocked ? { code: 'BONUS_ID', message: status.idCheck === 'waiting' ? ID_WAIT_TEXT : ID_TEXT }
   : status.leftPoints === 0 ? { code: 'BONUS_LIMIT', message: LIMIT_TEXT } : null);
 
 // The same for staff, about a player.
-const staffRefusal = (status, name) => (!status.enough
+const staffRefusal = (status, name, noLimit = false) => (!status.enough
   ? { code: 'BONUS_LOCKED', message: `${name} has loaded ${money(status.loaded)} of the ${money(UNLOCK_DOLLARS)} that unlocks free rewards. You can unlock them in Player Details.` }
   : !status.unlocked ? { code: 'BONUS_ID', message: status.idCheck === 'waiting' ? `${name}'s ID is waiting on the ID Verifications page. Free rewards unlock once it is approved.` : `${name} is a new player and has not verified their birthday yet. Free rewards unlock after that.` }
-  : status.leftPoints === 0 ? { code: 'BONUS_LIMIT', message: `${name} is Bronze and already got ${money(BRONZE_DOLLARS)} of free rewards.${status.resetsOn ? ` It starts again on ${dayText(status.resetsOn)}.` : ''}` } : null);
+  : status.leftPoints === 0 && !noLimit ? { code: 'BONUS_LIMIT', message: `${name} is Bronze and already got ${money(BRONZE_DOLLARS)} of free rewards.${status.resetsOn ? ` It starts again on ${dayText(status.resetsOn)}.` : ''}` } : null);
 
 const REFUNDED_SQL = `EXISTS (SELECT 1 FROM payfe_transactions refund WHERE refund.refund_of_reference_id = p.reference_id
   AND refund.kind = 'refund' AND LOWER(refund.transaction_status) = 'completed')`;
@@ -123,8 +125,8 @@ async function readPlayer(conn, phone, gameRoomId, now) {
        (SELECT COALESCE(SUM(points), 0) FROM customer_points_ledger WHERE phone = ? AND game_room_id = ? AND created_at >= ${local})
          + (SELECT COALESCE(SUM(points), 0) FROM daily_spins WHERE phone = ? AND game_room_id = ? AND created_at >= ${local})
          + (SELECT COALESCE(SUM(points), 0) FROM mini_game_runs WHERE phone = ? AND game_room_id = ? AND created_at >= ${local})
-         + (SELECT COALESCE(SUM(points), 0) FROM feed_comment_awards WHERE phone = ? AND game_room_id = ? AND created_at >= ${local} AND status = 'given')
-         + (SELECT COALESCE(SUM(points), 0) FROM promo_awards WHERE phone = ? AND game_room_id = ? AND created_at >= ${local} AND status = 'given')
+         + (SELECT COALESCE(SUM(points), 0) FROM feed_comment_awards WHERE phone = ? AND game_room_id = ? AND created_at >= ${local} AND status = 'given' AND outside_limit = 0)
+         + (SELECT COALESCE(SUM(points), 0) FROM promo_awards WHERE phone = ? AND game_room_id = ? AND created_at >= ${local} AND status = 'given' AND outside_limit = 0)
          + (SELECT COALESCE(SUM(inviter_points), 0) FROM referrals WHERE inviter_phone = ? AND game_room_id = ? AND rewarded_at_utc >= ? AND status = 'rewarded')
          + (SELECT COALESCE(SUM(friend_points), 0) FROM referrals WHERE friend_phone = ? AND game_room_id = ? AND rewarded_at_utc >= ? AND status = 'rewarded') AS points,
        (SELECT COALESCE(SUM(amount), 0) FROM birthday_freeplay_grants WHERE customer_phone = ? AND game_room_id = ? AND given_at >= ${local} AND status = 'given') AS birthday`,

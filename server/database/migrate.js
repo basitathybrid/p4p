@@ -2341,6 +2341,15 @@ const MIGRATIONS = [
       await conn.query('ALTER TABLE signup_sessions ADD COLUMN wants_account TINYINT(1) NOT NULL DEFAULT 0');
     },
   },
+  {
+    // Promos that skip the $25 limit of Bronze players: their points are not counted in it (see bonusRules.js).
+    id: '100_promos_outside_limit',
+    async up(conn) {
+      await conn.query('ALTER TABLE promo_awards ADD COLUMN outside_limit TINYINT(1) NOT NULL DEFAULT 0');
+      await conn.query('ALTER TABLE feed_comment_awards ADD COLUMN outside_limit TINYINT(1) NOT NULL DEFAULT 0');
+      await conn.query('ALTER TABLE feed_comment_rewards ADD COLUMN no_limit TINYINT(1) NOT NULL DEFAULT 0');
+    },
+  },
 ];
 
 async function migrateDatabase() {

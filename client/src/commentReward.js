@@ -37,7 +37,7 @@ export function rewardView(reward) {
 
 // ---------- Promos page ----------
 
-export const draftNumbers = ({ amount, spots, days, hours, minutes }) => ({ amount: Number(amount), spots: Number(spots), days: Number(days) || 0, hours: Number(hours) || 0, minutes: Number(minutes) || 0 })
+export const draftNumbers = ({ amount, spots, days, hours, minutes, noLimit }) => ({ noLimit: Boolean(noLimit), amount: Number(amount), spots: Number(spots), days: Number(days) || 0, hours: Number(hours) || 0, minutes: Number(minutes) || 0 })
 export const draftMinutes = ({ days, hours, minutes }) => (Number(days) || 0) * 1440 + (Number(hours) || 0) * 60 + (Number(minutes) || 0)
 
 export function draftProblem({ body, ...draft }) {

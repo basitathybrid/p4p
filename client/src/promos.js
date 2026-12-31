@@ -3,6 +3,9 @@
 export const PROMO_NAMES = { first_players: 'First Players Bonus', happy_hour: 'Happy Hour', login_bonus: 'Login Bonus' }
 export const PROMO_PICTURES = { first_players: 'promos', happy_hour: 'happyHour', login_bonus: 'rewards' }
 export const DAY_NAMES = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+// Whether a promo skips the $25 of free rewards a Bronze player can get in 30 days.
+export const TIER_LIMIT = [{ value: true, label: 'Full points for every tier' }, { value: false, label: 'Keep the Bronze limit' }]
+export const limitHint = (noLimit) => (noLimit ? 'Bronze players get the full points too, on top of their $25 in 30 days.' : 'Bronze players get at most $25 of free rewards in 30 days, all rewards together.')
 export const TIMES = [{ value: 1, label: 'Once' }, { value: 2, label: 'Twice' }, { value: 0, label: 'Every deposit' }]
 
 const number = (value) => Number(value || 0).toLocaleString('en-US')
@@ -25,7 +28,8 @@ export function daysText({ days, lastDay }, today) {
   return lastDay ? `${names} until ${shortDay(lastDay)}` : names
 }
 
-const oftenText = (kind, times) => {
+const oftenText = (kind, times, noLimit) => [howOften(kind, times), noLimit && 'full points for every tier'].filter(Boolean).join(', ')
+const howOften = (kind, times) => {
   const daily = kind === 'happy_hour' ? ' a day' : ''
   if (times === 0) return 'You get it on every deposit'
   return times === 2 ? `Up to 2 times${daily} for each player` : `Once${daily} for each player`
@@ -45,16 +49,16 @@ export function offerText(promo) {
 export function usualOffer(promo) {
   const { kind, points, minDeposit, players, times } = promo
   if (kind === 'login_bonus') {
-    return { title: players === 1 ? `The first player to log in gets ${number(points)} points` : `First ${number(players)} players to log in get ${number(points)} points each`, text: 'Just for logging in. One time for each player.', often: '' }
+    return { title: players === 1 ? `The first player to log in gets ${number(points)} points` : `First ${number(players)} players to log in get ${number(points)} points each`, text: 'Just for logging in. One time for each player.', often: promo.noLimit ? 'Full points for every tier' : '' }
   }
   const send = `Deposit ${formatMoney(minDeposit)} or more at once`
   if (kind === 'first_players') {
-    return { title: players === 1 ? `The first player gets ${number(points)} points` : `First ${number(players)} players get ${number(points)} points each`, text: promo.placesLeft === 0 ? `${send}.` : `${send} to claim your spot.`, often: oftenText(kind, times) }
+    return { title: players === 1 ? `The first player gets ${number(points)} points` : `First ${number(players)} players get ${number(points)} points each`, text: promo.placesLeft === 0 ? `${send}.` : `${send} to claim your spot.`, often: oftenText(kind, times, promo.noLimit) }
   }
   return {
     title: `Get ${number(points)} points this happy hour`,
     text: `${send}, ${hourLabel(promo.fromHour)} to ${hourLabel(promo.toHour)} US Eastern.`,
-    often: oftenText(kind, times),
+    often: oftenText(kind, times, promo.noLimit),
   }
 }
 
@@ -147,7 +151,7 @@ export const toDraft = ({ enabled, rules }) => ({
 })
 
 export function fromDraft(kind, draft) {
-  const body = { enabled: draft.enabled, players: Number(draft.players || 0), minDeposit: Number(draft.minDeposit), points: Number(draft.points), times: draft.times, approval: draft.approval, title: draft.title.trim() }
+  const body = { enabled: draft.enabled, players: Number(draft.players || 0), minDeposit: Number(draft.minDeposit), points: Number(draft.points), times: draft.times, approval: draft.approval, noLimit: draft.noLimit, title: draft.title.trim() }
   return kind === 'happy_hour' ? { ...body, fromHour: draft.fromHour, toHour: draft.toHour, days: draft.days, lastDay: draft.lastDay || null } : body
 }
 

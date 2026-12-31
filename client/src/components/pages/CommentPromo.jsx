@@ -2,12 +2,12 @@ import { useCallback, useEffect, useState } from 'react'
 import { MAX_POST_LENGTH, feedRequest, timeAgo } from '../../feedApi'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { costText, draftMinutes, draftNumbers, draftProblem, liveText, offerText, timeLeft } from '../../commentReward'
-import { formatMoney, formatPoints, matchesSearch } from '../../promos'
+import { TIER_LIMIT, formatMoney, formatPoints, limitHint, matchesSearch } from '../../promos'
 import { Icon } from '../ui/Icon'
 import { TilePicture } from '../ui/PageTitle'
 import { useViewOnly } from '../../viewOnly'
 import { useCountdown } from '../../useCountdown'
-import { PromoShell, PromoTiles } from './PromoShell'
+import { Choice, PromoShell, PromoTiles, TierLine } from './PromoShell'
 
 // Promos page: the comment reward. The supervisor writes a post and switches it on, which posts it
 // to the community feed. Switching it off ends the reward; the post stays.
@@ -15,7 +15,7 @@ import { PromoShell, PromoTiles } from './PromoShell'
 const ROLE = 'supervisor'
 const FIELDS = [['amount', 'Reward', 3], ['spots', 'Players', 4]]
 const LENGTH = [['days', 'Days', 2], ['hours', 'Hours', 2], ['minutes', 'Minutes', 2]]
-const EMPTY = { body: '', amount: '5', spots: '100', days: '3', hours: '', minutes: '' }
+const EMPTY = { body: '', amount: '5', spots: '100', days: '3', hours: '', minutes: '', noLimit: false }
 
 export function useCommentRewards(enabled) {
   const [data, setData] = useState(null)
@@ -79,6 +79,7 @@ export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners, ope
               { icon: 'check', label: 'Spots Left', value: formatPoints(Math.max(0, running.spots - running.taken)) },
               { icon: 'calendar', label: 'Ends In', value: timeLeft(running.secondsLeft) },
             ]} />
+            <TierLine noLimit={running.noLimit} />
             <div className="pm-post"><b>Your post</b><p>{running.body}</p></div>
           </>
         ) : !viewOnly && (
@@ -107,6 +108,7 @@ export function CommentPromo({ rewards, pointsPerDollar, onSaved, onWinners, ope
                 ))}
               </div>
             </fieldset>
+            <Choice label="Tier limit" options={TIER_LIMIT} value={draft.noLimit} onChange={(noLimit) => change({ noLimit })} hint={limitHint(draft.noLimit)} />
             {!draftProblem({ ...draft, body: 'x' }) && <p className="pm-cost">Players see: {offerText(draftNumbers(draft))}, ends in {timeLeft(draftMinutes(draft) * 60)}<br />{costText(draft, pointsPerDollar)}</p>}
           </>
         )}

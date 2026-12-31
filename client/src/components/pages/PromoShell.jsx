@@ -72,6 +72,24 @@ export function PromoListHead({ count, search, setSearch, show, setShow }) {
   )
 }
 
+// One of a few answers, as buttons in a row.
+export function Choice({ label, options, value, onChange, hint }) {
+  return (
+    <fieldset className="pm-choice">
+      <legend>{label}</legend>
+      <div>
+        {options.map((option) => (
+          <button key={String(option.value)} type="button" className={option.value === value ? 'is-on' : undefined} aria-pressed={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>
+        ))}
+      </div>
+      {hint && <small>{hint}</small>}
+    </fieldset>
+  )
+}
+
+// Under a promo's settings: whether it skips the $25 limit of Bronze players.
+export const TierLine = ({ noLimit }) => <p className="pm-tier"><Icon name={noLimit ? 'check' : 'lock'} /> {noLimit ? 'Full points for every tier' : 'Bronze players: up to $25 in 30 days'}</p>
+
 export const OFF_FIRST = 'Switch it off first. Only a hidden promo can be removed.'
 
 // Swiping a promo to the right (or dragging it with a mouse) shows Remove. `onRemove` takes it off

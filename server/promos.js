@@ -51,10 +51,14 @@ const ALL_DAYS = [0, 1, 2, 3, 4, 5, 6];
 const MAX_TITLE = 60;
 
 const DEFAULTS = {
-  first_players: { players: 300, minDeposit: 100, points: 1000, times: 1, approval: false, title: '' },
-  happy_hour: { players: 0, minDeposit: 50, points: 3000, times: 1, approval: false, title: '', fromHour: 20, toHour: 21, days: ALL_DAYS, lastDay: null },
-  login_bonus: { players: 50, minDeposit: 0, points: 500, times: 1, approval: false, title: '' },
+  first_players: { players: 300, minDeposit: 100, points: 1000, times: 1, approval: false, noLimit: false, title: '' },
+  happy_hour: { players: 0, minDeposit: 50, points: 3000, times: 1, approval: false, noLimit: true, title: '', fromHour: 20, toHour: 21, days: ALL_DAYS, lastDay: null },
+  login_bonus: { players: 50, minDeposit: 0, points: 500, times: 1, approval: false, noLimit: false, title: '' },
 };
+
+// Every tier gets the full points, also a Bronze player whose $25 of free rewards are used up. Rules
+// from before this setting have no answer: then the usual one of the promo counts.
+const skipsLimit = (kind, rules) => rules.noLimit ?? DEFAULTS[kind].noLimit;
 
 const wall = (date) => toEasternWallTime(date.toISOString());
 const minutesBefore = (date, minutes) => new Date(date.getTime() - minutes * 60000);
@@ -70,13 +74,14 @@ const whole = (value, min, max) => Number.isSafeInteger(value) && value >= min &
 function readSettings(kind, body, today = easternDateString()) {
   if (typeof body?.enabled !== 'boolean') return { error: 'Choose whether the promo is on or off.' };
   const login = kind === 'login_bonus';
-  const rules = { players: body.players, minDeposit: login ? 0 : body.minDeposit, points: body.points, times: login ? 1 : body.times, approval: login ? false : body.approval, title: body.title ?? '' };
+  const rules = { players: body.players, minDeposit: login ? 0 : body.minDeposit, points: body.points, times: login ? 1 : body.times, approval: login ? false : body.approval, noLimit: body.noLimit ?? DEFAULTS[kind].noLimit, title: body.title ?? '' };
   if (kind !== 'happy_hour' && !whole(rules.players, 1, 100000)) return { error: 'The number of players must be a whole number from 1 to 100,000.' };
   if (kind === 'happy_hour' && !whole(rules.players, 0, 100000)) return { error: 'The most players a day must be a whole number up to 100,000, or empty for no limit.' };
   if (!login && !whole(rules.minDeposit, 1, 100000)) return { error: 'The minimum deposit must be a whole dollar amount from $1 to $100,000.' };
   if (!whole(rules.points, 1, 1000000)) return { error: 'The points must be a whole number from 1 to 1,000,000.' };
   if (![0, 1, 2].includes(rules.times)) return { error: 'Choose how often each player gets it.' };
   if (typeof rules.approval !== 'boolean') return { error: 'Choose how the points are given.' };
+  if (typeof rules.noLimit !== 'boolean') return { error: 'Choose whether every tier gets the full points.' };
   if (typeof rules.title !== 'string') return { error: 'The title must be text.' };
   rules.title = rules.title.replace(/\s+/g, ' ').trim();
   if ([...rules.title].length > MAX_TITLE) return { error: `The title can have at most ${MAX_TITLE} characters.` };
@@ -176,7 +181,7 @@ function decide({ runs, deposits, awards, settledUntil, blocked = new Map() }) {
           : !isCompleted(deposit.status) ? (/refund/i.test(deposit.status) ? 'refunded' : 'not_completed')
             : state.removed.has(deposit.phone) ? 'removed'
               : player && rules.times && player.count >= rules.times ? 'had_it'
-                : blocked.has(deposit.phone) ? blocked.get(deposit.phone)
+                : blocked.has(deposit.phone) && !(blocked.get(deposit.phone) === 'limit' && skipsLimit(run.kind, rules)) ? blocked.get(deposit.phone)
                 : !player && limit && state.players.size >= limit ? 'full'
                   : null;
       if (reason) missed.push({ runId: run.id, deposit, reason, minDeposit: rules.minDeposit });
@@ -192,7 +197,7 @@ function decide({ runs, deposits, awards, settledUntil, blocked = new Map() }) {
     const place = seat(best.state, deposit.phone, free);
     won.push({
       runId: best.run.id, kind: best.run.kind, day, transactionId: deposit.id, phone: deposit.phone, at: deposit.at,
-      sent: deposit.sent, points: best.rules.points, place,
+      sent: deposit.sent, points: best.rules.points, place, outsideLimit: skipsLimit(best.run.kind, best.rules),
       status: deposit.at > settledUntil && !givesAtOnce(best.run) ? 'checking' : best.rules.approval ? 'waiting' : 'given',
     });
   }
@@ -223,7 +228,7 @@ const readRun = (row) => ({ id: Number(row.id), kind: row.kind, from: row.starte
 const RUN_SQL = `SELECT id, kind, versions, started_by, ended_by, DATE_FORMAT(started_at, '%Y-%m-%d %H:%i:%s') AS started_at,
   DATE_FORMAT(ended_at, '%Y-%m-%d %H:%i:%s') AS ended_at FROM promo_runs`;
 const AWARD_SQL = `SELECT id, run_id AS runId, kind, DATE_FORMAT(promo_day, '%Y-%m-%d') AS day, transaction_id AS transactionId, phone,
-  DATE_FORMAT(deposited_at, '%Y-%m-%d %H:%i:%s') AS at, deposit, points, place, status, decided_by AS decidedBy FROM promo_awards`;
+  DATE_FORMAT(deposited_at, '%Y-%m-%d %H:%i:%s') AS at, deposit, points, place, status, decided_by AS decidedBy, outside_limit = 1 AS outsideLimit FROM promo_awards`;
 
 async function getPromo(conn, gameRoomId, kind) {
   const [[row]] = await conn.query('SELECT enabled, rules, run_id, updated_by FROM promo_settings WHERE game_room_id = ? AND kind = ?', [gameRoomId, kind]);
@@ -387,11 +392,12 @@ async function hadLoginBonus(conn, gameRoomId, phone) {
 // Returns why the $25 rules hold it back ('locked', 'id' or 'limit'), else null. They take no place then,
 // and get it when they are allowed to while there still is one.
 async function giveLoginBonus(gameRoomId, phone, now = new Date()) {
-  if (!(await getPromo(db, gameRoomId, 'login_bonus')).enabled || await hadLoginBonus(db, gameRoomId, phone)) return null;
+  const on = await getPromo(db, gameRoomId, 'login_bonus');
+  if (!on.enabled || await hadLoginBonus(db, gameRoomId, phone)) return null;
   const [[member]] = await db.query("SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ? AND status = 'approved'", [phone, gameRoomId]);
   if (!member) return null;
   const bonus = await bonusStatus(db, phone, gameRoomId);
-  if (!allowed(bonus, 1)) return heldBy(bonus);
+  if (!allowed(bonus, 1, on.rules.noLimit)) return heldBy(bonus, on.rules.noLimit);
   // Busy: the app asks again within a minute.
   await withRoomLock(gameRoomId, 2, async (conn) => {
     const promo = await getPromo(conn, gameRoomId, 'login_bonus');
@@ -399,7 +405,7 @@ async function giveLoginBonus(gameRoomId, phone, now = new Date()) {
     const [[row]] = await conn.query(`${RUN_SQL} WHERE id = ?`, [promo.runId]);
     const run = readRun(row);
     if (await finishWhenFull(conn, gameRoomId, run, now)) return;
-    const points = allowed(await bonusStatus(conn, phone, gameRoomId), promo.rules.points);
+    const points = allowed(await bonusStatus(conn, phone, gameRoomId), promo.rules.points, promo.rules.noLimit);
     if (!points) return;
     const [holders] = await conn.query("SELECT place FROM promo_awards WHERE run_id = ? AND place IS NOT NULL", [run.id]);
     const used = new Set(holders.map((holder) => holder.place));
@@ -407,9 +413,9 @@ async function giveLoginBonus(gameRoomId, phone, now = new Date()) {
     while (used.has(place)) place += 1;
     const at = wall(now);
     const [saved] = await conn.query(
-      `INSERT INTO promo_awards (game_room_id, run_id, kind, promo_day, transaction_id, phone, deposited_at, deposit, points, place, status)
-       VALUES (?, ?, 'login_bonus', ?, ?, ?, ?, 0, ?, ?, 'given')`,
-      [gameRoomId, run.id, at.slice(0, 10), loginAwardId(phone), phone, at, points, place],
+      `INSERT INTO promo_awards (game_room_id, run_id, kind, promo_day, transaction_id, phone, deposited_at, deposit, points, place, status, outside_limit)
+       VALUES (?, ?, 'login_bonus', ?, ?, ?, ?, 0, ?, ?, 'given', ?)`,
+      [gameRoomId, run.id, at.slice(0, 10), loginAwardId(phone), phone, at, points, place, promo.rules.noLimit],
     );
     await tellWinner(conn, gameRoomId, { id: saved.insertId, kind: 'login_bonus', phone, points, deposit: 0 }, now);
     await finishWhenFull(conn, gameRoomId, run, now);
@@ -456,19 +462,19 @@ async function processRoom(conn, gameRoomId, now) {
   const storedById = new Map(stored.map((award) => [award.transactionId, award]));
   const askFor = new Map();
   for (const award of won) {
-    // No more than what is left of a Bronze player's month; two awards at once count together.
-    if (award.status === 'given') award.points = allowed(await bonusStatus(conn, award.phone, gameRoomId), award.points);
+    // No more than what is left of a Bronze player's month, unless the promo skips that limit; two awards at once count together.
+    if (award.status === 'given') award.points = allowed(await bonusStatus(conn, award.phone, gameRoomId), award.points, award.outsideLimit);
     if (!award.points) continue;
     totals[award.status] += 1;
     const old = storedById.get(award.transactionId);
     storedById.delete(award.transactionId);
     if (old && old.status === award.status && Number(old.runId) === award.runId && old.place === award.place && Number(old.points) === award.points && cents(old.deposit) === cents(award.sent)) continue;
     const [saved] = await conn.query(
-      `INSERT INTO promo_awards (game_room_id, run_id, kind, promo_day, transaction_id, phone, deposited_at, deposit, points, place, status)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `INSERT INTO promo_awards (game_room_id, run_id, kind, promo_day, transaction_id, phone, deposited_at, deposit, points, place, status, outside_limit)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id), run_id = VALUES(run_id), kind = VALUES(kind), promo_day = VALUES(promo_day), phone = VALUES(phone),
-         deposited_at = VALUES(deposited_at), deposit = VALUES(deposit), points = VALUES(points), place = VALUES(place), status = VALUES(status), decided_by = NULL`,
-      [gameRoomId, award.runId, award.kind, award.day, award.transactionId, award.phone, award.at, award.sent, award.points, award.place, award.status],
+         deposited_at = VALUES(deposited_at), deposit = VALUES(deposit), points = VALUES(points), place = VALUES(place), status = VALUES(status), outside_limit = VALUES(outside_limit), decided_by = NULL`,
+      [gameRoomId, award.runId, award.kind, award.day, award.transactionId, award.phone, award.at, award.sent, award.points, award.place, award.status, award.outsideLimit],
     );
     if (award.status === 'given') await tellWinner(conn, gameRoomId, { ...award, id: saved.insertId, deposit: award.sent }, now);
     if (award.status === 'waiting') askFor.set(award.runId, award.kind);
@@ -567,7 +573,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
         continue;
       }
       promos.push({
-        kind, picture: pictures[kind] || null, title: rules.title, players: rules.players, minDeposit: rules.minDeposit, points: rules.points, times: rules.times,
+        kind, picture: pictures[kind] || null, title: rules.title, players: rules.players, minDeposit: rules.minDeposit, points: rules.points, times: rules.times, noLimit: rules.noLimit,
         placesLeft: rules.players ? Math.max(0, rules.players - await placesTaken(db, gameRoomId, promo, today)) : null,
         ...(next ? { fromHour: rules.fromHour, toHour: rules.toHour, days: rules.days, lastDay: rules.lastDay, ...next } : {}),
         ...(kind === 'login_bonus' && held ? { held } : {}),
@@ -758,7 +764,7 @@ router.post('/runs/:id/approve', requireSupervisorAuth, requireMaster, express.j
       // One by one, so a player's awards count together; who can have nothing now keeps waiting.
       const rows = [];
       for (const award of waiting) {
-        award.points = allowed(await bonusStatus(conn, award.phone, gameRoomId), Number(award.points));
+        award.points = allowed(await bonusStatus(conn, award.phone, gameRoomId), Number(award.points), Boolean(award.outsideLimit));
         if (!award.points) continue;
         await conn.query("UPDATE promo_awards SET status = 'given', points = ?, decided_by = ? WHERE id = ? AND status = 'waiting'", [award.points, actorName(req), award.id]);
         await tellWinner(conn, gameRoomId, award, now);
@@ -806,9 +812,9 @@ router.post('/awards/:id/:action', requireSupervisorAuth, requireMaster, async (
       }
       if (action !== 'remove') {
         const bonus = await bonusStatus(conn, award.phone, gameRoomId);
-        const blocked = staffRefusal(bonus, 'This player');
+        const blocked = staffRefusal(bonus, 'This player', Boolean(award.outsideLimit));
         if (blocked) return [409, blocked.code, blocked.message];
-        award.points = allowed(bonus, Number(award.points));
+        award.points = allowed(bonus, Number(award.points), Boolean(award.outsideLimit));
       }
       await conn.query('UPDATE promo_awards SET status = ?, place = ?, points = ?, decided_by = ? WHERE id = ?', [action === 'remove' ? 'removed' : 'given', place, award.points, actorName(req), award.id]);
       if (action !== 'remove') await tellWinner(conn, gameRoomId, award, now);

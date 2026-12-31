@@ -24,18 +24,19 @@ const count = (value) => Number(value).toLocaleString('en-US');
 // The reward from the new post form: null without one, or what is wrong with it.
 function readReward(input) {
   if (input === undefined || input === null) return { reward: null };
-  const { amount, spots, days = 0, hours = 0, minutes = 0 } = input;
+  const { amount, spots, days = 0, hours = 0, minutes = 0, noLimit = false } = input;
   if (!whole(amount, LIMITS.amount)) return { error: `The reward must be a whole number of dollars from 1 to ${LIMITS.amount}.` };
   if (!whole(spots, LIMITS.spots)) return { error: `The number of players must be a whole number from 1 to ${count(LIMITS.spots)}.` };
   // Each box may be empty (0), together they are at least a minute and at most LIMITS.days.
   const length = [days, hours, minutes].every((value) => Number.isSafeInteger(value) && value >= 0) ? days * 1440 + hours * 60 + minutes : 0;
   if (!whole(length, LIMITS.days * 1440)) return { error: `The reward must run from 1 minute to ${LIMITS.days} days.` };
-  return { reward: { amount, spots, minutes: length } };
+  if (typeof noLimit !== 'boolean') return { error: 'Choose whether every tier gets the full points.' };
+  return { reward: { amount, spots, minutes: length, noLimit } };
 }
 
 const offer = ({ amount, spots }) => (spots === 1 ? `First to comment gets $${amount}` : `First ${count(spots)} to comment get $${amount}`);
 
-const REWARD_COLUMNS = `r.post_id, r.amount_dollars AS amount, r.points, r.spots, r.stopped_at IS NOT NULL AS stopped,
+const REWARD_COLUMNS = `r.post_id, r.amount_dollars AS amount, r.points, r.spots, r.stopped_at IS NOT NULL AS stopped, r.no_limit,
   TIMESTAMPDIFF(SECOND, NOW(), r.ends_at) AS seconds_left`;
 
 function stateOf(row, taken) {
@@ -49,6 +50,7 @@ function mapReward(row, taken, mine) {
     amount: Number(row.amount), points: Number(row.points), spots: Number(row.spots), taken,
     state: stateOf(row, taken),
     secondsLeft: Math.max(0, Number(row.seconds_left)),
+    noLimit: Boolean(Number(row.no_limit)), // every tier gets the full points (see bonusRules.js)
     mine: mine ? { place: mine.status === 'given' ? Number(mine.place) : null, points: Number(mine.points), takenBack: mine.status !== 'given' } : null,
   };
 }
@@ -66,12 +68,12 @@ async function isRunning(conn, gameRoomId) {
 
 const stopReward = (conn, postId, by) => conn.query('UPDATE feed_comment_rewards SET stopped_at = NOW(), stopped_by = ? WHERE post_id = ? AND stopped_at IS NULL', [by, postId]);
 
-async function addReward(conn, gameRoomId, postId, { amount, spots, minutes }, by) {
+async function addReward(conn, gameRoomId, postId, { amount, spots, minutes, noLimit }, by) {
   const { pointsPerDollar } = await loadConfig(conn, gameRoomId);
   await conn.query(
-    `INSERT INTO feed_comment_rewards (post_id, game_room_id, amount_dollars, points, spots, ends_at, created_by)
-     VALUES (?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ? MINUTE), ?)`,
-    [postId, gameRoomId, amount, amount * pointsPerDollar, spots, minutes, by],
+    `INSERT INTO feed_comment_rewards (post_id, game_room_id, amount_dollars, points, spots, ends_at, created_by, no_limit)
+     VALUES (?, ?, ?, ?, ?, DATE_ADD(NOW(), INTERVAL ? MINUTE), ?, ?)`,
+    [postId, gameRoomId, amount, amount * pointsPerDollar, spots, minutes, by, noLimit],
   );
 }
 
@@ -92,8 +94,10 @@ async function rewardsOf(postIds, phone, conn = db) {
   // A player who can get nothing free now reads that on the post, before commenting for it.
   if (phone && [...rewards.values()].some((reward) => reward.state === 'open' && !reward.mine)) {
     const bonus = await bonusStatus(conn, phone, rows[0].game_room_id);
-    const blocked = heldBy(bonus);
-    if (blocked) for (const reward of rewards.values()) reward.blocked = blocked;
+    for (const reward of rewards.values()) {
+      const blocked = heldBy(bonus, reward.noLimit);
+      if (blocked) reward.blocked = blocked;
+    }
   }
   return rewards;
 }
@@ -133,12 +137,12 @@ async function commentAndReward({ gameRoomId, postId, phone, insertComment }) {
       const used = await usedPlaces(conn, postId);
       // Nobody takes a spot without getting something: locked, or a Bronze player's month is full.
       const bonus = !before && stateOf(row, used.size) === 'open' ? await bonusStatus(conn, phone, gameRoomId) : null;
-      const points = bonus ? allowed(bonus, Number(row.points)) : 0;
+      const points = bonus ? allowed(bonus, Number(row.points), Boolean(Number(row.no_limit))) : 0;
       if (points) {
         const place = firstFree(used);
         await conn.query(
-          "INSERT INTO feed_comment_awards (post_id, game_room_id, phone, comment_id, place, points, status) VALUES (?, ?, ?, ?, ?, ?, 'given')",
-          [postId, gameRoomId, phone, commentId, place, points],
+          "INSERT INTO feed_comment_awards (post_id, game_room_id, phone, comment_id, place, points, status, outside_limit) VALUES (?, ?, ?, ?, ?, ?, 'given', ?)",
+          [postId, gameRoomId, phone, commentId, place, points, Number(row.no_limit)],
         );
         await tellPlayer(conn, gameRoomId, phone, postId, {
           title: `You got ${count(points)} points 🎉`, type: 'success', eventKey: `comment-reward:${postId}:given`,

@@ -192,7 +192,7 @@ test('The $25 rules, in everything that gives something free', { skip: !ready &&
   assert.equal((await status(BEN)).left, 10);
 
   // A promo gives what is left, not more.
-  const happy = { enabled: true, players: 0, minDeposit: 50, points: 3000, times: 0, approval: false, title: '', fromHour: 0, toHour: 24, days: [0, 1, 2, 3, 4, 5, 6], lastDay: null };
+  const happy = { enabled: true, players: 0, minDeposit: 50, points: 3000, times: 0, approval: false, noLimit: false, title: '', fromHour: 0, toHour: 24, days: [0, 1, 2, 3, 4, 5, 6], lastDay: null };
   assert.equal((await call('PUT', 'promos/happy_hour', staff, happy)).status, 200);
   await db.query("UPDATE promo_runs SET started_at = DATE_SUB(started_at, INTERVAL 1 HOUR), versions = JSON_SET(versions, '$[0].at', '2026-01-01 00:00:00')");
   const send = (phone, id, minutesAgo) => db.query("INSERT INTO transactions (transaction_id, phone, transaction_type, transaction_datetime, transaction_amount, transaction_status, gr_name, game_room_id, source) VALUES (?, ?, 'send', ?, 60, 'Completed', '6326749', 1, 'csv')", [id, phone, toEasternWallTime(new Date(Date.now() - minutesAgo * 60000).toISOString())]);
@@ -206,6 +206,47 @@ test('The $25 rules, in everything that gives something free', { skip: !ready &&
   assert.equal(await points(BEN), 2500);
   assert.equal((await call('POST', 'spin', ben)).body.code, 'BONUS_LIMIT');
   assert.equal((await call('GET', 'spin/me', ben)).body.spin, null);
+
+  // ---------- Promos that skip the limit: Ben has nothing left, and still gets the full points ----------
+  assert.equal((await call('PUT', 'promos/happy_hour', staff, { ...happy, noLimit: 'yes' })).status, 400);
+  assert.equal((await call('PUT', 'promos/happy_hour', staff, { ...happy, noLimit: true })).body.promo.rules.noLimit, true);
+  await send(BEN, 'it-bonus-p3', -1);
+  await processPromos();
+  await processPromos();
+  assert.deepEqual([await points(BEN), (await status(BEN)).left, (await status(BEN)).used], [5500, 0, 25]); // 3,000 more, not counted in the $25
+  assert.equal((await call('POST', 'spin', ben)).body.code, 'BONUS_LIMIT'); // everything else keeps the limit
+  // After approval: waits with the full points and is given in full, also when it is taken back and given again.
+  assert.equal((await call('PUT', 'promos/happy_hour', staff, { ...happy, noLimit: true, approval: true })).status, 200);
+  await db.query("UPDATE promo_runs SET versions = JSON_SET(versions, '$[2].at', ?)", [toEasternWallTime(new Date(Date.now() + 90000).toISOString())]);
+  await send(BEN, 'it-bonus-p4', -2);
+  await processPromos();
+  const waiting = await one("SELECT id, points FROM promo_awards WHERE phone = ? AND status = 'waiting'", [BEN]);
+  assert.equal(Number(waiting.points), 3000);
+  for (const action of ['approve', 'remove', 'restore']) assert.equal((await call('POST', `promos/awards/${waiting.id}/${action}`, staff)).status, 200);
+  assert.deepEqual([await points(BEN), (await status(BEN)).left], [8500, 0]);
+  // The login bonus and the comment reward have the same switch.
+  const login = { enabled: true, players: 5, points: 700, title: '' };
+  assert.equal((await call('PUT', 'promos/login_bonus', staff, login)).body.promo.rules.noLimit, false);
+  assert.equal((await call('GET', 'promos/me', ben)).body.promos.find((promo) => promo.kind === 'login_bonus').held, 'limit');
+  assert.equal((await call('PUT', 'promos/login_bonus', staff, { ...login, noLimit: true })).status, 200);
+  await call('GET', 'promos/me', ben);
+  assert.equal(await points(BEN), 9200);
+  await call('POST', `feed/manage/rewards/${post}/stop`, staff);
+  const free = (await call('POST', 'feed/posts', staff, { body: 'Again', reward: { amount: 6, spots: 5, days: 1, noLimit: true } })).body.post;
+  assert.equal(free.reward.noLimit, true);
+  await call('POST', `feed/posts/${free.id}/comments`, ben, { body: 'Me' });
+  assert.deepEqual([await points(BEN), (await status(BEN)).left], [9800, 0]);
+  // The $25 loaded and the ID check still come first.
+  const { allowed, decide, heldBy } = require('./bonusRules');
+  const player = { loaded: 24, byHand: false, tier: 'Bronze', usedPoints: 0, birthdayDollars: 0, pointsPerDollar: 100 };
+  assert.deepEqual([allowed(decide(player), 3000, true), heldBy(decide(player), true)], [0, 'locked']);
+  assert.deepEqual([allowed(decide({ ...player, loaded: 50, idCheck: 'needed' }), 3000, true), heldBy(decide({ ...player, loaded: 50, idCheck: 'needed' }), true)], [0, 'id']);
+  // Back to where Ben was, for what follows.
+  await db.query("DELETE FROM promo_awards WHERE transaction_id IN ('it-bonus-p3', 'it-bonus-p4') OR kind = 'login_bonus'");
+  await db.query("DELETE FROM transactions WHERE transaction_id IN ('it-bonus-p3', 'it-bonus-p4')");
+  await db.query('DELETE FROM feed_comment_awards WHERE post_id = ?', [free.id]);
+  await db.query("UPDATE promo_settings SET enabled = 0 WHERE kind = 'login_bonus'");
+  assert.deepEqual([await points(BEN), (await status(BEN)).left], [2500, 0]);
 
   // Birthday money is part of the same $25.
   const grant = async (phone) => (await db.query('INSERT INTO birthday_freeplay_grants (customer_phone, grant_year, birthday_date, game_room_id) VALUES (?, ?, ?, 1)', [phone, Number(easternDateString().slice(0, 4)), easternDateString()]))[0].insertId;

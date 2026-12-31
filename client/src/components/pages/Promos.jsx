@@ -8,7 +8,7 @@ import { useMasterAccess } from '../../bannerAccess'
 import { ViewOnlyNote } from '../ui/MasterOnly'
 import { ViewOnlyContext, useViewOnly } from '../../viewOnly'
 import { notifyAuditLogUpdated } from '../../auditEvents'
-import { DAY_NAMES, MAX_TITLE, PROMO_NAMES, PROMO_PICTURES, TIMES, cardState, clockLabel, costText, daysText, dollarsToPoints, draftProblem, entriesText, formatMoney, formatPoints, fromDraft, groupWinners, hourLabel, matchesSearch, pointsToDollars, reasonText, toDraft, usualOffer } from '../../promos'
+import { DAY_NAMES, MAX_TITLE, PROMO_NAMES, PROMO_PICTURES, TIER_LIMIT, TIMES, cardState, clockLabel, costText, daysText, dollarsToPoints, draftProblem, entriesText, formatMoney, formatPoints, fromDraft, groupWinners, hourLabel, limitHint, matchesSearch, pointsToDollars, reasonText, toDraft, usualOffer } from '../../promos'
 import { useRoomFeatures, isOn } from '../../roomFeatures'
 import { AppLayout } from '../layout/AppLayout'
 import { GlobalLoader } from '../ui/GlobalLoader'
@@ -19,7 +19,7 @@ import { PromoCard, useMyPromos } from '../ui/PromoCard'
 import { PromoPictureEditor } from '../ui/PromoPictureEditor'
 import { CommentPromo, CommentWinners, useCommentRewards } from './CommentPromo'
 import { ChampionshipBoard, ChampionshipPromo, useChampionship } from './ChampionshipPromo'
-import { OFF_FIRST, CreatePromo, PromoListHead, PromoShell, PromoTiles, PromosHero } from './PromoShell'
+import { Choice, OFF_FIRST, CreatePromo, PromoListHead, PromoShell, PromoTiles, PromosHero, TierLine } from './PromoShell'
 import { BonusNotice } from '../ui/BonusRules'
 import { SettingSuggestions } from '../ui/SettingSuggestions'
 import './GameCredit.css'
@@ -70,19 +70,6 @@ export function CustomerPromosPage() {
 const formatTime = (value) => new Date(value).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', second: '2-digit' })
 const formatShort = (value) => new Date(value).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 const formatDay = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric' })
-
-function Choice({ label, options, value, onChange }) {
-  return (
-    <fieldset className="pm-choice">
-      <legend>{label}</legend>
-      <div>
-        {options.map((option) => (
-          <button key={String(option.value)} type="button" className={option.value === value ? 'is-on' : undefined} aria-pressed={option.value === value} onClick={() => onChange(option.value)}>{option.label}</button>
-        ))}
-      </div>
-    </fieldset>
-  )
-}
 
 function NumberField({ label, hint, money, value, onChange, max = 6, placeholder }) {
   return (
@@ -202,6 +189,7 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
         {!editing && (
           <>
             <PromoTiles tiles={promoTiles(promo, pointsPerDollar, today)} />
+            <TierLine noLimit={promo.rules.noLimit} />
             <div className="pm-buttons">
               {!viewOnly && <button type="button" onClick={() => { setStatus(''); setRemoving(false); setEditing(true) }}><Icon name="edit" /> Edit</button>}
               <button type="button" className="is-wide" disabled={!latestRun} onClick={() => onWinners(latestRun.id)}><Icon name="chart" /> View Entries ({entriesText(promo, latestRun)})</button>
@@ -252,6 +240,7 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
             )}
             {kind !== 'login_bonus' && <Choice label={kind === 'happy_hour' ? 'Each player gets it, per day' : 'Each player gets it'} options={TIMES} value={draft.times} onChange={(times) => change({ times })} />}
             {kind !== 'login_bonus' && <Choice label="Give the points" options={[{ value: false, label: 'Automatically' }, { value: true, label: 'After approval' }]} value={draft.approval} onChange={(approval) => change({ approval })} />}
+            <Choice label="Tier limit" options={TIER_LIMIT} value={draft.noLimit} onChange={(noLimit) => change({ noLimit })} hint={limitHint(draft.noLimit)} />
             <label className="pm-field pm-title">
               <b>Title players see</b>
               <input type="text" maxLength={MAX_TITLE} placeholder={problem ? 'Your own title' : usualOffer({ kind, ...fromDraft(kind, draft) }).title} value={draft.title} onChange={(event) => change({ title: event.target.value })} />
@@ -269,7 +258,7 @@ function PromoSettings({ promo, pointsPerDollar, today, latestRun, onSaved, onWi
         {error && <p className="gc-error" role="alert">{error}</p>}
         {editing && promo.updatedBy && <p className="gc-muted gc-small">Last changed by {promo.updatedBy}</p>}
       </form>
-      {editing && <p className="gc-muted gc-small pm-foot">{kind === 'login_bonus' ? 'Points come by themselves when a player opens the app, one time for each player. Only approved players get it. A player who has not loaded $25 yet, or a Bronze player who already got $25 in their 30 days, does not get it and takes no spot. It switches itself off when all spots are taken.' : `nly deposits sent while a promo is on count, before fees, from players who signed up. Times are US Eastern. ${kind === 'happy_hour' && !Number(draft.players) ? 'Points are given as soon as PayFe tells us about the deposit, usually within a few minutes.' : 'A deposit is checked for about 10 minutes before the points are given.'} A refund takes the points back. A deposit that fits both promos gets the bigger one.`}</p>}
+      {editing && <p className="gc-muted gc-small pm-foot">{kind === 'login_bonus' ? `Points come by themselves when a player opens the app, one time for each player. Only approved players get it. A player who has not loaded $25 yet${draft.noLimit ? '' : ', or a Bronze player who already got $25 in their 30 days,'} does not get it and takes no spot. It switches itself off when all spots are taken.` : `Only deposits sent while a promo is on count, before fees, from players who signed up. Times are US Eastern. ${kind === 'happy_hour' && !Number(draft.players) ? 'Points are given as soon as PayFe tells us about the deposit, usually within a few minutes.' : 'A deposit is checked for about 10 minutes before the points are given.'} A refund takes the points back. A deposit that fits both promos gets the bigger one.`}</p>}
       {editing && <PromoPictureEditor promo={promo} rules={fromDraft(kind, draft)} onSaved={onSaved} />}
     </PromoShell>
   )
