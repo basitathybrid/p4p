@@ -46,8 +46,9 @@ function mapNotification(row) {
 
 // Tells the active supervisors of one game room. gameRoomId is required so news about one
 // room's players never reaches another room's supervisors. The platform owner sees it while
-// that room is open.
-async function notifySupervisors({ connection = db, gameRoomId, title, message, eventKey, actionUrl, metadata }) {
+// that room is open. `assigned`: supervisors of other rooms who help in this one hear of it too. Their bell
+// is their own room's, so the alert goes there and names the room.
+async function notifySupervisors({ connection = db, gameRoomId, title, message, eventKey, actionUrl, metadata, assigned = false }) {
   if (!Number.isSafeInteger(Number(gameRoomId)) || Number(gameRoomId) < 1) {
     throw new Error('notifySupervisors needs the game room to notify.');
   }
@@ -57,6 +58,15 @@ async function notifySupervisors({ connection = db, gameRoomId, title, message, 
      SELECT 'supervisor', CAST(id AS CHAR), ?, ?, 'info', ?, ?, ?, ?
      FROM supervisors WHERE is_active = 1 AND (game_room_id = ? OR is_platform_owner = 1)`,
     [title, message, eventKey, actionUrl, JSON.stringify(metadata), Number(gameRoomId), Number(gameRoomId)],
+  );
+  if (!assigned) return;
+  await connection.query(
+    `INSERT INTO notifications
+       (recipient_role, recipient_id, title, message, notification_type, event_key, action_url, metadata, game_room_id)
+     SELECT 'supervisor', CAST(person.id AS CHAR), LEFT(CONCAT(?, ' · ', room.name), 255), ?, 'info', ?, ?, ?, person.game_room_id
+     FROM supervisor_rooms helps JOIN supervisors person ON person.id = helps.supervisor_id JOIN game_rooms room ON room.id = helps.game_room_id
+     WHERE helps.game_room_id = ? AND person.is_active = 1 AND person.is_platform_owner = 0 AND person.game_room_id <> helps.game_room_id`,
+    [title, message, eventKey, actionUrl, JSON.stringify({ ...metadata, roomId: Number(gameRoomId) }), Number(gameRoomId)],
   );
 }
 

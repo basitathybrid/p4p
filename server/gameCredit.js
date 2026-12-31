@@ -9,6 +9,7 @@ const { requireMaster } = require('./masterOnly');
 const { mayActAsMaster } = require('./homeBanners');
 const { readClaimMobileId, sameMobileId } = require('./mobileId');
 const { bonusStatus, loadRefusal, staffRefusal } = require('./bonusRules');
+const { chosenRoom, roomIdsOf, searchDigits, searchWords, staffRooms, staffTitle } = require('./staffRooms');
 const { DAY_NAMES, DEFAULT_CLAIM_DAY, claimWindow, isClaimDay } = require('./claimDay');
 
 // The games a player can ask for credit in: the Popular Games.
@@ -24,6 +25,7 @@ const MAX_PENDING_PER_PLAYER = 5;
 const REQUEST_STATUSES = ['pending', 'completed', 'cancelled', 'rejected'];
 
 const router = express.Router();
+const inRoom = chosenRoom('game_credit');
 
 router.use((req, res, next) => {
   res.set('Cache-Control', 'private, no-store');
@@ -151,6 +153,8 @@ function formatRequest(row, { withPlayer = false } = {}) {
       phone: row.customer_phone,
       tier: row.tier || 'Bronze',
     };
+    request.room = { id: Number(row.game_room_id), name: row.room_name };
+    request.waitingSeconds = row.status === 'pending' ? Math.max(0, Number(row.waiting_seconds) || 0) : null;
     // Staff see at once when the player typed another Mobile ID than their own.
     request.profileMobileId = row.game_name === PROFILE_GAME && row.player_mobile_id && !sameMobileId(row.player_mobile_id, row.game_username)
       ? row.player_mobile_id : null;
@@ -302,7 +306,8 @@ router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }),
       title: 'New game credit request',
       message: `${account.name || 'A player'} asked for $${amount} game credit in ${game}. Mobile ID: ${gameUsername}`,
       eventKey: `game-credit:new:${id}`,
-      actionUrl: '/supervisor/game-credit?tab=requests',
+      actionUrl: `/supervisor/game-credit?tab=requests&room=${requestRoomId(req)}`,
+      assigned: true,
       metadata: { kind: 'game_credit', requestId: id, actionLabel: 'Open game credit requests' },
     });
     await conn.commit();
@@ -339,11 +344,31 @@ router.post('/me/requests/:id/cancel', requireCustomerAuth, async (req, res) => 
 
 // ---------- Supervisor: requests ----------
 
-router.get('/summary', requireSupervisorAuth, async (req, res) => {
+// A request as the staff see it.
+const STAFF_REQUEST_SQL = `SELECT r.*, TIMESTAMPDIFF(SECOND, r.created_at, NOW()) AS waiting_seconds, room.name AS room_name, a.name AS player_name, a.player_mobile_id, ${shownTierSql('u')} AS tier
+  FROM game_credit_requests r
+  JOIN game_rooms room ON room.id = r.game_room_id
+  JOIN applications a ON a.phone = r.customer_phone AND a.game_room_id = r.game_room_id
+  LEFT JOIN customer_usage u ON u.phone = r.customer_phone AND u.game_room_id = r.game_room_id`;
+
+// The game rooms this person may open here, with how many requests wait in each.
+router.get('/requests/rooms', requireSupervisorAuth, async (req, res) => {
+  try {
+    const [rooms, title] = await Promise.all([staffRooms(req, 'game_credit'), staffTitle(req)]);
+    const [rows] = await db.query("SELECT game_room_id, COUNT(*) AS total FROM game_credit_requests WHERE game_room_id IN (?) AND status = 'pending' GROUP BY game_room_id", [rooms.map((room) => room.id)]);
+    const pending = new Map(rows.map((row) => [Number(row.game_room_id), Number(row.total)]));
+    return res.json({ success: true, title, ownRoomId: requestRoomId(req), rooms: rooms.map((room) => ({ ...room, count: pending.get(room.id) || 0 })) });
+  } catch (error) {
+    console.error('load game credit rooms failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load your game rooms.' });
+  }
+});
+
+router.get('/summary', requireSupervisorAuth, inRoom, async (req, res) => {
   try {
     const [[row]] = await db.query(
-      "SELECT COUNT(*) AS pending FROM game_credit_requests WHERE game_room_id = ? AND status = 'pending'",
-      [requestRoomId(req)],
+      "SELECT COUNT(*) AS pending FROM game_credit_requests WHERE game_room_id IN (?) AND status = 'pending'",
+      [roomIdsOf(req)],
     );
     return res.json({ success: true, pending: Number(row.pending) });
   } catch (error) {
@@ -352,7 +377,7 @@ router.get('/summary', requireSupervisorAuth, async (req, res) => {
   }
 });
 
-router.get('/requests', requireSupervisorAuth, async (req, res) => {
+router.get('/requests', requireSupervisorAuth, inRoom, async (req, res) => {
   try {
     const filter = ['pending', 'completed', 'closed', 'all'].includes(req.query.status) ? req.query.status : 'pending';
     const where = {
@@ -361,19 +386,22 @@ router.get('/requests', requireSupervisorAuth, async (req, res) => {
       closed: "r.status IN ('cancelled', 'rejected')",
       all: '1 = 1',
     }[filter];
+    const rooms = roomIdsOf(req);
+    // A player's name, their Mobile ID (in the request or in Player Details), phone, game or request number.
+    const digits = searchDigits(req.query.q);
+    const words = searchWords(req.query.q);
+    const found = words.map(() => " AND CONCAT_WS(' ', a.name, r.game_username, a.player_mobile_id, r.customer_phone, r.game_name, CONCAT('GC-', LPAD(r.id, 4, '0'))) LIKE ?").join('');
+    const search = !words.length ? '' : ` AND ((1 = 1${found})${digits ? ' OR r.customer_phone LIKE ?' : ''})`;
     const [rows] = await db.query(
-      `SELECT r.*, a.name AS player_name, a.player_mobile_id, ${shownTierSql('u')} AS tier
-       FROM game_credit_requests r
-       JOIN applications a ON a.phone = r.customer_phone AND a.game_room_id = r.game_room_id
-       LEFT JOIN customer_usage u ON u.phone = r.customer_phone AND u.game_room_id = r.game_room_id
-       WHERE r.game_room_id = ? AND ${where}
-       ORDER BY ${filter === 'pending' ? 'r.id ASC' : 'r.id DESC'}
+      `${STAFF_REQUEST_SQL}
+       WHERE r.game_room_id IN (?) AND ${where}${search}
+       ORDER BY ${filter === 'pending' ? 'r.id ASC' : filter === 'completed' ? 'r.processed_at DESC, r.id DESC' : 'r.id DESC'}
        LIMIT 300`,
-      [requestRoomId(req)],
+      [rooms, ...words, ...(words.length && digits ? [digits] : [])],
     );
     const [countRows] = await db.query(
-      'SELECT status, COUNT(*) AS total FROM game_credit_requests WHERE game_room_id = ? GROUP BY status',
-      [requestRoomId(req)],
+      'SELECT status, COUNT(*) AS total FROM game_credit_requests WHERE game_room_id IN (?) GROUP BY status',
+      [rooms],
     );
     const counts = Object.fromEntries(REQUEST_STATUSES.map((status) => [status, 0]));
     countRows.forEach((row) => { counts[row.status] = Number(row.total); });
@@ -451,11 +479,7 @@ async function finishRequest(req, res, { status, reason = null }) {
     await conn.commit();
 
     const [[updated]] = await db.query(
-      `SELECT r.*, a.name AS player_name, a.player_mobile_id, ${shownTierSql('u')} AS tier
-       FROM game_credit_requests r
-       JOIN applications a ON a.phone = r.customer_phone AND a.game_room_id = r.game_room_id
-       LEFT JOIN customer_usage u ON u.phone = r.customer_phone AND u.game_room_id = r.game_room_id
-       WHERE r.id = ?`,
+      `${STAFF_REQUEST_SQL} WHERE r.id = ?`,
       [id],
     );
     return res.json({ success: true, request: formatRequest(updated, { withPlayer: true }) });
@@ -468,9 +492,9 @@ async function finishRequest(req, res, { status, reason = null }) {
   }
 }
 
-router.post('/requests/:id/complete', requireSupervisorAuth, (req, res) => finishRequest(req, res, { status: 'completed' }));
+router.post('/requests/:id/complete', requireSupervisorAuth, inRoom, (req, res) => finishRequest(req, res, { status: 'completed' }));
 
-router.post('/requests/:id/reject', requireSupervisorAuth, express.json({ limit: '2kb' }), (req, res) => {
+router.post('/requests/:id/reject', requireSupervisorAuth, inRoom, express.json({ limit: '2kb' }), (req, res) => {
   const reason = cleanText(req.body?.reason, 255);
   if (!reason || reason.length < 3) {
     return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Write a short reason for the player (up to 255 characters).' });
@@ -481,7 +505,7 @@ router.post('/requests/:id/reject', requireSupervisorAuth, express.json({ limit:
 // ---------- Configuration ----------
 
 // Supervisors and PayFe basic users can see the settings; only supervisors can change them.
-router.get('/config', requireAuth(), async (req, res) => {
+router.get('/config', requireAuth(), inRoom, async (req, res) => {
   if (!['supervisor', 'basic'].includes(req.user.role)) {
     return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'Access denied.' });
   }
@@ -493,7 +517,7 @@ router.get('/config', requireAuth(), async (req, res) => {
   }
 });
 
-router.put('/config', requireSupervisorAuth, requireMaster, express.json({ limit: '8kb' }), async (req, res) => {
+router.put('/config', requireSupervisorAuth, inRoom, requireMaster, express.json({ limit: '8kb' }), async (req, res) => {
   const pointsPerDollar = Number(req.body?.pointsPerDollar);
   const options = Array.isArray(req.body?.options) ? req.body.options : null;
 

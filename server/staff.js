@@ -3,7 +3,7 @@ const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
 const db = require('./db');
 const { requireSupervisorAuth } = require('./auth');
-const { requestRoomId } = require('./gameRooms');
+const { requestRoomId, toRoomId } = require('./gameRooms');
 const { isMasterSupervisor } = require('./homeBanners');
 const { isPlatformOwner } = require('./roomFeatures');
 const { effectiveAreas, readAreas, toColumns } = require('./staffAccess');
@@ -117,11 +117,21 @@ router.get('/', requireSupervisorAuth, requireRoomMaster, async (req, res) => {
          FROM basic_users WHERE game_room_id = ? ORDER BY is_active DESC, full_name`,
       [gameRoomId],
     );
+    const canSetMaster = await isPlatformOwner(req.user.id);
+    // Only a grandmaster sees, and chooses, in which other game rooms a supervisor helps.
+    const [[rooms], [helps]] = canSetMaster ? await Promise.all([
+      db.query('SELECT id, name FROM game_rooms WHERE is_active = 1 AND id <> ? ORDER BY id', [gameRoomId]),
+      db.query('SELECT helps.supervisor_id, helps.game_room_id FROM supervisor_rooms helps JOIN supervisors person ON person.id = helps.supervisor_id WHERE person.game_room_id = ?', [gameRoomId]),
+    ]) : [[], []];
     return res.json({
       success: true,
-      canSetMaster: await isPlatformOwner(req.user.id),
+      canSetMaster,
+      ...(canSetMaster ? { otherRooms: rooms.map((room) => ({ id: Number(room.id), name: room.name })) } : {}),
       staff: [
-        ...supervisors.map((row) => mapStaff(row, 'supervisor', req.user.id)),
+        ...supervisors.map((row) => ({
+          ...mapStaff(row, 'supervisor', req.user.id),
+          ...(canSetMaster ? { rooms: helps.filter((help) => Number(help.supervisor_id) === Number(row.id)).map((help) => Number(help.game_room_id)) } : {}),
+        })),
         ...basicUsers.map((row) => mapStaff(row, 'basic', req.user.id)),
       ],
     });
@@ -275,6 +285,47 @@ router.put('/supervisor/:id/master', requireSupervisorAuth, express.json({ limit
     await conn?.rollback().catch(() => {});
     console.error('change master account failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to change the account.' });
+  } finally {
+    conn?.release();
+  }
+});
+
+// A grandmaster chooses the other game rooms a supervisor helps in: they then see those rooms' chats and
+// game credit requests besides their own (staffRooms.js), nothing else of them. It counts at once.
+router.put('/supervisor/:id/rooms', requireSupervisorAuth, express.json({ limit: '4kb' }), async (req, res) => {
+  const own = requestRoomId(req);
+  let conn;
+  try {
+    if (!(await isPlatformOwner(req.user.id))) return res.status(403).json({ ...GRANDMASTER_ONLY, message: 'Only a grandmaster can choose the game rooms of a supervisor.' });
+    const asked = Array.isArray(req.body?.rooms) ? [...new Set(req.body.rooms.map(toRoomId))] : null;
+    if (!asked || asked.length > 200 || asked.some((id) => !id || id === own)) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: 'Choose the game rooms again.' });
+    const id = Number(req.params.id);
+    conn = await db.getConnection();
+    await conn.beginTransaction();
+    const refuse = async (status, code, message) => { await conn.rollback(); return res.status(status).json({ success: false, code, message }); };
+    const row = Number.isSafeInteger(id) && id > 0 ? await findRoomStaff('supervisor', id, own, conn) : null;
+    if (!row) return await refuse(404, 'NOT_FOUND', 'Staff account not found.');
+    if (Number(row.is_platform_owner)) return await refuse(409, 'GRANDMASTER', 'A grandmaster already works in every game room.');
+    const [rooms] = asked.length ? await conn.query('SELECT id, name FROM game_rooms WHERE is_active = 1 AND id IN (?) ORDER BY id', [asked]) : [[]];
+    if (rooms.length !== asked.length) return await refuse(409, 'ROOM_CLOSED', 'One of these game rooms is closed. Please open this page again.');
+    const [before] = await conn.query('SELECT helps.game_room_id AS id, room.name FROM supervisor_rooms helps JOIN game_rooms room ON room.id = helps.game_room_id WHERE helps.supervisor_id = ? FOR UPDATE', [id]);
+    const gone = before.filter((room) => !asked.includes(Number(room.id))).map((room) => Number(room.id));
+    const added = asked.filter((roomId) => !before.some((room) => Number(room.id) === roomId));
+    if (gone.length) {
+      await conn.query('DELETE FROM supervisor_rooms WHERE supervisor_id = ? AND game_room_id IN (?)', [id, gone]);
+      await conn.query("DELETE FROM notifications WHERE recipient_role = 'supervisor' AND recipient_id = ? AND game_room_id = ? AND JSON_EXTRACT(metadata, '$.roomId') IN (?)", [String(id), own, gone]);
+    }
+    if (added.length) await conn.query('INSERT INTO supervisor_rooms (supervisor_id, game_room_id, assigned_by) VALUES ?', [added.map((roomId) => [id, roomId, String(req.user.name || req.user.username || '').slice(0, 255) || null])]);
+    if (gone.length || added.length) {
+      const names = (list) => list.map((room) => room.name).join(', ') || 'none';
+      await writeAuditLog(req.user, 'staff_rooms_changed', 'supervisor', id, { name: row.full_name, username: row.username, before: names(before), after: names(rooms) }, conn);
+    }
+    await conn.commit();
+    return res.json({ success: true, staff: { ...mapStaff(row, 'supervisor', req.user.id), rooms: rooms.map((room) => Number(room.id)) } });
+  } catch (error) {
+    await conn?.rollback().catch(() => {});
+    console.error('change supervisor game rooms failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to change the game rooms.' });
   } finally {
     conn?.release();
   }

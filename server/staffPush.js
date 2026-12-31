@@ -87,7 +87,10 @@ async function loadDevices(staff) {
        d.time_zone AS timeZone, UNIX_TIMESTAMP(d.created_at) AS since, s.game_room_id AS roomId, ${isOwner} AS isOwner
      FROM ${staff.table} d JOIN ${people} s ON s.id = d.${staff.idColumn} AND s.is_active = 1${may} WHERE d.active = 1`,
   );
-  return rows.map((row) => ({ ...row, staff, off: String(row.offKinds).split(','), since: Number(row.since), roomId: Number(row.roomId), isOwner: Boolean(Number(row.isOwner)) }));
+  // The rooms a supervisor helps in besides their own: chats there are theirs too.
+  const [helps] = staff === SUPERVISORS && rows.length ? await db.query('SELECT supervisor_id AS id, game_room_id AS roomId FROM supervisor_rooms') : [[]];
+  const roomsOf = (id) => helps.filter((row) => Number(row.id) === Number(id)).map((row) => Number(row.roomId));
+  return rows.map((row) => ({ ...row, staff, helpsIn: roomsOf(row.staffId), off: String(row.offKinds).split(','), since: Number(row.since), roomId: Number(row.roomId), isOwner: Boolean(Number(row.isOwner)) }));
 }
 
 // The alerts under the bell that nobody has dealt with yet.
@@ -151,7 +154,7 @@ async function staffNews(now, send) {
   const wanted = devices.flatMap((device) => [
     ...notices.filter((notice) => device.staff === SUPERVISORS && String(notice.supervisorId) === String(device.staffId)).map((notice) => ({ ...notice, id: `n:${notice.id}`, tag: `s-${notice.id}` })),
     ...chats.map((chat) => (device.staff === SUPERVISORS ? chat : { ...chat, url: device.staff.home })),
-  ].filter((item) => item.at >= device.since && !device.off.includes(item.kind) && (device.isOwner || item.roomId === device.roomId))
+  ].filter((item) => item.at >= device.since && !device.off.includes(item.kind) && (device.isOwner || item.roomId === device.roomId || (item.kind === 'chat' && device.helpsIn.includes(item.roomId))))
     .map((item) => ({ device, item, key: `${device.staff.mark}:${device.id}:${item.id}` })));
   if (!wanted.length) return 0;
   const [done] = await db.query('SELECT push_key AS pushKey FROM push_log WHERE push_key IN (?)', [wanted.map((entry) => entry.key)]);
@@ -164,11 +167,11 @@ async function staffNews(now, send) {
     groups.get(group).items.push(item);
   }
   if (!groups.size) return 0;
-  // The platform owner hears from every room, so their messages say which one.
+  // Who hears from more than one room is told which one.
   const [rooms] = await db.query('SELECT id, name FROM game_rooms');
   const nameOf = (id) => rooms.find((room) => Number(room.id) === id)?.name || '';
   const jobsFor = (staff) => [...groups.values()].filter(({ device }) => device.staff === staff).map(({ device, roomId, items }) => ({
-    device, message: staffMessage(items, device.isOwner && rooms.length > 1 ? nameOf(roomId) : ''),
+    device, message: staffMessage(items, (device.isOwner || device.helpsIn.length) && rooms.length > 1 ? nameOf(roomId) : ''),
   }));
   const sent = await Promise.all([SUPERVISORS, BASIC_USERS].map((staff) => deliver(jobsFor(staff), send, staff.table)));
   return sent[0] + sent[1];

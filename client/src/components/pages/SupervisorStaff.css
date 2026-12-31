@@ -313,3 +313,9 @@
   .staff-access-list { gap: 6px; }
   .staff-access-list label { min-height: 44px; padding: 5px 10px; }
 }
+
+/* With the Gamerooms button there are five of them: under the name on every screen. */
+@media (min-width: 1241px) {
+  .staff-row:has(.staff-btn:nth-of-type(5)) { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .staff-row:has(.staff-btn:nth-of-type(5)) .staff-actions { grid-column: 1 / -1; justify-content: flex-start; }
+}

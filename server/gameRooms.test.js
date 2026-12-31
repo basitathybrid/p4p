@@ -162,9 +162,11 @@ test("staff lists only read their own room's rows", async () => {
         assert.equal(response.status, 200, `${url} answered ${response.status}`);
         const query = fake.queries.find(({ sql }) => sql.includes(marker));
         assert.ok(query, `${url}: no query matching ${marker}`);
-        assert.match(query.sql, /game_room_id\)? = \?/, `${url} is not limited to a room`);
-        assert.ok(query.params.includes(2), `${url} did not ask for room 2: ${JSON.stringify(query.params)}`);
-        assert.ok(!query.params.includes(1), `${url} asked for room 1 too`);
+        // `IN (?)`: lists that can show more rooms to who may see them; a room's own staff ask for one.
+        assert.match(query.sql, /game_room_id\)? (= \?|IN \(\?\))/, `${url} is not limited to a room`);
+        const params = query.params.flat();
+        assert.ok(params.includes(2), `${url} did not ask for room 2: ${JSON.stringify(params)}`);
+        assert.ok(!params.includes(1), `${url} asked for room 1 too`);
       }
     });
   } finally {

@@ -5,6 +5,7 @@
 const express = require('express');
 const db = require('./db');
 const { isOwnerRequest } = require('./roomFeatures');
+const { roomIdsOf, staffRooms } = require('./staffRooms');
 const { notifySupervisors } = require('./notificationService');
 const { requestRoomId } = require('./gameRooms');
 
@@ -47,10 +48,10 @@ const forStaff = (row, user) => (row ? {
   mine: user.role === 'basic' && Number(row.askedById) === Number(user.id),
 } : null);
 
-// The chats of a room where a manager is needed now.
-async function chatsNeedingHelp(roomId) {
-  const [rows] = await db.query("SELECT customer_phone AS phone, anonymous_session_id AS sessionId FROM chat_help_requests WHERE game_room_id = ? AND status = 'open'", [roomId]);
-  return new Set(rows.map(conversationOf));
+// The chats of these rooms where a manager is needed now, as "room:conversation".
+async function chatsNeedingHelp(roomIds) {
+  const [rows] = await db.query("SELECT game_room_id AS roomId, customer_phone AS phone, anonymous_session_id AS sessionId FROM chat_help_requests WHERE game_room_id IN (?) AND status = 'open'", [roomIds]);
+  return new Set(rows.map((row) => `${row.roomId}:${conversationOf(row)}`));
 }
 
 // Masters of the room and the grandmasters.
@@ -93,7 +94,7 @@ function addChatHelp(router, { authorizeConversation, changed }) {
         await notifySupervisors({
           connection, gameRoomId: chat.roomId, title: 'A manager is needed in the chat',
           message: `${nameOf(req.user)} needs help with a player.${note ? ` “${note}”` : ''}`,
-          eventKey: `chat-help:new:${made.insertId}`, actionUrl: `/supervisor/chat?help=${made.insertId}`,
+          eventKey: `chat-help:new:${made.insertId}`, assigned: true, actionUrl: `/supervisor/chat?help=${made.insertId}`,
           metadata: { kind: 'chat_help', helpId: made.insertId, actionLabel: 'Open the chat' },
         });
       }
@@ -163,19 +164,43 @@ function addChatHelp(router, { authorizeConversation, changed }) {
     }
   });
 
+  // Everything basic users have sent on to a manager and nobody has finished yet, the longest wait first,
+  // by game room: one place for a supervisor who helps in several (Damian, 2026-12-31).
+  router.get('/help', async (req, res) => {
+    if (req.user.role !== 'supervisor') return problem(res, 403, 'FORBIDDEN', 'Access denied.');
+    try {
+      const [rows] = await db.query(
+        `SELECT h.id, h.game_room_id AS roomId, room.name AS roomName, h.customer_phone AS phone, h.anonymous_session_id AS sessionId, h.player_name AS name,
+           h.asked_by_name AS askedBy, h.note, TIMESTAMPDIFF(SECOND, h.created_at, NOW()) AS secondsAgo
+         FROM chat_help_requests h JOIN game_rooms room ON room.id = h.game_room_id
+         WHERE h.game_room_id IN (?) AND h.status = 'open' ORDER BY h.game_room_id, h.id LIMIT 200`,
+        [roomIdsOf(req)],
+      );
+      const rooms = new Map();
+      for (const row of rows) {
+        const id = Number(row.roomId);
+        if (!rooms.has(id)) rooms.set(id, { id, name: row.roomName, calls: [] });
+        rooms.get(id).calls.push({ id: Number(row.id), conversation: conversationOf(row), name: row.name, askedBy: row.askedBy, note: row.note, secondsAgo: Math.max(0, Number(row.secondsAgo) || 0) });
+      }
+      return res.json({ success: true, total: rows.length, rooms: [...rooms.values()] });
+    } catch (error) {
+      console.error('list open calls failed:', error);
+      return problem(res, 500, 'SERVER_ERROR', 'Unable to load the messages sent to you.');
+    }
+  });
+
   // An alert names the call, not the player: this tells which chat to open, and how the call ended.
   router.get('/help/:id', async (req, res) => {
     if (req.user.role !== 'supervisor') return problem(res, 403, 'FORBIDDEN', 'Access denied.');
     try {
       const [[row]] = await db.query(
-        `SELECT h.customer_phone AS phone, h.anonymous_session_id AS sessionId, h.player_name AS name, h.status, h.finished_by_name AS finishedBy, h.game_room_id AS roomId, room.name AS room
-         FROM chat_help_requests h JOIN game_rooms room ON room.id = h.game_room_id WHERE h.id = ?`,
+        `SELECT h.customer_phone AS phone, h.anonymous_session_id AS sessionId, h.player_name AS name, h.status, h.finished_by_name AS finishedBy, h.game_room_id AS roomId
+         FROM chat_help_requests h WHERE h.id = ?`,
         [Number(req.params.id) || 0],
       );
-      if (!row || (Number(row.roomId) !== requestRoomId(req) && !await isOwnerRequest(req))) return problem(res, 404, 'NOT_FOUND', 'This chat was not found.');
-      // A grandmaster hears from every room, but reads the chats of the one that is open.
-      if (Number(row.roomId) !== requestRoomId(req)) return problem(res, 409, 'OTHER_ROOM', `This chat is in ${row.room}. Open that game room first.`);
-      return res.json({ success: true, conversation: conversationOf(row), name: row.name, status: row.status, finishedBy: row.finishedBy });
+      if (!row || !(await staffRooms(req, 'support_chat')).some((room) => room.id === Number(row.roomId))) return problem(res, 404, 'NOT_FOUND', 'This chat was not found.');
+      // They may hear from more than one room; the page opens the chat in the room it belongs to.
+      return res.json({ success: true, conversation: conversationOf(row), roomId: Number(row.roomId), name: row.name, status: row.status, finishedBy: row.finishedBy });
     } catch (error) {
       console.error('find the chat of a call failed:', error);
       return problem(res, 500, 'SERVER_ERROR', 'Unable to open the chat.');

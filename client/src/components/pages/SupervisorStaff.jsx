@@ -150,13 +150,40 @@ function AccessForm({ person, busy, onSave, onClose }) {
   )
 }
 
+// A grandmaster: the other game rooms whose messages and Game Credit requests this supervisor also handles.
+function RoomsForm({ person, rooms, busy, onSave, onClose }) {
+  const [chosen, setChosen] = useState(person.rooms || [])
+  const toggle = (id) => setChosen((now) => (now.includes(id) ? now.filter((item) => item !== id) : [...now, id]))
+  return (
+    <form className="staff-access" aria-label={`Gamerooms of ${person.name}`} onSubmit={(event) => { event.preventDefault(); onSave(person, chosen) }}>
+      <div className="staff-access-head"><b>Gamerooms {person.name} also helps in</b></div>
+      <p className="staff-access-note">In the rooms you tick they answer the messages and complete Game Credit requests, all from this one account. Nothing else of those rooms opens for them.</p>
+      <div className="staff-access-list">
+        {rooms.map((room) => (
+          <label key={room.id}>
+            <input type="checkbox" checked={chosen.includes(room.id)} disabled={busy} onChange={() => toggle(room.id)} />
+            <span><b>{room.name}</b></span>
+          </label>
+        ))}
+      </div>
+      <div className="staff-add-actions">
+        <button type="submit" className="primary-btn" disabled={busy}>Save gamerooms</button>
+        <button type="button" className="secondary-btn" disabled={busy} onClick={onClose}>Cancel</button>
+      </div>
+    </form>
+  )
+}
+
 // One of the small buttons on a person's card. tone: '' or 'danger'.
 function RowButton({ icon, tone = '', children, ...rest }) {
   return <button type="button" className={`staff-btn${tone ? ` is-${tone}` : ''}`} {...rest}><Icon name={icon} />{children}</button>
 }
 
-function StaffRow({ person, busy, canSetMaster, onReset, onSwitch, onDelete, onMaster, onAccess }) {
+function StaffRow({ person, busy, canSetMaster, otherRooms, onReset, onSwitch, onDelete, onMaster, onAccess, onRooms }) {
   const [editing, setEditing] = useState(false)
+  const [choosingRooms, setChoosingRooms] = useState(false)
+  const canHelpElsewhere = canSetMaster && otherRooms.length > 0 && person.role === 'supervisor' && person.isActive && !person.isGrandmaster
+  const helpsIn = canHelpElsewhere ? otherRooms.filter((room) => person.rooms?.includes(room.id)) : []
   const limited = person.role === 'basic' && !person.messengerOnly && !isUsualAccess(person.access)
   const locked = person.isMaster || person.isGrandmaster
   return (
@@ -169,10 +196,12 @@ function StaffRow({ person, busy, canSetMaster, onReset, onSwitch, onDelete, onM
         </b>
         <small>{person.username} · {person.email}</small>
         {limited && <small className="staff-access-line">Can open: {accessText(person.access)}</small>}
+        {helpsIn.length > 0 && <small className="staff-access-line">Also helps in: {helpsIn.map((room) => room.name).join(', ')}</small>}
       </div>
       <span className={`staff-role staff-role-${person.role}`}>{roleName(person)}</span>
       <span className={`staff-state${person.isActive ? '' : ' is-off'}`}>{person.isActive ? 'On' : 'Switched off'}</span>
       <div className="staff-actions">
+        {canHelpElsewhere && <RowButton icon="layers" disabled={busy} aria-expanded={choosingRooms} onClick={() => setChoosingRooms(!choosingRooms)}>Gamerooms</RowButton>}
         {locked ? (
           <>
             {person.isYou && <small className="staff-locked">Change your password in Account Settings</small>}
@@ -196,6 +225,15 @@ function StaffRow({ person, busy, canSetMaster, onReset, onSwitch, onDelete, onM
           </>
         )}
       </div>
+      {choosingRooms && canHelpElsewhere && (
+        <RoomsForm
+          person={person}
+          rooms={otherRooms}
+          busy={busy}
+          onClose={() => setChoosingRooms(false)}
+          onSave={async (who, rooms) => { if (await onRooms(who, rooms)) setChoosingRooms(false) }}
+        />
+      )}
       {editing && (
         <AccessForm
           person={person}
@@ -209,7 +247,7 @@ function StaffRow({ person, busy, canSetMaster, onReset, onSwitch, onDelete, onM
 }
 
 function SupervisorStaff() {
-  const [state, setState] = useState({ loading: true, error: '', staff: [], canSetMaster: false })
+  const [state, setState] = useState({ loading: true, error: '', staff: [], canSetMaster: false, otherRooms: [] })
   const [busy, setBusy] = useState('')
   const [status, setStatus] = useState({ type: '', message: '' })
   const [notice, setNotice] = useState(null)
@@ -217,9 +255,9 @@ function SupervisorStaff() {
   const load = useCallback(async () => {
     try {
       const data = await send(config.REST_API.Staff.List, 'GET')
-      setState({ loading: false, error: '', staff: data.staff || [], canSetMaster: Boolean(data.canSetMaster) })
+      setState({ loading: false, error: '', staff: data.staff || [], canSetMaster: Boolean(data.canSetMaster), otherRooms: data.otherRooms || [] })
     } catch (error) {
-      setState({ loading: false, error: error.message, staff: [], canSetMaster: false })
+      setState({ loading: false, error: error.message, staff: [], canSetMaster: false, otherRooms: [] })
     }
   }, [])
 
@@ -228,7 +266,7 @@ function SupervisorStaff() {
   const key = (person) => `${person.role}:${person.id}`
   const replace = (person) => setState((current) => ({
     ...current,
-    staff: current.staff.map((item) => (key(item) === key(person) ? person : item)),
+    staff: current.staff.map((item) => (key(item) === key(person) ? { ...item, ...person } : item)),
   }))
 
   async function onReset(person) {
@@ -288,6 +326,23 @@ function SupervisorStaff() {
       const data = await send(config.REST_API.Staff.Access(person.id), 'PUT', { access })
       replace(data.staff)
       setStatus({ type: 'success', message: `Access for ${person.name} is saved. It counts at once.` })
+      notifyAuditLogUpdated()
+      return true
+    } catch (error) {
+      setStatus({ type: 'error', message: error.message })
+      return false
+    } finally {
+      setBusy('')
+    }
+  }
+
+  async function onRooms(person, rooms) {
+    setBusy(key(person))
+    setStatus({ type: '', message: '' })
+    try {
+      const data = await send(config.REST_API.Staff.Rooms(person.id), 'PUT', { rooms })
+      replace(data.staff)
+      setStatus({ type: 'success', message: `Gamerooms for ${person.name} are saved. It counts at once.` })
       notifyAuditLogUpdated()
       return true
     } catch (error) {
@@ -358,7 +413,7 @@ function SupervisorStaff() {
             ) : (
               <ul className="staff-list">
                 {people.map((person) => (
-                  <StaffRow key={key(person)} person={person} busy={Boolean(busy)} canSetMaster={state.canSetMaster} onMaster={onMaster} onAccess={onAccess} onReset={onReset} onSwitch={onSwitch} onDelete={onDelete} />
+                  <StaffRow key={key(person)} person={person} busy={Boolean(busy)} canSetMaster={state.canSetMaster} otherRooms={state.otherRooms} onMaster={onMaster} onAccess={onAccess} onRooms={onRooms} onReset={onReset} onSwitch={onSwitch} onDelete={onDelete} />
                 ))}
               </ul>
             )}

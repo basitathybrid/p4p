@@ -11,8 +11,11 @@ import { SavedRepliesPopup } from '../ui/SavedReplies'
 import { ChatHelp } from '../ui/ChatHelp'
 import { writerOf } from '../../reportDrafts'
 import { RequestCard, RequestCardButton } from '../ui/RequestCard'
-import { isChatLocked, isOn, useRoomFeatures } from '../../roomFeatures'
 import { useGrowingBox, useKeyboardFit } from '../ui/chatFit'
+import { inRoom, pickRoom, useStaffRooms } from '../../staffRooms'
+import { ChatList, ChatSearchResults, ForwardedList } from '../ui/ChatInbox'
+import { RoomTabs } from '../ui/RoomTabs'
+import { StaffSearch } from '../ui/StaffSearch'
 import { fillReply, slashMatches, slashSearch, withReply } from '../../savedReplies'
 import './SupportChat.css'
 import { trackEvent } from '../../analytics'
@@ -46,21 +49,7 @@ function isStaffReply(message) {
   return message.senderRole === 'supervisor' || message.senderRole === 'basic'
 }
 
-function InboxTimes({ item }) {
-  const lastAt = item.lastMessageAtMs === null ? null : new Date(item.lastMessageAtMs)
-  const waitingFor = item.waitingSinceMs === null ? null : (Date.now() - item.waitingSinceMs) / 1000
-  const visitorLeft = item.isAnonymous && !item.isActive
-  let status = null
-  if (waitingFor !== null && visitorLeft) status = <span className="support-inbox-wait missed">Not answered · visitor left</span>
-  else if (waitingFor !== null) status = <span className={`support-inbox-wait ${getSupportWaitLevel(waitingFor)}`}>{formatSupportWaiting(waitingFor)}</span>
-  else if (item.lastSenderRole === 'supervisor' || item.lastSenderRole === 'basic') status = <span className="support-inbox-wait replied">{item.lastAnsweredBy ? `Replied by ${item.lastAnsweredBy}` : 'Replied'}</span>
-  return (
-    <span className="support-inbox-times">
-      {lastAt && <time dateTime={lastAt.toISOString()}>Last message {formatSupportTime(lastAt)}</time>}
-      {status}
-    </span>
-  )
-}
+const NO_CHAT = { phone: '', roomId: null, name: '' }
 
 export function SupportChatPage({ role }) {
   const isCustomer = role === 'customer'
@@ -69,20 +58,21 @@ export function SupportChatPage({ role }) {
   const navigate = useNavigate()
   // Phones: "Minimize" goes back to where the customer opened the chat from (usually the dashboard).
   const minimize = () => leaveSupportChat(navigate)
-  const [phone, setPhone] = useState(isCustomer ? 'me' : '')
-  const [conversations, setConversations] = useState([])
-  const [inboxMore, setInboxMore] = useState(false)
+  // Staff: a chat is one player in one game room.
+  const [chat, setChat] = useState(isCustomer ? { ...NO_CHAT, phone: 'me' } : NO_CHAT)
+  const { phone, roomId: chatRoomId } = chat
+  const chatKey = phone && !isCustomer ? `${chatRoomId}:${phone}` : phone
+  const [inbox, setInbox] = useState(null)
   const [messages, setMessages] = useState([])
-  const [loadedPhone, setLoadedPhone] = useState('')
+  const [loadedChat, setLoadedChat] = useState('')
   const [messageMore, setMessageMore] = useState(false)
   const [loading, setLoading] = useState(true)
-  const [inboxLoading, setInboxLoading] = useState(!isCustomer)
   const [error, setError] = useState('')
   const [connection, setConnection] = useState('Connecting')
   // Each chat keeps its own unsent text, so a reply for one player never ends up in another's chat.
   const [drafts, setDrafts] = useState({})
-  const text = drafts[phone] || ''
-  const setText = (value) => setDrafts((all) => ({ ...all, [phone]: value }))
+  const text = drafts[chatKey] || ''
+  const setText = (value) => setDrafts((all) => ({ ...all, [chatKey]: value }))
   const [file, setFile] = useState(null)
   const fileError = getSupportAttachmentError(file)
   const [sending, setSending] = useState(false)
@@ -96,8 +86,12 @@ export function SupportChatPage({ role }) {
   const [help, setHelp] = useState(null)
   const fileInput = useRef(null)
   const messageBox = useRef(null)
-  const openPhone = useRef(phone)
-  openPhone.current = phone
+  const openKey = useRef(chatKey)
+  openKey.current = chatKey
+  // The message a search found, until it is in view; then the one marked for a moment.
+  const target = useRef(null)
+  const found = useRef(null)
+  const [foundId, setFoundId] = useState(null)
   // Staff: the team's saved replies, the window with them, and the "/" list over the message box.
   const [saved, setSaved] = useState({ replies: null, myName: '', gameRoom: '' })
   const [savedOpen, setSavedOpen] = useState(false)
@@ -113,7 +107,7 @@ export function SupportChatPage({ role }) {
   const tokenKey = role === 'customer' ? 'p4p_customer_token' : role === 'supervisor' ? 'p4p_supervisor_token' : 'p4p_basic_token'
   const token = localStorage.getItem(tokenKey)
   const base = config.REST_API.Support.Base
-  const conversationUrl = `${base}/conversations/${encodeURIComponent(phone)}`
+  const chatUrl = useCallback((path = '') => inRoom(`${base}/conversations/${encodeURIComponent(phone)}${path}`, chatRoomId), [base, chatRoomId, phone])
 
   const request = useCallback(async (url, options = {}) => {
     const response = await fetch(url, {
@@ -131,25 +125,30 @@ export function SupportChatPage({ role }) {
   }, [token])
 
   // Staff: a short form for the player, about a lost game ID or a new game account.
-  const { features } = useRoomFeatures(role)
-  const canSendForms = !isCustomer && !phone.startsWith('anon:') && isOn(features, 'game_accounts') && !isChatLocked(features)
+  const loadRooms = useCallback(() => (isCustomer ? Promise.resolve(null) : request(`${base}/rooms`).then((response) => response.json())), [base, isCustomer, request])
+  const staff = useStaffRooms(role, 'chat', loadRooms)
+  const { rooms, reload: reloadRooms } = staff
+  const room = pickRoom(rooms, staff.asked, staff.ownRoomId)
+  const withRoom = room === 'all'
+  const chatRoom = rooms.find((item) => item.id === chatRoomId)
+  const canSendForms = !isCustomer && !phone.startsWith('anon:') && Boolean(chatRoom?.forms)
   async function sendForm(kind) {
     if (sending) return
     setSending(true)
     setSendError('')
     pinnedToBottom.current = true
     try {
-      await request(`${conversationUrl}/request-card`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind }) })
+      await request(chatUrl('/request-card'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind }) })
       setRevision((value) => value + 1)
     } catch (err) {
-      if (openPhone.current === phone) setSendError(err.message)
+      if (openKey.current === chatKey) setSendError(err.message)
     } finally { setSending(false) }
   }
 
   // Call a manager, take it back, or finish it with the report.
-  const helpUrls = { ask: `${conversationUrl}/help`, cancel: `${conversationUrl}/help/cancel` }
+  const helpUrls = { ask: chatUrl('/help'), cancel: chatUrl('/help/cancel') }
   const lookAtCall = useCallback((id) => request(`${base}/help/${id}`).then((response) => response.json()), [base, request])
-  const sendHelp = (what, body = {}, callId = null) => request(what === 'report' ? `${base}/help/${callId}/report` : helpUrls[what], { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+  const sendHelp = (what, body = {}, callId = null) => request(what === 'report' ? inRoom(`${base}/help/${callId}/report`, chatRoomId) : helpUrls[what], { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
   // A manager's alert names the call; it opens that player's chat.
   const [address, setAddress] = useSearchParams()
   const [linkProblem, setLinkProblem] = useState('')
@@ -159,23 +158,27 @@ export function SupportChatPage({ role }) {
     let gone = false
     setLinkProblem('')
     request(`${base}/help/${encodeURIComponent(calledTo)}`).then((response) => response.json())
-      .then(({ conversation }) => { if (!gone) { setPhone(conversation); setAddress({}, { replace: true }) } })
+      .then(({ conversation, roomId, name }) => { if (!gone) { setChat({ phone: conversation, roomId, name }); setAddress({}, { replace: true }) } })
       .catch((problem) => { if (!gone) setLinkProblem(problem.message) })
     return () => { gone = true }
   }, [base, calledTo, request, setAddress])
 
+  // Each game room has its own saved replies.
+  const savedRoom = isCustomer ? null : chatRoomId || (withRoom ? staff.ownRoomId : room) || null
+  const savedRoomNow = useRef(savedRoom)
+  savedRoomNow.current = savedRoom
   const savedApi = useMemo(() => {
-    const url = `${base}/saved-replies`
+    const url = (path = '') => inRoom(`${base}/saved-replies${path}`, savedRoom)
     const json = (method, body) => ({ method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
     return {
-      load: () => request(url).then((response) => response.json()).then(({ replies, myName, gameRoom }) => setSaved({ replies, myName, gameRoom })),
-      save: (id, body) => request(id ? `${url}/${id}` : url, json(id ? 'PUT' : 'POST', body)),
-      remove: (id) => request(`${url}/${id}`, { method: 'DELETE' }),
-      picture: (reply) => request(`${url}/${reply.id}/image`).then((response) => response.blob()),
+      load: () => request(url()).then((response) => response.json()).then(({ replies, myName, gameRoom }) => { if (savedRoomNow.current === savedRoom) setSaved({ replies, myName, gameRoom }) }),
+      save: (id, body) => request(id ? url(`/${id}`) : url(), json(id ? 'PUT' : 'POST', body)),
+      remove: (id) => request(url(`/${id}`), { method: 'DELETE' }),
+      picture: (reply) => request(url(`/${reply.id}/image`)).then((response) => response.blob()),
     }
-  }, [base, request])
+  }, [base, request, savedRoom])
   // Ready before the first "/"; the window reads them again each time it opens.
-  useEffect(() => { if (!isCustomer) savedApi.load().catch(() => {}) }, [isCustomer, savedApi])
+  useEffect(() => { if (savedRoom) savedApi.load().catch(() => {}) }, [savedApi, savedRoom])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -183,7 +186,7 @@ export function SupportChatPage({ role }) {
     async function connect() {
       try {
         setConnection('Connecting')
-        const response = await request(`${base}/events`, { signal: controller.signal, cache: 'no-store' })
+        const response = await request(isCustomer ? `${base}/events` : inRoom(`${base}/events`, 'all'), { signal: controller.signal, cache: 'no-store' })
         if (!response.body) throw new Error('Streaming is unavailable.')
         setConnection('Connected')
         setRevision((value) => value + 1)
@@ -214,28 +217,73 @@ export function SupportChatPage({ role }) {
     }
     connect()
     return () => { controller.abort(); clearTimeout(timer) }
-  }, [base, request])
+  }, [base, isCustomer, request])
 
   useEffect(() => {
     const timer = setInterval(() => setRevision((value) => value + 1), SUPPORT_REFRESH_INTERVAL_MS)
     return () => clearInterval(timer)
   }, [])
 
+  const inboxUrl = isCustomer || !room ? null : inRoom(`${base}/conversations`, room)
   useEffect(() => {
-    if (isCustomer) return undefined
+    if (!inboxUrl) return undefined
     const controller = new AbortController()
-    request(`${base}/conversations`, { signal: controller.signal })
+    request(inboxUrl, { signal: controller.signal })
       .then((response) => response.json())
-      .then((data) => { setConversations(withInboxTimes(data.conversations)); setInboxMore(data.hasMore); setError('') })
+      .then((data) => { setInbox({ url: inboxUrl, conversations: withInboxTimes(data.conversations), more: data.hasMore }); setError('') })
       .catch((err) => { if (!controller.signal.aborted) setError(err.message) })
-      .finally(() => { if (!controller.signal.aborted) setInboxLoading(false) })
     return () => controller.abort()
-  }, [base, isCustomer, request, revision])
+  }, [inboxUrl, request, revision])
+  // Never the last room's chats under the next room's name.
+  const shownInbox = inbox?.url === inboxUrl ? inbox : null
+  const conversations = shownInbox?.conversations || []
+  useEffect(() => { if (!isCustomer && revision) reloadRooms() }, [isCustomer, reloadRooms, revision])
+
+  // Supervisors: what basic users sent on to a manager, from every game room they help in.
+  const [tab, setTab] = useState('chats')
+  const [forwarded, setForwarded] = useState(null)
+  useEffect(() => {
+    if (role !== 'supervisor') return undefined
+    const controller = new AbortController()
+    request(inRoom(`${base}/help`, 'all'), { signal: controller.signal }).then((response) => response.json()).then(setForwarded)
+      .catch((err) => { if (!controller.signal.aborted) setError(err.message) })
+    return () => controller.abort()
+  }, [base, request, revision, role])
+
+  // Search in names, Mobile IDs and every message of the chosen room, or of all of them.
+  const [search, setSearch] = useState('')
+  const [results, setResults] = useState(null)
+  const words = search.trim()
+  const searching = words.length > 1
+  useEffect(() => {
+    setResults(null)
+    if (!searching || !room) return undefined
+    const controller = new AbortController()
+    const timer = setTimeout(() => {
+      request(inRoom(`${base}/search?q=${encodeURIComponent(words)}`, room), { signal: controller.signal })
+        .then((response) => response.json())
+        .then((data) => {
+          const now = Date.now()
+          setResults({ ...data, conversations: withInboxTimes(data.conversations), messages: data.messages.map((message) => ({ ...message, atMs: now - message.secondsAgo * 1000 })) })
+        })
+        .catch((err) => { if (!controller.signal.aborted) setError(err.message) })
+    }, 300)
+    return () => { clearTimeout(timer); controller.abort() }
+  }, [base, request, room, searching, words])
+
+  function openChat({ messageId = null, ...next }) {
+    target.current = messageId
+    found.current = null
+    setFoundId(null)
+    setChat(next)
+    // Already open: look for the message in it.
+    if (messageId) setRevision((value) => value + 1)
+  }
 
   useEffect(() => {
     messagesRef.current = []
     setMessages([])
-    setLoadedPhone('')
+    setLoadedChat('')
     setMessageMore(false)
     setConversationActive(null)
     setPrechatDetails(null)
@@ -245,7 +293,7 @@ export function SupportChatPage({ role }) {
     setSendError('')
     if (fileInput.current) fileInput.current.value = ''
     pinnedToBottom.current = true
-  }, [phone])
+  }, [chatKey, phone])
 
   const scrollToNewest = useCallback(() => {
     const box = messagesBox.current
@@ -261,8 +309,31 @@ export function SupportChatPage({ role }) {
       olderAnchor.current = null
       return
     }
+    const message = target.current && box.querySelector(`[data-message="${target.current}"]`)
+    if (message) {
+      found.current = target.current
+      target.current = null
+      setFoundId(found.current)
+      pinnedToBottom.current = false
+      box.scrollTop = Math.max(0, message.offsetTop - box.clientHeight / 3)
+      lastTop.current = box.scrollTop
+      return
+    }
     scrollToNewest()
   }, [messages, scrollToNewest])
+
+  // The mark on the found message goes away by itself. Until then a picture that comes in late may not push it out of view.
+  useEffect(() => {
+    if (!foundId) return undefined
+    const timer = setTimeout(() => { found.current = null; setFoundId(null) }, 3500)
+    return () => clearTimeout(timer)
+  }, [foundId])
+  const keepPlace = useCallback(() => {
+    const box = messagesBox.current
+    const message = found.current && box?.querySelector(`[data-message="${found.current}"]`)
+    if (message) box.scrollTop = Math.max(0, message.offsetTop - box.clientHeight / 3)
+    else scrollToNewest()
+  }, [scrollToNewest])
 
   // Opening the keyboard or typing more lines makes the message list shorter: keep the newest in view.
   useEffect(() => {
@@ -271,9 +342,9 @@ export function SupportChatPage({ role }) {
     const watcher = new ResizeObserver(scrollToNewest)
     watcher.observe(box)
     return () => watcher.disconnect()
-  }, [phone, scrollToNewest])
+  }, [chatKey, scrollToNewest])
   useKeyboardFit(chatBox, phone)
-  useGrowingBox(messageBox, text, scrollToNewest, phone)
+  useGrowingBox(messageBox, text, scrollToNewest, chatKey)
 
   function onMessagesScroll() {
     const box = messagesBox.current
@@ -286,11 +357,11 @@ export function SupportChatPage({ role }) {
   }
 
   const loadAttachment = useCallback(async (message) => (
-    (await request(`${conversationUrl}/attachments/${message.id}`)).blob()
-  ), [conversationUrl, request])
+    (await request(chatUrl(`/attachments/${message.id}`))).blob()
+  ), [chatUrl, request])
   const videoLink = useCallback(async (message) => (
-    config.REST_API.Support.Video((await (await request(`${conversationUrl}/attachments/${message.id}/link`)).json()).token)
-  ), [conversationUrl, request])
+    config.REST_API.Support.Video((await (await request(chatUrl(`/attachments/${message.id}/link`))).json()).token)
+  ), [chatUrl, request])
 
   useEffect(() => {
     if (!phone) return undefined
@@ -302,7 +373,7 @@ export function SupportChatPage({ role }) {
       let fresh = []
       let hasMore = false
       do {
-        const data = await (await request(`${conversationUrl}/messages${before ? `?before=${before}` : ''}`, { signal: controller.signal })).json()
+        const data = await (await request(chatUrl(`/messages${before ? `?before=${before}` : ''}`), { signal: controller.signal })).json()
         if (!controller.signal.aborted) {
           setConversationActive(data.isActive)
           setPrechatDetails(data.prechatDetails || null)
@@ -311,15 +382,15 @@ export function SupportChatPage({ role }) {
         fresh = [...withSupportMessageTimes(data.messages, previous), ...fresh]
         hasMore = data.hasMore
         before = data.messages.length ? data.messages[0].id : ''
-      } while (lastId && hasMore && before && before > lastId)
+      } while (hasMore && before && ((lastId && before > lastId) || (target.current && before > target.current)))
       if (controller.signal.aborted) return
       const cutoff = Date.now() - 30 * 24 * 60 * 60 * 1000
       const combined = new Map([...previous, ...fresh].filter((item) => supportMessageTime(item) > cutoff).map((item) => [item.id, item]))
       const result = [...combined.values()].sort((a, b) => a.id - b.id)
       messagesRef.current = result
       setMessages(result)
-      setLoadedPhone(phone)
-      if (!previous.length) setMessageMore(hasMore)
+      setLoadedChat(chatKey)
+      if (!previous.length || (fresh.length && fresh[0].id < previous[0].id)) setMessageMore(hasMore)
     }
     refresh()
       .then(() => {
@@ -328,7 +399,7 @@ export function SupportChatPage({ role }) {
       .catch((err) => { if (!controller.signal.aborted) setError(err.message) })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [conversationUrl, phone, request, revision])
+  }, [chatKey, chatUrl, phone, request, revision])
 
   useEffect(() => {
     if (!messages.length) return undefined
@@ -343,13 +414,13 @@ export function SupportChatPage({ role }) {
   }, [messages])
 
   useEffect(() => {
-    if (!phone || loadedPhone !== phone || !messages.length) return undefined
+    if (!phone || loadedChat !== chatKey || !messages.length) return undefined
     const controller = new AbortController()
     const throughId = messages[messages.length - 1].id
     const markRead = async () => {
       if (document.visibilityState !== 'visible') return
       try {
-        const response = await request(`${conversationUrl}/read`, {
+        const response = await request(chatUrl('/read'), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ throughId }),
@@ -370,20 +441,19 @@ export function SupportChatPage({ role }) {
       controller.abort()
       document.removeEventListener('visibilitychange', markRead)
     }
-  }, [conversationUrl, loadedPhone, messages, phone, request])
+  }, [chatKey, chatUrl, loadedChat, messages, phone, request])
 
   async function loadMoreInbox() {
     try {
-      const data = await (await request(`${base}/conversations?before=${conversations[conversations.length - 1].lastMessageId}`)).json()
-      setConversations((old) => [...old, ...withInboxTimes(data.conversations)])
-      setInboxMore(data.hasMore)
+      const data = await (await request(inRoom(`${base}/conversations?before=${conversations[conversations.length - 1].lastMessageId}`, room))).json()
+      setInbox((now) => (now?.url === inboxUrl ? { ...now, conversations: [...now.conversations, ...withInboxTimes(data.conversations)], more: data.hasMore } : now))
       setError('')
     } catch (err) { setError(err.message) }
   }
 
   async function loadOlder() {
     try {
-      const data = await (await request(`${conversationUrl}/messages?before=${messages[0].id}`)).json()
+      const data = await (await request(chatUrl(`/messages?before=${messages[0].id}`))).json()
       const box = messagesBox.current
       if (box) olderAnchor.current = { fromBottom: box.scrollHeight - box.scrollTop }
       messagesRef.current = [...withSupportMessageTimes(data.messages), ...messagesRef.current]
@@ -401,19 +471,19 @@ export function SupportChatPage({ role }) {
     pinnedToBottom.current = true
     try {
       if (text.trim()) {
-        await request(`${conversationUrl}/messages`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) })
+        await request(chatUrl('/messages'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text }) })
         setText('')
       }
       if (file) {
         setSentPercent(0)
-        await sendSupportFile({ url: `${conversationUrl}/attachments`, token, file, onProgress: setSentPercent })
+        await sendSupportFile({ url: chatUrl('/attachments'), token, file, onProgress: setSentPercent })
         setFile(null)
         if (fileInput.current) fileInput.current.value = ''
       }
       if (isCustomer) trackEvent('chat_message_sent', { with_file: Boolean(file) })
       setRevision((value) => value + 1)
     } catch (err) {
-      if (openPhone.current === phone) setSendError(err.message)
+      if (openKey.current === chatKey) setSendError(err.message)
       if (err.status === 409) {
         setConversationActive(false)
         setRevision((value) => value + 1)
@@ -426,7 +496,7 @@ export function SupportChatPage({ role }) {
     setSavedOpen(false)
     setSlashAt(0)
     setError('')
-    const playerName = prechatDetails?.facebookName || (phone.startsWith('anon:') ? '' : selectedConversation?.name) || ''
+    const playerName = prechatDetails?.facebookName || (phone.startsWith('anon:') ? '' : selectedConversation?.name || chat.name) || ''
     setText(withReply(text, fillReply(reply.body, { ...saved, playerName })))
     requestAnimationFrame(() => {
       const box = messageBox.current
@@ -439,7 +509,7 @@ export function SupportChatPage({ role }) {
     if (file) { setError('A file is already attached, so the picture of this saved reply was not added.'); return }
     try {
       const blob = await savedApi.picture(reply)
-      if (openPhone.current !== phone) return
+      if (openKey.current !== chatKey) return
       const name = `${reply.title.replace(/[^\p{L}\p{M}\p{N}]+/gu, '-').replace(/^-|-$/g, '') || 'picture'}.${blob.type.split('/')[1].replace('jpeg', 'jpg')}`
       setFile(Object.assign(new File([blob], name, { type: blob.type }), { fromSavedReply: true }))
     } catch (err) { setError(err.message) }
@@ -475,7 +545,7 @@ export function SupportChatPage({ role }) {
 
   async function download(message) {
     try {
-      const response = await request(`${conversationUrl}/attachments/${message.id}`)
+      const response = await request(chatUrl(`/attachments/${message.id}`))
       const url = URL.createObjectURL(await response.blob())
       const link = document.createElement('a')
       link.href = url
@@ -486,7 +556,8 @@ export function SupportChatPage({ role }) {
     } catch (err) { setError(err.message) }
   }
 
-  const selectedConversation = conversations.find((item) => item.phone === phone)
+  const unread = withRoom ? rooms.reduce((sum, item) => sum + item.count, 0) : rooms.find((item) => item.id === room)?.count || 0
+  const selectedConversation = conversations.find((item) => item.phone === phone && item.roomId === chatRoomId)
   const repliesOff = !isCustomer && phone.startsWith('anon:') && conversationActive !== true
   // One name and time over messages that one person sent in the same minute.
   const shown = messages.map((message, index) => {
@@ -505,7 +576,7 @@ export function SupportChatPage({ role }) {
   return (
     <AppLayout route={role}>
       {role === 'basic' && !phone && <StaffPushLine role="basic" />}
-      {isCustomer ? <PageTitle picture="chat" title="Chat With Us" /> : <div className="page-header compact staff-title-header"><StaffTitle picture="chat">Support Chat</StaffTitle></div>}
+      {isCustomer ? <PageTitle picture="chat" title="Chat With Us" /> : <div className="page-header compact staff-title-header has-role"><StaffTitle picture="chat">Messages</StaffTitle>{staff.title && <span className="staff-role-pill">{staff.title}</span>}</div>}
       <section ref={chatBox} className={`support-chat card-light${isCustomer ? ' support-chat-customer' : ''}${!isCustomer && phone ? ' support-thread-open' : ''}`}>
         {isCustomer && <div className="support-mobile-bar">
           <button type="button" className="support-minimize" onClick={minimize}><Icon name="chevron-down" /><span>Minimize</span></button>
@@ -515,31 +586,54 @@ export function SupportChatPage({ role }) {
             <small className={connection === 'Connected' ? 'online' : ''}>{connection === 'Connected' ? 'Online' : connection}</small>
           </div>
         </div>}
-        <p role="status">Live updates: {connection}. Messages and attachments are kept for 30 days.</p>
-        {error && <div className="status-banner error" role="alert">{error}</div>}
+        {isCustomer && <p role="status">Live updates: {connection}. Messages and attachments are kept for 30 days.</p>}
+        {role === 'supervisor' && <div className="support-tabs" role="tablist">
+          <button type="button" role="tab" aria-selected={tab === 'chats'} onClick={() => setTab('chats')}>Chats</button>
+          <button type="button" role="tab" aria-selected={tab === 'forwarded'} onClick={() => setTab('forwarded')}>Forwarded{forwarded?.total > 0 && <b>{forwarded.total}</b>}</button>
+        </div>}
+        {!isCustomer && tab === 'chats' && <RoomTabs rooms={rooms} value={room} onChoose={staff.choose} total={(count) => `${count} unread ${count === 1 ? 'chat' : 'chats'}`} hint="Room badges show unread conversations" />}
+        {(error || staff.error) && <div className="status-banner error" role="alert">{error || staff.error}</div>}
         {linkProblem && !phone && <div className="status-banner error" role="alert">{linkProblem}</div>}
         <div className="support-chat-layout">
           {!isCustomer && <aside aria-label="Support conversations" className="support-inbox">
-            <h2>Conversations</h2>
-            {!phone && <button type="button" className="support-saved-button" onClick={() => setSavedOpen(true)}><Icon name="saved-reply" />Saved replies</button>}
-            <WaitingSummary conversations={conversations} />
-            {inboxLoading && <p role="status">Loading conversations...</p>}
-            {!inboxLoading && !conversations.length && !error && <p>No conversations yet.</p>}
-            <div className="support-conversation-list" role="region" aria-label="Conversation list" tabIndex={0}>
-              {conversations.map((item) => <button key={item.phone} type="button" className={phone === item.phone ? 'selected' : ''} onClick={() => setPhone(item.phone)}>{item.name}{Number(item.unreadCount) > 0 && <span className="support-inbox-unread" aria-label={`${item.unreadCount} unread messages`}>{Number(item.unreadCount) > 99 ? '99+' : item.unreadCount}</span>}<small>{item.isAnonymous ? `Anonymous visitor · ${item.isActive ? 'Active' : 'Inactive'}` : item.phone}</small>{item.isWaiting && <small className="support-waiting">Waiting for approval</small>}{item.needsManager && <small className="support-inbox-wait manager">Manager needed</small>}<InboxTimes item={item} /></button>)}
-              {inboxMore && <button type="button" onClick={loadMoreInbox}>Load more conversations</button>}
-            </div>
+            {tab === 'forwarded' ? <>
+              <p className="support-inbox-note">What your VAs sent on to a manager, by gameroom.</p>
+              <div className="support-conversation-list" role="region" aria-label="Forwarded messages" tabIndex={0}><ForwardedList forwarded={forwarded} chat={chat} onOpen={openChat} /></div>
+            </> : <>
+              <div className="support-inbox-head">
+                <h2>{withRoom ? 'All rooms' : rooms.find((item) => item.id === room)?.name || 'Conversations'}</h2>
+                {staff.ready && <span className="room-tabs-total">{unread} unread {unread === 1 ? 'conversation' : 'conversations'}</span>}
+              </div>
+              <div className="support-inbox-tools">
+                <StaffSearch value={search} onChange={setSearch} label="Search name, ID or message" />
+                <button type="button" className="support-round-button" title="Saved replies" aria-label="Saved replies" onClick={() => setSavedOpen(true)}><Icon name="saved-reply" /></button>
+              </div>
+              {!searching && <WaitingSummary conversations={conversations} />}
+              {!searching && !shownInbox && !error && !staff.error && <p role="status">Loading conversations...</p>}
+              {!searching && shownInbox && !conversations.length && <p>No conversations yet.</p>}
+              <div className="support-conversation-list" role="region" aria-label={searching ? 'Search results' : 'Conversation list'} tabIndex={0}>
+                {searching ? <ChatSearchResults found={results} words={words} chat={chat} withRoom={withRoom} onOpen={openChat} /> : <>
+                  <ChatList conversations={conversations} chat={chat} withRoom={withRoom} onOpen={openChat} />
+                  {shownInbox?.more && <button type="button" onClick={loadMoreInbox}>Load more conversations</button>}
+                </>}
+              </div>
+            </>}
           </aside>}
           <div className="support-thread">
             {!phone ? <p>Select a conversation to reply. Customers start conversations.</p> : <>
               {!isCustomer && <div className="support-thread-bar">
-                <button type="button" className="support-thread-back" onClick={() => setPhone('')}><Icon name="chevron-left" /><span className="support-sr-only">Conversations</span></button>
+                <button type="button" className="support-thread-back" onClick={() => setChat(NO_CHAT)}><Icon name="chevron-left" /><span className="support-sr-only">Conversations</span></button>
                 <div className="support-mobile-title">
-                  <strong>{selectedConversation?.name || (phone.startsWith('anon:') ? 'Anonymous visitor' : phone)}</strong>
-                  <small>{selectedConversation?.isAnonymous ? `Anonymous visitor · ${selectedConversation.isActive ? 'Active' : 'Inactive'}` : (selectedConversation?.phone || '')}{selectedConversation?.isWaiting ? ' · Waiting for approval' : ''}</small>
+                  <strong>{selectedConversation?.name || chat.name || (phone.startsWith('anon:') ? 'Anonymous visitor' : phone)}</strong>
+                  <small>{[
+                    rooms.length > 1 && chatRoom?.name,
+                    phone.startsWith('anon:') ? `Anonymous visitor${conversationActive === null ? '' : conversationActive ? ' · Active' : ' · Inactive'}` : phone,
+                    selectedConversation?.mobileId && `Mobile ID ${selectedConversation.mobileId}`,
+                    selectedConversation?.isWaiting && 'Waiting for approval',
+                  ].filter(Boolean).join(' · ')}</small>
                 </div>
               </div>}
-              {!isCustomer && loadedPhone === phone && <ChatHelp key={phone} role={role} help={help} chat={phone} writer={writerOf(token)} look={lookAtCall} send={sendHelp} onChanged={() => setRevision((value) => value + 1)} />}
+              {!isCustomer && loadedChat === chatKey && <ChatHelp key={chatKey} role={role} help={help} chat={chatKey} writer={writerOf(token)} look={lookAtCall} send={sendHelp} onChanged={() => setRevision((value) => value + 1)} />}
               {prechatDetails && <section className="support-prechat-details" aria-label="Visitor details">
                 <h2>Visitor details</h2>
                 <dl>
@@ -563,13 +657,13 @@ export function SupportChatPage({ role }) {
                 : <p>No messages yet. Send a message to start the conversation.</p>)}
               {messageMore && messages.length > 0 && <button type="button" onClick={loadOlder}>Load older messages</button>}
               <div className="support-messages" aria-label="Messages" ref={messagesBox} onScroll={onMessagesScroll}>
-                {shown.map(({ message, time, follows }) => <article key={message.id} className={`support-message ${isOwnSide(message) ? 'own' : ''}${follows ? ' follows' : ''}`}>
+                {shown.map(({ message, time, follows }) => <article key={message.id} data-message={message.id} className={`support-message ${isOwnSide(message) ? 'own' : ''}${follows ? ' follows' : ''}${foundId === message.id ? ' is-found' : ''}`}>
                   <header className={follows ? 'support-sr-only' : undefined}>
                     <strong className={message.answeredByYou ? 'is-you' : undefined}>{senderLabel(message)}</strong>
                     <time dateTime={new Date(supportMessageTime(message)).toISOString()}>{time}</time>
                   </header>
                   {message.card ? <RequestCard message={message} isPlayer={isCustomer} onSent={() => setRevision((value) => value + 1)} /> : message.body && <p>{message.body}</p>}
-                  {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} videoLink={videoLink} onDownload={download} onResize={scrollToNewest} />}
+                  {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} videoLink={videoLink} onDownload={download} onResize={keepPlace} />}
                 </article>)}
               </div>
               {!isCustomer && phone.startsWith('anon:') && conversationActive === false && <p role="status">This visitor is no longer connected. Replies are disabled.</p>}
@@ -578,7 +672,7 @@ export function SupportChatPage({ role }) {
                 <input ref={fileInput} id="support-file" className="support-sr-only" type="file" accept="image/jpeg,image/png,image/gif,image/webp,application/pdf,video/mp4,video/quicktime,video/3gpp,video/3gpp2,video/webm,video/x-m4v,.mp4,.mov,.3gp,.3g2,.webm,.m4v" onChange={(event) => { setFile(event.target.files[0] || null); setSendError('') }} aria-invalid={Boolean(fileError)} aria-describedby={fileError ? 'support-file-error' : undefined} disabled={repliesOff || sending} />
                 <label htmlFor="support-file" className="support-round-button support-attach-button" title={`Attach a photo, video or PDF, up to ${SUPPORT_MAX_ATTACHMENT_LABEL}`}><Icon name="paperclip" /><span className="support-sr-only">Attachment (images, PDF, MP4, MOV, 3GP or WebM, up to {SUPPORT_MAX_ATTACHMENT_LABEL})</span></label>
                 {!isCustomer && <button type="button" className="support-round-button" title="Saved replies" aria-label="Saved replies" disabled={repliesOff} onClick={() => setSavedOpen(true)}><Icon name="saved-reply" /></button>}
-                {canSendForms && <RequestCardButton key={phone} onSend={sendForm} disabled={repliesOff || sending} />}
+                {canSendForms && <RequestCardButton key={chatKey} onSend={sendForm} disabled={repliesOff || sending} />}
                 {slashList.length > 0 && !repliesOff && (
                   <ul className="support-slash" id="support-slash" role="listbox" aria-label="Saved replies">
                     {slashList.map((reply, index) => (
@@ -598,6 +692,7 @@ export function SupportChatPage({ role }) {
             </>}
           </div>
         </div>
+        {!isCustomer && <p className="support-foot" role="status">One conversation per client, per gameroom. Kept for 30 days. Live updates: {connection}.</p>}
       </section>
       {savedOpen && <SavedRepliesPopup replies={saved.replies} api={savedApi} typed={slashSearch(text) === null ? text : ''} onChoose={phone ? chooseReply : undefined} onClose={() => setSavedOpen(false)} />}
     </AppLayout>

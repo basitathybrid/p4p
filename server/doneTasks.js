@@ -12,8 +12,9 @@ const TASKS = {
     open: "SELECT phone AS value FROM applications WHERE game_room_id = ? AND phone IN (?) AND status = 'pending_review'",
   },
   claims: {
+    // Supervisors who help in another room get its alerts in their own one, so the room is not asked here.
     value: (row) => idOf(row, 'requestId'),
-    open: "SELECT id AS value FROM game_credit_requests WHERE game_room_id = ? AND id IN (?) AND status = 'pending'",
+    open: "SELECT id AS value FROM game_credit_requests WHERE ? > 0 AND id IN (?) AND status = 'pending'",
   },
   accounts: {
     value: (row) => idOf(row, 'requestId'),
@@ -55,7 +56,7 @@ const TASKS = {
   },
   helps: {
     value: (row) => idOf(row, 'helpId'),
-    open: "SELECT id AS value FROM chat_help_requests WHERE game_room_id = ? AND id IN (?) AND status = 'open'",
+    open: "SELECT id AS value FROM chat_help_requests WHERE ? > 0 AND id IN (?) AND status = 'open'",
   },
   internetNumbers: {
     value: () => 1,

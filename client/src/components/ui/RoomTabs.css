@@ -1,0 +1,57 @@
+.app-shell .room-tabs { min-width: 0; margin: 0 0 14px; padding: 0 0 12px; border-bottom: 1px solid rgba(178, 110, 255, 0.4); }
+.room-tabs-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.app-shell .room-tabs-head h2 { margin: 0; color: #fff; font-size: 1.15rem; font-weight: 800; letter-spacing: 0; text-transform: none; text-shadow: none; }
+.room-tabs-total { flex: none; padding: 4px 13px; border: 1px solid #d9a93a; border-radius: 999px; background: rgba(245, 197, 66, 0.12); color: #ffd76a; font-size: 0.82rem; font-weight: 700; }
+.room-tabs-row { position: relative; display: flex; gap: 9px; overflow-x: auto; overscroll-behavior-x: contain; padding: 2px 1px 4px; scrollbar-width: none; }
+.room-tabs-row::-webkit-scrollbar { display: none; }
+.app-shell .room-tabs-row button {
+  display: inline-flex; flex: none; align-items: center; gap: 8px; width: auto; max-width: 260px; min-height: 44px; box-sizing: border-box; margin: 0; padding: 7px 14px;
+  border: 1px solid rgba(178, 110, 255, 0.42); border-radius: 13px; background: #1d0d38; box-shadow: none; color: #eadcff; font: inherit; font-size: 0.92rem; font-weight: 700; cursor: pointer;
+}
+.room-tabs-row button span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-tabs-row button b { flex: none; min-width: 24px; box-sizing: border-box; padding: 2px 7px; border-radius: 999px; background: #b89be0; color: #1b0a33; font-size: 0.8rem; line-height: 1.35; text-align: center; }
+.app-shell .room-tabs-row button[aria-pressed='true'] { border-color: #a24bf0; border-bottom: 3px solid #f5c542; background: linear-gradient(180deg, #8d2de2, #5c17a8); color: #fff; }
+.room-tabs-row button[aria-pressed='true'] b { background: #dcc6fa; }
+.app-shell .room-tabs-row button:focus-visible { outline: 2px solid #e5c4ff; outline-offset: -3px; }
+@media (hover: hover) { .app-shell .room-tabs-row button:not([aria-pressed='true']):hover { background: #2c1552; } }
+.app-shell .room-tabs-hint { margin: 7px 0 0; padding: 0; color: #c9b4e6; font-size: 0.8rem; text-align: center; }
+
+/* The open room's name, with what it is doing now. */
+.room-name { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
+.app-shell .room-name h2 { min-width: 0; margin: 0; overflow-wrap: anywhere; color: #fff; font-size: 1.2rem; font-weight: 800; letter-spacing: 0; text-transform: none; text-shadow: none; }
+.room-live { display: inline-flex; flex: none; align-items: center; gap: 7px; padding: 4px 13px; border: 1px solid #2f9a58; border-radius: 999px; background: #0d2a1d; color: #fff; font-size: 0.82rem; font-weight: 700; }
+.room-live::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: #35d56f; }
+.room-live.is-closed { border-color: #7d6c96; background: #241a35; color: #d8c9ee; }
+.room-live.is-closed::before { background: #a493bd; }
+
+/* A player without a picture: the letters of their name in a gold ring. */
+.person-mark { display: grid; flex: none; place-items: center; width: 46px; height: 46px; box-sizing: border-box; border: 2px solid #f0bd45; border-radius: 50%; background: linear-gradient(180deg, #6d1fb8, #3a0d70); color: #fff; font-size: 1rem; font-weight: 800; }
+
+/* One search box for both pages. */
+.staff-search { position: relative; display: flex; align-items: center; min-width: 0; }
+.staff-search > svg { position: absolute; left: 13px; width: 19px; height: 19px; color: #d9c4f5; pointer-events: none; }
+.app-shell .staff-search input { width: 100%; min-width: 0; min-height: 44px; box-sizing: border-box; margin: 0; padding: 8px 44px 8px 42px; border: 1px solid rgba(178, 110, 255, 0.5); border-radius: 13px; background: #1a0c31; color: #fff; font: inherit; font-size: 16px; }
+.staff-search input::placeholder { color: #bda8da; opacity: 1; }
+.staff-search input::-webkit-search-cancel-button { display: none; }
+.app-shell .staff-search input:focus { border-color: #f5c542; outline: none; }
+.app-shell .staff-search > button { position: absolute; right: 4px; display: grid; place-items: center; width: 36px; height: 36px; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: #d9c4f5; cursor: pointer; }
+.staff-search > button svg { width: 17px; height: 17px; }
+
+/* Choose one of a few lists. */
+.staff-segments { display: flex; margin-bottom: 11px; border: 1px solid rgba(178, 110, 255, 0.45); border-radius: 13px; overflow: hidden; }
+.app-shell .staff-segments button { display: flex; flex: 1; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 44px; margin: 0; padding: 6px 4px; border: 0; border-radius: 0; background: #1d0d38; color: #d6c3ef; font: inherit; font-size: 0.92rem; font-weight: 700; cursor: pointer; }
+.staff-segments button + button { border-left: 1px solid rgba(178, 110, 255, 0.35); }
+.app-shell .staff-segments button[aria-selected='true'] { background: linear-gradient(180deg, #8d2de2, #5c17a8); color: #fff; }
+.app-shell .staff-segments button:focus-visible { outline: 2px solid #e5c4ff; outline-offset: -3px; }
+.staff-segments b { min-width: 24px; box-sizing: border-box; padding: 2px 7px; border-radius: 999px; background: #dcc6fa; color: #1b0a33; font-size: 0.8rem; line-height: 1.35; }
+.staff-search input::placeholder { text-overflow: ellipsis; }
+@media (max-width: 360px) {
+  .app-shell .staff-segments button { gap: 5px; font-size: 0.8rem; }
+  .staff-segments b { min-width: 20px; padding: 1px 5px; font-size: 0.72rem; }
+  .app-shell .room-tabs-hint { font-size: 0.72rem; }
+}
+
+/* The page's name, with what the person is there beside it. */
+.app-shell .page-header.has-role.has-role { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; min-height: 0; }
+.staff-role-pill { flex: none; padding: 4px 13px; border: 1px solid #d9a93a; border-radius: 999px; background: rgba(245, 197, 66, 0.1); color: #ffd76a; font-size: 0.8rem; font-weight: 700; }
+.app-shell .page-header.has-role.has-role { flex-direction: row; text-align: left; }

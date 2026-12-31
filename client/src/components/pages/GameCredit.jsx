@@ -1,5 +1,5 @@
 import { onBasicPages, tokenRole } from '../../staffRole'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import config from '../../config'
 import { taskDone } from '../../taskDone'
@@ -19,6 +19,11 @@ import { DAY_NAMES, claimHours, isClaimOpen, timeLeft } from '../../claimDay'
 import { useNow } from '../../useNow'
 import { PageTitle, TilePicture, StaffTitle } from '../ui/PageTitle'
 import { useRefreshes } from '../../live'
+import { initials } from '../../initials'
+import { inRoom, pickRoom, useStaffRooms } from '../../staffRooms'
+import { formatSupportWaiting } from '../../supportChat'
+import { RoomTabs } from '../ui/RoomTabs'
+import { StaffSearch } from '../ui/StaffSearch'
 
 
 const API = config.REST_API.GameCredit
@@ -369,8 +374,8 @@ function RequestDetails({ request, startMode = 'view', onClose, onDone }) {
     setError('')
     try {
       const result = action === 'complete'
-        ? await requestJson(API.Complete(request.id), 'supervisor', { method: 'POST' })
-        : await requestJson(API.Reject(request.id), 'supervisor', { method: 'POST', body: JSON.stringify({ reason }) })
+        ? await requestJson(inRoom(API.Complete(request.id), request.room.id), 'supervisor', { method: 'POST' })
+        : await requestJson(inRoom(API.Reject(request.id), request.room.id), 'supervisor', { method: 'POST', body: JSON.stringify({ reason }) })
       setFinished(result.request)
       onDone()
     } catch (error_) {
@@ -459,18 +464,17 @@ function RequestDetails({ request, startMode = 'view', onClose, onDone }) {
 }
 
 // Completed claims, one slim row each, so staff can check many at a glance. A tap opens the rest.
-function CompletedList({ requests, onOpen }) {
-  const rows = [...requests].sort((a, b) => new Date(b.processedAt) - new Date(a.processedAt))
+function CompletedList({ requests, withRoom, onOpen }) {
   return (
     <div className="gc-done-list">
       <div className="gc-done-head" aria-hidden="true"><span>Player</span><span>Amount</span><span>Mobile ID</span><span>Date &amp; time</span></div>
       <ul>
-        {rows.map((request) => {
+        {requests.map((request) => {
           const at = new Date(request.processedAt)
           return (
             <li key={request.id}>
               <button type="button" onClick={() => onOpen(request)} aria-label={`${request.player.name}, $${request.amount}, ${request.gameUsername}, completed ${formatDateTime(request.processedAt)}. Open details`}>
-                <span className="gc-done-name"><i><Icon name="check" /></i><b>{request.player.name}</b></span>
+                <span className="gc-done-name"><i><Icon name="check" /></i><b>{request.player.name}{withRoom && <small>{request.room.name}</small>}</b></span>
                 <span className="gc-done-amount">${request.amount}</span>
                 <span className="gc-done-id">{request.gameUsername}</span>
                 <span className="gc-done-when">
@@ -486,77 +490,140 @@ function CompletedList({ requests, onOpen }) {
   )
 }
 
-function SupervisorRequests() {
+const STEP = 30 // rows at a time
+
+const dayAndTime = (value) => {
+  const at = new Date(value)
+  return `${at.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} · ${at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}`
+}
+
+// One waiting (or cancelled) request. "Mark completed" asks once more, because it cannot be undone.
+function RequestRow({ request, withRoom, busy, onComplete, onOpen, onReject }) {
+  const [asking, setAsking] = useState(false)
+  const [menu, setMenu] = useState(false)
+  const pending = request.status === 'pending'
+  const choose = (work) => { setMenu(false); work(request) }
+  return (
+    <li className="gc-request">
+      <span className="person-mark" aria-hidden="true">{initials(request.player.name)}</span>
+      <b className="gc-request-name">{request.player.name}</b>
+      <b className="gc-request-amount">${Number(request.amount).toFixed(2)}</b>
+      <div className="gc-request-more" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setMenu(false) }} onKeyDown={(event) => { if (event.key === 'Escape') setMenu(false) }}>
+        <button type="button" aria-expanded={menu} aria-label={`More for ${request.player.name}`} onClick={() => setMenu(!menu)}><Icon name="more" /></button>
+        {menu && <div className="gc-request-menu">
+          <button type="button" onClick={() => choose(onOpen)}><Icon name="eye" />View details</button>
+          {pending && <button type="button" className="is-no" onClick={() => choose(onReject)}><Icon name="x" />Reject</button>}
+        </div>}
+      </div>
+      <div className="gc-request-who">
+        <span className="gc-id"><span>{request.game} •&nbsp;</span><span className="gc-mobile-id">Mobile ID&nbsp;<span className="gc-copyable">{request.gameUsername}</span><CopyButton text={request.gameUsername} /></span></span>
+        <small>{dayAndTime(request.createdAt)}{withRoom && <> · <em>{request.room.name}</em></>}</small>
+        {request.profileMobileId && <small className="gc-other-id">⚠ Different from Player Details</small>}
+        {!pending && request.rejectReason && <small>{request.rejectReason}</small>}
+      </div>
+      <div className="gc-request-foot">
+        {pending ? <span className="gc-wait"><Icon name="pending" />{request.waitingSeconds < 60 ? 'New' : formatSupportWaiting(request.waitingSeconds)}</span> : <StatusPill status={request.status} />}
+        {pending && (asking ? (
+          <span className="gc-ask">
+            <span>Added ${request.amount} in the game?</span>
+            <button type="button" className="gc-ask-no" disabled={busy} onClick={() => setAsking(false)}>Cancel</button>
+            <button type="button" className="gc-complete" disabled={busy} onClick={() => onComplete(request)}>{busy ? 'Saving…' : 'Yes'}</button>
+          </span>
+        ) : <button type="button" className="gc-complete" disabled={busy} onClick={() => setAsking(true)}><Icon name="check" />Mark completed</button>)}
+      </div>
+    </li>
+  )
+}
+
+const REQUEST_TABS = [['pending', 'Pending'], ['completed', 'Completed'], ['closed', 'Cancelled']]
+const loadRooms = () => requestJson(API.Rooms, 'supervisor')
+
+function SupervisorRequests({ rooms: staff }) {
+  const { rooms, reload } = staff
+  const room = pickRoom(rooms, staff.asked, staff.ownRoomId)
   const [filter, setFilter] = useState('pending')
-  const [data, setData] = useState(null)
+  const [search, setSearch] = useState('')
+  const [asked, setAsked] = useState('')
+  const [answer, setAnswer] = useState(null)
+  const [limit, setLimit] = useState(STEP)
   const [error, setError] = useState('')
   const [open, setOpen] = useState(null)
   const [rejecting, setRejecting] = useState(false)
+  const [busyId, setBusyId] = useState(null)
   const show = (request, reject = false) => { setRejecting(reject); setOpen(request) }
 
+  useEffect(() => {
+    const timer = window.setTimeout(() => setAsked(search.trim()), 300)
+    return () => window.clearTimeout(timer)
+  }, [search])
+
+  const url = room ? inRoom(`${API.Requests}?status=${filter}${asked ? `&q=${encodeURIComponent(asked)}` : ''}`, room) : null
+  const wanted = useRef(url)
+  wanted.current = url
   const load = useCallback(async () => {
+    if (!url) return
     try {
-      setData(await requestJson(`${API.Requests}?status=${filter}`, 'supervisor'))
+      const data = await requestJson(url, 'supervisor')
+      if (wanted.current !== url) return // another room, tab or search was chosen meanwhile
+      setAnswer({ url, ...data })
       setError('')
     } catch (error_) {
-      setError(error_.message)
+      if (wanted.current === url) setError(error_.message)
     }
-  }, [filter])
-
+  }, [url])
+  useEffect(() => { setLimit(STEP); setError('') }, [url])
   useEffect(() => {
     load()
-    const interval = window.setInterval(load, 30000)
+    const interval = window.setInterval(() => { load(); reload() }, 30000)
     return () => window.clearInterval(interval)
-  }, [load])
+  }, [load, reload])
 
+  // Never the last room's requests under the next room's name.
+  const data = answer?.url === url ? answer : null
   const onDone = () => {
     load()
+    reload()
     notifyAuditLogUpdated()
     window.dispatchEvent(new Event(GAME_CREDIT_CHANGED_EVENT))
   }
+  const complete = async (request) => {
+    setBusyId(request.id)
+    setError('')
+    try {
+      await requestJson(inRoom(API.Complete(request.id), request.room.id), 'supervisor', { method: 'POST' })
+      onDone()
+    } catch (error_) {
+      setError(error_.message)
+    } finally {
+      setBusyId(null)
+    }
+  }
 
-  const counts = data?.counts || {}
+  const withRoom = room === 'all'
+  const current = rooms.find((item) => item.id === room)
+  const pending = data ? data.counts.pending : withRoom ? rooms.reduce((sum, item) => sum + item.count, 0) : current?.count
+  const total = data ? (asked ? data.requests.length : Math.max(data.counts[filter], data.requests.length)) : 0
+  const rows = data?.requests.slice(0, limit) || []
+  const word = filter === 'closed' ? 'cancelled' : filter
   return (
     <>
-      <div className="gc-filters" role="tablist">
-        {[['all', 'All'], ['pending', 'Pending'], ['completed', 'Completed'], ['closed', 'Cancelled / Rejected']].map(([value, label]) => (
-          <button key={value} type="button" role="tab" aria-selected={filter === value} className={filter === value ? 'is-on' : ''} onClick={() => { setFilter(value); setData(null) }}>
-            {label}{counts[value] != null ? ` (${counts[value]})` : ''}
-          </button>
+      <RoomTabs rooms={rooms} value={room} onChoose={staff.choose} total={(count) => `${count} pending`} hint="Badges show pending requests" />
+      {(current || withRoom) && <div className="room-name"><h2>{withRoom ? 'All rooms' : current.name}</h2>{current && <span className={`room-live${current.live ? '' : ' is-closed'}`}>{current.live ? 'Live' : 'Closed'}</span>}</div>}
+      <div className="staff-segments" role="tablist">
+        {REQUEST_TABS.map(([value, label]) => (
+          <button key={value} type="button" role="tab" aria-selected={filter === value} onClick={() => setFilter(value)}>{label}{value === 'pending' && pending > 0 && <b>{pending}</b>}</button>
         ))}
       </div>
-      {error && <div className="status-banner error" role="alert">{error}</div>}
-      {!data && !error && <p className="gc-muted">Loading…</p>}
-      {data && data.requests.length === 0 && (
-        <p className="gc-muted">{filter === 'pending' ? 'No requests are waiting. 🎉' : 'No requests here yet.'}</p>
-      )}
-      {data && data.requests.length > 0 && filter === 'completed' && <CompletedList requests={data.requests} onOpen={show} />}
-      {data && data.requests.length > 0 && filter !== 'completed' && (
-        <table className="data-table gc-table">
-          <thead>
-            <tr><th>Request</th><th>Player</th><th>Game</th><th>Mobile ID</th><th>Amount</th><th>Points</th><th>Status</th><th /></tr>
-          </thead>
-          <tbody>
-            {data.requests.map((request) => (
-              <tr key={request.id}>
-                <td data-label="Request"><b>#{request.code}</b><small>{formatDateTime(request.createdAt)}</small></td>
-                <td data-label="Player"><b>{request.player.name}</b><small>{request.player.phone}</small></td>
-                <td data-label="Game">{request.game}</td>
-                <td data-label="Mobile ID"><span className="gc-id"><span className="gc-copyable">{request.gameUsername}</span><CopyButton text={request.gameUsername} /></span>{request.profileMobileId && <small className="gc-other-id">⚠ Different from Player Details</small>}</td>
-                <td data-label="Amount">${request.amount}</td>
-                <td data-label="Points">{formatPoints(request.points)}</td>
-                <td data-label="Status"><StatusPill status={request.status} /></td>
-                <td className="gc-view-cell">
-                  <div>
-                    {request.status === 'pending' && <button type="button" className="gc-btn is-no" aria-label={`Reject the claim of ${request.player.name}`} onClick={() => show(request, true)}><Icon name="x" /> Reject</button>}
-                    <button type="button" className="gc-btn" onClick={() => show(request)}><Icon name="eye" /> View</button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+      <StaffSearch value={search} onChange={setSearch} label="Search player or Mobile ID" />
+      {filter === 'pending' && <p className="gc-tip">Add credit in the game, then mark completed.</p>}
+      {(error || staff.error) && <div className="status-banner error" role="alert">{error || staff.error}</div>}
+      {!data && !error && !staff.error && <p className="gc-muted">Loading…</p>}
+      {data && !rows.length && <p className="gc-muted">{asked ? `Nothing found for “${asked}”.` : filter === 'pending' ? 'No requests are waiting. 🎉' : 'No requests here yet.'}</p>}
+      {rows.length > 0 && (filter === 'completed'
+        ? <CompletedList requests={rows} withRoom={withRoom} onOpen={show} />
+        : <ul className="gc-requests">{rows.map((request) => <RequestRow key={request.id} request={request} withRoom={withRoom} busy={busyId === request.id} onComplete={complete} onOpen={show} onReject={(item) => show(item, true)} />)}</ul>)}
+      {rows.length > 0 && <p className="gc-showing" role="status">Showing {rows.length} of {total} {word} {total === 1 ? 'request' : 'requests'}</p>}
+      {data && data.requests.length > limit && <button type="button" className="gc-secondary gc-show-more" onClick={() => setLimit(limit + STEP)}>Show more</button>}
       {open && <RequestDetails request={open} startMode={rejecting ? 'reject' : 'view'} onClose={() => setOpen(null)} onDone={onDone} />}
     </>
   )
@@ -587,7 +654,7 @@ function validateDraft(draft) {
   return ''
 }
 
-function GameCreditConfig({ role }) {
+function GameCreditConfig({ role, room = null }) {
   const [saved, setSaved] = useState(null)
   const [canEdit, setCanEdit] = useState(false)
   const [draft, setDraft] = useState(null)
@@ -597,10 +664,10 @@ function GameCreditConfig({ role }) {
   const [focusKey, setFocusKey] = useState(null)
 
   useEffect(() => {
-    requestJson(API.Config, role)
+    requestJson(inRoom(API.Config, room), role)
       .then((result) => { setSaved(result.config); setCanEdit(result.canEdit); setDraft(toDraft(result.config)) })
       .catch((error_) => setError(error_.message))
-  }, [role])
+  }, [role, room])
 
   const savedDraft = useMemo(() => (saved ? JSON.stringify({ rate: String(saved.pointsPerDollar), claimDay: saved.claimDay === null ? '' : String(saved.claimDay), options: saved.options.map((o) => [String(o.amount), o.active]) }) : ''), [saved])
   const dirty = draft && JSON.stringify({ rate: draft.rate, claimDay: draft.claimDay, options: draft.options.map((o) => [o.amount, o.active]) }) !== savedDraft
@@ -622,7 +689,7 @@ function GameCreditConfig({ role }) {
     setSaving(true)
     setError('')
     try {
-      const result = await requestJson(API.Config, 'supervisor', {
+      const result = await requestJson(inRoom(API.Config, room), 'supervisor', {
         method: 'PUT',
         body: JSON.stringify({ pointsPerDollar: Number(draft.rate), claimDay: draft.claimDay === '' ? null : Number(draft.claimDay), options: draft.options.map((option) => ({ amount: Number(option.amount), active: option.active })) }),
       })
@@ -736,23 +803,28 @@ function GameCreditConfig({ role }) {
 
 export function SupervisorGameCreditPage() {
   const [searchParams, setSearchParams] = useSearchParams()
+  const rooms = useStaffRooms('supervisor', 'game-credit', loadRooms)
   // A basic user has the settings on a page of their own (BasicGameCreditConfigPage).
   const tab = searchParams.get('tab') === 'configuration' && !onBasicPages() ? 'configuration' : 'requests'
+  const configRoom = pickRoom(rooms.rooms, rooms.asked, rooms.ownRoomId, false)
+  const configRoomName = rooms.rooms.find((room) => room.id === configRoom)?.name
   return (
     <AppLayout route="supervisor">
-      <div className="page-header compact"><StaffTitle picture="claim">Game Credit</StaffTitle></div>
-      <p className="gc-intro">
-        {tab === 'requests'
-          ? 'Check requests, add the credit in the game, then mark them completed.'
-          : 'How many points $1 of game credit costs, the day players can claim, and which amounts they can choose.'}
-      </p>
+      <div className="page-header compact gc-page-header has-role"><StaffTitle picture="claim">Game Credit</StaffTitle>{rooms.title && <span className="staff-role-pill">{rooms.title}</span>}</div>
+      <p className="gc-intro">{rooms.rooms.length > 1 ? 'Manage requests by gameroom.' : 'Manage the requests of your players.'}</p>
+      {!onBasicPages() && <div className="gc-tabs" role="tablist">
+        {[['requests', 'Requests'], ['configuration', 'Configuration']].map(([value, label]) => (
+          <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'is-on' : ''} onClick={() => setSearchParams({ tab: value })}>{label}</button>
+        ))}
+      </div>}
       <section className="supervisor-audit-panel card-light gc-supervisor">
-        {!onBasicPages() && <div className="gc-tabs" role="tablist">
-          {[['requests', 'Requests'], ['configuration', 'Configuration']].map(([value, label]) => (
-            <button key={value} type="button" role="tab" aria-selected={tab === value} className={tab === value ? 'is-on' : ''} onClick={() => setSearchParams({ tab: value })}>{label}</button>
-          ))}
-        </div>}
-        {tab === 'requests' ? <SupervisorRequests /> : <GameCreditConfig role="supervisor" />}
+        {tab === 'requests' ? <SupervisorRequests rooms={rooms} /> : rooms.ready ? (
+          <>
+            <RoomTabs rooms={rooms.rooms} value={configRoom} onChoose={rooms.choose} withAll={false} />
+            {configRoomName && <div className="room-name"><h2>{configRoomName}</h2></div>}
+            <GameCreditConfig key={configRoom} role="supervisor" room={configRoom} />
+          </>
+        ) : rooms.error ? <div className="status-banner error" role="alert">{rooms.error}</div> : <p className="gc-muted">Loading…</p>}
       </section>
     </AppLayout>
   )

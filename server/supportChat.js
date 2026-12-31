@@ -7,6 +7,7 @@ const db = require('./db');
 const { requireAuth, signAnonymousSupportToken } = require('./auth');
 const { DEFAULT_GAME_ROOM_ID, requestRoomId, findRoomByCode, roomIdFromPayload } = require('./gameRooms');
 const { isFeatureOn } = require('./roomFeatures');
+const { chosenRoom, roomIdsOf, searchDigits, searchWords, staffRooms, staffTitle } = require('./staffRooms');
 const { CARDS, readNeeds } = require('./accountNeeds');
 const { addChatHelp, openHelp, forStaff, chatsNeedingHelp } = require('./chatHelp');
 const { router: savedRepliesRouter } = require('./savedReplies');
@@ -243,6 +244,8 @@ router.use(async (req, res, next) => {
   }
 });
 
+// Only after the check above, which is about the account's own room.
+router.use(chosenRoom('support_chat'));
 router.use('/saved-replies', savedRepliesRouter);
 addChatHelp(router, {
   authorizeConversation,
@@ -309,10 +312,10 @@ router.get('/events', async (req, res) => {
   const userConversationKey = req.user.role === 'anonymous'
     ? `anonymous:${req.user.sessionId}`
     : `customer:${req.user.phone}`;
-  const ownRoomId = req.user.role === 'anonymous' ? anonymousRoomId(req.user) : requestRoomId(req);
+  const ownRoomIds = req.user.role === 'anonymous' ? [anonymousRoomId(req.user)] : roomIdsOf(req);
   const onMessage = (conversationKey, gameRoomId) => {
-    // Staff hear about their own room; a player about their own chat in the room they are in.
-    if (gameRoomId === ownRoomId && (isStaff(req.user) || conversationKey === userConversationKey)) {
+    // Staff hear about the rooms they may read; a player about their own chat in the room they are in.
+    if (ownRoomIds.includes(Number(gameRoomId)) && (isStaff(req.user) || conversationKey === userConversationKey)) {
       res.write('event: change\ndata: {}\n\n');
     }
   };
@@ -341,10 +344,10 @@ router.get('/unread', async (req, res) => {
     if (isStaff(req.user)) {
       sql = `SELECT COUNT(*) AS unreadCount FROM support_messages m
              LEFT JOIN applications a ON a.phone = m.customer_phone AND a.game_room_id = m.game_room_id
-             WHERE m.game_room_id = ? AND m.read_at IS NULL AND m.sender_role IN ('customer', 'anonymous')
+             WHERE m.game_room_id IN (?) AND m.read_at IS NULL AND m.sender_role IN ('customer', 'anonymous')
                AND m.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
                AND (m.customer_phone IS NULL OR a.status IN ${CHAT_STATUSES})`;
-      params = [requestRoomId(req)];
+      params = [roomIdsOf(req)];
     } else {
       const column = req.user.role === 'customer' ? 'customer_phone' : 'anonymous_session_id';
       params = [
@@ -363,59 +366,132 @@ router.get('/unread', async (req, res) => {
   }
 });
 
+// The latest message of every chat in these rooms, newest first. `words`: only chats of a player (or visitor)
+// whose name, Mobile ID, Player ID or phone has all of them.
+async function listConversations({ roomIds, before = Number.MAX_SAFE_INTEGER, words = [], digits = null, limit = 50 }) {
+  const needHelp = await chatsNeedingHelp(roomIds);
+  const found = words.map(() => "CONCAT_WS(' ', name, phone, mobileId, playerId) LIKE ?").join(' AND ');
+  const [rows] = await db.query(
+    `SELECT CASE WHEN m.customer_phone IS NULL THEN CONCAT('anon:', m.anonymous_session_id) ELSE m.customer_phone END AS phone,
+            m.game_room_id AS roomId, room.name AS roomName,
+            CASE WHEN m.customer_phone IS NULL THEN COALESCE(
+              (SELECT NULLIF(JSON_UNQUOTE(JSON_EXTRACT(details.prechat_details, '$.facebookName')), '')
+               FROM support_messages details
+               WHERE details.anonymous_session_id = m.anonymous_session_id
+                 AND details.prechat_details IS NOT NULL
+                 AND details.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+               ORDER BY details.id ASC LIMIT 1),
+              'Anonymous visitor'
+            ) ELSE COALESCE(a.name, 'Anonymous visitor') END AS name,
+            a.player_mobile_id AS mobileId, a.player_id AS playerId,
+            m.customer_phone IS NULL AS isAnonymous, COALESCE(a.status = 'pending_review', 0) AS isWaiting,
+            m.id AS lastMessageId, m.created_at AS lastMessageAt, latest.unread_count AS unreadCount,
+            LEFT(m.body, 160) AS lastText, m.attachment_type AS lastFileType,
+            m.sender_role AS lastSenderRole,
+            (SELECT staff.sender_name FROM support_messages staff WHERE staff.id = latest.last_staff_id) AS lastAnsweredBy,
+            TIMESTAMPDIFF(SECOND, m.created_at, NOW()) AS lastMessageSecondsAgo,
+            (SELECT TIMESTAMPDIFF(SECOND, MIN(w.created_at), NOW())
+             FROM support_messages w
+             WHERE w.game_room_id = m.game_room_id AND w.customer_phone <=> m.customer_phone AND w.anonymous_session_id <=> m.anonymous_session_id
+               AND w.sender_role IN ('customer', 'anonymous') AND w.id > COALESCE(latest.last_staff_id, 0)
+               AND w.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)) AS waitingSeconds
+     FROM support_messages m LEFT JOIN applications a ON a.phone = m.customer_phone AND a.game_room_id = m.game_room_id
+     JOIN game_rooms room ON room.id = m.game_room_id
+     JOIN (SELECT game_room_id, customer_phone, anonymous_session_id, MAX(id) AS last_id,
+                  MAX(CASE WHEN sender_role IN ('supervisor', 'basic') THEN id END) AS last_staff_id,
+                  SUM(read_at IS NULL AND sender_role IN ('customer', 'anonymous')) AS unread_count
+           FROM support_messages
+           WHERE game_room_id IN (?) AND ${retentionFilter} GROUP BY game_room_id, customer_phone, anonymous_session_id) latest ON latest.last_id = m.id
+     WHERE m.game_room_id IN (?) AND m.id < ? AND (m.customer_phone IS NULL OR a.status IN ${CHAT_STATUSES})
+     ${words.length ? `HAVING (${found})${digits ? ' OR phone LIKE ?' : ''}` : ''}
+     ORDER BY m.id DESC LIMIT ${limit + 1}`, [roomIds, roomIds, before, ...words, ...(words.length && digits ? [digits] : [])],
+  );
+  // Ages come from the database clock, so they stay right whatever time zone the
+  // database or this server runs in. waitingSeconds: how long the customer's oldest
+  // unanswered message has waited for a staff reply (null when nothing is waiting).
+  const conversations = rows.slice(0, limit).map((row) => ({
+    ...row,
+    roomId: Number(row.roomId),
+    isWaiting: Boolean(Number(row.isWaiting)),
+    needsManager: needHelp.has(`${row.roomId}:${row.phone}`),
+    lastMessageSecondsAgo: row.lastMessageSecondsAgo === null || row.lastMessageSecondsAgo === undefined
+      ? null : Math.max(0, Number(row.lastMessageSecondsAgo)),
+    waitingSeconds: row.waitingSeconds === null || row.waitingSeconds === undefined
+      ? null : Math.max(0, Number(row.waitingSeconds)),
+    isActive: row.isAnonymous ? isAnonymousSessionActive(anonymousSessionId(row.phone)) : true,
+  }));
+  return { conversations, hasMore: rows.length > limit };
+}
+
 router.get('/conversations', async (req, res) => {
   if (!isStaff(req.user)) return res.status(403).json({ success: false, message: 'Access denied.' });
   const before = Number(req.query.before || Number.MAX_SAFE_INTEGER);
   if (!Number.isSafeInteger(before) || before < 1) return res.status(400).json({ success: false, message: 'Invalid cursor.' });
   try {
-    const needHelp = await chatsNeedingHelp(requestRoomId(req));
-    const [rows] = await db.query(
-      `SELECT CASE WHEN m.customer_phone IS NULL THEN CONCAT('anon:', m.anonymous_session_id) ELSE m.customer_phone END AS phone,
-              CASE WHEN m.customer_phone IS NULL THEN COALESCE(
-                (SELECT NULLIF(JSON_UNQUOTE(JSON_EXTRACT(details.prechat_details, '$.facebookName')), '')
-                 FROM support_messages details
-                 WHERE details.anonymous_session_id = m.anonymous_session_id
-                   AND details.prechat_details IS NOT NULL
-                   AND details.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
-                 ORDER BY details.id ASC LIMIT 1),
-                'Anonymous visitor'
-              ) ELSE COALESCE(a.name, 'Anonymous visitor') END AS name,
-              m.customer_phone IS NULL AS isAnonymous, COALESCE(a.status = 'pending_review', 0) AS isWaiting,
-              m.id AS lastMessageId, m.created_at AS lastMessageAt, latest.unread_count AS unreadCount,
-              m.sender_role AS lastSenderRole,
-              (SELECT staff.sender_name FROM support_messages staff WHERE staff.id = latest.last_staff_id) AS lastAnsweredBy,
-              TIMESTAMPDIFF(SECOND, m.created_at, NOW()) AS lastMessageSecondsAgo,
-              (SELECT TIMESTAMPDIFF(SECOND, MIN(w.created_at), NOW())
-               FROM support_messages w
-               WHERE w.game_room_id = m.game_room_id AND w.customer_phone <=> m.customer_phone AND w.anonymous_session_id <=> m.anonymous_session_id
-                 AND w.sender_role IN ('customer', 'anonymous') AND w.id > COALESCE(latest.last_staff_id, 0)
-                 AND w.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)) AS waitingSeconds
-       FROM support_messages m LEFT JOIN applications a ON a.phone = m.customer_phone AND a.game_room_id = m.game_room_id
-       JOIN (SELECT customer_phone, anonymous_session_id, MAX(id) AS last_id,
-                    MAX(CASE WHEN sender_role IN ('supervisor', 'basic') THEN id END) AS last_staff_id,
-                    SUM(read_at IS NULL AND sender_role IN ('customer', 'anonymous')) AS unread_count
-             FROM support_messages
-             WHERE game_room_id = ? AND ${retentionFilter} GROUP BY customer_phone, anonymous_session_id) latest ON latest.last_id = m.id
-       WHERE m.game_room_id = ? AND m.id < ? AND (m.customer_phone IS NULL OR a.status IN ${CHAT_STATUSES})
-       ORDER BY m.id DESC LIMIT 51`, [requestRoomId(req), requestRoomId(req), before],
-    );
-    // Ages come from the database clock, so they stay right whatever time zone the
-    // database or this server runs in. waitingSeconds: how long the customer's oldest
-    // unanswered message has waited for a staff reply (null when nothing is waiting).
-    const conversations = rows.slice(0, 50).map((row) => ({
-      ...row,
-      isWaiting: Boolean(Number(row.isWaiting)),
-      needsManager: needHelp.has(row.phone),
-      lastMessageSecondsAgo: row.lastMessageSecondsAgo === null || row.lastMessageSecondsAgo === undefined
-        ? null : Math.max(0, Number(row.lastMessageSecondsAgo)),
-      waitingSeconds: row.waitingSeconds === null || row.waitingSeconds === undefined
-        ? null : Math.max(0, Number(row.waitingSeconds)),
-      isActive: row.isAnonymous ? isAnonymousSessionActive(anonymousSessionId(row.phone)) : true,
-    }));
-    return res.json({ success: true, conversations, hasMore: rows.length > 50 });
+    return res.json({ success: true, ...await listConversations({ roomIds: roomIdsOf(req), before }) });
   } catch (error) {
     console.error('support inbox failed:', error);
     return res.status(500).json({ success: false, message: 'Unable to load conversations.' });
+  }
+});
+
+// The game rooms this person may read chats of, with how many chats have something unread in each.
+router.get('/rooms', async (req, res) => {
+  if (!isStaff(req.user)) return res.status(403).json({ success: false, message: 'Access denied.' });
+  try {
+    const [rooms, title] = await Promise.all([staffRooms(req, 'support_chat'), staffTitle(req)]);
+    const ids = rooms.map((room) => room.id);
+    const [rows] = await db.query(
+      `SELECT m.game_room_id AS roomId, COUNT(DISTINCT COALESCE(m.customer_phone, m.anonymous_session_id)) AS total FROM support_messages m
+       LEFT JOIN applications a ON a.phone = m.customer_phone AND a.game_room_id = m.game_room_id
+       WHERE m.game_room_id IN (?) AND m.read_at IS NULL AND m.sender_role IN ('customer', 'anonymous')
+         AND m.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
+         AND (m.customer_phone IS NULL OR a.status IN ${CHAT_STATUSES})
+       GROUP BY m.game_room_id`,
+      [ids],
+    );
+    const unread = new Map(rows.map((row) => [Number(row.roomId), Number(row.total)]));
+    // Forms for the player are only for rooms that use them.
+    const forms = await Promise.all(ids.map(async (id) => await isFeatureOn(id, 'game_accounts') && !await isFeatureOn(id, 'live_chat')));
+    return res.json({ success: true, title, ownRoomId: requestRoomId(req), rooms: rooms.map((room, index) => ({ ...room, count: unread.get(room.id) || 0, forms: forms[index] })) });
+  } catch (error) {
+    console.error('load chat rooms failed:', error);
+    return res.status(500).json({ success: false, message: 'Unable to load your game rooms.' });
+  }
+});
+
+// Search like in other chat apps: the people whose name, Mobile ID, Player ID or phone fits, and every
+// message (or file name) with all the words, newest first. Only the last 30 days, like the chats themselves.
+const SEARCH_CHATS = 20;
+const SEARCH_MESSAGES = 40;
+router.get('/search', async (req, res) => {
+  if (!isStaff(req.user)) return res.status(403).json({ success: false, message: 'Access denied.' });
+  const words = searchWords(req.query.q);
+  if (words.join('').replace(/%/g, '').length < 2) return res.json({ success: true, conversations: [], messages: [], moreMessages: false });
+  try {
+    const roomIds = roomIdsOf(req);
+    const [{ conversations }, [rows]] = await Promise.all([
+      listConversations({ roomIds, words, digits: searchDigits(req.query.q), limit: SEARCH_CHATS }),
+      db.query(
+        `SELECT m.id, m.game_room_id AS roomId, room.name AS roomName, m.sender_role AS senderRole, m.sender_name AS senderName, m.body, m.attachment_name AS fileName,
+                COALESCE(m.customer_phone, CONCAT('anon:', m.anonymous_session_id)) AS phone, COALESCE(a.name, 'Anonymous visitor') AS name,
+                TIMESTAMPDIFF(SECOND, m.created_at, NOW()) AS secondsAgo
+         FROM support_messages m
+         JOIN game_rooms room ON room.id = m.game_room_id
+         LEFT JOIN applications a ON a.phone = m.customer_phone AND a.game_room_id = m.game_room_id
+         WHERE m.game_room_id IN (?) AND m.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY) AND (m.customer_phone IS NULL OR a.status IN ${CHAT_STATUSES})
+           ${words.map(() => "AND CONCAT_WS(' ', m.body, m.attachment_name) LIKE ?").join(' ')}
+         ORDER BY m.id DESC LIMIT ${SEARCH_MESSAGES + 1}`,
+        [roomIds, ...words],
+      ),
+    ]);
+    return res.json({
+      success: true, conversations, moreMessages: rows.length > SEARCH_MESSAGES,
+      messages: rows.slice(0, SEARCH_MESSAGES).map((row) => ({ ...row, id: Number(row.id), roomId: Number(row.roomId), secondsAgo: Math.max(0, Number(row.secondsAgo) || 0) })),
+    });
+  } catch (error) {
+    console.error('search chats failed:', error);
+    return res.status(500).json({ success: false, message: 'Unable to search the chats.' });
   }
 });
 

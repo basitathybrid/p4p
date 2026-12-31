@@ -76,7 +76,8 @@ test('A basic user calls a manager, who writes what happened for the master', { 
   // It leads to the chat, for this room's supervisors only.
   assert.equal((await call('GET', `/help/${row.id}`, manager.token)).body.conversation, phone);
   assert.equal((await call('GET', `/help/${row.id}`, otherMaster.token)).status, 404);
-  assert.equal((await call('GET', `/help/${row.id}`, owner.token)).status, 409);
+  // A grandmaster is told which room it is in.
+  assert.deepEqual([(await call('GET', `/help/${row.id}`, owner.token)).status, (await call('GET', `/help/${row.id}`, owner.token)).body.roomId], [200, 1]);
   assert.equal((await call('GET', `/help/${row.id}`, va)).status, 403);
 
   // Staff see it in the chat and the list, the player never does.

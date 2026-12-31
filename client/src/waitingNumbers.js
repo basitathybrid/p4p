@@ -36,4 +36,4 @@ function useWaiting(url, changedEvent, enabled, refreshKey) {
 export const useAccountsWaiting = (enabled, refreshKey) => useWaiting(config.REST_API.GameAccounts.Summary, ACCOUNTS_CHANGED_EVENT, enabled, refreshKey)
 export const useProblemsWaiting = (enabled, refreshKey) => useWaiting(config.REST_API.SignupProblems.Summary, PROBLEMS_CHANGED_EVENT, enabled, refreshKey)
 // Claims of game credit, for a basic user the master lets answer them.
-export const useClaimsWaiting = (enabled, refreshKey) => useWaiting(config.REST_API.GameCredit.Summary, GAME_CREDIT_CHANGED_EVENT, enabled, refreshKey)
+export const useClaimsWaiting = (enabled, refreshKey) => useWaiting(`${config.REST_API.GameCredit.Summary}?room=all`, GAME_CREDIT_CHANGED_EVENT, enabled, refreshKey)

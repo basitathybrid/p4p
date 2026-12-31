@@ -403,7 +403,7 @@ function AppShell({ route, messengerOnly, children }) {
     async function loadUnread() {
       const currentRequest = ++requestId
       try {
-        const response = await fetch(`${config.REST_API.Support.Base}/unread`, {
+        const response = await fetch(`${config.REST_API.Support.Base}/unread${route === 'supervisor' ? '?room=all' : ''}`, {
           headers: { Authorization: `Bearer ${token}` },
           cache: 'no-store',
           signal: controller.signal,
@@ -1171,7 +1171,7 @@ function GameCreditNavItem({ item, isActive, onNavigate }) {
     if (!token) return undefined
     const controller = new AbortController()
     const load = () => {
-      fetch(config.REST_API.GameCredit.Summary, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: controller.signal })
+      fetch(`${config.REST_API.GameCredit.Summary}?room=all`, { headers: { Authorization: `Bearer ${token}` }, cache: 'no-store', signal: controller.signal })
         .then((response) => (response.ok ? response.json() : null))
         .then((data) => { if (data) setPending(Number(data.pending) || 0) })
         .catch(() => {})

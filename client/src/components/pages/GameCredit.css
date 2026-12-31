@@ -891,3 +891,58 @@
 /* The Mobile ID box was filled in; and, for staff, one that is not the player's own. */
 .gc-known { margin: -4px 2px 12px; }
 .gc-other-id, .gc-other-id dt, .gc-other-id dd { color: #ffc27a; }
+
+/* ---------- Staff: requests by game room ---------- */
+.app-shell .gc-tip { margin: 9px 2px 10px; color: #d6c3ef; font-size: 0.86rem; }
+.gc-supervisor .staff-search + .gc-done-list, .gc-supervisor .staff-search + .gc-requests, .gc-supervisor .staff-search + .gc-muted { margin-top: 12px; }
+.gc-requests { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 430px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.gc-request { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; grid-template-rows: auto 1fr auto; gap: 2px 12px; align-items: start; min-width: 0; padding: 12px; border: 1px solid rgba(178, 110, 255, 0.4); border-radius: 16px; background: linear-gradient(180deg, #251243, #180a2e); }
+.gc-request > .person-mark { grid-row: 1 / 3; margin-top: 2px; }
+.gc-request-who { grid-column: 2 / -1; display: grid; gap: 2px; min-width: 0; line-height: 1.3; }
+.gc-request-name { min-width: 0; overflow-wrap: anywhere; color: #fff; font-size: 1.05rem; line-height: 1.3; }
+.gc-mobile-id { display: inline-flex; align-items: center; min-width: 0; }
+.gc-mobile-id .copy-button { width: 30px; min-width: 30px; height: 28px; margin-left: 7px; padding: 0; }
+.gc-mobile-id .copy-button.is-done, .gc-mobile-id .copy-button.is-failed { width: auto; padding: 0 7px; }
+.gc-request-who .gc-id { flex-wrap: wrap; color: #dccbf2; font-size: 0.86rem; }
+.gc-request-who small { color: #bda8da; font-size: 0.8rem; overflow-wrap: anywhere; }
+.gc-request-who em { color: #ffd76a; font-style: normal; font-weight: 700; }
+.gc-request-who small.gc-other-id { color: #ffc27a; }
+.gc-request-amount { color: #fff; font-size: 1.25rem; line-height: 1.2; white-space: nowrap; }
+.gc-request-more { position: relative; }
+.app-shell .gc-request-more > button { display: grid; place-items: center; width: 36px; height: 36px; margin: -6px -7px 0 -8px; padding: 0; border: 0; border-radius: 50%; background: none; color: #eadcff; cursor: pointer; }
+.gc-request-more > button svg { width: 21px; height: 21px; transform: rotate(90deg); }
+.gc-request-menu { position: absolute; top: 34px; right: -4px; z-index: 5; display: grid; min-width: 164px; padding: 5px; border: 1px solid rgba(245, 197, 66, 0.55); border-radius: 13px; background: #23103f; box-shadow: 0 12px 28px rgba(0, 0, 0, 0.55); }
+.app-shell .gc-request-menu button { display: flex; align-items: center; gap: 9px; min-height: 42px; margin: 0; padding: 6px 11px; border: 0; border-radius: 9px; background: none; color: #fff; font: inherit; font-size: 0.92rem; font-weight: 700; text-align: left; cursor: pointer; }
+.app-shell .gc-request-menu button.is-no { color: #ffb3c4; }
+.app-shell .gc-request-menu button:is(:hover, :focus-visible) { background: rgba(164, 90, 255, 0.28); outline: none; }
+.gc-request-menu svg { width: 18px; height: 18px; }
+.gc-request-foot { display: flex; margin-top: 8px; grid-column: 1 / -1; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.gc-wait { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 9px; background: #3b230c; color: #ffb93d; font-size: 0.85rem; font-weight: 700; white-space: nowrap; }
+.gc-wait svg { width: 16px; height: 16px; }
+.app-shell .gc-complete { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; margin: 0 0 0 auto; padding: 7px 18px; border: 0; border-radius: 11px; background: linear-gradient(180deg, #8d2de2, #6518b5); color: #fff; font: inherit; font-size: 0.94rem; font-weight: 700; cursor: pointer; }
+.gc-complete svg { width: 18px; height: 18px; }
+.gc-complete:disabled { opacity: 0.6; }
+.app-shell :is(.gc-complete, .gc-ask-no, .gc-request-more > button):focus-visible { outline: 2px solid #e5c4ff; outline-offset: 2px; }
+.gc-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; margin-left: auto; color: #fff; font-size: 0.88rem; font-weight: 700; }
+.app-shell .gc-ask-no { min-height: 42px; margin: 0; padding: 7px 13px; border: 1px solid rgba(178, 110, 255, 0.6); border-radius: 11px; background: none; color: #eadcff; font: inherit; font-weight: 700; cursor: pointer; }
+.app-shell .gc-showing { margin: 12px 0 0; color: #bda8da; font-size: 0.84rem; font-style: italic; text-align: center; }
+.gc-show-more { display: block; margin: 10px auto 0; }
+.gc-done-name b small { display: block; color: #ffd76a; font-size: 0.72rem; font-weight: 700; }
+@media (max-width: 640px) {
+  .app-shell .gc-supervisor.gc-supervisor { padding: 14px 12px; }
+  .gc-supervisor .gc-done-list { margin-inline: -4px; }
+}
+@media (max-width: 360px) {
+  .gc-request { column-gap: 9px; padding: 10px; }
+  .gc-request .person-mark { width: 40px; height: 40px; }
+  .gc-request-amount { font-size: 1.1rem; }
+  .app-shell .gc-complete { padding-inline: 13px; }
+}
+/* Phones: the wait and the button stay on one line, and the question takes the place of the wait. */
+@media (max-width: 480px) {
+  .gc-wait { padding: 5px 8px; font-size: 0.8rem; }
+  .app-shell .gc-complete { gap: 6px; padding: 7px 12px; font-size: 0.88rem; }
+  .gc-request-foot:has(.gc-ask) .gc-wait { display: none; }
+  .gc-ask { flex: 1; font-size: 0.84rem; }
+  .gc-ask > span { flex: 1; min-width: 90px; }
+}

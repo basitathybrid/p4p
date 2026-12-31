@@ -2319,6 +2319,21 @@ const MIGRATIONS = [
       )`);
     },
   },
+  // A supervisor whom a grandmaster lets help in more game rooms than their own (staffRooms.js).
+  {
+    id: '098_supervisor_rooms',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS supervisor_rooms (
+        supervisor_id BIGINT UNSIGNED NOT NULL,
+        game_room_id INT UNSIGNED NOT NULL,
+        assigned_by VARCHAR(255) NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (supervisor_id, game_room_id),
+        CONSTRAINT fk_supervisor_rooms_person FOREIGN KEY (supervisor_id) REFERENCES supervisors(id) ON DELETE CASCADE,
+        CONSTRAINT fk_supervisor_rooms_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id) ON DELETE CASCADE
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {
