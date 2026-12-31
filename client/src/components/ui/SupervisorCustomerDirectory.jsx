@@ -11,6 +11,8 @@ import { EMPTY_PLAYER_FILTERS, activeFilterCount, playersWithStatus, statusChips
 import { initials } from '../../initials'
 import { Icon, StatusBadge } from './Icon'
 import { EASTERN_TIME_ZONE } from '../../easternTime'
+import { PlayerNumber } from './PlayerNumber'
+import { niceUsPhone } from '../../gameroomRequest'
 import './DeletePlayer.css'
 import './PlayerList.css'
 
@@ -142,6 +144,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
   const [changingStatus, setChangingStatus] = useState(false)
   const [deletedName, setDeletedName] = useState('')
   const [askingDelete, setAskingDelete] = useState(false)
+  const [newNumber, setNewNumber] = useState('')
   const isMaster = useIsMasterSupervisor()
   const selectedCustomer = customers.find((customer) => customer.phone === selectedPhone) || null
   const shown = playersWithStatus(customers, status)
@@ -263,6 +266,13 @@ export function SupervisorCustomerDirectory({ titled = true }) {
     notifyCustomerStatusUpdated()
   }
 
+  const onNumberChanged = (newPhone) => {
+    setCustomers((current) => current.map((customer) => (customer.phone === selectedPhone ? { ...customer, phone: newPhone, profileId: `profile-${newPhone}` } : customer)))
+    setNewNumber(newPhone)
+    setSelectedPhone(newPhone)
+    notifyAuditLogUpdated()
+  }
+
   const exportCustomers = async () => {
     setExporting('table')
     setExportError('')
@@ -330,10 +340,11 @@ export function SupervisorCustomerDirectory({ titled = true }) {
                 data-tier={customer.rewardTier}
                 tabIndex={0}
                 aria-selected={selectedPhone === customer.phone}
-                onClick={() => { setDeletedName(''); setSelectedPhone(customer.phone) }}
+                onClick={() => { setDeletedName(''); setNewNumber(''); setSelectedPhone(customer.phone) }}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault()
+                    setNewNumber('')
                     setSelectedPhone(customer.phone)
                   }
                 }}
@@ -384,6 +395,8 @@ export function SupervisorCustomerDirectory({ titled = true }) {
               </button>
             </header>
             {isMaster && askingDelete && <DeletePlayer customer={selectedCustomer} onDeleted={onDeleted} onClose={() => setAskingDelete(false)} />}
+            {newNumber === selectedPhone && <div className="status-banner success" role="status">The number is changed to {niceUsPhone(newNumber)}. We told the player in the app.</div>}
+            {canEditProfile && <PlayerNumber key={`number-${selectedCustomer.phone}`} customer={selectedCustomer} onChanged={onNumberChanged} />}
             {canEditProfile && (
               <div className="supervisor-profile-edit">
                 <label className="supervisor-profile-edit-field"><span>Name</span><input name="name" autoComplete="name" value={editForm.name} onChange={(event) => updateEditForm('name', event.target.value)} /></label>

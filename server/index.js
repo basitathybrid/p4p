@@ -620,7 +620,7 @@ app.use('/api/auth/passkey', passkeys.signInRouter(openCustomerSession));
 app.use('/api/supervisor/game-rooms', roomOwner.router);
 app.use('/api/supervisor/gameroom-requests', require('./gameroomRequests').router);
 app.use('/api/supervisor/feature-requests', require('./featureRequests').router);
-app.use('/api/supervisor/players', require('./playerRemoval').router);
+app.use('/api/supervisor/players', require('./playerRemoval').router, phoneChange.recordRouter);
 app.use('/api/supervisor/scan', require('./signupScan').router);
 app.use('/api/supervisor/messages', require('./masterMessages').router);
 // The Analytics page. Not called that here: ad blockers stop addresses with that word.

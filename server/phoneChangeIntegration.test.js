@@ -290,6 +290,40 @@ test('A player changes their phone number and keeps everything', { skip: !ready 
   assert.equal((await one("SELECT phone FROM payfe_transactions WHERE reference_id = 'it-before'")).phone, NEW, 'a payment read again keeps the new number');
   assert.equal(await counted(NEW), 115);
 
+  // ---------- The staff type it themselves ----------
+  const FIXED = '12125550826';
+  const type = (phone, newPhone, token = here.token) => call('PUT', `/supervisor/players/${phone}/number`, token, { newPhone });
+  assert.deepEqual([(await type(NEW, FIXED, basic)).status, (await type(NEW, FIXED, now)).status, (await call('PUT', `/supervisor/players/${NEW}/number`, null, { newPhone: FIXED })).status], [403, 403, 401]);
+  assert.equal((await type(NEW, '123')).body.code, 'INVALID_PHONE');
+  assert.equal((await type(NEW, NEW)).body.code, 'SAME_PHONE');
+  assert.equal((await type('12125550899', FIXED)).status, 404);
+  assert.equal((await type(NEW, OTHER)).body.code, 'PHONE_TAKEN');
+  assert.equal((await type(OTHER, OLD)).body.code, 'PHONE_TAKEN', 'still kept for the player who had it');
+  assert.equal((await type(OTHER, '2125550827', there.token)).status, 404, 'not a player of that game room');
+  await run("INSERT INTO player_phone_changes (old_phone, new_phone, asked_room_id, status, created_at_utc) VALUES (?, '12125550828', 1, 'pending', UTC_TIMESTAMP())", [OTHER]);
+  assert.equal((await type(OTHER, '2125550827')).body.code, 'ALREADY_WAITING');
+  assert.equal((await type(NEW, '2125550828')).body.code, 'PHONE_TAKEN');
+  await run('DELETE FROM player_phone_changes WHERE old_phone = ?', [OTHER]);
+  // An ordinary supervisor (not a master) may, right away and only for their own game room.
+  const had = await inRoom(NEW, 1);
+  assert.deepEqual(await type(NEW, '(212) 555-0826'), { status: 200, body: { success: true, name: 'Mover', newPhone: FIXED } });
+  assert.deepEqual([await inRoom(FIXED, 1), await roomIds(FIXED), await roomIds(NEW)], [had, [1], [77]]);
+  assert.equal((await call('GET', '/customer/session', now)).body.code, 'NUMBER_CHANGED');
+  const told = await one("SELECT message FROM notifications WHERE recipient_role = 'customer' AND recipient_id = ? AND game_room_id = 1 ORDER BY id DESC LIMIT 1", [FIXED]);
+  assert.match(told.message, /changed it to the number ending in 0826/);
+  const entry = await one("SELECT actor_name AS who, details FROM audit_logs WHERE action = 'phone_changed' ORDER BY id DESC LIMIT 1");
+  assert.deepEqual([entry.who, (typeof entry.details === 'string' ? JSON.parse(entry.details) : entry.details).by], ['it-phone-here', 'staff']);
+  // The other game room: a third number is refused, the same one joins the two logins again.
+  assert.equal((await type(NEW, '2125550829', there.token)).body.code, 'PHONE_TAKEN');
+  assert.equal((await type(NEW, FIXED, there.token)).status, 200);
+  assert.deepEqual((await roomIds(FIXED)).sort(), [1, 77]);
+  // A typing mistake is put right at once.
+  assert.equal((await type(FIXED, NEW)).status, 200);
+  assert.equal((await type(FIXED, NEW, there.token)).status, 200);
+  assert.deepEqual((await roomIds(NEW)).sort(), [1, 77]);
+  await rewards();
+  assert.equal(await counted(NEW), 115, 'the deposits moved along');
+
   // After 30 days the old number is free, for a player of its own.
   await run("UPDATE player_phone_changes SET decided_at_utc = UTC_TIMESTAMP() - INTERVAL 31 DAY WHERE status = 'approved'");
   assert.equal((await login(OLD)).body.code, 'INVALID_CREDENTIALS');

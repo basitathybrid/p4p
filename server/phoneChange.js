@@ -312,7 +312,8 @@ const WAITING_SQL = `SELECT c.id, c.old_phone AS oldPhone, c.new_phone AS newPho
   FROM player_phone_changes c JOIN applications member ON member.phone = c.old_phone AND member.game_room_id = c.asked_room_id AND c.asked_room_id = ? AND member.status = 'approved'
   WHERE c.status = 'pending'`;
 
-async function approve(req, id) {
+// `start` makes the request itself first, in the same transaction, and returns its id (changeByStaff).
+async function approve(req, id, start = null) {
   const conn = await db.getConnection();
   let locked = false;
   try {
@@ -323,6 +324,7 @@ async function approve(req, id) {
     await conn.query('SET FOREIGN_KEY_CHECKS = 0');
     await conn.beginTransaction();
     const roomId = requestRoomId(req);
+    if (start) id = await start(conn, roomId);
     const [[change]] = await conn.query('SELECT old_phone AS oldPhone, new_phone AS newPhone, status FROM player_phone_changes WHERE id = ? AND asked_room_id = ? FOR UPDATE', [id, roomId]);
     if (!change) throw new Refusal(404, 'NOT_FOUND', 'This request does not exist.');
     if (change.status !== 'pending') throw new Refusal(409, 'ALREADY_ANSWERED', 'This request was already answered or cancelled.');
@@ -348,11 +350,12 @@ async function approve(req, id) {
     for (const member of isLast ? others : []) {
       await conn.query("INSERT INTO player_phone_changes (old_phone, new_phone, asked_room_id, status, created_at_utc, decided_at_utc) VALUES (?, ?, ?, 'approved', UTC_TIMESTAMP(), UTC_TIMESTAMP())", [oldPhone, newPhone, member.roomId]);
     }
-    await writeAuditLog({ ...req.user, gameRoomId: roomId }, 'phone_changed', 'customer', newPhone, { from: oldPhone, to: newPhone }, conn);
+    await writeAuditLog({ ...req.user, gameRoomId: roomId }, 'phone_changed', 'customer', newPhone, { from: oldPhone, to: newPhone, ...(start ? { by: 'staff' } : {}) }, conn);
     const [[room]] = await conn.query('SELECT name FROM game_rooms WHERE id = ?', [roomId]);
     await createNotification({
       connection: conn, gameRoomId: roomId, recipientRole: 'customer', recipientId: newPhone, type: 'success', title: 'Your phone number is changed ✅',
-      message: isLast ? 'Log in with your new number and the same password. Everything you had is still here.'
+      message: start ? `${room.name} changed it to the number ending in ${ending(newPhone)}. Log in ${isLast ? '' : 'there '}with it and the same password. Everything you had is still here. Is this wrong? Write to them.`
+        : isLast ? 'Log in with your new number and the same password. Everything you had is still here.'
         : `${room.name} uses your new number now. Everything you had here is still here. Your other game rooms decide for themselves: use your old number there until they approve.`,
       eventKey: `phone-change:done:${id}`, actionUrl: '/customer/profile', metadata: { kind: 'phone_change_done', actionLabel: 'View my profile' },
     });
@@ -360,7 +363,7 @@ async function approve(req, id) {
     if (!isLast) {
       const stays = others.find((member) => member.status === 'approved' && !member.leftAt);
       if (stays) await createNotification({
-        connection: conn, gameRoomId: stays.roomId, recipientRole: 'customer', recipientId: oldPhone, type: 'success', title: `${room.name} approved your new number ✅`.slice(0, 150),
+        connection: conn, gameRoomId: stays.roomId, recipientRole: 'customer', recipientId: oldPhone, type: 'success', title: `${room.name} ${start ? 'changed your number' : 'approved your new number'} ✅`.slice(0, 150),
         message: `Log in with your new number to play in ${room.name}. This number still opens your other game rooms.`,
         eventKey: `phone-change:partly:${id}`, actionUrl: '/customer/profile', metadata: { kind: 'phone_change_partly', actionLabel: 'View my profile' },
       });
@@ -379,6 +382,35 @@ async function approve(req, id) {
       conn.release();
     } catch { conn.destroy(); }
   }
+}
+
+// The staff type a player's new number themselves, in the player's record (the owner, 2026-12-31: "No edit
+// phone number option"). Every supervisor can, not only the master. For their own game room only, like an approval, and without the
+// 30 days' wait, so a typing mistake can be put right. The player is told, and the audit log keeps who did it.
+async function changeByStaff(req, oldPhone, newPhone) {
+  if (newPhone === oldPhone) throw new Refusal(400, 'SAME_PHONE', 'This is already their phone number.');
+  const refuse = (message) => { throw new Refusal(409, 'PHONE_TAKEN', message); };
+  return approve(req, null, async (conn, roomId) => {
+    const [[here]] = await conn.query("SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ? AND status = 'approved' AND left_at IS NULL FOR UPDATE", [oldPhone, roomId]);
+    if (!here) throw new Refusal(404, 'NOT_FOUND', 'Only the number of an approved player in your game room can be changed.');
+    const [open] = await conn.query("SELECT old_phone AS oldPhone FROM player_phone_changes WHERE status = 'pending' AND (old_phone = ? OR new_phone = ?) FOR UPDATE", [oldPhone, newPhone]);
+    if (open.some((row) => row.oldPhone === oldPhone)) throw new Refusal(409, 'ALREADY_WAITING', 'This player asked for a new number themselves. Answer that on Members Approval first.');
+    if (open.length) refuse('Another player is waiting to change to this number.');
+    // Changed in another game room already: with a third number they would have two accounts for good.
+    const [[there]] = await conn.query("SELECT new_phone AS phone FROM player_phone_changes WHERE old_phone = ? AND status = 'approved' AND decided_at_utc > UTC_TIMESTAMP() - INTERVAL ? DAY ORDER BY id DESC LIMIT 1", [oldPhone, KEEP_DAYS]);
+    if (there && there.phone !== newPhone && await hasOwnAccount(conn, there.phone)) refuse(`This player already uses a new number in another game room. It ends in ${ending(there.phone)}. Use that one here too.`);
+    if (await hasOwnAccount(conn, newPhone)) {
+      // Theirs only when a change linked the two and both open with the same password: after a long
+      // time an old number can belong to somebody else.
+      const [[same]] = await conn.query('SELECT COUNT(DISTINCT password_hash) = 1 AND COUNT(*) = 2 AS yes FROM customers WHERE phone IN (?, ?)', [oldPhone, newPhone]);
+      if (!Number(same.yes) || !await areLinked(conn, oldPhone, newPhone)) refuse('This number already has its own Play4Perks account. Two accounts cannot be joined.');
+    } else {
+      const moved = await recentlyMoved(newPhone, { conn });
+      if (moved && moved.newPhone !== oldPhone) refuse('This number was used by another player a short time ago.');
+    }
+    const [saved] = await conn.query("INSERT INTO player_phone_changes (old_phone, new_phone, asked_room_id, status, created_at_utc) VALUES (?, ?, ?, 'pending', UTC_TIMESTAMP())", [oldPhone, newPhone, roomId]);
+    return saved.insertId;
+  });
 }
 
 async function reject(req, id) {
@@ -413,4 +445,10 @@ for (const [name, decide] of Object.entries({ approve, reject })) {
   }));
 }
 
-module.exports = { playerRouter, staffRouter, phoneTables, NOT_PLAYERS, PHONE_COLUMNS };
+// Beside deleting a player: a basic user needs the box "Full control of players" for it.
+const recordRouter = express.Router();
+recordRouter.put('/:phone/number', requireSupervisorAuth, express.json({ limit: '1kb' }), answer('change phone by staff', async (req) => (
+  changeByStaff(req, normalizePhone(req.params.phone), readNewPhone(req.body?.newPhone))
+)));
+
+module.exports = { playerRouter, staffRouter, recordRouter, phoneTables, NOT_PLAYERS, PHONE_COLUMNS };

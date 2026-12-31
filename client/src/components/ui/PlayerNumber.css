@@ -1,0 +1,19 @@
+.player-number { display: grid; gap: 12px; margin-top: 16px; padding: 12px; border: 1px solid rgba(245, 197, 66, 0.32); border-radius: 10px; background: rgba(16, 3, 46, 0.42); }
+.player-number-now { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.player-number-now span { display: grid; gap: 2px; min-width: 0; }
+.player-number small, .player-number label span { color: rgba(228, 214, 255, 0.72); font-size: 12px; }
+.player-number b { color: #fff; font-size: 16px; white-space: nowrap; }
+.player-number form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.player-number label { display: grid; flex: 1 1 220px; gap: 4px; min-width: 0; }
+.player-number input { width: 100%; min-width: 0; height: 42px; padding: 0 12px; border: 1px solid rgba(245, 197, 66, 0.6); border-radius: 10px; background: rgba(16, 3, 46, 0.92); color: #efe7ff; font: inherit; font-size: 16px; }
+.player-number form > div, .player-number-sure > div { display: flex; flex-wrap: wrap; gap: 10px; }
+.player-number button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 42px; padding: 8px 16px; border: 1px solid rgba(245, 197, 66, 0.45); border-radius: 11px; background: rgba(123, 32, 255, 0.22); color: #fff; font: inherit; font-size: 14px; font-weight: 700; cursor: pointer; }
+.player-number button.is-main { border-color: rgba(200, 140, 255, 0.8); background: linear-gradient(135deg, #7a1fe0, #a63cf5); }
+.player-number button:disabled { opacity: 0.6; cursor: wait; }
+.player-number button svg { width: 15px; height: 15px; }
+.player-number p { margin: 0; color: #fff; font-size: 14.5px; line-height: 1.5; }
+.player-number-sure { display: grid; gap: 12px; }
+.player-number .player-number-error { color: #ffb3b3; }
+@media (max-width: 640px) {
+  .player-number form > div, .player-number form > div button, .player-number-sure button { flex: 1 1 auto; }
+}

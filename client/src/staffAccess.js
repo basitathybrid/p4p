@@ -17,7 +17,7 @@ export const STAFF_AREAS = [
   { id: 'phone_changes', group: 'Players', label: 'New phone numbers', note: 'Approve or refuse a changed number', paths: ['/basic-user/approvals'] },
   { id: 'signup_problems', group: 'Players', label: 'Sign Up Problems', note: 'Who got stuck signing up', paths: ['/basic-user/signup-problems'], work: true },
   { id: 'scanner', group: 'Players', label: 'Sign Up Scanner', note: 'Scan a player’s sign-up code', paths: ['/basic-user/scan'], work: true },
-  { id: 'manage_players', group: 'Players', label: 'Full control of players', note: 'Set tiers, unlock bonuses and delete players for good', needs: 'edit_players', paths: ['/basic-user/customers'], work: true },
+  { id: 'manage_players', group: 'Players', label: 'Full control of players', note: 'Set tiers, unlock bonuses, change phone numbers and delete players for good', needs: 'edit_players', paths: ['/basic-user/customers'], work: true },
   { id: 'transactions', group: 'Players', label: 'All Transactions', note: 'Every deposit in this game room', paths: ['/basic-user/transactions'], work: true },
   { id: 'credit_requests', group: 'Points and rewards', label: 'Game Credit Requests', note: 'Complete or reject claims', paths: ['/basic-user/game-credit'], work: true },
   { id: 'change_credit', group: 'Points and rewards', label: 'Change game credit settings', note: 'What points are worth and the amounts', needs: 'game_credit', paths: ['/basic-user/game-credit-configuration'], work: true },
