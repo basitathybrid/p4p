@@ -86,6 +86,16 @@ async function checkOtpVerification(phone, otpCode) {
 
 const LOOKUP_MS = 6000;
 
+// Numbers Twilio will never know more about: not in use, or not covered.
+const NOTHING_KNOWN = [60600, 60601];
+
+function readLineType(line) {
+  const problem = Number(line?.errorCode || 0);
+  // Any other fault at Twilio is no answer, and is asked again.
+  if (!line || (problem && !NOTHING_KNOWN.includes(problem))) throw Object.assign(new Error('Look-up failed.'), { code: problem || 'NO_ANSWER' });
+  return { type: line.type || 'unknown', carrier: line.carrierName || null };
+}
+
 // What kind of number this is: { type, carrier }, in Twilio's words ('mobile', 'nonFixedVoip', ...).
 // Each question costs money, so ask through internetNumbers.js, which remembers the answers.
 async function lookUpLineType(phone) {
@@ -95,10 +105,7 @@ async function lookUpLineType(phone) {
   const late = new Promise((resolve, reject) => { timer = setTimeout(() => reject(Object.assign(new Error('No answer.'), { code: 'TIMEOUT' })), LOOKUP_MS); });
   try {
     const found = await Promise.race([client.lookups.v2.phoneNumbers(toE164Phone(phone)).fetch({ fields: 'line_type_intelligence' }), late]);
-    const line = found.lineTypeIntelligence || {};
-    // An answer without a type because of a fault at Twilio is no answer.
-    if (line.error_code) throw Object.assign(new Error('Look-up failed.'), { code: line.error_code });
-    return { type: line.type || 'unknown', carrier: line.carrier_name || null };
+    return readLineType(found.lineTypeIntelligence);
   } finally {
     clearTimeout(timer);
   }
@@ -132,4 +139,5 @@ module.exports = {
   checkOtpVerification,
   sendReviewDecisionSms,
   lookUpLineType,
+  readLineType,
 };

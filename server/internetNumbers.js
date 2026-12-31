@@ -15,7 +15,6 @@ const { requestRoomId } = require('./gameRooms');
 const { writeAuditLog } = require('./auditLog');
 
 const JOB_MINUTES = 10;
-const NUMBERS_A_RUN = 60;
 const REFUSED_TEXT = 'This is an internet phone number, such as Google Voice or TextNow. Please use the number of your mobile phone.';
 // Twilio's word for a number without a device of its own. Home lines from the cable company
 // ("fixedVoip") are fine.
@@ -55,23 +54,28 @@ const LISTED_SQL = `FROM applications a JOIN phone_kinds k ON k.number = a.phone
   LEFT JOIN internet_numbers n ON n.phone = a.phone AND n.game_room_id = a.game_room_id
   WHERE ${MEMBER} AND a.game_room_id = ?`;
 
-// Asks about the numbers not known yet. Stops at the first failure: the next run goes on.
+// Asks about the numbers not known yet. One that gets no answer waits for the next run; a few in a
+// row mean that Twilio itself does not answer.
 async function lookUpMembers() {
-  const [rows] = await db.query(
-    `SELECT DISTINCT a.phone FROM applications a LEFT JOIN phone_kinds k ON k.number = a.phone WHERE ${MEMBER} AND k.number IS NULL ORDER BY a.phone LIMIT ?`,
-    [NUMBERS_A_RUN],
-  );
-  for (const { phone } of rows) await kindOf(phone);
-  return rows.length;
+  const [rows] = await db.query(`SELECT DISTINCT a.phone FROM applications a LEFT JOIN phone_kinds k ON k.number = a.phone WHERE ${MEMBER} AND k.number IS NULL ORDER BY a.phone`);
+  let failures = 0;
+  for (const { phone } of rows) {
+    try {
+      await kindOf(phone);
+      failures = 0;
+    } catch (error) {
+      failures += 1;
+      if (failures >= 3 || error.code === 'NOT_CONFIGURED') throw error;
+    }
+  }
 }
 
-// One alert for everyone who is new on a room's list, once all its numbers are known.
+// One alert for everyone who is new on a room's list.
 async function alertRooms() {
   const [rooms] = await db.query(
-    `SELECT a.game_room_id AS roomId, SUM(k.number IS NULL) AS unknown, SUM(k.line_type = '${INTERNET}' AND n.phone IS NULL) AS fresh
-     FROM applications a LEFT JOIN phone_kinds k ON k.number = a.phone
+    `SELECT DISTINCT a.game_room_id AS roomId FROM applications a JOIN phone_kinds k ON k.number = a.phone AND k.line_type = '${INTERNET}'
      LEFT JOIN internet_numbers n ON n.phone = a.phone AND n.game_room_id = a.game_room_id
-     WHERE ${MEMBER} GROUP BY a.game_room_id HAVING unknown = 0 AND fresh > 0`,
+     WHERE ${MEMBER} AND n.phone IS NULL`,
   );
   for (const { roomId } of rooms) {
     const conn = await db.getConnection();
@@ -103,7 +107,7 @@ async function runJob() {
   if (running) return;
   running = true;
   try {
-    while (await lookUpMembers() === NUMBERS_A_RUN);
+    await lookUpMembers();
   } catch (error) {
     if (error.code !== 'NOT_CONFIGURED') console.error('phone number look-up failed:', error.code || '', error.status || '');
   }
