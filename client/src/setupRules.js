@@ -26,8 +26,8 @@ export function isDue(mark, token, now = Date.now()) {
 }
 
 // ---------- One pop-up at a time ----------
-// The home page's pop-ups open by themselves in this order: this one, after the gorilla if he opens the room,
-// "Please verify your birthday again", the Daily Spin wheel. Each waits until those before it are closed or not needed.
+// The home page's pop-ups open by themselves in this order: the gorilla if he opens the room, "Diamond status
+// unlocked" (DiamondShow.jsx), this one, "Please verify your birthday again", the Daily Spin wheel. Each waits until those before it are closed or not needed.
 
 function createGate() {
   let clear = false
@@ -45,5 +45,7 @@ function createGate() {
 
 export const gorillaGate = createGate()
 gorillaGate.set(true) // shut only while he is there (gorilla/entrance.js)
+export const diamondGate = createGate()
+diamondGate.set(true) // shut only while the show is to come or on
 export const setupGate = createGate()
 export const verifyGate = createGate()

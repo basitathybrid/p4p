@@ -1,0 +1,64 @@
+// The sound of the show, made here instead of loaded: a rush of air while the diamond falls, deep hits, bells, and a
+// brass chord when UNLOCKED lands. A phone opens the sound only after a touch: what is left of it then plays.
+import { TIMES } from './times'
+
+const noiseOf = (audio) => {
+  const buffer = audio.createBuffer(1, audio.sampleRate * 1.5, audio.sampleRate), data = buffer.getChannelData(0)
+  for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1
+  return buffer
+}
+
+// Plays the show from `from` seconds in, into `audio` (any AudioContext).
+export function playShow(audio, from = 0, perks = 3) {
+  const out = audio.createDynamicsCompressor(), volume = audio.createGain(), noise = noiseOf(audio)
+  volume.gain.value = .55
+  volume.connect(out).connect(audio.destination)
+  const at = (time) => audio.currentTime + time - from
+  const swell = (time, up, peak, down) => {
+    const gain = audio.createGain()
+    gain.gain.setValueAtTime(.0001, at(time))
+    gain.gain.exponentialRampToValueAtTime(peak, at(time) + up)
+    gain.gain.exponentialRampToValueAtTime(.0001, at(time) + up + down)
+    gain.connect(volume)
+    return gain
+  }
+  const tone = (time, pitch, { type = 'sine', up = .005, peak = .3, down = 1, to = pitch, through } = {}) => {
+    if (time < from) return
+    const source = audio.createOscillator()
+    source.type = type
+    source.frequency.setValueAtTime(pitch, at(time))
+    source.frequency.exponentialRampToValueAtTime(to, at(time) + Math.min(.5, down))
+    const gain = swell(time, up, peak, down)
+    if (through) source.connect(through).connect(gain); else source.connect(gain)
+    source.start(at(time)); source.stop(at(time) + up + down + .05)
+  }
+  const air = (time, { up, peak, down, low, high }) => {
+    if (time < from) return
+    const source = audio.createBufferSource(), filter = audio.createBiquadFilter()
+    source.buffer = noise; source.loop = true
+    filter.type = 'bandpass'; filter.Q.value = .8
+    filter.frequency.setValueAtTime(low, at(time)); filter.frequency.exponentialRampToValueAtTime(high, at(time) + up + down)
+    source.connect(filter).connect(swell(time, up, peak, down))
+    source.start(at(time)); source.stop(at(time) + up + down + .05)
+  }
+  const hit = (time, strong) => {
+    tone(time, 130, { to: 34, peak: .9 * strong, down: .9 })
+    air(time, { up: .004, peak: .5 * strong, down: .35, low: 900, high: 120 })
+  }
+  const bells = (time, notes, step, peak) => notes.forEach((note, i) => { tone(time + i * step, note, { peak, down: 1.3 }); tone(time + i * step, note * 2.76, { peak: peak * .25, down: .5 }) })
+
+  air(TIMES.fall - .3, { up: TIMES.land - TIMES.fall + .25, peak: .35, down: .08, low: 200, high: 5200 })
+  hit(TIMES.land, .8)
+  bells(TIMES.land + .05, [1046.5, 1318.5, 1568, 2093], .07, .11)
+  air(TIMES.king, { up: .5, peak: .2, down: .5, low: 90, high: 320 })
+  hit(TIMES.diamond, .75)
+  hit(TIMES.unlocked, 1)
+  for (const note of [130.8, 196, 261.6, 329.6, 392, 523.3]) for (const side of [.997, 1.003]) {
+    const soft = audio.createBiquadFilter()
+    soft.type = 'lowpass'; soft.frequency.value = 1500
+    tone(TIMES.unlocked, note * side, { type: 'sawtooth', up: .05, peak: .075, down: 2.1, through: soft })
+  }
+  bells(TIMES.unlocked + .12, [1568, 2093, 2637, 3136], .08, .08)
+  for (let i = 0; i < perks; i++) bells(TIMES.perks + i * TIMES.perkStep, [[1046.5, 1568], [1174.7, 1760], [1318.5, 2093]][i % 3], .06, .1)
+  bells(TIMES.button, [1046.5, 1318.5, 1568, 2093, 2637], .06, .06)
+}

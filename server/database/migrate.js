@@ -2306,6 +2306,19 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Who has seen "Diamond status unlocked" in which game room (diamondShow.js).
+    id: '097_diamond_shows',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS diamond_shows (
+        game_room_id INT UNSIGNED NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        seen_at_utc DATETIME NOT NULL,
+        PRIMARY KEY (phone, game_room_id),
+        CONSTRAINT fk_diamond_shows_member FOREIGN KEY (phone, game_room_id) REFERENCES applications(phone, game_room_id) ON DELETE CASCADE
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

@@ -1,3 +1,4 @@
+import { BIRTHDAY_AMOUNTS } from '../../birthdayAmounts'
 import { tokenRole } from '../../staffRole'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -239,12 +240,10 @@ function IdCheck({ idCheck, rejected }) {
 }
 
 // What players are told they get. Staff still type the amount when they mark it given.
-const BIRTHDAY_AMOUNTS = [['Bronze', 25], ['Silver', 50], ['Gold', 75], ['Diamond', 125]]
-
 function BirthdayAmounts() {
   return (
     <ul className="bday-amounts" aria-label="Birthday free play for each tier">
-      {BIRTHDAY_AMOUNTS.map(([tier, amount]) => (
+      {Object.entries(BIRTHDAY_AMOUNTS).map(([tier, amount]) => (
         <li key={tier}><TierPicture tier={tier} /><span>{tier}</span><b>${amount}</b></li>
       ))}
     </ul>

@@ -31,6 +31,7 @@ import { MemberCard } from './MemberCard'
 import { PICTURES } from './PageTitle'
 import { ChampionshipHome, PromoHomeCards } from './PromoCard'
 import { DailySpinHome } from './DailySpin'
+import { DiamondOpening } from './DiamondShow'
 import { GorillaOpening } from './GorillaOpening'
 import { SetupPopup } from './SetupPopup'
 import { VerifyAgainPopup } from './VerifyAgainPopup'
@@ -184,6 +185,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
       {countdown && <DiamondCountdown planned={countdown} title={`You'll be ${welcomeTier(countdown)} in`} steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />}
       <BonusNotice where="home" />
       <GorillaOpening />
+      <DiamondOpening usage={usage} />
       <SetupPopup />
       <VerifyAgainPopup />
       <DailySpinHome onWon={onSpinWon} />

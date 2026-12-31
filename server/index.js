@@ -94,6 +94,7 @@ const { flagPlayerForPayfeRewards } = require('./payfeRewards');
 const passwordReset = require('./passwordReset');
 const signupProblems = require('./signupProblems');
 const internetNumbers = require('./internetNumbers');
+const { diamondShowFor, markDiamondSeen } = require('./diamondShow');
 const phoneChange = require('./phoneChange');
 
 const app = express();
@@ -1522,6 +1523,8 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
     // Every game room this player belongs to, for the room name and the room switcher.
     const gameRooms = await listMemberships(req.customerPhone);
     const homeScreen = await homeScreenDevices(req.customerPhone);
+    const shownTier = usageRows[0]?.reward_tier || (tierWelcome.active ? tierWelcome.tier : 'Bronze');
+    const diamondShow = await diamondShowFor(req.customerPhone, requestRoomId(req), shownTier, { freeDays: tierWelcome.active ? tierWelcome.daysLeft : null, periodDays });
 
     return res.status(200).json({
       success: true,
@@ -1533,6 +1536,8 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
       homeScreenOpened: homeScreen.opened,
       // A free tier: when active, usage.reward_tier is that tier and earnedTier is the real one.
       tierWelcome,
+      // Diamond for the first time: what the show says (diamondShow.js), otherwise null.
+      diamondShow,
       // Spendable points: earned, minus points held by pending game credit requests and used by completed ones.
       pointsBalance: summary.points,
       summary,
@@ -1561,6 +1566,7 @@ app.get('/api/customer/session', requireCustomerAuth, async (req, res) => {
 });
 
 app.post('/api/customer/home-screen', requireCustomerAuth, rememberHomeScreen);
+app.post('/api/customer/diamond-seen', requireCustomerAuth, markDiamondSeen);
 
 app.get('/api/review/applications', requireSupervisorAuth, async (req, res) => {
   try {

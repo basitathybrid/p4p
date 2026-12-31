@@ -112,6 +112,7 @@ const config = {
     Customer: {
       Session: `${ROOT_URL}customer/session`,
       HomeScreen: `${ROOT_URL}customer/home-screen`,
+      DiamondSeen: `${ROOT_URL}customer/diamond-seen`,
       Push: `${ROOT_URL}push`,
       PerkPass: `${ROOT_URL}customer/perk-pass`,
       Passkeys: `${ROOT_URL}customer/passkeys`,
