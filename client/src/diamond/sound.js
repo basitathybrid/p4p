@@ -8,7 +8,7 @@ const noiseOf = (audio) => {
   return buffer
 }
 
-// Plays the show from `from` seconds in, into `audio` (any AudioContext).
+// Plays the show from `from` seconds in, into `audio` (any AudioContext). Answers with a way to end it.
 export function playShow(audio, from = 0, perks = 3) {
   const out = audio.createDynamicsCompressor(), volume = audio.createGain(), noise = noiseOf(audio)
   volume.gain.value = .55
@@ -65,4 +65,5 @@ export function playShow(audio, from = 0, perks = 3) {
   bells(TIMES.unlocked + .12, [1568, 2093, 2637, 3136], .08, .08)
   for (let i = 0; i < perks; i++) bells(TIMES.perks + i * TIMES.perkStep, [[1046.5, 1568], [1174.7, 1760], [1318.5, 2093]][i % 3], .06, .1)
   bells(TIMES.button, [1046.5, 1318.5, 1568, 2093, 2637], .06, .06)
+  return () => out.disconnect()
 }

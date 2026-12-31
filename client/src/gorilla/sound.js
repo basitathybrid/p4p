@@ -1,9 +1,13 @@
-// Phones allow sound only when it is asked for during a touch, so the tap on the game room opens it for the gorilla.
+// Phones allow sound only when it is asked for during a touch: the tap on the game room, or on the "Tap to enter" screen.
+// Once opened it stays the app's own until the app is closed, and only rests between the shows (the gorilla, the
+// Diamond show), so the next one can be heard without another touch where the phone allows that.
 
 let context = null
+let rest = 0
 
 // Called inside the tap.
 export function openSound() {
+  clearTimeout(rest)
   try {
     if (!context || context.state === 'closed') context = new (window.AudioContext || window.webkitAudioContext)()
     if (context.state !== 'running') {
@@ -21,13 +25,14 @@ export function openSound() {
 
 // The open sound, or null while the phone still keeps it shut.
 export async function readySound() {
+  clearTimeout(rest)
   if (!context) return null
   if (context.state !== 'running') await Promise.race([context.resume().catch(() => {}), new Promise((resolve) => setTimeout(resolve, 250))])
   return context?.state === 'running' ? context : null
 }
 
-export function closeSound(wait = 0) {
-  const old = context
-  context = null
-  if (old) setTimeout(() => old.close().catch(() => {}), wait)
+// After `wait` it uses nothing any more.
+export function restSound(wait = 0) {
+  clearTimeout(rest)
+  rest = setTimeout(() => { if (context?.state === 'running') context.suspend().catch(() => {}) }, wait)
 }

@@ -5,7 +5,7 @@ import small from '../assets/gorilla/king-phone.mp4'
 import howl from '../assets/gorilla/king-sound.mp4'
 import { gorilla, hitSound } from './engine.js'
 import { sharpness, startPlace } from './rules.js'
-import { closeSound, openSound, readySound } from './sound.js'
+import { restSound, openSound, readySound } from './sound.js'
 
 const LOAD_MS = 4000
 
@@ -68,7 +68,7 @@ export async function play({ canvas, video, voice, from, goesBack, onCovered, on
     banner: startPlace(from, W, H),
     D: sharpness(W, H, window.devicePixelRatio),
     sound: { hit: (i) => sound?.hit(i) },
-    onEnd() { over = true; sound?.quiet(); closeSound(900); onEnd() },
+    onEnd() { over = true; sound?.quiet(); restSound(900); onEnd() },
   })
   const context = await readySound()
   await video.play()

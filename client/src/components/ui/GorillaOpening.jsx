@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { allowed, gorillaVisits } from '../../gorilla/entrance'
 import { forgetOpening, isJustOpened, onOpening } from '../../gorilla/opening'
-import { closeSound, openSound } from '../../gorilla/sound'
+import { restSound, openSound } from '../../gorilla/sound'
 import { useRoomFeatures } from '../../roomFeatures'
 import { gorillaGate } from '../../setupRules'
 
@@ -40,7 +40,7 @@ export function GorillaOpening() {
     const touches = ['touchend', 'click', 'keydown']
     touches.forEach((name) => window.addEventListener(name, openSound))
     const listenNoMore = () => touches.forEach((name) => window.removeEventListener(name, openSound))
-    const giveUp = () => { gone = true; listenNoMore(); closeSound(); clearInterval(look); loaded?.forget(); goOn() }
+    const giveUp = () => { gone = true; listenNoMore(); restSound(); clearInterval(look); loaded?.forget(); goOn() }
     const timer = setTimeout(giveUp, known ? VIDEO_MS : FEATURES_MS)
     if (known) {
       import('../../gorilla/show').then(async ({ play, prepare }) => {
@@ -53,7 +53,7 @@ export function GorillaOpening() {
           clearInterval(look)
           clearTimeout(timer)
           listenNoMore()
-          gorillaVisits({ ready, from: bannerPlace() })
+          gorillaVisits({ ready, from: bannerPlace })
         }, 60)
       }).catch(() => { if (!gone) giveUp() })
     }
@@ -62,7 +62,7 @@ export function GorillaOpening() {
       if (gone) return
       gone = true
       listenNoMore()
-      closeSound()
+      restSound()
       clearInterval(look)
       loaded?.forget()
       gorillaGate.set(true)

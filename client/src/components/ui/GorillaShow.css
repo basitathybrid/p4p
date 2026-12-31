@@ -30,3 +30,48 @@
 .gorilla-skip.is-quiet svg { width: 24px; height: 24px; }
 @keyframes gorilla-skip { from { opacity: 0; } }
 .is-broken .gorilla-skip { visibility: hidden; }
+
+/* "Tap to enter", before he comes out of the banner of an app that was just opened. */
+.gorilla-enter {
+  position: fixed;
+  z-index: 3001;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(18px, 5vh, 46px);
+  padding: env(safe-area-inset-top) 20px env(safe-area-inset-bottom);
+  background: radial-gradient(circle at 50% 42%, #5a16a8 0, #2a0a57 34%, #0d0119 74%);
+  cursor: pointer;
+  touch-action: none;
+  outline: none;
+  overscroll-behavior: contain;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  -webkit-user-select: none;
+  animation: gorilla-enter .3s ease both;
+}
+.gorilla-enter img { width: min(82vw, 410px, 95vh); height: auto; -webkit-mask: var(--logo) 0 0 / 100% 100%; mask: var(--logo) 0 0 / 100% 100%; }
+.gorilla-enter button {
+  min-height: 54px;
+  margin: 0;
+  padding: 12px 38px;
+  border: 2px solid #ffd76a;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #8d2de2, #5313a3);
+  box-shadow: 0 0 26px rgba(178, 80, 255, .65);
+  color: #ffe9a8;
+  font: 800 clamp(17px, 4.6vw, 21px)/1.2 'Manrope', Arial, sans-serif;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  animation: gorilla-pulse 1.5s ease-in-out infinite alternate;
+}
+.gorilla-enter button:focus-visible { outline: 3px solid #fff; outline-offset: 4px; }
+/* It still takes the second tap of a double one, which would send him away. */
+.gorilla-enter.is-leaving { animation: gorilla-leave .3s ease both; }
+@media (max-height: 420px) { .gorilla-enter img { width: min(60vw, 105vh); } .gorilla-enter button { min-height: 46px; padding-block: 8px; } }
+@keyframes gorilla-enter { from { opacity: 0; } }
+@keyframes gorilla-leave { to { opacity: 0; } }
+@keyframes gorilla-pulse { to { transform: scale(1.05); } }

@@ -11,6 +11,7 @@ import { bestFilm } from '../../diamond/bestFilm'
 import { paintRays, raysPicture } from '../../diamond/rays'
 import { isShown, saveSeen } from '../../diamond/seen'
 import { playShow } from '../../diamond/sound'
+import { openSound, readySound, restSound } from '../../gorilla/sound'
 import { runSparks } from '../../diamond/sparks'
 import { TIMES } from '../../diamond/times'
 import { diamondGate, gorillaGate } from '../../setupRules'
@@ -79,7 +80,6 @@ function Show({ says, film, onDone }) {
   const canvas = useRef(null)
   const rays = useRef(null)
   const button = useRef(null)
-  const audio = useRef(null)
   const [leaving, setLeaving] = useState(false)
   const [quiet, setQuiet] = useState(false)
   const [still] = useState(calm)
@@ -112,16 +112,18 @@ function Show({ says, film, onDone }) {
     const buzzes = [[TIMES.catch, 60], [TIMES.crowned, 50], [TIMES.diamond, 40], [TIMES.unlocked, [90, 40, 60]]].map(([at, pattern]) => setTimeout(() => buzz(pattern), at * 1000))
     // The sound: at once where the phone allows it, otherwise from the first touch on.
     let playing = false
+    let hush = null
+    let gone = false
     const sound = async () => {
       if (playing) return
       try {
-        audio.current ||= new (window.AudioContext || window.webkitAudioContext)()
-        if (audio.current.state !== 'running') await Promise.race([audio.current.resume(), new Promise((resolve) => { setTimeout(resolve, 250) })])
-        if (playing) return
-        if (audio.current?.state !== 'running') { setQuiet(true); return }
+        openSound()
+        const audio = await readySound()
+        if (playing || gone) return
+        if (!audio) { setQuiet(true); return }
         playing = true
         setQuiet(false)
-        playShow(audio.current, (performance.now() - startedAt) / 1000, count)
+        hush = playShow(audio, (performance.now() - startedAt) / 1000, count)
       } catch { /* no sound on this device */ }
     }
     sound()
@@ -134,9 +136,9 @@ function Show({ says, film, onDone }) {
       buzzes.forEach(clearTimeout)
       stopSparks()
       stopKing?.()
-      const open = audio.current
-      audio.current = null
-      open?.close().catch(() => {})
+      gone = true
+      hush?.()
+      restSound()
     }
   }, [count, still, film])
 
