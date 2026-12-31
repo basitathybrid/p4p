@@ -28,3 +28,11 @@ test('A deposit never goes to an account that is gone', () => {
   assert.equal(currentPhone([{ ...first, there: 0 }, { ...second, there: 1 }], 'A', '2026-01-02 00:00:00'), 'C', 'B only moved on');
   assert.equal(currentPhone([{ ...first, there: 1 }], 'A', '2026-01-02 00:00:00'), 'B');
 });
+
+test('A deposit made after somebody signed up with its number is theirs, whatever happened before', () => {
+  for (const there of [0, 1]) {
+    const back = [{ ...changes[0], there, backSince: '2026-01-03 12:00:00' }];
+    assert.equal(currentPhone(back, 'A', '2026-01-03 12:00:00'), 'A');
+    assert.equal(currentPhone(back, 'A', '2026-01-03 11:59:59'), there ? 'B' : 'A', 'before that it is still the first player\'s');
+  }
+});

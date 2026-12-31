@@ -9,11 +9,14 @@ const utcMs = (value) => Date.parse(`${String(value).replace(' ', 'T').slice(0, 
 
 // Pure: the number a deposit made at `at` (UTC) belongs to now. Changes are in the order they were
 // made; only later ones are followed, so going back to an old number does not go round in circles.
-// It never leads to an account that is gone (`there` = 0): somebody whose account was deleted after the
-// change can sign up again with the old number, and their deposits are theirs (live, 2026-12-31).
+// A deposit made after somebody signed up with its number is theirs, whatever was changed, left or
+// deleted before (`backSince`: when the old number joined the room again). And it never goes to an
+// account that is gone (`there` = 0). Both happened together on live on 2026-12-31.
 function currentPhone(changes, phone, at) {
   let now = String(phone);
   let there = true;
+  const back = changes.find((change) => change.oldPhone === now && change.backSince);
+  if (back && utcMs(at) >= utcMs(back.backSince)) return now;
   for (const change of changes) {
     if (change.oldPhone !== now || utcMs(at) > utcMs(change.changedAt) + KEEP_DAYS * 86400000) continue;
     now = change.newPhone;
@@ -27,7 +30,9 @@ function currentPhone(changes, phone, at) {
 async function loadMovedPhones(conn, gameRoomId) {
   const [rows] = await conn.query(
     `SELECT old_phone AS oldPhone, new_phone AS newPhone, DATE_FORMAT(decided_at_utc, '%Y-%m-%d %H:%i:%s') AS changedAt,
-       EXISTS (SELECT 1 FROM applications member WHERE member.phone = new_phone AND member.game_room_id = asked_room_id) AS there
+       EXISTS (SELECT 1 FROM applications member WHERE member.phone = new_phone AND member.game_room_id = asked_room_id) AS there,
+       (SELECT DATE_FORMAT(COALESCE(member.signed_up_at_utc, member.submitted_at), '%Y-%m-%d %H:%i:%s') FROM applications member
+        WHERE member.phone = old_phone AND member.game_room_id = asked_room_id LIMIT 1) AS backSince
      FROM player_phone_changes WHERE status = 'approved' AND asked_room_id = ? ORDER BY decided_at_utc, id`,
     [gameRoomId],
   );

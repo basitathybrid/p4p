@@ -531,6 +531,12 @@ if (!enabled || !safeName) {
     await sync([first, row('FAKE-BACK2', '11:00:00', 20)]);
     assert.deepEqual([await where('FAKE-BACK1'), Number((await usage(OLD)).volume), await cashback(OLD)], [OLD, 70, 70]);
 
+    // The other number signs up as well, or was only left and never deleted: still theirs.
+    await join(NEW, `${day} 11:30:00`);
+    await db.query('UPDATE applications SET left_at = UTC_TIMESTAMP() WHERE phone = ?', [NEW]);
+    await sync([row('FAKE-BACK3', '11:45:00', 5)]);
+    assert.deepEqual([await where('FAKE-BACK3'), Number((await usage(OLD)).volume)], [OLD, 75]);
+
     // Somebody whose new number is still here keeps getting what comes under the old one.
     await db.query("INSERT INTO player_phone_changes (old_phone, new_phone, asked_room_id, status, created_at_utc, decided_at_utc) VALUES (?, ?, 1, 'approved', '2026-12-22 08:00:00', '2026-12-22 08:00:00')", [STAYS, B]);
     const theirs = payfeRow({ phoneNumber: `+${STAYS}`, transactionId: 'FAKE-STAYS', referenceId: 'R-FAKE-STAYS', transactionDateTime: `${day} 10:30:00`, amountUsd: 5 });
@@ -539,6 +545,46 @@ if (!enabled || !safeName) {
     assert.equal(await where('FAKE-STAYS'), B);
     await reconcile();
     await db.query('DELETE FROM player_phone_changes WHERE old_phone IN (?)', [[OLD, STAYS]]);
+  });
+
+  test('12e. deleted by the master with the real button, then signed up again: new deposits count, old ones never', async (t) => {
+    const [SAME, OLD, NEW] = ['12025550181', '12025550182', '12025550183'];
+    const day = '2026-12-22';
+    const join = async (phone, at) => {
+      await db.query(
+        `INSERT INTO applications (phone, profile_id, name, email, status, submitted_at, signed_up_at_utc, game_room_id, id_needed)
+         VALUES (?, ?, 'FAKE Again', ?, 'approved', NOW(), ?, 1, 1)`, [phone, `FAKE-${phone}`, `fake${phone}@example.test`, at]);
+      await db.query("INSERT INTO customers (phone, password_hash) VALUES (?, 'not-a-real-hash')", [phone]);
+    };
+    const row = (phone, id, time, amountUsd) => payfeRow({ phoneNumber: `+${phone}`, transactionId: id, referenceId: `R-${id}`, transactionDateTime: `${day} ${time}`, amountUsd });
+    await db.query("DELETE FROM supervisors WHERE username = 'fake-owner'");
+    const [created] = await db.query("INSERT INTO supervisors (full_name, username, email, password_hash, is_platform_owner, is_active, game_room_id) VALUES ('FAKE Owner', 'fake-owner', 'owner@example.test', 'not-a-real-hash', 1, 1, 1)");
+    const token = signSupervisorToken({ id: created.insertId, username: 'fake-owner', game_room_id: 1 });
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => { server.once('listening', resolve); });
+    t.after(() => { server.closeAllConnections(); server.close(); });
+    const path = `http://127.0.0.1:${server.address().port}/api/supervisor/players`;
+    const remove = async (phone) => assert.equal((await fetch(`${path}/${phone}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })).status, 200);
+
+    // The same number, deleted and back; and a changed number, deleted, back with the old one.
+    await join(SAME, `${day} 08:00:00`);
+    await join(NEW, `${day} 08:00:00`);
+    await db.query("INSERT INTO player_phone_changes (old_phone, new_phone, asked_room_id, status, created_at_utc, decided_at_utc) VALUES (?, ?, 1, 'approved', '2026-12-22 08:30:00', '2026-12-22 08:30:00')", [OLD, NEW]);
+    const before = [row(SAME, 'FAKE-DEL1', '09:00:00', 30), row(OLD, 'FAKE-DEL2', '09:00:00', 30)];
+    await sync(before);
+    assert.deepEqual([Number((await usage(SAME)).volume), Number((await usage(NEW)).volume)], [30, 30]);
+    await remove(SAME);
+    await remove(NEW);
+    await join(SAME, `${day} 10:00:00`);
+    await join(OLD, `${day} 10:00:00`);
+    const all = [...before, row(SAME, 'FAKE-DEL3', '10:30:00', 40), row(OLD, 'FAKE-DEL4', '10:30:00', 40)];
+    await sync(all);
+    await sync(all);
+    assert.deepEqual([Number((await usage(SAME)).volume), Number((await usage(OLD)).volume)], [40, 40]);
+    assert.deepEqual([await cashback(SAME), await cashback(OLD)], [40, 40]);
+    await reconcile();
+    await db.query('DELETE FROM player_phone_changes WHERE old_phone = ?', [OLD]);
+    await db.query("DELETE FROM supervisors WHERE username = 'fake-owner'");
   });
 
   test('12. after three days with no successful check, the missed days are fetched in pieces with no gap', async () => {
