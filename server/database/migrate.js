@@ -2242,6 +2242,17 @@ const MIGRATIONS = [
       await conn.query('UPDATE mini_game_runs SET full_at = created_at, claimed_at = created_at WHERE points > 0 AND claimed_at IS NULL');
     },
   },
+  {
+    // Which level of a game a run was for: each level of Perk Pop gives its point once a week.
+    id: '094_mini_game_level',
+    async up(conn) {
+      const [rows] = await conn.query(
+        `SELECT 1 FROM information_schema.columns
+         WHERE table_schema = DATABASE() AND table_name = 'mini_game_runs' AND column_name = 'level'`
+      );
+      if (rows.length === 0) await conn.query('ALTER TABLE mini_game_runs ADD COLUMN level TINYINT UNSIGNED NULL AFTER game');
+    },
+  },
 ];
 
 async function migrateDatabase() {

@@ -1,0 +1,81 @@
+/* Cloud Arcade: sculpted surfaces, a miniature world, and collectible moves. */
+:root{--arcade-ice:#b8f4ff;--arcade-gold:#ffe2a1;--arcade-lilac:#d2b0ff}
+.ambient{background:#120c26}
+.ambient:before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#130b2b36,#10092283 72%,#100821e8),url('assets/console-world.png') center center/cover no-repeat;opacity:.83}
+.ambient:after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 43%,transparent 10%,#13092170 72%,#0a0517dc);pointer-events:none}
+.ambient .orb{opacity:.12;filter:blur(65px)}
+.ambient .starfield{opacity:.5;z-index:1}
+.lobby-heading p{color:#f2e7ff;text-shadow:0 2px 8px #0c051f;font-weight:650}
+.lobby-heading .eyebrow{color:#e5d8ff;text-shadow:0 2px 8px #0c051f}
+.lobby-nav .nav-label{color:#e2dcff;letter-spacing:2px;font-weight:900}
+.p4p-brand{filter:drop-shadow(0 3px 2px #140b27)}
+.lobby-art:before{content:"";position:absolute;z-index:-1;left:12%;right:4%;height:39%;bottom:1%;border-radius:50%;transform:perspective(500px) rotateX(57deg) rotateZ(-5deg);background:radial-gradient(ellipse at 50% 38%,#b68df47a 0%,#7051ab9e 43%,#e9d6ff8c 46%,#3a2966 48%,#1e153e 66%,transparent 68%);box-shadow:0 22px 22px -5px #0c061a88,0 0 28px #ad76ff28;pointer-events:none}
+.lobby-gemma{filter:drop-shadow(-3px 4px 0 #c9a0ff1f) drop-shadow(0 18px 11px #120721a8)}
+.lobby-chest{filter:drop-shadow(0 16px 7px #0b061b99) drop-shadow(0 0 18px #ffd28a25)}
+.gemma-tag{background:linear-gradient(180deg,#4b336bbd,#22152cdc);border-color:#d2adff66;box-shadow:inset 0 1px 0 #fff3,0 4px 0 #100822a6;color:#f1dbff}
+.game-logo{filter:drop-shadow(0 10px 8px #100520a6)}
+.play-portal{border:2px solid #f2d1ff;box-shadow:inset 0 3px 1px #fff4, inset 0 -5px 0 #261038,0 8px 0 #180c29,0 9px 0 1px #bd8ff96b,0 15px 25px #0804109c,0 0 30px #b27cff33;background:linear-gradient(145deg,#ba79e9,#7047a9 27%,#503078 60%,#8057bd 88%,#bd88e8)}
+.play-copy>span{text-shadow:0 2px 0 #b47b55,0 4px 0 #522d56,0 6px 0 #2b173d}
+.play-medallion{background:linear-gradient(135deg,#fff9d4,#f4cd73 44%,#b27439);box-shadow:inset 0 0 0 3px #fff3,0 4px 0 #7e432c,0 8px 13px #17082170}
+.points-pill{background:linear-gradient(160deg,#43335fce,#21152cde);color:#e3d3ed;border-color:#d4b2f550;box-shadow:inset 0 1px 0 #fff2,0 3px 7px #0c051f33}
+.points-pill small{color:#cfb6df}
+.combo-collection-bar{display:grid;grid-template-columns:minmax(0,1fr) 90px;gap:10px;margin-top:22px}
+.collection-button,.combo-record{position:relative;border:1px solid #c4a9eb55;border-radius:16px;background:linear-gradient(150deg,#59427bbf,#25182fdc);box-shadow:inset 0 1px 0 #fff3,inset 0 -2px 0 #10091d6b,0 4px 0 #10091b6b}
+.collection-button{display:flex;align-items:center;gap:8px;text-align:left;min-height:62px;padding:8px 10px;overflow:hidden;transition:transform .18s,filter .18s}
+.collection-button:hover{filter:brightness(1.16);transform:translateY(-2px)}
+.collection-button:active{transform:translateY(2px)}
+.collection-stamp{flex:0 0 40px;width:40px;height:42px;position:relative;border-radius:12px;background:radial-gradient(ellipse,#a880ce88,#25183522);overflow:visible}
+.collection-stamp img{position:absolute;inset:-8px;width:56px;height:56px;object-fit:contain;filter:drop-shadow(0 3px 3px #0f082bd9)}
+.collection-label{display:flex;flex-direction:column;gap:4px;min-width:0}
+.collection-label strong{font-size:13px;font-weight:950;letter-spacing:.25px;color:#fff2d4;white-space:nowrap}
+.collection-label small{font-size:12px;color:#d3c2e4;white-space:nowrap}
+.collection-label small b{color:#c4f3ff;font-weight:850}
+.collection-spark{font-size:20px;color:#baf4ff;text-shadow:0 0 13px #b7dcfc55;margin-left:auto}
+.combo-record{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:7px 5px;gap:2px;text-align:center}
+.combo-record>span{font-size:9px;font-weight:800;letter-spacing:.6px;color:#dbcae8;white-space:nowrap}
+.combo-record>strong{font-family:PerkRound,"Arial Rounded MT Bold","Trebuchet MS",sans-serif;font-size:26px;line-height:1;color:#ffe2a1;text-shadow:0 2px 0 #8a4d45}
+.combo-record>strong b{font:inherit}.combo-record>strong small{font-size:17px;margin-left:2px}
+.lobby-actions{margin-top:15px}.lobby-footer{color:#d0bbdf;margin-top:10px;text-shadow:0 1px 4px #130522}
+.game-screen{background:linear-gradient(155deg,#33254cc7,#170f29e8 65%,#2b2044df);border:1px solid #d3b2fb36;border-radius:28px;box-shadow:inset 0 2px 0 #fff1,0 22px 55px #08031670;backdrop-filter:blur(5px)}
+.game-nav .icon-button{border:1px solid #d9c5ff40;box-shadow:inset 0 1px 0 #fff2,0 3px 0 #120a22}
+.mini-logo{filter:drop-shadow(0 3px 1px #160b27)}
+.stats .moves-stat{border-color:#e1c5ff66;background:linear-gradient(145deg,#805aa18c,#422952b8);box-shadow:inset 0 2px 0 #fff2,0 4px 0 #140b23}
+.moves-stat strong{color:#fff0bd;text-shadow:0 3px 0 #53304f}
+.goal-track{background:#100b23;box-shadow:inset 0 2px 4px #0008,0 1px 0 #d5b6ed38}
+.goal-track>span{background:linear-gradient(180deg,#f6d8ff,#b184ed 40%,#7356c3);box-shadow:inset 0 2px 0 #fff6,0 0 12px #b58ef75c}
+.perk-track{background:#120a23;box-shadow:inset 0 2px 3px #0007,0 1px 0 #e2c7ff30}
+.perk-track>span{background:linear-gradient(180deg,#fef1b2,#e6b45c 45%,#aa6b35);box-shadow:inset 0 1px 0 #fff9,0 0 9px #e4ba8b55}
+.board-wrap{background:linear-gradient(145deg,#a87fc8,#62467f 8%,#33264a 47%,#9172b4 95%,#c1a7db);border:2px solid #d3b8efb0;box-shadow:inset 0 2px 1px #fff6,inset 0 -5px 0 #2c1d42,0 7px 0 #140d24,0 9px 0 1px #ad8ac442,0 17px 27px #0804108c,0 0 22px #bb85ff19}
+.board{background:linear-gradient(145deg,#1e1836,#322149 60%,#1b142e);box-shadow:inset 0 0 18px #09051299;border-radius:13px}
+.tile{background:linear-gradient(145deg,#5d477e52,#33234744 62%,#18102744);box-shadow:inset 0 1px 0 #e8c9ff10,inset 0 -2px 0 #0c061b33;border:1px solid #c09ce80c}
+.tile .piece-art{filter:drop-shadow(0 3px 1px #05020e88)}
+.tile.selected{border-color:#e4f6ff99;background:linear-gradient(140deg,#a27ac488,#674e89);box-shadow:inset 0 0 0 1px #fff6,0 0 13px #cbeeff5c}
+.booster-orb{background:linear-gradient(155deg,#aa7ec955,#644584a8 38%,#342047 80%);border:1px solid #d3a7ff70;box-shadow:inset 0 1px 0 #fff4,0 4px 0 #160a25,0 5px 9px #0d051e66}
+.booster-orb b{background:linear-gradient(#4f3568,#20142d);border-color:#f4d8ff9c;color:#fff4ce;box-shadow:0 2px 0 #130c1e;font-weight:950}
+.booster>span:last-child{color:#eadcf5;text-shadow:0 2px 2px #16081c}
+.desktop-note{opacity:.92;color:#f2e3ff;text-shadow:0 2px 10px #0e061d}.desktop-note span{color:#d3c0e8}
+.dialog{background:linear-gradient(145deg,#3a2852f5,#20142ff7);border-color:#d4b3ed7a;box-shadow:inset 0 2px 0 #fff2,0 18px 80px #03010bcc}
+.dialog:has(.gemma-collection-grid){max-width:520px;width:min(520px,calc(100vw - 26px));padding:25px 20px;max-height:calc(100svh - 26px)}
+.gemma-collection-intro{font-size:14px!important;line-height:1.55!important;color:#dfcfeb!important;margin:10px 0 14px!important}
+.gemma-collection-stats{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:12px 0 18px;font-size:12px;color:#d9c6eb}
+.gemma-collection-stats strong,.gemma-collection-stats b{color:#ffe3a6}
+.gemma-collection-stats>span{padding:7px 11px;background:#160d254d;border:1px solid #c8a4eb3f;border-radius:20px}
+.gemma-collection-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:0 0 18px}
+.gemma-move-card{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;position:relative;min-width:0;border-radius:17px;padding:8px 9px 12px;overflow:hidden;background:radial-gradient(ellipse at 50% 28%,#8962b459,#2b1b3b 75%);border:1px solid #b592d14d;box-shadow:inset 0 1px 0 #fff2,0 4px 0 #160b2277;transition:transform .18s,filter .18s}
+.gemma-move-card.is-seen{cursor:pointer;border-color:#e5b4ff8c}
+.gemma-move-card.is-seen:hover{transform:translateY(-2px);filter:brightness(1.1)}
+.gemma-move-thumb{display:block;width:100%;max-width:150px;aspect-ratio:1;flex:none;filter:drop-shadow(0 7px 6px #15071f80);position:relative}
+.gemma-move-card.is-locked{background:linear-gradient(145deg,#30233fc4,#21172a);border-style:dashed}
+.gemma-move-card.is-locked .gemma-move-thumb{opacity:.18;filter:brightness(0) drop-shadow(0 0 3px #cba2ee66)}
+.gemma-move-caption{display:flex;flex-direction:column;gap:5px;align-items:center;line-height:1.2;min-width:0;width:100%}
+.gemma-move-caption strong{font-family:PerkRound,"Arial Rounded MT Bold","Trebuchet MS",sans-serif;font-size:14px;font-weight:900;color:#ffedc8}
+.gemma-move-caption small{font-size:11px;color:#d1b9df;line-height:1.4}
+.gemma-move-card.is-seen .gemma-move-caption small{color:#b7efff}
+#pauseCollection{margin:10px 0 0;border:1px solid #d1adf04a;background:linear-gradient(120deg,#77529938,#291939);color:#ecd8ff}
+@media(min-width:950px){.lobby-screen{grid-template-rows:55px 205px 310px;min-height:730px}.lobby-bottom{margin-top:10px}.combo-collection-bar{margin-top:23px}.lobby-art:before{bottom:1%;left:5%;right:-6%;height:30%}.game-screen{padding:18px 22px}.collection-label strong{font-size:14px}.gemma-collection-grid{gap:12px}}
+@media(max-width:700px){.ambient:before{background-image:linear-gradient(180deg,#130b2b20,#10092266 72%,#100821c9),url('assets/console-world-mobile.png')}.game-screen{border-radius:0;background:linear-gradient(155deg,#2d214194,#170e26ba);border-color:transparent;box-shadow:none;backdrop-filter:none}.lobby-art{height:clamp(220px,30svh,300px);min-height:220px}.lobby-heading{margin-top:18px}.lobby-bottom{margin-top:9px}.combo-collection-bar{margin-top:19px}.collection-button{min-height:57px}.lobby-actions{margin-top:12px}.lobby-footer{margin-top:8px}.lobby-nav .nav-label{font-size:10px}}
+@media(max-width:360px){.combo-collection-bar{grid-template-columns:minmax(0,1fr) 76px;gap:7px}.collection-button{padding:7px;gap:7px}.collection-stamp{flex-basis:34px;width:34px}.collection-stamp img{width:49px;height:49px;left:-7px;top:-4px}.collection-label strong{font-size:12px}.collection-label small{font-size:11px}.collection-spark{font-size:15px}.combo-record>span{font-size:8px}.gemma-move-caption strong{font-size:13px}.dialog:has(.gemma-collection-grid){padding-inline:14px}.gemma-collection-grid{gap:8px}}
+@media(max-height:650px) and (max-width:700px){.lobby-screen{padding-top:10px;padding-bottom:10px;min-height:100svh}.lobby-nav{min-height:29px}.lobby-heading{margin-top:9px}.lobby-heading .eyebrow{font-size:8px}.game-logo{font-size:54px;margin-top:6px}.lobby-heading p{font-size:12px;margin-top:9px}.lobby-art{height:25svh;min-height:133px;margin-block:0}.gemma-tag{font-size:8px;letter-spacing:1px;padding:6px 9px}.lobby-bottom{margin-top:5px}.points-pill{margin-bottom:8px;padding-block:4px}.play-portal{min-height:59px;padding-block:6px}.combo-collection-bar{margin-top:16px}.collection-button{min-height:49px;padding-block:4px}.collection-stamp{height:35px}.combo-record>strong{font-size:22px}.lobby-actions{margin-top:8px}.lobby-actions .text-button{padding-block:5px;font-size:11px}.lobby-footer{font-size:8px;margin-top:4px}.board-wrap{width:min(100%,calc(100svh - 294px))}}
+@media(orientation:landscape) and (max-height:600px) and (min-width:650px){.lobby-screen{grid-template-rows:28px 110px 1fr;min-height:100svh;padding-top:8px;padding-bottom:8px;column-gap:28px}.lobby-heading{margin-top:0}.lobby-heading p{margin-top:9px;font-size:12px}.lobby-art{min-height:220px;height:100%;margin:0}.game-logo{font-size:56px}.lobby-bottom{margin-top:4px}.points-pill{margin-bottom:7px}.play-portal{min-height:52px;padding-block:5px}.combo-collection-bar{grid-template-columns:minmax(0,1fr) 72px;margin-top:14px;gap:7px}.collection-button{min-height:43px;padding:4px 7px}.collection-stamp{height:30px;width:31px;flex-basis:31px}.collection-stamp img{height:44px;width:44px;inset:-7px}.collection-label strong{font-size:11px}.collection-label small{font-size:10px}.collection-spark{font-size:15px}.combo-record>span{font-size:7px}.combo-record>strong{font-size:20px}.lobby-actions{margin-top:6px}.lobby-actions .text-button{font-size:11px;padding-block:4px}.game-screen{border-radius:19px;padding:12px 25px}.dialog:has(.gemma-collection-grid){max-width:720px;width:min(720px,calc(100vw - 26px))}.gemma-collection-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.gemma-move-caption strong{font-size:12px}.gemma-move-thumb{max-width:100px}.gemma-move-caption small{font-size:9px}}
+@media(prefers-reduced-motion:reduce){.collection-button,.gemma-move-card{transition:none}.collection-button:hover,.gemma-move-card.is-seen:hover{transform:none}}
+.reduced-motion .collection-button,.reduced-motion .gemma-move-card{transition:none}

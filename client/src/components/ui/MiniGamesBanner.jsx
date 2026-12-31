@@ -9,6 +9,9 @@ import { GameMark, GameMarkColors } from './GameMarks'
 import { Icon } from './Icon'
 import './MiniGamesBanner.css'
 
+// The two games in the painted picture; a newer game is behind Play now.
+const PAINTED = ['knockout-kang', 'gorilla-smash']
+
 // On Home, only where the room has the free points games: the two open games, and what the player
 // won of this week's points. The words are real text on top of the picture, so they stay sharp.
 export function MiniGamesBanner() {
@@ -28,7 +31,7 @@ function Banner() {
         <p className="mg-top"><b>New</b> P4P mini games</p>
         <h2><span>Throw down.</span><span>Stack bonus points.</span></h2>
       </div>
-      {MINI_GAMES.map(({ id, name }) => <Link key={id} to={`/customer/games/${id}`} className={`mg-game is-${id}`} aria-label={`Play ${name}`}><span>{name}</span></Link>)}
+      {MINI_GAMES.filter(({ id }) => PAINTED.includes(id)).map(({ id, name }) => <Link key={id} to={`/customer/games/${id}`} className={`mg-game is-${id}`} aria-label={`Play ${name}`}><span>{name}</span></Link>)}
       <Link to="/customer/games" className="mg-play">{ready ? 'Claim now' : <><GameMark name="play" /> Play now</>}</Link>
       <div className={`mg-week${data ? '' : ' is-waiting'}`}>
         {limit && <span className="mg-tier"><Icon name="shield" /> {tier}</span>}

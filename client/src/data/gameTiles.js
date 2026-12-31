@@ -33,9 +33,11 @@ export const COMING_SOON = [
 export const MINI_GAMES = [
   { id: 'knockout-kang', name: 'Knockout Kang', play: '/play/knockout-kang/index.html' },
   { id: 'gorilla-smash', name: 'Gorilla Smash', play: '/play/gorilla-smash/index.html' },
+  // `levels`: it asks for each level and sends its moves (levelGame.js). `upright`: also played on an upright phone.
+  { id: 'perk-pop', name: 'Perk Pop', play: '/play/perk-pop/index.html', levels: true, upright: true },
 ]
 
 // The locked tiles after them: a closed, chained chest that shows nothing of the game in it. Never put a coming game's name or picture here: players can read what the app holds.
-export const LOCKED_GAMES = ['soon-1', 'soon-2', 'soon-3', 'soon-4', 'soon-5', 'soon-6']
+export const LOCKED_GAMES = ['soon-1', 'soon-2', 'soon-3', 'soon-4', 'soon-5']
 
 export const miniGame = (id) => MINI_GAMES.find((game) => game.id === id) || null

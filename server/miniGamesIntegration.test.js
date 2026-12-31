@@ -45,14 +45,14 @@ test('Free games: points are counted by the server, up to the week’s limit', {
     });
     return { status: response.status, body: await response.json() };
   };
-  const phones = ['12125550410', '12125550411'];
+  const phones = ['12125550410', '12125550411', '12125550412'];
   for (const phone of phones) {
     if (await one('SELECT phone FROM applications WHERE phone = ?', [phone])) continue;
     const created = await createSignupSession({ roomCode: room.room_code, name: 'Games Player', phone, email: `g${phone}@example.test`, password: 'TestOnly123', playerMobileId: `G-${phone.slice(-9)}` });
     assert.equal((await verifySignupOtp(phone, created.otpCode)).success, true);
     await db.query("UPDATE applications SET status = 'approved' WHERE phone = ?", [phone]);
   }
-  const [mine, theirs] = phones.map((phone) => signCustomerToken(phone, 1));
+  const [mine, theirs, popper] = phones.map((phone) => signCustomerToken(phone, 1));
   const begin = async (game = 'knockout-kang', token = mine) => (await call('POST', 'mini-games/runs', token, { game })).body;
   const report = (run, body, token = mine) => call('PUT', `mini-games/runs/${run}`, token, body);
   // As if the run had begun `seconds` ago.
@@ -175,6 +175,57 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   assert.equal(history.pagination.total, history.rewards.length);
   const manage = (await call('GET', 'mini-games/manage', master)).body;
   assert.deepEqual([manage.week.points, manage.week.claimed, manage.week.players, manage.week.top[0].points], [3, 3, 1, 3]);
+
+  // Perk Pop: a point is given only when the server, playing the moves again on the board it dealt, wins the level itself.
+  const PerkPop = require('./games/perkPopEngine');
+  player = { ...player, usedPoints: 0 };
+  const level = async (number, token = popper) => (await call('POST', 'mini-games/runs', token, { game: 'perk-pop', level: number })).body;
+  // Plays by the game's own hints until the level is won. Level 1 always is.
+  const winning = (seed, number = 1) => {
+    const [game, moves] = [new PerkPop({ seed, level: number }), []];
+    while (game.state.status === 'playing') { const { a, b } = game.hint(); game.swap(a, b); moves.push([a, b]); }
+    return { moves, won: game.state.status === 'won' };
+  };
+  for (const wrong of [undefined, null, 0, 13, 1.5, '1', [1]]) assert.equal((await call('POST', 'mini-games/runs', popper, { game: 'perk-pop', level: wrong })).status, 400);
+  assert.equal((await call('GET', 'mini-games/levels/knockout-kang', popper)).status, 404);
+  assert.equal((await call('GET', 'mini-games/levels/perk-pop')).status, 401);
+  let pop = await level(1);
+  assert.deepEqual([pop.levels, Number.isInteger(pop.seed)], [[], true]);
+  let { moves } = winning(pop.seed);
+  const send = async (body, token = popper) => (await report(pop.run, { ended: true, ...body }, token));
+  // Right moves sent at once, or by somebody else; points without moves; moves while still playing.
+  assert.equal((await send({ moves })).body.added, 0);
+  pop = await level(1);
+  ({ moves } = winning(pop.seed));
+  await age(pop.run, 120);
+  assert.equal((await send({ moves }, mine)).status, 404);
+  assert.equal((await send({ moves, ended: false })).status, 400);
+  assert.equal((await send({ points: 12, ended: false })).body.added, 0);
+  for (const bad of [[], 'win', {}, Array(151).fill([0, 1])]) assert.equal((await send({ moves: bad })).status, 400);
+  // Moves of another board, half of them, invented ones and nonsense.
+  const forged = [winning(pop.seed + 1).moves, moves.slice(0, -1), [[0, 48]], [null], [[1]], [['blast', 99]], [['constructor', 1]], [['__proto__', null]], [[{}, []]], [[-1, 0]], [[1e9, 1e9 + 1]], Array(150).fill(['color', 3])];
+  for (const bad of forged) {
+    pop = await level(1);
+    await age(pop.run, 300);
+    const answer = await send({ moves: bad, points: 999 });
+    assert.deepEqual([answer.status, answer.body.added, answer.body.levels], [200, 0, []], JSON.stringify(bad).slice(0, 60));
+  }
+  // A run begun for level 1 cannot be won with level 2's name on it, nor twice, nor in parallel.
+  pop = await level(1);
+  ({ moves } = winning(pop.seed));
+  await age(pop.run, 120);
+  const wins = await Promise.all(Array.from({ length: 6 }, () => send({ moves })));
+  assert.equal(wins.reduce((sum, answer) => sum + (answer.body.added || 0), 0), 1);
+  assert.deepEqual(wins.find((answer) => answer.body.added).body.levels, [1]);
+  assert.equal(wins.find((answer) => answer.body.added).body.week.won, 1);
+  // Its point is given: this week the level is only practice. Next week it gives its point again.
+  pop = await level(1);
+  assert.deepEqual([pop.run, pop.seed, pop.levels], [null, null, [1]]);
+  assert.deepEqual((await call('GET', 'mini-games/levels/perk-pop', popper)).body.levels, [1]);
+  assert.deepEqual((await call('GET', 'mini-games/levels/perk-pop', mine)).body.levels, []);
+  await db.query('UPDATE mini_game_runs SET week_start = week_start - INTERVAL 7 DAY WHERE phone = ?', [phones[2]]);
+  assert.ok((await level(1)).run);
+  assert.equal(await points(phones[2]), 0);
 
   // Not approved: nothing to win.
   await db.query("UPDATE applications SET status = 'pending_review' WHERE phone = ?", [phones[1]]);

@@ -62,7 +62,6 @@
 .mini-game.is-soon-2 { --tone: #2fe562; }
 .mini-game.is-soon-3 { --tone: #ffc332; }
 .mini-game.is-soon-4 { --tone: #ff4fd8; }
-.mini-game.is-soon-6 { --tone: #ff4650; }
 /* With more games than fit, the arrows stand beside them and not over them. Fingers swipe. */
 .mini-games .games-dots { margin: -8px 0 -10px; }
 .mini-games .games-arrow { width: 28px; height: 28px; margin-top: -14px; }

@@ -61,3 +61,25 @@ test('games have a name for the points history', () => {
   assert.equal(gameName('gone'), 'Free game');
   assert.equal(gameName('weekly-claim'), 'the mini games');
 });
+
+test('Perk Pop: the same moves on the same board always end the same, and a lost level gives nothing', () => {
+  const PerkPop = require('./games/perkPopEngine');
+  const { perkPopWon, seedOf } = require('./miniGames');
+  const seed = seedOf('some-run');
+  assert.equal(seed, seedOf('some-run'));
+  assert.notEqual(seed, seedOf('other-run'));
+  const [game, moves] = [new PerkPop({ seed, level: 1 }), [['blast', 24], ['shuffle', null]]];
+  game.booster('blast', 24);
+  game.booster('shuffle', null);
+  while (game.state.status === 'playing') { const { a, b } = game.hint(); game.swap(a, b); moves.push([a, b]); }
+  assert.equal(game.state.status, 'won');
+  assert.equal(perkPopWon(seed, 1, moves), true);
+  assert.equal(perkPopWon(seed + 1, 1, moves), false);
+  assert.equal(perkPopWon(seed, 12, moves), false);
+  assert.equal(perkPopWon(seed, 1, moves.slice(0, -1)), false);
+});
+
+test('the game on the phone and the server play by the same rules', () => {
+  const read = (file) => require('node:fs').readFileSync(require('node:path').join(__dirname, file), 'utf8');
+  assert.equal(read('games/perkPopEngine.js'), read('../client/public/play/perk-pop/engine.js'));
+});

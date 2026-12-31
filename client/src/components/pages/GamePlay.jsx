@@ -6,6 +6,7 @@ import { GameLounge } from '../ui/GameLounge'
 import './GamePlay.css'
 import { trackEvent } from '../../analytics'
 import { gamePoints, menuNote } from '../../gamePoints'
+import { levelGame } from '../../levelGame'
 import { requestMiniGames, useGamesWeek } from '../../useGamesWeek'
 import config from '../../config'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
@@ -55,7 +56,7 @@ export function CustomerGamePlayPage() {
   return game.opensApart ? <GameApart game={game} /> : <GameInside game={game} />
 }
 
-// One of our own free games. It fills the screen and is played with the phone on its side: on an
+// One of our own free games. It fills the screen and most are played with the phone on its side: on an
 // upright phone the page itself is turned, so it also works with rotation lock on.
 // It tells us its points (public/play/points.js) and we tell it what they are worth.
 function MiniGame({ game }) {
@@ -71,7 +72,13 @@ function MiniGame({ game }) {
   latestNote.current = note
   useEffect(() => { if (note) show.current({ menu: note }) }, [note])
   useEffect(() => {
-    const { Runs, Run } = config.REST_API.MiniGames
+    const { Levels, Runs, Run } = config.REST_API.MiniGames
+    const level = game.levels && levelGame({
+      levels: () => requestMiniGames(Levels(game.id)),
+      start: (number) => requestMiniGames(Runs, { method: 'POST', body: JSON.stringify({ game: game.id, level: number }) }),
+      report: (id, body) => requestMiniGames(Run(id), { method: 'PUT', body: JSON.stringify(body) }),
+      onWeek: setWeek,
+    })
     const run = gamePoints({
       start: () => requestMiniGames(Runs, { method: 'POST', body: JSON.stringify({ game: game.id }) }),
       report: (id, body, leaving) => requestMiniGames(Run(id), { method: 'PUT', body: JSON.stringify(body), keepalive: leaving }),
@@ -80,6 +87,7 @@ function MiniGame({ game }) {
     })
     const listen = ({ detail }) => {
       if (detail.type === 'ready') { if (latestNote.current) show.current({ menu: latestNote.current }) }
+      else if (level && ['levels', 'level', 'won'].includes(detail.type)) level(detail)
       else if (['start', 'points', 'end'].includes(detail.type)) run[detail.type](Number(detail.points) || 0)
     }
     window.addEventListener('p4p:game', listen)
@@ -91,12 +99,12 @@ function MiniGame({ game }) {
     }
   }, [game, setWeek])
   useEffect(() => { trackEvent('open_game', { game_name: game.name, where: 'mini' }) }, [game])
-  const sideways = useMedia('(orientation: portrait) and (pointer: coarse)')
+  const sideways = useMedia('(orientation: portrait) and (pointer: coarse)') && !game.upright
   // On touch screens it fills the screen already. The browser's own full screen would undo our
   // turn on an upright phone and stop the fight, so only computers get it.
   const touch = useMedia('(pointer: coarse)')
   return (
-    <div className={`mini-game-page${sideways ? ' is-sideways' : ''}`}>
+    <div className={`mini-game-page${sideways ? ' is-sideways' : ''}${game.upright ? ' is-upright' : ''}`}>
       <iframe ref={frame} src={game.play} title={`${game.name} game`} allow={touch ? "autoplay; fullscreen 'none'" : 'autoplay; fullscreen'} />
       <Link to="/customer/games" className="mini-game-back" aria-label="Back to games">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>

@@ -1,0 +1,53 @@
+/* Original P4P Games ident. The controller owns progress, readiness, and entry. */
+.boot-intro{position:absolute;inset:0;z-index:70;display:grid;place-items:center;overflow:hidden;padding:64px 24px 52px;background:radial-gradient(ellipse at 50% 40%,#2b1641 0%,#160d25 38%,#080610 78%);isolation:isolate;opacity:1;visibility:visible;transition:opacity 450ms ease,visibility 0s 450ms}
+.boot-intro:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,transparent 0,transparent 3px,#d3b3ef04 4px);pointer-events:none;z-index:-1}
+.boot-intro.is-leaving,.boot-intro[data-state=leaving]{opacity:0;visibility:hidden;pointer-events:none}
+.boot-orbit{position:absolute;left:50%;top:44%;width:min(62vw,600px);aspect-ratio:1;transform:translate(-50%,-50%);border:1px solid #d7b5fb0b;border-radius:50%;box-shadow:0 0 0 45px #a176cb04,0 0 0 95px #a176cb03;pointer-events:none;z-index:-1}
+.boot-center{display:flex;align-items:center;flex-direction:column;text-align:center;width:min(600px,100%)}
+.boot-origin{font-size:12px;letter-spacing:.2em;font-weight:700;line-height:1.5;color:#a58ab8;margin-bottom:25px;animation:p4p-boot-copy 2.5s ease both}
+.boot-logo{position:relative;display:grid;justify-items:center;animation:p4p-boot-logo 2.5s cubic-bezier(.2,.8,.2,1) both;filter:drop-shadow(0 14px 35px #02010770)}
+.boot-logo>strong{font-family:'Arial Black',Arial,sans-serif;font-size:120px;font-weight:950;line-height:.95;letter-spacing:-.075em;padding-right:.075em;color:#fff2d4}
+.boot-wordmark{display:block;margin-top:12px;padding-left:.42em;font-size:19px;font-weight:800;letter-spacing:.42em;line-height:1;color:#be91e0}
+.boot-logo:after{content:'';position:absolute;inset:-12px -55px;background:linear-gradient(105deg,transparent 35%,#ffe9bb18 49%,transparent 62%);transform:translateX(-150%);animation:p4p-boot-scan 2.5s ease both;pointer-events:none}
+.boot-emblem{display:block;position:relative;width:57px;height:40px;margin-bottom:21px}
+.boot-emblem i{position:absolute;bottom:0;width:15px;height:31px;background:linear-gradient(150deg,#ffe6ac,#c49457);clip-path:polygon(0 8%,72% 0,100% 90%,28% 100%)}
+.boot-emblem i:nth-child(1){left:1px;transform:rotate(-12deg)}
+.boot-emblem i:nth-child(2){left:21px;height:40px;background:linear-gradient(150deg,#ddbcff,#a071cc)}
+.boot-emblem i:nth-child(3){right:0;transform:rotate(12deg)}
+.boot-progress-panel{width:min(300px,84vw);margin:27px 0 12px}
+.boot-progress-label{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:9px;color:#d8b7ef;font-size:12px;font-weight:850;letter-spacing:.14em;line-height:1.2}
+#loadPercent{color:#ffe0a1;font-variant-numeric:tabular-nums;letter-spacing:.04em}
+.boot-progress{position:relative;width:100%;height:12px;overflow:hidden;border:1px solid #b995dd66;border-radius:999px;background:#090610b8;box-shadow:inset 0 2px 4px #05020b80,0 0 18px #ba6ce21a}
+.boot-progress-fill{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,#ffe4a1 0%,#efbd69 28%,#e667df 64%,#8ee9ff 100%);box-shadow:0 0 14px #e9a9f1;transition:width 180ms ease-out}
+.boot-status{min-height:18px;max-width:440px;margin:0;color:#b29bc5;font-size:12px;font-weight:750;letter-spacing:.10em;line-height:1.5;text-transform:uppercase}
+
+
+
+
+.boot-intro[data-state=ready] .boot-status{color:#d4c0e5}
+.boot-intro[data-state=error] .boot-status{color:#ffc3d4;letter-spacing:.025em;text-transform:none}
+.boot-intro[data-state=error] .boot-progress{border-color:#e986a4a3;box-shadow:0 0 18px #eb719e21}
+.boot-intro[data-state=error] .boot-progress-fill{background:linear-gradient(90deg,#ffb6bf,#e76ca5)}
+.boot-intro[data-state=error] #loadPercent{color:#ffc3d4}
+.boot-footer{position:absolute;left:28px;right:28px;bottom:calc(22px + var(--safe-bottom));display:flex;justify-content:space-between;gap:16px;color:#8d769d;font-size:12px;line-height:1.4;font-weight:700;letter-spacing:.10em}
+@keyframes p4p-boot-logo{0%,10%{opacity:0;transform:translateY(13px) scale(.965);filter:blur(7px)}38%{opacity:1;filter:blur(0)}65%,100%{opacity:1;transform:translateY(0) scale(1);filter:drop-shadow(0 14px 35px #02010770)}}
+@keyframes p4p-boot-scan{0%,28%{transform:translateX(-150%);opacity:0}35%{opacity:1}67%,100%{transform:translateX(150%);opacity:0}}
+@keyframes p4p-boot-copy{0%,20%{opacity:0}65%,100%{opacity:1}}
+
+
+/* Saved P4P Games ident, adapted only for the Perk Pop loading container. */
+.boot-intro{position:fixed;z-index:90;--safe-top:env(safe-area-inset-top,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);--safe-right:env(safe-area-inset-right,0px)}
+.boot-intro.is-suspended *,.boot-intro.is-suspended *:after{animation-play-state:paused!important}
+
+@media(max-height:600px) and (orientation:landscape){
+ .boot-intro{padding:calc(36px + var(--safe-top)) 20px calc(34px + var(--safe-bottom))}.boot-origin{font-size:12px;letter-spacing:.14em;margin-bottom:8px}.boot-logo>strong{font-size:80px}.boot-wordmark{font-size:12px;margin-top:7px;letter-spacing:.46em}.boot-emblem{height:25px;width:38px;margin-bottom:8px}.boot-emblem i{width:10px;height:21px}.boot-emblem i:nth-child(2){left:14px;height:25px}
+ .boot-progress-panel{width:min(280px,70vw);margin:15px 0 8px}.boot-progress-label{font-size:12px;margin-bottom:7px}.boot-status{font-size:12px;min-height:18px;line-height:1.4}
+ .boot-footer{left:22px;right:22px;bottom:calc(12px + var(--safe-bottom));font-size:12px;letter-spacing:.07em}
+}
+@media(max-width:740px) and (orientation:landscape){.boot-footer span:last-child{display:none}}
+@media(max-width:480px){.boot-footer{justify-content:center}.boot-footer span:last-child{display:none}.boot-origin{font-size:11px;letter-spacing:.12em}.boot-logo>strong{font-size:105px}.boot-status{font-size:12px;letter-spacing:.06em}}
+@media(max-height:340px){.boot-intro{padding:20px 18px 30px}.boot-origin{margin-bottom:6px}.boot-logo>strong{font-size:68px}.boot-emblem{margin-bottom:6px;height:22px}.boot-emblem i:nth-child(2){height:22px}.boot-wordmark{margin-top:5px}.boot-progress-panel{margin:10px 0 6px}.boot-footer{bottom:8px}}
+@media(prefers-reduced-motion:reduce){.boot-logo,.boot-origin{animation:none!important;opacity:1;transform:none;filter:none}.boot-logo:after{display:none}.boot-progress-fill{transition:none}.boot-intro{transition:opacity .01s linear}}
+
+/* Perk Pop wrapper: preserve the shared ident above all game effects. */
+.boot-intro{z-index:240;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}.boot-intro[hidden]{display:none!important}.boot-intro:focus{outline:none}.boot-progress-fill{max-width:100%}

@@ -239,6 +239,7 @@ const config = {
       Runs: `${ROOT_URL}mini-games/runs`,
       Claim: `${ROOT_URL}mini-games/claim`,
       Run: (id) => `${ROOT_URL}mini-games/runs/${encodeURIComponent(id)}`,
+      Levels: (game) => `${ROOT_URL}mini-games/levels/${encodeURIComponent(game)}`,
       Manage: `${ROOT_URL}mini-games/manage`,
       Settings: `${ROOT_URL}mini-games/settings`,
     },

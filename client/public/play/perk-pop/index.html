@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#100720">
+  <meta name="description" content="Meet Cloud Gemma. Match sparkling pieces, unlock mystery boosters, and make a little magic in Perk Pop by Play4Perks.">
+  <title>Perk Pop · Cloud Gemma · Play4Perks</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%237c3aed'/%3E%3Cpath d='M20 36 35 20H65L80 36 50 80Z' fill='%23a7edff'/%3E%3Cpath d='M20 36H80M35 20 42 36 50 80 58 36 65 20' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css?v=1.4.1-p1">
+  <link rel="stylesheet" href="magic.css?v=1.4.1-p1">
+  <link rel="stylesheet" href="console.css?v=1.4.1-p1">
+  <link rel="stylesheet" href="gemma-combos.css?v=1.4.1-p1">
+  <link rel="stylesheet" href="board-vfx.css?v=1.4.1-p1">
+  <link rel="stylesheet" href="power-cinematics.css?v=1.4.1-p1">
+  <link rel="stylesheet" href="p4p-intro.css?v=1.4.1-p1">
+  <style>
+    /* Play4Perks: room for the app's back button, and what the server says about the points. */
+    @media (max-width: 700px), (max-height: 600px) { .in-app .lobby-nav, .in-app .game-nav { padding-left: 42px; } }
+    .in-app .mini-logo { white-space: nowrap; }
+    @media (orientation: landscape) and (max-height: 600px) { .in-app .game-nav .p4p-brand { display: none; } }
+    .p4p-note { margin: -6px 0 14px; color: #ffe5a6; font-size: 13px; line-height: 1.45; }
+    .lobby-footer [data-p4p] { font-size: 11px; line-height: 1.4; text-align: center; }
+  </style>
+</head>
+<body>
+  <svg class="svg-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+    <linearGradient id="diamondG" x2=".8" y2="1"><stop stop-color="#e6ffff"/><stop offset=".32" stop-color="#39dfff"/><stop offset="1" stop-color="#007ed6"/></linearGradient>
+    <linearGradient id="goldG" x2=".7" y2="1"><stop stop-color="#ffffb0"/><stop offset=".38" stop-color="#ffdc44"/><stop offset="1" stop-color="#df8300"/></linearGradient>
+    <linearGradient id="pinkG" x2=".8" y2="1"><stop stop-color="#ffc7fa"/><stop offset=".36" stop-color="#fd68bb"/><stop offset="1" stop-color="#ca247b"/></linearGradient>
+    <linearGradient id="purpleG" x2=".7" y2="1"><stop stop-color="#f4b5ff"/><stop offset=".4" stop-color="#bd4ffa"/><stop offset="1" stop-color="#7025cc"/></linearGradient>
+    <linearGradient id="greenG" x2=".7" y2="1"><stop stop-color="#ebffb2"/><stop offset=".38" stop-color="#b5ee2b"/><stop offset="1" stop-color="#4d9e0c"/></linearGradient>
+    <linearGradient id="rainbowG" x2="1" y2="1"><stop stop-color="#ffcc58"/><stop offset=".3" stop-color="#fc6abc"/><stop offset=".6" stop-color="#8c66ff"/><stop offset="1" stop-color="#55f9ec"/></linearGradient>
+    <symbol id="piece-0" viewBox="0 0 100 100"><path d="M15 34 32 16H68L85 34 50 86Z" fill="url(#diamondG)" stroke="#a9f5ff" stroke-width="2"/><path d="M15 34H85M32 16 39 34 50 86 61 34 68 16M32 16 50 34 68 16" fill="none" stroke="#defdff" stroke-width="1.8"/><path d="M15 34 39 34 50 86Z" fill="#00a6e6" opacity=".45"/><path d="M32 16 50 34H15Z" fill="white" opacity=".58"/></symbol>
+    <symbol id="piece-1" viewBox="0 0 100 100"><path d="M50 10 63 36 92 40 71 61 76 90 50 76 24 90 29 61 8 40 37 36Z" fill="url(#goldG)" stroke="#ffe99a" stroke-width="2"/><path d="M50 10V54L8 40 37 36Z" fill="#fff4a8"/><path d="M50 54 76 90 71 61 92 40Z" fill="#e29b08"/><path d="M50 54 24 90 50 76Z" fill="#f4b217"/></symbol>
+    <symbol id="piece-2" viewBox="0 0 100 100"><rect x="16" y="38" width="68" height="48" rx="9" fill="url(#purpleG)" stroke="#e8a0ff" stroke-width="2"/><rect x="12" y="29" width="76" height="20" rx="6" fill="url(#purpleG)" stroke="#efb0ff" stroke-width="2"/><path d="M43 30H57V86H43Z" fill="url(#goldG)"/><path d="M50 30C20 33 18 8 31 11 42 12 50 30 50 30ZM50 30C80 33 82 8 69 11 58 12 50 30 50 30Z" fill="url(#goldG)" stroke="#ffe7a3" stroke-width="2"/><path d="M23 55V76" stroke="#e89dff" stroke-width="4" stroke-linecap="round" opacity=".7"/></symbol>
+    <symbol id="piece-3" viewBox="0 0 100 100"><path d="M15 34 34 50 50 22 66 50 85 34 76 78Q50 90 24 78Z" fill="url(#pinkG)" stroke="#ffb6e6" stroke-width="2"/><path d="M25 73Q50 82 75 73" stroke="#e63897" stroke-width="5"/><circle cx="15" cy="31" r="6" fill="#ffa5de"/><circle cx="50" cy="20" r="7" fill="#ffa5de"/><circle cx="85" cy="31" r="6" fill="#ffa5de"/><path d="M29 43 35 55 49 31" fill="none" stroke="#ffe3f7" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="piece-4" viewBox="0 0 100 100"><path d="M42 12H79L59 42H82L33 90 44 55H20Z" fill="url(#greenG)" stroke="#d7ff9c" stroke-width="2"/><path d="M43 17H70L50 47H70L40 77 51 50H29Z" fill="#ceff69" opacity=".55"/></symbol>
+    <symbol id="piece-5" viewBox="0 0 100 100"><path d="M15 34 32 16H68L85 34 50 86Z" fill="url(#rainbowG)" stroke="white" stroke-width="2"/><path d="M15 34H85M32 16 39 34 50 86 61 34 68 16" fill="none" stroke="white" stroke-width="2" opacity=".8"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="m4 9 4 0 5-4v14l-5-4H4ZM17 8c2 2 2 6 0 8M20 5c4 4 4 10 0 14" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-muted" viewBox="0 0 24 24"><path d="m4 9 4 0 5-4v14l-5-4H4ZM17 9l5 6M22 9l-5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-shuffle" viewBox="0 0 24 24"><path d="M3 6h4c5 0 5 12 10 12h4m-4-4 4 4-4 4M3 18h4c2 0 3-2 4-4m2-4c1-2 2-4 4-4h4m-4-4 4 4-4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-blast" viewBox="0 0 24 24"><path d="m12 1 2.7 7 6.6-3-3 6.6L25 14l-8 2 1 7-6-5-6 5 1-7-7-3 7-2-3-7 6 4Z" fill="currentColor"/></symbol>
+    <symbol id="i-hint" viewBox="0 0 24 24"><path d="M8 16c0-4-3-4-3-8a7 7 0 0 1 14 0c0 4-3 4-3 8M8 17h8M9 21h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 2 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1Z" fill="currentColor"/></symbol>
+    <symbol id="i-car" viewBox="0 0 24 24"><path d="m5 9 2-5h10l2 5 3 3v6H2v-6ZM6 18v3M18 18v3M5 13h3m8 0h3M6 9h12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-comet" viewBox="0 0 24 24"><path d="m3 3 8 3 7 7-6 6-7-7ZM21 3l-5 6M22 9l-3 2M15 2l-2 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><circle cx="15" cy="15" r="6" fill="currentColor"/></symbol>
+  </defs></svg>
+
+  <div class="ambient" aria-hidden="true"><div class="orb orb-one"></div><div class="orb orb-two"></div><div class="orb orb-three"></div><div class="starfield"></div></div>
+
+  <div id="loading" class="loading-screen">
+    <div class="load-brand">P4P<span></span></div>
+    <div class="loading-word">A LITTLE MAGIC IS LOADING</div>
+    <div class="load-track"><span id="loadFill"></span></div>
+    <div id="loadPercent" class="load-percent">0%</div>
+  </div>
+
+  <main id="app" class="app" aria-label="Perk Pop game">
+    <section id="lobby" class="screen lobby-screen" aria-labelledby="lobbyTitle">
+      <header class="lobby-nav"><span class="p4p-brand">P4P<span class="brand-swoosh"></span></span><span class="nav-label">CLOUD ARCADE</span><button class="icon-button sound-button" aria-label="Turn sound off"><svg><use href="#i-sound"/></svg></button></header>
+      <div class="lobby-heading"><span class="eyebrow">PLAY4PERKS ORIGINAL</span><h1 id="lobbyTitle" class="game-logo"><span>PERK</span> <span>POP</span><i class="logo-spark spark-a">✦</i><i class="logo-spark spark-b">✦</i></h1><p>Match. Pop. Steal the show.</p></div>
+      <div class="lobby-art" aria-label="Cloud Gemma, a fluffy white and lavender crystal cat, beside a mystery gift box">
+        <div class="art-halo"></div><div class="art-orbit"></div>
+        <div class="floating-piece float-one"><svg><use href="#piece-0"/></svg></div><div class="floating-piece float-two"><svg><use href="#piece-1"/></svg></div><div class="floating-piece float-three"><svg><use href="#piece-3"/></svg></div>
+        <img id="lobbyGemma" class="lobby-gemma gemma-asset" src="assets/gemma.png" alt="Cloud Gemma" draggable="false" role="button" tabindex="0" aria-label="Say hello to Gemma">
+        <img class="lobby-chest chest-asset" src="assets/chest.png" alt="Purple and gold mystery booster box" draggable="false">
+        <div class="gemma-tag"><span class="tag-dot"></span> MEET CLOUD GEMMA</div>
+        <div class="art-spark art-spark-one">✦</div><div class="art-spark art-spark-two">✧</div>
+      </div>
+      <div class="lobby-bottom"><button id="pointsButton" class="points-pill"><span class="mini-coin" aria-hidden="true">✦</span><span><strong id="pointsValue">0</strong> LEVEL POINTS</span><small>+1 PER LEVEL</small></button>
+        <button id="playButton" class="primary-button play-portal"><span class="play-aura" aria-hidden="true"></span><span class="play-rim" aria-hidden="true"></span><span class="button-shine"></span><span class="play-medallion" aria-hidden="true"><svg><use href="#piece-0"/></svg></span><span class="play-copy"><span id="playLabel">LET’S PLAY</span><small id="playSub">LEVEL 01 · GEMMA’S GARDEN</small></span><span class="play-sparks" aria-hidden="true">✧</span></button>
+        <div class="combo-collection-bar"><button id="gemmaCollectionButton" class="collection-button"><span class="collection-stamp" aria-hidden="true"><img src="assets/gemma.png" alt=""></span><span class="collection-label"><strong>GEMMA’S MOVES</strong><small><b id="comboSeenCount">0</b> / 10 discovered</small></span><span class="collection-spark" aria-hidden="true">✦</span></button><div class="combo-record"><span>BEST COMBO</span><strong><b id="bestComboValue">—</b></strong></div></div>
+        <div class="lobby-actions"><button id="levelsButton" class="text-button">My levels <span id="lobbyStars">0 / 36 ★</span></button><span></span><button id="howButton" class="text-button">How to play</button></div>
+        <div class="lobby-footer"><span data-p4p="menu">12 magical levels · 10 Gemma finishers</span></div>
+      </div>
+    </section>
+
+    <section id="game" class="screen game-screen" hidden aria-label="Match-three game">
+      <header class="game-nav"><span class="p4p-brand small">P4P<span class="brand-swoosh"></span></span><div class="mini-logo">PERK <span>POP</span></div><div class="nav-controls"><button class="icon-button sound-button" aria-label="Turn sound off"><svg><use href="#i-sound"/></svg></button><button id="pauseButton" class="icon-button" aria-label="Pause game"><svg><use href="#i-pause"/></svg></button></div></header>
+      <div class="level-line"><span id="levelLabel">LEVEL 01</span><span id="levelName">Gemma’s Garden</span><span id="levelReward" class="level-reward"><span aria-hidden="true">✦</span> <strong id="levelPointsValue">0</strong> / 12 PT</span><span id="levelStars" class="level-stars" aria-label="0 stars">☆☆☆</span></div>
+      <div class="stats"><div class="stat moves-stat"><span>MOVES</span><strong id="movesValue">22</strong></div><div class="score-stat"><div class="score-head"><span>SCORE <strong id="scoreValue">0</strong></span><small>GOAL <b id="targetValue">1,800</b></small></div><div class="goal-track"><span id="goalFill"></span><i class="goal-marker">✦</i></div><span id="goalStatus" class="goal-status">Every match makes a little magic.</span></div></div>
+      <div class="perk-zone"><img id="gameGemma" class="game-gemma gemma-asset" src="assets/gemma.png" alt="Cloud Gemma" draggable="false" role="button" tabindex="0" aria-label="Hear Gemma meow"><div class="perk-content"><div class="perk-label"><span>PERK METER</span><b id="meterFraction">0 / 32</b></div><div class="perk-track"><span id="perkFill"></span></div><p id="gemmaMessage" aria-live="polite">Match pieces. Unlock a surprise.</p></div><button id="chestButton" class="chest-button" aria-label="Mystery booster box: fill the Perk Meter to unlock a booster"><img id="gameChest" class="chest-asset" src="assets/chest.png" alt="" draggable="false"></button></div>
+      <div id="boardWrap" class="board-wrap"><div class="board-top-glint"></div><div id="board" class="board" role="grid" aria-label="Seven by seven match-three board. Tap a piece and an adjacent piece, or swipe. Arrow keys navigate; Enter selects."></div><div id="comboBanner" class="combo-banner" aria-hidden="true"></div><div id="boardParticles" class="board-particles" aria-hidden="true"></div><div id="powerStage" class="power-stage" aria-hidden="true"></div></div>
+      <div class="booster-row" aria-label="Five magical powerups">
+        <button class="booster" data-booster="blast" aria-label="Blast booster"><span class="booster-orb blast-orb"><span class="power-portrait cast-0" aria-hidden="true"></span><b id="blastCount">1</b></span><span>BLAST</span></button>
+        <button class="booster" data-booster="color" aria-label="Color Pop booster"><span class="booster-orb color-orb"><span class="power-portrait cast-1" aria-hidden="true"></span><b id="colorCount">1</b></span><span>COLOR POP</span></button>
+        <button class="booster" data-booster="shuffle" aria-label="Shuffle booster"><span class="booster-orb shuffle-orb"><span class="power-portrait cast-2" aria-hidden="true"></span><b id="shuffleCount">1</b></span><span>SHUFFLE</span></button>
+        <button class="booster" data-booster="row" aria-label="Row Rider booster"><span class="booster-orb row-orb"><span class="power-portrait cast-3" aria-hidden="true"></span><b id="rowCount">1</b></span><span>ROW RIDER</span></button>
+        <button class="booster" data-booster="comet" aria-label="Comet Cross booster"><span class="booster-orb comet-orb"><span class="power-portrait cast-4" aria-hidden="true"></span><b id="cometCount">1</b></span><span>COMET</span></button>
+      </div>
+      <footer class="game-footer"><button id="exitButton" class="text-button">Exit game</button><span id="boardHint">SWIPE OR TAP TO MATCH</span><button id="hintButton" class="text-button hint-button"><svg><use href="#i-hint"/></svg> Hint</button></footer>
+      <div class="desktop-note">Make a combo.<br>Meet her wild side.<span>Reach a 4× combo to unleash Gemma’s signature moves.</span></div>
+    </section>
+  </main>
+
+  <div id="modalLayer" class="modal-layer" hidden><section id="dialog" class="dialog" role="dialog" aria-modal="true" aria-labelledby="dialogTitle" tabindex="-1"><button id="dialogClose" class="dialog-close icon-button" aria-label="Close dialog"><svg><use href="#i-close"/></svg></button><div id="dialogContent"></div></section></div>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+  <div id="gemmaComboStage" hidden aria-hidden="true"></div>
+  <script src="/play/points.js?v=2"></script><script src="engine.js?v=1.4.1-p1"></script><script src="audio.js?v=1.4.1-p1"></script><script src="effects.js?v=1.4.1-p1"></script><script src="gemma-combos.js?v=1.4.1-p1"></script><script src="board-vfx.js?v=1.4.1-p1"></script><script src="p4p-intro.js?v=1.4.1-p1"></script><script src="app.js?v=1.4.1-p1"></script>
+</body>
+</html>

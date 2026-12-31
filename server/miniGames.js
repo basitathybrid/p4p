@@ -12,6 +12,8 @@
 //   - a run is started here, belongs to one player and one game, and starting another one ends it;
 //   - points count only as fast as the game can really give them, measured with the server's clock;
 //   - a run gives at most the game's own maximum, a week at most the tier's limit;
+//   - a game of levels (Perk Pop) is not believed at all: the server deals the board, gets the player's moves
+//     and plays them again itself. A level gives its point once a week;
 //   - the rules for everything free (bonusRules.js) come first: the $25 unlock and Bronze's $25 in 30 days.
 const crypto = require('crypto');
 const express = require('express');
@@ -22,6 +24,7 @@ const { leftSql, requestRoomId } = require('./gameRooms');
 const { requireMaster } = require('./masterOnly');
 const { loadConfig } = require('./gameCredit');
 const { bonusStatus, dayText, refusal } = require('./bonusRules');
+const PerkPop = require('./games/perkPopEngine');
 const { addDays, easternDateString, easternIso } = require('./easternTime');
 
 const TIERS = ['Bronze', 'Silver', 'Gold', 'Diamond'];
@@ -37,9 +40,25 @@ const GAMES = {
   'knockout-kang': { name: 'Knockout Kang', steps: [1, 2, 9, 11, 14, 19, 22, 28, 30, 36, 39, 40, 49, 50, 58, 60, 61, 69, 70, 77].map((least, index) => [index + 1, least]) },
   // A cleared wave gives 5, 5, 10, 10 and 20. Its enemies arrive over 20, 27, 35, 45 and 64 seconds; four fifths of that is asked.
   'gorilla-smash': { name: 'Gorilla Smash', steps: [[5, 16], [10, 40], [20, 71], [30, 110], [50, 164]] },
+  // One point for every level, new each week. `replay` says whether the moves really win the level.
+  'perk-pop': { name: 'Perk Pop', levels: PerkPop.LEVELS.length, replay: perkPopWon },
 };
+// Nobody makes a move faster than this; a program that sends a finished level at once does.
+const MOVE_SECONDS = 0.8;
+const MOST_MOVES = 150;
 
 // ---------- Rules (pure) ----------
+
+// `moves` as the game wrote them down: [from, to] for a swap, ['blast', place] for a power.
+function perkPopWon(seed, level, moves) {
+  const game = new PerkPop({ seed, level });
+  return moves.every((move) => Array.isArray(move) && move.length === 2
+    && (PerkPop.BOOSTERS.includes(move[0]) ? game.booster(move[0], move[1]) : game.swap(move[0], move[1])).ok)
+    && game.state.status === 'won';
+}
+
+// The board of a run follows from its number and our secret, so nobody chooses an easy one.
+const seedOf = (run) => crypto.createHmac('sha256', String(process.env.JWT_SECRET)).update(`mini-game:${run}`).digest().readUInt32BE(0) || 1;
 
 // What a run may stand at: the highest step reached by both the points and the clock.
 const believable = (game, points, seconds) => GAMES[game].steps.reduce((best, [worth, least]) => (worth <= points && least <= seconds ? worth : best), 0);
@@ -117,6 +136,12 @@ async function readMeter(conn, gameRoomId, phone, week) {
   return Object.fromEntries(Object.entries(row).map(([key, value]) => [key, Number(value)]));
 }
 
+// The levels that gave their point this week, per game. Leaving the room and coming back does not open them again.
+async function readLevels(conn, gameRoomId, phone, game, week) {
+  const [rows] = await conn.query('SELECT DISTINCT level FROM mini_game_runs WHERE game_room_id = ? AND phone = ? AND game = ? AND week_start = ? AND earned_points > 0 ORDER BY level', [gameRoomId, phone, game, week]);
+  return rows.map((row) => Number(row.level));
+}
+
 async function readStanding(conn, gameRoomId, phone, limits, week) {
   const [bonus, meter] = [await bonusStatus(conn, phone, gameRoomId), await readMeter(conn, gameRoomId, phone, week)];
   const now = standing({ limits, bonus, ...meter, week });
@@ -153,10 +178,24 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
   }
 });
 
+// What a game of levels shows before it starts.
+router.get('/levels/:game', requireCustomerAuth, async (req, res) => {
+  const game = String(req.params.game);
+  if (!Object.hasOwn(GAMES, game) || !GAMES[game].levels) return refuse(res, 404, 'NOT_FOUND', 'Unknown game.');
+  try {
+    return res.json({ success: true, levels: await readLevels(db, requestRoomId(req), req.customerPhone, game, thisWeek()) });
+  } catch (error) {
+    return serverError(res, 'load game levels', error);
+  }
+});
+
 // A run begins. `run` is null when nothing can be won now: the game is then for practice.
 router.post('/runs', requireCustomerAuth, express.json({ limit: '1kb' }), async (req, res) => {
   const game = String(req.body?.game || '');
   if (!Object.hasOwn(GAMES, game)) return refuse(res, 400, 'VALIDATION_ERROR', 'Unknown game.');
+  const most = GAMES[game].levels;
+  const level = most ? req.body.level : null;
+  if (most && !(Number.isInteger(level) && level >= 1 && level <= most)) return refuse(res, 400, 'VALIDATION_ERROR', 'Unknown level.');
   const gameRoomId = requestRoomId(req);
   const phone = req.customerPhone;
   const conn = await db.getConnection();
@@ -165,18 +204,19 @@ router.post('/runs', requireCustomerAuth, express.json({ limit: '1kb' }), async 
     // The player's own row is locked, so two phones of one player go one after the other.
     const approved = await isApproved(conn, gameRoomId, phone, true);
     const settings = await getSettings(conn, gameRoomId);
-    let [run, week] = [null, null];
+    let [run, week, levels] = [null, null, []];
     if (approved && settings.enabled) {
       const monday = thisWeek();
       week = await readStanding(conn, gameRoomId, phone, settings.limits, monday);
       await conn.query('UPDATE mini_game_runs SET ended = 1 WHERE game_room_id = ? AND phone = ? AND ended = 0', [gameRoomId, phone]);
-      if (week.left > 0) {
+      if (most) levels = await readLevels(conn, gameRoomId, phone, game, monday);
+      if (week.left > 0 && !levels.includes(level)) {
         run = crypto.randomUUID();
-        await conn.query('INSERT INTO mini_game_runs (run_id, game_room_id, phone, game, week_start) VALUES (?, ?, ?, ?, ?)', [run, gameRoomId, phone, game, monday]);
+        await conn.query('INSERT INTO mini_game_runs (run_id, game_room_id, phone, game, level, week_start) VALUES (?, ?, ?, ?, ?, ?)', [run, gameRoomId, phone, game, level, monday]);
       }
     }
     await conn.commit();
-    return res.json({ success: true, run, week });
+    return res.json({ success: true, run, week, ...(most && { levels, seed: run && seedOf(run) }) });
   } catch (error) {
     await conn.rollback().catch(() => {});
     return serverError(res, 'start free game', error);
@@ -186,8 +226,9 @@ router.post('/runs', requireCustomerAuth, express.json({ limit: '1kb' }), async 
 });
 
 // Where the run stands now. The same points sent twice count once.
-router.put('/runs/:id', requireCustomerAuth, express.json({ limit: '1kb' }), async (req, res) => {
-  const { points, ended } = req.body || {};
+router.put('/runs/:id', requireCustomerAuth, express.json({ limit: '4kb' }), async (req, res) => {
+  const { points = 0, ended, moves } = req.body || {};
+  if (moves !== undefined && (!Array.isArray(moves) || !moves.length || moves.length > MOST_MOVES || ended !== true)) return refuse(res, 400, 'VALIDATION_ERROR', 'Those moves are not right.');
   if (!Number.isSafeInteger(points) || points < 0 || points > 1000 || typeof ended !== 'boolean') return refuse(res, 400, 'VALIDATION_ERROR', 'Those points are not right.');
   const gameRoomId = requestRoomId(req);
   const phone = req.customerPhone;
@@ -199,7 +240,7 @@ router.put('/runs/:id', requireCustomerAuth, express.json({ limit: '1kb' }), asy
     const settings = await getSettings(conn, gameRoomId);
     if (!settings.enabled) return await stop(409, 'GAMES_OFF', 'The games do not give points right now.');
     const [[run]] = await conn.query(
-      `SELECT id, game, seen_points, earned_points, ended, full_at IS NOT NULL AS closed, DATE_FORMAT(week_start, '%Y-%m-%d') AS week, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS seconds
+      `SELECT id, run_id, game, level, seen_points, earned_points, ended, full_at IS NOT NULL AS closed, DATE_FORMAT(week_start, '%Y-%m-%d') AS week, TIMESTAMPDIFF(SECOND, created_at, NOW()) AS seconds
        FROM mini_game_runs WHERE run_id = ? AND game_room_id = ? AND phone = ?`,
       [String(req.params.id).slice(0, 36), gameRoomId, phone],
     );
@@ -207,13 +248,20 @@ router.put('/runs/:id', requireCustomerAuth, express.json({ limit: '1kb' }), asy
     if (Number(run.ended) || Number(run.seconds) > RUN_HOURS * 3600 || !Object.hasOwn(GAMES, run.game)) return await stop(409, 'RUN_OVER', 'This game is over. Start a new one.');
     if (run.week !== thisWeek()) return await stop(409, 'NEW_WEEK', 'A new week has started. Play again to win its points.');
     const before = await readStanding(conn, gameRoomId, phone, settings.limits, run.week);
-    const seen = Math.max(Number(run.seen_points), believable(run.game, points, Number(run.seconds)));
+    const { levels: most, replay } = GAMES[run.game];
+    let seen = Number(run.seen_points);
+    if (most) {
+      const levels = await readLevels(conn, gameRoomId, phone, run.game, run.week);
+      const real = moves && Number(run.seconds) >= Math.floor(moves.length * MOVE_SECONDS) && replay(seedOf(run.run_id), Number(run.level), moves);
+      if (real && !levels.includes(Number(run.level))) seen = 1;
+    } else seen = Math.max(seen, believable(run.game, points, Number(run.seconds)));
     // A run whose points already filled the meter gives no more, also when the player's tier went up.
     const added = Number(run.closed) ? 0 : Math.min(seen - Number(run.seen_points), before.left);
     await conn.query('UPDATE mini_game_runs SET seen_points = ?, earned_points = earned_points + ?, ended = ? WHERE id = ?', [seen, added, ended ? 1 : 0, run.id]);
     const week = added ? await readStanding(conn, gameRoomId, phone, settings.limits, run.week) : before;
+    const levels = most && await readLevels(conn, gameRoomId, phone, run.game, run.week);
     await conn.commit();
-    return res.json({ success: true, added, runPoints: Number(run.earned_points) + added, week });
+    return res.json({ success: true, added, runPoints: Number(run.earned_points) + added, week, ...(most && { levels }) });
   } catch (error) {
     await conn.rollback().catch(() => {});
     return serverError(res, 'save free game points', error);
@@ -310,4 +358,4 @@ router.put('/settings', requireSupervisorAuth, requireMaster, express.json({ lim
 
 const gameName = (game) => (game === CLAIM ? 'the mini games' : GAMES[game]?.name || 'Free game');
 
-module.exports = { router, DEFAULT_LIMITS, GAMES, believable, gameName, readSettings, standing, weekStart };
+module.exports = { router, DEFAULT_LIMITS, GAMES, believable, gameName, perkPopWon, readSettings, seedOf, standing, weekStart };
