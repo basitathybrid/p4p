@@ -3,6 +3,7 @@ import config from '../../config'
 import { AppLayout } from '../layout/AppLayout'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { AREA_GROUPS, STAFF_AREAS, accessText, isUsualAccess, toggleArea } from '../../staffAccess'
+import { copyText } from '../ui/CopyButton'
 import { Icon } from '../ui/Icon'
 import { RoomLinkBox } from '../ui/RoomLinkBox'
 import './SupervisorStaff.css'
@@ -36,6 +37,18 @@ const EMPTY = { role: 'basic', name: '', username: '', email: '' }
 function PasswordNotice({ notice, onDone }) {
   const link = `${window.location.origin}${LOGIN_PAGES[notice.role]}`
   const box = useRef(null)
+  const [copied, setCopied] = useState('')
+  useEffect(() => {
+    if (!copied) return undefined
+    const timer = setTimeout(setCopied, 2500, '')
+    return () => clearTimeout(timer)
+  }, [copied])
+  const copy = async () => {
+    try {
+      await copyText(`Sign-in page: ${link}\nUsername: ${notice.username}\nTemporary password: ${notice.password}`)
+      setCopied('done')
+    } catch { setCopied('failed') }
+  }
   // It opens above the list, out of sight of the button that was pressed further down.
   useEffect(() => { box.current?.scrollIntoView({ block: 'center' }) }, [notice])
   return (
@@ -47,7 +60,13 @@ function PasswordNotice({ notice, onDone }) {
         <dt>Username</dt><dd><code>{notice.username}</code></dd>
         <dt>Temporary password</dt><dd><code>{notice.password}</code></dd>
       </dl>
-      <button type="button" className="secondary-btn" onClick={onDone}>Done</button>
+      <div className="staff-notice-buttons">
+        <button type="button" className="primary-btn" onClick={copy}>
+          <Icon name={copied === 'done' ? 'check' : 'copy'} />
+          <span role="status">{copied === 'done' ? 'Copied' : copied === 'failed' ? 'Hold the text to copy' : 'Copy all'}</span>
+        </button>
+        <button type="button" className="secondary-btn" onClick={onDone}>Done</button>
+      </div>
     </section>
   )
 }

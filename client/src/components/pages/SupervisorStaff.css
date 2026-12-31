@@ -65,7 +65,9 @@
 }
 
 .staff-notice code { color: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-.staff-notice .secondary-btn { justify-self: start; }
+.staff-notice-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+.staff-notice-buttons .primary-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 132px; }
+.staff-notice-buttons svg { flex: none; width: 18px; height: 18px; }
 
 .staff-role-choice {
   display: grid;
