@@ -2,10 +2,10 @@ import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import king from '../../assets/diamond-show/king.jpg'
 import kingShape from '../../assets/diamond-show/king-mask.png'
-import gem from '../../assets/diamond-show/gem.jpg'
-import gemShape from '../../assets/diamond-show/gem-mask.png'
+import kingFilm from '../../assets/diamond-show/king.mp4'
 import logo from '../../assets/diamond-show/logo.jpg'
 import logoShape from '../../assets/diamond-show/logo-mask.png'
+import { moveKing } from '../../diamond/movingKing'
 import { isShown, saveSeen } from '../../diamond/seen'
 import { playShow } from '../../diamond/sound'
 import { runSparks } from '../../diamond/sparks'
@@ -14,12 +14,22 @@ import { diamondGate, gorillaGate } from '../../setupRules'
 import { BIRTHDAY_AMOUNTS } from '../../birthdayAmounts'
 import './DiamondShow.css'
 
-const PICTURES = [king, kingShape, gem, gemShape, logo, logoShape]
+const PICTURES = [king, kingShape, logo, logoShape]
 const PICTURES_MS = 9000 // slower than this: Home goes on, and the show comes another time
+const FILM_MS = 7000 // slower than this: the show comes with the still picture of him
 const LEAVE_MS = 450 // as long as .is-leaving in DiamondShow.css
 const busy = () => document.hidden || document.querySelector('dialog[open], [aria-modal="true"], .global-loader')
 const calm = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const loaded = (src) => new Promise((resolve, reject) => { const picture = new Image(); picture.onload = resolve; picture.onerror = reject; picture.src = src })
+// The whole film before the show starts, so it never stops halfway. Null: the still picture is shown.
+const filmOf = async (src) => {
+  if (calm()) return null
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), FILM_MS)
+  try {
+    const answer = await fetch(src, { signal: stop.signal })
+    return answer.ok ? URL.createObjectURL(new Blob([await answer.blob()], { type: 'video/mp4' })) : null
+  } catch { return null } finally { clearTimeout(timer) }
+}
 const buzz = (pattern) => { try { navigator.vibrate?.(pattern) } catch { /* not on this phone */ } }
 
 const LEAVES = [[8, 96, -8], [2, 78, 4], [1, 59, 16], [5, 41, 30], [14, 25, 44], [26, 12, 60]]
@@ -46,14 +56,17 @@ const ICONS = {
 
 const Stone = () => <svg viewBox="0 0 27 22" aria-hidden="true"><path d="M6 1h15l5 7-12.5 13L1 8Z" fill="#b98cff" /><path d="M6 1l3 7h9l3-7ZM9 8l4.5 13L18 8Z" fill="#efe4ff" /><path d="M1 8h25" stroke="#fff" strokeWidth="1.2" /></svg>
 
-function Show({ says, onDone }) {
+function Show({ says, film, onDone }) {
   const stage = useRef(null)
+  const video = useRef(null)
+  const moved = useRef(null)
   const canvas = useRef(null)
   const button = useRef(null)
   const audio = useRef(null)
   const [leaving, setLeaving] = useState(false)
   const [quiet, setQuiet] = useState(false)
   const [still] = useState(calm)
+  const [moving, setMoving] = useState(false)
   const perks = [
     says.cashback > 0 && { icon: ICONS.cashback(says.cashback), text: `${says.cashback}% Cashback`, id: 'cashback' },
     says.birthday && { icon: ICONS.birthday(), text: `$${BIRTHDAY_AMOUNTS.Diamond} Birthday Reward`, id: 'birthday' },
@@ -76,8 +89,9 @@ function Show({ says, onDone }) {
     if (still) return () => { page.inert = false; before?.focus?.({ preventScroll: true }); clearTimeout(ready) }
 
     const middle = (selector) => { const box = element.querySelector(selector)?.getBoundingClientRect(); return box && { x: box.left + box.width / 2, y: box.top + box.height / 2, w: box.width } }
-    const stopSparks = runSparks(canvas.current, () => ({ gem: middle('.ds-gem'), words: middle('.ds-title') }), startedAt)
-    const buzzes = [[TIMES.land, 60], [TIMES.diamond, 40], [TIMES.unlocked, [90, 40, 60]]].map(([at, pattern]) => setTimeout(() => buzz(pattern), at * 1000))
+    const stopSparks = runSparks(canvas.current, () => ({ hands: middle('.ds-spark'), head: middle('.ds-shine'), words: middle('.ds-title') }), startedAt)
+    const stopKing = film ? moveKing(moved.current, video.current, { startedAt, begin: TIMES.king, latest: TIMES.catch - .4, onMoving: () => setMoving(true) }) : null
+    const buzzes = [[TIMES.catch, 60], [TIMES.crowned, 50], [TIMES.diamond, 40], [TIMES.unlocked, [90, 40, 60]]].map(([at, pattern]) => setTimeout(() => buzz(pattern), at * 1000))
     // The sound: at once where the phone allows it, otherwise from the first touch on.
     let playing = false
     const sound = async () => {
@@ -101,11 +115,12 @@ function Show({ says, onDone }) {
       clearTimeout(ready)
       buzzes.forEach(clearTimeout)
       stopSparks()
+      stopKing?.()
       const open = audio.current
       audio.current = null
       open?.close().catch(() => {})
     }
-  }, [count, still])
+  }, [count, still, film])
 
   const go = () => {
     if (leaving) return
@@ -116,7 +131,7 @@ function Show({ says, onDone }) {
 
   const style = {
     ...Object.fromEntries(Object.entries(TIMES).map(([name, seconds]) => [`--t-${name.toLowerCase()}`, `${seconds}s`])),
-    '--king': `url("${kingShape}")`, '--gem': `url("${gemShape}")`, '--logo': `url("${logoShape}")`,
+    '--king': `url("${kingShape}")`, '--logo': `url("${logoShape}")`,
   }
   return createPortal(
     <div ref={stage} className={`diamond-show${still ? ' is-still' : ''}${leaving ? ' is-leaving' : ''}`} style={style} role="dialog" aria-modal="true" aria-labelledby="ds-title" tabIndex={-1}>
@@ -124,12 +139,14 @@ function Show({ says, onDone }) {
       <div className="ds-back" aria-hidden="true"><i className="ds-rays" /><i className="ds-beam" /></div>
       <div className="ds-stage">
         <div className="ds-art" aria-hidden="true">
-          <div className="ds-king">
+          <i className="ds-shine is-behind" />
+          <div className={`ds-king${moving ? ' is-moving' : ''}`}>
             <img src={king} alt="" draggable="false" />
-            <i className="ds-eye is-left" /><i className="ds-eye is-right" />
+            {film && <><canvas ref={moved} width="2" height="2" /><video ref={video} src={film} muted playsInline preload="auto" disablePictureInPicture tabIndex={-1} /></>}
           </div>
+          <i className="ds-shine" />
           <i className="ds-ring" />
-          <div className="ds-gem"><div className="ds-float"><i className="ds-halo" /><img src={gem} alt="" draggable="false" /><i className="ds-glint" /></div></div>
+          <i className="ds-spark" />
           <img className="ds-logo" src={logo} alt="" draggable="false" />
         </div>
         <canvas ref={canvas} className="ds-sparks" aria-hidden="true" />
@@ -177,13 +194,13 @@ export function DiamondOpening({ usage }) {
     let gone = false
     const giveUp = () => { if (!gone) { gone = true; diamondGate.set(true) } }
     const timer = setTimeout(giveUp, PICTURES_MS)
-    Promise.all(PICTURES.map(loaded)).then(() => {
+    Promise.all([filmOf(kingFilm), ...PICTURES.map(loaded)]).then(([film]) => {
       clearTimeout(timer)
-      if (gone) return
+      if (gone) { if (film) URL.revokeObjectURL(film); return }
       const start = () => {
         if (busy() || !gorillaGate.isClear()) return
         clearInterval(look)
-        setShow(latest.current)
+        setShow({ says: latest.current, film })
       }
       look = setInterval(start, 150)
       start()
@@ -193,5 +210,5 @@ export function DiamondOpening({ usage }) {
   // Leaving Home: nothing there waits for it any more.
   useEffect(() => () => diamondGate.set(true), [])
 
-  return show && <Show says={show} onDone={() => { setShow(null); diamondGate.set(true) }} />
+  return show && <Show says={show.says} film={show.film} onDone={() => { if (show.film) URL.revokeObjectURL(show.film); setShow(null); diamondGate.set(true) }} />
 }

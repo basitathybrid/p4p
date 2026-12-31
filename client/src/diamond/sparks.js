@@ -34,11 +34,11 @@ function glow() {
   return canvas
 }
 
-// `places()` gives the middle of the diamond and of UNLOCKED on the screen. Returns what stops it.
+// `places()` gives the middle of his hands, of his head and of UNLOCKED on the screen. Returns what stops it.
 export function runSparks(canvas, places, startedAt) {
   const x = canvas.getContext('2d'), dot = glow()
   let [W, H, D] = [0, 0, 1]
-  let stones = [], kinds = [], sparks = [], frame = 0, last = performance.now(), hits = [[TIMES.land, 'gem', 70], [TIMES.diamond, 'words', 40], [TIMES.unlocked, 'words', 120], [TIMES.button, 'words', 50]]
+  let stones = [], kinds = [], sparks = [], frame = 0, last = performance.now(), hits = [[TIMES.catch, 'hands', 110], [TIMES.crowned, 'head', 70], [TIMES.diamond, 'words', 40], [TIMES.unlocked, 'words', 120], [TIMES.button, 'words', 50]]
   const stone = (y) => {
     // Past the king, not over his face: he is in the middle, and on the left on a phone on its side.
     const near = Math.random() ** 2, beside = W > H && H <= 560, side = Math.random() < .5 ? (beside ? rand(-.03, .07) : rand(-.03, .24)) : (beside ? rand(.47, 1.03) : rand(.76, 1.03))
@@ -64,7 +64,7 @@ export function runSparks(canvas, places, startedAt) {
         sparks.push({ x: from.x + (where === 'words' ? rand(-.4, .4) * from.w : 0), y: from.y, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed * .8, life: rand(.5, 1.5), age: 0, size: rand(3, 13) })
       }
     }
-    if (time > TIMES.land) for (const s of stones) {
+    if (time > TIMES.king) for (const s of stones) {
       s.y += s.speed * step; s.x += s.drift * step; s.turn += s.spin * step; s.roll += s.rollBy * step
       if (s.y > H * 1.12) Object.assign(s, stone(-.12 * H))
       const picture = kinds[s.kind], w = picture.width / D * s.size, h = picture.height / D * s.size

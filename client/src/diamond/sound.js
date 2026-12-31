@@ -1,4 +1,4 @@
-// The sound of the show, made here instead of loaded: a rush of air while the diamond falls, deep hits, bells, and a
+// The sound of the show, made here instead of loaded: a rumble while he rises, deep hits, bells, and a
 // brass chord when UNLOCKED lands. A phone opens the sound only after a touch: what is left of it then plays.
 import { TIMES } from './times'
 
@@ -47,10 +47,14 @@ export function playShow(audio, from = 0, perks = 3) {
   }
   const bells = (time, notes, step, peak) => notes.forEach((note, i) => { tone(time + i * step, note, { peak, down: 1.3 }); tone(time + i * step, note * 2.76, { peak: peak * .25, down: .5 }) })
 
-  air(TIMES.fall - .3, { up: TIMES.land - TIMES.fall + .25, peak: .35, down: .08, low: 200, high: 5200 })
-  hit(TIMES.land, .8)
-  bells(TIMES.land + .05, [1046.5, 1318.5, 1568, 2093], .07, .11)
-  air(TIMES.king, { up: .5, peak: .2, down: .5, low: 90, high: 320 })
+  // He stands up; light grows in his hands; there is the crown, and he puts it on.
+  air(TIMES.king + .1, { up: .9, peak: .24, down: .6, low: 70, high: 260 })
+  tone(TIMES.king + .1, 48, { up: .8, peak: .4, down: .8, to: 62 })
+  air(TIMES.catch - .75, { up: .7, peak: .32, down: .08, low: 500, high: 5200 })
+  hit(TIMES.catch, .85)
+  bells(TIMES.catch + .04, [1318.5, 1760, 2637], .06, .1)
+  hit(TIMES.crowned, .7)
+  bells(TIMES.crowned + .05, [1046.5, 1568, 2093, 3136], .07, .1)
   hit(TIMES.diamond, .75)
   hit(TIMES.unlocked, 1)
   for (const note of [130.8, 196, 261.6, 329.6, 392, 523.3]) for (const side of [.997, 1.003]) {

@@ -23,7 +23,7 @@
 .ds-defs { position: absolute; }
 @keyframes ds-in { from { opacity: 0; } }
 
-/* The dark room, its turning rays and the light the diamond comes down in. */
+/* The dark room, its turning rays and the light from above. */
 .ds-back { position: absolute; inset: 0; overflow: hidden; background: radial-gradient(90% 60% at 50% 34%, #5a16a8 0%, #2b0763 36%, #12022e 68%, #080016 100%); }
 .ds-rays {
   top: 34%; left: 50%;
@@ -32,7 +32,7 @@
   background: repeating-conic-gradient(from 0deg, rgba(190, 120, 255, .2) 0 3deg, transparent 6deg 11deg, rgba(255, 196, 80, .13) 13deg 15deg, transparent 18deg 24deg);
   -webkit-mask-image: radial-gradient(closest-side, #000 4%, rgba(0, 0, 0, .5) 26%, transparent 58%);
   mask-image: radial-gradient(closest-side, #000 4%, rgba(0, 0, 0, .5) 26%, transparent 58%);
-  animation: ds-rays 1.2s ease var(--t-land) both, ds-turn 70s linear infinite;
+  animation: ds-rays 1.2s ease var(--t-king) both, ds-turn 70s linear infinite;
 }
 @keyframes ds-rays { from { opacity: 0; } }
 @keyframes ds-turn { to { transform: rotate(360deg); } }
@@ -44,7 +44,7 @@
   -webkit-mask-image: linear-gradient(#000 40%, transparent);
   mask-image: linear-gradient(#000 40%, transparent);
   transform-origin: 50% 0;
-  animation: ds-beam 1.1s ease-out .1s both, ds-breathe 3.4s ease-in-out calc(var(--t-land) + .6s) infinite alternate;
+  animation: ds-beam 1.1s ease-out .1s both, ds-breathe 3.4s ease-in-out 1.7s infinite alternate;
 }
 @keyframes ds-beam { 0% { opacity: 0; transform: scaleX(.04); } 55% { opacity: 1; transform: scaleX(.3); } 100% { opacity: .75; transform: none; } }
 @keyframes ds-breathe { from { opacity: .75; } to { opacity: .45; } }
@@ -59,52 +59,45 @@
   gap: calc(var(--u) * 1);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   box-sizing: border-box;
-  animation: ds-shake .4s linear var(--t-land), ds-shake .35s linear var(--t-diamond), ds-quake .6s linear var(--t-unlocked);
+  animation: ds-shake .4s linear var(--t-catch), ds-shake .35s linear var(--t-crowned), ds-shake .35s linear var(--t-diamond), ds-quake .6s linear var(--t-unlocked);
 }
 @keyframes ds-shake { 0%, 100% { transform: none; } 15% { transform: translate(-6px, 5px); } 35% { transform: translate(6px, -4px); } 55% { transform: translate(-4px, -3px); } 75% { transform: translate(3px, 2px); } }
 @keyframes ds-quake { 0%, 100% { transform: none; } 8% { transform: translate(-11px, 9px) rotate(-.5deg); } 22% { transform: translate(11px, -8px) rotate(.5deg); } 38% { transform: translate(-8px, -6px) rotate(-.3deg); } 55% { transform: translate(6px, 5px); } 75% { transform: translate(-3px, 2px); } }
 
-/* ---------- The king and the diamond ---------- */
+/* ---------- The king and his crown ---------- */
 .ds-art { position: relative; flex: none; width: calc(var(--u) * 100); height: calc(var(--u) * 95); }
-.ds-king {
-  position: absolute; top: calc(var(--u) * 41); left: 0;
-  width: 100%; aspect-ratio: 1324 / 710;
-  animation: ds-king 1s cubic-bezier(.16, .9, .3, 1) var(--t-king) both;
-}
-.ds-king img { display: block; width: 100%; height: 100%; -webkit-mask: var(--king) 0 0 / 100% 100%; mask: var(--king) 0 0 / 100% 100%; transform-origin: 50% 100%; animation: ds-chest 3.6s ease-in-out var(--t-eyes) infinite alternate; }
-@keyframes ds-king { from { opacity: 0; transform: translateY(26%) scale(.86); } 45% { opacity: 1; } }
-@keyframes ds-chest { to { transform: scale(1.014, 1.022); } }
-.ds-eye {
-  width: 4.6%; aspect-ratio: 2 / 1; margin: -1.15% 0 0 -2.3%;
-  background: radial-gradient(closest-side, #fffbe0 0 12%, #ffc63d 30%, rgba(240, 120, 10, .5) 55%, transparent);
-  mix-blend-mode: screen;
-  animation: ds-eye 1.5s ease-out var(--t-eyes) both;
-}
-.ds-eye.is-left { top: 17%; left: 49.3%; }
-.ds-eye.is-right { top: 17%; left: 55.3%; }
-@keyframes ds-eye { 0% { opacity: 0; transform: scale(.2); } 22% { opacity: 1; transform: scale(2); } 100% { opacity: .5; transform: none; } }
+/* He rises, catches the crown and puts it on: a film drawn on the canvas (diamond/movingKing.js). The picture under it
+   is its last moment, seen from the flash on where the film cannot play. */
+.ds-king { position: absolute; top: calc(var(--u) * -16); left: calc(var(--u) * -6); width: calc(var(--u) * 112); aspect-ratio: 720 / 952; transform-origin: 50% 26.2%; animation: ds-fade .7s ease calc(var(--t-king) - .1s) both, ds-forward calc(var(--t-unlocked) - var(--t-king)) linear var(--t-king) both; }
+/* He comes closer as he rises, and once more when the crown is on. The diamond on his head stays where it is. */
+@keyframes ds-forward { 0% { transform: scale(.9); animation-timing-function: ease-in-out; } 40%, 70% { transform: none; animation-timing-function: cubic-bezier(.5, 0, .2, 1); } 100% { transform: scale(1.14); } }
+.ds-king :is(img, canvas) { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+.ds-king img { -webkit-mask: var(--king) 0 0 / 100% 100%; mask: var(--king) 0 0 / 100% 100%; animation: ds-fade .01s linear var(--t-catch) both; }
+.ds-king canvas { opacity: 0; transform-origin: 50% 100%; animation: ds-chest 3.4s ease-in-out calc(var(--t-unlocked) + .9s) infinite alternate; }
+.ds-king.is-moving canvas { opacity: 1; }
+.ds-king.is-moving img { visibility: hidden; }
+/* Only its pictures are used; the film itself just has to be on the page. */
+.ds-king video { position: absolute; top: 60%; left: 50%; width: 2px; height: 2px; opacity: .01; pointer-events: none; }
+@keyframes ds-chest { to { transform: scale(1.012, 1.018); } }
 
-.ds-gem { position: absolute; top: 0; left: 28.7%; width: 42.3%; aspect-ratio: 560 / 576; animation: ds-fall calc(var(--t-land) - var(--t-fall)) cubic-bezier(.6, 0, .95, .5) var(--t-fall) both, ds-settle .5s ease-out var(--t-land); }
-@keyframes ds-fall { from { opacity: 0; transform: translateY(-120vh) scale(1.7) rotate(-14deg); } 12% { opacity: 1; } }
-@keyframes ds-settle { 0% { transform: translateY(7%) scale(1.09, .9); } 45% { transform: translateY(-4%) scale(.97, 1.04); } 100% { transform: none; } }
-.ds-float { position: relative; width: 100%; height: 100%; animation: ds-float 2.8s ease-in-out calc(var(--t-land) + .5s) infinite alternate; }
-@keyframes ds-float { to { transform: translateY(-3.5%); } }
-.ds-float img { position: relative; display: block; width: 100%; height: 100%; -webkit-mask: var(--gem) 0 0 / 100% 100%; mask: var(--gem) 0 0 / 100% 100%; }
-.ds-halo { inset: -42%; background: radial-gradient(closest-side, rgba(240, 220, 255, .85), rgba(170, 80, 255, .5) 38%, rgba(255, 180, 60, .16) 62%, transparent); animation: ds-halo 1.4s ease-in-out infinite alternate; }
+/* Light grows between his open hands; in its flash the crown is there. */
+.ds-spark { top: calc(var(--u) * 63.5); left: 50%; width: calc(var(--u) * 76); height: calc(var(--u) * 76); margin: calc(var(--u) * -38) 0 0 calc(var(--u) * -38); background: radial-gradient(60% 1.6% at 50% 50%, #fff, transparent), radial-gradient(1.6% 60% at 50% 50%, #fff, transparent), radial-gradient(closest-side, #fff 14%, rgba(236, 214, 255, .9) 24%, rgba(170, 80, 255, .4) 46%, transparent); animation: ds-spark .62s cubic-bezier(.4, 0, .8, .6) calc(var(--t-catch) - .5s) both; }
+@keyframes ds-spark { 0% { opacity: 0; transform: translateY(-9%) scale(.08) rotate(-40deg); } 18% { opacity: 1; transform: translateY(-7%) scale(.26) rotate(-28deg); } 80% { opacity: 1; transform: scale(1.1); } 100% { opacity: 0; transform: scale(1.5); } }
 @keyframes ds-halo { from { opacity: .65; transform: scale(.94); } to { opacity: 1; transform: scale(1.04); } }
-.ds-glint {
-  top: 58%; left: 50%; width: 120%; height: 120%; margin: -60% 0 0 -60%;
+.ds-shine {
   background: radial-gradient(50% 1.5% at 50% 50%, #fff, transparent), radial-gradient(1.5% 50% at 50% 50%, #fff, transparent), radial-gradient(12% 12% at 50% 50%, rgba(255, 255, 255, .9), transparent);
-  animation: ds-glint 3.2s ease-in-out var(--t-land) infinite both;
 }
-@keyframes ds-glint { 0% { opacity: 1; transform: scale(1.6); } 24%, 62% { opacity: 0; transform: scale(.3) rotate(30deg); } 78% { opacity: .85; transform: scale(.8); } 100% { opacity: 0; transform: scale(.4) rotate(-20deg); } }
+/* The diamond on his head flashes, and its light stays behind him. */
+.ds-shine { top: calc(var(--u) * 22.8); left: 50%; width: calc(var(--u) * 58); height: calc(var(--u) * 58); margin: calc(var(--u) * -29) 0 0 calc(var(--u) * -29); animation: ds-shine-out 3.4s ease-in-out var(--t-crowned) infinite both; }
+@keyframes ds-shine-out { 0% { opacity: 0; transform: scale(.2) rotate(-30deg); } 9% { opacity: 1; transform: scale(1.5); } 26%, 70% { opacity: 0; transform: scale(.3) rotate(30deg); } 84% { opacity: .8; transform: scale(.7); } 100% { opacity: 0; transform: scale(.3) rotate(-20deg); } }
+.ds-shine.is-behind { width: calc(var(--u) * 116); height: calc(var(--u) * 116); margin: calc(var(--u) * -55) 0 0 calc(var(--u) * -58); background: radial-gradient(closest-side, rgba(232, 205, 255, .8), rgba(160, 70, 255, .5) 36%, rgba(255, 180, 60, .16) 64%, transparent); animation: ds-fade .8s ease var(--t-crowned) both, ds-halo 1.8s ease-in-out var(--t-crowned) infinite alternate; }
 .ds-ring {
-  top: calc(var(--u) * 24); left: 50%; width: calc(var(--u) * 60); height: calc(var(--u) * 60); margin: calc(var(--u) * -30) 0 0 calc(var(--u) * -30);
+  top: calc(var(--u) * 65.5); left: 50%; width: calc(var(--u) * 60); height: calc(var(--u) * 60); margin: calc(var(--u) * -30) 0 0 calc(var(--u) * -30);
   border-radius: 50%;
   background: radial-gradient(closest-side, transparent 74%, rgba(255, 214, 120, .95) 86%, #fff 91%, rgba(180, 100, 255, .7) 95%, transparent);
-  animation: ds-ring .9s cubic-bezier(.1, .7, .3, 1) var(--t-land) both;
+  animation: ds-ring .9s cubic-bezier(.1, .7, .3, 1) var(--t-catch) both;
 }
-@keyframes ds-ring { from { opacity: 1; transform: scale(.05); } to { opacity: 0; transform: scale(4); } }
+@keyframes ds-ring { 0% { opacity: 0; transform: scale(.05); } 1% { opacity: 1; } 100% { opacity: 0; transform: scale(4); } }
 .ds-logo { position: absolute; bottom: calc(var(--u) * -1); left: 50%; width: calc(var(--u) * 37); height: auto; margin-left: calc(var(--u) * -18.5); -webkit-mask: var(--logo) 0 0 / 100% 100%; mask: var(--logo) 0 0 / 100% 100%; animation: ds-stamp .45s cubic-bezier(.2, 1.4, .4, 1) var(--t-logo) both; }
 @keyframes ds-stamp { from { opacity: 0; transform: scale(2.4); } }
 
@@ -153,8 +146,8 @@
 @keyframes ds-pulse { to { transform: scale(1.04); } }
 @keyframes ds-shine { 0%, 30% { transform: translateX(-120%); } 75%, 100% { transform: translateX(420%); } }
 
-.ds-flash { inset: 0; background: radial-gradient(circle at 50% 35%, #fff, rgba(236, 214, 255, .85) 40%, rgba(180, 100, 255, .4)); opacity: 0; pointer-events: none; animation: ds-flash .55s ease-out var(--t-land), ds-flash .6s ease-out var(--t-unlocked); }
-@keyframes ds-flash { from { opacity: .9; } }
+.ds-flash { inset: 0; background: radial-gradient(circle at 50% 35%, #fff, rgba(246, 234, 255, .97) 40%, rgba(196, 130, 255, .75)); opacity: 0; pointer-events: none; animation: ds-flash .7s ease-out calc(var(--t-catch) - .04s), ds-flash .6s ease-out var(--t-unlocked); }
+@keyframes ds-flash { from { opacity: .96; } }
 .ds-quiet { position: absolute; top: calc(14px + env(safe-area-inset-top)); right: calc(14px + env(safe-area-inset-right)); display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid rgba(245, 197, 66, .55); border-radius: 50%; background: rgba(13, 1, 25, .62); color: #ffe9a8; pointer-events: none; animation: ds-fade .4s ease .6s both; }
 .ds-quiet svg { width: 22px; height: 22px; }
 
@@ -168,6 +161,6 @@
 }
 
 /* Less movement asked for: the finished picture, at once. */
+.is-still .ds-king { transform: scale(1.14); }
 .diamond-show.is-still, .diamond-show.is-still *, .diamond-show.is-still *::after { animation: none !important; }
-.is-still :is(.ds-ring, .ds-glint, .ds-sparks, .ds-go::after) { display: none; }
-.is-still .ds-eye { opacity: .55; }
+.is-still :is(.ds-ring, .ds-spark, .ds-shine:not(.is-behind), .ds-sparks, .ds-go::after) { display: none; }
