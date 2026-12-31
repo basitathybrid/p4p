@@ -41,6 +41,7 @@ const REJECT_REASONS = {
   expired: 'The ID has expired. Please upload a current ID.',
   not_us_id: 'Only United States government-issued IDs are accepted.',
   wrong_document: "This doesn't look like a government-issued ID.",
+  already_used: 'This ID is already used by another account in this game room. Each player can have one account.',
 };
 
 const router = express.Router();
@@ -291,7 +292,7 @@ async function tellRejected(conn, row, actor, reasonText, reason = 'id_check') {
     recipientRole: 'customer',
     recipientId: row.customer_phone,
     title: "We couldn't verify your ID",
-    message: `${reasonText} You can try again on the Birthday Rewards page.`,
+    message: reasonText === REJECT_REASONS.already_used ? `${reasonText} If this is not right, message us in the chat.` : `${reasonText} You can try again on the Birthday Rewards page.`,
     type: 'warning',
     eventKey: `birthday-rejected:${row.id}`,
     actionUrl: '/customer/birthday',

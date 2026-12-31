@@ -181,6 +181,10 @@ test('New players: ID first, and a real mobile number', { skip: !ready && 'needs
   assert.match((await one("SELECT check_note AS note FROM birthday_verifications WHERE customer_phone = ? AND status = 'pending'", [TWIN])).note, /^Nora New.* same name and birthday, so this may be a second account\./);
   assert.deepEqual([(await status(TWIN)).unlocked, (await status(TWIN)).idCheck], [false, 'waiting']);
   assert.equal((await call('POST', 'spin', token(TWIN))).body.code, 'BONUS_ID');
+  const { id: twinId } = await one("SELECT id FROM birthday_verifications WHERE customer_phone = ? AND status = 'pending'", [TWIN]);
+  assert.equal((await call('POST', `birthday/verifications/${twinId}/reject`, master.token, { reason: 'already_used' })).status, 200);
+  assert.match((await one("SELECT message FROM notifications WHERE recipient_id = ? AND message LIKE 'This ID is already used%'", [TWIN])).message, /message us in the chat\.$/);
+  assert.deepEqual([(await status(TWIN)).unlocked, (await status(TWIN)).idCheck], [false, 'needed']);
 
   // An earlier player who was rejected or left and signs up again is a new one.
   await run("UPDATE applications SET status = 'rejected' WHERE phone = ?", [OLD]);
