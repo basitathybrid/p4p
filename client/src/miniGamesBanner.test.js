@@ -38,9 +38,15 @@ test('it promises nothing that cannot be won', () => {
 })
 
 test('the banner on Home', () => {
-  assert.deepEqual(bannerStanding(week({ won: 375, left: 125 }), now), { tier: 'Bronze', won: '375', limit: '500', percent: 75, ready: '', text: '2 days 5 hrs left' })
+  assert.deepEqual(bannerStanding(week({ won: 375, left: 125 }), now), { tier: 'Bronze', won: '375', limit: '500', percent: 75, ready: '', count: '125', note: 'Points to reward', text: '2 days 5 hrs left' })
+  assert.deepEqual(['count', 'note'].map((key) => bannerStanding(week({ won: 499, left: 1 }), now)[key]), ['1', 'Point to reward'])
   assert.equal(bannerStanding(week({ won: 500, left: 0, ready: 500, reason: 'claim' }), now).text, '500 points to claim')
   assert.equal(bannerStanding(week({ won: 500, claimed: 500, left: 0, reason: 'week' }), now).text, 'All points won this week')
   assert.equal(bannerStanding(week({ tier: 'Diamond', limit: 2500, target: 2500, won: 1250, left: 1250 }), now).won, '1,250')
   assert.equal(bannerStanding(week({ left: 0, reason: 'locked' }), now).text, 'Load $25 to unlock points')
+  // It never counts points that cannot be won now.
+  for (const [changes, note] of [[{ reason: 'locked' }, 'Points are locked'], [{ reason: 'bonus' }, 'Reach Silver for more'], [{ won: 500, claimed: 500, reason: 'week' }, 'Reward claimed'], [{ won: 500, ready: 500, reason: 'claim' }, 'Ready to claim']]) {
+    const standing = bannerStanding(week({ left: 0, ...changes }), now)
+    assert.deepEqual([standing.count, standing.note], ['', note])
+  }
 })

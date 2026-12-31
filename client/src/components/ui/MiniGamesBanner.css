@@ -11,8 +11,8 @@
 .mg-top { display: flex; align-items: center; gap: 1.6cqw; margin: 0; color: #cbb6ea; font-size: 2.95cqw; font-weight: 700; letter-spacing: .04em; line-height: 1.2; }
 .mg-top b { padding: .12em .55em; border-radius: .35em; background: linear-gradient(180deg, #ffe08a, #f5b32f); color: #26074f; font-weight: 800; }
 .mg-words h2 { display: grid; margin: .5cqw 0 0; line-height: 1.02; }
-.mg-words h2 span { padding-right: .1em; background: linear-gradient(180deg, #fff 35%, #c9b1ee); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 8.7cqw; font-style: italic; font-synthesis: style; font-weight: 800; letter-spacing: -.045em; }
-.mg-words h2 span + span { margin-top: .3cqw; background-image: linear-gradient(180deg, #ffe7a0 20%, #f6b73a 75%); font-size: 6.3cqw; font-style: normal; letter-spacing: -.035em; line-height: 1.15; }
+.mg-words h2 span { padding-right: .1em; background: linear-gradient(180deg, #fff 35%, #c9b1ee); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 8.1cqw; font-style: italic; font-synthesis: style; font-weight: 800; letter-spacing: -.045em; }
+.mg-words h2 span + span { margin-top: .3cqw; background-image: linear-gradient(180deg, #ffe7a0 20%, #f6b73a 75%); font-size: 5.4cqw; font-style: normal; letter-spacing: -.035em; line-height: 1.15; }
 
 .mg-words h2::after { content: ''; width: 34cqw; height: max(2px, .4cqw); margin-top: .4cqw; border-radius: 9px; background: linear-gradient(90deg, #a35bff, transparent); }
 
@@ -31,13 +31,9 @@
 
 .mg-week { position: absolute; right: 4.4cqw; bottom: 0; left: 4.4cqw; display: flex; align-items: center; gap: 2.2cqw; height: 6.2cqw; font-size: 3.1cqw; font-weight: 700; line-height: 1; pointer-events: none; text-transform: uppercase; white-space: nowrap; transition: opacity .2s; }
 .mg-week.is-waiting { opacity: 0; }
-.mg-tier { display: inline-flex; align-items: center; gap: .9cqw; padding-right: 2.2cqw; border-right: 1px solid rgba(255, 255, 255, .22); color: #f0b27c; }
+.mg-tier { display: inline-flex; align-items: center; gap: .9cqw; color: #f0b27c; }
 .mg-tier svg { width: 1.15em; height: 1.15em; }
-.mg-won { color: #cbb6ea; font-variant-numeric: tabular-nums; }
-.mg-won b { color: #fff; font-size: 1.3em; font-weight: 800; }
 .mg-text { margin-left: auto; font-weight: 800; letter-spacing: -.02em; }
-.mg-track { position: absolute; right: 0; bottom: .3cqw; left: 0; height: max(2px, .5cqw); overflow: hidden; border-radius: 9px; background: rgba(255, 255, 255, .12); }
-.mg-track i { display: block; height: 100%; border-radius: 9px; background: linear-gradient(90deg, #8a4bff, #d59bff); transform-origin: 0 50%; transition: transform .5s; }
 
 /* Tablets, phones held sideways and computers: the words and the button on the left, the fighters beside them. */
 @media (min-width: 700px) {
@@ -45,18 +41,19 @@
   .mg-words { top: 3.6cqw; left: 3cqw; }
   .mg-top { gap: .8cqw; font-size: max(10px, 1.45cqw); }
   .mg-words h2 { margin-top: .9cqw; }
-  .mg-words h2 span { font-size: 4.8cqw; }
-  .mg-words h2 span + span { font-size: 3.3cqw; }
+  .mg-words h2 span { font-size: 4.25cqw; }
+  .mg-words h2 span + span { font-size: 2.85cqw; }
   .mg-words h2::after { width: 20cqw; height: 2px; margin-top: .7cqw; }
-  .mg-game { top: 0; bottom: 4.4cqw; width: 29%; }
-  .mg-game.is-knockout-kang { right: 34%; left: auto; }
+  .mg-game { top: 0; bottom: 4.4cqw; width: 23%; }
+  .mg-game.is-knockout-kang { right: 43.5%; left: auto; }
+  .mg-game.is-gorilla-smash { right: 20.5%; }
   .mg-game span { bottom: .9cqw; font-size: 2.2cqw; }
   .is-knockout-kang span { right: 0; left: 0; text-align: center; transform-origin: 50% 50%; }
-  .is-gorilla-smash span { right: 3cqw; }
+  .is-gorilla-smash span { right: 0; left: 0; text-align: center; transform-origin: 50% 50%; }
   .mg-play { bottom: 6.6cqw; left: 3cqw; gap: 1cqw; width: 23cqw; height: 5cqw; border-radius: 1.3cqw; font-size: 2.5cqw; translate: none; }
   .mg-week { right: 3cqw; left: 3cqw; gap: 1.4cqw; height: 3.9cqw; font-size: max(10.5px, 1.5cqw); }
-  .mg-tier { gap: .5cqw; padding-right: 1.4cqw; }
+  .mg-tier { gap: .5cqw; }
 }
 
 @keyframes mg-shine { 0%, 55% { transform: translateX(-130%); } 85%, 100% { transform: translateX(420%); } }
-@media (prefers-reduced-motion: reduce) { .mg-play::after { animation: none; } .mg-track i { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mg-play::after { animation: none; } }

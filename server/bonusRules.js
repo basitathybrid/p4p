@@ -27,7 +27,7 @@ const FREE_FEATURES = ['daily_missions', 'daily_spin', 'free_games', 'promos', '
 const money = (value) => `$${Number(value).toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(Number(value)) ? 0 : 2, maximumFractionDigits: 2 })}`;
 const LOCKED_TEXT = `Load ${money(UNLOCK_DOLLARS)} in total to unlock free rewards and claims.`;
 const dayText = (day) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
-const limitText = ({ resetsOn }) => `You already got your ${money(BRONZE_DOLLARS)} of free rewards${resetsOn ? ` until ${dayText(resetsOn)}` : ''}. Reach Silver to get more.`;
+const LIMIT_TEXT = "You've reached max rewards for this tier. Reach Silver to earn more."; // Damian's words, 2026-12-31
 
 // Pure: the 30 days a player is in: { from, resetsOn }, both days (YYYY-MM-DD, US Eastern).
 function periodOf(signedUpDay, today) {
@@ -56,7 +56,7 @@ const allowed = (status, points) => (status.leftPoints === null ? points : Math.
 
 // Why nothing can be given, for the player; null when something can.
 const refusal = (status) => (!status.unlocked ? { code: 'BONUS_LOCKED', message: LOCKED_TEXT }
-  : status.leftPoints === 0 ? { code: 'BONUS_LIMIT', message: limitText(status) } : null);
+  : status.leftPoints === 0 ? { code: 'BONUS_LIMIT', message: LIMIT_TEXT } : null);
 
 // The same for staff, about a player.
 const staffRefusal = (status, name) => (!status.unlocked
@@ -184,4 +184,4 @@ router.put('/players/:phone', requireSupervisorAuth, requireMaster, express.json
   }
 });
 
-module.exports = { router, UNLOCK_DOLLARS, BRONZE_DOLLARS, LOCKED_TEXT, allowed, bonusStatus, dayText, decide, limitText, money, periodOf, readPlayer, refusal, staffRefusal };
+module.exports = { router, UNLOCK_DOLLARS, BRONZE_DOLLARS, LOCKED_TEXT, allowed, bonusStatus, dayText, decide, LIMIT_TEXT, money, periodOf, readPlayer, refusal, staffRefusal };

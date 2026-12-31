@@ -7,13 +7,14 @@ import phoneArt from '../../assets/home/mini-games-phone.jpg'
 import wideArt from '../../assets/home/mini-games-wide.jpg'
 import { GameMark, GameMarkColors } from './GameMarks'
 import { Icon } from './Icon'
+import { TreasureMeter } from './TreasureMeter'
 import './MiniGamesBanner.css'
 
 // The two games in the painted picture; a newer game is behind Play now.
 const PAINTED = ['knockout-kang', 'gorilla-smash']
 
 // On Home, only where the room has the free points games: the two open games, and what the player
-// won of this week's points. The words are real text on top of the picture, so they stay sharp.
+// won of this week's points (the treasure meter; the limit is that of their tier). The words are real text on top of the picture, so they stay sharp.
 export function MiniGamesBanner() {
   const on = useRoomFeatures('customer').features.free_games === true
   return on ? <Banner /> : null
@@ -21,7 +22,8 @@ export function MiniGamesBanner() {
 
 function Banner() {
   const { data } = useGamesWeek()
-  const { tier, won, limit, percent, ready, text } = bannerStanding(data, useCountdown(data?.week?.endsAt))
+  const standing = bannerStanding(data, useCountdown(data?.week?.endsAt))
+  const { tier, limit, ready, text } = standing
   return (
     <section className="mg-banner" aria-label="P4P mini games">
       <GameMarkColors />
@@ -33,11 +35,10 @@ function Banner() {
       </div>
       {MINI_GAMES.filter(({ id }) => PAINTED.includes(id)).map(({ id, name }) => <Link key={id} to={`/customer/games/${id}`} className={`mg-game is-${id}`} aria-label={`Play ${name}`}><span>{name}</span></Link>)}
       <Link to="/customer/games" className="mg-play">{ready ? 'Claim now' : <><GameMark name="play" /> Play now</>}</Link>
+      {limit && <TreasureMeter {...standing} waiting={!data} />}
       <div className={`mg-week${data ? '' : ' is-waiting'}`}>
         {limit && <span className="mg-tier"><Icon name="shield" /> {tier}</span>}
-        {limit && <span className="mg-won" aria-label={`${won} of ${limit} points won this week`}><b>{won}</b> / {limit}</span>}
         <span className="mg-text">{text}</span>
-        {limit && <span className="mg-track" aria-hidden="true"><i style={{ transform: `scaleX(${percent / 100})` }} /></span>}
       </div>
     </section>
   )

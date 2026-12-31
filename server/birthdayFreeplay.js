@@ -6,7 +6,7 @@ const { writeAuditLog } = require('./auditLog');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { validateFile } = require('./supportChat');
 const { requestRoomId } = require('./gameRooms');
-const { LOCKED_TEXT, bonusStatus, dayText, limitText, money: dollars, refusal, staffRefusal } = require('./bonusRules');
+const { LOCKED_TEXT, bonusStatus, dayText, LIMIT_TEXT, money: dollars, refusal, staffRefusal } = require('./bonusRules');
 const { featureOnSql } = require('./roomFeatures');
 const { mustVerifyAgain } = require('./birthdayAgain');
 const { createIdChecks, webhook: diditWebhook } = require('./birthdayIdCheck');
@@ -156,7 +156,7 @@ async function createTodaysBirthdayRequests() {
       recipientRole: 'customer',
       recipientId: row.customer_phone,
       title: `Happy birthday, ${firstName}! 🎉`,
-      message: !bonus.unlocked ? `Have a great day! ${LOCKED_TEXT}` : bonus.leftPoints === 0 ? `Have a great day! ${limitText(bonus)}`
+      message: !bonus.unlocked ? `Have a great day! ${LOCKED_TEXT}` : bonus.leftPoints === 0 ? `Have a great day! ${LIMIT_TEXT}`
         : 'Your birthday freeplay is on its way. It will be added to your game account today.',
       type: 'success',
       eventKey: `birthday-freeplay:${row.customer_phone}:${today.year}`,

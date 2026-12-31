@@ -38,14 +38,24 @@ export function gamesPanel(data, now = Date.now()) {
   return { ...base, title: week.endsAt ? `${timeLeft(week.endsAt, now)} left` : '', text: `Win all ${amount} points to claim them. What is not full by Monday 12 AM ET is gone.` }
 }
 
-const REASONS = { locked: 'Load $25 to unlock points', week: 'All points won this week', bonus: 'Free rewards limit reached' }
+const REASONS = { locked: 'Load $25 to unlock points', week: 'All points won this week', bonus: 'Max rewards for this tier' }
+
+// Under the numbers of the treasure meter: "68 Points to reward", or why there is nothing to win now.
+function toReward(week, won, target) {
+  if (week.ready) return { count: '', note: 'Ready to claim' }
+  if (week.reason === 'locked') return { count: '', note: 'Points are locked' }
+  if (week.reason === 'week') return { count: '', note: 'Reward claimed' }
+  if (week.reason) return { count: '', note: week.nextTier ? `Reach ${week.nextTier} for more` : 'Max for this tier' }
+  const left = Math.max(0, target - won)
+  return { count: number(left), note: `${left === 1 ? 'Point' : 'Points'} to reward` }
+}
 
 export function bannerStanding(data, now = Date.now()) {
   const week = data ? data.week : START
-  if (!week) return { tier: '', won: '', limit: '', percent: 0, ready: '', text: 'Free to play' }
+  if (!week) return { tier: '', won: '', limit: '', percent: 0, ready: '', count: '', note: '', text: 'Free to play' }
   const { tier, won, target, percent } = meter(week)
   return {
-    tier, won, limit: week.target ? target : '', percent, ready: week.ready ? number(week.ready) : '',
+    tier, won, limit: week.target ? target : '', percent, ready: week.ready ? number(week.ready) : '', ...toReward(week, week.won, week.target),
     text: week.ready ? `${number(week.ready)} points to claim` : REASONS[week.reason] || (week.endsAt ? `${timeLeft(week.endsAt, now)} left` : ''),
   }
 }
