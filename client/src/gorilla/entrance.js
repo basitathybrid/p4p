@@ -10,7 +10,6 @@ import { restSound, openSound } from './sound.js'
 const LATE_MS = 1200 // after the tap; later than this the room just opens
 
 let current = null
-let visits = 0
 const listeners = new Set()
 const set = (value) => { current = value; listeners.forEach((listener) => listener()) }
 
@@ -49,17 +48,16 @@ export async function gorillaEnters({ from, isReady }) {
   setCame()
   gorillaGate.set(false)
   return new Promise((resolve) => {
-    const show = { id: ++visits, ready, from, isReady, end: null }
+    const show = { ready, from, isReady, end: null }
     const answer = { showing: true, stop: () => show.end?.() }
     set({ ...show, onStarted: (stop) => { show.end = stop }, onCovered: () => resolve(answer), onEnd: () => { set(null); gorillaGate.set(true); resolve(answer) } })
   })
 }
 
-// Out of the banner on Home and back into it. `ready` is his video and sound with the way to play them; `from()` tells
-// where the banner is once he may start.
+// Out of the banner on Home and back into it. `ready` is his video and sound with the way to play them.
 export function gorillaVisits({ ready, from }) {
   setCame()
   openSound() // nothing was touched: some browsers and installed apps allow it all the same
   gorillaGate.set(false)
-  set({ id: ++visits, ready, from, goesBack: true, isReady: () => true, onStarted() {}, onCovered() {}, onEnd: () => { set(null); gorillaGate.set(true) } })
+  set({ ready, from, goesBack: true, isReady: () => true, onStarted() {}, onCovered() {}, onEnd: () => { set(null); gorillaGate.set(true) } })
 }

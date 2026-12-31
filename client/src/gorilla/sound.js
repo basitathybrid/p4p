@@ -1,4 +1,4 @@
-// Phones allow sound only when it is asked for during a touch: the tap on the game room, or on the "Tap to enter" screen.
+// Phones allow sound only when it is asked for during a touch: the tap on the game room.
 // Once opened it stays the app's own until the app is closed, and only rests between the shows (the gorilla, the
 // Diamond show), so the next one can be heard without another touch where the phone allows that.
 
@@ -22,6 +22,8 @@ export function openSound() {
   } catch { context = null }
   return Promise.resolve()
 }
+
+export const isSoundShut = () => !context
 
 // The open sound, or null while the phone still keeps it shut.
 export async function readySound() {

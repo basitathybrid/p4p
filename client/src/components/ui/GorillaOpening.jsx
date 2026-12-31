@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useLayoutEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { allowed, gorillaVisits } from '../../gorilla/entrance'
 import { forgetOpening, isJustOpened, onOpening } from '../../gorilla/opening'
-import { restSound, openSound } from '../../gorilla/sound'
+import { isSoundShut, readySound, restSound } from '../../gorilla/sound'
+import { askForGameRoom } from '../../roomChoice'
 import { useRoomFeatures } from '../../roomFeatures'
 import { gorillaGate } from '../../setupRules'
 
@@ -19,31 +21,37 @@ function bannerPlace() {
 }
 const bannerIsThere = () => !document.querySelector('.global-loader') && [...document.querySelectorAll('.cm-banners.is-home img')].some((picture) => picture.complete && picture.naturalWidth)
 
-// On Home, first of all: a player who opens the app already signed in sees the gorilla king leap out of the banner and
-// back into it. gorilla/opening.js knows when.
+// On Home, first of all: a player who opens the app already signed in chooses the game room first, and the gorilla king
+// comes with that tap. Where the sound is still open from before, he leaps out of the banner and back into it at once.
+// gorilla/opening.js knows when.
 export function GorillaOpening() {
   const { features } = useRoomFeatures('customer')
   const known = Object.keys(features).length > 0
   const on = features.gorilla_show === true
+  const navigate = useNavigate()
   const [visit, setVisit] = useState(0)
   useEffect(() => onOpening(() => setVisit((count) => count + 1)), [])
 
-  useEffect(() => {
+  // Before Home is painted, so it is not seen for a moment in front of the list.
+  useLayoutEffect(() => {
     if (!isJustOpened()) return undefined
     const goOn = () => { forgetOpening(); gorillaGate.set(true) }
     if (known && (!on || !allowed())) { goOn(); return undefined }
+    // Nothing was touched yet, so he would come without a sound. The player starts at the game room list, as after
+    // signing in: the tap on the room brings him with his howl (the owner, 2027-01-01).
+    const chooseRoom = () => { forgetOpening(); askForGameRoom(true); navigate('/customer/choose-room', { replace: true }) }
+    if (known && isSoundShut()) { chooseRoom(); return undefined }
     gorillaGate.set(false)
     let gone = false
     let look = 0
     let loaded = null
-    // Any touch while the app is still opening already allows his sound.
-    const touches = ['touchend', 'click', 'keydown']
-    touches.forEach((name) => window.addEventListener(name, openSound))
-    const listenNoMore = () => touches.forEach((name) => window.removeEventListener(name, openSound))
-    const giveUp = () => { gone = true; listenNoMore(); restSound(); clearInterval(look); loaded?.forget(); goOn() }
+    const giveUp = () => { gone = true; restSound(); clearInterval(look); loaded?.forget(); goOn() }
     const timer = setTimeout(giveUp, known ? VIDEO_MS : FEATURES_MS)
     if (known) {
-      import('../../gorilla/show').then(async ({ play, prepare }) => {
+      readySound().then(async (sound) => {
+        if (gone) return
+        if (!sound) { chooseRoom(); return }
+        const { play, prepare } = await import('../../gorilla/show')
         const ready = { ...(await prepare()), play }
         if (gone) { ready.forget(); return }
         loaded = ready
@@ -52,8 +60,7 @@ export function GorillaOpening() {
           gone = true
           clearInterval(look)
           clearTimeout(timer)
-          listenNoMore()
-          gorillaVisits({ ready, from: bannerPlace })
+          gorillaVisits({ ready, from: bannerPlace() })
         }, 60)
       }).catch(() => { if (!gone) giveUp() })
     }
@@ -61,13 +68,12 @@ export function GorillaOpening() {
       clearTimeout(timer)
       if (gone) return
       gone = true
-      listenNoMore()
       restSound()
       clearInterval(look)
       loaded?.forget()
       gorillaGate.set(true)
     }
-  }, [known, on, visit])
+  }, [known, on, visit, navigate])
 
   return null
 }
