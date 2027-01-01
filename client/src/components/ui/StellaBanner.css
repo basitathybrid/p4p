@@ -1,0 +1,26 @@
+/* Every size follows the banner's own width (cqw), like the mini games banner above it. */
+.stella-banner { position: relative; isolation: isolate; display: block; box-sizing: border-box; width: 100%; min-width: 0; aspect-ratio: 1290 / 900; overflow: hidden; container-type: inline-size; border: 2px solid #e9b04a; border-radius: 19px; background: #110418; box-shadow: 0 0 6px rgba(255, 190, 70, .5), 0 0 20px rgba(255, 90, 60, .25); color: #fff; font-family: 'Manrope', Arial, sans-serif; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.dashboard-inner > .stella-banner { margin-bottom: 16px; }
+.stella-banner:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.stella-banner img { position: absolute; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; object-fit: cover; }
+.stella-words { position: absolute; bottom: 3.2cqw; left: 4cqw; display: grid; justify-items: start; gap: 1cqw; line-height: 1.1; }
+.stella-words b { position: absolute; bottom: 58cqw; left: 0; padding: .25em .7em; border-radius: .4em; background: linear-gradient(180deg, #ffe08a, #f5b32f); color: #3a0716; font-size: 3.3cqw; font-weight: 800; white-space: nowrap; }
+.stella-words strong { font-size: 4.3cqw; font-weight: 800; letter-spacing: -.02em; }
+.stella-words small { color: #f3c9b4; font-size: max(11px, 3.1cqw); font-weight: 600; }
+.stella-play { position: absolute; right: 4cqw; bottom: 3cqw; display: inline-flex; align-items: center; justify-content: center; gap: 1.6cqw; width: 36cqw; height: 9.4cqw; overflow: hidden; border-radius: 2.4cqw; background: linear-gradient(180deg, #fff0ae, #ffcf56 45%, #f0a52a); box-shadow: 0 .6cqw 0 #a4650f, 0 0 3.5cqw rgba(255, 150, 70, .5), inset 0 0 0 1px rgba(255, 255, 255, .5); color: #3a0716; font-size: 4.5cqw; font-weight: 800; line-height: 1; white-space: nowrap; }
+.stella-play svg { flex: none; width: .8em; height: .8em; }
+.stella-play::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 26%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .45), transparent); transform: translateX(-130%); animation: stella-shine 5s ease-in-out infinite; }
+.stella-banner:active .stella-play { transform: scale(.98); }
+
+/* Tablets, phones held sideways and computers: the words on the left, Stella on the right. */
+@media (min-width: 700px) {
+  .stella-banner { aspect-ratio: 2000 / 620; }
+  .stella-words { top: 4.2cqw; bottom: auto; left: 3.4cqw; gap: .9cqw; }
+  .stella-words b { position: static; margin-bottom: .5cqw; font-size: max(10.5px, 1.45cqw); }
+  .stella-words strong { width: 30cqw; font-size: 4.1cqw; line-height: 1.02; }
+  .stella-words small { font-size: max(11.5px, 1.6cqw); }
+  .stella-play { right: auto; bottom: 3.4cqw; left: 3.4cqw; gap: 1cqw; width: 21cqw; height: max(32px, 4.7cqw); border-radius: 1.3cqw; font-size: max(14px, 2.1cqw); }
+}
+
+@keyframes stella-shine { 0%, 55% { transform: translateX(-130%); } 85%, 100% { transform: translateX(420%); } }
+@media (prefers-reduced-motion: reduce) { .stella-play::after { animation: none; } }

@@ -42,6 +42,8 @@ const GAMES = {
   'gorilla-smash': { name: 'Gorilla Smash', steps: [[5, 16], [10, 40], [20, 71], [30, 110], [50, 164]] },
   // One point for every level, new each week. `replay` says whether the moves really win the level.
   'perk-pop': { name: 'Perk Pop', levels: PerkPop.LEVELS.length, replay: perkPopWon },
+  // `fun`: a game of luck, so it never gives points. It is only counted for the grandmaster's numbers.
+  'stellas-magic-rose': { name: 'Stella’s Magic Rose', fun: true },
 };
 // Nobody makes a move faster than this; a program that sends a finished level at once does.
 const MOVE_SECONDS = 0.8;
@@ -208,7 +210,7 @@ router.post('/runs', requireCustomerAuth, express.json({ limit: '1kb' }), async 
     const approved = await isApproved(conn, gameRoomId, phone, true);
     const settings = await getSettings(conn, gameRoomId);
     let [run, week, levels, play] = [null, null, [], null];
-    if (approved && settings.enabled) {
+    if (approved && settings.enabled && !GAMES[game].fun) {
       const monday = thisWeek();
       week = await readStanding(conn, gameRoomId, phone, settings.limits, monday);
       await conn.query('UPDATE mini_game_runs SET ended = 1 WHERE game_room_id = ? AND phone = ? AND ended = 0', [gameRoomId, phone]);

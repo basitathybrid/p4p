@@ -72,6 +72,16 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   assert.equal((await call('PUT', 'mini-games/settings', master, on)).status, 200);
   assert.equal((await call('GET', 'mini-games/me', mine)).body.week.left, 1000);
 
+  // A game of luck gives no points, and leaves a run of another game alone. It is only counted.
+  const beside = (await begin()).run;
+  const fun = await begin('stellas-magic-rose');
+  assert.deepEqual([fun.run, Boolean(fun.play)], [null, true]);
+  assert.equal(Number((await one('SELECT for_points FROM mini_game_plays WHERE play_id = ?', [fun.play])).for_points), 0);
+  assert.equal(Number((await one('SELECT ended FROM mini_game_runs WHERE run_id = ?', [beside])).ended), 0);
+  assert.equal((await report(fun.play, { points: 500, ended: true })).status, 404);
+  assert.equal((await call('GET', 'mini-games/me', mine)).body.week.left, 1000);
+  await db.query('DELETE FROM mini_game_runs');
+
   // One point in the game is one point in the meter, not yet in the balance, and the same report twice counts once.
   const before = await points(phones[0]);
   const first = await begin();

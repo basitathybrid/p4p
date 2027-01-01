@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#180512">
+<title>Stella’s Magic Rose | Play4Perks</title>
+<link rel="stylesheet" href="style.css">
+<script src="../points.js"></script>
+</head>
+<body>
+<div id="startup" class="intro" aria-label="P4P Games startup">
+<div class="intro-panel"><div class="intro-haze"></div>
+<svg class="brand" viewBox="0 0 709 605" role="img" aria-label="An original arcade experience. P4P Games">
+        <defs>
+          <linearGradient id="amber" x2="0.45" y2="1"><stop stop-color="#ffe298"/><stop offset="1" stop-color="#cc945e"/></linearGradient>
+          <linearGradient id="violet" x2="0.36" y2="1"><stop stop-color="#eacbff"/><stop offset="1" stop-color="#ab76d3"/></linearGradient>
+          <linearGradient id="rainbow"><stop stop-color="#ffe29b"/><stop offset=".25" stop-color="#f0bf63"/><stop offset=".65" stop-color="#e469df"/><stop offset="1" stop-color="#8ee8ff"/></linearGradient>
+          <path id="pBrand" fill-rule="evenodd" d="M196.5 352V210H255C288 210 305.5 226 305.5 253.5C305.5 282 287 298.5 255 298.5H225V352ZM225 234V274.5H253C268 274.5 275.5 267.5 275.5 254S268 234 253 234Z"/>
+        </defs>
+        <text x="354.5" y="17" class="intro-caption" textLength="465" lengthAdjust="spacingAndGlyphs">AN ORIGINAL ARCADE EXPERIENCE</text>
+        <g class="brand-bars">
+          <path fill="url(#amber)" d="M298 99L317 90L335.5 140L316.5 149Z"/>
+          <path fill="url(#violet)" d="M341 79L361 73.5L368.5 141L348 149Z"/>
+          <path fill="url(#amber)" d="M385.5 93L406 92.5L403 146L382 147Z"/>
+        </g>
+        <g class="logotype" fill="#fff2cd">
+          <use href="#pBrand"/>
+          <path fill-rule="evenodd" d="M361 352V323H303V299L364 209.5H387.5V299H405.5V323H387.5V352ZM361 251L328.5 299H361Z"/>
+          <use href="#pBrand" x="212.5"/>
+        </g>
+        <text x="354.5" y="430.5" textLength="194" lengthAdjust="spacingAndGlyphs" class="games-type">GAMES</text>
+        <text x="71" y="508" text-anchor="start" class="startup-type" textLength="136" lengthAdjust="spacingAndGlyphs">STARTUP</text>
+        <text x="637" y="508" text-anchor="end" class="percent"><tspan id="percent">0%</tspan></text>
+        <rect x="72" y="531" width="565" height="21" rx="10.5" fill="#0c0815" stroke="#574969" stroke-width="1.7"/>
+        <rect x="73" y="532" id="bar" width="0" height="19" rx="9.5" fill="url(#rainbow)" class="progress-light"/>
+        <text x="354.5" y="601" textLength="268" lengthAdjust="spacingAndGlyphs" id="status" class="intro-status">SETTING THE STAGE</text>
+      </svg>
+<button id="retry" class="retry" type="button" hidden>Retry loading</button></div>
+<div class="brand-footer">PLAY4PERKS</div>
+</div>
+<main inert aria-label="Stella’s Magic Rose">
+   <div id="table">
+    <section id="art" aria-label="Stella, Queen of the Underworld">
+     <div id="portrait">
+      <canvas id="magic" width="899" height="602" aria-hidden="true"></canvas>
+      <button id="sound" aria-label="Mute audio"></button>
+      <button id="help" aria-label="How to play">?</button>
+     </div>
+     <div id="desktopStats"></div>
+    </section>
+    <section id="cabinet" aria-label="Game controls">
+     <div id="frame"><div id="board" aria-label="Five reels"></div><div id="traces" aria-hidden="true"></div></div>
+     <div id="deck">
+      <div id="notice" role="status">Preparing the reels…</div>
+      <div id="fires"><span id="fill"></span></div>
+      <div id="pins">
+       <button id="balance" aria-describedby="value" aria-label="Balance and spin history"><small>Balance</small><b id="value">–</b></button>
+       <button id="spin" aria-describedby="cost" aria-label="Spin" disabled><span id="caption">Spin</span><span id="cost">Free</span></button>
+       <button id="payout" aria-describedby="win" aria-label="Win and payout table"><small>Last win</small><b id="win">–</b></button>
+      </div>
+      <div id="stakes"><b id="stakeLabel">Bet</b><div id="bets" role="group" aria-label="Bet per spin"></div></div>
+      <div id="progress"><span id="level"></span><span id="scope" hidden></span><span id="goal"></span></div>
+     </div>
+    </section>
+   </div>
+   <div id="dust" aria-hidden="true"></div>
+   <div id="shade" hidden><article role="dialog" aria-modal="true" aria-labelledby="heading"></article></div>
+   <div id="jackpot" hidden role="status">
+    <div id="scene"><div id="act"></div><div id="petals"></div></div>
+    <div id="reveal">
+     <small>Stella’s Reserve</small>
+     <strong>JACKPOT</strong>
+     <div id="glow"><div id="glass"><img src="assets/bottle.png" alt="Stella Magic Rose" /><div id="sheen"></div></div></div>
+     <b id="prize"></b>
+    </div>
+   </div>
+  </main>
+<script type="module" src="startup.js"></script>
+</body>
+</html>

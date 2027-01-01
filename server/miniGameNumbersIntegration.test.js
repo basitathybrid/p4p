@@ -50,7 +50,7 @@ test('The grandmaster sees which mini game is played most, and nobody else does'
 
   for (const token of [null, ordinary, master, annToken, signBasicUserToken({ id: 1, username: 'x', name: 'x', gameRoomId: 1 })]) assert.ok([401, 403].includes((await numbers('', token)).status));
   const nothing = (await numbers()).body;
-  assert.deepEqual([nothing.totals.plays, nothing.games.length, nothing.players, nothing.small.averageSeconds], [{ value: 0, change: null }, 3, [], null]);
+  assert.deepEqual([nothing.totals.plays, nothing.games.length, nothing.players, nothing.small.averageSeconds], [{ value: 0, change: null }, 4, [], null]);
 
   // Real games: for points, of levels, and for practice. Starting again is another game.
   const begin = async (token, body) => (await call('POST', 'mini-games/runs', token, body)).body;
@@ -90,7 +90,7 @@ test('The grandmaster sees which mini game is played most, and nobody else does'
     [bob, today, utc(`${addDays(today, -2)} 20:15:00`), bob, today, utc(`${addDays(today, -1)} 10:00:00`)]);
 
   const { body } = await numbers('?range=7');
-  assert.deepEqual(body.games.map(({ name, plays, players, practice: free, points, change }) => [name, plays, players, free, points, change]), [['Gorilla Smash', 6, 1, 0, 40, 200], ['Knockout Kang', 3, 2, 1, 0, null], ['Perk Pop', 1, 1, 0, 0, null]]);
+  assert.deepEqual(body.games.map(({ name, plays, players, practice: free, points, change }) => [name, plays, players, free, points, change]), [['Gorilla Smash', 6, 1, 0, 40, 200], ['Knockout Kang', 3, 2, 1, 0, null], ['Perk Pop', 1, 1, 0, 0, null], ['Stella’s Magic Rose', 0, 0, 0, 0, null]]);
   assert.deepEqual([body.totals.plays, body.totals.players, body.totals.points.value], [{ value: 10, change: 400 }, { value: 2, change: 100 }, 40]);
   assert.deepEqual([body.small.perPlayer, body.small.practice, body.small.claimed], [5, 1, 500]);
   // 75 seconds over the four games that have a time.
