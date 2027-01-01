@@ -623,3 +623,14 @@
   .chat-row-marks, .chat-row-side time { font-size: 0.72rem; }
   .chat-row-side i { min-width: 22px; height: 22px; font-size: 0.76rem; }
 }
+
+/* Basic users: a player waits 4 minutes, a strike comes at 5 (ReplyWarning.jsx). */
+.reply-warning { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; flex: none; margin: 0 0 10px; padding: 8px 8px 8px 12px; border: 1.5px solid #f87171; border-radius: 13px; background: #4a1020; color: #fff; }
+.reply-warning > svg { width: 22px; height: 22px; color: #ffb3b3; }
+.support-chat .reply-warning p { min-width: 0; margin: 0; color: #fff; font-size: .9rem; line-height: 1.3; }
+.reply-warning b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reply-warning span { color: #ffd0d0; font-size: .82rem; }
+.reply-warning time { color: #fff; font-weight: 800; font-variant-numeric: tabular-nums; }
+.support-chat .reply-warning button { min-height: 40px; margin: 0; padding: 6px 18px; border: 1.5px solid #c98bff; border-radius: 99px; background: linear-gradient(135deg, #8d32ff, #b04bff); color: #fff; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
+.support-thread .reply-warning { margin: 8px 0; }
+@media (max-width: 1024px) { .support-thread-open .support-thread .reply-warning { margin: 8px 10px 0; } }

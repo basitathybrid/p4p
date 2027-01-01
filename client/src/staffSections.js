@@ -9,7 +9,7 @@ export const STAFF_SECTIONS = [
   { id: 'rewards', title: 'Rewards & promos', tools: ['Promos', 'Daily Spin', 'Monthly Leaderboard', 'Cashback', 'Daily Missions', 'Birthday Freeplay', 'Refer a Friend', 'Tier Configuration'] },
   { id: 'games', title: 'Games & content', tools: ['Home Banners', 'Arrange Games', 'Community Feed', 'Game Room Features'] },
   { id: 'money', title: 'Money & PayFe', tools: ['All Transactions', 'Game Credit Configuration', 'PayFe Sync'], closed: true },
-  { id: 'team', title: 'Team & system', tools: ['Staff', 'Audit Logs', 'Settings', 'Feature Requests', 'Request a Feature'], closed: true },
+  { id: 'team', title: 'Team & system', tools: ['Staff', 'Chat Strikes', 'Audit Logs', 'Settings', 'Feature Requests', 'Request a Feature'], closed: true },
 ]
 
 // Only sections with something in them. A tool that is in no section still shows, in the last one.

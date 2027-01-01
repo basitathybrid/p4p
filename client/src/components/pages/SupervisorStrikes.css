@@ -1,0 +1,34 @@
+/* Chat Strikes. The cards and the list come from Promos.css and SupervisorMessages.css. */
+.st-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.st-page > * { margin: 0; }
+.st-page h2 { margin: 0; color: #fff; font-size: 1.1rem; }
+.st-ranges { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-width: 420px; }
+.st-ranges button, .st-small { min-height: 40px; padding: 6px 12px; border: 1.5px solid rgba(170, 90, 235, .7); border-radius: 99px; background: #170a28; color: #fff; font: inherit; font-size: .88rem; font-weight: 700; cursor: pointer; }
+.st-ranges button[aria-pressed='true'] { border-color: #e17bff; background: linear-gradient(135deg, #8d32ff, #b04bff); }
+.st-small { flex: none; padding-inline: 16px; font-size: .82rem; }
+.st-small:disabled { opacity: .6; cursor: default; }
+.st-page button:focus-visible { outline: 2px solid #ffe08a; outline-offset: 2px; }
+.st-note { margin: 4px 0 12px; color: #cdb7e6; font-size: .86rem; line-height: 1.45; }
+.st-team { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.st-person { display: grid; grid-template-columns: minmax(0, 1.6fr) 84px minmax(0, 1fr) minmax(0, 1.2fr); align-items: center; gap: 12px; width: 100%; padding: 10px 14px; border: 1.5px solid rgba(160, 63, 224, .6); border-radius: 13px; background: #170a28; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.st-person[aria-pressed='true'] { border-color: #f5c542; background: rgba(74, 27, 134, .5); }
+.st-person > span { display: grid; min-width: 0; }
+.st-person b { overflow-wrap: anywhere; font-size: .95rem; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.st-person small { color: #b9a5d3; font-size: .76rem; line-height: 1.35; }
+.st-strikes b { color: #7ee8a8; font-size: 1.15rem; }
+.st-strikes.has-some b { color: #ff9a9a; }
+.st-alone { display: flex; align-items: center; gap: 9px; margin: 12px 0 0; color: #ffe3a3; font-size: .88rem; line-height: 1.4; }
+.st-alone svg { flex: none; width: 19px; height: 19px; }
+.st-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 40px; }
+.st-head h2 { min-width: 0; overflow-wrap: anywhere; }
+.mm-sent .st-strike { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.st-strike > div { display: grid; gap: 3px; min-width: 0; }
+.st-strike.is-removed > div { opacity: .6; }
+.st-strike.is-removed strong { text-decoration: line-through; }
+@media (max-width: 640px) {
+  .st-ranges { max-width: none; }
+  .st-person { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px 10px; padding: 10px 12px; }
+  .st-person .st-name { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .st-person { align-items: start; }
+  .st-strikes b { font-size: .95rem; }
+}

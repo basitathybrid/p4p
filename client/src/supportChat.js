@@ -121,3 +121,19 @@ export function sendSupportFile({ url, token, file, onProgress, Request = window
 export function supportSendingText(percent) {
   return percent >= 100 ? 'Almost done…' : `Sending ${percent}%`
 }
+
+// A basic user gets a strike when a player waits this long (server/chatStrikes.js), and a warning a minute before.
+export const REPLY_STRIKE_SECONDS = 5 * 60
+export const REPLY_WARNING_SECONDS = 4 * 60
+
+// The chat closest to a strike, the seconds that are left and how many others are as late. Visitors without an
+// account and chats that wait for a manager never give a strike.
+export function waitWarning(conversations, now) {
+  const late = conversations
+    .filter((item) => item.waitingSinceMs !== null && !item.isAnonymous && !item.needsManager)
+    .map((item) => ({ item, waited: Math.floor((now - item.waitingSinceMs) / 1000) }))
+    .filter(({ waited }) => waited >= REPLY_WARNING_SECONDS && waited < REPLY_STRIKE_SECONDS)
+    .sort((a, b) => b.waited - a.waited)
+  if (!late.length) return null
+  return { item: late[0].item, secondsLeft: REPLY_STRIKE_SECONDS - late[0].waited, others: late.length - 1 }
+}

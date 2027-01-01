@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { formatSupportTime, formatSupportWaiting, getSupportAttachmentError, getSupportPreviewKind, getSupportSenderName, getSupportWaitLevel, leaveSupportChat, SUPPORT_MAX_ATTACHMENT_BYTES, supportMessageTime, withSupportMessageTimes, sendSupportFile, supportSendingText } from './supportChat.js'
+import { formatSupportTime, formatSupportWaiting, getSupportAttachmentError, getSupportPreviewKind, getSupportSenderName, getSupportWaitLevel, leaveSupportChat, SUPPORT_MAX_ATTACHMENT_BYTES, supportMessageTime, withSupportMessageTimes, sendSupportFile, supportSendingText, waitWarning } from './supportChat.js'
 
 test('support attachments show a validation message only above the size limit', () => {
   assert.equal(getSupportAttachmentError(null), '')
@@ -94,4 +94,13 @@ test('sending a file says how far it is, and why it was not sent', async () => {
   assert.match((await send(answer(404, '<html>'))).error.message, /not sent \(404\)/)
   assert.match((await send((request) => request.onerror())).error.message, /connection was lost/)
   assert.deepEqual([supportSendingText(45), supportSendingText(100)], ['Sending 45%', 'Almost done…'])
+})
+
+test('the strike warning shows in the last minute, for the longest wait, and not for a manager\'s chat', () => {
+  const now = 1_000_000_000
+  const wait = (name, seconds, more = {}) => ({ name, waitingSinceMs: seconds === null ? null : now - seconds * 1000, ...more })
+  assert.equal(waitWarning([wait('a', 239), wait('b', 300), wait('c', null)], now), null)
+  assert.equal(waitWarning([wait('a', 250, { needsManager: true }), wait('b', 250, { isAnonymous: 1 })], now), null)
+  const warning = waitWarning([wait('a', 241), wait('b', 270), wait('c', 20)], now)
+  assert.deepEqual([warning.item.name, warning.secondsLeft, warning.others], ['b', 30, 1])
 })

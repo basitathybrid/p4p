@@ -36,6 +36,7 @@ import ideaPicture from '../../assets/gold/idea.svg'
 import gorillaPicture from '../../assets/gold/gorilla.png'
 import analyticsPicture from '../../assets/gold/analytics.svg'
 import incidentPicture from '../../assets/gold/incident.svg'
+import strikesPicture from '../../assets/gold/strikes.svg'
 import messagePicture from '../../assets/gold/message.svg'
 import trophyPicture from '../../assets/gold/trophy.svg'
 import spinPicture from '../../assets/gold/spin.svg'
@@ -83,6 +84,7 @@ export const PICTURES = {
   message: messagePicture,
   idea: ideaPicture,
   incident: incidentPicture,
+  strikes: strikesPicture,
   analytics: analyticsPicture,
   gorilla: gorillaPicture,
 }

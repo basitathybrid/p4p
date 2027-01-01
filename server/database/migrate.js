@@ -2486,6 +2486,25 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // A player waited 5 minutes for an answer (chatStrikes.js): one row per basic user who was online, or one
+    // with basic_user_id 0 when nobody was. The player is only reached through the message.
+    id: '108_chat_strikes',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS chat_strikes (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        message_id BIGINT UNSIGNED NOT NULL,
+        game_room_id INT UNSIGNED NOT NULL,
+        basic_user_id BIGINT UNSIGNED NOT NULL,
+        staff_name VARCHAR(255) NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        removed_at DATETIME NULL,
+        removed_by VARCHAR(255) NULL,
+        UNIQUE KEY uq_chat_strikes (message_id, basic_user_id),
+        KEY idx_chat_strikes_room (game_room_id, created_at)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

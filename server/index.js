@@ -46,6 +46,7 @@ const {
 } = require('./services/profileImageStorage');
 const { getSupervisorProfile, setSupervisorProfileImage } = require('./services/supervisorProfileService');
 const { router: supportChatRouter, startChatRetention, playVideo } = require('./supportChat');
+const { startChatStrikes } = require('./chatStrikes');
 const { router: gameLoungeRouter, startPhotoCleaning } = require('./gameLounge');
 const { router: birthdayRouter, startBirthdayJobs, diditWebhook } = require('./birthdayFreeplay');
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
@@ -2454,6 +2455,7 @@ async function startServer() {
   await migrateDatabase();
   await startTierDayJobs();
   startChatRetention();
+  startChatStrikes();
   startFeedCleanup();
   signupProblems.startProblemCleanup();
   internetNumbers.startJobs();

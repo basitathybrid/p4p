@@ -9,6 +9,7 @@ import { SupportFieldIcon } from '../ui/SupportFieldIcon'
 import { StaffPushLine } from '../ui/StaffPush'
 import { SavedRepliesPopup } from '../ui/SavedReplies'
 import { ChatHelp } from '../ui/ChatHelp'
+import { ReplyWarning } from '../ui/ReplyWarning'
 import { writerOf } from '../../reportDrafts'
 import { RequestCard, RequestCardButton } from '../ui/RequestCard'
 import { useGrowingBox, useKeyboardFit } from '../ui/chatFit'
@@ -570,8 +571,14 @@ export function SupportChatPage({ role }) {
   const senderLabel = (message) => {
     if (isCustomer && isOwnSide(message)) return 'You'
     const name = getSupportSenderName(message, prechatDetails)
-    return !isCustomer && isStaffReply(message) && message.answeredByYou ? `You (${name})` : name
+    if (isCustomer || !isStaffReply(message)) return name
+    // Players read the game room's name only; staff also see who answered.
+    const writer = message.answeredByYou ? 'You' : name
+    return message.roomName ? `${message.roomName} (${writer})` : writer
   }
+
+  // In an open chat it stands under the player's name: on phones that chat fills the whole screen.
+  const replyWarning = role === 'basic' && <ReplyWarning conversations={conversations} chat={chat} onOpen={openChat} />
 
   return (
     <AppLayout route={role}>
@@ -594,6 +601,7 @@ export function SupportChatPage({ role }) {
         {!isCustomer && tab === 'chats' && <RoomTabs rooms={rooms} value={room} onChoose={staff.choose} total={(count) => `${count} unread ${count === 1 ? 'chat' : 'chats'}`} hint="Room badges show unread conversations" />}
         {(error || staff.error) && <div className="status-banner error" role="alert">{error || staff.error}</div>}
         {linkProblem && !phone && <div className="status-banner error" role="alert">{linkProblem}</div>}
+        {!phone && replyWarning}
         <div className="support-chat-layout">
           {!isCustomer && <aside aria-label="Support conversations" className="support-inbox">
             {tab === 'forwarded' ? <>
@@ -633,6 +641,7 @@ export function SupportChatPage({ role }) {
                   ].filter(Boolean).join(' · ')}</small>
                 </div>
               </div>}
+              {replyWarning}
               {!isCustomer && loadedChat === chatKey && <ChatHelp key={chatKey} role={role} help={help} chat={chatKey} writer={writerOf(token)} look={lookAtCall} send={sendHelp} onChanged={() => setRevision((value) => value + 1)} />}
               {prechatDetails && <section className="support-prechat-details" aria-label="Visitor details">
                 <h2>Visitor details</h2>

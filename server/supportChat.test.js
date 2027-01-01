@@ -609,10 +609,10 @@ test('staff see who answered each reply and which replies are theirs; players ge
     if (sql.includes('is_active = 1')) return [[{ id: params[0] }]];
     if (sql.includes('SELECT id FROM support_messages')) return [[{ id: 1 }]];
     if (sql.includes('FROM support_messages WHERE customer_phone')) return [[
-      { id: 4, senderRole: 'basic', senderName: 'Tahir', senderStaffId: 7, body: 'Basic reply', createdAt: new Date(), secondsAgo: 1 },
-      { id: 3, senderRole: 'supervisor', senderName: 'Old Name Match', senderStaffId: null, body: 'Old reply', createdAt: new Date(), secondsAgo: 2 },
-      { id: 2, senderRole: 'supervisor', senderName: 'Maria', senderStaffId: 1, body: 'Maria reply', createdAt: new Date(), secondsAgo: 3 },
-      { id: 1, senderRole: 'customer', senderName: 'Customer', senderStaffId: null, body: 'Help', createdAt: new Date(), secondsAgo: 4 },
+      { id: 4, senderRole: 'basic', senderName: 'Tahir', senderStaffId: 7, body: 'Basic reply', roomName: 'Tap Kingz', createdAt: new Date(), secondsAgo: 1 },
+      { id: 3, senderRole: 'supervisor', senderName: 'Old Name Match', senderStaffId: null, body: 'Old reply', roomName: 'Tap Kingz', createdAt: new Date(), secondsAgo: 2 },
+      { id: 2, senderRole: 'supervisor', senderName: 'Maria', senderStaffId: 1, body: 'Maria reply', roomName: 'Tap Kingz', createdAt: new Date(), secondsAgo: 3 },
+      { id: 1, senderRole: 'customer', senderName: 'Customer', senderStaffId: null, body: 'Help', roomName: 'Tap Kingz', createdAt: new Date(), secondsAgo: 4 },
     ]];
     throw new Error(`Unexpected SQL: ${sql}`);
   };
@@ -632,6 +632,9 @@ test('staff see who answered each reply and which replies are theirs; players ge
     assert.deepEqual(tahir.map((m) => m.answeredByYou), [undefined, false, false, true], 'a basic user with the same ID as a supervisor is a different person');
     const player = await get(signCustomerToken('player-one'));
     assert.ok(player.every((m) => !('answeredByYou' in m) && !('senderStaffId' in m)), 'players never get staff account details');
+    assert.deepEqual(player.map((m) => m.senderName), ['Player One', 'Tap Kingz', 'Tap Kingz', 'Tap Kingz'], 'players read the game room, whoever answered');
+    assert.ok(!/Maria"|Tahir|Old Name Match/.test(JSON.stringify(player)) && player.every((m) => !('roomName' in m)), 'and never a staff name');
+    assert.deepEqual(maria.map((m) => m.roomName), [undefined, 'Tap Kingz', 'Tap Kingz', 'Tap Kingz']);
 
     await fetch(`${base}/conversations/player-one/messages`, {
       method: 'POST', headers: { Authorization: `Bearer ${signBasicUserToken({ id: 7, name: 'Tahir' })}`, 'Content-Type': 'application/json' },

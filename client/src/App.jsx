@@ -71,6 +71,7 @@ import { GameroomSignupPage } from './components/pages/GameroomSignup'
 import { SupervisorFeatureRequestsPage } from './components/pages/SupervisorFeatureRequests'
 import { SupervisorAnalyticsPage } from './components/pages/SupervisorAnalytics'
 import { SupervisorIncidentReportsPage } from './components/pages/SupervisorIncidentReports'
+import { SupervisorStrikesPage } from './components/pages/SupervisorStrikes'
 import { SupervisorMessagesPage } from './components/pages/SupervisorMessages'
 import { SupervisorStaffPage } from './components/pages/SupervisorStaff'
 
@@ -351,6 +352,7 @@ function App() {
       <Route path="/supervisor/feature-requests" element={<ProtectedRoute allowedRole="supervisor"><SupervisorFeatureRequestsPage /></ProtectedRoute>} />
       <Route path="/supervisor/analytics" element={<ProtectedRoute allowedRole="supervisor"><SupervisorAnalyticsPage /></ProtectedRoute>} />
       <Route path="/supervisor/incident-reports" element={<ProtectedRoute allowedRole="supervisor"><SupervisorIncidentReportsPage /></ProtectedRoute>} />
+      <Route path="/supervisor/strikes" element={<ProtectedRoute allowedRole="supervisor"><SupervisorStrikesPage /></ProtectedRoute>} />
       <Route path="/supervisor/staff" element={<ProtectedRoute allowedRole="supervisor"><SupervisorStaffPage /></ProtectedRoute>} />
       <Route path="/supervisor/features" element={<ProtectedRoute allowedRole="supervisor"><SupervisorFeaturesPage /></ProtectedRoute>} />
       <Route path="/supervisor/monthly-leaderboard" element={<ProtectedRoute allowedRole="supervisor"><SupervisorMonthlyBoardPage /></ProtectedRoute>} />

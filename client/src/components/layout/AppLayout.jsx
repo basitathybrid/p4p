@@ -194,6 +194,7 @@ function AppShell({ route, messengerOnly, children }) {
     'Daily Missions': PICTURES.missions,
     'Send a Message': PICTURES.message,
     'Incident Reports': PICTURES.incident,
+    'Chat Strikes': PICTURES.strikes,
     Analytics: PICTURES.analytics,
     'Request a Feature': PICTURES.idea,
     'Feature Requests': PICTURES.idea,
@@ -219,6 +220,7 @@ function AppShell({ route, messengerOnly, children }) {
     'Player Details': '/supervisor/customers',
     'Send a Message': '/supervisor/messages',
     'Incident Reports': '/supervisor/incident-reports',
+    'Chat Strikes': '/supervisor/strikes',
     Analytics: '/supervisor/analytics',
     'Request a Feature': '/supervisor/feature-requests',
     'Feature Requests': '/supervisor/feature-requests',
@@ -268,7 +270,7 @@ function AppShell({ route, messengerOnly, children }) {
     'Incident Reports': '/basic-user/incident-reports',
     'Request a Feature': '/basic-user/feature-requests',
   }
-  // Analytics, Home Banners, Arrange Games, Send a Message, Incident Reports, Request a Feature and Staff are only for the room's master supervisor account.
+  // Analytics, Home Banners, Arrange Games, Send a Message, Incident Reports, Chat Strikes, Request a Feature and Staff are only for the room's master supervisor account.
   const isMasterSupervisor = useIsMasterSupervisor(route === 'supervisor')
   const chatLocked = route === 'customer' && isChatLocked(roomFeatures)
   const supportChatOn = isOn(roomFeatures, 'support_chat') && !chatLocked && mayUse(access, 'chat')
@@ -762,7 +764,7 @@ function AppShell({ route, messengerOnly, children }) {
   const menuItems = (route === 'customer'
     ? customerSidebar
     : currentRole.sidebar
-      .filter((item) => !['Analytics', 'Home Banners', 'Arrange Games', 'Send a Message', 'Incident Reports', 'Request a Feature', 'Staff'].includes(item) || route === 'basic' || (route === 'supervisor' && isMasterSupervisor))
+      .filter((item) => !['Analytics', 'Home Banners', 'Arrange Games', 'Send a Message', 'Incident Reports', 'Chat Strikes', 'Request a Feature', 'Staff'].includes(item) || route === 'basic' || (route === 'supervisor' && isMasterSupervisor))
       .filter((item) => !['Game Room Features', 'Feature Requests', 'PayFe Sync', 'Monthly Leaderboard'].includes(item) || (route === 'supervisor' && platformOwner))
       // The platform owner reads the requests instead of sending them.
       .filter((item) => item !== 'Request a Feature' || !platformOwner)
