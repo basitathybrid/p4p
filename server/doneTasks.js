@@ -46,6 +46,11 @@ const TASKS = {
     open: `SELECT r.target_id AS value FROM feed_reports r JOIN feed_comments c ON c.id = r.target_id
       WHERE c.game_room_id = ? AND r.target_type = 'comment' AND r.target_id IN (?) AND r.resolved_at IS NULL`,
   },
+  loungeReports: {
+    value: (row) => idOf(row, 'messageId'),
+    open: `SELECT r.message_id AS value FROM lounge_reports r JOIN lounge_messages m ON m.id = r.message_id
+      WHERE m.game_room_id = ? AND r.message_id IN (?) AND r.status = 'open'`,
+  },
   promos: {
     value: (row) => Number(row.eventKey.split(':')[1]) || 0,
     open: "SELECT run_id AS value FROM promo_awards WHERE game_room_id = ? AND run_id IN (?) AND status = 'waiting'",
@@ -77,7 +82,7 @@ const TASKS = {
 
 const BY_KIND = {
   signup: 'players', player_details: 'players', game_credit: 'claims', game_account: 'accounts', birthday_id: 'ids',
-  birthday_freeplay_day: 'birthdays', referral: 'referrals', feed_pending: 'posts', phone_change: 'phones', chat_help: 'helps',
+  birthday_freeplay_day: 'birthdays', referral: 'referrals', feed_pending: 'posts', phone_change: 'phones', lounge_report: 'loungeReports', chat_help: 'helps',
   gameroom_request: 'gamerooms', internet_numbers: 'internetNumbers', feature_request: 'features',
 };
 

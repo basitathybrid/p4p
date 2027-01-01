@@ -25,7 +25,10 @@ async function removePlayer(conn, phone, roomId, actor) {
   const comments = `SELECT id FROM feed_comments WHERE game_room_id = ? AND ((author_role = 'customer' AND author_id = ?) OR post_id IN (${posts}))`;
   const commentIds = await column(comments.replace('SELECT id', 'SELECT id AS value'), [roomId, phone, ...mine]);
   const files = {
-    feed: await column(`SELECT image_key AS value FROM feed_images WHERE post_id IN (${posts})`, mine),
+    feed: [
+      ...await column(`SELECT image_key AS value FROM feed_images WHERE post_id IN (${posts})`, mine),
+      ...await column('SELECT image_key AS value FROM lounge_messages WHERE customer_phone = ? AND game_room_id = ? AND image_key IS NOT NULL', mine),
+    ],
     chat: await column('SELECT attachment_key AS value FROM support_messages WHERE customer_phone = ? AND game_room_id = ? AND attachment_key IS NOT NULL', mine),
     profile: [],
   };

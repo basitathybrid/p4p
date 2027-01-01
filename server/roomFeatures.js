@@ -24,6 +24,7 @@ const FEATURES = [
   { key: 'daily_spin', label: 'Daily Spin', description: 'A wheel players can turn once a day to win points.', givesRewards: true },
   { key: 'cashback', label: 'Cashback', description: 'Players earn a part of every deposit back, as points.', givesRewards: true },
   { key: 'game_lounge', label: 'Game Lounge chat', description: 'The chat beside each game, and its reports.' },
+  { key: 'group_chat', label: 'P4P Chat (group)', description: 'The chat box over the page, from the Chat button: the players of the game room talk with each other. P4P Support in it opens the chat with the staff.', offAtFirst: true },
   { key: 'community_feed', label: 'Community Feed', description: 'Posts, comments and likes between players and staff.' },
   { key: 'support_chat', label: 'Support Chat', description: 'Players and visitors chat with the staff.' },
   { key: 'disable_inactive', label: 'Disable after 30 days', description: 'A player without a load for 30 days keeps only the messenger until they load again. Works where PayFe deposits count.' },
@@ -91,12 +92,14 @@ function callerRoomId(req) {
   }
 }
 
-function requireFeature(key) {
-  assertFeature(key);
+// Several keys: one of them on is enough.
+function requireFeature(key, ...others) {
+  [key, ...others].forEach(assertFeature);
   const { label } = FEATURES.find((feature) => feature.key === key);
   return async (req, res, next) => {
     try {
-      if (await isFeatureOn(callerRoomId(req), key)) return next();
+      const features = await roomFeatures(callerRoomId(req));
+      if ([key, ...others].some((one) => features[one])) return next();
       return res.status(403).json({
         success: false,
         code: 'FEATURE_OFF',

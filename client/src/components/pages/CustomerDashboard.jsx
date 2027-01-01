@@ -319,6 +319,7 @@ function DesktopCountdown({ planned, profileImage, onReload }) {
 }
 
 function CustomerApprovedDashboard({ application, usage, pointsBalance = null, summary = null, section = null, onReload }) {
+  const { chatTap } = useAppLayout()
   const isCompact = useIsCompactLayout()
   const countdown = countdownFor(usage)
   const profileImageKey = `p4p_customer_profile_image_${application?.phone || 'demo'}`
@@ -551,7 +552,7 @@ function CustomerApprovedDashboard({ application, usage, pointsBalance = null, s
         {ctaSection}
       </div>
     </div>
-    <AnonymousSupportWidget role="customer" />
+    {!chatTap && <AnonymousSupportWidget role="customer" />}
     </>
   )
 }

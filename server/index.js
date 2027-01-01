@@ -46,7 +46,7 @@ const {
 } = require('./services/profileImageStorage');
 const { getSupervisorProfile, setSupervisorProfileImage } = require('./services/supervisorProfileService');
 const { router: supportChatRouter, startChatRetention, playVideo } = require('./supportChat');
-const { router: gameLoungeRouter } = require('./gameLounge');
+const { router: gameLoungeRouter, startPhotoCleaning } = require('./gameLounge');
 const { router: birthdayRouter, startBirthdayJobs, diditWebhook } = require('./birthdayFreeplay');
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
 const { homeScreenDevices, rememberHomeScreen } = require('./homeScreen');
@@ -114,7 +114,9 @@ app.use('/api/phone-changes', phoneChange.staffRouter);
 app.use('/api/payfe-sync', payfeSyncRouter);
 app.get('/api/support-video/:token', playVideo);
 app.use('/api/support', requireFeature('support_chat'), lockPlayerChat, supportChatRouter);
-app.use('/api/lounge', requireFeature('game_lounge'), gameLoungeRouter);
+app.use('/api/lounge/games/group-chat', requireFeature('group_chat'));
+// Reports, blocks and nicknames are shared by the lounge and the group chat.
+app.use('/api/lounge', (req, res, next) => (/^\/games\/group-chat(\/|$)/.test(req.path) ? next() : (/^\/games\//.test(req.path) ? requireFeature('game_lounge') : requireFeature('game_lounge', 'group_chat'))(req, res, next)), gameLoungeRouter);
 // Didit's results; before express.json, because the signature covers the exact bytes.
 app.post('/api/didit/webhook', diditWebhook);
 // The ID check stays open in every game room: new players need it for anything free (bonusRules.js).
@@ -2449,6 +2451,7 @@ async function startServer() {
   startPayfeSync();
   referrals.startReferralJobs();
   promos.startPromoJobs();
+  startPhotoCleaning();
   pushNotifications.startPushJobs();
   disabledAccounts.startAccountJobs();
   app.listen(PORT, () => {

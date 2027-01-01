@@ -25,6 +25,7 @@ import { useIsMasterSupervisor } from '../../bannerAccess'
 import { AccountSettings } from '../pages/AccountSettings'
 import { forgetCustomerData, recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { warmGamePictures } from '../../gamePictures'
+import { ChatBox } from '../ui/ChatBox'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
 import { installForget, installKnown } from '../../installApp'
 import { loadPush, pausePush } from '../../pushApp'
@@ -88,7 +89,7 @@ function ShiningPicture({ src, alt = '', className = '', shining, onShone }) {
   )
 }
 
-const AppLayoutContext = createContext({ unreadChatCount: 0, accountsWaiting: 0, problemsWaiting: 0, claimsWaiting: 0, setHomeBanner: () => {} })
+const AppLayoutContext = createContext({ unreadChatCount: 0, accountsWaiting: 0, problemsWaiting: 0, claimsWaiting: 0, setHomeBanner: () => {}, chatTap: undefined })
 
 export function useAppLayout() {
   return useContext(AppLayoutContext)
@@ -262,6 +263,11 @@ function AppShell({ route, messengerOnly, children }) {
   const isMasterSupervisor = useIsMasterSupervisor(route === 'supervisor')
   const chatLocked = route === 'customer' && isChatLocked(roomFeatures)
   const supportChatOn = isOn(roomFeatures, 'support_chat') && !chatLocked && mayUse(access, 'chat')
+  // The players' group chat, in a box over the page (ChatBox.jsx): every Chat button opens and closes it.
+  const [chatBoxOpen, setChatBoxOpen] = useState(false)
+  const onChatPage = location.pathname.startsWith('/customer/chat')
+  const hasChatBox = route === 'customer' && roomFeatures?.group_chat === true && !chatLocked && !onChatPage
+  const chatTap = hasChatBox ? (event) => { event.preventDefault(); setMobileNavOpen(false); setChatBoxOpen((open) => !open) } : undefined
   // Supervisors and staff (basic users) share the same phone header, tiles and Home link.
   const isStaffPortal = route === 'supervisor' || route === 'basic'
   const [menuOpen, setMenuOpen] = useState(false)
@@ -787,7 +793,7 @@ function AppShell({ route, messengerOnly, children }) {
         // A function, so NavLink doesn't add its own "active" class by matching the address.
         aria-current={isActive ? 'page' : 'false'}
         className={() => `nav-item ${item.label.length > 22 ? 'nav-item-long-label' : ''} ${isActive ? 'active' : ''}`}
-        onClick={() => setMobileNavOpen(false)}
+        onClick={item.to === '/customer/chat' && chatTap ? chatTap : () => setMobileNavOpen(false)}
       >
         <span className={`nav-icon${item.picture ? ' has-picture' : ''}`}>
           {item.picture ? <img src={item.picture} alt="" /> : <Icon name={item.icon} />}
@@ -1015,7 +1021,7 @@ function AppShell({ route, messengerOnly, children }) {
               <span>Home</span>
             </Link>
           )}
-          <AppLayoutContext.Provider value={{ unreadChatCount, accountsWaiting, problemsWaiting, claimsWaiting, setHomeBanner }}>
+          <AppLayoutContext.Provider value={{ unreadChatCount, accountsWaiting, problemsWaiting, claimsWaiting, setHomeBanner, chatTap }}>
           {location.pathname.endsWith('/settings') && ['customer', 'supervisor', 'basic'].includes(route)
             ? (
               <AccountSettings
@@ -1051,10 +1057,11 @@ function AppShell({ route, messengerOnly, children }) {
                 <Link
                   key={item.label}
                   to={item.to}
-                  className={`customer-bottom-tab${active ? ' is-active' : ''}`}
+                  className={`customer-bottom-tab${active ? ' is-active' : ''}${item.label === 'Chat' && hasChatBox && chatBoxOpen ? ' has-box' : ''}`}
+                  data-chat-tab={item.label === 'Chat' || undefined}
                   aria-current={active ? 'page' : undefined}
                   // Like other chat apps: tapping Chat while the chat is open minimizes it.
-                  onClick={item.label === 'Chat' && active ? (event) => { event.preventDefault(); leaveSupportChat(navigate) } : undefined}
+                  onClick={item.label === 'Chat' && active ? (event) => { event.preventDefault(); leaveSupportChat(navigate) } : item.label === 'Chat' ? chatTap : undefined}
                 >
                   <span className="customer-bottom-icon">
                     <span className="stat-picture"><img src={item.picture} alt="" /></span>
@@ -1067,6 +1074,21 @@ function AppShell({ route, messengerOnly, children }) {
               )
             })}
           </nav>
+        )}
+        {/* Computers: the round chat button on Home opens the same box. */}
+        {hasChatBox && !chatBoxOpen && onPlayerHome && (
+          <button type="button" className="chat-box-launcher" aria-label={`Open P4P Chat${unreadChatCount ? `, ${unreadChatCount} new messages from P4P Support` : ''}`} onClick={chatTap}>
+            <Icon name="message" />
+            {unreadChatCount > 0 && <em aria-hidden="true">{unreadChatCount > 99 ? '99+' : unreadChatCount}</em>}
+          </button>
+        )}
+        {hasChatBox && chatBoxOpen && (
+          <ChatBox
+            hidden={mobileNavOpen || menuOpen || notificationsOpen}
+            supportUnread={unreadChatCount}
+            onSupport={isPathOn(roomFeatures, '/customer/chat') ? () => { setChatBoxOpen(false); navigate('/customer/chat') } : undefined}
+            onClose={() => setChatBoxOpen(false)}
+          />
         )}
       </main>
 

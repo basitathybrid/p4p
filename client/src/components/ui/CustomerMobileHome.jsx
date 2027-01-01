@@ -121,7 +121,7 @@ function ScrollingTiles({ count, children }) {
 }
 
 export function CustomerMobileHome({ application, usage, profileImage, pointsBalance, claim, pointsPerDollar, missions, onReload, onSpinWon, children }) {
-  const { unreadChatCount } = useAppLayout()
+  const { unreadChatCount, chatTap } = useAppLayout()
   const { features } = useRoomFeatures('customer')
   const birthday = useBirthdayStatus(features.birthday_freeplay !== false)
   const [showAllTiles, setShowAllTiles] = useState(false)
@@ -168,7 +168,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
       <span className="cm-tile-label">{tile.label}</span>
     </span>
   ) : (
-    <Link key={tile.label} to={tile.to} className={`cm-tile${tile.hot ? ' is-hot' : ''}${tile.motion === 'dragon' ? ' has-dragon' : ''}`}>
+    <Link key={tile.label} to={tile.to} onClick={tile.to === '/customer/chat' ? chatTap : undefined} className={`cm-tile${tile.hot ? ' is-hot' : ''}${tile.motion === 'dragon' ? ' has-dragon' : ''}`}>
       {tile.badge && <span className={`cm-tile-badge tone-${tile.badge.tone}`}>{tile.badge.text}</span>}
       {tile.picture
         ? <MovingPicture motion={tile.motion} picture={tile.picture} turn={tileTurn(index, shown.length, showAllTiles)} />

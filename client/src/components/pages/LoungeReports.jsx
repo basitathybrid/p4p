@@ -14,6 +14,22 @@ function supervisorHeaders() {
   return { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }
 }
 
+// A reported photo of the players' group chat, fetched with the staff's sign-in.
+function ReportedPhoto({ id }) {
+  const [src, setSrc] = useState('')
+  useEffect(() => {
+    let url = ''
+    let here = true
+    fetch(config.REST_API.Lounge.ReportImage(id), { headers: supervisorHeaders() })
+      .then((response) => { if (!response.ok) throw new Error('No photo'); return response.blob() })
+      .then((blob) => { if (here) { url = URL.createObjectURL(blob); setSrc(url) } })
+      .catch(() => {})
+    return () => { here = false; if (url) URL.revokeObjectURL(url) }
+  }, [id])
+  return src ? <a className="lounge-report-photo" href={src} target="_blank" rel="noreferrer"><img src={src} alt="Reported" /></a> : <p className="lounge-report-meta">Loading the photo…</p>
+}
+
+const placeName = (slug) => (slug === 'group-chat' ? 'P4P Chat' : `${gameName(slug)} lounge`)
 function gameName(slug) {
   return POPULAR_GAMES.find((game) => game.slug === slug)?.name || slug
 }
@@ -24,9 +40,9 @@ function formatDate(value) {
 }
 
 const ACTION_LABELS = {
-  dismiss: 'Report dismissed. The message stays in the lounge.',
-  remove: 'Message removed from the lounge.',
-  remove_and_block: 'Message removed and the player is blocked from the lounge.',
+  dismiss: 'Report dismissed. The message stays.',
+  remove: 'Message removed.',
+  remove_and_block: 'Message removed and the player is blocked from all lounges and P4P Chat.',
 }
 
 export function SupervisorLoungeReportsPage() {
@@ -109,7 +125,7 @@ export function SupervisorLoungeReportsPage() {
       const response = await fetch(config.REST_API.Lounge.Ban(ban.phone), { method: 'DELETE', headers: supervisorHeaders() })
       const data = await response.json().catch(() => null)
       if (!response.ok) throw new Error(data?.message || 'Unable to lift the block.')
-      setStatus({ type: 'success', text: `${ban.name} can chat in the lounge again.` })
+      setStatus({ type: 'success', text: `${ban.name} can chat again.` })
       notifyAuditLogUpdated()
     } catch (liftError) {
       setStatus({ type: 'error', text: liftError.message })
@@ -122,7 +138,7 @@ export function SupervisorLoungeReportsPage() {
   return (
     <AppLayout route="supervisor">
       <div className="page-header compact"><StaffTitle picture="reports">Lounge Reports</StaffTitle></div>
-      <p className="lounge-reports-intro">Messages that players reported in the game lounges. Nothing here needs action until a player reports it.</p>
+      <p className="lounge-reports-intro">Messages that players reported in the game lounges and in P4P Chat. Nothing here needs action until a player reports it.</p>
 
       {status && <div className={`status-banner ${status.type}`} role="status">{status.text}</div>}
       {error && <div className="status-banner error" role="alert">{error}</div>}
@@ -143,12 +159,13 @@ export function SupervisorLoungeReportsPage() {
               <div className="lounge-report-top">
                 <div>
                   <strong>{report.senderName}</strong>
-                  <span className="lounge-report-meta">{report.senderNickname && <>Nickname: {report.senderNickname} · </>}{report.senderPhone} · {gameName(report.game)} lounge · sent {formatDate(report.sentAt)}</span>
+                  <span className="lounge-report-meta">{report.senderNickname && <>Nickname: {report.senderNickname} · </>}{report.senderPhone} · {placeName(report.game)} · sent {formatDate(report.sentAt)}</span>
                 </div>
                 <span className="lounge-report-count">{report.reportCount} {report.reportCount === 1 ? 'report' : 'reports'}</span>
               </div>
 
-              <blockquote className="lounge-report-body">{report.body}</blockquote>
+              {report.hasImage && <ReportedPhoto id={report.messageId} />}
+              {report.body && <blockquote className="lounge-report-body">{report.body}</blockquote>}
 
               <p className="lounge-report-meta">
                 Reported by {report.reporters}
@@ -159,7 +176,7 @@ export function SupervisorLoungeReportsPage() {
               <div className="lounge-report-actions">
                 {confirmBlock === report.messageId ? (
                   <>
-                    <span>Remove this message and block {report.senderName} from all lounges?</span>
+                    <span>Remove this message and block {report.senderName} from all lounges and P4P Chat?</span>
                     <button type="button" className="danger" disabled={busy === report.messageId} onClick={() => resolve(report, 'remove_and_block')}>Yes, remove and block</button>
                     <button type="button" onClick={() => setConfirmBlock(null)}>Cancel</button>
                   </>

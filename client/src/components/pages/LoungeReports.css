@@ -128,3 +128,6 @@
 .lounge-ban-list strong {
   color: #fff;
 }
+
+.lounge-report-photo { display: block; width: fit-content; margin: 8px 0; }
+.lounge-report-photo img { display: block; max-width: min(100%, 260px); max-height: 260px; border-radius: 10px; }

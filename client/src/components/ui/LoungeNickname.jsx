@@ -8,11 +8,11 @@ import { TilePicture } from './PageTitle'
 import { SidewaysBox, SidewaysKeyboard } from './SidewaysKeyboard'
 import './LoungeNickname.css'
 
-// An optional nickname, only for the Golden Dragon Lounge.
+// An optional nickname, only for the Golden Dragon Lounge and the players' group chat.
 // Players choose it in the lounge itself or in Settings. Not there while the lounge is switched off for the room.
 export function LoungeNickname() {
   const { features } = useRoomFeatures('customer')
-  return isOn(features, 'game_lounge') ? <NicknameCard /> : null
+  return isOn(features, 'game_lounge') || features.group_chat === true ? <NicknameCard /> : null
 }
 
 // The player's nickname: loading it, typing a new one, saving it.
@@ -164,7 +164,7 @@ function NicknameCard() {
     <section className="account-settings-card">
       <div className="account-settings-card-title">
         <h2><TilePicture name="chat" />Lounge nickname</h2>
-        <p>Optional. Players in the Golden Dragon Lounge see it instead of your real name. Our staff still see both.</p>
+        <p>Optional. Players in the Golden Dragon Lounge and P4P Chat see it instead of your real name. Our staff still see both.</p>
       </div>
       {status && <div className={`status-banner ${status.type}`} role="status">{status.message}</div>}
       <form className="account-settings-form lounge-nickname" onSubmit={(event) => { event.preventDefault(); save(typed) }}>

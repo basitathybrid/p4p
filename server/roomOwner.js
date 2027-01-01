@@ -286,7 +286,10 @@ async function eraseRoom(conn, roomId) {
      AND NOT EXISTS (SELECT 1 FROM applications other WHERE other.phone = here.phone AND other.game_room_id <> here.game_room_id)`,
   );
   const files = {
-    feed: await column('SELECT image_key AS value FROM feed_images WHERE post_id IN (SELECT id FROM feed_posts WHERE game_room_id = ?)'),
+    feed: [
+      ...await column('SELECT image_key AS value FROM feed_images WHERE post_id IN (SELECT id FROM feed_posts WHERE game_room_id = ?)'),
+      ...await column('SELECT image_key AS value FROM lounge_messages WHERE game_room_id = ? AND image_key IS NOT NULL'),
+    ],
     chat: await column('SELECT attachment_key AS value FROM support_messages WHERE game_room_id = ? AND attachment_key IS NOT NULL'),
     profile: [
       ...await column('SELECT profile_image_key AS value FROM supervisors WHERE game_room_id = ? AND profile_image_key IS NOT NULL'),

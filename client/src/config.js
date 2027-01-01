@@ -108,6 +108,7 @@ const config = {
       PlayerNickname: (phone) => `${ROOT_URL}lounge/nicknames/${encodeURIComponent(phone)}`,
       Reports: `${ROOT_URL}lounge/reports`,
       ResolveReport: (messageId) => `${ROOT_URL}lounge/reports/${encodeURIComponent(messageId)}/resolve`,
+      ReportImage: (messageId) => `${ROOT_URL}lounge/reports/${encodeURIComponent(messageId)}/image`,
       Ban: (phone) => `${ROOT_URL}lounge/bans/${encodeURIComponent(phone)}`,
     },
     Customer: {

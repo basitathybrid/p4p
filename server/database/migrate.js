@@ -2359,6 +2359,15 @@ const MIGRATIONS = [
       await conn.query('UPDATE game_room_payfe_rewards SET before_fees_from = UTC_TIMESTAMP()');
     },
   },
+  {
+    // The players' group chat (gameLounge.js): photos in its messages. On in Freeplay Kingz, which asked for it.
+    id: '102_group_chat',
+    async up(conn) {
+      await conn.query(`ALTER TABLE lounge_messages ADD COLUMN image_key VARCHAR(80) NULL, ADD COLUMN image_type VARCHAR(40) NULL,
+        ADD COLUMN image_width SMALLINT UNSIGNED NULL, ADD COLUMN image_height SMALLINT UNSIGNED NULL`);
+      await conn.query("INSERT IGNORE INTO game_room_features (game_room_id, feature_key, enabled) SELECT id, 'group_chat', 1 FROM game_rooms WHERE id = 1");
+    },
+  },
 ];
 
 async function migrateDatabase() {
