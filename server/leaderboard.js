@@ -51,12 +51,12 @@ async function readPlayers(roomId, period, conn = db) {
   for (const who of ['inviter', 'friend']) {
     add('referrals', { phone: `${who}_phone`, points: `${who}_points`, at: 'COALESCE(rewarded_at_utc, joined_at_utc)', clock: 'left_at_utc', from: '?', only: " AND status = 'rewarded'" });
   }
-  // Cashback is kept in dollars. What staff paid out before it became points is not points.
-  const paid = day ? '0' : `COALESCE((SELECT SUM(amount) FROM cashback_payments WHERE cashback_payments.phone = c.phone AND cashback_payments.game_room_id = ?
-    AND paid_at_utc > ${leftSql('left_at_utc', 'cashback_payments.phone', 'cashback_payments.game_room_id')} AND undone_at_utc IS NULL), 0)`;
-  sources.push(`SELECT phone, FLOOR(GREATEST(0, c.amount - ${paid}) * ?) AS points, last FROM (SELECT phone, SUM(amount) AS amount, MAX(deposited_at) AS last FROM cashback_deposits
-    WHERE game_room_id = ? AND deposited_at >= ? AND deposited_at > ${leftSql('left_at_eastern', 'cashback_deposits.phone', 'cashback_deposits.game_room_id')} GROUP BY phone) c`);
-  params.push(...(day ? [] : [roomId]), pointsPerDollar, roomId, `${day || '1000-01-02'} 00:00:00`);
+  // Cashback is kept in dollars. What staff paid out before it became points is not points, in no period.
+  sources.push(`SELECT phone, FLOOR(LEAST(c.fresh, GREATEST(0, c.amount - COALESCE((SELECT SUM(amount) FROM cashback_payments WHERE cashback_payments.phone = c.phone
+      AND cashback_payments.game_room_id = ? AND paid_at_utc > ${leftSql('left_at_utc', 'cashback_payments.phone', 'cashback_payments.game_room_id')} AND undone_at_utc IS NULL), 0))) * ?) AS points, last
+    FROM (SELECT phone, SUM(amount) AS amount, SUM(IF(deposited_at >= ?, amount, 0)) AS fresh, MAX(deposited_at) AS last FROM cashback_deposits
+      WHERE game_room_id = ? AND deposited_at > ${leftSql('left_at_eastern', 'cashback_deposits.phone', 'cashback_deposits.game_room_id')} GROUP BY phone) c`);
+  params.push(roomId, pointsPerDollar, `${day || '1000-01-02'} 00:00:00`, roomId);
   const [rows] = await conn.query(
     `SELECT total.phone, total.points, total.last, a.name, a.lounge_nickname, c.profile_image_key
      FROM (SELECT phone, SUM(points) AS points, MAX(last) AS last FROM (${sources.join('\nUNION ALL ')}) every_way GROUP BY phone) total

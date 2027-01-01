@@ -99,6 +99,11 @@ test('The leaderboard adds up every way to earn points', { skip: !ready && 'need
   assert.deepEqual(ours(await load(ann, 'week')).at(-1), ['Cy', 20]);
   assert.deepEqual(ours(await load(ann, 'all'))[0], ['Cy', 1020]);
 
+  // Cashback the staff paid out by hand is in no period.
+  await add('cashback_payments', { phone: ann, game_room_id: 1, amount: 1, paid_at_utc: utc, undone_at_utc: null });
+  for (const period of ['today', 'week', 'all']) assert.equal(ours(await load(ann, period)).find(([name]) => name === 'Ann')[1], 155, period);
+  assert.equal((await getPointsSummary(ann, 1)).earned, 155);
+
   await db.query("DELETE FROM game_room_features WHERE feature_key = 'leaderboard'");
   assert.equal((await load(ann)).status, 403, 'its own switch for each game room');
 });
