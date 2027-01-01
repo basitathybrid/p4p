@@ -25,6 +25,7 @@ const FEATURES = [
   { key: 'cashback', label: 'Cashback', description: 'Players earn a part of every deposit back, as points.', givesRewards: true },
   { key: 'game_lounge', label: 'Game Lounge chat', description: 'The chat beside each game, and its reports.' },
   { key: 'leaderboard', label: 'Leaderboard', description: 'Right after the Daily Spin: the players with the most points today, this week and of all time, with sound.', offAtFirst: true },
+  { key: 'monthly_board', label: 'Monthly leaderboard', description: 'Once a month, when a player opens the app: the best three Contributors and the best three in Free Points of the month before. All six get points; you choose how many on the Monthly Leaderboard page. Only Freeplay Kingz has it.', offAtFirst: true, onlyRoom: DEFAULT_GAME_ROOM_ID },
   { key: 'group_chat', label: 'P4P Chat (group)', description: 'The chat box over the page, from the Chat button: the players of the game room talk with each other. P4P Support in it opens the chat with the staff.', offAtFirst: true },
   { key: 'community_feed', label: 'Community Feed', description: 'Posts, comments and likes between players and staff.' },
   { key: 'support_chat', label: 'Support Chat', description: 'Players and visitors chat with the staff.' },

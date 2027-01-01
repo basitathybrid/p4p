@@ -23,7 +23,7 @@ const DEFAULT_RATE = 1000; // as in gameCredit.js
 const TIERS = ['Diamond', 'Gold', 'Silver', 'Bronze'];
 const REWARDS = {
   missions: 'Daily missions', spin: 'Daily Spin', free_games: 'Free games', deposits: 'Points on deposits', first_players: 'First players bonus', happy_hour: 'Happy hour',
-  login_bonus: 'Login bonus', comments: 'Comment rewards', by_hand: 'Points added by hand', referrals: 'Refer a Friend', birthday: 'Birthday Freeplay', cashback: 'Cashback',
+  login_bonus: 'Login bonus', comments: 'Comment rewards', by_hand: 'Points added by hand', monthly: 'Monthly leaderboard', referrals: 'Refer a Friend', birthday: 'Birthday Freeplay', cashback: 'Cashback',
 };
 
 const cents = (value) => Math.round(Number(value || 0) * 100);
@@ -99,7 +99,7 @@ const POINTS = [
   { source: "'deposits'", table: 'deposit_points', at: 'created_at' },
   { source: 'kind', table: 'promo_awards', at: 'created_at', only: "status = 'given'" },
   { source: "'comments'", table: 'feed_comment_awards', at: 'created_at', only: "status = 'given'" },
-  { source: "'by_hand'", table: 'manual_points', at: 'created_at', only: "status = 'given'" },
+  { source: "IF(request_key LIKE 'monthly:%', 'monthly', 'by_hand')", table: 'manual_points', at: 'created_at', only: "status = 'given'" },
   { source: "'referrals'", table: 'referrals', phone: 'inviter_phone', points: 'inviter_points', at: 'COALESCE(rewarded_at_utc, joined_at_utc)', clock: 'utc', only: "status = 'rewarded'" },
   { source: "'referrals'", table: 'referrals', phone: 'friend_phone', points: 'friend_points', at: 'COALESCE(rewarded_at_utc, joined_at_utc)', clock: 'utc', only: "status = 'rewarded'" },
 ];

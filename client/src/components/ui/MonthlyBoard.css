@@ -1,0 +1,70 @@
+/* The monthly P4P Leaderboard (MonthlyBoard.jsx, drawn in MonthlyBoardArt.jsx). The dialog fills the screen;
+   the board is its picture, with the month above and the button below. */
+.month-popup { width: 100%; height: 100%; max-height: none; margin: 0; overflow: hidden; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
+.month-popup[open] { display: grid; place-items: center; }
+.month-popup::backdrop { background: radial-gradient(70% 55% at 50% 45%, rgba(62, 12, 128, .93), rgba(5, 0, 14, .97)); }
+.month-popup.is-closing { animation: popup-undim .32s ease both; }
+.month-popup .popup-card { position: static; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(10px, 2.4dvh, 22px); box-sizing: border-box; width: 100%; height: 100%; max-height: 100dvh; padding: 12px 8px; }
+.month-popup .popup-close { top: max(12px, env(safe-area-inset-top)); right: 12px; }
+.mb-top { position: relative; padding: 0 12px; text-align: center; animation: mb-drop .6s .15s ease-out both; }
+.mb-top h2 { margin: 0; background: linear-gradient(180deg, #fff6cf 12%, #ffcf45 48%, #f08c10 92%); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: clamp(21px, 6vw, 40px); font-weight: 900; line-height: 1.2; letter-spacing: .01em; }
+.mb-top p { margin: 4px 0 0; color: #e3d0ff; font-size: clamp(12.5px, 3.4vw, 17px); font-weight: 600; }
+.mb-board { --w: min(100vw - 16px, 780px, (100dvh - 220px) * 1.3375); position: relative; flex: none; width: var(--w); aspect-ratio: 535 / 400; animation: mb-land .75s .35s cubic-bezier(.2, 1.25, .4, 1) both; }
+.mb-art { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 calc(var(--w) * .035) rgba(170, 60, 255, .6)); font-family: 'Manrope', Arial, sans-serif; }
+.mb-view { position: absolute; top: 8%; right: 3%; width: 22%; height: 14%; padding: 0; border: 0; background: none; cursor: pointer; }
+.mb-view:focus-visible { outline: 2px solid #fff; border-radius: 99px; }
+.mb-end { position: relative; display: grid; justify-items: center; gap: 10px; animation: mb-drop .5s 2.4s ease-out both; }
+.mb-won { margin: 0; max-width: 420px; color: #fff; font-size: 16px; font-weight: 700; line-height: 1.35; }
+.mb-won b { color: #ffd75e; font-size: 1.15em; font-weight: 900; }
+.month-popup .mb-go { margin: 0; }
+.mb-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.mb-rays { position: absolute; inset: 0; overflow: hidden; pointer-events: none; -webkit-mask-image: radial-gradient(55% 45% at 50% 48%, #000 10%, transparent); mask-image: radial-gradient(55% 45% at 50% 48%, #000 10%, transparent); }
+.mb-rays::before { content: ''; position: absolute; top: 48%; left: 50%; width: 180vmax; height: 180vmax; margin: -90vmax; background: repeating-conic-gradient(rgba(200, 110, 255, .2) 0 7deg, transparent 7deg 20deg); animation: win-turn 70s linear infinite; }
+
+/* The words in the picture; their sizes are in its own units. */
+.mb-art text { font-style: italic; font-synthesis: style weight; font-weight: 800; letter-spacing: -.01em; }
+.mb-art .mb-word { fill: url(#mb-white); stroke: url(#mb-white); stroke-width: 1.3px; font-size: 34px; font-weight: 900; }
+.mb-art .mb-p4p { fill: url(#mb-gold); stroke: url(#mb-gold); stroke-width: 1px; font-size: 24px; font-weight: 900; }
+.mb-art .is-under { fill: #12022e; stroke: #12022e; stroke-width: 6px; stroke-linejoin: round; }
+.mb-all { fill: #fff; font-size: 14.5px; }
+.mb-heading { fill: #fff; font-size: 18px; }
+.mb-month { fill: #b98be8; font-size: 11px; }
+.mb-name { fill: #fff; stroke: rgba(20, 3, 45, .7); stroke-width: 1.6px; paint-order: stroke; }
+.mb-points { stroke: rgba(20, 3, 45, .6); stroke-width: 1.4px; paint-order: stroke; }
+.mb-art .mb-number { fill: #2a0f06; font-weight: 900; }
+.mb-art .mb-ghost { fill: #fff; fill-opacity: .13; font: italic 700 44px Georgia, 'Times New Roman', serif; }
+.mb-art .mb-you { fill: #2a0852; font-size: 9px; font-style: normal; font-weight: 900; }
+.mb-free { fill: #eccbff; }
+.mb-figure { fill: #fff; }
+.mb-label { fill: #e5ad4b; font-size: 11px; }
+
+/* One after another: third, second, first, its crown, then the free games. */
+.mb-rise { transform-box: fill-box; transform-origin: center; animation: mb-rise .55s var(--at, 1s) cubic-bezier(.2, 1.2, .4, 1) both; }
+.mb-rise.is-3 { --at: .95s; }
+.mb-rise.is-2 { --at: 1.35s; }
+.mb-rise.is-1 { --at: 1.8s; }
+.mb-rise.is-games { --at: .7s; }
+.mb-crown { transform-box: fill-box; transform-origin: 50% 100%; animation: mb-crown .6s 2.4s cubic-bezier(.3, 1.5, .5, 1) both; }
+.mb-trophy { transform-box: fill-box; transform-origin: 50% 100%; animation: mb-crown .7s .8s cubic-bezier(.3, 1.4, .5, 1) both; }
+.mb-glint { transform-box: fill-box; transform-origin: center; animation: mb-glint 3.6s ease-in-out infinite; mix-blend-mode: screen; }
+.mb-glint:nth-of-type(2n) { animation-delay: -1.7s; }
+
+@keyframes mb-drop { from { opacity: 0; transform: translateY(-16px); } }
+@keyframes mb-land { from { opacity: 0; transform: perspective(900px) translateY(60px) rotateX(-50deg) scale(.6); } }
+@keyframes mb-rise { from { opacity: 0; transform: translateY(34px) scale(.86); } }
+@keyframes mb-crown { from { opacity: 0; transform: translateY(-46px) rotate(-16deg) scale(1.3); } }
+@keyframes mb-glint { 50% { opacity: .45; transform: scaleX(.7); } }
+
+/* A phone held sideways: the board on the left, the words and the button on the right. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .month-popup .popup-card { display: grid; grid-template-areas: 'board top' 'board end'; grid-template-columns: auto minmax(0, 210px); justify-content: center; align-content: center; gap: 10px 16px; padding: 8px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left)); }
+  .mb-board { --w: min(100vw - 250px, (100dvh - 16px) * 1.3375); grid-area: board; }
+  .mb-top { grid-area: top; align-self: end; padding: 44px 0 0; }
+  .mb-top h2 { font-size: 22px; }
+  .mb-top p { font-size: 13px; }
+  .mb-end { grid-area: end; align-self: start; }
+  .mb-won { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .month-popup *, .month-popup *::before { animation: none !important; }
+}

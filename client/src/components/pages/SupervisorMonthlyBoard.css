@@ -1,0 +1,16 @@
+/* Monthly Leaderboard, the grandmaster's page. The rest comes from Promos.css, GameCredit.css and SupervisorDailySpin.css. */
+.mbs-list > small { display: block; margin: -2px 0 10px; }
+.mbs-list .mbs-places { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.pm-choice .mbs-places label { display: grid; gap: 5px; min-width: 0; width: auto; margin: 0; }
+.mbs-places b { color: #fff; font-size: .85rem; }
+.pm-choice .mbs-places .gc-money { width: 100%; min-height: 42px; box-sizing: border-box; }
+.mbs-places .gc-money input { flex: 1; width: 100%; min-width: 0; }
+.mbs-rows { margin: 0; padding: 0; list-style: none; }
+.mbs-rows li { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid rgba(245, 197, 66, .2); font-size: .88rem; }
+.mbs-rows i { display: grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #6a2bd0; color: #fff; font-size: .78rem; font-style: normal; font-weight: 800; }
+.mbs-rows span { min-width: 0; color: #fff; font-weight: 700; overflow-wrap: anywhere; }
+.mbs-rows b { color: #ffd86b; text-align: right; }
+.mbs-rows small { display: block; color: #a993c4; font-size: .78rem; font-weight: 500; }
+.mbs-rows small.is-given { color: #7fe0a5; }
+.mbs-past { margin-top: 18px; }
+.mbs-past summary { padding: 6px 0; color: #fff; font-weight: 800; cursor: pointer; }

@@ -20,6 +20,7 @@ import { CustomerReferPage, SupervisorReferralsPage } from './components/pages/R
 import { CustomerChampionshipPage } from './components/pages/Championship'
 import { CustomerPromosPage, SupervisorPromosPage } from './components/pages/Promos'
 import { SupervisorDailySpinPage } from './components/pages/SupervisorDailySpin'
+import { SupervisorMonthlyBoardPage } from './components/pages/SupervisorMonthlyBoard'
 import { BasicMissionsPage, CustomerMissionsPage, SupervisorMissionsPage } from './components/pages/DailyMissions'
 import { CustomerGamesPage } from './components/pages/PopularGames'
 import { CustomerGamePlayPage } from './components/pages/GamePlay'
@@ -352,6 +353,7 @@ function App() {
       <Route path="/supervisor/incident-reports" element={<ProtectedRoute allowedRole="supervisor"><SupervisorIncidentReportsPage /></ProtectedRoute>} />
       <Route path="/supervisor/staff" element={<ProtectedRoute allowedRole="supervisor"><SupervisorStaffPage /></ProtectedRoute>} />
       <Route path="/supervisor/features" element={<ProtectedRoute allowedRole="supervisor"><SupervisorFeaturesPage /></ProtectedRoute>} />
+      <Route path="/supervisor/monthly-leaderboard" element={<ProtectedRoute allowedRole="supervisor"><SupervisorMonthlyBoardPage /></ProtectedRoute>} />
       <Route path="/supervisor/payfe-sync" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPayfeSyncPage /></ProtectedRoute>} />
       <Route path="/supervisor/settings" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPage /></ProtectedRoute>} />
       <Route path="/join" element={<SignupChoicePage />} />

@@ -205,6 +205,7 @@ function AppShell({ route, messengerOnly, children }) {
     'Refer a Friend': PICTURES.refer,
     Staff: PICTURES.staff,
     'Game Room Features': PICTURES.features,
+    'Monthly Leaderboard': PICTURES.trophy,
     'PayFe Sync': PICTURES.sync,
     Settings: PICTURES.settings,
   }
@@ -235,6 +236,7 @@ function AppShell({ route, messengerOnly, children }) {
     'Game Accounts': '/supervisor/game-accounts',
     Staff: '/supervisor/staff',
     'Game Room Features': '/supervisor/features',
+    'Monthly Leaderboard': '/supervisor/monthly-leaderboard',
     'PayFe Sync': '/supervisor/payfe-sync',
   }
   const basicPaths = {
@@ -742,7 +744,7 @@ function AppShell({ route, messengerOnly, children }) {
     ? customerSidebar
     : currentRole.sidebar
       .filter((item) => !['Analytics', 'Home Banners', 'Arrange Games', 'Send a Message', 'Incident Reports', 'Request a Feature', 'Staff'].includes(item) || route === 'basic' || (route === 'supervisor' && isMasterSupervisor))
-      .filter((item) => !['Game Room Features', 'Feature Requests', 'PayFe Sync'].includes(item) || (route === 'supervisor' && platformOwner))
+      .filter((item) => !['Game Room Features', 'Feature Requests', 'PayFe Sync', 'Monthly Leaderboard'].includes(item) || (route === 'supervisor' && platformOwner))
       // The platform owner reads the requests instead of sending them.
       .filter((item) => item !== 'Request a Feature' || !platformOwner)
       .map((item, index) => ({

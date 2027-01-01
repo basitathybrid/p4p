@@ -23,6 +23,7 @@ import myRewardsPicture from '../../assets/gold/rewards.png'
 import { ChampionshipHome, PromoHomeCards } from '../ui/PromoCard'
 import { DailySpinHome } from '../ui/DailySpin'
 import { DiamondOpening } from '../ui/DiamondShow'
+import { MonthlyOpening } from '../ui/MonthlyBoard'
 import { GorillaOpening } from '../ui/GorillaOpening'
 import { SetupPopup } from '../ui/SetupPopup'
 import { VerifyAgainPopup } from '../ui/VerifyAgainPopup'
@@ -530,6 +531,7 @@ function CustomerApprovedDashboard({ application, usage, pointsBalance = null, s
         <BonusNotice where="home" />
         <GorillaOpening />
         <DiamondOpening usage={usage} />
+        <MonthlyOpening usage={usage} />
         <SetupPopup />
         <VerifyAgainPopup />
         <DailySpinHome onWon={onSpinWon} />

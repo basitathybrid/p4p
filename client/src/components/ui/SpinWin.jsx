@@ -19,7 +19,7 @@ const COINS = flying(10, 165, 38)
 
 // Confetti and coins over the whole screen, also over the box: a popover is drawn above
 // everything. Phones without popovers show it inside the box. It is never in the way of a tap.
-function SpinBurst() {
+export function SpinBurst() {
   const layer = useRef(null)
   useEffect(() => {
     const element = layer.current

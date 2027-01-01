@@ -84,7 +84,7 @@ test('A player changes their phone number and keeps everything', { skip: !ready 
         else if (/int|decimal|double|float/.test(column.type)) row[column.name] = roomId;
         else if (/date|time/.test(column.type)) row[column.name] = column.type === 'date' ? '2026-12-20' : '2026-12-20 10:00:00';
         else if (column.type === 'json') row[column.name] = '{}';
-        else row[column.name] = `x${roomId}${tableName}`.slice(0, 10);
+        else row[column.name] = `x${roomId}${tableName}`.slice(0, Math.min(10, Number(column.choices.match(/\((\d+)\)/)?.[1]) || 10));
       }
       await conn.query('INSERT INTO ?? SET ?', [tableName, row]);
     }

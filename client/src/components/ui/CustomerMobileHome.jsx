@@ -32,6 +32,7 @@ import { PICTURES } from './PageTitle'
 import { ChampionshipHome, PromoHomeCards } from './PromoCard'
 import { DailySpinHome } from './DailySpin'
 import { DiamondOpening } from './DiamondShow'
+import { MonthlyOpening } from './MonthlyBoard'
 import { GorillaOpening } from './GorillaOpening'
 import { SetupPopup } from './SetupPopup'
 import { VerifyAgainPopup } from './VerifyAgainPopup'
@@ -186,6 +187,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
       <BonusNotice where="home" />
       <GorillaOpening />
       <DiamondOpening usage={usage} />
+      <MonthlyOpening usage={usage} />
       <SetupPopup />
       <VerifyAgainPopup />
       <DailySpinHome onWon={onSpinWon} />

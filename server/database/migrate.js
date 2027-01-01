@@ -2398,6 +2398,57 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // The monthly leaderboard (monthlyBoard.js). On in Freeplay Kingz, but it waits for the grandmaster's points.
+    id: '105_monthly_board',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS monthly_board_settings (
+        game_room_id INT UNSIGNED PRIMARY KEY,
+        contributors JSON NOT NULL,
+        free_points JSON NOT NULL,
+        first_month CHAR(7) NOT NULL,
+        updated_by VARCHAR(255) NULL,
+        updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        CONSTRAINT fk_monthly_board_settings_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS monthly_boards (
+        game_room_id INT UNSIGNED NOT NULL,
+        month CHAR(7) NOT NULL,
+        won INT UNSIGNED NOT NULL DEFAULT 0,
+        players INT UNSIGNED NOT NULL DEFAULT 0,
+        claimed INT UNSIGNED NOT NULL DEFAULT 0,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (game_room_id, month),
+        CONSTRAINT fk_monthly_boards_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS monthly_board_winners (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        game_room_id INT UNSIGNED NOT NULL,
+        month CHAR(7) NOT NULL,
+        list ENUM('contributors', 'free_points') NOT NULL,
+        place TINYINT UNSIGNED NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        name VARCHAR(255) NOT NULL,
+        value DECIMAL(14, 2) NOT NULL,
+        points INT UNSIGNED NOT NULL,
+        status ENUM('held', 'given', 'none') NOT NULL,
+        given_at DATETIME NULL,
+        UNIQUE KEY uq_monthly_board_winners_place (game_room_id, month, list, place),
+        KEY idx_monthly_board_winners_player (phone, game_room_id),
+        CONSTRAINT fk_monthly_board_winners_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query(`CREATE TABLE IF NOT EXISTS monthly_board_seen (
+        game_room_id INT UNSIGNED NOT NULL,
+        month CHAR(7) NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        seen_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (game_room_id, month, phone),
+        KEY idx_monthly_board_seen_player (phone, game_room_id),
+        CONSTRAINT fk_monthly_board_seen_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query("INSERT IGNORE INTO game_room_features (game_room_id, feature_key, enabled) SELECT id, 'monthly_board', 1 FROM game_rooms WHERE id = 1");
+    },
+  },
 ];
 
 async function migrateDatabase() {

@@ -120,6 +120,7 @@ const config = {
       Session: `${ROOT_URL}customer/session`,
       HomeScreen: `${ROOT_URL}customer/home-screen`,
       DiamondSeen: `${ROOT_URL}customer/diamond-seen`,
+      MonthlyBoardSeen: `${ROOT_URL}monthly-board/seen`,
       Push: `${ROOT_URL}push`,
       PerkPass: `${ROOT_URL}customer/perk-pass`,
       Passkeys: `${ROOT_URL}customer/passkeys`,
@@ -217,6 +218,7 @@ const config = {
       Rooms: `${ROOT_URL}features/rooms`,
       Switch: (roomId, feature) => `${ROOT_URL}features/rooms/${encodeURIComponent(roomId)}/${encodeURIComponent(feature)}`,
     },
+    MonthlyBoard: `${ROOT_URL}supervisor/monthly-board`,
     PayfeSync: {
       Status: `${ROOT_URL}payfe-sync/status`,
       Run: `${ROOT_URL}payfe-sync/run`,

@@ -12,6 +12,7 @@ const FEATURE_PATHS = [
   // The player's page is not listed: it goes back home by itself while no promo is on.
   ['promos', ['/supervisor/promos', '/basic-user/promos']],
   ['daily_spin', ['/supervisor/daily-spin', '/basic-user/daily-spin']],
+  ['monthly_board', ['/supervisor/monthly-leaderboard']],
   ['cashback', ['/customer/cashback', '/supervisor/cashback', '/basic-user/cashback']],
   ['game_lounge', ['/supervisor/lounge-reports', '/basic-user/lounge-reports']],
   ['community_feed', ['/customer/feed', '/supervisor/community', '/basic-user/community']],

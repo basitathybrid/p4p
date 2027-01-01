@@ -99,6 +99,7 @@ async function convertPoints(conn, gameRoomId, from, to) {
   await conn.query('UPDATE daily_spins SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
   await conn.query('UPDATE mini_game_runs SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
   await conn.query('UPDATE manual_points SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
+  await conn.query('UPDATE monthly_board_winners SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
   await conn.query('UPDATE feed_comment_awards SET points = CEIL(points * ? / ?) WHERE game_room_id = ?', [to, from, gameRoomId]);
   // A comment reward is promised in dollars, so the ones still running follow the new rate too.
   await conn.query('UPDATE feed_comment_rewards SET points = amount_dollars * ? WHERE game_room_id = ?', [to, gameRoomId]);
