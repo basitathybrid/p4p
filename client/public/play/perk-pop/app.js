@@ -533,12 +533,14 @@
     }
   }
   function loseLevel(){
+    APP?.over?.();
     const s=engine.state;persist({active:null});
     openDialog('loss',`<img class="dialog-gemma" src="assets/gemma.png" alt="Cloud Gemma"><span class="eyebrow">A FRESH START AWAITS</span><h2 id="dialogTitle">One more little try?</h2><p>You made ${fmt(s.score)} of ${fmt(s.target)}.<br>Gemma’s ready for another round.</p><button id="retryLevel" class="primary-button">TRY AGAIN</button><button id="lossHome" class="secondary-button">Back to Gemma</button>`,false);
     $('retryLevel').onclick=()=>startLevel(s.level);$('lossHome').onclick=goHome;window.PerkAudio?.play('purr');announce('Out of moves. Try again or return to the home screen.');
   }
   function goHome(){
-    if(busy)return toast('Just finishing this combo…');autoPause=false;saveRound();epoch++;comboPlayback=false;collectionPreview=false;window.GemmaCombo?.reset?.();window.PerkFX?.reset?.();resetBoardVFX();clearTimeout(hintTimer);closeDialog();cancelBooster();clearSelection();switchScreen('lobby');updateLobby();
+    if(busy)return toast('Just finishing this combo…');
+    APP?.over?.();autoPause=false;saveRound();epoch++;comboPlayback=false;collectionPreview=false;window.GemmaCombo?.reset?.();window.PerkFX?.reset?.();resetBoardVFX();clearTimeout(hintTimer);closeDialog();cancelBooster();clearSelection();switchScreen('lobby');updateLobby();
     dispatchGameEvent('p4p:perk-pop:exit',{version:1});
   }
   function openDialog(kind,html,closable=true){

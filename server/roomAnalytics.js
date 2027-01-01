@@ -217,7 +217,7 @@ router.get('/', async (req, res) => {
     const names = new Map(list.map((room) => [room.id, room.name]));
     const spenders = result.spenders.map(({ phone, room, ...row }) => ({ ...row, room: names.get(room), phone: room === own ? phone : null }));
     return res.json({
-      success: true, ...result, spenders, today: easternDateString(), rooms: list, room: asked === 'all' ? 'all' : rooms[0].id,
+      success: true, owner, ...result, spenders, today: easternDateString(), rooms: list, room: asked === 'all' ? 'all' : rooms[0].id,
       period: { key: period.key, from: period.from, to: period.to, days: period.days },
     });
   } catch (error) {
@@ -226,4 +226,4 @@ router.get('/', async (req, res) => {
   }
 });
 
-module.exports = { router, periodOf, changeOf, trendOf, POINTS };
+module.exports = { router, periodOf, changeOf, trendOf, windowOf, MAX_DAYS, POINTS };

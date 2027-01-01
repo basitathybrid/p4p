@@ -2449,6 +2449,31 @@ const MIGRATIONS = [
       await conn.query("INSERT IGNORE INTO game_room_features (game_room_id, feature_key, enabled) SELECT id, 'monthly_board', 1 FROM game_rooms WHERE id = 1");
     },
   },
+  {
+    // Every mini game a player started, also for practice, for the grandmaster's numbers (miniGameNumbers.js).
+    // It never touches points. Games from before this only have the ones for points, without their time (NULL).
+    id: '106_mini_game_plays',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS mini_game_plays (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        play_id CHAR(36) NOT NULL,
+        game_room_id INT UNSIGNED NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        game VARCHAR(40) NOT NULL,
+        level TINYINT UNSIGNED NULL,
+        for_points TINYINT(1) NOT NULL,
+        seconds INT UNSIGNED NULL DEFAULT 0,
+        started_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        last_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        UNIQUE KEY uq_mini_game_plays_play (play_id),
+        KEY idx_mini_game_plays_room (game_room_id, started_at),
+        KEY idx_mini_game_plays_player (phone, game_room_id),
+        CONSTRAINT fk_mini_game_plays_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+      await conn.query(`INSERT IGNORE INTO mini_game_plays (play_id, game_room_id, phone, game, level, for_points, seconds, started_at, last_at)
+        SELECT run_id, game_room_id, phone, game, level, 1, NULL, created_at, created_at FROM mini_game_runs WHERE game <> 'weekly-claim' ORDER BY id`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

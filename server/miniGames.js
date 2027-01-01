@@ -46,6 +46,8 @@ const GAMES = {
 // Nobody makes a move faster than this; a program that sends a finished level at once does.
 const MOVE_SECONDS = 0.8;
 const MOST_MOVES = 150;
+// While a game is on the screen the app says so every 30 seconds (playClock.js). A longer silence is not played time.
+const MOST_BEAT_SECONDS = 45;
 
 // ---------- Rules (pure) ----------
 
@@ -205,7 +207,7 @@ router.post('/runs', requireCustomerAuth, express.json({ limit: '1kb' }), async 
     // The player's own row is locked, so two phones of one player go one after the other.
     const approved = await isApproved(conn, gameRoomId, phone, true);
     const settings = await getSettings(conn, gameRoomId);
-    let [run, week, levels] = [null, null, []];
+    let [run, week, levels, play] = [null, null, [], null];
     if (approved && settings.enabled) {
       const monday = thisWeek();
       week = await readStanding(conn, gameRoomId, phone, settings.limits, monday);
@@ -216,13 +218,32 @@ router.post('/runs', requireCustomerAuth, express.json({ limit: '1kb' }), async 
         await conn.query('INSERT INTO mini_game_runs (run_id, game_room_id, phone, game, level, week_start) VALUES (?, ?, ?, ?, ?, ?)', [run, gameRoomId, phone, game, level, monday]);
       }
     }
+    // Every game is counted for the grandmaster's numbers, also one for practice.
+    if (approved) {
+      play = run || crypto.randomUUID();
+      await conn.query('INSERT INTO mini_game_plays (play_id, game_room_id, phone, game, level, for_points) VALUES (?, ?, ?, ?, ?, ?)', [play, gameRoomId, phone, game, level, run ? 1 : 0]);
+    }
     await conn.commit();
-    return res.json({ success: true, run, week, ...(most && { levels, seed: run && seedOf(run) }) });
+    return res.json({ success: true, run, play, week, ...(most && { levels, seed: run && seedOf(run) }) });
   } catch (error) {
     await conn.rollback().catch(() => {});
     return serverError(res, 'start free game', error);
   } finally {
     conn.release();
+  }
+});
+
+// The game is still on the player's screen. Only for the time in the grandmaster's numbers.
+router.put('/plays/:id', requireCustomerAuth, async (req, res) => {
+  try {
+    await db.query(
+      `UPDATE mini_game_plays SET seconds = seconds + LEAST(GREATEST(TIMESTAMPDIFF(SECOND, last_at, NOW()), 0), ?), last_at = NOW()
+       WHERE play_id = ? AND game_room_id = ? AND phone = ? AND started_at > NOW() - INTERVAL ? HOUR`,
+      [MOST_BEAT_SECONDS, String(req.params.id).slice(0, 36), requestRoomId(req), req.customerPhone, RUN_HOURS],
+    );
+    return res.json({ success: true });
+  } catch (error) {
+    return serverError(res, 'count played time', error);
   }
 });
 
@@ -366,4 +387,4 @@ router.put('/settings', requireSupervisorAuth, requireMaster, express.json({ lim
 
 const gameName = (game) => (game === CLAIM ? 'the mini games' : GAMES[game]?.name || 'Free game');
 
-module.exports = { router, DEFAULT_LIMITS, GAMES, believable, gameName, perkPopWon, readSettings, seedOf, standing, weekStart };
+module.exports = { router, CLAIM, DEFAULT_LIMITS, GAMES, believable, gameName, perkPopWon, readSettings, seedOf, standing, weekStart };

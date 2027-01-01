@@ -7,6 +7,7 @@ import './GamePlay.css'
 import { trackEvent } from '../../analytics'
 import { gamePoints, menuNote } from '../../gamePoints'
 import { levelGame } from '../../levelGame'
+import { playClock } from '../../playClock'
 import { requestMiniGames, useGamesWeek } from '../../useGamesWeek'
 import config from '../../config'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
@@ -72,30 +73,34 @@ function MiniGame({ game }) {
   latestNote.current = note
   useEffect(() => { if (note) show.current({ menu: note }) }, [note])
   useEffect(() => {
-    const { Levels, Runs, Run } = config.REST_API.MiniGames
+    const { Levels, Runs, Run, Play } = config.REST_API.MiniGames
+    const clock = playClock({ beat: (id, leaving) => requestMiniGames(Play(id), { method: 'PUT', keepalive: leaving }) })
+    const begin = (body) => clock.start(requestMiniGames(Runs, { method: 'POST', body: JSON.stringify({ game: game.id, ...body }) }))
     const level = game.levels && levelGame({
       levels: () => requestMiniGames(Levels(game.id)),
-      start: (number) => requestMiniGames(Runs, { method: 'POST', body: JSON.stringify({ game: game.id, level: number }) }),
+      start: (number) => begin({ level: number }),
       report: (id, body) => requestMiniGames(Run(id), { method: 'PUT', body: JSON.stringify(body), keepalive: true }),
       onWeek: setWeek,
     })
     const run = gamePoints({
-      start: () => requestMiniGames(Runs, { method: 'POST', body: JSON.stringify({ game: game.id }) }),
+      start: () => begin(),
       report: (id, body, leaving) => requestMiniGames(Run(id), { method: 'PUT', body: JSON.stringify(body), keepalive: leaving }),
       show: (texts) => show.current(texts),
       onWeek: setWeek,
     })
+    const leave = () => { run.leave(); clock.stop(true) }
     const listen = ({ detail }) => {
+      if (['end', 'won', 'over'].includes(detail.type)) clock.stop()
       if (detail.type === 'ready') { if (latestNote.current) show.current({ menu: latestNote.current }) }
       else if (level && ['levels', 'level', 'won'].includes(detail.type)) level(detail)
       else if (['start', 'points', 'end'].includes(detail.type)) run[detail.type](Number(detail.points) || 0)
     }
     window.addEventListener('p4p:game', listen)
-    window.addEventListener('pagehide', run.leave)
+    window.addEventListener('pagehide', leave)
     return () => {
       window.removeEventListener('p4p:game', listen)
-      window.removeEventListener('pagehide', run.leave)
-      run.leave()
+      window.removeEventListener('pagehide', leave)
+      leave()
     }
   }, [game, setWeek])
   useEffect(() => { trackEvent('open_game', { game_name: game.name, where: 'mini' }) }, [game])

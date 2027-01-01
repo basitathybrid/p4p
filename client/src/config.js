@@ -229,6 +229,7 @@ const config = {
     Messages: `${ROOT_URL}supervisor/messages`,
     // The Analytics page. Not called that here: ad blockers stop addresses with that word.
     RoomNumbers: `${ROOT_URL}supervisor/room-numbers`,
+    MiniGameNumbers: `${ROOT_URL}supervisor/room-numbers/mini-games`,
     GameroomRequests: {
       Send: `${ROOT_URL}gameroom-requests`,
       List: `${ROOT_URL}supervisor/gameroom-requests`,
@@ -255,6 +256,7 @@ const config = {
       Runs: `${ROOT_URL}mini-games/runs`,
       Claim: `${ROOT_URL}mini-games/claim`,
       Run: (id) => `${ROOT_URL}mini-games/runs/${encodeURIComponent(id)}`,
+      Play: (id) => `${ROOT_URL}mini-games/plays/${encodeURIComponent(id)}`,
       Levels: (game) => `${ROOT_URL}mini-games/levels/${encodeURIComponent(game)}`,
       Manage: `${ROOT_URL}mini-games/manage`,
       Settings: `${ROOT_URL}mini-games/settings`,

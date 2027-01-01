@@ -20,6 +20,6 @@
     window.parent.dispatchEvent(new window.parent.CustomEvent('p4p:game', { detail: { type, ...detail, reply } }));
   });
   if (inApp) document.documentElement.classList.add('in-app');
-  window.P4PPoints = Object.freeze({ inApp, levels: () => ask('levels'), level: (level) => ask('level', { level }), won: (run, moves) => ask('won', { run, moves }, 30), start: () => send('start'), points: (points) => send('points', points), end: (points) => send('end', points) });
+  window.P4PPoints = Object.freeze({ inApp, levels: () => ask('levels'), level: (level) => ask('level', { level }), won: (run, moves) => ask('won', { run, moves }, 30), start: () => send('start'), over: () => send('over'), points: (points) => send('points', points), end: (points) => send('end', points) });
   document.addEventListener('DOMContentLoaded', () => send('ready'));
 })();

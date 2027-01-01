@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { axisMoney, axisTicks, beforeText, changeText, labelPlaces, money, pointTitle, rangeText, ringParts, share } from './roomNumbers.js'
+import { axisMoney, axisTicks, beforeText, changeText, hourSpan, labelPlaces, money, periodName, playedTime, pointTitle, rangeText, ringParts, share } from './roomNumbers.js'
 
 test('money shows cents only where they say something', () => {
   assert.deepEqual([128450, 1284.5, 152.55, 0, 45210.4].map(money), ['$128,450', '$1,284.50', '$152.55', '$0', '$45,210'])
@@ -41,4 +41,10 @@ test('the ring goes round once, with every part in it', () => {
   assert.deepEqual(ringParts([0, 4]), [[0, 0], [0, 1]])
   assert.equal(share(62, 1240), '5%')
   assert.equal(share(0, 0), '0%')
+})
+
+test('played time and the hours of the day', () => {
+  assert.deepEqual([null, 0, 45, 59.4, 252, 3600, 7500, 360000, 4500000].map(playedTime), ['–', '0s', '45s', '59s', '4m 12s', '1h 00m', '2h 05m', '100h', '1,250h'])
+  assert.deepEqual([0, 11, 23].map(hourSpan), ['12 AM – 1 AM', '11 AM – 12 PM', '11 PM – 12 AM'])
+  assert.deepEqual([periodName({ key: 'today' }), periodName({ key: '7' })], ['Today', 'Last 7 Days'])
 })

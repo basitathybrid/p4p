@@ -649,6 +649,7 @@ app.use('/api/supervisor/monthly-board', requireFeature('monthly_board'), monthl
 app.use('/api/monthly-board', requireFeature('monthly_board'), monthlyBoard.customerRouter);
 app.use('/api/supervisor/messages', require('./masterMessages').router);
 // The Analytics page. Not called that here: ad blockers stop addresses with that word.
+app.use('/api/supervisor/room-numbers/mini-games', require('./miniGameNumbers').router);
 app.use('/api/supervisor/room-numbers', require('./roomAnalytics').router);
 app.use('/api/supervisor/push', require('./staffPush').router);
 app.use('/api/basic/push', require('./staffPush').basicRouter);

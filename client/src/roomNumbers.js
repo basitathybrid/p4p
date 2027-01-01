@@ -1,5 +1,8 @@
 // How the Analytics page writes and draws its numbers (SupervisorAnalytics.jsx).
 
+export const RANGES = [['today', 'Today'], ['7', '7 Days'], ['30', '30 Days'], ['90', '90 Days']]
+export const periodName = ({ key, from, to }) => (key === 'today' ? 'Today' : key === 'custom' ? rangeText({ from, to }) : `Last ${key} Days`)
+
 // $128,450 and $1,284.50: cents only where they say something.
 export function money(value) {
   const digits = Number.isInteger(value) || Math.abs(value) >= 10000 ? 0 : 2
@@ -67,3 +70,14 @@ export function ringParts(values, gap = 0.006) {
   })
 }
 export const share = (part, total) => `${total ? Math.round((part / total) * 100) : 0}%`
+
+// 45s, 4m 12s, 2h 05m, and whole hours from 100. A dash when no time was counted.
+export function playedTime(seconds) {
+  if (seconds === null || seconds === undefined) return '–'
+  const two = (value) => String(value).padStart(2, '0')
+  if (seconds < 60) return `${Math.round(seconds)}s`
+  if (seconds < 3600) return `${Math.floor(seconds / 60)}m ${two(Math.round(seconds % 60) % 60)}s`
+  const minutes = Math.floor(seconds / 60)
+  return minutes >= 6000 ? `${count(Math.floor(minutes / 60))}h` : `${Math.floor(minutes / 60)}h ${two(minutes % 60)}m`
+}
+export const hourSpan = (hour) => `${hourText(hour)} – ${hourText((hour + 1) % 24)}`

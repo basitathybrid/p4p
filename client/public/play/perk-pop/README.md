@@ -9,3 +9,4 @@ From the package the owner sent on 2026-12-31 (`Perk_Pop_Developer_Package.zip`)
 - `index.html`: room for our back button, the wording about points, `../points.js`.
 
 It opens at /customer/games/perk-pop, upright or sideways. Opened on its own it is the package's game, without points.
+- `app.js`: a lost level and going back to its start page are told to our page (`APP.over`), so only real playing time is counted.
