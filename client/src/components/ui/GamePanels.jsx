@@ -112,7 +112,7 @@ function FreeGames({ kind, points }) {
       {MINI_GAMES.map(({ id, name, fun }) => (
         <Link key={id} to={`/customer/games/${id}`} className={`mini-game is-open is-${id}`} aria-label={`Play ${name}`}>
           <Picture id={id + tall} kind={kind} />
-          <span className="mini-game-pill"><GameMark name={points && !fun ? 'coin' : 'play'} />{fun ? 'Just for fun' : points ? 'Free points' : 'Play now'}</span>
+          <span className="mini-game-pill"><GameMark name={points && !fun ? 'coin' : 'play'} />{points && !fun ? 'Free points' : 'Play now'}</span>
         </Link>
       ))}
       {LOCKED_GAMES.map((id) => <div key={id} className={`mini-game is-soon is-${id}`} role="img" aria-label="Locked game, coming soon"><Picture id={id + tall} kind={tall ? kind : 'soon'} /></div>)}

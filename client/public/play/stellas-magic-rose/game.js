@@ -273,13 +273,13 @@ function history(){
  dialog(fun?'Practice history':'Point history','<p>Balance <strong>'+s.balance+'</strong> · Banked <strong>'+fmt(state.total)+'</strong></p>'+
  storageNote()+
  (rows?'<table><thead><tr><th>Before</th><th>Bet</th><th>Win</th><th>After</th></tr></thead><tbody>'+rows+'</tbody></table><p>Latest spin first · Up to 12 spins</p>':'<p>Spin to start your history.</p>')+
- '<p>These points are for fun and stay in this game. They are not Play4Perks points.</p>',actions)
+ '<p>These points stay in this game. They are not Play4Perks points.</p>',actions)
 }
 function help(){
  const actions=[['Preview hits & jackpot',preview],['View payouts',payout]]
  if(fun)actions.push(['Leave practice',leavePractice])
  actions.push(['Back to game'])
- dialog('How to play','<p>Start free. Match 3 or more in a row for double payouts. Five roses make the next center reel wild.</p><p>At <strong>100 points</strong> all six symbols return. Choose a bet and check the cost on Spin. Bets continue below 100. At zero, free spins return.</p><p>Reach <strong>500</strong> to bank the reward. A new run opens 24 hours later. Practice has its own balance. Tap Balance to view history or leave practice.</p><p>Each 50 points advances a level, up to level 10. A new high crossing 125, 250 or 375 unlocks a power for your next spin.</p><p>Points are for fun and stay in this game. They are not Play4Perks points and have no cash value.</p>'+storageNote(),actions)
+ dialog('How to play','<p>Start free. Match 3 or more in a row for double payouts. Five roses make the next center reel wild.</p><p>At <strong>100 points</strong> all six symbols return. Choose a bet and check the cost on Spin. Bets continue below 100. At zero, free spins return.</p><p>Reach <strong>500</strong> to bank the reward. A new run opens 24 hours later. Practice has its own balance. Tap Balance to view history or leave practice.</p><p>Each 50 points advances a level, up to level 10. A new high crossing 125, 250 or 375 unlocks a power for your next spin.</p><p>Points stay in this game. They are not Play4Perks points and have no cash value.</p>'+storageNote(),actions)
 }
 function payout(){
  dialog('Win table','<p>Match adjacent symbols horizontally on any row. The longest run per row pays. Winning rows add together.</p><table><tr><th>Symbols</th><th>Pays</th></tr>'+
@@ -295,7 +295,7 @@ function choose(){
 }
 function setPower(value){power=value;hud()}
 function victory(){
- dialog('500 points banked','<p>Your next free run opens in</p><h1 id="count">'+clock()+'</h1><p>'+(state.total?'Banked in this game · '+fmt(state.total):'')+'</p><p>These points are for fun. They are not Play4Perks points.</p>',[['Play for fun',practice],['View board']])
+ dialog('500 points banked','<p>Your next free run opens in</p><h1 id="count">'+clock()+'</h1><p>'+(state.total?'Banked in this game · '+fmt(state.total):'')+'</p><p>These points stay in this game. They are not Play4Perks points.</p>',[['Practice',practice],['View board']])
 }
 function practice(){fun=fresh();selected=1;power=null;draw();hud()}
 function leavePractice(){fun=null;power=null;selected=1;draw();hud()}
