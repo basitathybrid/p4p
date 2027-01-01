@@ -15,7 +15,7 @@ const waitingFor = async (conn, phone, gameRoomId, game) => {
   return rows.length > 0;
 };
 
-// Saves a player's request for a game account and tells the room's staff. The caller holds the
+// Saves a player's request for a game account and tells the room's staff, also those assigned to it. The caller holds the
 // player's application row (`account`: name, email, phone) in its transaction.
 async function openRequest(conn, { actor, phone, gameRoomId, account, request, messageId = null, atSignup = false }) {
   const needs = request.needs || [];
@@ -36,7 +36,8 @@ async function openRequest(conn, { actor, phone, gameRoomId, account, request, m
       ? `${name}, ${request.game}: ${needed}.`
       : `${name} ${request.accountType === 'new' ? 'asked for a new' : 'needs help with an existing'} ${request.game} account${atSignup ? ' when signing up' : ''}.`,
     eventKey: `game-account:new:${id}`,
-    actionUrl: '/supervisor/game-accounts',
+    actionUrl: `/supervisor/game-accounts?room=${gameRoomId}`,
+    assigned: true,
     metadata: { kind: 'game_account', requestId: id, actionLabel: 'Open game account requests' },
   });
   return id;

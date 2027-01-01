@@ -1,4 +1,4 @@
-// Game Credit, Members Approval and the messenger can show more than one game room: a grandmaster sees all of them, one by
+// Game Credit, Members Approval, Game Accounts and the messenger can show more than one game room: a grandmaster sees all of them, one by
 // one or together; a supervisor their own and those a grandmaster assigned them (supervisor_rooms); a basic
 // user only their own. The page names the room in the address (?room=3 or ?room=all) and this file decides,
 // on every request, whether that person may see it. In an assigned room even a master is an ordinary supervisor.

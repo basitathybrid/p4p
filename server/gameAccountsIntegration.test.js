@@ -66,7 +66,7 @@ test('Game account requests, from the player\'s form to the staff\'s answer', { 
   assert.deepEqual(taps.map((tap) => tap.status).sort(), [201, 409, 409]);
   const { request } = taps.find((tap) => tap.status === 201).body;
   const bell = await one("SELECT COUNT(*) AS n, MIN(title) AS title, MIN(message) AS message, MIN(action_url) AS url FROM notifications WHERE recipient_role = 'supervisor' AND event_key = ? AND game_room_id = 1 AND recipient_id = ?", [`game-account:new:${request.id}`, String((await one("SELECT id FROM supervisors WHERE username = 'it-accounts'")).id)]);
-  assert.deepEqual({ ...bell }, { n: 1, title: 'New game account request', message: 'Account Player asked for a new Golden Dragon account.', url: '/supervisor/game-accounts' });
+  assert.deepEqual({ ...bell }, { n: 1, title: 'New game account request', message: 'Account Player asked for a new Golden Dragon account.', url: '/supervisor/game-accounts?room=1' });
 
   // One waiting request for each game.
   assert.equal((await ask({ accountType: 'existing' })).body.code, 'ALREADY_WAITING');

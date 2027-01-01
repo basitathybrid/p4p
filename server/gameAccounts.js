@@ -9,6 +9,7 @@ const { GAMES } = require('./gameCredit');
 const { lock, unlock } = require('./gameLoginVault');
 const { NEEDS, NOTE_MAX, readNeeds } = require('./accountNeeds');
 const { chatChanged } = require('./supportChat');
+const { chosenRoom, roomIdsOf, searchDigits, searchWords, staffRooms, staffTitle } = require('./staffRooms');
 
 // "Need an account for your favorite game? Ask here": players ask the staff to open a game
 // account for them, or to add or recover one they have. The staff do it by hand in the game, then
@@ -104,6 +105,8 @@ function formatRequest(row, { forStaff = false } = {}) {
       email: row.email,
       phone: row.contact_phone,
       processedBy: row.processed_by,
+      waitingSeconds: Math.max(0, Number(row.waiting_seconds) || 0),
+      room: { id: Number(row.game_room_id), name: row.room_name },
       player: { name: row.player_name || row.full_name, phone: row.customer_phone, isWaiting: row.player_status === 'pending_review' },
     } : {}),
   };
@@ -223,27 +226,54 @@ router.get('/me/requests/:id/password', requireCustomerAuth, async (req, res) =>
 
 // ---------- Supervisor ----------
 
-router.get('/summary', requireSupervisorAuth, async (req, res) => {
+// The same rooms as Game Credit and Members Approval (staffRooms.js): a grandmaster sees all of them, a supervisor
+// their own and the assigned ones. A request of another room than the one in the address answers as not found.
+const staff = [requireSupervisorAuth, chosenRoom('game_accounts')];
+
+async function waitingIn(roomIds) {
+  const [rows] = await db.query("SELECT game_room_id, COUNT(*) AS total FROM game_account_requests WHERE game_room_id IN (?) AND status = 'pending' GROUP BY game_room_id", [roomIds]);
+  return new Map(rows.map((row) => [Number(row.game_room_id), Number(row.total)]));
+}
+
+router.get('/summary', ...staff, async (req, res) => {
   try {
-    const [[row]] = await db.query("SELECT COUNT(*) AS waiting FROM game_account_requests WHERE game_room_id = ? AND status = 'pending'", [requestRoomId(req)]);
-    return res.json({ success: true, waiting: Number(row.waiting) });
+    const waiting = await waitingIn(roomIdsOf(req));
+    return res.json({ success: true, waiting: [...waiting.values()].reduce((sum, count) => sum + count, 0) });
   } catch (error) {
     return failed(res, 'load game account summary', error);
   }
 });
 
-const STAFF_SELECT = `SELECT r.*, a.name AS player_name, a.status AS player_status FROM game_account_requests r
-  JOIN applications a ON a.phone = r.customer_phone AND a.game_room_id = r.game_room_id`;
-
-router.get('/requests', requireSupervisorAuth, async (req, res) => {
+// The game rooms this person may open here, with how many requests wait in each.
+router.get('/requests/rooms', requireSupervisorAuth, async (req, res) => {
   try {
-    const filter = Object.hasOwn(FILTERS, req.query.status) ? req.query.status : 'pending';
-    const gameRoomId = requestRoomId(req);
+    const [rooms, title] = await Promise.all([staffRooms(req, 'game_accounts'), staffTitle(req)]);
+    const waiting = await waitingIn(rooms.map((room) => room.id));
+    return res.json({ success: true, title, ownRoomId: requestRoomId(req), rooms: rooms.map((room) => ({ ...room, count: waiting.get(room.id) || 0 })) });
+  } catch (error) {
+    return failed(res, 'load game account rooms', error);
+  }
+});
+
+const STAFF_SELECT = `SELECT r.*, a.name AS player_name, a.status AS player_status, room.name AS room_name, TIMESTAMPDIFF(SECOND, r.created_at, NOW()) AS waiting_seconds
+  FROM game_account_requests r
+  JOIN applications a ON a.phone = r.customer_phone AND a.game_room_id = r.game_room_id
+  JOIN game_rooms room ON room.id = r.game_room_id`;
+
+router.get('/requests', ...staff, async (req, res) => {
+  try {
+    const filter = Object.hasOwn(FILTERS, String(req.query.status)) ? String(req.query.status) : 'pending';
+    const rooms = roomIdsOf(req);
+    const words = searchWords(req.query.q);
+    const digits = searchDigits(req.query.q);
+    const found = words.map(() => " AND CONCAT_WS(' ', a.name, r.full_name, r.email, r.customer_phone, r.contact_phone, r.game_name, r.login_id, CONCAT('GA-', LPAD(r.id, 4, '0'))) LIKE ?").join('');
+    const search = words.length ? ` AND ((1 = 1${found})${digits ? ' OR r.customer_phone LIKE ?' : ''})` : '';
+    const order = { pending: 'r.id ASC', all: 'r.id DESC' }[filter] || 'r.processed_at DESC, r.id DESC';
     const [rows] = await db.query(
-      `${STAFF_SELECT} WHERE r.game_room_id = ? AND ${FILTERS[filter]} ORDER BY r.id ${filter === 'pending' ? 'ASC' : 'DESC'} LIMIT 300`,
-      [gameRoomId],
+      `${STAFF_SELECT} WHERE r.game_room_id IN (?) AND ${FILTERS[filter]}${search} ORDER BY ${order} LIMIT 300`,
+      [rooms, ...words, ...(words.length && digits ? [digits] : [])],
     );
-    const [totals] = await db.query('SELECT status, COUNT(*) AS total FROM game_account_requests WHERE game_room_id = ? GROUP BY status', [gameRoomId]);
+    const [totals] = await db.query('SELECT status, COUNT(*) AS total FROM game_account_requests WHERE game_room_id IN (?) GROUP BY status', [rooms]);
     const counts = { all: 0, pending: 0, completed: 0, rejected: 0 };
     for (const { status, total } of totals) {
       counts.all += Number(total);
@@ -308,7 +338,7 @@ async function finishRequest(req, res, status, message, login = null) {
   }
 }
 
-router.post('/requests/:id/complete', requireSupervisorAuth, express.json({ limit: '2kb' }), (req, res) => {
+router.post('/requests/:id/complete', ...staff, express.json({ limit: '2kb' }), (req, res) => {
   const { login, problem } = readLogin(req.body);
   if (problem) return invalid(res, problem);
   const typed = String(req.body?.message ?? '').trim();
@@ -317,14 +347,14 @@ router.post('/requests/:id/complete', requireSupervisorAuth, express.json({ limi
   return finishRequest(req, res, 'completed', message, login);
 });
 
-router.post('/requests/:id/reject', requireSupervisorAuth, express.json({ limit: '2kb' }), (req, res) => {
+router.post('/requests/:id/reject', ...staff, express.json({ limit: '2kb' }), (req, res) => {
   const message = cleanLine(req.body?.message, 255);
   if (!message || message.length < 3) return invalid(res, 'Write a short reason for the player (up to 255 characters).');
   return finishRequest(req, res, 'rejected', message);
 });
 
 // A new password, or a typing mistake: the staff send the login again.
-router.post('/requests/:id/login', requireSupervisorAuth, express.json({ limit: '2kb' }), async (req, res) => {
+router.post('/requests/:id/login', ...staff, express.json({ limit: '2kb' }), async (req, res) => {
   const id = positiveId(req.params.id);
   if (!id) return invalid(res, 'Invalid request.');
   const { login, problem } = readLogin(req.body);

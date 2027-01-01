@@ -85,7 +85,7 @@ test('The staff send a form in the chat, the player fills it in, the supervisors
   // Three quick taps send it once; the supervisors read what was ticked.
   assert.deepEqual((await Promise.all([answer(), answer(), answer()])).map((tap) => tap.status).sort(), [201, 409, 409]);
   const bell = await one("SELECT message, action_url AS url FROM notifications WHERE recipient_role = 'supervisor' AND event_key LIKE 'game-account:new:%' LIMIT 1");
-  assert.deepEqual({ ...bell }, { message: 'Form Player, Golden Dragon: lost Mobile ID, forgot password, something else.', url: '/supervisor/game-accounts' });
+  assert.deepEqual({ ...bell }, { message: 'Form Player, Golden Dragon: lost Mobile ID, forgot password, something else.', url: '/supervisor/game-accounts?room=1' });
   const [request] = (await call('GET', '/game-accounts/requests', boss)).body.requests;
   assert.deepEqual([request.needs, request.note, request.accountType, request.fullName, request.email, request.phone],
     [['lost_id', 'password', 'other'], 'My old phone broke', 'existing', 'Form Player', `f${phones[0]}@example.test`, phones[0]]);

@@ -19,7 +19,8 @@ const TASKS = {
   },
   accounts: {
     value: (row) => idOf(row, 'requestId'),
-    open: "SELECT id AS value FROM game_account_requests WHERE game_room_id = ? AND id IN (?) AND status = 'pending'",
+    // As with the claims: the alert can be about a room the supervisor helps in.
+    open: "SELECT id AS value FROM game_account_requests WHERE ? > 0 AND id IN (?) AND status = 'pending'",
   },
   ids: {
     value: (row) => row.metadata?.phone,

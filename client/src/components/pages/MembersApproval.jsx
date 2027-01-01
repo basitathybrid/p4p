@@ -15,6 +15,7 @@ import { CopyButton } from '../ui/CopyButton'
 import { Icon } from '../ui/Icon'
 import { StaffTitle } from '../ui/PageTitle'
 import { PhoneChangeRequests } from '../ui/PhoneChangeRequests'
+import { PlayerWorkSwitch } from '../ui/PlayerWorkSwitch'
 import { ReviewButton, ReviewField, ReviewPlayer } from '../ui/ReviewSheet'
 import { RoomTabs } from '../ui/RoomTabs'
 import { StaffSearch } from '../ui/StaffSearch'
@@ -324,6 +325,7 @@ function ApprovalsList({ role }) {
   return (
     <>
       <div className="page-header compact gc-page-header has-role"><StaffTitle picture="approvals">Members Approval</StaffTitle>{rooms.title && <span className="staff-role-pill">{rooms.title}</span>}</div>
+      <PlayerWorkSwitch role={role} page="approvals" room={pickRoom(rooms.rooms, rooms.asked, rooms.ownRoomId)} />
       <p className="gc-intro">{rooms.rooms.length > 1 ? 'Approve new players by gameroom.' : 'Approve your new players.'}</p>
       <PhoneChangesFor role={role} />
       <section className="supervisor-audit-panel card-light gc-supervisor"><Applications role={role} rooms={rooms} /></section>

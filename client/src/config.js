@@ -65,6 +65,7 @@ const config = {
       Password: (id) => `${ROOT_URL}game-accounts/me/requests/${id}/password`,
       Summary: `${ROOT_URL}game-accounts/summary`,
       Requests: `${ROOT_URL}game-accounts/requests`,
+      Rooms: `${ROOT_URL}game-accounts/requests/rooms`,
       Finish: (id, action) => `${ROOT_URL}game-accounts/requests/${id}/${action}`,
     },
     Championship: {

@@ -246,6 +246,52 @@ test('Supervisors see the game rooms they are assigned to, and no others', { ski
   assert.deepEqual([await opens(1), await opens(77), await opens(78)], [401, 200, 403]);
   assert.deepEqual((await run("SELECT game_room_id AS room, action FROM audit_logs WHERE target_id = ? AND action LIKE 'application_%' ORDER BY id DESC LIMIT 2", [same])).map((row) => [Number(row.room), row.action]), [[1, 'application_rejected'], [77, 'application_approved']]);
 
+  // ---------- Game Accounts: the same player asks in three rooms, each room answers only its own request ----------
+  const { openRequest } = require('./accountRequests');
+  const { unlock } = require('./gameLoginVault');
+  await run('DELETE FROM game_account_requests');
+  await run('DELETE FROM game_room_features WHERE game_room_id IN (?) AND feature_key = ?', [rooms, 'game_accounts']);
+  const wants = {};
+  for (const room of rooms) {
+    wants[room] = await openRequest(db, { actor: { role: 'customer', phone: same, gameRoomId: room }, phone: same, gameRoomId: room, account: { name: `Newt Room${room}`, email: 'n@example.test', phone: same }, request: { game: 'Golden Dragon', accountType: 'new' } });
+  }
+  const accounts = async (who, room, status = 'pending', q = '') => { const { status: code, body } = await call('GET', `/game-accounts/requests?status=${status}&room=${room}&q=${encodeURIComponent(q)}`, who); return code === 200 ? body.requests.map((item) => item.room.id) : code; };
+  assert.deepEqual([await accounts(lead, 'all'), await accounts(lead, 77), await accounts(lead, 78), await accounts(master, 'all'), await accounts(other, 'all'), await accounts(owner, 'all'), await accounts(owner, 78)], [[1, 77], [77], 403, [1], [77], [1, 77, 78], [78]]);
+  assert.deepEqual([await accounts(lead, 'all', 'pending', '(212) 555-0937'), await accounts(lead, 'all', 'pending', 'room77 dragon'), await accounts(lead, 'all', 'pending', 'room78'), await accounts(lead, 'all', 'pending', `ga-${String(wants[1]).padStart(4, '0')}`)], [[1, 77], [77], [], [1]]);
+  assert.deepEqual((await call('GET', '/game-accounts/requests/rooms', lead)).body.rooms.map((room) => [room.id, room.count]), [[1, 1], [77, 1]]);
+  const asking = async (who, room) => (await call('GET', `/game-accounts/summary${room ? `?room=${room}` : ''}`, who)).body.waiting;
+  assert.deepEqual([await asking(lead), await asking(lead, 'all'), await asking(master, 'all'), await asking(lead, 78)], [1, 2, 1, undefined]);
+  assert.equal((await call('GET', '/game-accounts/requests/rooms', signCustomerToken(same, 77))).status, 403);
+  assert.equal((await call('GET', '/game-accounts/requests', va)).status, 403, 'a basic user without the box');
+  await run("UPDATE basic_users SET access_areas = 'game_accounts' WHERE username = 'sr-va'");
+  assert.deepEqual([await accounts(va, 'all'), await accounts(va, 77), await roomIds('/game-accounts/requests/rooms', va)], [[1], 403, [1]]);
+  // The alert reaches who helps there, leads to that room and stays until it is answered.
+  const asks = async () => { await clearDoneTasks(lead.id, 1); return (await bells(lead)).filter((bell) => bell.title.startsWith('New game account')).map((bell) => [bell.title, bell.url]).sort((one, two) => one[1].localeCompare(two[1])); };
+  assert.deepEqual(await asks(), [['New game account request', '/supervisor/game-accounts?room=1'], ['New game account request · Second Room', '/supervisor/game-accounts?room=77']]);
+  const answers = async () => (await run('SELECT id, game_room_id AS room, status, login_id AS login, login_password AS word, processed_by AS who FROM game_account_requests ORDER BY game_room_id')).map((row) => [Number(row.room), row.status, row.login, row.word && unlock(row.word, Number(row.id)), row.who]);
+  const open = (room) => [room, 'pending', null, null, null];
+  const give = (id, room, who, action = 'complete', body = { mobileId: `M-${room}`, password: `pw-${room}` }) => call('POST', `/game-accounts/requests/${id}/${action}${room === undefined ? '' : `?room=${room}`}`, who, body);
+  // The wrong room, no room, all rooms, or a room that is not theirs: nothing changes.
+  for (const [who, id, room] of [[lead, wants[77], 1], [lead, wants[77], undefined], [lead, wants[77], 'all'], [lead, wants[1], 77], [lead, wants[78], 78], [lead, wants[78], 1], [master, wants[77], 77], [other, wants[1], 1], [other, wants[1], 77], [va, wants[77], 77], [owner, wants[78], 77]]) {
+    for (const action of ['complete', 'login', 'reject']) assert.ok([403, 404].includes((await give(id, room, who, action, { mobileId: 'X', password: 'X', message: 'wrong' })).status), `${id} ${room} ${action}`);
+  }
+  assert.deepEqual(await answers(), rooms.map(open));
+  const sent = await give(wants[77], 77, lead);
+  assert.deepEqual([sent.status, sent.body.request.room, sent.body.request.mobileId], [200, { id: 77, name: 'Second Room' }, 'M-77']);
+  assert.deepEqual(await answers(), [open(1), [77, 'completed', 'M-77', 'pw-77', 'sr-lead'], open(78)]);
+  assert.deepEqual(await asks(), [['New game account request', '/supervisor/game-accounts?room=1']]);
+  assert.equal((await give(wants[77], 77, other)).status, 409, 'answered once only');
+  // The login, its message and the audit log are in that room and in no other.
+  const logins = async (room) => { const { status, body } = await call('GET', '/game-accounts/me/logins', signCustomerToken(same, room)); return status === 200 ? body.logins.map((item) => item.mobileId) : status; };
+  await run("UPDATE applications SET status = 'approved' WHERE phone = ?", [same]);
+  assert.deepEqual([await logins(1), await logins(77), await logins(78)], [[], ['M-77'], []]);
+  const notes = await run("SELECT game_room_id AS room FROM notifications WHERE recipient_role = 'customer' AND recipient_id = ? AND event_key LIKE 'game-account:%'", [same]);
+  assert.deepEqual(notes.map((row) => Number(row.room)), [77]);
+  assert.equal(Number((await one("SELECT game_room_id AS room FROM audit_logs WHERE action = 'game_account_completed' ORDER BY id DESC LIMIT 1")).room), 77);
+  assert.equal((await give(wants[1], 1, va, 'reject', { message: 'Duplicate request' })).status, 200);
+  assert.deepEqual((await answers()).map((row) => row.slice(0, 2)), [[1, 'rejected'], [77, 'completed'], [78, 'pending']]);
+  assert.deepEqual(await asks(), []);
+
   // ---------- Closed, and taken away again: at once ----------
   await run('UPDATE game_rooms SET is_active = 0 WHERE id = 77');
   assert.deepEqual(await roomIds('/support/rooms', lead), [1]);

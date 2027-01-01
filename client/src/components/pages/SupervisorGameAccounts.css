@@ -10,3 +10,7 @@
 /* The narrowest phones: the two buttons share the space, so none sticks out. */
 @media (max-width: 359px) { .ga-login { padding: 12px; } .ga-login .gc-actions { flex-wrap: wrap; } .ga-login .gc-actions .gc-btn { flex: 1 1 auto; min-width: 0; padding-inline: 10px; } .ga-login .gc-actions { grid-template-columns: auto minmax(0, 1fr); } }
 .ga-waiting { color: #ffc27a !important; font-weight: 700; }
+.ga-want { color: #e9dcff; font-size: .88rem; overflow-wrap: anywhere; }
+.ga-want b { color: #fff; }
+.ga-request .ga-waiting { color: #ffc27a; }
+.ga-done-list .gc-done-amount { font-size: .8rem; font-weight: 700; line-height: 1.2; }

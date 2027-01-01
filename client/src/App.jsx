@@ -305,7 +305,7 @@ function App() {
       <Route path="/basic-user/scan" element={<ProtectedRoute allowedRole="basic"><SupervisorScanPage /></ProtectedRoute>} />
       <Route path="/basic-user/transactions" element={<ProtectedRoute allowedRole="basic"><SupervisorTransactionsPage /></ProtectedRoute>} />
       <Route path="/basic-user/game-credit" element={<ProtectedRoute allowedRole="basic"><SupervisorGameCreditPage /></ProtectedRoute>} />
-      <Route path="/basic-user/game-accounts" element={<ProtectedRoute allowedRole="basic"><SupervisorGameAccountsPage /></ProtectedRoute>} />
+      <Route path="/basic-user/game-accounts" element={<ProtectedRoute allowedRole="basic"><SupervisorGameAccountsPage role="basic" /></ProtectedRoute>} />
       <Route path="/basic-user/cashback" element={<ProtectedRoute allowedRole="basic"><SupervisorCashbackPage /></ProtectedRoute>} />
       <Route path="/basic-user/promos" element={<ProtectedRoute allowedRole="basic"><SupervisorPromosPage /></ProtectedRoute>} />
       <Route path="/basic-user/daily-spin" element={<ProtectedRoute allowedRole="basic"><SupervisorDailySpinPage /></ProtectedRoute>} />
