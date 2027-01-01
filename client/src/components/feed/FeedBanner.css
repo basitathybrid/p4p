@@ -1,0 +1,39 @@
+/* The Community Feed banner on Home (FeedBanner.jsx), as in Damian's picture of 2027-01-01. Every size is
+   counted in --u, a hundredth of the banner's width on a phone, so the parts always stand as he drew
+   them. Its height never changes while the posts go by. */
+.fb-home { container-type: inline-size; display: grid; gap: 12px; width: 100%; min-width: 0; font-family: 'Manrope', Arial, sans-serif; }
+.fb { --u: clamp(2.7px, 1cqw, 4.7px); position: relative; isolation: isolate; display: flex; box-sizing: border-box; width: 100%; height: calc(30.4 * var(--u)); border-radius: calc(7.4 * var(--u)); color: #fff; }
+.fb-frame { position: absolute; z-index: -1; inset: 0; overflow: hidden; box-sizing: border-box; border: max(2px, calc(.55 * var(--u))) solid #fbcf55; border-radius: inherit; background: radial-gradient(90% 60% at 42% 0%, rgba(74, 20, 132, .75), transparent 75%), radial-gradient(60% 50% at 96% 100%, rgba(80, 26, 170, .7), transparent 75%), linear-gradient(180deg, #1f0648, #150330 55%, #160437); pointer-events: none; }
+/* The gold glow of the line, and the four places where the light bursts through it. */
+.fb::before, .fb::after { content: ''; position: absolute; pointer-events: none; }
+.fb::before { z-index: -2; inset: 0; border-radius: inherit; box-shadow: 0 0 calc(1.1 * var(--u)) rgba(255, 176, 60, .75), 0 0 calc(4 * var(--u)) rgba(134, 50, 255, .45); }
+.fb::after { z-index: -1; inset: calc(-3 * var(--u)) 0; background:
+  radial-gradient(closest-side, #fffbe6, rgba(255, 200, 90, .9) 22%, rgba(255, 130, 30, .35) 55%, transparent) 37% 0 / calc(34 * var(--u)) calc(6 * var(--u)) no-repeat,
+  radial-gradient(closest-side, #fff, rgba(255, 190, 220, .9) 22%, rgba(255, 120, 60, .35) 55%, transparent) 92% 0 / calc(36 * var(--u)) calc(6 * var(--u)) no-repeat,
+  radial-gradient(closest-side, #fff, rgba(255, 190, 220, .9) 22%, rgba(255, 120, 60, .35) 55%, transparent) calc(2 * var(--u)) 100% / calc(36 * var(--u)) calc(6 * var(--u)) no-repeat,
+  radial-gradient(closest-side, #fffbe6, rgba(255, 200, 90, .9) 22%, rgba(255, 130, 30, .35) 55%, transparent) 94% 100% / calc(34 * var(--u)) calc(6 * var(--u)) no-repeat; mix-blend-mode: screen; }
+.fb-light { position: absolute; bottom: 0; left: 0; width: calc(60 * var(--u)); height: calc(30 * var(--u)); }
+.fb-light.is-high { top: 0; right: 0; bottom: auto; left: auto; transform: rotate(180deg); }
+
+.fb a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+.fb a:focus-visible { outline: 3px solid #fff; outline-offset: -5px; border-radius: calc(6 * var(--u)); }
+.fb-name { position: relative; display: flex; flex: none; flex-direction: column; align-items: center; box-sizing: border-box; width: calc(28.9 * var(--u)); padding: calc(3.6 * var(--u)) 0 0 calc(1.8 * var(--u)); text-align: center; }
+/* A spindle of light between the name and the post. */
+.fb-name::after { content: ''; position: absolute; top: 17%; right: calc(-.9 * var(--u)); width: calc(1.8 * var(--u)); height: 62%; background: radial-gradient(closest-side, #fff6cf, #ffbf55 26%, rgba(255, 128, 30, .5) 55%, transparent); }
+.fb-crowd { flex: none; width: calc(12.6 * var(--u)); height: calc(9.5 * var(--u)); filter: drop-shadow(0 0 calc(.5 * var(--u)) rgba(255, 150, 30, .8)); }
+.fb-name > span { margin-top: calc(.1 * var(--u)); font-size: calc(4.2 * var(--u)); font-weight: 800; letter-spacing: -.02em; line-height: 1.06; }
+.fb-name b { display: block; font-size: 1.17em; font-weight: 800; line-height: .98; }
+.fb-post { display: block; flex: 1; box-sizing: border-box; min-width: 0; padding: calc(5 * var(--u)) calc(3.6 * var(--u)) 0 calc(3.7 * var(--u)); animation: fb-in .55s ease both; }
+.fb-who { display: flex; align-items: center; gap: calc(1.9 * var(--u)); min-width: 0; height: calc(9.9 * var(--u)); }
+.fb-who > span:last-child { display: grid; min-width: 0; gap: calc(.3 * var(--u)); }
+.fb .feed-avatar { flex: none; width: calc(9.9 * var(--u)); height: calc(9.9 * var(--u)); border: max(1.5px, calc(.5 * var(--u))) solid #fbd34c; box-sizing: border-box; font-size: calc(3.4 * var(--u)); box-shadow: 0 0 calc(1 * var(--u)) rgba(255, 176, 50, .55); }
+.fb-author { display: flex; align-items: center; gap: calc(1.5 * var(--u)); min-width: 0; line-height: 1.2; white-space: nowrap; }
+.fb-author > b { overflow: hidden; font-size: max(11.5px, calc(3.45 * var(--u))); font-weight: 800; letter-spacing: -.01em; text-overflow: ellipsis; }
+.fb-author > span { flex: none; box-sizing: border-box; height: max(14px, calc(4.4 * var(--u))); padding: 0 calc(1.7 * var(--u)) 0 calc(1.3 * var(--u)); font-size: max(8px, calc(2.3 * var(--u))); line-height: 1; gap: calc(.8 * var(--u)); }
+.fb .feed-tier-tag .tier-picture { width: calc(3.4 * var(--u)); height: calc(3.4 * var(--u)); margin: 0; }
+.fb-who small { color: #b39bd6; font-size: max(9.5px, calc(2.5 * var(--u))); line-height: 1.2; }
+.fb-text { display: -webkit-box; overflow: hidden; margin-top: calc(.5 * var(--u)); -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: max(11.5px, calc(3.3 * var(--u))); font-weight: 500; letter-spacing: -.005em; line-height: 1.4; overflow-wrap: anywhere; }
+.feed-home-desktop .fb-home { margin: 0; }
+
+@keyframes fb-in { from { opacity: 0; transform: translateX(18px); } }
+@media (prefers-reduced-motion: reduce) { .fb-post { animation: none; } }

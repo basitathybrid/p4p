@@ -1,15 +1,18 @@
-import { useRemembered } from '../../useRemembered'
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { createPortal } from 'react-dom'
 import config from '../../config'
 import { SLICE, pointsText, prizeList, sliceLabel, stopAngle, topPrize } from '../../dailySpin'
 import { isOn, useRoomFeatures } from '../../roomFeatures'
 // Small and part of the code, so the lion is there together with the wheel.
 import lionPicture from '../../assets/spin-lion.png?inline'
+import { spinSlot } from '../../spinSlot'
+import { useRemembered } from '../../useRemembered'
 import { Icon } from './Icon'
 import { TilePicture } from './PageTitle'
 import { MissionsPopup, loadTodaysMissions } from './MissionsPopup'
 import { Popup } from './Popup'
 import { LeaderboardPopup, loadBoard } from './Leaderboard'
+import { SpinStrip } from './SpinStrip'
 import { SpinWinPopup } from './SpinWin'
 import './DailySpin.css'
 import { useRefreshes } from '../../live'
@@ -145,6 +148,20 @@ function SpinPopup({ spin, sound, onResult, onClose }) {
   )
 }
 
+function SpinCard({ spin, onOpen }) {
+  const ready = !spin.mine && !spin.soldOut
+  const text = spin.mine ? `You won ${pointsText(spin.mine.points)} today. Next spin tomorrow.` : spin.soldOut ? "Today's points are all gone. Come back tomorrow!" : `One free spin a day. Win up to ${pointsText(topPrize(spin.prizes))}.`
+  return (
+    <div className="promo-home spin-home">
+      <button type="button" className={`promo-card spin-card${ready ? ' is-ready' : ''}`} aria-haspopup="dialog" onClick={onOpen}>
+        <TilePicture name="spin" className="promo-picture" />
+        <span className="promo-copy"><strong>Daily Spin</strong><span>{text}</span></span>
+        {ready ? <b className="spin-go">Spin now</b> : <Icon name="chevron" className="promo-go" />}
+      </button>
+    </div>
+  )
+}
+
 // Which sign-in and day the wheel was already shown for. Kept only while the page is loaded, so it
 // opens again after a refresh or a new sign-in, but not each time the player comes back to Home.
 let shownFor = ''
@@ -153,7 +170,8 @@ let celebratedFor = ''
 const visit = (day) => `${window.localStorage.getItem('p4p_customer_token')}:${day}`
 
 // On the player's home page while the Daily Spin is on. The wheel opens by itself when the player
-// signs in or opens the app, until that day's spin is taken; the card opens it again.
+// signs in or opens the app, until that day's spin is taken; the line in the mini games banner, or the card where a game room
+// has no such banner, opens it again.
 export function DailySpinHome({ onWon }) {
   const { features } = useRoomFeatures('customer')
   const on = features.daily_spin === true
@@ -168,6 +186,7 @@ export function DailySpinHome({ onWon }) {
   const [missionsNext, setMissionsNext] = useState(false)
   const [missions, setMissions] = useState([])
   const here = useRef(false)
+  const slot = useSyncExternalStore(spinSlot.subscribe, spinSlot.get)
   // "Get the best experience" and "Please verify your birthday again" go first; the wheel opens when they are closed.
   const setupClear = useSyncExternalStore(setupGate.subscribe, setupGate.isClear)
   const verifyClear = useSyncExternalStore(verifyGate.subscribe, verifyGate.isClear)
@@ -234,19 +253,14 @@ export function DailySpinHome({ onWon }) {
   }
 
   if (!on || !spin) return null
-  const ready = !spin.mine && !spin.soldOut
-  const text = spin.mine ? `You won ${pointsText(spin.mine.points)} today. Next spin tomorrow.` : spin.soldOut ? "Today's points are all gone. Come back tomorrow!" : `One free spin a day. Win up to ${pointsText(topPrize(spin.prizes))}.`
+  const show = () => setOpen(true)
   return (
-    <div className="promo-home spin-home">
-      <button type="button" className={`promo-card spin-card${ready ? ' is-ready' : ''}`} aria-haspopup="dialog" onClick={() => setOpen(true)}>
-        <TilePicture name="spin" className="promo-picture" />
-        <span className="promo-copy"><strong>Daily Spin</strong><span>{text}</span></span>
-        {ready ? <b className="spin-go">Spin now</b> : <Icon name="chevron" className="promo-go" />}
-      </button>
+    <>
+      {slot ? createPortal(<SpinStrip spin={spin} onOpen={show} />, slot) : <SpinCard spin={spin} onOpen={show} />}
       {wheel && <SpinPopup key={spin.day} spin={spin} sound={boardOn} onResult={won} onClose={close} />}
       {prize !== null && !open && <SpinWinPopup points={prize} pointsPerDollar={spin.pointsPerDollar} onClose={() => setPrize(null)} />}
       {boardNext && afterPrize && board && <LeaderboardPopup first={board} onClose={() => setBoardNext(false)} />}
       {missionsNext && !boardNext && afterPrize && missions.length > 0 && <MissionsPopup missions={missions} onClose={() => setMissionsNext(false)} />}
-    </div>
+    </>
   )
 }

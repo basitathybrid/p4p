@@ -47,7 +47,7 @@ async function readPlayers(roomId, period, conn = db) {
     params.push(roomId, value);
   };
   for (const table of ['customer_points_ledger', 'deposit_points', 'daily_spins', 'mini_game_runs']) add(table);
-  for (const table of ['promo_awards', 'feed_comment_awards']) add(table, { only: " AND status = 'given'" });
+  for (const table of ['promo_awards', 'feed_comment_awards', 'manual_points']) add(table, { only: " AND status = 'given'" });
   for (const who of ['inviter', 'friend']) {
     add('referrals', { phone: `${who}_phone`, points: `${who}_points`, at: 'COALESCE(rewarded_at_utc, joined_at_utc)', clock: 'left_at_utc', from: '?', only: " AND status = 'rewarded'" });
   }

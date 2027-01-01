@@ -26,6 +26,8 @@ import { AccountSettings } from '../pages/AccountSettings'
 import { forgetCustomerData, recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { warmGamePictures } from '../../gamePictures'
 import { ChatBox } from '../ui/ChatBox'
+import { LeaderboardPopup } from '../ui/Leaderboard'
+import { openSound } from '../../gorilla/sound'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
 import { installForget, installKnown } from '../../installApp'
 import { loadPush, pausePush } from '../../pushApp'
@@ -146,6 +148,8 @@ function AppShell({ route, messengerOnly, children }) {
     { label: 'Home', picture: homePicture, to: '/customer' },
     { label: 'My Profile & Logins', picture: myProfilePicture, to: '/customer/profile' },
     { label: 'Community Feed', picture: communityFeedPicture, to: '/customer/feed' },
+    // Opens over the page (Damian, 2027-01-01: "available to look at all month we can add it to profile pic menu").
+    ...(roomFeatures.leaderboard === true ? [{ label: 'Leaderboard', picture: PICTURES.trophy, to: '/customer/leaderboard', open: () => { openSound(); setBoardOpen(true) } }] : []),
     { label: 'Transactions', picture: transactionsPicture, to: '/customer/transactions' },
     { label: 'Daily Missions', picture: dailyMissionsPicture, to: '/customer/missions' },
     { label: 'Claim Game Credit', picture: claimCreditPicture, to: '/customer/game-credit' },
@@ -265,6 +269,7 @@ function AppShell({ route, messengerOnly, children }) {
   const supportChatOn = isOn(roomFeatures, 'support_chat') && !chatLocked && mayUse(access, 'chat')
   // The players' group chat, in a box over the page (ChatBox.jsx): every Chat button opens and closes it.
   const [chatBoxOpen, setChatBoxOpen] = useState(false)
+  const [boardOpen, setBoardOpen] = useState(false)
   const onChatPage = location.pathname.startsWith('/customer/chat')
   const hasChatBox = route === 'customer' && roomFeatures?.group_chat === true && !chatLocked && !onChatPage
   const chatTap = hasChatBox ? (event) => { event.preventDefault(); setMobileNavOpen(false); setChatBoxOpen((open) => !open) } : undefined
@@ -785,6 +790,14 @@ function AppShell({ route, messengerOnly, children }) {
         </span>
       )
     }
+    if (item.open) {
+      return (
+        <button key={item.label} type="button" className="nav-item nav-item-button" aria-haspopup="dialog" onClick={() => { setMobileNavOpen(false); item.open() }}>
+          <span className="nav-icon has-picture"><img src={item.picture} alt="" /></span>
+          <span className="nav-label">{item.label}</span>
+        </button>
+      )
+    }
     return (
       <NavLink
         key={item.label}
@@ -1082,6 +1095,7 @@ function AppShell({ route, messengerOnly, children }) {
             {unreadChatCount > 0 && <em aria-hidden="true">{unreadChatCount > 99 ? '99+' : unreadChatCount}</em>}
           </button>
         )}
+        {boardOpen && <LeaderboardPopup onClose={() => setBoardOpen(false)} />}
         {hasChatBox && chatBoxOpen && (
           <ChatBox
             hidden={mobileNavOpen || menuOpen || notificationsOpen}

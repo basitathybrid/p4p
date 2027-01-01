@@ -5,7 +5,7 @@ import { TierPicture } from './TierPicture'
 import { StaffSection } from './StaffSection'
 import { inSections, useStaffSections } from '../../staffSections'
 import { useAppLayout } from '../layout/AppLayout'
-import { FeedHomeSection } from '../feed/CustomerFeed'
+import { FeedHomeSection } from '../feed/FeedBanner'
 import { useIsMasterSupervisor } from '../../bannerAccess'
 import { isPathOn, useRoomFeatures } from '../../roomFeatures'
 

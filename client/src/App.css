@@ -294,6 +294,9 @@ button {
   white-space: nowrap;
 }
 
+/* An entry that opens something over the page instead of another page. */
+.nav-item-button { width: 100%; border: 0; background: transparent; font-family: inherit; text-align: left; cursor: pointer; }
+
 .nav-item.nav-item-long-label {
   height: auto;
   min-height: 40px;

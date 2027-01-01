@@ -1,6 +1,7 @@
 /* The mini games banner on Home. Every size follows the banner's own width (cqw), so it is the same
    picture on a small phone and on a computer. Only transform and opacity move. */
-.mg-banner { position: relative; isolation: isolate; box-sizing: border-box; width: 100%; min-width: 0; overflow: hidden; container-type: inline-size; aspect-ratio: 1290 / 929; border: 2px solid #e9b04a; border-radius: 19px; background: #10041f; box-shadow: 0 0 6px rgba(255, 190, 70, .55), 0 0 20px rgba(255, 160, 40, .28); color: #fff; font-family: 'Manrope', Arial, sans-serif; }
+.mg-banner { position: relative; isolation: isolate; box-sizing: border-box; width: 100%; min-width: 0; overflow: hidden; container-type: inline-size; border: 2px solid #e9b04a; border-radius: 19px; background: #10041f; box-shadow: 0 0 6px rgba(255, 190, 70, .55), 0 0 20px rgba(255, 160, 40, .28); color: #fff; font-family: 'Manrope', Arial, sans-serif; }
+.mg-scene { position: relative; isolation: isolate; aspect-ratio: 1290 / 929; }
 .dashboard-inner > .mg-banner { margin-bottom: 16px; }
 .mg-banner picture, .mg-banner picture img { position: absolute; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; object-fit: cover; }
 .mg-all { position: absolute; inset: 0; }
@@ -37,7 +38,7 @@
 
 /* Tablets, phones held sideways and computers: the words and the button on the left, the fighters beside them. */
 @media (min-width: 700px) {
-  .mg-banner { aspect-ratio: 2400 / 774; }
+  .mg-scene { aspect-ratio: 2400 / 774; }
   .mg-words { top: 3.6cqw; left: 3cqw; }
   .mg-top { gap: .8cqw; font-size: max(10px, 1.45cqw); }
   .mg-words h2 { margin-top: .9cqw; }

@@ -83,6 +83,7 @@ const config = {
       Me: `${ROOT_URL}bonus/me`,
       Player: (phone) => `${ROOT_URL}bonus/players/${encodeURIComponent(phone)}`,
     },
+    ManualPoints: (phone) => `${ROOT_URL}supervisor/manual-points/players/${encodeURIComponent(phone)}`,
     Leaderboard: {
       Board: (period) => `${ROOT_URL}leaderboard?period=${period}`,
       Photo: (period, id) => `${ROOT_URL}leaderboard/photo/${period}/${id}`,

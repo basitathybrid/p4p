@@ -1,0 +1,24 @@
+/* The Daily Spin line at the bottom of the mini games banner. --u is a hundredth of the banner's
+   width on phones; on wider screens it stops growing, so the line stays slim. */
+.ss { --u: 1cqw; position: relative; display: flex; align-items: center; gap: calc(var(--u) * 2.6); box-sizing: border-box; width: 100%; height: calc(var(--u) * 17); margin: 0; padding: 0 calc(var(--u) * 3.4) 0 calc(var(--u) * 3); overflow: hidden; border: 0; border-top: max(1px, calc(var(--u) * .3)) solid #e9b04a; border-radius: 0; background: radial-gradient(60% 150% at 14% 60%, rgba(176, 60, 255, .5), transparent 70%), linear-gradient(100deg, #2c0c5c, #3a1178 45%, #1c0740); color: #fff; font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.ss:focus-visible { outline: 3px solid #fff; outline-offset: -4px; }
+.ss-wheel { flex: none; width: auto; height: 94%; overflow: visible; filter: drop-shadow(0 0 calc(var(--u) * 1.1) rgba(255, 176, 50, .5)); }
+.ss.is-ready .ss-rotor { animation: ss-turn 9s cubic-bezier(.45, 0, .2, 1) infinite; }
+.ss-copy { display: grid; flex: 1; gap: calc(var(--u) * .7); min-width: 0; padding-left: calc(var(--u) * 2.6); border-left: 1px solid rgba(190, 120, 255, .55); line-height: 1.1; }
+.ss-copy strong { width: fit-content; background: linear-gradient(180deg, #ffeaa6 15%, #f6b73a 80%); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: calc(var(--u) * 4.3); font-weight: 800; letter-spacing: -.01em; text-transform: uppercase; }
+.ss-copy > span { font-size: max(11px, calc(var(--u) * 3.7)); font-weight: 600; letter-spacing: -.015em; }
+.ss-copy b { color: #ffc93f; font-size: 1.14em; font-weight: 800; }
+.ss-next { display: inline-flex; flex: none; align-items: center; gap: calc(var(--u) * 1.7); padding: calc(var(--u) * 1.5) calc(var(--u) * 2.6); border: 1px solid #9a4df0; border-radius: calc(var(--u) * 3.2); background: rgba(20, 3, 48, .5); font-size: max(10px, calc(var(--u) * 2.9)); font-weight: 600; line-height: 1.2; white-space: nowrap; }
+.ss-next > span { padding-left: calc(var(--u) * 1.7); border-left: 1px solid rgba(190, 120, 255, .55); }
+.ss-next b { display: block; font-weight: 800; }
+.ss-clock { flex: none; width: calc(var(--u) * 5); height: calc(var(--u) * 5); color: #ffcf56; }
+.ss-go { position: relative; flex: none; overflow: hidden; padding: calc(var(--u) * 2.1) calc(var(--u) * 3.6); border-radius: calc(var(--u) * 2.2); background: linear-gradient(180deg, #fff0ae, #ffcf56 45%, #f0a52a); box-shadow: 0 calc(var(--u) * .5) 0 #a4650f, 0 0 calc(var(--u) * 3) rgba(255, 196, 70, .5); color: #26074f; font-size: max(12px, calc(var(--u) * 3.7)); font-weight: 800; line-height: 1; text-transform: uppercase; white-space: nowrap; }
+
+@media (min-width: 700px) {
+  .ss { --u: clamp(3.6px, .44cqw, 5.2px); padding: 0 3cqw; gap: calc(var(--u) * 3.4); }
+  .ss-copy { padding-left: calc(var(--u) * 3.4); }
+}
+@media (hover: hover) { .ss:hover { filter: brightness(1.1); } }
+
+@keyframes ss-turn { 0%, 45% { transform: rotate(0); } 100% { transform: rotate(720deg); } }
+@media (prefers-reduced-motion: reduce) { .ss.is-ready .ss-rotor { animation: none; } }

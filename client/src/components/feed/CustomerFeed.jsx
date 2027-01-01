@@ -2,17 +2,14 @@ import { staffPath } from '../../staffRole'
 import { recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import { useRemembered } from '../../useRemembered'
-import { useStaffRemembered } from '../../staffMemory'
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
-import communityFeedPicture from '../../assets/gold/community.png'
 import { feedRequest } from '../../feedApi'
 import { notifyAuditLogUpdated } from '../../auditEvents'
 import { FeedEmpty, FeedPageHead, FeedPicture } from './FeedPicture'
 import { CommentComposer, FeedAvatar, FeedComment, FeedGallery, FeedPost, LoadMore, PostComposer } from './Feed'
-import { isOn, useRoomFeatures } from '../../roomFeatures'
 import { useRefreshes } from '../../live'
 
 const ROLE = 'customer'
@@ -42,89 +39,13 @@ function usePhotoChanges() {
   return changes
 }
 
-// A supervisor's answers are kept apart from a player's.
-function useRememberedFor(role, key, initial = null) {
-  const player = useRemembered(key, initial)
-  const staff = useStaffRemembered(role, key, initial)
-  return role === ROLE ? player : staff
-}
-
 function useViewer(role = ROLE) {
-  const [viewer, setViewer] = useRememberedFor(role, 'feedViewer')
+  const [viewer, setViewer] = useRemembered('feedViewer')
   const photoChanges = usePhotoChanges()
   useEffect(() => {
     feedRequest(role, '/my-posts').then((data) => setViewer(data.viewer)).catch(() => {})
   }, [role, photoChanges, setViewer])
   return viewer
-}
-
-// Home page box: the newest post with its latest comments, plus links to the feed.
-// Members see it on their home; supervisors see it on theirs, linking to the Community Feed page.
-// Nothing at all while the platform owner has the Community Feed switched off for this room.
-export function FeedHomeSection({ role = ROLE }) {
-  const { features } = useRoomFeatures(role)
-  return isOn(features, 'community_feed') ? <FeedHomeSectionContent role={role} /> : null
-}
-
-function FeedHomeSectionContent({ role }) {
-  const [state, setState] = useRememberedFor(role, 'feedHome', { loading: true, posts: [], newCount: 0, hasMore: false, error: '' })
-  const [waiting, setWaiting] = useRememberedFor(role, 'feedWaiting', 0)
-  const viewer = useViewer(role)
-  const photoChanges = usePhotoChanges()
-  const refreshes = useRefreshes()
-  const isStaff = role === 'supervisor'
-  const feedLink = isStaff ? staffPath('/supervisor/community') : '/customer/feed'
-
-  useEffect(() => {
-    if (!isStaff) return
-    feedRequest(role, '/manage/summary').then((data) => setWaiting(data.pendingPosts + data.openReports)).catch(() => {})
-  }, [isStaff, role, setWaiting])
-
-  useEffect(() => {
-    let alive = true
-    feedRequest(role, '/posts')
-      .then((data) => { if (alive) setState({ loading: false, posts: data.posts, newCount: data.newCount, hasMore: data.hasMore, error: '' }) })
-      .catch((error) => { if (alive) setState((previous) => (previous.loading ? { ...previous, loading: false, error: error.message } : previous)) })
-    return () => { alive = false }
-  }, [role, photoChanges, setState, refreshes])
-
-  if (state.error) return null
-  const [latest, ...rest] = state.posts
-  const older = rest.length + (state.hasMore ? 1 : 0)
-  return (
-    <section className="feed-home" aria-labelledby="feed-home-title">
-      <div className="feed-home-head">
-        <h2 id="feed-home-title" className="has-heading-picture"><span className="stat-picture heading-picture"><img src={communityFeedPicture} alt="" /></span> Community feed</h2>
-        {state.newCount > 0 && <span className="feed-new">{state.newCount}<span className="feed-new-word"> new</span></span>}
-        <Link to={feedLink}>See all posts <Icon name="arrowRight" /></Link>
-      </div>
-      {isStaff && waiting > 0 && (
-        <Link to={staffPath('/supervisor/community?tab=approvals')} className="feed-waiting">
-          <span className="feed-waiting-count">{waiting}</span>
-          <span className="feed-waiting-copy"><b>Waiting for you</b><small>Member posts and reports to review</small></span>
-          <span className="feed-waiting-go">Review →</span>
-        </Link>
-      )}
-      <ShareBar role={role} author={viewer} to={isStaff ? staffPath('/supervisor/community') : undefined} />
-      {state.loading && <GlobalLoader message="Loading posts..." />}
-      {!state.loading && !latest && <div className="feed-empty">No posts yet. Be the first to share something!</div>}
-      {latest && (
-        <FeedPost
-          role={role}
-          post={latest}
-          isNew={state.newCount > 0}
-          inlineComments
-          commentsLink={`${feedLink}/${latest.id}`}
-          onDeleted={() => setState((previous) => ({ ...previous, posts: previous.posts.slice(1) }))}
-        />
-      )}
-      {older > 0 && (
-        <Link to={feedLink} className="feed-older">
-          {state.hasMore ? 'Older posts' : `${rest.length} older post${rest.length === 1 ? '' : 's'}`} · See all posts
-        </Link>
-      )}
-    </section>
-  )
 }
 
 function CustomerFeed() {

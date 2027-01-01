@@ -2375,6 +2375,29 @@ const MIGRATIONS = [
       await conn.query("INSERT IGNORE INTO game_room_features (game_room_id, feature_key, enabled) SELECT id, 'leaderboard', 1 FROM game_rooms WHERE id = 1");
     },
   },
+  {
+    // Points a grandmaster gives by hand (manualPoints.js). request_key: the same tap counts once.
+    id: '104_manual_points',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS manual_points (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        game_room_id INT UNSIGNED NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        points INT UNSIGNED NOT NULL,
+        note VARCHAR(120) NOT NULL DEFAULT '',
+        status ENUM('given', 'taken_back') NOT NULL DEFAULT 'given',
+        given_by VARCHAR(255) NOT NULL,
+        request_key VARCHAR(64) NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        taken_back_by VARCHAR(255) NULL,
+        taken_back_at DATETIME NULL,
+        UNIQUE KEY uq_manual_points_request (request_key),
+        KEY idx_manual_points_player (phone, game_room_id),
+        KEY idx_manual_points_room (game_room_id, created_at),
+        CONSTRAINT fk_manual_points_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

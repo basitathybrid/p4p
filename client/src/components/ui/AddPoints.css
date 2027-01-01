@@ -1,0 +1,29 @@
+/* Points a grandmaster adds by hand (AddPoints.jsx). */
+.ap-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; margin: 0 0 14px; padding: 0 20px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #a855f7, #7a22e0); color: #fff; font: 800 14px 'Manrope', Arial, sans-serif; cursor: pointer; }
+.ap-open svg { width: 18px; height: 18px; color: #ffd95a; }
+.add-points .popup-card { padding: 22px 20px 20px; text-align: left; }
+.add-points h2 { margin: 0 44px 4px 0; font-size: 21px; font-weight: 800; }
+.ap-who { display: flex; flex-wrap: wrap; gap: 2px 10px; margin: 0 40px 14px 0; font-size: 14px; overflow-wrap: anywhere; }
+.ap-who span { color: #ffd95a; }
+.add-points form { display: grid; gap: 6px; }
+.add-points label { display: grid; gap: 5px; color: #e3d8f5; font-size: 13px; font-weight: 700; grid-template-columns: auto 1fr; }
+.add-points label small { color: #b9a5dc; font-size: 12px; font-weight: 500; }
+.add-points input { grid-column: 1 / -1; box-sizing: border-box; width: 100%; height: 46px; padding: 0 14px; border: 1px solid rgba(190, 130, 255, .5); border-radius: 12px; background: #12032a; color: #fff; font: 700 16px 'Manrope', Arial, sans-serif; }
+.add-points input::placeholder { color: #8d78b3; font-weight: 500; }
+.add-points input:focus { border-color: #c98bff; outline: none; box-shadow: 0 0 0 3px rgba(168, 85, 247, .35); }
+.ap-worth { min-height: 18px; margin: 0 0 6px; color: #ffd95a; font-size: 13px; font-weight: 700; }
+.ap-add { min-height: 46px; margin-top: 10px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #a855f7, #7a22e0); color: #fff; font: 800 15px 'Manrope', Arial, sans-serif; cursor: pointer; }
+.ap-add:disabled { opacity: .55; cursor: default; }
+:is(.ap-open, .ap-add, .ap-list button):focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+.ap-message { margin: 10px 0 0; color: #7ff0ac; font-size: 13.5px; font-weight: 700; text-align: center; }
+.ap-message:empty { display: none; }
+.ap-message.is-bad { color: #ffa7af; }
+.ap-list { margin-top: 14px; border-top: 1px solid rgba(190, 130, 255, .3); }
+.ap-list h3 { margin: 12px 0 4px; font-size: 14px; }
+.ap-list ul { margin: 0; padding: 0; list-style: none; }
+.ap-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 7px 0; font-size: 13.5px; }
+.ap-list li > span { min-width: 0; overflow-wrap: anywhere; }
+.ap-list small { display: block; color: #b9a5dc; font-size: 12px; }
+.ap-list button { flex: none; min-height: 36px; padding: 0 13px; border: 1px solid rgba(190, 130, 255, .6); border-radius: 999px; background: transparent; color: #e6d0ff; font: 700 12.5px 'Manrope', Arial, sans-serif; cursor: pointer; }
+.ap-list em { flex: none; color: #b9a5dc; font-size: 12px; font-style: normal; }
+.ap-list .is-back b { opacity: .6; text-decoration: line-through; }

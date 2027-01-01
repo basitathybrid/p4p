@@ -20,10 +20,15 @@ const SOUND_REST_MS = 2500
 const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 const number = (points) => points.toLocaleString('en-US')
 
-// One period's board, or null when it can't be read.
-export function loadBoard(period) {
+// One period's board, or null when it can't be read; `tell` then hears why.
+export function loadBoard(period, tell) {
   return fetch(config.REST_API.Leaderboard.Board(period), { cache: 'no-store', headers: { Authorization: `Bearer ${localStorage.getItem('p4p_customer_token')}` } })
-    .then((response) => (response.ok ? response.json() : null))
+    .then(async (response) => {
+      const data = await response.json()
+      if (response.ok) return data
+      tell?.(data.message)
+      return null
+    })
     .then((data) => (data ? { period: data.period, players: data.players, me: data.me } : null))
     .catch(() => null)
 }
@@ -108,10 +113,13 @@ const Row = ({ player, period, index }) => (
 
 // Right after the Daily Spin: light sweeps over the page, the board lands, and the best three come up
 // one after another, with sound. `first` is this week's board; the other two are read when asked for.
+// Without `first` (from the menu) this week's is read here.
 export function LeaderboardPopup({ first, onClose }) {
-  const [period, setPeriod] = useState(first.period)
-  const [boards, setBoards] = useState({ [first.period]: first })
+  const [period, setPeriod] = useState(first?.period || 'week')
+  const [boards, setBoards] = useState(first ? { [first.period]: first } : {})
   const [failed, setFailed] = useState(false)
+  const [why, setWhy] = useState('')
+  const show = (next) => loadBoard(next, setWhy).then((loaded) => { if (loaded) setBoards((all) => ({ ...all, [next]: loaded })); else setFailed(next) })
   const [moved, setMoved] = useState(false)
   const hush = useRef(null)
   const list = useRef(null)
@@ -133,6 +141,8 @@ export function LeaderboardPopup({ first, onClose }) {
     return () => { gone = true; hush.current?.(); hush.current = null }
   }, [board, moved, times])
   useEffect(() => () => restSound(), [])
+  const fromMenu = useRef(!first)
+  useEffect(() => { if (fromMenu.current) { fromMenu.current = false; show('week') } }, [])
 
   const choose = (next) => {
     if (next === period) return
@@ -141,7 +151,7 @@ export function LeaderboardPopup({ first, onClose }) {
     setPeriod(next)
     setFailed(false)
     if (list.current) list.current.scrollTop = 0
-    if (!boards[next]) loadBoard(next).then((loaded) => { if (loaded) setBoards((all) => ({ ...all, [next]: loaded })); else setFailed(next) })
+    if (!boards[next]) show(next)
   }
 
   const style = Object.fromEntries(Object.entries(times).map(([name, seconds]) => [`--t-${name.toLowerCase()}`, `${seconds}s`]))
@@ -155,7 +165,7 @@ export function LeaderboardPopup({ first, onClose }) {
       </div>
       <div key={period} className="board-body" style={style} aria-busy={!board && !failed}>
         {board && !players.length && <p className="board-empty">No points yet. Be the first one here!</p>}
-        {!board && failed === period && <p className="board-empty" role="alert">Unable to load the leaderboard. Please try again later.</p>}
+        {!board && failed === period && <p className="board-empty" role="alert">{why || 'Unable to load the leaderboard. Please try again later.'}</p>}
         {players.length > 0 && <Podium players={players} period={period} times={times} />}
         {players.length > 0 && (
           <div className="board-list">
