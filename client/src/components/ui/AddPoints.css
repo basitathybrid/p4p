@@ -1,4 +1,5 @@
 /* Points a grandmaster adds by hand (AddPoints.jsx). */
+.ap-row { display: flex; flex-wrap: wrap; gap: 0 10px; }
 .ap-open { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; margin: 0 0 14px; padding: 0 20px; border: 0; border-radius: 999px; background: linear-gradient(180deg, #a855f7, #7a22e0); color: #fff; font: 800 14px 'Manrope', Arial, sans-serif; cursor: pointer; }
 .ap-open svg { width: 18px; height: 18px; color: #ffd95a; }
 .add-points .popup-card { padding: 22px 20px 20px; text-align: left; }

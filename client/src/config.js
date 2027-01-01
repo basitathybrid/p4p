@@ -228,6 +228,7 @@ const config = {
     },
     MonthlyBoard: `${ROOT_URL}supervisor/monthly-board`,
     DoubleAccounts: `${ROOT_URL}supervisor/double-accounts`,
+    RoomAssign: (phone) => `${ROOT_URL}supervisor/room-assign/${encodeURIComponent(phone)}`,
     PayfeSync: {
       Status: `${ROOT_URL}payfe-sync/status`,
       Run: `${ROOT_URL}payfe-sync/run`,

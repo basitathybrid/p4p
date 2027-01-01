@@ -1,0 +1,24 @@
+/* "Assign game room", the grandmaster's pop-up (AssignRoom.jsx); the rest is AddPoints.css. */
+.assign-room .ar-rooms { display: grid; gap: 7px; min-width: 0; margin: 0; padding: 0; border: 0; }
+.ar-rooms legend { margin: 0 0 8px; padding: 0; color: #e3d8f5; font-size: 13px; font-weight: 700; }
+.assign-room .ar-rooms label { display: flex; align-items: center; gap: 11px; min-height: 52px; padding: 7px 12px; border: 1px solid rgba(190, 130, 255, .4); border-radius: 12px; background: #1a0836; cursor: pointer; }
+.assign-room .ar-rooms label.is-on { border-color: #c98bff; background: #35136a; }
+.assign-room .ar-rooms label:focus-within { box-shadow: 0 0 0 3px rgba(168, 85, 247, .35); }
+.assign-room .ar-rooms label:has(:disabled) { opacity: .6; cursor: default; }
+.assign-room .ar-rooms input { flex: none; grid-column: auto; width: 20px; height: 20px; margin: 0; padding: 0; accent-color: #a855f7; }
+.ar-rooms span { min-width: 0; overflow-wrap: anywhere; }
+.ar-rooms b { display: block; color: #fff; font-size: 14.5px; }
+.assign-room .ar-rooms small { display: block; }
+.ar-ids { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 10px; margin-top: 8px; }
+.ar-note { margin: 8px 0 0; color: #ffd95a; font-size: 13.5px; font-weight: 700; line-height: 1.4; }
+.ar-note.is-warn { color: #ffc27a; }
+.assign-room .ap-add { padding: 8px 16px; overflow-wrap: anywhere; }
+.ar-other { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 10px; padding: 7px 0; }
+.ar-other p { flex: 1 1 130px; min-width: 0; margin: 0; font-size: 14px; overflow-wrap: anywhere; }
+.ar-other button { min-height: 42px; }
+.ar-sure { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 8px; padding: 11px 12px; border: 1px solid rgba(255, 120, 135, .55); border-radius: 12px; background: #2b0a1f; }
+.assign-room .ar-sure p { flex: 1 1 100%; font-size: 13.5px; line-height: 1.45; }
+.ar-sure p b { color: #ffc27a; }
+.assign-room .ar-sure button { flex: 1 1 110px; min-height: 44px; }
+.assign-room .ar-sure .is-delete { border-color: #e0455c; background: #c2314a; color: #fff; }
+.assign-room .ar-other button:disabled { opacity: .5; cursor: default; }

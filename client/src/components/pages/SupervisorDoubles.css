@@ -25,3 +25,4 @@
 .dbl-player dd small { color: #c9b4e6; font-size: .78rem; font-weight: 600; }
 .app-shell .dbl-held { margin: 0; color: #ffc27a; font-size: .8rem; line-height: 1.4; }
 .app-shell .dbl-player .gc-btn { width: 100%; min-height: 42px; margin-top: auto; }
+.app-shell .dbl-player .dbl-assign { width: 100%; margin: 10px 0 0; }

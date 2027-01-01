@@ -4,6 +4,7 @@ import config from '../../config'
 import { notifyAuditLogUpdated, CUSTOMER_STATUS_UPDATED_EVENT } from '../../auditEvents'
 import { StaffBonus } from './BonusRules'
 import { AddPoints } from './AddPoints'
+import { AssignRoom } from './AssignRoom'
 import { StatusBadge } from './Icon'
 import { transactionTone } from '../../playerFilters'
 import { transactionWord } from '../../transactionWords'
@@ -30,7 +31,7 @@ function statusLabel(status) {
   return String(status || '').replaceAll('_', ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
 }
 
-export function CustomerUsageProfile({ phone, role, disabled = false }) {
+export function CustomerUsageProfile({ phone, role, disabled = false, onGone }) {
   const [profile, setProfile] = useState(null)
   const [page, setPage] = useState(1)
   const [loading, setLoading] = useState(false)
@@ -107,7 +108,12 @@ export function CustomerUsageProfile({ phone, role, disabled = false }) {
 
       {error && <div className="status-banner error">{error}</div>}
       <StaffBonus phone={phone} role={role} />
-      {role === 'supervisor' && !disabled && profile?.application?.status === 'approved' && <AddPoints key={phone} phone={phone} name={profile.application.name} />}
+      {role === 'supervisor' && profile?.application && (
+        <div className="ap-row" key={phone}>
+          {!disabled && profile.application.status === 'approved' && <AddPoints phone={phone} name={profile.application.name} />}
+          <AssignRoom phone={phone} name={profile.application.name} onGone={onGone} />
+        </div>
+      )}
       <div className="summary-grid internal-usage-grid">
         <div><span>Current Tier</span><strong>{usage.rewardTier || 'Bronze'}</strong></div>
         <div><span>Game Room Deposits</span><strong>{formatCurrency(usage.lifetimeVolume)}</strong><small>All time</small></div>

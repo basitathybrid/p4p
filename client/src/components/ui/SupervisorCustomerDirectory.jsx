@@ -420,7 +420,7 @@ export function SupervisorCustomerDirectory({ titled = true }) {
               </div>
             )}
             {profileStatus.message && <div className={`status-banner ${profileStatus.type}`} role="alert">{profileStatus.message}</div>}
-            <CustomerUsageProfile phone={selectedCustomer.phone} role="supervisor" disabled={selectedCustomer.disabled} />
+            <CustomerUsageProfile phone={selectedCustomer.phone} role="supervisor" disabled={selectedCustomer.disabled} onGone={() => onDeleted(selectedCustomer)} />
             <SupervisorMissionRewards key={selectedCustomer.phone} phone={selectedCustomer.phone} />
           </section>
         </div>

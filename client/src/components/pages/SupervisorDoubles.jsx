@@ -8,6 +8,7 @@ import { useRoomFeatures } from '../../roomFeatures'
 import { useStaffRemembered } from '../../staffMemory'
 import { findDoubles } from '../../doubleAccounts'
 import { AppLayout } from '../layout/AppLayout'
+import { AssignRoom } from '../ui/AssignRoom'
 import { StaffTitle } from '../ui/PageTitle'
 import { StaffSearch } from '../ui/StaffSearch'
 import { formatPhone } from '../ui/SupervisorCustomerDirectory'
@@ -36,11 +37,12 @@ function Room({ room, opening, onOpen }) {
   )
 }
 
-function Player({ player, opening, onOpen }) {
+function Player({ player, opening, onOpen, onDone }) {
   return (
     <article className="dbl-player">
       <h2>{player.name} <small>{formatPhone(player.phone)}</small></h2>
       <ul>{player.rooms.map((room) => <Room key={room.id} room={room} opening={opening} onOpen={() => onOpen(player, room)} />)}</ul>
+      <AssignRoom phone={player.phone} name={player.name} className="ap-open dbl-assign" onDone={onDone} />
     </article>
   )
 }
@@ -89,16 +91,15 @@ export function SupervisorDoublesPage() {
               <details className="dbl-how">
                 <summary>How to merge a player</summary>
                 <ol>
-                  <li>Choose the game room the player keeps.</li>
-                  <li>Open the player in that room and tap <b>Add points</b>. Add the points from the other room.</li>
-                  <li>Set the tier there by hand if the other room’s tier was higher.</li>
-                  <li>Only then open the player in the other room and delete them. This cannot be undone.</li>
+                  <li>Tap <b>Assign game room</b> under the player and choose the room they keep.</li>
+                  <li>Their points and the higher tier move there by themselves.</li>
+                  <li>Then tap <b>Delete other account</b>. This cannot be undone.</li>
                   <li>Tell the player to send new loads to the room they keep. Loads to the other room no longer count.</li>
                 </ol>
               </details>
               <StaffSearch value={search} onChange={setSearch} label="Search name, phone or ID" />
               {shown.length === 0 && <p className="gc-muted">No player found.</p>}
-              <div className="dbl-list">{shown.map((player) => <Player key={player.phone} player={player} opening={opening && (opening.phone === player.phone ? opening.id : -1)} onOpen={open} />)}</div>
+              <div className="dbl-list">{shown.map((player) => <Player key={player.phone} player={player} opening={opening && (opening.phone === player.phone ? opening.id : -1)} onOpen={open} onDone={load} />)}</div>
             </>
           )}
         </div>

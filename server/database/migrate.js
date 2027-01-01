@@ -2505,6 +2505,24 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Points that went along when a grandmaster put a player in another game room (roomAssign.js): one row in
+    // each room, below zero where they came from. other_room_id has no key: that room may be deleted later.
+    id: '109_moved_points',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS moved_points (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        game_room_id INT UNSIGNED NOT NULL,
+        phone VARCHAR(20) NOT NULL,
+        points BIGINT NOT NULL,
+        other_room_id INT UNSIGNED NOT NULL,
+        moved_by VARCHAR(255) NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        KEY idx_moved_points_player (phone, game_room_id),
+        CONSTRAINT fk_moved_points_room FOREIGN KEY (game_room_id) REFERENCES game_rooms(id)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

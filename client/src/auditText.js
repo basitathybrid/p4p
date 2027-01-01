@@ -1,7 +1,7 @@
 // Turns the audit log's records into plain words (SupervisorAuditLog.jsx).
 
 const WORDS = { id: 'ID', ids: 'IDs', payfe: 'PayFe', csv: 'CSV', p3m: 'P3M' }
-const NAMES = { bytes: 'Picture size', playerId: 'Player ID', playerMobileId: 'Mobile ID', fullName: 'Name', newPhone: 'New number', roomCode: 'Gameroom ID', gameRoom: 'Game room', pointsLost: 'Points lost', eventKey: '' }
+const NAMES = { bytes: 'Picture size', playerId: 'Player ID', playerMobileId: 'Mobile ID', fullName: 'Name', newPhone: 'New number', roomCode: 'Gameroom ID', gameRoom: 'Game room', newTier: 'New tier', pointsLost: 'Points lost', eventKey: '' }
 const TARGETS = { customer: 'Player', basic_user: 'Basic user', supervisor: 'Supervisor' }
 
 const TYPED = new Set(['username', 'name', 'title', 'message', 'text', 'nickname', 'author', 'fileName', 'plannedBy'])

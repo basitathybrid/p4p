@@ -39,6 +39,7 @@ test('the chart has a point for every hour, day or week, also the empty ones', (
 test('every table that gives points is counted here too', () => {
   const summary = readFileSync(`${__dirname}/gameCredit.js`, 'utf8').split('async function getPointsSummary')[1].split('AS earned')[0];
   const tables = new Set([...summary.matchAll(/FROM (\w+)/g)].map((found) => found[1]));
-  for (const known of ['cashback_deposits', 'cashback_payments', 'game_credit_settings']) tables.delete(known);
+  // Points moved from another game room (roomAssign.js) were given there, so they are not given again.
+  for (const known of ['cashback_deposits', 'cashback_payments', 'game_credit_settings', 'moved_points']) tables.delete(known);
   assert.deepEqual([...tables].sort(), [...new Set(POINTS.map((point) => point.table))].sort());
 });
