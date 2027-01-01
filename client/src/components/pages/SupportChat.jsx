@@ -29,6 +29,7 @@ function withInboxTimes(rows) {
     ...row,
     lastMessageAtMs: row.lastMessageSecondsAgo === null || row.lastMessageSecondsAgo === undefined ? null : now - row.lastMessageSecondsAgo * 1000,
     waitingSinceMs: row.waitingSeconds === null || row.waitingSeconds === undefined ? null : now - row.waitingSeconds * 1000,
+    strikeSinceMs: row.strikeSeconds === null || row.strikeSeconds === undefined ? null : now - row.strikeSeconds * 1000,
   }))
 }
 

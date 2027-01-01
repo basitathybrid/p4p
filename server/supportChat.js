@@ -10,7 +10,7 @@ const { isFeatureOn } = require('./roomFeatures');
 const { chosenRoom, roomIdsOf, searchDigits, searchWords, staffRooms, staffTitle } = require('./staffRooms');
 const { CARDS, readNeeds } = require('./accountNeeds');
 const { addChatHelp, openHelp, forStaff, chatsNeedingHelp } = require('./chatHelp');
-const { addChatStrikes, presence } = require('./chatStrikes');
+const { QUIET_MINUTES, addChatStrikes, presence } = require('./chatStrikes');
 const { router: savedRepliesRouter } = require('./savedReplies');
 const { storeChatAttachment, readChatAttachment, readChatAttachmentPart, removeChatAttachment } = require('./services/chatAttachmentStorage');
 
@@ -399,7 +399,14 @@ async function listConversations({ roomIds, before = Number.MAX_SAFE_INTEGER, wo
              FROM support_messages w
              WHERE w.game_room_id = m.game_room_id AND w.customer_phone <=> m.customer_phone AND w.anonymous_session_id <=> m.anonymous_session_id
                AND w.sender_role IN ('customer', 'anonymous') AND w.id > COALESCE(latest.last_staff_id, 0)
-               AND w.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)) AS waitingSeconds
+               AND w.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)) AS waitingSeconds,
+            (SELECT TIMESTAMPDIFF(SECOND, MAX(w.created_at), NOW())
+             FROM support_messages w
+             WHERE w.game_room_id = m.game_room_id AND w.customer_phone = m.customer_phone AND w.sender_role = 'customer'
+               AND w.id > COALESCE(latest.last_staff_id, 0) AND w.created_at >= DATE_SUB(NOW(), INTERVAL ${QUIET_MINUTES} MINUTE)
+               AND NOT EXISTS (SELECT 1 FROM support_messages earlier
+                 WHERE earlier.game_room_id = w.game_room_id AND earlier.customer_phone = w.customer_phone AND earlier.sender_role = 'customer'
+                   AND earlier.id < w.id AND earlier.id > COALESCE(latest.last_staff_id, 0) AND earlier.created_at > DATE_SUB(w.created_at, INTERVAL ${QUIET_MINUTES} MINUTE))) AS strikeSeconds
      FROM support_messages m LEFT JOIN applications a ON a.phone = m.customer_phone AND a.game_room_id = m.game_room_id
      JOIN game_rooms room ON room.id = m.game_room_id
      JOIN (SELECT game_room_id, customer_phone, anonymous_session_id, MAX(id) AS last_id,
@@ -413,7 +420,8 @@ async function listConversations({ roomIds, before = Number.MAX_SAFE_INTEGER, wo
   );
   // Ages come from the database clock, so they stay right whatever time zone the
   // database or this server runs in. waitingSeconds: how long the customer's oldest
-  // unanswered message has waited for a staff reply (null when nothing is waiting).
+  // unanswered message has waited for a staff reply (null when nothing is waiting). strikeSeconds: the same
+  // for the 5-minute strikes, where a message after a long quiet time starts again (chatStrikes.js).
   const conversations = rows.slice(0, limit).map((row) => ({
     ...row,
     roomId: Number(row.roomId),
@@ -423,6 +431,7 @@ async function listConversations({ roomIds, before = Number.MAX_SAFE_INTEGER, wo
       ? null : Math.max(0, Number(row.lastMessageSecondsAgo)),
     waitingSeconds: row.waitingSeconds === null || row.waitingSeconds === undefined
       ? null : Math.max(0, Number(row.waitingSeconds)),
+    strikeSeconds: row.strikeSeconds === null || row.strikeSeconds === undefined ? null : Math.max(0, Number(row.strikeSeconds)),
     isActive: row.isAnonymous ? isAnonymousSessionActive(anonymousSessionId(row.phone)) : true,
   }));
   return { conversations, hasMore: rows.length > limit };

@@ -130,8 +130,8 @@ export const REPLY_WARNING_SECONDS = 4 * 60
 // account and chats that wait for a manager never give a strike.
 export function waitWarning(conversations, now) {
   const late = conversations
-    .filter((item) => item.waitingSinceMs !== null && !item.isAnonymous && !item.needsManager)
-    .map((item) => ({ item, waited: Math.floor((now - item.waitingSinceMs) / 1000) }))
+    .filter((item) => item.strikeSinceMs !== null && !item.isAnonymous && !item.needsManager)
+    .map((item) => ({ item, waited: Math.floor((now - item.strikeSinceMs) / 1000) }))
     .filter(({ waited }) => waited >= REPLY_WARNING_SECONDS && waited < REPLY_STRIKE_SECONDS)
     .sort((a, b) => b.waited - a.waited)
   if (!late.length) return null

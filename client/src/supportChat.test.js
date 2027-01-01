@@ -98,7 +98,7 @@ test('sending a file says how far it is, and why it was not sent', async () => {
 
 test('the strike warning shows in the last minute, for the longest wait, and not for a manager\'s chat', () => {
   const now = 1_000_000_000
-  const wait = (name, seconds, more = {}) => ({ name, waitingSinceMs: seconds === null ? null : now - seconds * 1000, ...more })
+  const wait = (name, seconds, more = {}) => ({ name, strikeSinceMs: seconds === null ? null : now - seconds * 1000, ...more })
   assert.equal(waitWarning([wait('a', 239), wait('b', 300), wait('c', null)], now), null)
   assert.equal(waitWarning([wait('a', 250, { needsManager: true }), wait('b', 250, { isAnonymous: 1 })], now), null)
   const warning = waitWarning([wait('a', 241), wait('b', 270), wait('c', 20)], now)

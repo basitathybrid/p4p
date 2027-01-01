@@ -1,6 +1,7 @@
 // A player's message has to be answered within 5 minutes (Damian, 2027-01-01: "if a message goes unanswered for
 // 5 minutes on VA side it sends a strike"). The clock starts with the first message after the last staff answer
-// and any staff answer stops it. Only basic users (the VAs) who had the messenger open all that time get the
+// and any staff answer stops it. A player who writes again after 15 quiet minutes starts a new wait: the last
+// "Thank you" of a chat, which nobody answers, must not hide a new question. Only basic users (the VAs) who had the messenger open all that time get the
 // strike (the owner, 2027-01-01: "VAs who are online"); with nobody there it is kept as "nobody online". A chat
 // that was sent on to a manager is the manager's. Only the room's master and the grandmasters see any of this.
 const db = require('./db');
@@ -11,6 +12,8 @@ const { featureOnSql, isOwnerRequest } = require('./roomFeatures');
 const LIMIT_SECONDS = 5 * 60;
 // Older waits are left alone: after a stop of the server nobody gets a strike for something long ago.
 const LATEST_SECONDS = 15 * 60;
+// Messages closer together than this are one wait.
+const QUIET_MINUTES = 15;
 const CHECK_MS = 15 * 1000;
 // Closing the messenger in the last minute does not help, and a page that reconnects stays online.
 const AWAY_MS = 60 * 1000;
@@ -63,7 +66,8 @@ async function giveStrikes({ online = presence, now = Date.now() } = {}) {
      JOIN applications a ON a.phone = m.customer_phone AND a.game_room_id = m.game_room_id AND a.status IN ('approved', 'pending_review')
      WHERE m.sender_role = 'customer' AND m.created_at <= DATE_SUB(NOW(), INTERVAL ${LIMIT_SECONDS} SECOND) AND m.created_at >= DATE_SUB(NOW(), INTERVAL ${LATEST_SECONDS} SECOND)
        AND NOT EXISTS (SELECT 1 FROM support_messages answer WHERE ${sameChat('answer')} AND answer.id > m.id AND answer.sender_role IN ${STAFF})
-       AND COALESCE((SELECT earlier.sender_role FROM support_messages earlier WHERE ${sameChat('earlier')} AND earlier.id < m.id ORDER BY earlier.id DESC LIMIT 1), 'nobody') <> 'customer'
+       AND COALESCE((SELECT earlier.sender_role = 'customer' AND earlier.created_at > DATE_SUB(m.created_at, INTERVAL ${QUIET_MINUTES} MINUTE)
+         FROM support_messages earlier WHERE ${sameChat('earlier')} AND earlier.id < m.id ORDER BY earlier.id DESC LIMIT 1), 0) = 0
        AND NOT EXISTS (SELECT 1 FROM chat_help_requests help WHERE ${sameChat('help')} AND (help.status = 'open' OR help.finished_at >= m.created_at))
        AND NOT EXISTS (SELECT 1 FROM chat_strikes strike WHERE strike.message_id = m.id)
        AND ${featureOnSql('m.game_room_id', 'support_chat')}
@@ -106,14 +110,16 @@ function startChatStrikes() {
 // strikes began, and without the waits when nobody was online: nobody could have answered those.
 const ANSWERS_SQL = `SELECT answered.game_room_id, answered.staff_id, TIMESTAMPDIFF(SECOND, answered.asked_at, answered.answered_at) AS seconds
   FROM (
-    SELECT game_room_id, customer_phone, turn, MIN(CASE WHEN staff = 0 THEN id END) AS first_id, MIN(CASE WHEN staff = 0 THEN created_at END) AS asked_at,
+    SELECT game_room_id, customer_phone, turn, MAX(CASE WHEN starts THEN id END) AS first_id, MAX(CASE WHEN starts THEN created_at END) AS asked_at,
       MAX(CASE WHEN staff = 1 THEN created_at END) AS answered_at, MAX(CASE WHEN staff = 1 THEN sender_role END) AS staff_role, MAX(CASE WHEN staff = 1 THEN sender_staff_id END) AS staff_id
     FROM (
       SELECT id, game_room_id, customer_phone, sender_role, sender_staff_id, created_at, sender_role IN ${STAFF} AS staff,
+        sender_role NOT IN ${STAFF} AND (COALESCE(LAG(sender_role) OVER chat, 'supervisor') IN ${STAFF} OR LAG(created_at) OVER chat <= DATE_SUB(created_at, INTERVAL ${QUIET_MINUTES} MINUTE)) AS starts,
         COALESCE(SUM(sender_role IN ${STAFF}) OVER (PARTITION BY game_room_id, customer_phone ORDER BY id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING), 0) AS turn
       FROM support_messages
       WHERE customer_phone IS NOT NULL AND game_room_id IN (?) AND created_at >= DATE_SUB(NOW(), INTERVAL ? DAY)
         AND created_at >= (SELECT applied_at FROM schema_migrations WHERE id = '108_chat_strikes')
+      WINDOW chat AS (PARTITION BY game_room_id, customer_phone ORDER BY id)
     ) said GROUP BY game_room_id, customer_phone, turn
   ) answered
   WHERE answered.asked_at IS NOT NULL AND answered.staff_role = 'basic' AND answered.staff_id IS NOT NULL
@@ -202,4 +208,4 @@ function addChatStrikes(router) {
   }
 }
 
-module.exports = { addChatStrikes, startChatStrikes, giveStrikes, makePresence, presence, LIMIT_SECONDS, START_MS, AWAY_MS };
+module.exports = { QUIET_MINUTES, addChatStrikes, startChatStrikes, giveStrikes, makePresence, presence, LIMIT_SECONDS, START_MS, AWAY_MS };

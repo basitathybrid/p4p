@@ -7,7 +7,7 @@ import { Icon } from './Icon'
 export function ReplyWarning({ conversations, chat, onOpen }) {
   const [now, setNow] = useState(() => Date.now())
   const warning = waitWarning(conversations, now)
-  const waiting = conversations.some((item) => item.waitingSinceMs !== null)
+  const waiting = conversations.some((item) => item.strikeSinceMs !== null)
   useEffect(() => {
     if (!waiting) return undefined
     setNow(Date.now())

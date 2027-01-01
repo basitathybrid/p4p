@@ -80,6 +80,22 @@ test('A player who waits 5 minutes gives a strike to the basic users who are onl
   await giveStrikes({ online: here(ann) });
   assert.deepEqual(await strikes(), [`${next}:cs-ann`]);
 
+  // An old "Thank you" that nobody answered does not hide a new question, and is not counted in the time.
+  await fresh();
+  const thanks = await player();
+  await say(thanks, 90000);
+  const question = await say(thanks, 320);
+  await say(thanks, 30);
+  const listed = async () => (await call('GET', '/conversations', ann.token)).body.conversations.find((row) => row.phone === thanks);
+  assert.ok(Math.abs((await listed()).strikeSeconds - 320) < 5 && (await listed()).waitingSeconds > 89000);
+  assert.equal(await giveStrikes({ online: here(ann) }), 1);
+  assert.equal(await giveStrikes({ online: here(ann) }), 0);
+  assert.deepEqual(await strikes(), [`${question}:cs-ann`]);
+  await say(thanks, 10, ann);
+  assert.equal((await listed()).strikeSeconds, null);
+  const { averageSeconds } = (await call('GET', '/strikes', master.token)).body.team.find((row) => row.name === 'cs-ann');
+  assert.ok(Math.abs(averageSeconds - 310) < 5, String(averageSeconds));
+
   // Nobody online, or only someone who came after the player wrote.
   await fresh();
   const alone = await say(phone, 310);
