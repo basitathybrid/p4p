@@ -540,7 +540,8 @@ router.get('/conversations/:phone/messages', authorizeConversation, async (req, 
     const [rows] = await db.query(
       `SELECT id, sender_role AS senderRole, sender_name AS senderName, sender_staff_id AS senderStaffId, body,
               attachment_name AS attachmentName, attachment_type AS attachmentType, request_card AS requestCard, created_at AS createdAt,
-              TIMESTAMPDIFF(SECOND, created_at, NOW()) AS secondsAgo
+              TIMESTAMPDIFF(SECOND, created_at, NOW()) AS secondsAgo,
+              (SELECT room.name FROM game_rooms room WHERE room.id = support_messages.game_room_id) AS roomName
        FROM support_messages WHERE ${filter.sql} AND ${retentionFilter} AND id < ?
        ORDER BY id DESC LIMIT 51`, [...filter.params, before],
     );
@@ -553,12 +554,14 @@ router.get('/conversations/:phone/messages', authorizeConversation, async (req, 
       success: true,
       // secondsAgo comes from the database clock, so browsers can show the real moment
       // whatever time zone the database or this server runs in.
-      messages: rows.slice(0, 50).reverse().map(({ senderStaffId, requestCard, ...message }) => ({
+      messages: rows.slice(0, 50).reverse().map(({ senderStaffId, requestCard, roomName, ...message }) => ({
         ...message,
         ...(requestCard ? { card: { kind: requestCard, answer: answers.get(Number(message.id)) || null } } : {}),
-        // Staff see which replies are their own (who answered is the sender's name). Older
-        // replies saved no account, so they match by name. Players never get staff account IDs.
-        ...(isStaff(req.user) && ['supervisor', 'basic'].includes(message.senderRole) ? {
+        // The staff answer in the game room's name: that is all a player gets. Staff also see who
+        // answered, and which replies are their own. Older replies saved no account, so they match by name.
+        ...(staffRoles.has(message.senderRole) && !isStaff(req.user) ? { senderName: roomName || 'Support' } : {}),
+        ...(staffRoles.has(message.senderRole) && isStaff(req.user) ? {
+          roomName,
           answeredByYou: message.senderRole === req.user.role && (senderStaffId === null || senderStaffId === undefined
             ? message.senderName === String(req.user.name || req.user.username || 'Staff')
             : Number(senderStaffId) === Number(req.user.id)),

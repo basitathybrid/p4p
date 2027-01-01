@@ -570,7 +570,10 @@ export function SupportChatPage({ role }) {
   const senderLabel = (message) => {
     if (isCustomer && isOwnSide(message)) return 'You'
     const name = getSupportSenderName(message, prechatDetails)
-    return !isCustomer && isStaffReply(message) && message.answeredByYou ? `You (${name})` : name
+    if (isCustomer || !isStaffReply(message)) return name
+    // Players read the game room's name only; staff also see who answered.
+    const writer = message.answeredByYou ? 'You' : name
+    return message.roomName ? `${message.roomName} (${writer})` : writer
   }
 
   return (
