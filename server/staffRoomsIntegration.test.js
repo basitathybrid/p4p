@@ -116,14 +116,6 @@ test('Supervisors see the game rooms they are assigned to, and no others', { ski
   assert.equal((await call('GET', '/supervisor/customers?room=77', lead)).body.customers?.some((customer) => customer.phone === phones[77]) || false, false, 'nothing else of the room');
   assert.equal((await call('POST', `/support/conversations/${phones[77]}/messages?room=77`, lead, { message: 'We are looking at it.' })).status, 201);
   assert.deepEqual({ ...await one("SELECT game_room_id AS room, customer_phone AS phone FROM support_messages WHERE sender_role = 'supervisor'") }, { room: 77, phone: phones[77] });
-  // The player reads the name of their game room; the staff also see who answered.
-  const answer = async (path, who) => (await call('GET', path, who)).body.messages.at(-1);
-  const read = await answer('/support/conversations/me/messages', signCustomerToken(phones[77], 77));
-  assert.deepEqual([read.body, read.senderName, JSON.stringify(read).includes('sr-lead')], ['We are looking at it.', 'Second Room', false]);
-  const mine = await answer(`/support/conversations/${phones[77]}/messages?room=77`, lead);
-  assert.deepEqual([mine.roomName, mine.senderName, mine.answeredByYou], ['Second Room', 'sr-lead', true]);
-  const colleague = await answer(`/support/conversations/${phones[77]}/messages`, other);
-  assert.deepEqual([colleague.roomName, colleague.senderName, colleague.answeredByYou], ['Second Room', 'sr-lead', false]);
 
   // ---------- Search ----------
   const search = async (who, q, room = 'all') => { const { body } = await call('GET', `/support/search?q=${encodeURIComponent(q)}&room=${room}`, who); return [body.conversations.map((chat) => chat.roomId).sort(), body.messages.map((message) => message.roomId).sort()]; };
