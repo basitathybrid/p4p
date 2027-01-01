@@ -1,0 +1,27 @@
+/* Double Accounts, the grandmaster's page. */
+.dbl-page { display: grid; gap: 12px; min-width: 0; }
+.app-shell .dbl-intro { margin: 0; color: #dccbf2; line-height: 1.45; }
+.dbl-intro b { color: #fff; }
+.dbl-how { padding: 10px 14px; border: 1px solid rgba(178, 110, 255, .45); border-radius: 13px; background: #1a0c31; }
+.dbl-how summary { color: #fff; font-weight: 800; cursor: pointer; }
+.dbl-how ol { display: grid; gap: 6px; margin: 10px 0 2px; padding-left: 20px; color: #dccbf2; font-size: .9rem; line-height: 1.45; }
+.dbl-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 420px), 1fr)); gap: 12px; align-items: start; }
+.dbl-player { min-width: 0; padding: 12px; border: 1px solid rgba(178, 110, 255, .5); border-radius: 16px; background: linear-gradient(160deg, #26104a, #170928); }
+.app-shell .dbl-player h2 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 10px; margin: 0 0 10px; color: #fff; font-size: 1.05rem; font-weight: 800; letter-spacing: 0; text-transform: none; text-shadow: none; overflow-wrap: anywhere; }
+.dbl-player h2 small { color: #c9b4e6; font-size: .84rem; font-weight: 600; white-space: nowrap; }
+.dbl-player ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.dbl-player li { display: flex; flex-direction: column; gap: 9px; min-width: 0; padding: 10px; border: 1px solid rgba(178, 110, 255, .32); border-radius: 12px; background: #150826; }
+.dbl-room-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.dbl-room-head b { min-width: 0; color: #fff; font-size: .92rem; overflow-wrap: anywhere; }
+.dbl-tier { padding: 2px 9px; border: 1px solid #b9824a; border-radius: 999px; color: #f0c396; font-size: .74rem; font-weight: 700; }
+.dbl-tier.is-silver { border-color: #a9b4c6; color: #e1e8f2; }
+.dbl-tier.is-gold { border-color: #d9a93a; color: #ffd76a; }
+.dbl-tier.is-diamond { border-color: #5fc3ea; color: #b6ebff; }
+.dbl-player dl { display: grid; gap: 4px; margin: 0; font-size: .84rem; }
+.dbl-player dl div { display: flex; justify-content: space-between; gap: 10px; min-width: 0; }
+.dbl-player dt { flex: none; color: #b9a3d6; }
+.dbl-player dd { min-width: 0; margin: 0; color: #fff; font-weight: 700; text-align: right; overflow-wrap: anywhere; }
+.dbl-player .is-points dd { color: #ffd76a; }
+.dbl-player dd small { color: #c9b4e6; font-size: .78rem; font-weight: 600; }
+.app-shell .dbl-held { margin: 0; color: #ffc27a; font-size: .8rem; line-height: 1.4; }
+.app-shell .dbl-player .gc-btn { width: 100%; min-height: 42px; margin-top: auto; }

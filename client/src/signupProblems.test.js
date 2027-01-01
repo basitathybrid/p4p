@@ -13,7 +13,7 @@ test('an unfinished sign-up gets the sign-up link, a forgotten password the logi
     assert.equal(needsLogin(one), true)
     assert.match(messageFor(one, room, 'https://x.test'), /x\.test\/login/)
   }
-  assert.match(messageFor(person('refused', 'has_account_elsewhere'), room, 'https://x.test'), /Add Gameroom.*7000001/)
+  assert.match(messageFor(person('refused', 'has_account_elsewhere'), room, 'https://x.test'), /another game room, and one number.*x\.test\/login/)
   assert.match(messageFor(person('unfinished', 'no_code', ''), room, 'https://x.test'), /^Hi, this is/)
 })
 

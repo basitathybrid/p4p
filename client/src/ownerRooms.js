@@ -21,10 +21,13 @@ export async function changeRoom(id, action, body) {
 }
 
 // Works in another room like its own staff. A full page load, so nothing of the last room stays.
-export async function openOwnerRoom(id) {
+// `page`, if given, is the page to open there, with what it gets along (never in the address).
+export async function openOwnerRoom(id, page = null) {
   const data = await changeRoom(id, 'switch')
   window.localStorage.setItem('p4p_supervisor_token', data.token)
-  window.location.assign('/supervisor')
+  if (!page) { window.location.assign('/supervisor'); return }
+  window.history.pushState({ usr: page.state, key: 'owner-room' }, '', page.path)
+  window.location.reload()
 }
 
 export function useOwnerRooms(enabled) {

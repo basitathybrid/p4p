@@ -227,6 +227,7 @@ const config = {
       Switch: (roomId, feature) => `${ROOT_URL}features/rooms/${encodeURIComponent(roomId)}/${encodeURIComponent(feature)}`,
     },
     MonthlyBoard: `${ROOT_URL}supervisor/monthly-board`,
+    DoubleAccounts: `${ROOT_URL}supervisor/double-accounts`,
     PayfeSync: {
       Status: `${ROOT_URL}payfe-sync/status`,
       Run: `${ROOT_URL}payfe-sync/run`,

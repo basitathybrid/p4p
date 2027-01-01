@@ -30,6 +30,9 @@ function fakeDatabase({ memberships = [], account = { last_game_room_id: null, c
       const room = Object.values(ROOMS).find((item) => item.room_code === params[0]);
       return [room ? [room] : []];
     }
+    if (sql.includes('game_room_id <> ? AND status IN (?)')) {
+      return [state.memberships.filter((row) => row.game_room_id !== params[1] && params[2].includes(row.status)).map(() => ({ found: 1 }))];
+    }
     if (sql.includes('FROM applications a JOIN game_rooms r')) {
       return [state.memberships.map((row) => ({ ...row, name: ROOMS[row.game_room_id].name, room_code: ROOMS[row.game_room_id].room_code }))];
     }
@@ -106,7 +109,7 @@ const signup = (roomCode) => ({
   phone: PHONE, name: 'Ava Player', email: 'ava@example.com', password: 'long-enough', playerMobileId: 'M-111-222-333', roomCode,
 });
 
-test('sign-up needs a real game room ID, and someone who already plays elsewhere joins from inside the app', async () => {
+test('sign-up needs a real game room ID, and someone who already plays elsewhere is refused', async () => {
   let fake = fakeDatabase();
   try {
     assert.equal((await createSignupSession(signup('9999999'))).code, 'INVALID_GAME_ROOM');
@@ -122,7 +125,7 @@ test('sign-up needs a real game room ID, and someone who already plays elsewhere
 
   fake = fakeDatabase({ memberships: [{ game_room_id: 1, status: 'approved' }] });
   try {
-    // One login per phone: a second account in another room is refused.
+    // One phone number, one game room.
     assert.equal((await createSignupSession(signup('7000001'))).code, 'ACCOUNT_EXISTS');
     // Signing up again where they already are is refused as before.
     assert.equal((await createSignupSession(signup('6326749'))).code, 'PHONE_EXISTS');
@@ -288,24 +291,28 @@ test("chatting in one room's lounge never makes the player wait in another room'
   }
 });
 
-test('joining another room copies the player, waits for that room\'s approval and tells only its staff', async () => {
-  const fake = fakeDatabase({ memberships: [{ game_room_id: 1, status: 'approved' }] });
+test('a player in a game room cannot join another one', async () => {
+  for (const status of ['approved', 'pending_review']) {
+    const fake = fakeDatabase({ memberships: [{ game_room_id: 1, status }] });
+    try {
+      assert.equal((await joinGameRoom(PHONE, { roomCode: '7000001', playerMobileId: 'M-1' }, 1)).code, 'OTHER_ROOM');
+      assert.equal((await joinGameRoom(PHONE, { roomCode: '6326749', playerMobileId: 'M-1' }, 1)).code, status === 'approved' ? 'ALREADY_MEMBER' : 'ALREADY_PENDING');
+      assert.equal(fake.state.memberships.length, 1);
+    } finally {
+      fake.restore();
+    }
+  }
+});
+
+test('a player whom no room has joins one: it copies them, waits for that room\'s approval and tells only its staff', async () => {
+  const fake = fakeDatabase({ memberships: [{ game_room_id: 1, status: 'rejected' }] });
   try {
     for (const roomCode of ['', '123', '70000011', '4040404']) assert.equal((await joinGameRoom(PHONE, { roomCode, playerMobileId: 'M-1' }, 1)).code, 'INVALID_GAME_ROOM');
     for (const roomCode of ['', '123', '4040404']) assert.equal((await createSignupSession(signup(roomCode))).code, 'INVALID_GAME_ROOM');
     assert.equal((await joinGameRoom(PHONE, { roomCode: '7000001', playerMobileId: 'x'.repeat(65) }, 1)).code, 'INVALID_PLAYER_MOBILE_ID');
-    assert.equal((await joinGameRoom(PHONE, { roomCode: '6326749', playerMobileId: 'M-1' }, 1)).code, 'ALREADY_MEMBER');
 
-    await withServer(async (base) => {
-      const response = await fetch(`${base}/api/customer/game-rooms/join`, {
-        method: 'POST',
-        headers: json(signCustomerToken(PHONE, 1)),
-        body: JSON.stringify({ roomCode: '7000001', playerMobileId: 'M-444-555-666' }),
-      });
-      const body = await response.json();
-      assert.equal(response.status, 201);
-      assert.deepEqual(body.gameRoom, { gameRoomId: 2, name: 'Room Two', roomCode: '7000001', status: 'pending_review' });
-    });
+    const joined = await joinGameRoom(PHONE, { roomCode: '7000001', playerMobileId: 'M-444-555-666' }, 1);
+    assert.deepEqual(joined.gameRoom, { gameRoomId: 2, name: 'Room Two', roomCode: '7000001', status: 'pending_review' });
     const membership = fake.state.memberships.find((row) => row.game_room_id === 2);
     assert.equal(membership.status, 'pending_review');
     assert.equal(membership.player_mobile_id, 'M-444-555-666');

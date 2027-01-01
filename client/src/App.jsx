@@ -19,6 +19,7 @@ import { CustomerReferPage, SupervisorReferralsPage } from './components/pages/R
 import { CustomerChampionshipPage } from './components/pages/Championship'
 import { CustomerPromosPage, SupervisorPromosPage } from './components/pages/Promos'
 import { SupervisorDailySpinPage } from './components/pages/SupervisorDailySpin'
+import { SupervisorDoublesPage } from './components/pages/SupervisorDoubles'
 import { SupervisorMonthlyBoardPage } from './components/pages/SupervisorMonthlyBoard'
 import { BasicMissionsPage, CustomerMissionsPage, SupervisorMissionsPage } from './components/pages/DailyMissions'
 import { CustomerGamesPage } from './components/pages/PopularGames'
@@ -354,6 +355,7 @@ function App() {
       <Route path="/supervisor/strikes" element={<ProtectedRoute allowedRole="supervisor"><SupervisorStrikesPage /></ProtectedRoute>} />
       <Route path="/supervisor/staff" element={<ProtectedRoute allowedRole="supervisor"><SupervisorStaffPage /></ProtectedRoute>} />
       <Route path="/supervisor/features" element={<ProtectedRoute allowedRole="supervisor"><SupervisorFeaturesPage /></ProtectedRoute>} />
+      <Route path="/supervisor/double-accounts" element={<ProtectedRoute allowedRole="supervisor"><SupervisorDoublesPage /></ProtectedRoute>} />
       <Route path="/supervisor/monthly-leaderboard" element={<ProtectedRoute allowedRole="supervisor"><SupervisorMonthlyBoardPage /></ProtectedRoute>} />
       <Route path="/supervisor/payfe-sync" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPayfeSyncPage /></ProtectedRoute>} />
       <Route path="/supervisor/settings" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPage /></ProtectedRoute>} />

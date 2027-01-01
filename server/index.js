@@ -93,6 +93,7 @@ const {
   updateCustomerPassword,
 } = require('./signupService');
 const { flagPlayerForPayfeRewards } = require('./payfeRewards');
+const { APPROVE_TEXT, PLAYER_TEXT } = require('./oneRoom');
 const passwordReset = require('./passwordReset');
 const signupProblems = require('./signupProblems');
 const internetNumbers = require('./internetNumbers');
@@ -416,7 +417,7 @@ app.post('/api/signup/request', async (req, res) => {
         : created.code === 'PHONE_EXISTS'
           ? 'This phone number is already registered.'
         : created.code === 'ACCOUNT_EXISTS'
-          ? 'You already have a Play4Perks account. Log in, then choose "Add Gameroom" to join this room.'
+          ? PLAYER_TEXT
           : created.code === 'SIGNUP_LOCKED'
             ? 'Signup is temporarily locked after too many incorrect OTP attempts.'
           : 'Unable to create signup request.';
@@ -463,6 +464,7 @@ function signupStopped(res, { code, retryAfterSeconds }) {
   if (code === 'LOCKED') {
     return res.status(423).json({ success: false, code, locked: true, retryAfterSeconds, message: 'Signup is temporarily locked after too many incorrect OTP attempts.' });
   }
+  if (code === 'ACCOUNT_EXISTS') return res.status(409).json({ success: false, code, message: PLAYER_TEXT });
   return res.status(410).json({ success: false, code: 'SIGNUP_OVER', message: 'This sign-up is no longer open. Please fill in the form again and we will text you a new code.' });
 }
 
@@ -647,6 +649,7 @@ app.use('/api/supervisor/feature-requests', require('./featureRequests').router)
 app.use('/api/supervisor/players', require('./playerRemoval').router, phoneChange.recordRouter, disabledAccounts.router);
 app.use('/api/supervisor/scan', require('./signupScan').router);
 app.use('/api/supervisor/manual-points', require('./manualPoints').router);
+app.use('/api/supervisor/double-accounts', require('./doubleAccounts').router);
 app.use('/api/supervisor/monthly-board', requireFeature('monthly_board'), monthlyBoard.router);
 app.use('/api/monthly-board', requireFeature('monthly_board'), monthlyBoard.customerRouter);
 app.use('/api/supervisor/messages', require('./masterMessages').router);
@@ -739,10 +742,11 @@ app.post('/api/customer/game-rooms/join', requireCustomerAuth, async (req, res) 
         INVALID_PLAYER_ID: 'Player ID must be numeric.',
         ALREADY_MEMBER: 'You are already a member of this game room.',
         ALREADY_PENDING: 'You already asked to join this game room. It is waiting for approval.',
+        OTHER_ROOM: PLAYER_TEXT,
         NUMBER_CHANGED: 'You already play in this game room with your new phone number. Log in with that number.',
         NOT_FOUND: 'Your account could not be found.',
       };
-      const statusCode = ['ALREADY_MEMBER', 'ALREADY_PENDING', 'NUMBER_CHANGED'].includes(result.code) ? 409 : result.code === 'NOT_FOUND' ? 404 : 400;
+      const statusCode = ['ALREADY_MEMBER', 'ALREADY_PENDING', 'NUMBER_CHANGED', 'OTHER_ROOM'].includes(result.code) ? 409 : result.code === 'NOT_FOUND' ? 404 : 400;
       return res.status(statusCode).json({ success: false, code: result.code, message: messages[result.code] || 'Unable to join this game room.' });
     }
     await writeAuditLog(
@@ -2317,7 +2321,7 @@ async function decideOnApplication(req, res) {
       let statusCode = 400;
 
       if (result.code === 'NOT_FOUND') statusCode = 404;
-      if (result.code === 'REVIEW_CLOSED') statusCode = 409;
+      if (['REVIEW_CLOSED', 'OTHER_ROOM'].includes(result.code)) statusCode = 409;
 
       return res.status(statusCode).json({
         ...result,
@@ -2327,6 +2331,7 @@ async function decideOnApplication(req, res) {
             ? 'Player ID and Player Mobile ID are required before approval.'
             : result.code === 'REVIEW_CLOSED'
               ? 'This application has already been reviewed.'
+              : result.code === 'OTHER_ROOM' ? APPROVE_TEXT
               : 'Application not found.',
       });
     }

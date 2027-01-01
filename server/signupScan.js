@@ -9,6 +9,7 @@ const express = require('express');
 const db = require('./db');
 const { requireSupervisorAuth } = require('./auth');
 const { requestRoomId } = require('./gameRooms');
+const { SCAN_TEXT } = require('./oneRoom');
 const { getApplication, joinGameRoom } = require('./signupService');
 const { createNotification } = require('./notificationService');
 const { writeAuditLog } = require('./auditLog');
@@ -55,6 +56,7 @@ const PROBLEMS = {
   NOT_A_PASS: [400, 'This is not a Perk Pass. Ask the player to open View My Profile in the Play4Perks menu and show their QR code.'],
   ROOM_CODE: [400, 'This is a game room’s code, not a player’s. Ask the player to open View My Profile in the menu and show their own QR code.'],
   OLD_PASS: [410, 'This code is no longer fresh. Ask the player to open View My Profile in the menu again and show the QR code on their screen, not a picture of it.'],
+  OTHER_ROOM: [409, SCAN_TEXT],
   TOO_MANY: [429, 'Too many scans in a short time. Please wait a minute.'],
 };
 const problem = (res, code) => res.status(PROBLEMS[code][0]).json({ success: false, code, message: PROBLEMS[code][1] });
@@ -92,6 +94,7 @@ router.post('/', requireSupervisorAuth, express.json({ limit: '2kb' }), async (r
     const joined = await joinGameRoom(pass.phone, { roomCode: room.room_code, playerMobileId: '', playerId: null }, Number(pass.game_room_id));
     if (joined.code === 'INVALID_GAME_ROOM') return res.status(409).json({ success: false, code: 'ROOM_FROZEN', message: 'This game room is closed for now, so no players can be added.' });
     if (joined.code === 'NOT_FOUND') return problem(res, 'NOT_A_PASS');
+    if (joined.code === 'OTHER_ROOM') return problem(res, 'OTHER_ROOM');
 
     const player = await getApplication(pass.phone, gameRoomId);
     const result = joined.success ? 'added' : joined.code === 'ALREADY_MEMBER' ? 'member' : 'waiting';

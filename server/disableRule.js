@@ -84,4 +84,4 @@ async function keepClock(conn, phone, gameRoomId) {
   );
 }
 
-module.exports = { DISABLE_DAYS, FEATURE, accountOf, accountsOf, decide, keepClock };
+module.exports = { DISABLE_DAYS, FEATURE, LAST_LOAD_SQL, accountOf, accountsOf, decide, keepClock };

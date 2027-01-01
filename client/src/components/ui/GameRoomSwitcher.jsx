@@ -6,9 +6,10 @@ import { Icon } from './Icon'
 import { RoomMenu } from './RoomMenu'
 import { ROOM_STATUS_LABELS, switchGameRoom } from '../../gameRooms'
 import { useRefreshes } from '../../live'
+import { mayAddRoom } from '../../doubleAccounts'
 
 // The name of the game room the player has open, at the top of every player page. A tap
-// lists their other rooms (with any still waiting for approval) and "Add Gameroom".
+// lists their other rooms (with any still waiting for approval), and "Add Gameroom" if no room has them.
 export function GameRoomSwitcher() {
   const { pathname } = useLocation()
   const [{ rooms, currentId }, setMine] = useRemembered('gameRooms', { rooms: [], currentId: null })
@@ -37,7 +38,7 @@ export function GameRoomSwitcher() {
         .filter((room) => room.status !== 'rejected' || room.gameRoomId === currentId)
         .map((room) => ({ id: room.gameRoomId, name: room.name, roomCode: room.roomCode, note: room.gameRoomId === currentId ? '' : ROOM_STATUS_LABELS[room.status] }))}
       onOpen={switchGameRoom}
-      footer={(close) => (
+      footer={(close) => rooms.length > 0 && mayAddRoom(rooms) && (
         <Link to="/customer/join-room" role="menuitem" className="game-room-switcher-join" onClick={close}>
           <Icon name="plus" /> Add Gameroom
         </Link>

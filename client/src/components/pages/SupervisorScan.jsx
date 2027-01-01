@@ -24,6 +24,7 @@ const RESULTS = {
 
 function Result({ scan, onNext }) {
   const button = useRef(null)
+  const mayReview = mayOpenPage(useStaffAccess(), staffPath('/supervisor/approvals'))
   useEffect(() => { button.current?.focus({ preventScroll: true }) }, [scan])
   if (scan.busy) return <div className="scan-result" role="status"><span className="scan-wait" /><b>Checking the pass…</b></div>
   if (scan.error) {
@@ -132,7 +133,7 @@ function Scanner({ roomName }) {
   return (
     <section className="scan-card" aria-labelledby="scan-title">
       <h2 id="scan-title">Scan a player</h2>
-      <p>The player opens <b>My Profile &amp; Logins</b> in the Play4Perks menu and shows their Perk Pass. {roomName ? `They go on the waiting list of ${roomName}.` : ''}</p>
+      <p>The player opens <b>My Profile &amp; Logins</b> in the Play4Perks menu and shows their Perk Pass. Players who are in another game room can’t be added. {roomName ? `They go on the waiting list of ${roomName}.` : ''}</p>
       <div className={`scan-view is-${view}${scan ? ' has-result' : ''}`}>
         <video ref={video} className={mirrored ? 'is-mirrored' : ''} playsInline muted aria-label="Camera" />
         <i className="scan-corner" /><i className="scan-corner" /><i className="scan-corner" /><i className="scan-corner" />
@@ -159,7 +160,6 @@ function Scanner({ roomName }) {
 }
 
 function NewPlayers({ room }) {
-  const mayReview = mayOpenPage(useStaffAccess(), staffPath('/supervisor/approvals'))
   const link = roomLinkFor(room.roomCode)
   return (
     <section className="scan-card scan-new" aria-labelledby="scan-new-title">

@@ -2,6 +2,7 @@ import { staffToken } from '../../staffRole'
 import { useEffect, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import config from '../../config'
+import { formatMoney } from '../../promos'
 import { useIsMasterSupervisor } from '../../bannerAccess'
 import { notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
 import { CustomerUsageProfile } from './CustomerUsageProfile'
@@ -17,7 +18,7 @@ import { niceUsPhone } from '../../gameroomRequest'
 import './DeletePlayer.css'
 import './PlayerList.css'
 
-function formatPhone(phone) {
+export function formatPhone(phone) {
   const digits = String(phone || '').replace(/\D/g, '')
   return digits.length === 11 && digits.startsWith('1')
     ? `+1 (${digits.slice(1, 4)}) ${digits.slice(4, 7)}-${digits.slice(7)}`
@@ -117,7 +118,7 @@ function DeletePlayer({ customer, onDeleted, onClose }) {
     <div className="player-delete" role="alertdialog" aria-label={`Delete ${customer.name}`} ref={boxRef}>
       <p>
         Delete <b>{customer.name}</b> ({formatPhone(customer.phone)}) for good? Their points, history, chats and posts in this game room are erased
-        {Number(customer.lifetimeVolume) > 0 && <>, with <b>{formatCurrency(customer.lifetimeVolume)}</b> of deposits</>}. This cannot be undone. They can sign up again as a new player.
+        {Number(customer.lifetimeVolume) > 0 && <>, with <b>{formatMoney(Number(customer.lifetimeVolume))}</b> of deposits</>}. This cannot be undone. They can sign up again as a new player.
       </p>
       {error && <p className="player-delete-error" role="alert">{error}</p>}
       <div>

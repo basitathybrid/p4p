@@ -36,7 +36,8 @@ test('Many sign-ups at the same moment all go through', { skip: !ready && 'needs
   const made = await together(signUp);
   assert.equal(texts, phones.length, 'a sign-up that is tried again counts as one text');
   await together((phone, index) => verifySignupOtp(phone, made[index].otpCode));
-  await run("UPDATE applications SET status = 'approved' WHERE phone IN (?)", [phones]);
+  // Turned down in the first room: one phone number can be in one game room only.
+  await run("UPDATE applications SET status = 'rejected' WHERE phone IN (?)", [phones]);
   await together((phone) => joinGameRoom(phone, { roomCode: '7777778' }, 1));
   assert.equal(Number((await run('SELECT COUNT(*) AS n FROM applications WHERE phone IN (?)', [phones]))[0].n), phones.length * 2);
 

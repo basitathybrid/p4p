@@ -60,6 +60,7 @@ export const SUPERVISOR_HOME_TILES = [
   { label: 'Game Room Features', picture: 'features', to: '/supervisor/features', tone: 'purple', ownerOnly: true },
   { label: 'Feature Requests', picture: 'idea', to: '/supervisor/feature-requests', tone: 'gold', ownerOnly: true },
   { label: 'Monthly Leaderboard', picture: 'trophy', to: '/supervisor/monthly-leaderboard', tone: 'gold', ownerOnly: true },
+  { label: 'Double Accounts', picture: 'players', to: '/supervisor/double-accounts', tone: 'blue', ownerOnly: true },
   { label: 'PayFe Sync', picture: 'sync', to: '/supervisor/payfe-sync', tone: 'green', ownerOnly: true },
   { label: 'Settings', picture: 'settings', to: '/supervisor/settings', tone: 'slate' },
 ]

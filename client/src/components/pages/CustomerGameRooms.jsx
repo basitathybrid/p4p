@@ -18,6 +18,7 @@ import { MOBILE_ID_HINT, MOBILE_ID_LATER, MOBILE_ID_MAX, cleanMobileId, optional
 import { signedOutByHand } from '../../passkey'
 import { forgetCustomerData } from '../../customerCache'
 import { installForget } from '../../installApp'
+import { mayAddRoom } from '../../doubleAccounts'
 import { getGorillaReady, gorillaEnters } from '../../gorilla/entrance'
 
 function authHeaders() {
@@ -226,7 +227,7 @@ export function ChooseGameRoomPage() {
           )
         })}
         {shown.length > 0 && <p className="choose-room-hint">Swipe a room to the left to delete it.</p>}
-        {!loading && !error && <Link to="/customer/join-room" className="choose-room-join"><Icon name="plus" /> Add Gameroom</Link>}
+        {!loading && !error && mayAddRoom(rooms) && <Link to="/customer/join-room" className="choose-room-join"><Icon name="plus" /> Add Gameroom</Link>}
         <button type="button" className="choose-room-signout" onClick={signOut}>Sign out</button>
       </section>
       {deleting && <DeleteRoom room={deleting} isOnly={choices.length === 1} onClose={() => setDeleting(null)} onDeleted={onDeleted} />}
@@ -237,7 +238,7 @@ export function ChooseGameRoomPage() {
 // The only place a player types a game room ID after sign-up: once per room they join.
 // That room's staff approve the request, as for a new sign-up.
 export function JoinGameRoomPage() {
-  const [{ rooms }, setRooms] = useMyRooms()
+  const [{ loading, rooms }, setRooms] = useMyRooms()
   const [form, setForm] = useState(() => ({ roomCode: linkedRoomCode(), playerMobileId: '' }))
   const roomChoice = useRoomChoice(form.roomCode)
   const [fieldErrors, setFieldErrors] = useState({})
@@ -315,12 +316,19 @@ export function JoinGameRoomPage() {
             {canAsk && <button type="button" className="game-rooms-submit" onClick={askTheTeam} disabled={opening}><Icon name="message" /><span>{opening ? 'Opening…' : 'Message the team'}</span></button>}
             <Link to="/customer" className={`game-rooms-submit${canAsk ? ' is-second' : ''}`}><span>Back to home</span><Icon name="arrowRight" /></Link>
           </div>
+) : loading ? null : !mayAddRoom(rooms) ? (
+          <div className="game-rooms-done is-one" role="status">
+            <Icon name="info" />
+            <h2>One phone number, one game room</h2>
+            <p>You already have a game room, so you can’t add another one. If you want to change your game room, please write to your team in the chat.</p>
+            <Link to="/customer" className="game-rooms-submit"><span>Back to home</span><Icon name="arrowRight" /></Link>
+          </div>
         ) : (
           <form className="game-rooms-form" onSubmit={submit} noValidate>
             <div className="game-rooms-form-head">
               <div>
-                <p className="game-rooms-eyebrow">One login, more rooms</p>
-                <p className="game-rooms-intro">Enter the game room ID the new room gave you. You keep the same login.</p>
+                <p className="game-rooms-eyebrow">Same login</p>
+                <p className="game-rooms-intro">Enter the game room ID the room gave you. One phone number can be in one game room.</p>
               </div>
             </div>
             {status.message && <p className="game-rooms-error" role="alert">{status.message}</p>}
