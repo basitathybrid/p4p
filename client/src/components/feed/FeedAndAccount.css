@@ -50,7 +50,7 @@
 @media (hover: hover) { .fa-account:hover .fa-go { filter: brightness(1.08); } .fa-marks > :hover svg { transform: scale(1.12); } }
 
 /* Side by side; the gold line stands up between them. */
-@container (min-width: 660px) {
+@container (min-width: 606px) {
   .fa { --u: min(.5cqw, 5.8px); grid-template-columns: minmax(0, 1fr) 2px minmax(0, 1fr); align-items: center; }
   .fa.is-alone { grid-template-columns: minmax(0, 1fr); }
   .fa > :is(.fa-feed, .fa-account) { width: calc(100 * var(--u)); justify-self: center; }
