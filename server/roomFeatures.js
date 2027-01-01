@@ -24,6 +24,7 @@ const FEATURES = [
   { key: 'daily_spin', label: 'Daily Spin', description: 'A wheel players can turn once a day to win points.', givesRewards: true },
   { key: 'cashback', label: 'Cashback', description: 'Players earn a part of every deposit back, as points.', givesRewards: true },
   { key: 'game_lounge', label: 'Game Lounge chat', description: 'The chat beside each game, and its reports.' },
+  { key: 'leaderboard', label: 'Leaderboard', description: 'Right after the Daily Spin: the players with the most points today, this week and of all time, with sound.', offAtFirst: true },
   { key: 'group_chat', label: 'P4P Chat (group)', description: 'The chat box over the page, from the Chat button: the players of the game room talk with each other. P4P Support in it opens the chat with the staff.', offAtFirst: true },
   { key: 'community_feed', label: 'Community Feed', description: 'Posts, comments and likes between players and staff.' },
   { key: 'support_chat', label: 'Support Chat', description: 'Players and visitors chat with the staff.' },

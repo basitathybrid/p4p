@@ -1,0 +1,124 @@
+/* The leaderboard after the Daily Spin. The dialog fills the screen, so the light can sweep over the
+   page; the board itself is its card. The --t-… times come from leaderboardShow.js. */
+.board-popup { width: 100%; height: 100%; max-height: none; margin: 0; overflow: hidden; border: 0; border-radius: 0; background: none; box-shadow: none; animation: none; }
+.board-popup[open] { display: grid; place-items: center; }
+.board-popup::backdrop { background: radial-gradient(70% 55% at 50% 42%, rgba(103, 20, 190, .72), rgba(5, 0, 12, .9)); }
+.board-popup.is-closing { animation: board-dim .32s ease both; }
+
+.board-popup .popup-card {
+  position: relative; display: flex; flex-direction: column; width: min(440px, calc(100vw - 20px)); max-height: calc(100dvh - 20px); padding: 14px 20px 16px;
+  border: 2px solid #f5c542; border-radius: 24px; background: radial-gradient(85% 42% at 50% 34%, #8420d8, transparent), linear-gradient(180deg, #3b0a78, #1b0536 58%, #10021f);
+  box-shadow: 0 0 0 4px rgba(255, 200, 61, .14), 0 0 60px rgba(190, 50, 255, .7); animation: board-land .75s .35s cubic-bezier(.2, 1.3, .4, 1) both;
+}
+.board-popup.is-closing .popup-card { animation: board-leave .32s ease-in both; }
+/* The two gold lines at the sides. */
+.board-popup .popup-card::before { content: ''; position: absolute; inset: 20px 7px; border: solid rgba(245, 197, 66, .75); border-width: 0 2px; pointer-events: none; }
+.board-popup .popup-close { top: 8px; right: 14px; width: 40px; height: 40px; }
+
+.board-popup h2 { position: relative; flex: none; margin: 0 40px 10px; font-size: clamp(24px, 7.6vw, 32px); font-weight: 900; line-height: 1.25; letter-spacing: .05em; text-transform: uppercase; }
+.board-popup h2 span { background: linear-gradient(180deg, #fff6cf 12%, #ffcf45 48%, #f08c10 92%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+
+.board-tabs { position: relative; display: grid; flex: none; grid-template-columns: repeat(3, 1fr); padding: 3px; border: 2px solid #e6b23a; border-radius: 99px; background: rgba(20, 3, 43, .85); }
+.board-tabs button { min-height: 38px; padding: 0 4px; border: 0; border-radius: 99px; background: none; color: #e9d8ff; font: 800 14px/1 'Manrope', Arial, sans-serif; cursor: pointer; transition: color .2s, background .2s; }
+.board-tabs button[aria-pressed='true'] { background: linear-gradient(180deg, #ffe488, #f7b526); color: #2a0852; box-shadow: 0 2px 10px rgba(255, 190, 50, .45); }
+.board-tabs button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+
+.board-body { position: relative; display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.board-body[aria-busy='true'], .board-empty { min-height: 300px; }
+.board-empty { display: grid; place-items: center; margin: 0; color: #dcc6ff; font-size: 15px; }
+.board-popup ol { margin: 0; padding: 0; list-style: none; }
+
+/* The best three. */
+.board-podium { position: relative; display: grid; flex: none; grid-template-columns: 1fr 1.14fr 1fr; align-items: end; padding-top: 44px !important; }
+.board-place { --metal: linear-gradient(180deg, #fff, #b9bccb 45%, #7d8094 75%, #e8e9f2); --edge: #aeb1c4; --size: clamp(66px, 20vw, 88px); --at: var(--t-second); display: flex; flex-direction: column; align-items: center; min-width: 0; animation: board-rise .55s var(--at) cubic-bezier(.2, 1.35, .4, 1) both; }
+.board-place.is-first { --metal: linear-gradient(180deg, #fff3b8, #ffc93a 45%, #b96d08 78%, #ffe07a); --edge: #ffc93a; --size: clamp(84px, 25vw, 108px); --at: var(--t-first); z-index: 1; }
+.board-place.is-third { --metal: linear-gradient(180deg, #ffd9b8, #e08a4a 45%, #8f4513 78%, #f0ab76); --edge: #d9833f; --at: var(--t-third); }
+.board-ring { position: relative; box-sizing: border-box; width: var(--size); height: var(--size); margin-bottom: -7px; padding: 5px; border-radius: 50%; background: var(--metal); box-shadow: 0 4px 16px rgba(0, 0, 0, .5), 0 0 22px color-mix(in srgb, var(--edge) 45%, transparent); }
+.board-face { display: block; width: 100%; height: 100%; overflow: hidden; border-radius: 50%; background: #3a0d80; }
+.board-face img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.board-face.is-open { display: grid; place-items: center; color: #b58be8; font-size: 30px; font-weight: 900; }
+.board-crown { position: absolute; z-index: 1; bottom: calc(100% - 15px); left: 50%; width: 62%; transform: translateX(-50%); filter: drop-shadow(0 3px 6px rgba(0, 0, 0, .5)); animation: board-crown .6s var(--t-crown) cubic-bezier(.3, 1.6, .5, 1) both; }
+.board-block { position: relative; display: flex; flex-direction: column; align-items: center; box-sizing: border-box; width: 100%; height: 88px; padding: 25px 4px 0; background: linear-gradient(180deg, #5b17a8, #2b0857 75%, #1c0539); box-shadow: inset 1px 0 rgba(255, 255, 255, .12), inset -1px 0 rgba(0, 0, 0, .3); }
+.is-first .board-block { height: 106px; padding-top: 31px; background: linear-gradient(180deg, #7420cf, #380b70 75%, #220647); box-shadow: 0 0 26px rgba(0, 0, 0, .45); }
+.board-plate { position: absolute; top: -6px; right: -3px; left: -3px; height: 21px; border-radius: 10px 10px 4px 4px / 12px 12px 4px 4px; background: var(--metal); box-shadow: 0 3px 8px rgba(0, 0, 0, .45); }
+.board-plate span { position: absolute; top: 0; left: 50%; display: grid; place-items: center; min-width: 38px; height: 27px; border-radius: 4px 4px 14px 14px; background: var(--metal); color: #2a0852; font-size: 20px; font-weight: 900; line-height: 1; transform: translateX(-50%); }
+.is-first .board-plate { height: 25px; }
+.is-first .board-plate span { min-width: 48px; height: 32px; font-size: 25px; }
+.board-name { display: block; max-width: 100%; overflow: hidden; color: #fff; font-weight: 800; text-overflow: ellipsis; white-space: nowrap; }
+.board-name i { margin-left: 6px; padding: 1px 6px; border-radius: 99px; background: #ffcf45; color: #2a0852; font-size: 10px; font-style: normal; font-weight: 900; vertical-align: 2px; }
+.board-block .board-name { font-size: 14px; line-height: 20px; }
+.board-block strong { color: #ffcf45; font-size: 14px; font-weight: 900; line-height: 20px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.is-first .board-block .board-name, .is-first .board-block strong { font-size: 17px; line-height: 23px; }
+
+/* Everybody else. */
+.board-list { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; padding-top: 8px; border-top: 2px solid rgba(190, 110, 255, .55); }
+.board-heads { display: flex; flex: none; justify-content: space-between; margin: 0 14px 5px 96px; color: #c99cf5; font-size: 11.5px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.board-list ol { display: grid; flex: 0 1 auto; gap: 5px; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; }
+.board-list ol::-webkit-scrollbar { display: none; }
+.board-row { display: grid; grid-template-columns: 34px 36px minmax(0, 1fr) auto; align-items: center; gap: 0 11px; box-sizing: border-box; min-height: 44px; padding: 3px 14px 3px 8px; border: 1px solid rgba(168, 85, 235, .7); border-radius: 13px; background: linear-gradient(90deg, rgba(74, 20, 138, .55), rgba(28, 5, 57, .75)); text-align: left; animation: board-row .4s calc(var(--t-rows) + var(--i) * var(--t-rowstep)) cubic-bezier(.2, .9, .3, 1.1) both; }
+.board-row > b { color: #fff; font-size: 15px; font-weight: 800; text-align: center; }
+.board-row .board-face { box-sizing: border-box; width: 36px; height: 36px; border: 2px solid #f0b93a; }
+.board-row .board-name { font-size: 15px; }
+.board-row strong { color: #ffcf45; font-size: 15px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.board-row.is-own { border-color: #ffcf45; background: linear-gradient(90deg, rgba(255, 190, 50, .28), rgba(90, 30, 150, .6)); }
+.board-list .board-mine { flex: none; margin-top: 8px; }
+.board-popup .board-go { position: relative; flex: none; margin: 12px auto 0; }
+.board-read { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* The light: two bands over the whole screen, then slow rays behind the best three. */
+.board-sweep { position: fixed; z-index: 3; top: -30vh; left: 50%; width: 46vmax; height: 160vh; margin-left: -23vmax; background: linear-gradient(90deg, transparent, rgba(190, 70, 255, .5) 25%, rgba(255, 236, 170, .95) 50%, rgba(255, 180, 40, .5) 72%, transparent); opacity: 0; pointer-events: none; animation: board-sweep .75s ease-in-out both; }
+.board-sweep.is-back { --way: -1; animation-delay: .12s; }
+.board-rays { position: absolute; top: 90px; right: 0; left: 0; height: 250px; overflow: hidden; pointer-events: none; -webkit-mask-image: radial-gradient(60% 70% at 50% 45%, #000 10%, transparent); mask-image: radial-gradient(60% 70% at 50% 45%, #000 10%, transparent); }
+.board-rays::before { content: ''; position: absolute; top: 45%; left: 50%; width: 640px; height: 640px; margin: -320px; background: repeating-conic-gradient(rgba(214, 130, 255, .26) 0 7deg, transparent 7deg 20deg); animation: win-turn 60s linear infinite; }
+
+@keyframes board-sweep { from { opacity: 0; transform: translateX(calc(var(--way, 1) * -110vmax)) skewX(-16deg); } 35%, 65% { opacity: 1; } to { opacity: 0; transform: translateX(calc(var(--way, 1) * 110vmax)) skewX(-16deg); } }
+@keyframes board-land { from { opacity: 0; transform: perspective(900px) translateY(70px) rotateX(-58deg) scale(.55); } }
+@keyframes board-leave { to { opacity: 0; transform: translateY(24px) scale(.9); } }
+@keyframes board-dim { to { opacity: 0; } }
+@keyframes board-rise { from { opacity: 0; transform: translateY(80px) scale(.8); } }
+@keyframes board-crown { from { opacity: 0; transform: translate(-50%, -70px) rotate(-22deg) scale(1.5); } }
+@keyframes board-row { from { opacity: 0; transform: translateX(46px); } }
+
+/* Short upright phones. */
+@media (orientation: portrait) and (max-height: 640px) {
+  .board-podium { padding-top: 30px !important; }
+  .board-place { --size: 62px; }
+  .board-place.is-first { --size: 78px; }
+  .board-block { height: 74px; padding-top: 24px; }
+  .is-first .board-block { height: 88px; padding-top: 29px; }
+  .board-list { padding-top: 5px; }
+  .board-heads { margin-bottom: 3px; }
+  .board-list .board-mine { margin-top: 5px; }
+  .board-row { min-height: 38px; }
+  .board-row .board-face { width: 30px; height: 30px; }
+  .board-popup .board-go { min-height: 42px; margin-top: 9px; font-size: 17px; }
+}
+@media (max-width: 359px) {
+  .board-popup .popup-card { padding-right: 15px; padding-left: 15px; }
+  .board-popup h2 { font-size: 21px; letter-spacing: .02em; }
+  .board-tabs button { font-size: 12.5px; }
+  .board-block .board-name, .board-block strong { font-size: 12.5px; }
+  .is-first .board-block .board-name, .is-first .board-block strong { font-size: 15px; }
+}
+/* A phone held sideways: the best three beside the others. */
+@media (orientation: landscape) and (max-height: 520px) {
+  .board-popup .popup-card { width: min(780px, calc(100vw - 20px)); height: calc(100dvh - 16px); max-height: 390px; padding: 10px 20px; }
+  .board-popup h2 { margin: 0 0 0 4px; width: fit-content; font-size: 22px; line-height: 40px; }
+  .board-tabs { position: absolute; top: 9px; right: 62px; width: min(350px, 48vw); }
+  .board-tabs button { min-height: 32px; font-size: 13px; }
+  .board-body { display: grid; grid-template-columns: 1.08fr 1fr; grid-template-rows: minmax(0, 1fr); gap: 16px; }
+  .board-podium { padding-top: 24px !important; align-self: end; }
+  .board-place { --size: clamp(58px, 21vh, 84px); }
+  .board-place.is-first { --size: clamp(72px, 27vh, 104px); }
+  .board-block { height: 76px; padding-top: 23px; }
+  .is-first .board-block { height: 88px; padding-top: 28px; }
+  .board-list { padding: 4px 0 52px; border: 0; }
+  .board-popup .board-go { position: absolute; right: 20px; bottom: 9px; width: calc(48% - 28px); min-height: 42px; margin: 0; padding-block: 0; }
+  .board-row { min-height: 40px; }
+  .board-row .board-face { width: 32px; height: 32px; }
+  .board-rays { top: 30px; right: 48%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-popup .popup-card, .board-popup.is-closing, .board-popup.is-closing .popup-card, .board-place, .board-crown, .board-row, .board-rays::before { animation: none; }
+  .board-sweep { display: none; }
+}

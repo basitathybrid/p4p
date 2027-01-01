@@ -2368,6 +2368,13 @@ const MIGRATIONS = [
       await conn.query("INSERT IGNORE INTO game_room_features (game_room_id, feature_key, enabled) SELECT id, 'group_chat', 1 FROM game_rooms WHERE id = 1");
     },
   },
+  {
+    // The leaderboard after the Daily Spin (leaderboard.js). On in Freeplay Kingz, which asked for it.
+    id: '103_leaderboard',
+    async up(conn) {
+      await conn.query("INSERT IGNORE INTO game_room_features (game_room_id, feature_key, enabled) SELECT id, 'leaderboard', 1 FROM game_rooms WHERE id = 1");
+    },
+  },
 ];
 
 async function migrateDatabase() {

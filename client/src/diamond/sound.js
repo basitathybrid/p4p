@@ -8,8 +8,8 @@ const noiseOf = (audio) => {
   return buffer
 }
 
-// Plays the show from `from` seconds in, into `audio` (any AudioContext). Answers with a way to end it.
-export function playShow(audio, from = 0, perks = 3) {
+// What the sounds are made of, into `audio` (any AudioContext); what comes before `from` seconds is left out.
+export function instruments(audio, from = 0) {
   const out = audio.createDynamicsCompressor(), volume = audio.createGain(), noise = noiseOf(audio)
   volume.gain.value = .55
   volume.connect(out).connect(audio.destination)
@@ -46,7 +46,20 @@ export function playShow(audio, from = 0, perks = 3) {
     air(time, { up: .004, peak: .5 * strong, down: .35, low: 900, high: 120 })
   }
   const bells = (time, notes, step, peak) => notes.forEach((note, i) => { tone(time + i * step, note, { peak, down: 1.3 }); tone(time + i * step, note * 2.76, { peak: peak * .25, down: .5 }) })
+  // A chord on brass.
+  const brass = (time, notes, down, peak = .075) => {
+    for (const note of notes) for (const side of [.997, 1.003]) {
+      const soft = audio.createBiquadFilter()
+      soft.type = 'lowpass'; soft.frequency.value = 1500
+      tone(time, note * side, { type: 'sawtooth', up: .05, peak, down, through: soft })
+    }
+  }
+  return { tone, air, hit, bells, brass, stop: () => out.disconnect() }
+}
 
+// Plays the show from `from` seconds in. Answers with a way to end it.
+export function playShow(audio, from = 0, perks = 3) {
+  const { tone, air, hit, bells, brass, stop } = instruments(audio, from)
   // He stands up; light grows in his hands; there is the crown, and he puts it on.
   air(TIMES.king + .1, { up: .9, peak: .24, down: .6, low: 70, high: 260 })
   tone(TIMES.king + .1, 48, { up: .8, peak: .4, down: .8, to: 62 })
@@ -57,13 +70,9 @@ export function playShow(audio, from = 0, perks = 3) {
   bells(TIMES.crowned + .05, [1046.5, 1568, 2093, 3136], .07, .1)
   hit(TIMES.diamond, .75)
   hit(TIMES.unlocked, 1)
-  for (const note of [130.8, 196, 261.6, 329.6, 392, 523.3]) for (const side of [.997, 1.003]) {
-    const soft = audio.createBiquadFilter()
-    soft.type = 'lowpass'; soft.frequency.value = 1500
-    tone(TIMES.unlocked, note * side, { type: 'sawtooth', up: .05, peak: .075, down: 2.1, through: soft })
-  }
+  brass(TIMES.unlocked, [130.8, 196, 261.6, 329.6, 392, 523.3], 2.1)
   bells(TIMES.unlocked + .12, [1568, 2093, 2637, 3136], .08, .08)
   for (let i = 0; i < perks; i++) bells(TIMES.perks + i * TIMES.perkStep, [[1046.5, 1568], [1174.7, 1760], [1318.5, 2093]][i % 3], .06, .1)
   bells(TIMES.button, [1046.5, 1318.5, 1568, 2093, 2637], .06, .06)
-  return () => out.disconnect()
+  return stop
 }

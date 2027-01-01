@@ -83,6 +83,10 @@ const config = {
       Me: `${ROOT_URL}bonus/me`,
       Player: (phone) => `${ROOT_URL}bonus/players/${encodeURIComponent(phone)}`,
     },
+    Leaderboard: {
+      Board: (period) => `${ROOT_URL}leaderboard?period=${period}`,
+      Photo: (period, id) => `${ROOT_URL}leaderboard/photo/${period}/${id}`,
+    },
     DailySpin: {
       Me: `${ROOT_URL}spin/me`,
       Spin: `${ROOT_URL}spin`,

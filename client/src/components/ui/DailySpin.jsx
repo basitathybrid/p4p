@@ -9,9 +9,11 @@ import { Icon } from './Icon'
 import { TilePicture } from './PageTitle'
 import { MissionsPopup, loadTodaysMissions } from './MissionsPopup'
 import { Popup } from './Popup'
+import { LeaderboardPopup, loadBoard } from './Leaderboard'
 import { SpinWinPopup } from './SpinWin'
 import './DailySpin.css'
 import { useRefreshes } from '../../live'
+import { openSound, restSound } from '../../gorilla/sound'
 import { setupGate, verifyGate } from '../../setupRules'
 
 const API = config.REST_API.DailySpin
@@ -73,7 +75,7 @@ function Wheel({ prizes, angle, spinning, won }) {
   )
 }
 
-function SpinPopup({ spin, onResult, onClose }) {
+function SpinPopup({ spin, sound, onResult, onClose }) {
   const [phase, setPhase] = useState(spin.mine ? 'done' : spin.soldOut ? 'soldOut' : 'ready')
   const [prizes, setPrizes] = useState(spin.prizes)
   const [result, setResult] = useState(null)
@@ -98,6 +100,8 @@ function SpinPopup({ spin, onResult, onClose }) {
   const turn = async () => {
     if (phase !== 'ready') return
     setPhase('spinning')
+    // The leaderboard after it has sound, and a phone opens that only during a touch.
+    if (sound) openSound()
     setError('')
     try {
       const drawn = await request(API.Spin, { method: 'POST' })
@@ -156,8 +160,11 @@ export function DailySpinHome({ onWon }) {
   const [spin, setSpin] = useRemembered('dailySpin')
   const [open, setOpen] = useState(false)
   const missionsOn = isOn(features, 'daily_missions')
-  // After the spin, once the wheel is closed: first the prize, then today's missions.
+  // After the spin, once the wheel is closed: first the prize, then the leaderboard, then today's missions.
   const [prize, setPrize] = useState(null)
+  const boardOn = features.leaderboard === true
+  const [boardNext, setBoardNext] = useState(false)
+  const [board, setBoard] = useState(null)
   const [missionsNext, setMissionsNext] = useState(false)
   const [missions, setMissions] = useState([])
   const here = useRef(false)
@@ -199,18 +206,26 @@ export function DailySpinHome({ onWon }) {
     if (celebratedFor === visit(spin.day)) return
     celebratedFor = visit(spin.day)
     setPrize(points)
+    // Both are read during the celebration, so they are there when it closes.
+    if (boardOn) {
+      setBoardNext(true)
+      loadBoard('week').then((loaded) => { if (loaded?.players.length) setBoard(loaded); else { setBoardNext(false); restSound() } })
+    }
     if (!missionsOn) return
     setMissionsNext(true)
-    // Read during the celebration, so they are there when it closes.
     loadTodaysMissions().then((loaded) => { if (loaded.length) setMissions(loaded); else setMissionsNext(false) })
   }
   // Too slow: the player is already using the home page.
-  const waiting = missionsNext && !open && prize === null && !missions.length
+  const afterPrize = !open && prize === null
+  const waiting = afterPrize && ((boardNext && !board) || (missionsNext && !missions.length))
   useEffect(() => {
     if (!waiting) return undefined
-    const timer = setTimeout(() => setMissionsNext(false), WAIT_MS)
+    const timer = setTimeout(() => {
+      if (boardNext && !board) { setBoardNext(false); restSound() }
+      if (missionsNext && !missions.length) setMissionsNext(false)
+    }, WAIT_MS)
     return () => clearTimeout(timer)
-  }, [waiting])
+  }, [waiting, boardNext, board, missionsNext, missions])
   const won = (points) => { setSpin((current) => ({ ...current, mine: { points } })); celebrate(points); onWon?.() }
   // Read again, in case it was closed while the wheel was turning.
   const close = () => {
@@ -228,9 +243,10 @@ export function DailySpinHome({ onWon }) {
         <span className="promo-copy"><strong>Daily Spin</strong><span>{text}</span></span>
         {ready ? <b className="spin-go">Spin now</b> : <Icon name="chevron" className="promo-go" />}
       </button>
-      {wheel && <SpinPopup key={spin.day} spin={spin} onResult={won} onClose={close} />}
+      {wheel && <SpinPopup key={spin.day} spin={spin} sound={boardOn} onResult={won} onClose={close} />}
       {prize !== null && !open && <SpinWinPopup points={prize} pointsPerDollar={spin.pointsPerDollar} onClose={() => setPrize(null)} />}
-      {missionsNext && !open && prize === null && missions.length > 0 && <MissionsPopup missions={missions} onClose={() => setMissionsNext(false)} />}
+      {boardNext && afterPrize && board && <LeaderboardPopup first={board} onClose={() => setBoardNext(false)} />}
+      {missionsNext && !boardNext && afterPrize && missions.length > 0 && <MissionsPopup missions={missions} onClose={() => setMissionsNext(false)} />}
     </div>
   )
 }

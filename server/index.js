@@ -135,6 +135,7 @@ app.use('/api/championship', requireFeature('promos'), championship.router);
 app.use('/api/bonus', require('./bonusRules').router);
 app.use('/api/promo-picture', require('./promoPicture').router);
 app.use('/api/push', pushNotifications.router);
+app.use('/api/leaderboard', requireFeature('leaderboard'), require('./leaderboard').router);
 app.use('/api/spin', requireFeature('daily_spin'), dailySpin.router);
 app.use('/api/mini-games', requireFeature('free_games'), miniGames.router);
 app.use('/api/cashback', requireFeature('cashback'), cashbackRouter);

@@ -14,6 +14,7 @@ const { requireCustomerAuth, requireSupervisorAuth } = require('./auth');
 const { writeAuditLog } = require('./auditLog');
 const { requestRoomId } = require('./gameRooms');
 const { requireMaster } = require('./masterOnly');
+const { forgetBoard } = require('./leaderboard');
 const { loadConfig } = require('./gameCredit');
 const { allowed, bonusStatus, refusal } = require('./bonusRules');
 const { addDays, easternDateString, easternIso } = require('./easternTime');
@@ -147,6 +148,7 @@ router.post('/', requireCustomerAuth, async (req, res) => {
     const { points } = settings.rules.prizes[slice];
     await conn.query('INSERT INTO daily_spins (game_room_id, phone, spin_day, points, drawn_points) VALUES (?, ?, ?, ?, ?)', [gameRoomId, phone, day, points, points]);
     await conn.commit();
+    forgetBoard(gameRoomId);
     // With the prizes it was drawn from: a supervisor may have changed them since the page loaded.
     return res.json({ success: true, slice, points, prizes: settings.rules.prizes });
   } catch (error) {
