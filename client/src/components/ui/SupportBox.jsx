@@ -39,7 +39,6 @@ export function SupportBox({ hidden = false, unread = 0, onClose }) {
   const [round, setRound] = useState(0) // a fresh file box after each file
   const [sending, setSending] = useState(false)
   const [percent, setPercent] = useState(null)
-  const [hello, setHello] = useState(true)
   const [size, setSize] = useState('open')
   const list = useRef(null)
   const words = useRef(null)
@@ -147,13 +146,11 @@ export function SupportBox({ hidden = false, unread = 0, onClose }) {
     try {
       if (message) {
         await post('/messages', { message })
-        setHello(false)
         if (message === text.trim()) setText('')
       }
       if (attachment) {
         setPercent(0)
         await sendSupportFile({ url: `${CHAT}/attachments`, token: token(), file: attachment, onProgress: setPercent })
-        setHello(false)
         dropFile()
       }
       trackEvent('chat_message_sent', { with_file: Boolean(attachment) })
@@ -208,7 +205,6 @@ export function SupportBox({ hidden = false, unread = 0, onClose }) {
         })}
       </div>
       {(sendError || fileError || (error && messages.length > 0)) && <p className="chat-box-notice is-bad" role="alert">{sendError || fileError || error}</p>}
-      {ready && hello && !text && !file && <div className="chat-box-chips"><button type="button" disabled={sending} onClick={() => send('Hello 👋')}>Say hello 👋</button></div>}
       <footer className="chat-box-foot">
         <form onSubmit={submit}>
           {file && (
