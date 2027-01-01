@@ -26,7 +26,7 @@ test('A player changes their phone number and keeps everything', { skip: !ready 
   };
   const clean = () => withoutChecks(async (conn) => {
     for (const { tableName } of await phoneTables(conn)) await conn.query('DELETE FROM ??', [tableName]);
-    for (const table of ['player_phone_changes', 'notifications', 'audit_logs', 'feed_likes', 'feed_comments', 'feed_images', 'feed_posts', 'feed_seen', 'signup_problems', 'game_room_payfe_rewards']) await conn.query('DELETE FROM ??', [table]);
+    for (const table of ['player_phone_changes', 'notifications', 'audit_logs', 'feed_likes', 'feed_fires', 'feed_comments', 'feed_images', 'feed_posts', 'feed_seen', 'signup_problems', 'game_room_payfe_rewards']) await conn.query('DELETE FROM ??', [table]);
   });
   await clean();
   await resetSignupState();
@@ -91,7 +91,7 @@ test('A player changes their phone number and keeps everything', { skip: !ready 
   });
   const post = (await run("INSERT INTO feed_posts (author_role, author_id, author_name, body, status, game_room_id) VALUES ('customer', ?, 'M', 'post', 'approved', 1)", [OLD])).insertId;
   await run("INSERT INTO feed_comments (post_id, author_role, author_id, author_name, body, game_room_id) VALUES (?, 'customer', ?, 'M', 'mine', 1)", [post, OLD]);
-  await run('INSERT INTO feed_likes (post_id, liker_key) VALUES (?, ?)', [post, `c:${OLD}`]);
+  for (const table of ['feed_likes', 'feed_fires']) await run(`INSERT INTO ${table} (post_id, liker_key) VALUES (?, ?)`, [post, `c:${OLD}`]);
   await run('INSERT INTO feed_seen (viewer_key, last_seen_at) VALUES (?, NOW())', [`c:${OLD}@1`]);
   await run("INSERT INTO feed_images (uploader_key, image_key, image_type, width, height, bytes) VALUES (?, 'it-k', 'image/png', 1, 1, 1)", [`c:${OLD}`]);
   await run('UPDATE promo_awards SET transaction_id = ? WHERE phone = ?', [`login:${OLD}`, OLD]);

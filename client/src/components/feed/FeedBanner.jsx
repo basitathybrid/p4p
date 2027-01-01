@@ -13,14 +13,14 @@ const EACH_MS = 6000
 const POSTS = 10
 
 // A supervisor's answers are kept apart from a player's.
-function useRememberedFor(role, key, initial) {
+export function useRememberedFor(role, key, initial) {
   const player = useRemembered(key, initial)
   const staff = useStaffRemembered(role, key, initial)
   return role === 'customer' ? player : staff
 }
 
 // Three players, the middle one under a crown; drawn in lines, so it is sharp at every size.
-const Crowd = () => (
+export const Crowd = () => (
   <svg className="fb-crowd" viewBox="302 84 522 396" fill="none" strokeWidth="19" strokeLinejoin="round" strokeLinecap="round" aria-hidden="true">
     <g stroke="#fbd34c">
       <circle cx="409" cy="300" r="46" /><path d="M440 442H327c0-52 30-88 82-88 20 0 36 4 48 10" />
@@ -33,7 +33,7 @@ const Crowd = () => (
 )
 
 // The purple light that runs into a corner; the same one turned round for the corner across.
-const Light = ({ at }) => (
+export const Light = ({ at }) => (
   <svg className={`fb-light is-${at}`} viewBox="0 0 60 30" aria-hidden="true">
     <defs>
       <linearGradient id={`fb-l1-${at}`}><stop stopColor="#5a18d8" stopOpacity="0" /><stop offset=".16" stopColor="#8b35ff" stopOpacity=".75" /><stop offset=".34" stopColor="#f3b4ff" /><stop offset=".6" stopColor="#a33cff" stopOpacity=".45" /><stop offset="1" stopColor="#7a22ff" stopOpacity="0" /></linearGradient>
@@ -49,32 +49,22 @@ const Light = ({ at }) => (
   </svg>
 )
 
-const words = (post) => String(post.body || '').replace(/\s+/g, ' ').trim()
+export const words = (post) => String(post.body || '').replace(/\s+/g, ' ').trim()
   || (post.images?.length > 1 ? `Shared ${post.images.length} pictures` : 'Shared a picture')
 
-// On Home, for players and staff (Damian, 2027-01-01): the last 10 posts, one after the other. A tap
-// opens the post. Nothing at all while the room has the Community Feed switched off.
-export function FeedHomeSection({ role = 'customer' }) {
-  const { features } = useRoomFeatures(role)
-  return isOn(features, 'community_feed') ? <FeedBanner role={role} /> : null
-}
-
-function FeedBanner({ role }) {
-  const isStaff = role === 'supervisor'
+// The last posts, and which of them is shown now. It waits under the mouse, and for the keyboard.
+export function useTurningPosts(role) {
   const [posts, setPosts] = useRememberedFor(role, 'feedBanner', null)
-  const [waiting, setWaiting] = useRememberedFor(role, 'feedWaiting', 0)
   const [turn, setTurn] = useState(0)
   const [held, setHeld] = useState(false)
   const refreshes = useRefreshes()
   const box = useRef(null)
-  const feed = isStaff ? staffPath('/supervisor/community') : '/customer/feed'
 
   useEffect(() => {
     let alive = true
     feedRequest(role, '/posts').then((data) => { if (alive) setPosts(data.posts.slice(0, POSTS)) }).catch(() => {})
-    if (isStaff) feedRequest(role, '/manage/summary').then((data) => { if (alive) setWaiting(data.pendingPosts + data.openReports) }).catch(() => {})
     return () => { alive = false }
-  }, [role, isStaff, refreshes, setPosts, setWaiting])
+  }, [role, refreshes, setPosts])
 
   const count = posts?.length || 0
   useEffect(() => {
@@ -87,13 +77,41 @@ function FeedBanner({ role }) {
     return () => clearInterval(timer)
   }, [count, held])
 
+  const hold = {
+    onPointerEnter: (event) => { if (event.pointerType === 'mouse') setHeld(true) },
+    onPointerLeave: () => setHeld(false),
+    onFocus: (event) => { if (event.target.matches(':focus-visible')) setHeld(true) },
+    onBlur: () => setHeld(false),
+  }
+  return { posts, setPosts, post: count ? posts[turn % count] : null, turn, box, hold }
+}
+
+// On Home for staff, and for players without the Request Account part (FeedAndAccount.jsx), from Damian's
+// picture of 2027-01-01: the last 10 posts, one after the other. A tap
+// opens the post. Nothing at all while the room has the Community Feed switched off.
+export function FeedHomeSection({ role = 'customer' }) {
+  const { features } = useRoomFeatures(role)
+  return isOn(features, 'community_feed') ? <FeedBanner role={role} /> : null
+}
+
+function FeedBanner({ role }) {
+  const isStaff = role === 'supervisor'
+  const { posts, post, turn, box, hold } = useTurningPosts(role)
+  const [waiting, setWaiting] = useRememberedFor(role, 'feedWaiting', 0)
+  const refreshes = useRefreshes()
+  const feed = isStaff ? staffPath('/supervisor/community') : '/customer/feed'
+
+  useEffect(() => {
+    let alive = true
+    if (isStaff) feedRequest(role, '/manage/summary').then((data) => { if (alive) setWaiting(data.pendingPosts + data.openReports) }).catch(() => {})
+    return () => { alive = false }
+  }, [role, isStaff, refreshes, setWaiting])
+
   if (!posts) return null
-  const post = count ? posts[turn % count] : null
   return (
     <section className="fb-home" aria-label="Community Feed" ref={box}>
       <div
-        className="fb" onPointerEnter={(event) => { if (event.pointerType === 'mouse') setHeld(true) }} onPointerLeave={() => setHeld(false)}
-        onFocus={(event) => { if (event.target.matches(':focus-visible')) setHeld(true) }} onBlur={() => setHeld(false)}
+        className="fb" {...hold}
       >
         <span className="fb-frame" aria-hidden="true"><Light at="low" /><Light at="high" /></span>
         <Link to={feed} className="fb-name" aria-label="Open the Community Feed"><Crowd /><span>Community <b>Feed</b></span></Link>

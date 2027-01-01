@@ -16,7 +16,7 @@ test('The master deletes a player from their own room, and nobody else loses any
   const count = async (table, where, params) => Number((await one(`SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`, params)).n);
   // Whatever an earlier run left, also when it stopped halfway.
   const clean = async () => {
-    for (const table of ['lounge_reports', 'lounge_messages', 'support_messages', 'feed_likes', 'feed_comments', 'feed_posts', 'referrals', 'customer_points_ledger', 'notifications', 'audit_logs', 'daily_spins', 'game_credit_requests']) await run(`DELETE FROM ${table}`);
+    for (const table of ['lounge_reports', 'lounge_messages', 'support_messages', 'feed_likes', 'feed_fires', 'feed_comments', 'feed_posts', 'referrals', 'customer_points_ledger', 'notifications', 'audit_logs', 'daily_spins', 'game_credit_requests']) await run(`DELETE FROM ${table}`);
     await resetSignupState();
   };
   await clean();
@@ -66,7 +66,7 @@ test('The master deletes a player from their own room, and nobody else loses any
   for (const [writer, owner] of [[gone, friend], [friend, gone]]) {
     const post = posts[`${owner}:1`];
     await run("INSERT INTO feed_comments (post_id, author_role, author_id, author_name, body, game_room_id) VALUES (?, 'customer', ?, 'P', 'nice', 1)", [post, writer]);
-    await run('INSERT INTO feed_likes (post_id, liker_key) VALUES (?, ?)', [post, `c:${writer}`]);
+    for (const table of ['feed_likes', 'feed_fires']) await run(`INSERT INTO ${table} (post_id, liker_key) VALUES (?, ?)`, [post, `c:${writer}`]);
   }
   await run("INSERT INTO lounge_reports (message_id, reporter_phone) SELECT id, ? FROM lounge_messages WHERE customer_phone = ?", [friend, gone]);
   await run("INSERT INTO payfe_transactions (reference_id, transaction_id, game_room_id, phone, transaction_type, transaction_status, occurred_at_utc, occurred_at_eastern) VALUES ('it-del', 'it-del', 1, ?, 'send', 'Completed', '2026-01-02', '2026-01-01') ON DUPLICATE KEY UPDATE phone = VALUES(phone)", [gone]);
@@ -90,7 +90,7 @@ test('The master deletes a player from their own room, and nobody else loses any
   const phoneColumns = await run("SELECT table_name AS t, column_name AS c FROM information_schema.columns WHERE table_schema = DATABASE() AND column_name IN ('phone', 'customer_phone', 'inviter_phone', 'friend_phone', 'reporter_phone') AND table_name NOT IN ('payfe_transactions', 'payfe_past_deposits')");
   for (const { t: table, c } of phoneColumns) assert.equal(await count(table, `${c} = ?`, [gone]), 0, `${table}.${c}`);
   for (const table of ['feed_posts', 'feed_comments']) assert.equal(await count(table, 'author_id = ?', [gone]), 0, table);
-  assert.equal(await count('feed_likes', 'liker_key = ?', [`c:${gone}`]), 0);
+  for (const table of ['feed_likes', 'feed_fires']) assert.equal(await count(table, 'liker_key = ?', [`c:${gone}`]), 0);
   assert.equal(await count('feed_comments', 'post_id = ?', [posts[`${gone}:1`]]), 0);
   assert.equal(await count('notifications', "recipient_role = 'customer' AND recipient_id = ?", [gone]), 0);
   assert.equal(await count('payfe_transactions', "reference_id = 'it-del'"), 1, 'the payment record stays');

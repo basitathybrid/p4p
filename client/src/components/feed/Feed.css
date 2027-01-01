@@ -250,6 +250,9 @@
 .feed-gallery + .feed-post-stats { padding-top: 8px; }
 .feed-post-actions svg { width: 18px; height: 18px; }
 .feed-post-actions .is-liked { color: #ff6b7f; }
+.feed-post-actions .is-fired { color: #ffa63d; }
+.feed-post-actions .feed-flame { width: 20px; height: 23px; }
+.feed-post-actions .feed-fire:not(.is-fired) .feed-flame { opacity: .55; }
 .feed-post-actions .is-danger { color: #ff8a98; }
 
 .feed-edit { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; }

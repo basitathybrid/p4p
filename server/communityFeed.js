@@ -197,6 +197,10 @@ async function hydratePosts(rows, viewer, { latestComments = false } = {}) {
     'SELECT post_id, COUNT(*) AS total, SUM(liker_key = ?) AS mine FROM feed_likes WHERE post_id IN (?) GROUP BY post_id',
     [viewer.key, ids],
   );
+  const [fires] = await db.query(
+    'SELECT post_id, COUNT(*) AS total, SUM(liker_key = ?) AS mine FROM feed_fires WHERE post_id IN (?) GROUP BY post_id',
+    [viewer.key, ids],
+  );
   const [counts] = await db.query(
     'SELECT post_id, COUNT(*) AS total FROM feed_comments WHERE post_id IN (?) AND deleted_at IS NULL GROUP BY post_id',
     [ids],
@@ -216,6 +220,7 @@ async function hydratePosts(rows, viewer, { latestComments = false } = {}) {
   const imageMap = byPost(images);
   const commentMap = byPost(recent);
   const likeMap = new Map(likes.map((row) => [Number(row.post_id), row]));
+  const fireMap = new Map(fires.map((row) => [Number(row.post_id), row]));
   const rewards = await rewardsOf(ids.map(Number), viewer.isStaff ? null : viewer.id);
   const countMap = new Map(counts.map((row) => [Number(row.post_id), Number(row.total)]));
 
@@ -232,6 +237,8 @@ async function hydratePosts(rows, viewer, { latestComments = false } = {}) {
       images: (imageMap.get(id) || []).map((image) => ({ id: Number(image.id), width: Number(image.width), height: Number(image.height) })),
       likeCount: Number(likeMap.get(id)?.total || 0),
       likedByMe: Number(likeMap.get(id)?.mine || 0) > 0,
+      fireCount: Number(fireMap.get(id)?.total || 0),
+      firedByMe: Number(fireMap.get(id)?.mine || 0) > 0,
       commentCount: countMap.get(id) || 0,
       latestComments: latestComments ? (commentMap.get(id) || []).map((comment) => mapComment(comment, viewer)) : undefined,
       reward: rewards.get(id) || null,
@@ -674,31 +681,37 @@ router.delete('/posts/:id', async (req, res) => {
 
 // ---------- Likes and comments ----------
 
-async function likeState(postId, viewer) {
-  const [[row]] = await db.query(
-    'SELECT COUNT(*) AS total, SUM(liker_key = ?) AS mine FROM feed_likes WHERE post_id = ?',
-    [viewer.key, postId],
-  );
-  return { likeCount: Number(row.total) || 0, likedByMe: Number(row.mine || 0) > 0 };
+// A like and a fire (the flame on Damian's Home card) are two marks of their own; a player can give both.
+const MARKS = { like: 'feed_likes', fire: 'feed_fires' };
+
+async function markState(postId, viewer) {
+  const count = async (table) => {
+    const [[row]] = await db.query(`SELECT COUNT(*) AS total, SUM(liker_key = ?) AS mine FROM ${table} WHERE post_id = ?`, [viewer.key, postId]);
+    return [Number(row.total) || 0, Number(row.mine || 0) > 0];
+  };
+  const [[likeCount, likedByMe], [fireCount, firedByMe]] = await Promise.all([count(MARKS.like), count(MARKS.fire)]);
+  return { likeCount, likedByMe, fireCount, firedByMe };
 }
 
-async function setLike(req, res, liked) {
+async function setMark(req, res, mark, on) {
   const id = positiveId(req.params.id);
   if (!id) return fail(res, 400, 'VALIDATION_ERROR', 'Invalid post.');
   try {
     const row = await findPost(id, req.viewer.roomId);
     if (!row || row.status !== 'approved') return fail(res, 404, 'NOT_FOUND', 'This post is no longer available.');
-    if (liked) await db.query('INSERT IGNORE INTO feed_likes (post_id, liker_key) VALUES (?, ?)', [id, req.viewer.key]);
-    else await db.query('DELETE FROM feed_likes WHERE post_id = ? AND liker_key = ?', [id, req.viewer.key]);
-    return res.json({ success: true, ...(await likeState(id, req.viewer)) });
+    if (on) await db.query(`INSERT IGNORE INTO ${MARKS[mark]} (post_id, liker_key) VALUES (?, ?)`, [id, req.viewer.key]);
+    else await db.query(`DELETE FROM ${MARKS[mark]} WHERE post_id = ? AND liker_key = ?`, [id, req.viewer.key]);
+    return res.json({ success: true, ...(await markState(id, req.viewer)) });
   } catch (error) {
     console.error('like feed post failed:', error);
     return fail(res, 500, 'SERVER_ERROR', 'Unable to update your like.');
   }
 }
 
-router.post('/posts/:id/like', (req, res) => setLike(req, res, true));
-router.delete('/posts/:id/like', (req, res) => setLike(req, res, false));
+for (const mark of Object.keys(MARKS)) {
+  router.post(`/posts/:id/${mark}`, (req, res) => setMark(req, res, mark, true));
+  router.delete(`/posts/:id/${mark}`, (req, res) => setMark(req, res, mark, false));
+}
 
 router.post('/posts/:id/comments', express.json({ limit: '8kb' }), async (req, res) => {
   const id = positiveId(req.params.id);

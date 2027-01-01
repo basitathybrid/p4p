@@ -1,4 +1,3 @@
-import { AskAccountBanner } from '../ui/AskAccountBanner'
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import config from '../../config'
@@ -34,7 +33,7 @@ import { GamesHomeBanner } from '../ui/GamePanels'
 import { MiniGamesBanner } from '../ui/MiniGamesBanner'
 import { transactionTone, transactionWord } from '../../transactionWords'
 import { MissionCarousel } from '../ui/MissionCarousel'
-import { FeedHomeSection } from '../feed/FeedBanner'
+import { FeedAndAccount } from '../feed/FeedAndAccount'
 import { Icon, StatusBadge } from '../ui/Icon'
 import { GlobalLoader } from '../ui/GlobalLoader'
 import { transactionsState } from '../../warmUp'
@@ -526,6 +525,7 @@ function CustomerApprovedDashboard({ application, usage, pointsBalance = null, s
       <div className="dashboard-inner">
         <ChampionshipHome />
         <MiniGamesBanner />
+        <FeedAndAccount />
         <HomeLine />
         {countdown && <DesktopCountdown planned={countdown} profileImage={profileImage} onReload={onReload} />}
         <BonusNotice where="home" />
@@ -535,7 +535,6 @@ function CustomerApprovedDashboard({ application, usage, pointsBalance = null, s
         <SetupPopup />
         <VerifyAgainPopup />
         <DailySpinHome onWon={onSpinWon} />
-        <AskAccountBanner />
         <PromoHomeCards />
         {!isOn(features, 'cashback') && <MemberCard application={application} usage={usage} profileImage={profileImage} claim={summary?.claim} />}
 
@@ -544,8 +543,6 @@ function CustomerApprovedDashboard({ application, usage, pointsBalance = null, s
         </section>
 
         <GamesHomeBanner />
-
-        <div className="feed-home-desktop"><FeedHomeSection /></div>
 
         {missionsOn && missionsSection}
 

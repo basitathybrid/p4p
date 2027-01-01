@@ -59,6 +59,16 @@ test('Comment rewards, from the post to the last spot', { skip: !ready && 'needs
   assert.equal((await call('POST', 'feed/posts', tokens[0], { body: 'Mine', reward: { amount: 5, spots: 5, days: 1 } })).body.post.reward, null);
   assert.equal(Number((await one('SELECT COUNT(*) AS n FROM feed_comment_rewards')).n), 0);
 
+  // The heart and the flame are two marks; one tap each, counted once per player, and taken back alone.
+  const marked = (await newPost(null, 'Hearts and flames')).id;
+  const marks = ({ body }) => [body.likeCount, body.likedByMe, body.fireCount, body.firedByMe];
+  assert.deepEqual(marks(await call('POST', `feed/posts/${marked}/fire`, tokens[0])), [0, false, 1, true]);
+  assert.deepEqual(marks(await call('POST', `feed/posts/${marked}/fire`, tokens[0])), [0, false, 1, true]);
+  assert.deepEqual(marks(await call('POST', `feed/posts/${marked}/like`, tokens[1])), [1, true, 1, false]);
+  assert.deepEqual(marks({ body: (await call('GET', `feed/posts/${marked}`, tokens[0])).body.post }), [1, false, 1, true]);
+  assert.deepEqual(marks(await call('DELETE', `feed/posts/${marked}/fire`, tokens[0])), [1, false, 0, false]);
+  assert.equal((await call('POST', 'feed/posts/999999999/fire', tokens[0])).status, 404);
+
   // Switching it on twice at once posts once, and only one runs at a time.
   const presses = await Promise.all([1, 2, 3].map(() => call('POST', 'feed/posts', staff, { body: 'Twice?', reward: { amount: 1, spots: 1, days: 1 } })));
   assert.deepEqual(presses.map((press) => press.status).sort(), [201, 409, 409]);

@@ -306,6 +306,7 @@ async function eraseRoom(conn, roomId) {
     [roomId, roomId],
   );
   await conn.query(`DELETE FROM feed_likes WHERE post_id IN (${posts})`, [roomId]);
+  await conn.query(`DELETE FROM feed_fires WHERE post_id IN (${posts})`, [roomId]);
   await conn.query(`DELETE FROM feed_images WHERE post_id IN (${posts})`, [roomId]);
   await conn.query('DELETE FROM lounge_reports WHERE message_id IN (SELECT id FROM lounge_messages WHERE game_room_id = ?)', [roomId]);
   await conn.query('DELETE FROM game_room_freezes WHERE game_room_id = ?', [roomId]);

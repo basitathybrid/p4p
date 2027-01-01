@@ -49,4 +49,4 @@ a.promo-card:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .promo-note b { color: #fff; }
 .promo-note a { color: #ffcf55; font-weight: 700; text-decoration: none; }
 /* On computers the last of these boxes stands a little apart from the welcome banner. */
-.customer-dashboard-shell .dashboard-inner > :is(.promo-home, .ask-account-home):has(+ .welcome-banner) { margin-bottom: 16px; }
+.customer-dashboard-shell .dashboard-inner > :is(.promo-home, .fa-home):has(+ .welcome-banner) { margin-bottom: 16px; }

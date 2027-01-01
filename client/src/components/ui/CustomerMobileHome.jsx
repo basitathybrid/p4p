@@ -1,4 +1,3 @@
-import { AskAccountBanner } from './AskAccountBanner'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import quickActionsPicture from '../../assets/gold/quick.png'
@@ -21,7 +20,7 @@ import { Icon } from './Icon'
 import { useAppLayout } from '../layout/AppLayout'
 import { GamesHomeBanner } from './GamePanels'
 import { MiniGamesBanner } from './MiniGamesBanner'
-import { FeedHomeSection } from '../feed/FeedBanner'
+import { FeedAndAccount } from '../feed/FeedAndAccount'
 import { welcomeTier, countdownFor, setupSteps } from '../../tierWelcome'
 import { useBirthdayStatus } from '../../useBirthdayStatus'
 import { DiamondCountdown } from './DiamondCountdown'
@@ -182,6 +181,7 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
     <div className="customer-mobile-home">
       <ChampionshipHome />
       <MiniGamesBanner />
+      <FeedAndAccount />
       <HomeLine />
       {countdown && <DiamondCountdown planned={countdown} title={`You'll be ${welcomeTier(countdown)} in`} steps={setupSteps({ hasPhoto: profileImage, birthday })} onStart={onReload} />}
       <BonusNotice where="home" />
@@ -191,13 +191,10 @@ export function CustomerMobileHome({ application, usage, profileImage, pointsBal
       <SetupPopup />
       <VerifyAgainPopup />
       <DailySpinHome onWon={onSpinWon} />
-      <AskAccountBanner />
       <PromoHomeCards />
       {!isOn(features, 'cashback') && <MemberCard application={application} usage={usage} profileImage={profileImage} pointsBalance={pointsBalance} pointsPerDollar={pointsPerDollar} claim={claim} />}
 
       <GamesHomeBanner />
-
-      <FeedHomeSection />
 
       <section className="cm-quick" aria-labelledby="cm-quick-title">
         <div className="cm-tiles-head">

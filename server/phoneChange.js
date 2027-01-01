@@ -89,7 +89,7 @@ async function movePlayer(conn, from, to, roomId, isLast) {
   ];
   for (const [table, column, before, after] of inside) await conn.query(`UPDATE ?? SET ?? = ? WHERE ?? = ?${here}`, [table, column, after, column, before, ...room]);
   const ofPosts = isLast ? '' : ' AND post_id IN (SELECT id FROM feed_posts WHERE game_room_id = ?)';
-  for (const [table, column] of [['feed_likes', 'liker_key'], ['feed_images', 'uploader_key']]) {
+  for (const [table, column] of [['feed_likes', 'liker_key'], ['feed_fires', 'liker_key'], ['feed_images', 'uploader_key']]) {
     await conn.query(`UPDATE ?? SET ?? = ? WHERE ?? = ?${ofPosts}`, [table, column, `c:${to}`, column, `c:${from}`, ...room]);
   }
   for (const table of ['feed_posts', 'feed_comments']) await conn.query(`UPDATE ?? SET author_id = ? WHERE author_role = 'customer' AND author_id = ?${here}`, [table, to, from, ...room]);

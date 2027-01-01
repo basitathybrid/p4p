@@ -293,6 +293,31 @@ export function CommentComposer({ role, postId, onAdded, autoFocus = false }) {
   )
 }
 
+// A player's two marks on a post, the heart and the flame: the post as it looks after a tap, and the
+// request, which answers with the counts of both.
+const MARK = { like: ['likedByMe', 'likeCount'], fire: ['firedByMe', 'fireCount'] }
+export function withMark(post, mark) {
+  const [mine, count] = MARK[mark]
+  return { ...post, [mine]: !post[mine], [count]: Math.max(0, (post[count] || 0) + (post[mine] ? -1 : 1)) }
+}
+export async function sendMark(role, post, mark) {
+  const data = await feedRequest(role, `/posts/${post.id}/${mark}`, { method: post[MARK[mark][0]] ? 'DELETE' : 'POST' })
+  return { likedByMe: data.likedByMe, likeCount: data.likeCount, firedByMe: data.firedByMe, fireCount: data.fireCount }
+}
+
+export function Flame() {
+  return (
+    <svg className="feed-flame" viewBox="0 0 24 28" aria-hidden="true">
+      <defs>
+        <linearGradient id="feed-flame-a" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#ff3d1f" /><stop offset=".55" stopColor="#ff6a1a" /><stop offset="1" stopColor="#ff9d1c" /></linearGradient>
+        <linearGradient id="feed-flame-b" x1="0" y1="0" x2="0" y2="1"><stop stopColor="#ffb52e" /><stop offset="1" stopColor="#fff3a6" /></linearGradient>
+      </defs>
+      <path fill="url(#feed-flame-a)" d="M12.400.500c.9 4.200-1.200 6.200-3 8.400-.6.800-1.100 1.600-1.300 2.500C7 10.500 6.400 9.300 6.300 7.700 3.400 10.500 1.500 13.800 1.500 17.400 1.500 23.300 6 27.500 12 27.500s10.500-4.200 10.500-10.100c0-3.100-1.300-5.700-2.900-8-.3 1.700-1 2.900-2.200 3.700C17.800 8 16 3.300 12.400.5Z" />
+      <path fill="url(#feed-flame-b)" d="M12.600 13.200c.3 2.300-1 3.300-2.100 4.600-.4.500-.7 1-.8 1.600-.6-.5-1-1.200-1.100-2C7.300 18.700 6.700 20 6.700 21.500c0 3.100 2.300 5.100 5.300 5.100s5.300-2 5.300-5.100c0-1.600-.6-2.900-1.400-4-.2.900-.6 1.500-1.200 1.900 0-2.500-.5-4.600-2.100-6.200Z" />
+    </svg>
+  )
+}
+
 // One post. `commentsLink` is the page with all comments (without it we are on that page); with `inlineComments` the 2 latest
 // comments and a comment box are shown under the post (home page and supervisor list).
 export function FeedPost({ role, post, isNew = false, inlineComments = false, commentsLink, onChange, onDeleted }) {
@@ -304,12 +329,10 @@ export function FeedPost({ role, post, isNew = false, inlineComments = false, co
   useEffect(() => { setCurrent(post); setDraft(post.body) }, [post])
   const update = (next) => { setCurrent(next); onChange?.(next) }
 
-  async function toggleLike() {
-    const liked = !current.likedByMe
-    update({ ...current, likedByMe: liked, likeCount: current.likeCount + (liked ? 1 : -1) })
+  async function toggle(mark) {
+    update(withMark(current, mark))
     try {
-      const data = await feedRequest(role, `/posts/${current.id}/like`, { method: liked ? 'POST' : 'DELETE' })
-      update({ ...current, likedByMe: data.likedByMe, likeCount: data.likeCount })
+      update({ ...current, ...(await sendMark(role, current, mark)) })
     } catch (failure) {
       update(current)
       setError(failure.message)
@@ -365,12 +388,15 @@ export function FeedPost({ role, post, isNew = false, inlineComments = false, co
       {current.status === 'approved' && (
         <>
           <div className="feed-post-stats">
-            <span>{current.likeCount} like{current.likeCount === 1 ? '' : 's'}</span>
+            <span>{current.likeCount} like{current.likeCount === 1 ? '' : 's'}{current.fireCount > 0 && ` · ${current.fireCount} 🔥`}</span>
             {commentsLink ? <Link to={commentsLink}>{current.commentCount} comment{current.commentCount === 1 ? '' : 's'}</Link> : <span>{current.commentCount} comment{current.commentCount === 1 ? '' : 's'}</span>}
           </div>
           <div className="feed-post-actions">
-            <button type="button" className={current.likedByMe ? 'is-liked' : ''} aria-pressed={current.likedByMe} onClick={toggleLike}>
+            <button type="button" className={current.likedByMe ? 'is-liked' : ''} aria-pressed={current.likedByMe} onClick={() => toggle('like')}>
               <FeedPicture name={current.likedByMe ? 'liked' : 'like'} /> {current.likedByMe ? 'Liked' : 'Like'}
+            </button>
+            <button type="button" className={`feed-fire${current.firedByMe ? ' is-fired' : ''}`} aria-pressed={Boolean(current.firedByMe)} onClick={() => toggle('fire')}>
+              <Flame /> Fire
             </button>
             {commentsLink
               ? <Link to={commentsLink}><FeedPicture name="comment" /> Comment</Link>

@@ -2474,6 +2474,18 @@ const MIGRATIONS = [
         SELECT run_id, game_room_id, phone, game, level, 1, NULL, created_at, created_at FROM mini_game_runs WHERE game <> 'weekly-claim' ORDER BY id`);
     },
   },
+  {
+    // The flame next to the heart on a Community Feed post (communityFeed.js); kept like feed_likes.
+    id: '107_feed_fires',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS feed_fires (
+        post_id BIGINT UNSIGNED NOT NULL,
+        liker_key VARCHAR(40) NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        PRIMARY KEY (post_id, liker_key)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

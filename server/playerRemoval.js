@@ -38,7 +38,9 @@ async function removePlayer(conn, phone, roomId, actor) {
     await conn.query('DELETE FROM feed_comments WHERE id IN (?)', [commentIds]);
   }
   await conn.query(`DELETE FROM feed_reports WHERE target_type = 'post' AND target_id IN (${posts})`, mine);
-  await conn.query(`DELETE FROM feed_likes WHERE post_id IN (${posts}) OR (liker_key = ? AND post_id IN (SELECT id FROM feed_posts WHERE game_room_id = ?))`, [...mine, key, roomId]);
+  for (const table of ['feed_likes', 'feed_fires']) {
+    await conn.query(`DELETE FROM ${table} WHERE post_id IN (${posts}) OR (liker_key = ? AND post_id IN (SELECT id FROM feed_posts WHERE game_room_id = ?))`, [...mine, key, roomId]);
+  }
   await conn.query(`DELETE FROM feed_images WHERE post_id IN (${posts})`, mine);
   await conn.query("DELETE FROM feed_posts WHERE author_role = 'customer' AND author_id = ? AND game_room_id = ?", mine);
   await conn.query('DELETE FROM feed_seen WHERE viewer_key = ?', [`${key}@${roomId}`]);
