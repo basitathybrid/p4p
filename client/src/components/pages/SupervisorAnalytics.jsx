@@ -8,6 +8,7 @@ import { useNumbers, useOpenPlayer } from '../../useNumbers'
 import { AppLayout } from '../layout/AppLayout'
 import { Card, Change, Controls, Glyph, TrendChart } from '../ui/AnalyticsParts'
 import { Icon } from '../ui/Icon'
+import { OnlineNow } from '../ui/OnlineNow'
 import { StaffTitle } from '../ui/PageTitle'
 import { Popup } from '../ui/Popup'
 import { TierPicture } from '../ui/TierPicture'
@@ -115,6 +116,7 @@ function Numbers({ chosen, onOwner }) {
   return (
     <>
       <Controls {...chosen} data={data} room={room} setRoom={setRoom} />
+      {data && <OnlineNow room={room || data.room} onOpen={openPlayer} />}
       {error && <div className="status-banner error" role="alert">{error}</div>}
       {!data ? !error && <p className="gc-muted">Loading…</p> : (
         <div className={`an-body${loading ? ' is-loading' : ''}`} aria-busy={loading}>
@@ -147,6 +149,7 @@ function Numbers({ chosen, onOwner }) {
           <details className="an-help">
             <summary><Icon name="info" />What the numbers mean</summary>
             <ul>
+              <li><b>Online Now</b>: players with the app open on their screen at this moment, and for how long. Someone who closes it goes after about a minute.</li>
               <li><b>Total Spend</b>: completed deposits before PayFe&apos;s fees, from players who signed up.</li>
               <li><b>Active Customers</b>: players with at least one deposit in these days. <b>Avg. Spend</b> is the spend for each of them.</li>
               <li><b>Points Distributed</b>: all free points given. <b>Rewards</b> is what those points are worth in dollars.</li>

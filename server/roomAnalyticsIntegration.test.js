@@ -42,6 +42,24 @@ test('The master sees their own room in numbers, the grandmaster every room', { 
   await player(dan, 1, 'Dan', day(5), null, 'pending_review');
   await player(ann, 77, 'Ann', day(100), 'Diamond');
 
+  // Online now: an open app asks for its room's mark. One person in two rooms counts once; the turned away and the
+  // staff do not count.
+  {
+    const online = app.listen(0, '127.0.0.1');
+    await new Promise((resolve) => { online.once('listening', resolve); });
+    const ask = async (path, token) => { const response = await fetch(`http://127.0.0.1:${online.address().port}/api/${path}`, { headers: { Authorization: `Bearer ${token}` } }); return { status: response.status, body: await response.json() }; };
+    for (const token of [signCustomerToken(ann, 1), signCustomerToken(ann, 77), signCustomerToken(bob, 1), master]) assert.equal((await ask('updates', token)).status, 200);
+    const look = async (token, room = '') => { const { status, body } = await ask(`supervisor/room-numbers/online${room && `?room=${room}`}`, token); return status === 200 ? [body.online, body.players.map((row) => [row.name, row.tier, row.room, row.phone])] : status; };
+    const [[{ name: roomName }]] = await db.query('SELECT name FROM game_rooms WHERE id = 1');
+    assert.deepEqual(await look(master), [2, [['Ann', 'Gold', roomName, ann], ['Bob', 'Bronze', roomName, bob]]]);
+    assert.deepEqual(await look(otherMaster), [1, [['Ann', 'Diamond', 'Other Room', ann]]]);
+    assert.deepEqual((await look(owner))[0], 2);
+    assert.deepEqual((await look(owner))[1].filter((row) => row[2] === 'Other Room'), [['Ann', 'Diamond', 'Other Room', null]]);
+    assert.deepEqual([await look(master, '77'), await look(master, 'all'), await look(ordinary), await look(signCustomerToken(ann, 1))], [403, 403, 403, 403]);
+    online.closeAllConnections();
+    await new Promise((resolve) => { online.close(resolve); });
+  }
+
   let number = 0;
   const deposit = (phone, at, amount, { room = 1, status = 'Completed', type = 'send', to = 'Room' } = {}) => db.query(
     'INSERT INTO transactions (transaction_id, phone, transaction_type, transaction_datetime, transaction_amount, transaction_status, gr_name, game_room_id, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',

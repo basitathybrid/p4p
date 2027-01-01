@@ -5,6 +5,7 @@
 const express = require('express');
 const { requireAuth } = require('./auth');
 const { requestRoomId } = require('./gameRooms');
+const { online } = require('./onlinePlayers');
 
 const started = Date.now().toString(36);
 const rooms = new Map();
@@ -39,6 +40,7 @@ function watchChanges(req, res, next) {
 
 const router = express.Router();
 router.get('/', requireAuth(), (req, res) => {
+  if (req.user.role === 'customer') online.seen(req.user.phone, requestRoomId(req));
   res.set('Cache-Control', 'private, no-store');
   res.json({ success: true, mark: markOf(requestRoomId(req)) });
 });

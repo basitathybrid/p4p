@@ -11,6 +11,7 @@ const { requireSupervisorAuth } = require('./auth');
 const { requestRoomId } = require('./gameRooms');
 const { requireMaster } = require('./masterOnly');
 const { isOwnerRequest } = require('./roomFeatures');
+const { onlineNow } = require('./onlinePlayers');
 const { COUNTED_DEPOSIT_SQL } = require('./tierPeriod');
 const { shownTierSql } = require('./tierWelcome');
 const { addDays, easternDateString, easternIso, toEasternWallTime } = require('./easternTime');
@@ -199,15 +200,35 @@ async function analyticsOf(rooms, period, now) {
 const router = express.Router();
 router.use((req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); }, requireSupervisorAuth, requireMaster);
 
-// ?range=today|7|30|90|custom&from=&to= and, for the platform owner, &room=all or a room's id.
+const NOT_YOURS = { success: false, code: 'FORBIDDEN', message: 'You can only see your own game room.' };
+// The rooms a request is about: their own, and for the platform owner &room=all or a room's id.
+async function roomsAsked(req) {
+  const own = requestRoomId(req);
+  const owner = await isOwnerRequest(req);
+  const [list] = await db.query('SELECT id, name FROM game_rooms WHERE ? OR id = ? ORDER BY id', [owner, own]);
+  const asked = String(req.query.room || (owner ? 'all' : own));
+  return { own, owner, list, asked, rooms: asked === 'all' && owner ? list : list.filter((room) => String(room.id) === asked) };
+}
+
+// Who has the app open at this moment.
+router.get('/online', async (req, res) => {
+  try {
+    const { own, list, rooms } = await roomsAsked(req);
+    if (!rooms.length) return res.status(403).json(NOT_YOURS);
+    const names = new Map(list.map((room) => [room.id, room.name]));
+    const { online, players } = await onlineNow(rooms.map((room) => room.id));
+    return res.json({ success: true, online, players: players.map(({ phone, roomId, ...player }, index) => ({ ...player, key: index, room: names.get(roomId), phone: roomId === own ? phone : null })) });
+  } catch (error) {
+    console.error('load online players failed:', error);
+    return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to load who is online.' });
+  }
+});
+
+// ?range=today|7|30|90|custom&from=&to= and &room= as above.
 router.get('/', async (req, res) => {
   try {
-    const own = requestRoomId(req);
-    const owner = await isOwnerRequest(req);
-    const [list] = await db.query('SELECT id, name FROM game_rooms WHERE ? OR id = ? ORDER BY id', [owner, own]);
-    const asked = String(req.query.room || (owner ? 'all' : own));
-    const rooms = asked === 'all' && owner ? list : list.filter((room) => String(room.id) === asked);
-    if (!rooms.length) return res.status(403).json({ success: false, code: 'FORBIDDEN', message: 'You can only see your own game room.' });
+    const { own, owner, list, asked, rooms } = await roomsAsked(req);
+    if (!rooms.length) return res.status(403).json(NOT_YOURS);
     const now = toEasternWallTime(new Date().toISOString());
     const period = periodOf(req.query, now);
     if (!period) return res.status(400).json({ success: false, code: 'VALIDATION_ERROR', message: `Choose a first and a last day, not in the future and at most ${MAX_DAYS} days.` });

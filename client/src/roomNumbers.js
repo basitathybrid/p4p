@@ -10,6 +10,14 @@ export function money(value) {
 }
 export const count = (value) => Number(value).toLocaleString('en-US')
 
+// How long a player has had the app open.
+export function onlineFor(seconds) {
+  const minutes = Math.floor(seconds / 60)
+  if (minutes < 1) return 'Just opened'
+  const rest = minutes % 60
+  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ''}`
+}
+
 // { text, tone } of a change in percent; null when there was nothing before to compare with.
 export function changeText(change) {
   if (change === null || change === undefined) return null
