@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { DEFAULT_LIMITS, believable, gameName, readSettings, standing, weekStart } = require('./miniGames');
+const { DEFAULT_LIMITS, believable, gameName, readSettings, standing, weekStart, weekday } = require('./miniGames');
 
 test('a run counts no faster than the game can be played, and no more than it can give', () => {
   assert.equal(believable('knockout-kang', 20, 21), 6);
@@ -18,6 +18,12 @@ test('a week is Monday to Sunday', () => {
   assert.equal(weekStart('2026-12-30'), '2026-12-28');
   assert.equal(weekStart('2027-01-03'), '2026-12-28');
   assert.equal(weekStart('2027-01-04'), '2027-01-04');
+});
+
+test('the server plays Stella’s Magic Rose by the game’s own rules', () => {
+  const made = require('node:fs').readFileSync(require.resolve('./games/stellaEngine'), 'utf8');
+  assert.equal(made, require('./games/build-stella').build(), 'run node server/games/build-stella.js');
+  assert.deepEqual(['2026-12-28', '2027-01-02', '2027-01-03'].map(weekday), [1, 6, 7]);
 });
 
 test('each tier has its own limit, and the rules for everything free come first', () => {

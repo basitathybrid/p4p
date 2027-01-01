@@ -2,9 +2,13 @@ import {stella} from './magic.js'
 import {celebrate,clearLines} from './lines.js'
 import {BETS,CAP,UNLOCK,SPIN_MS,play,fresh,PAYS,JACKPOT} from './rules.js'
 import {localGame} from './local.js'
+import {pointsGame} from './points-game.js'
 import {media} from './media.js'
-// Play4Perks counts how often and how long the game is played. Its points stay in the game.
+// In the app a finished run gives Play4Perks points, once a day (`prize`). Without that, and as practice, the
+// points stay in the game and Play4Perks only counts how often and how long it is played.
 const app=window.P4PPoints
+let prize=null
+const gift=()=>prize.prize+' free points'
 let counting=false
 const music=new Audio(media('throne.mp3'))
 music.loop=true
@@ -235,7 +239,7 @@ function hud(){
  setGoal()
  $('#fill').style.width=s.fire*20+'%'
  const status=s.end?(fun?'Practice complete':'500 banked'):s.power?(power==='strike'?'Triple win':power==='gaze'?'Wild reel':'Pick a power'):s.fire===5?'Wild ready':'Inferno '+s.fire+'/5'
- const summary=!r?(s.paid?'Match 3 in a row':'2× wins · Match 3') :r.bust?'Restarted at 0':(r.bet?'Bet '+r.bet:'2×')+'  ·  '+(r.win?'Won '+r.win:'No win')
+ const summary=!r?(prize&&!fun?(s.end?gift()+' won today':'Reach 500 · Win '+gift()):s.paid?'Match 3 in a row':'2× wins · Match 3') :r.bust?'Restarted at 0':(r.bet?'Bet '+r.bet:'2×')+'  ·  '+(r.win?'Won '+r.win:'No win')
  text('#notice',s.paid&&!s.end&&selected>s.balance?'Select a smaller bet to continue':summary+'   •   '+status)
  const goal=s.paid?CAP:UNLOCK
  $('#desktopStats').innerHTML='<strong>'+mode+'</strong><div>'+s.balance+' / '+goal+' points'+(s.end?'':'  ·  '+(s.paid?'Bank the reward':'Opening round'))+'</div><div id="goalTrack"><span style="width:'+Math.min(100,s.balance/goal*100)+'%"></span></div>'
@@ -270,16 +274,16 @@ function history(){
  const actions=[['Back to game']]
  if(fun)actions.push(['Leave practice',leavePractice])
  const rows=s.history.map(t=>'<tr><td>'+t.before+'</td><td>'+(t.bet?'−'+t.bet:'Free')+'</td><td>+'+t.win+'</td><td>'+t.balance+'</td></tr>').join('')
- dialog(fun?'Practice history':'Point history','<p>Balance <strong>'+s.balance+'</strong> · Banked <strong>'+fmt(state.total)+'</strong></p>'+
+ dialog(fun?'Practice history':'Point history','<p>Balance <strong>'+s.balance+'</strong>'+(prize?'':' · Banked <strong>'+fmt(state.total)+'</strong>')+'</p>'+
  storageNote()+
  (rows?'<table><thead><tr><th>Before</th><th>Bet</th><th>Win</th><th>After</th></tr></thead><tbody>'+rows+'</tbody></table><p>Latest spin first · Up to 12 spins</p>':'<p>Spin to start your history.</p>')+
- '<p>These points stay in this game. They are not Play4Perks points.</p>',actions)
+ (prize&&!fun?'<p>Reach 500 here to win <strong>'+gift()+'</strong> for your Play4Perks meter.</p>':'<p>These points stay in this game. They are not Play4Perks points.</p>'),actions)
 }
 function help(){
  const actions=[['Preview hits & jackpot',preview],['View payouts',payout]]
  if(fun)actions.push(['Leave practice',leavePractice])
  actions.push(['Back to game'])
- dialog('How to play','<p>Start free. Match 3 or more in a row for double payouts. Five roses make the next center reel wild.</p><p>At <strong>100 points</strong> all six symbols return. Choose a bet and check the cost on Spin. Bets continue below 100. At zero, free spins return.</p><p>Reach <strong>500</strong> to bank the reward. A new run opens 24 hours later. Practice has its own balance. Tap Balance to view history or leave practice.</p><p>Each 50 points advances a level, up to level 10. A new high crossing 125, 250 or 375 unlocks a power for your next spin.</p><p>Points stay in this game. They are not Play4Perks points and have no cash value.</p>'+storageNote(),actions)
+ dialog('How to play','<p>Start free. Match 3 or more in a row for double payouts. Five roses make the next center reel wild.</p><p>At <strong>100 points</strong> all six symbols return. Choose a bet and check the cost on Spin. Bets continue below 100. At zero, free spins return.</p><p>'+(prize?'Reach <strong>500</strong> to win <strong>'+gift()+'</strong>. They go into your weekly Play4Perks meter, like in the other mini games. A new run opens every night at 12 AM Eastern.':'Reach <strong>500</strong> to bank the reward. A new run opens 24 hours later.')+' Practice has its own balance. Tap Balance to view history or leave practice.</p><p>Each 50 points advances a level, up to level 10. A new high crossing 125, 250 or 375 unlocks a power for your next spin.</p><p>'+(prize?'The balance and the bets stay in this game. Only the '+gift()+' go to Play4Perks.':'Points stay in this game. They are not Play4Perks points and have no cash value.')+'</p>'+storageNote(),actions)
 }
 function payout(){
  dialog('Win table','<p>Match adjacent symbols horizontally on any row. The longest run per row pays. Winning rows add together.</p><table><tr><th>Symbols</th><th>Pays</th></tr>'+
@@ -294,8 +298,26 @@ function choose(){
  dialog('Stella’s blessing',s.fire===5?'<p>Your next spin already has a wild reel. Multiply any win by three.</p>':'<p>Choose a power for your next spin.</p>',choices)
 }
 function setPower(value){power=value;hud()}
-function victory(){
+async function victory(){
+ if(prize)return prizeWon()
  dialog('500 points banked','<p>Your next free run opens in</p><h1 id="count">'+clock()+'</h1><p>'+(state.total?'Banked in this game · '+fmt(state.total):'')+'</p><p>These points stay in this game. They are not Play4Perks points.</p>',[['Practice',practice],['View board']])
+}
+async function prizeWon(){
+ const next='<p>Your next free run opens in</p><h1 id="count">'+clock()+'</h1>',more=[['Practice',practice],['View board']]
+ if(!prize.saved())return dialog('You won today’s '+gift(),next,more)
+ text('#notice','Saving your free points…')
+ const answer=await prize.saved()
+ if(!shade.hidden)closeDialog()
+ hud()
+ if(prize.done())return dialog('You won '+answer.added+' free points',"<p>"+safe(answer.message)+'</p>'+next,more)
+ dialog('Your points are not saved yet','<p>'+safe(answer.message||'Please try again.')+'</p>',[['Try again',async()=>{busy=true;controls();const problem=await prize.again();busy=false;if(problem)return dialog('Please try again','<p>'+safe(problem)+'</p>',[['Try again',()=>location.reload()]]);sync(true)}]])
+}
+const safe=words=>String(words||'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';')
+// Nothing can be won now: why, and the game goes on with points of its own.
+async function playForPractice(message){
+ prize=null;startLocal();version=-1
+ accept(await api({action:'open'}));draw();hud()
+ dialog('Playing for practice','<p>'+safe(message)+'</p><p>The points of this game stay in the game.</p>',[['Play']])
 }
 function practice(){fun=fresh();selected=1;power=null;draw();hud()}
 function leavePractice(){fun=null;power=null;selected=1;draw();hud()}
@@ -304,16 +326,16 @@ function after(){
  if(s.end){
    counting=false;app?.over()
    burst(50,20,70)
-   if(fun)dialog('Practice complete','<p>500 practice points. Your banked points are unchanged.</p>',[['Practice again',practice],['View board',leavePractice]])
+   if(fun)dialog('Practice complete','<p>500 practice points. '+(prize?'They stay in this game.':'Your banked points are unchanged.')+'</p>',[['Practice again',practice],['View board',leavePractice]])
    else victory()
  }else if(s.last?.bust){
-   dialog('Free spins restored','<p>Your balance reached zero. Start a new run for free. Your banked points are safe.</p>',[['Back to free play']])
+   dialog('Free spins restored','<p>Your balance reached zero. Spin for free again.</p>',[['Back to free play']])
  }else if(s.last?.unlocked)unlocked()
  else if(s.power)choose()
 }
 function unlocked(){
  const s=current()
- dialog('Point play unlocked','<p>You have <strong>'+s.balance+' points</strong>. Choose a bet below the reels. Each spin now costs the amount shown on the button, even if you dip below 100.</p><p>Reach 500 to '+(fun?'complete practice':'bank your reward')+'. At zero, free play starts again.</p>',[['Choose bet',()=>{if(s.power)choose();else chips[0].focus({preventScroll:true})}]])
+ dialog('Point play unlocked','<p>You have <strong>'+s.balance+' points</strong>. Choose a bet below the reels. Each spin now costs the amount shown on the button, even if you dip below 100.</p><p>Reach 500 to '+(fun?'complete practice':prize?'win '+gift():'bank your reward')+'. At zero, free play starts again.</p>',[['Choose bet',()=>{if(s.power)choose();else chips[0].focus({preventScroll:true})}]])
 }
 $('#help').onclick=help;$('#payout').onclick=payout;$('#balance').onclick=history
 function errorDialog(e){
@@ -329,7 +351,7 @@ async function sync(show=false){
    accept(data)
    if(prior.end&&!state.end&&!shade.hidden)closeDialog()
    draw();hud()
-   if(prior.end&&!state.end&&!state.paid)dialog('Your next run is ready','<p>Your 24-hour wait is over. Your banked points are safe.</p>',[['Back to free play']])
+   if(prior.end&&!state.end&&!state.paid)dialog('Your next run is ready','<p>'+(prize?'You can win '+gift()+' again.':'Your 24-hour wait is over. Your banked points are safe.')+'</p>',[['Back to free play']])
    else if(show&&state.end&&!fun)victory()
    else if(!prior.paid&&state.paid&&!state.end&&shade.hidden&&(!first||!state.last||state.last.unlocked))unlocked()
    else if(current().power&&!power&&shade.hidden)choose()
@@ -342,8 +364,10 @@ async function spinOnce(){
  if(s.end){if(fun)return after();return victory()}
  if(fun&&state.end<=now())return sync()
  if(s.power&&!power)return choose()
- if(!counting){counting=true;app?.start()}
- const inPractice=!!fun,bet=s.paid?selected:0
+ const inPractice=!!fun
+ // A run for points begins at the server itself.
+ if(!counting&&(!prize||inPractice)){counting=true;app?.start()}
+ const bet=s.paid?selected:0
  const start=performance.now()
  busy=true;controls()
  try{
@@ -352,12 +376,14 @@ async function spinOnce(){
    roll()
    text('#notice',s.fire===5||power==='gaze'?'Inferno Rebirth  •  Wild center reel':power==='strike'?'Serpent Strike  •  Triple win':bet?'Spinning  •  Bet '+bet:'2× wins  •  Opening spin')
    const data=await pending
+   if(data.practice)return await playForPractice(data.message)
    if(data.error){
      accept(data);draw();hud()
      text('#notice','Balance refreshed  •  No new bet placed')
      if(state.end)victory()
      else if(!s.paid&&state.paid)unlocked()
      else if(state.power&&!power)choose()
+     else if(data.note)dialog('New run','<p>'+data.note+'</p>',[['Play']])
      return
    }
    const result=data.state,last=result.last
@@ -427,4 +453,13 @@ window.addEventListener('storage',e=>{
  if(e.key==='p4p.stella.v1'&&!busy&&!offline&&!document.hidden&&shade.hidden)sync()
 })
 draw()
-export const ready=sync(true)
+async function begin(){
+ if(!app?.inApp)return sync(true)
+ let storage
+ try{storage=window.localStorage}catch{}
+ const game=await pointsGame({app,storage})
+ if(!game.step){busy=true;return playForPractice(game.message).finally(()=>{busy=false;controls()})}
+ prize=game;local=game.step
+ return sync(true)
+}
+export const ready=begin()

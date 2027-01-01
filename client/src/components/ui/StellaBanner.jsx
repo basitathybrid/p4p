@@ -2,13 +2,19 @@ import { Link } from 'react-router-dom'
 import { useRoomFeatures } from '../../roomFeatures'
 import phoneArt from '../../assets/home/stella-phone.jpg'
 import wideArt from '../../assets/home/stella-wide.jpg'
+import { useGamesWeek } from '../../useGamesWeek'
 import { GameMark, GameMarkColors } from './GameMarks'
 import './StellaBanner.css'
 
 // The newest mini game on Home, under the mini games banner, where the room has the free games. The
-// game's name is in the picture; the other words are real text. It gives no Play4Perks points; the game itself says so.
+// game's name is in the picture; the other words are real text. It promises free points only where the games give them.
 export function StellaBanner() {
-  if (useRoomFeatures('customer').features.free_games !== true) return null
+  return useRoomFeatures('customer').features.free_games === true ? <Banner /> : null
+}
+
+function Banner() {
+  const { data } = useGamesWeek()
+  const points = !data || data.week
   return (
     <Link to="/customer/games/stellas-magic-rose" className="stella-banner" aria-label="Play Stella’s Magic Rose, a new mini game">
       <GameMarkColors />
@@ -16,7 +22,7 @@ export function StellaBanner() {
       <span className="stella-words">
         <b>New game</b>
         <strong>Spin with the queen</strong>
-        <small>Match 3 to win.</small>
+        <small>{points ? 'Win free points every day.' : 'Match 3 to win.'}</small>
       </span>
       <span className="stella-play"><GameMark name="play" /> Play now</span>
     </Link>

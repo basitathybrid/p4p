@@ -35,8 +35,8 @@ export const MINI_GAMES = [
   { id: 'gorilla-smash', name: 'Gorilla Smash', play: '/play/gorilla-smash/index.html' },
   // `levels`: it asks for each level and sends its moves (levelGame.js). `upright`: also played on an upright phone.
   { id: 'perk-pop', name: 'Perk Pop', play: '/play/perk-pop/index.html', levels: true, upright: true },
-  // `fun`: a game of luck for fun only, it gives no points.
-  { id: 'stellas-magic-rose', name: 'Stella’s Magic Rose', play: '/play/stellas-magic-rose/index.html', fun: true, upright: true },
+  // `daily`: one prize a day for a finished run; its spins are checked like Perk Pop's moves.
+  { id: 'stellas-magic-rose', name: 'Stella’s Magic Rose', play: '/play/stellas-magic-rose/index.html', levels: true, daily: true, upright: true },
 ]
 
 // The locked tiles after them: a closed, chained chest that shows nothing of the game in it. Never put a coming game's name or picture here: players can read what the app holds.

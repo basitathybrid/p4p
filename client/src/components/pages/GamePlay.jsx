@@ -93,6 +93,7 @@ function MiniGame({ game }) {
       if (['end', 'won', 'over'].includes(detail.type)) clock.stop()
       if (detail.type === 'ready') { if (latestNote.current) show.current({ menu: latestNote.current }) }
       else if (level && ['levels', 'level', 'won'].includes(detail.type)) level(detail)
+      else if (game.daily) { if (detail.type === 'start') begin({ practice: true }).catch(() => {}) }
       else if (['start', 'points', 'end'].includes(detail.type)) run[detail.type](Number(detail.points) || 0)
     }
     window.addEventListener('p4p:game', listen)

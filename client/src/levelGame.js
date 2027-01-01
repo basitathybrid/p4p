@@ -3,7 +3,7 @@ import { menuNote, resultNote } from './gamePoints.js'
 const WAITS_MS = [1500, 4000, 8000]
 
 // A free game of levels (Perk Pop): it asks for a level, the server deals the board; a won level's moves go
-// to the server, which plays them again and gives the point (server/miniGames.js). Every question gets an answer.
+// to the server, which plays them again and gives the point (server/miniGames.js). Stella's Magic Rose works the same, with one prize a day. Every question gets an answer.
 export function levelGame({ levels, start, report, onWeek = () => {}, wait = (ms) => new Promise((done) => setTimeout(done, ms)) }) {
   const failed = (type) => (problem) => ({
     message: problem.status ? problem.message : `${type === 'won' ? 'Your point could not be saved.' : 'We could not reach Play4Perks, so this round gives no point.'} Please check your internet.`,
@@ -20,12 +20,16 @@ export function levelGame({ levels, start, report, onWeek = () => {}, wait = (ms
     return report(run, body)
   }
   const work = {
-    levels,
+    // A game with one prize a day also hears here when nothing can be won now.
+    async levels() {
+      const now = await levels()
+      return 'done' in now && !now.done && !(now.week?.left > 0) ? { ...now, message: menuNote(now.week) } : now
+    },
     async level({ level }) {
-      const { run, seed, levels: won, week } = await start(level)
+      const { run, seed, levels: won, week, done = false } = await start(level)
       onWeek(week)
       // Without a run nothing can be won now: say why, unless this level gave its point already.
-      return { run, seed, levels: won, message: run || won.includes(level) ? '' : menuNote(week) }
+      return { run, seed, levels: won, ...(done && { done }), message: run || done || won.includes(level) ? '' : menuNote(week) }
     },
     async won({ run, moves }) {
       const { runPoints: added, levels: won, week } = await send(run, { moves, ended: true })

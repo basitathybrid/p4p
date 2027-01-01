@@ -14,6 +14,8 @@
 //   - a run gives at most the game's own maximum, a week at most the tier's limit;
 //   - a game of levels (Perk Pop) is not believed at all: the server deals the board, gets the player's moves
 //     and plays them again itself. A level gives its point once a week;
+//   - a game with one prize a day (Stella's Magic Rose) works the same way: the server gives the luck of the run and
+//     plays its spins again. The days of the week are its levels, so a day gives its prize once;
 //   - the rules for everything free (bonusRules.js) come first: the $25 unlock and Bronze's $25 in 30 days.
 const crypto = require('crypto');
 const express = require('express');
@@ -25,6 +27,7 @@ const { requireMaster } = require('./masterOnly');
 const { loadConfig } = require('./gameCredit');
 const { bonusStatus, dayText, heldBy, refusal } = require('./bonusRules');
 const PerkPop = require('./games/perkPopEngine');
+const Stella = require('./games/stellaEngine');
 const { addDays, easternDateString, easternIso } = require('./easternTime');
 
 const TIERS = ['Bronze', 'Silver', 'Gold', 'Diamond'];
@@ -42,14 +45,16 @@ const GAMES = {
   'gorilla-smash': { name: 'Gorilla Smash', steps: [[5, 16], [10, 40], [20, 71], [30, 110], [50, 164]] },
   // One point for every level, new each week. `replay` says whether the moves really win the level.
   'perk-pop': { name: 'Perk Pop', levels: PerkPop.LEVELS.length, replay: perkPopWon },
-  // `fun`: a game of luck, so it never gives points. It is only counted for the grandmaster's numbers.
-  'stellas-magic-rose': { name: 'Stella’s Magic Rose', fun: true },
+  // Once a day, a finished run (500 in the game) is 50 points. Spins are a string, one letter each; a spin takes
+  // the game 4.48 seconds. `daily`: also goes on after the page was closed, or another game played.
+  'stellas-magic-rose': { name: 'Stella’s Magic Rose', daily: true, prize: 50, spinSeconds: 4, replay: (seed, day, spins) => Boolean(Stella.replay(seed, spins)?.state.end) },
 };
 // Nobody makes a move faster than this; a program that sends a finished level at once does.
 const MOVE_SECONDS = 0.8;
 const MOST_MOVES = 150;
 // While a game is on the screen the app says so every 30 seconds (playClock.js). A longer silence is not played time.
 const MOST_BEAT_SECONDS = 45;
+const DAILY = Object.keys(GAMES).filter((game) => GAMES[game].daily);
 
 // ---------- Rules (pure) ----------
 
@@ -63,6 +68,13 @@ function perkPopWon(seed, level, moves) {
 
 // The board of a run follows from its number and our secret, so nobody chooses an easy one.
 const seedOf = (run) => crypto.createHmac('sha256', String(process.env.JWT_SECRET)).update(`mini-game:${run}`).digest().readUInt32BE(0) || 1;
+
+// Monday is 1. The day's run of a daily game is its `level`.
+const weekday = (day) => ((new Date(`${day}T12:00:00Z`).getUTCDay() + 6) % 7) + 1;
+
+// Are these moves of this kind of game, and could they be made in this time? The last spin may have only begun.
+const isSpins = (moves) => typeof moves === 'string' && /^[a-u]{1,2000}$/.test(moves);
+const slowEnough = (rules, moves, seconds) => seconds >= (rules.daily ? (moves.length - 1) * rules.spinSeconds : Math.floor(moves.length * MOVE_SECONDS));
 
 // What a run may stand at: the highest step reached by both the points and the clock.
 const believable = (game, points, seconds) => GAMES[game].steps.reduce((best, [worth, least]) => (worth <= points && least <= seconds ? worth : best), 0);
@@ -183,11 +195,29 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
   }
 });
 
-// What a game of levels shows before it starts.
+// Where a daily game stands today: was its prize won, when is the next one, and the run that was begun.
+async function readDaily(conn, gameRoomId, phone, game) {
+  const [today, week] = [easternDateString(), thisWeek()];
+  const levels = await readLevels(conn, gameRoomId, phone, game, week);
+  const [[open]] = await conn.query(
+    `SELECT run_id FROM mini_game_runs WHERE game_room_id = ? AND phone = ? AND game = ? AND week_start = ? AND level = ? AND ended = 0
+       AND created_at > NOW() - INTERVAL ? MINUTE ORDER BY id DESC LIMIT 1`, [gameRoomId, phone, game, week, weekday(today), RUN_HOURS * 60 - 15]);
+  const done = levels.includes(weekday(today));
+  const run = (!done && open?.run_id) || null;
+  return { levels, done, run, seed: run && seedOf(run), prize: GAMES[game].prize, opensIn: Math.max(0, Date.parse(easternIso(`${addDays(today, 1)} 00:00:00`)) - Date.now()) };
+}
+
+// What a game of levels, or a daily one, shows before it starts.
 router.get('/levels/:game', requireCustomerAuth, async (req, res) => {
   const game = String(req.params.game);
-  if (!Object.hasOwn(GAMES, game) || !GAMES[game].levels) return refuse(res, 404, 'NOT_FOUND', 'Unknown game.');
+  if (!Object.hasOwn(GAMES, game) || !(GAMES[game].levels || GAMES[game].daily)) return refuse(res, 404, 'NOT_FOUND', 'Unknown game.');
   try {
+    if (GAMES[game].daily) {
+      const [gameRoomId, phone] = [requestRoomId(req), req.customerPhone];
+      const settings = await getSettings(db, gameRoomId);
+      const open = settings.enabled && await isApproved(db, gameRoomId, phone);
+      return res.json({ success: true, ...(await readDaily(db, gameRoomId, phone, game)), week: open ? await readStanding(db, gameRoomId, phone, settings.limits, thisWeek()) : null });
+    }
     return res.json({ success: true, levels: await readLevels(db, requestRoomId(req), req.customerPhone, game, thisWeek()) });
   } catch (error) {
     return serverError(res, 'load game levels', error);
@@ -198,8 +228,8 @@ router.get('/levels/:game', requireCustomerAuth, async (req, res) => {
 router.post('/runs', requireCustomerAuth, express.json({ limit: '1kb' }), async (req, res) => {
   const game = String(req.body?.game || '');
   if (!Object.hasOwn(GAMES, game)) return refuse(res, 400, 'VALIDATION_ERROR', 'Unknown game.');
-  const most = GAMES[game].levels;
-  const level = most ? req.body.level : null;
+  const { levels: most, daily } = GAMES[game];
+  const level = most ? req.body.level : daily ? weekday(easternDateString()) : null;
   if (most && !(Number.isInteger(level) && level >= 1 && level <= most)) return refuse(res, 400, 'VALIDATION_ERROR', 'Unknown level.');
   const gameRoomId = requestRoomId(req);
   const phone = req.customerPhone;
@@ -209,24 +239,29 @@ router.post('/runs', requireCustomerAuth, express.json({ limit: '1kb' }), async 
     // The player's own row is locked, so two phones of one player go one after the other.
     const approved = await isApproved(conn, gameRoomId, phone, true);
     const settings = await getSettings(conn, gameRoomId);
-    let [run, week, levels, play] = [null, null, [], null];
-    if (approved && settings.enabled && !GAMES[game].fun) {
+    let [run, week, levels, play, day, going] = [null, null, [], null, null, false];
+    // `practice`: a daily game played after its prize is won. It is only counted.
+    if (approved && settings.enabled && !(daily && req.body.practice === true)) {
       const monday = thisWeek();
       week = await readStanding(conn, gameRoomId, phone, settings.limits, monday);
-      await conn.query('UPDATE mini_game_runs SET ended = 1 WHERE game_room_id = ? AND phone = ? AND ended = 0', [gameRoomId, phone]);
-      if (most) levels = await readLevels(conn, gameRoomId, phone, game, monday);
-      if (week.left > 0 && !levels.includes(level)) {
+      // A daily run waits for its player; it gives nothing for the time alone.
+      await conn.query('UPDATE mini_game_runs SET ended = 1 WHERE game_room_id = ? AND phone = ? AND ended = 0 AND game NOT IN (?)', [gameRoomId, phone, DAILY]);
+      if (daily) day = await readDaily(conn, gameRoomId, phone, game);
+      if (most || daily) levels = day?.levels || await readLevels(conn, gameRoomId, phone, game, monday);
+      if (week.left > 0 && day?.run) [run, going] = [day.run, true];
+      else if (week.left > 0 && !levels.includes(level)) {
+        if (daily) await conn.query('UPDATE mini_game_runs SET ended = 1 WHERE game_room_id = ? AND phone = ? AND ended = 0 AND game = ?', [gameRoomId, phone, game]);
         run = crypto.randomUUID();
         await conn.query('INSERT INTO mini_game_runs (run_id, game_room_id, phone, game, level, week_start) VALUES (?, ?, ?, ?, ?, ?)', [run, gameRoomId, phone, game, level, monday]);
       }
     }
     // Every game is counted for the grandmaster's numbers, also one for practice.
     if (approved) {
-      play = run || crypto.randomUUID();
+      play = (!going && run) || crypto.randomUUID();
       await conn.query('INSERT INTO mini_game_plays (play_id, game_room_id, phone, game, level, for_points) VALUES (?, ?, ?, ?, ?, ?)', [play, gameRoomId, phone, game, level, run ? 1 : 0]);
     }
     await conn.commit();
-    return res.json({ success: true, run, play, week, ...(most && { levels, seed: run && seedOf(run) }) });
+    return res.json({ success: true, run, play, week, ...((most || daily) && { levels, seed: run && seedOf(run) }), ...(day && { done: day.done, prize: day.prize, opensIn: day.opensIn }) });
   } catch (error) {
     await conn.rollback().catch(() => {});
     return serverError(res, 'start free game', error);
@@ -252,7 +287,7 @@ router.put('/plays/:id', requireCustomerAuth, async (req, res) => {
 // Where the run stands now. The same points sent twice count once.
 router.put('/runs/:id', requireCustomerAuth, express.json({ limit: '4kb' }), async (req, res) => {
   const { points = 0, ended, moves } = req.body || {};
-  if (moves !== undefined && (!Array.isArray(moves) || !moves.length || moves.length > MOST_MOVES || ended !== true)) return refuse(res, 400, 'VALIDATION_ERROR', 'Those moves are not right.');
+  if (moves !== undefined && ((!isSpins(moves) && (!Array.isArray(moves) || !moves.length || moves.length > MOST_MOVES)) || ended !== true)) return refuse(res, 400, 'VALIDATION_ERROR', 'Those moves are not right.');
   if (!Number.isSafeInteger(points) || points < 0 || points > 1000 || typeof ended !== 'boolean') return refuse(res, 400, 'VALIDATION_ERROR', 'Those points are not right.');
   const gameRoomId = requestRoomId(req);
   const phone = req.customerPhone;
@@ -270,7 +305,7 @@ router.put('/runs/:id', requireCustomerAuth, express.json({ limit: '4kb' }), asy
     );
     if (!run) return await stop(404, 'NOT_FOUND', 'This game was not found.');
     // A won level sent again because our answer got lost: it is told again, and gives nothing more.
-    if (Number(run.ended) && Number(run.earned_points) && moves && GAMES[run.game]?.levels) {
+    if (Number(run.ended) && Number(run.earned_points) && moves && (GAMES[run.game]?.levels || GAMES[run.game]?.daily)) {
       const week = await readStanding(conn, gameRoomId, phone, settings.limits, thisWeek());
       const levels = await readLevels(conn, gameRoomId, phone, run.game, thisWeek());
       await conn.commit();
@@ -279,12 +314,13 @@ router.put('/runs/:id', requireCustomerAuth, express.json({ limit: '4kb' }), asy
     if (Number(run.ended) || Number(run.seconds) > RUN_HOURS * 3600 || !Object.hasOwn(GAMES, run.game)) return await stop(409, 'RUN_OVER', 'This game is over. Start a new one.');
     if (run.week !== thisWeek()) return await stop(409, 'NEW_WEEK', 'A new week has started. Play again to win its points.');
     const before = await readStanding(conn, gameRoomId, phone, settings.limits, run.week);
-    const { levels: most, replay } = GAMES[run.game];
+    const rules = GAMES[run.game];
+    const most = rules.levels || rules.daily;
     let seen = Number(run.seen_points);
     if (most) {
       const levels = await readLevels(conn, gameRoomId, phone, run.game, run.week);
-      const real = moves && Number(run.seconds) >= Math.floor(moves.length * MOVE_SECONDS) && replay(seedOf(run.run_id), Number(run.level), moves);
-      if (real && !levels.includes(Number(run.level))) seen = 1;
+      const real = moves && isSpins(moves) === Boolean(rules.daily) && slowEnough(rules, moves, Number(run.seconds)) && rules.replay(seedOf(run.run_id), Number(run.level), moves);
+      if (real && !levels.includes(Number(run.level))) seen = rules.prize || 1;
     } else seen = Math.max(seen, believable(run.game, points, Number(run.seconds)));
     // A run whose points already filled the meter gives no more, also when the player's tier went up.
     const added = Number(run.closed) ? 0 : Math.min(seen - Number(run.seen_points), before.left);
@@ -389,4 +425,4 @@ router.put('/settings', requireSupervisorAuth, requireMaster, express.json({ lim
 
 const gameName = (game) => (game === CLAIM ? 'the mini games' : GAMES[game]?.name || 'Free game');
 
-module.exports = { router, CLAIM, DEFAULT_LIMITS, GAMES, believable, gameName, perkPopWon, readSettings, seedOf, standing, weekStart };
+module.exports = { router, CLAIM, DEFAULT_LIMITS, GAMES, believable, gameName, perkPopWon, readSettings, seedOf, standing, weekStart, weekday };

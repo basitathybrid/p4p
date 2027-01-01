@@ -41,3 +41,12 @@ test('a won level is sent again when the connection fails, and not when the serv
   const offline = await ask({ wait, report: async () => { asked += 1; throw new TypeError('offline') } }, { type: 'won', run: 'r', moves: [] })
   assert.deepEqual([asked, /check your internet/.test(offline.message)], [4, true])
 })
+
+test('a game with one prize a day tells at once when nothing can be won, and not when the prize was won', async () => {
+  const full = { left: 0, message: 'Your meter is full.' }
+  const at = async (now) => (await ask({ levels: async () => ({ levels: [], ...now }) }, { type: 'levels' })).message
+  assert.deepEqual([await at({ done: false, week }), await at({ done: false, week: full }), await at({ done: true, week: full })], [undefined, 'Your meter is full.', undefined])
+  assert.match(await at({ done: false, week: null }), /practice/)
+  const won = await ask({ start: async () => ({ run: null, seed: null, levels: [3], week: full, done: true }) }, { type: 'level' })
+  assert.deepEqual([won.done, won.message], [true, ''])
+})

@@ -72,14 +72,87 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   assert.equal((await call('PUT', 'mini-games/settings', master, on)).status, 200);
   assert.equal((await call('GET', 'mini-games/me', mine)).body.week.left, 1000);
 
-  // A game of luck gives no points, and leaves a run of another game alone. It is only counted.
+  // Stella's Magic Rose: once a day a finished run is 50 points. The server gives the luck and plays the spins again.
+  const Stella = require('./games/stellaEngine');
+  const STELLA = 'stellas-magic-rose';
+  const rose = async (token = mine, extra = {}) => (await call('POST', 'mini-games/runs', token, { game: STELLA, ...extra })).body;
+  const standsAt = async (token = mine) => (await call('GET', `mini-games/levels/${STELLA}`, token)).body;
+  // Plays with a fifth of the balance until 500.
+  const finished = (seed) => {
+    const random = Stella.dice(seed);
+    let [state, spins] = [Stella.fresh(), ''];
+    while (!state.end) {
+      const bet = state.paid ? [...Stella.BETS].reverse().find((one) => one <= Math.max(1, state.balance / 5)) : 0;
+      const power = state.power ? 'strike' : null;
+      state = Stella.play({ ...state, ready: 0 }, bet, power, 1, random);
+      spins += Stella.letter(bet, power);
+    }
+    return spins;
+  };
+  assert.equal((await call('GET', `mini-games/levels/${STELLA}`)).status, 401);
+  const empty = await standsAt();
+  assert.deepEqual([empty.done, empty.run, empty.seed, empty.prize, empty.week.left], [false, null, null, 50, 1000]);
+  assert.ok(empty.opensIn > 0 && empty.opensIn <= 25 * 3600000);
+  // For practice it is only counted.
   const beside = (await begin()).run;
-  const fun = await begin('stellas-magic-rose');
-  assert.deepEqual([fun.run, Boolean(fun.play)], [null, true]);
-  assert.equal(Number((await one('SELECT for_points FROM mini_game_plays WHERE play_id = ?', [fun.play])).for_points), 0);
+  const fun = await rose(mine, { practice: true });
+  assert.deepEqual([fun.run, Number((await one('SELECT for_points FROM mini_game_plays WHERE play_id = ?', [fun.play])).for_points)], [null, 0]);
   assert.equal(Number((await one('SELECT ended FROM mini_game_runs WHERE run_id = ?', [beside])).ended), 0);
-  assert.equal((await report(fun.play, { points: 500, ended: true })).status, 404);
-  assert.equal((await call('GET', 'mini-games/me', mine)).body.week.left, 1000);
+  const day = await rose();
+  assert.deepEqual([Boolean(day.run), Number.isInteger(day.seed), day.done, day.prize], [true, true, false, 50]);
+  // Another game in between does not end it, and coming back goes on with the same run and the same luck.
+  await begin();
+  const again = await rose();
+  assert.deepEqual([again.run, again.seed, again.play === day.play], [day.run, day.seed, false]);
+  assert.deepEqual([(await standsAt()).run, (await standsAt()).seed], [day.run, day.seed]);
+  const spins = finished(day.seed);
+  const won = (moves, run = day.run, token = mine) => report(run, { moves, ended: true }, token);
+  assert.equal((await won(spins, day.run, theirs)).status, 404);
+  for (const wrong of ['', 'xyz', 'A', `${spins}!`, 'a'.repeat(2001), { length: 5 }]) assert.equal((await won(wrong)).status, 400, String(wrong).slice(0, 20));
+  assert.equal((await report(day.run, { moves: spins, ended: false })).status, 400);
+  assert.equal((await report(day.run, { points: 500, ended: false })).body.added, 0);
+  // Sent faster than it can be played.
+  assert.equal((await won(spins)).body.added, 0);
+  // Invented spins, another run's, unfinished ones, one too many, and another game's kind of moves give nothing.
+  for (const bad of [finished(day.seed + 1), spins.slice(0, -1), `${spins}a`, 'u'.repeat(50), 'a'.repeat(300), [[0, 1]]]) {
+    const run = (await rose()).run;
+    await age(run, 3600);
+    const answer = await won(bad, run);
+    assert.deepEqual([answer.status, answer.body.added], [200, 0], JSON.stringify(bad).slice(0, 40));
+  }
+  assert.equal((await standsAt()).week.left, 1000);
+  // A real one, sent six times at once: 50 points, once.
+  const real = await rose();
+  const good = finished(real.seed);
+  await age(real.run, good.length * 5);
+  const prizes = await Promise.all(Array.from({ length: 6 }, () => won(good, real.run)));
+  assert.deepEqual(prizes.map((answer) => [answer.status, answer.body.runPoints]), Array(6).fill([200, 50]));
+  assert.equal(prizes.reduce((sum, answer) => sum + answer.body.added, 0), 50);
+  const today = await standsAt();
+  assert.deepEqual([today.done, today.run, today.week.left, today.week.won], [true, null, 950, 50]);
+  assert.deepEqual([(await rose()).run, (await rose()).done], [null, true]);
+  assert.equal(await points(phones[0]), 0);
+  // Tomorrow there is another; next week the same day again.
+  const weekday = Number((await one('SELECT level FROM mini_game_runs WHERE run_id = ?', [real.run])).level);
+  await db.query('UPDATE mini_game_runs SET level = ? WHERE run_id = ?', [(weekday % 7) + 1, real.run]);
+  const tomorrow = await rose();
+  assert.ok(tomorrow.run && tomorrow.run !== real.run);
+  // A run left for more than about two hours starts again.
+  await age(tomorrow.run, 110 * 60);
+  assert.notEqual((await rose()).run, tomorrow.run);
+  await age(tomorrow.run, 60 * 60);
+  assert.equal((await won(finished(tomorrow.seed), tomorrow.run)).body.code, 'RUN_OVER');
+  // The rest of the week's limit is all it gives; before the $25 there is nothing to win.
+  await call('PUT', 'mini-games/settings', master, { enabled: true, limits: { ...DEFAULT_LIMITS, Silver: 70 } });
+  const short = await rose();
+  await age(short.run, 3600);
+  const rest50 = (await won(finished(short.seed), short.run)).body;
+  assert.deepEqual([rest50.added, rest50.week.reason, rest50.week.ready], [20, 'claim', 70]);
+  player = { ...player, loaded: 10 };
+  const lockedRose = await rose(popper);
+  assert.deepEqual([lockedRose.run, lockedRose.done, lockedRose.week.reason], [null, false, 'locked']);
+  player = { ...player, loaded: 25 };
+  await call('PUT', 'mini-games/settings', master, on);
   await db.query('DELETE FROM mini_game_runs');
 
   // One point in the game is one point in the meter, not yet in the balance, and the same report twice counts once.
