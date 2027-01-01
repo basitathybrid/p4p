@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import { HomeBannerCarousel } from '../ui/HomeBannerCarousel'
 import { isPlayerHome, showsPageBanner } from '../../bannerPages'
 import { createPortal } from 'react-dom'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { Link, NavLink, useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import { GameRoomSwitcher } from '../ui/GameRoomSwitcher'
 import { OwnerRoomSwitcher } from '../ui/OwnerRoomSwitcher'
 import { Icon } from '../ui/Icon'
@@ -26,6 +26,8 @@ import { AccountSettings } from '../pages/AccountSettings'
 import { forgetCustomerData, recallCustomerData, rememberCustomerData } from '../../customerCache'
 import { warmGamePictures } from '../../gamePictures'
 import { ChatBox } from '../ui/ChatBox'
+import { SupportBox } from '../ui/SupportBox'
+import { hasSupportBox } from '../../supportBox'
 import { LeaderboardPopup } from '../ui/Leaderboard'
 import { openSound } from '../../gorilla/sound'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
@@ -136,6 +138,7 @@ function AppShell({ route, messengerOnly, children }) {
   const location = useLocation()
   const onPlayerHome = isPlayerHome(location.pathname)
   const navigate = useNavigate()
+  const navigationType = useNavigationType()
   // The lion, or a swipe to the left, leaves the game room for the player's list of game rooms.
   const leaveRoom = () => askForGameRoom(true)
   const swipe = useSwipeLeft(route === 'customer' && !/^\/customer\/(chat|games\/.)/.test(location.pathname)
@@ -269,12 +272,28 @@ function AppShell({ route, messengerOnly, children }) {
   const isMasterSupervisor = useIsMasterSupervisor(route === 'supervisor')
   const chatLocked = route === 'customer' && isChatLocked(roomFeatures)
   const supportChatOn = isOn(roomFeatures, 'support_chat') && !chatLocked && mayUse(access, 'chat')
-  // The players' group chat, in a box over the page (ChatBox.jsx): every Chat button opens and closes it.
+  // The players' chat, in a box over the page: every Chat button opens and closes it. It is their private
+  // chat with the staff (SupportBox.jsx); only where the group chat is switched on does that come first.
   const [chatBoxOpen, setChatBoxOpen] = useState(false)
+  const [supportOpen, setSupportOpen] = useState(false)
   const [boardOpen, setBoardOpen] = useState(false)
+  const groupChatOn = route === 'customer' && roomFeatures?.group_chat === true && !chatLocked
+  const supportBoxOn = route === 'customer' && hasSupportBox(roomFeatures)
+  const hasChatBox = groupChatOn || supportBoxOn
+  const closeChatBox = () => { setChatBoxOpen(false); setSupportOpen(false) }
+  const chatTap = hasChatBox ? (event) => { event.preventDefault(); setMobileNavOpen(false); if (chatBoxOpen) closeChatBox(); else setChatBoxOpen(true) } : undefined
+  // Notifications and other links lead to the chat's own address: it opens as the same box, over the
+  // page the player came from, or over Home.
   const onChatPage = location.pathname.startsWith('/customer/chat')
-  const hasChatBox = route === 'customer' && roomFeatures?.group_chat === true && !chatLocked && !onChatPage
-  const chatTap = hasChatBox ? (event) => { event.preventDefault(); setMobileNavOpen(false); setChatBoxOpen((open) => !open) } : undefined
+  const cameFromPage = useRef(false)
+  useLayoutEffect(() => {
+    if (!onChatPage) { cameFromPage.current = true; return }
+    if (!supportBoxOn) return
+    setSupportOpen(true)
+    setChatBoxOpen(true)
+    if (cameFromPage.current && navigationType === 'PUSH') navigate(-1)
+    else navigate('/customer', { replace: true })
+  }, [onChatPage, supportBoxOn])
   // Supervisors and staff (basic users) share the same phone header, tiles and Home link.
   const isStaffPortal = route === 'supervisor' || route === 'basic'
   const [menuOpen, setMenuOpen] = useState(false)
@@ -1098,13 +1117,9 @@ function AppShell({ route, messengerOnly, children }) {
           </button>
         )}
         {boardOpen && <LeaderboardPopup onClose={() => setBoardOpen(false)} />}
-        {hasChatBox && chatBoxOpen && (
-          <ChatBox
-            hidden={mobileNavOpen || menuOpen || notificationsOpen}
-            supportUnread={unreadChatCount}
-            onSupport={isPathOn(roomFeatures, '/customer/chat') ? () => { setChatBoxOpen(false); navigate('/customer/chat') } : undefined}
-            onClose={() => setChatBoxOpen(false)}
-          />
+        {hasChatBox && chatBoxOpen && (groupChatOn && !supportOpen
+          ? <ChatBox hidden={mobileNavOpen || menuOpen || notificationsOpen} supportUnread={unreadChatCount} onSupport={supportBoxOn ? () => setSupportOpen(true) : undefined} onClose={closeChatBox} />
+          : <SupportBox hidden={mobileNavOpen || menuOpen || notificationsOpen} unread={unreadChatCount} onClose={closeChatBox} />
         )}
       </main>
 

@@ -43,7 +43,7 @@
 .rq-card textarea::placeholder { color: #a993c4; }
 .rq-card textarea:focus { border-color: #f5c542; outline: none; box-shadow: 0 0 10px #c94dff66; }
 
-.app-shell .support-chat .rq-gold, .anonymous-support .anonymous-support-message .rq-gold {
+.app-shell :is(.support-chat, .chat-box) .rq-gold, .anonymous-support .anonymous-support-message .rq-gold {
   display: flex; align-items: center; justify-content: center; width: 100%; min-height: 40px; box-sizing: border-box; margin: 10px 0 0; padding: 0 14px;
   border: 0; border-radius: 99px; background: linear-gradient(180deg, #ffe169, #f9a825); color: #2a0c55; font-size: 14.5px; font-weight: 800; text-decoration: none;
 }
@@ -51,15 +51,15 @@
 .rq-saved svg { flex: none; width: 18px; height: 18px; color: #ffd95a; }
 .rq-saved b { color: #ffd95a; }
 
-:is(.support-message, .anonymous-support-message) .rq-card p { font-size: 14px; }
-:is(.support-message, .anonymous-support-message) .rq-card .rq-error { margin-top: 8px; color: #ffb3c4; font-size: 13.5px; font-weight: 700; }
-:is(.support-message, .anonymous-support-message) .rq-card .rq-game { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 6px; }
+:is(.support-message, .anonymous-support-message, .chat-box-bubble) .rq-card p { font-size: 14px; }
+:is(.support-message, .anonymous-support-message, .chat-box-bubble) .rq-card .rq-error { margin-top: 8px; color: #ffb3c4; font-size: 13.5px; font-weight: 700; }
+:is(.support-message, .anonymous-support-message, .chat-box-bubble) .rq-card .rq-game { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-top: 6px; }
 .rq-game span { color: #cdb7e6; font-size: 12px; }
 .rq-told { display: flex; flex-wrap: wrap; gap: 3px 12px; margin: 4px 0 0; padding: 0; list-style: none; color: #e8dbf7; font-size: 13.5px; }
 .rq-told li { display: flex; align-items: center; gap: 4px; }
 .rq-told svg { flex: none; width: 14px; height: 14px; color: #ffd95a; }
-:is(.support-message, .anonymous-support-message) .rq-card .rq-quote { margin-top: 5px; color: #d9c6f0; font-style: italic; }
-:is(.support-message, .anonymous-support-message) .rq-card .rq-state { margin-top: 8px; padding: 6px 10px; border-radius: 9px; font-size: 13px; font-weight: 700; }
+:is(.support-message, .anonymous-support-message, .chat-box-bubble) .rq-card .rq-quote { margin-top: 5px; color: #d9c6f0; font-style: italic; }
+:is(.support-message, .anonymous-support-message, .chat-box-bubble) .rq-card .rq-state { margin-top: 8px; padding: 6px 10px; border-radius: 9px; font-size: 13px; font-weight: 700; }
 .rq-state.is-waiting { background: #f6b73c26; color: #fde68a; }
 .rq-state.is-done { background: #1f6f4a59; color: #bbf7d0; }
 .rq-state.is-no { background: #b91c1c40; color: #fecaca; }
