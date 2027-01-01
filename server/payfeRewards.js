@@ -3,8 +3,9 @@
 //
 // How: after each PayFe check, the room's PayFe payments from registered players are written
 // into the transactions table, the same table the CSV upload fills, marked source 'payfe'.
-// A send counts its amount after fees (fees PayFe charged the player); the amount before fees
-// is kept beside it. A refunded payment is marked 'Refunded' so it stops counting. Everything
+// A send counts at the full amount the player sent, before PayFe's fees (Damian, 2027-01-01: $100 sent
+// had counted as $99.93 and missed the $100 rewards). Deposits made before the room's before_fees_from
+// keep the after-fee amount they were counted at. A refunded payment is marked 'Refunded' so it stops counting. Everything
 // that reads transactions (tiers, missions, the player's history, staff pages) keeps working.
 // CSV rows dated on or after the start date are not imported for that room, so nothing counts
 // twice; totals from before the start date stay as they are.
@@ -64,14 +65,15 @@ function planRewardWrites(payfeRows, existing, refundedTransactionIds = new Set(
     const type = String(row.transaction_type || '').toLowerCase();
     if (!TRANSACTION_TYPES.has(type)) continue;
     const beforeFees = cents(row.amount_usd);
-    const afterFees = type === 'send' ? cents(row.net_amount_usd ?? row.amount_usd) : beforeFees;
-    if (afterFees === null) continue;
+    const isAfterFees = type === 'send' && !Number(row.counts_before_fees);
+    const counted = isAfterFees ? cents(row.net_amount_usd ?? row.amount_usd) : beforeFees;
+    if (counted === null) continue;
     const wanted = {
       transactionId: String(row.transaction_id),
       phone: String(row.phone),
       type,
       occurredAt: row.occurred_at,
-      amountUsd: afterFees / 100,
+      amountUsd: counted / 100,
       amountBeforeFeesUsd: beforeFees === null ? null : beforeFees / 100,
       amountSats: row.amount_sats === null || row.amount_sats === undefined ? null : String(row.amount_sats),
       status: refundedTransactionIds.has(String(row.transaction_id)) ? REFUNDED : String(row.transaction_status),
@@ -86,7 +88,7 @@ function planRewardWrites(payfeRows, existing, refundedTransactionIds = new Set(
     }
     // A row from another player or of another type under the same ID is left alone.
     if (String(stored.phone) !== wanted.phone || String(stored.transaction_type).toLowerCase() !== type) continue;
-    const changed = cents(stored.transaction_amount) !== afterFees
+    const changed = cents(stored.transaction_amount) !== counted
       || String(stored.transaction_status) !== wanted.status
       || stored.source !== 'payfe';
     if (changed) {
@@ -144,8 +146,10 @@ async function applyPayfeRewards(conn, gameRoomId, { full = false } = {}) {
   const [payfeRows] = await conn.query(
     `SELECT payfe.reference_id, payfe.transaction_id, payfe.phone, payfe.transaction_type, payfe.transaction_status,
             payfe.transaction_system, payfe.gr_name, payfe.amount_usd, payfe.amount_sats, payfe.net_amount_usd,
+            payfe.occurred_at_utc >= room.before_fees_from AS counts_before_fees,
             DATE_FORMAT(payfe.occurred_at_eastern, '%Y-%m-%d %H:%i:%s') AS occurred_at
      FROM payfe_transactions payfe
+     JOIN game_room_payfe_rewards room ON room.game_room_id = payfe.game_room_id
      JOIN applications membership ON membership.phone = payfe.phone AND membership.game_room_id = payfe.game_room_id
        AND membership.status = 'approved'
      WHERE payfe.game_room_id = ? AND payfe.kind = 'payment' AND payfe.occurred_at_eastern >= ?

@@ -2,7 +2,7 @@
 // period, next to the same length of time just before. Only for the room's master account, who sees
 // that room; the platform owner sees every room, together or one by one.
 //
-// Days are US Eastern. "Spend" is the same deposits that count for tiers (completed, after fees).
+// Days are US Eastern. "Spend" is the same deposits that count for tiers (completed, before PayFe's fees).
 // "Rewards" are the free points in dollars at each room's own rate; cashback and birthday freeplay are
 // counted beside them, so nothing is counted twice.
 const express = require('express');

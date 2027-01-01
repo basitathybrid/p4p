@@ -55,7 +55,7 @@ export const LEGAL_PARTS = [
         ],
         'Example with Gold from $1,000 and Silver from $500: you reach Gold on January 5 and keep it through February 3. Deposit $1,000 or more after reaching it, by February 3, and you are Gold for 30 more days. Deposit $500 to $999, and you are Silver from February 4.',
         'A game room may give a free tier for a limited time. Your deposits go on counting during it. The Diamond Welcome Month is different: you are Diamond for 30 days, your deposits start from $0, and what you deposit in those days decides your tier for the next 30.',
-        'Eligible deposit amounts are counted after applicable payment fees.',
+        'Eligible deposits are counted at the full amount sent, before payment fees.',
         'Your tier determines the cashback rate available to you when the cashback program is active.',
         'Cashback is calculated according to the applicable program terms and added to your points automatically. You can then exchange those points for game credit.',
         'Current tier amounts, the number of days, cashback rates and program status are displayed in the app under Rewards & Tiers.',

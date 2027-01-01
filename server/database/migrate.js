@@ -2350,6 +2350,15 @@ const MIGRATIONS = [
       await conn.query('ALTER TABLE feed_comment_rewards ADD COLUMN no_limit TINYINT(1) NOT NULL DEFAULT 0');
     },
   },
+  {
+    // Deposits count before PayFe's fees from the moment this is installed (payfeRewards.js). What was
+    // counted until then stays; a game room added later counts before fees from its first deposit.
+    id: '101_deposits_before_fees',
+    async up(conn) {
+      await conn.query("ALTER TABLE game_room_payfe_rewards ADD COLUMN before_fees_from DATETIME NOT NULL DEFAULT '2000-01-01 00:00:00'");
+      await conn.query('UPDATE game_room_payfe_rewards SET before_fees_from = UTC_TIMESTAMP()');
+    },
+  },
 ];
 
 async function migrateDatabase() {

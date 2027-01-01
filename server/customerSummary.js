@@ -11,8 +11,8 @@ function monthStart(now = new Date()) {
   return { eastern, utc: new Date(easternIso(eastern)).toISOString().slice(0, 19).replace('T', ' ') };
 }
 
-// A deposit is a 'send' to the game room, as for tiers. Its amount is after fees when it came
-// from PayFe.
+// A deposit is a 'send' to the game room, as for tiers. Its amount is what the
+// player sent, before PayFe's fees (after them for deposits from before 2027).
 const DEPOSIT_SQL = "transaction_type = 'send' AND NULLIF(TRIM(gr_name), '') IS NOT NULL";
 
 // Rewards earned = game credit that was completed plus birthday freeplay that was given.

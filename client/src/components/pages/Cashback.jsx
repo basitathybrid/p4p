@@ -88,7 +88,7 @@ function PlayerCashback() {
                 ))}
               </ul>
             )}
-            <p className="gc-muted gc-small">Deposits count after fees.</p>
+            <p className="gc-muted gc-small">Deposits count at the full amount you send, before PayFe&apos;s fee.</p>
           </section>
         </div>
         <div className="cb-column">

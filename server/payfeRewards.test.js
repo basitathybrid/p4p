@@ -20,7 +20,16 @@ const payfe = (fields) => ({
   ...fields,
 });
 
-test('a send counts its amount after fees and keeps the amount before fees beside it', () => {
+test('a send counts at the full amount sent, before fees', () => {
+  const { inserts } = planRewardWrites([payfe({ amount_usd: '100.00', net_amount_usd: '99.93', counts_before_fees: 1 })], new Map());
+  assert.deepEqual([inserts[0].amountUsd, inserts[0].amountBeforeFeesUsd], [100, 100]);
+  // Once stored, a fee that arrives later changes nothing.
+  const stored = { transaction_id: '1000000000001', phone: '12025550111', transaction_type: 'send', transaction_amount: '100.00', transaction_status: 'Completed', source: 'payfe' };
+  const later = planRewardWrites([payfe({ amount_usd: '100.00', net_amount_usd: '99.00', counts_before_fees: 1 })], new Map([['1000000000001', stored]]));
+  assert.equal(later.inserts.length + later.updates.length, 0);
+});
+
+test('a send from before the change counts its amount after fees and keeps the amount before fees beside it', () => {
   const { inserts, updates } = planRewardWrites([payfe({})], new Map());
   assert.equal(updates.length, 0);
   assert.equal(inserts.length, 1);

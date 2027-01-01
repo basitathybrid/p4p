@@ -136,7 +136,7 @@ function RewardsRoom({ room, earliestStartDate, configured, onChanged }) {
           <h3>{room.name}</h3>
           <p>
             {rewards.enabled
-              ? `Rewards come from PayFe since ${rewards.startDate} (after fees). CSV rows from that date are left out.`
+              ? `Rewards come from PayFe since ${rewards.startDate} (before fees). CSV rows from that date are left out.`
               : 'Rewards come from the CSV upload.'}
             {rewards.updatedBy && <small> Last changed by {rewards.updatedBy}.</small>}
           </p>
@@ -170,7 +170,7 @@ function RewardsRoom({ room, earliestStartDate, configured, onChanged }) {
         <div className="payfe-confirm" role="alertdialog" aria-label="Confirm PayFe rewards">
           <p><b>From {startDate}, {room.name}&apos;s tiers, points and missions will come from PayFe.</b></p>
           <ul>
-            <li>Deposits count after PayFe&apos;s fees, so totals are a few cents lower per deposit than the CSV.</li>
+            <li>Deposits count at the full amount sent, before PayFe&apos;s fees.</li>
             <li>Only players registered in the app count; others are picked up when they register.</li>
             <li>CSV uploads stop counting from {startDate}. Everything before stays as it is.</li>
             <li>Updates every 5 minutes, and straight away now.</li>
@@ -296,10 +296,10 @@ function Comparison({ rooms }) {
           <div className="payfe-totals-grid">
             <Totals label="PayFe" rows={[
               ['Completed sends', data.payfe.completed.toLocaleString()],
-              ['Before fees', money(data.payfe.grossUsd)],
+              ['Before fees', money(data.payfe.grossUsd), 'what rewards count'],
               ['Fees', money(data.payfe.feesUsd)],
-              ['After fees', money(data.payfe.netUsd), 'what rewards would count'],
-              ['From registered players', money(data.payfe.registeredPlayersNetUsd)],
+              ['After fees', money(data.payfe.netUsd)],
+              ['From registered players', money(data.payfe.registeredPlayersUsd)],
               ['Sends from people not registered', data.payfe.unregisteredSends.toLocaleString()],
               ['Still pending', data.payfe.pending.toLocaleString()],
               ['Refunds', data.payfe.refunds ? `${data.payfe.refunds} (${money(data.payfe.refundsUsd)})` : '0'],

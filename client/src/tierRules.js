@@ -43,7 +43,7 @@ export function staffTierRules(who, days = 30) {
       master: 'You are this game room’s master: you can change the amounts, the days, the free tier and a player’s tier. Other supervisors only see it.',
       given: 'Your game room’s master lets you change the amounts, the days, the free tier and a player’s tier.',
     }[who] || 'You can see this page but not change it. Ask your game room’s master for a change.' },
-    { icon: 'card', title: 'Which deposits count', text: 'Completed PayFe deposits to this game room, after fees, made since the player signed up. Pending, failed and refunded ones do not.' },
+    { icon: 'card', title: 'Which deposits count', text: 'Completed PayFe deposits to this game room, made since the player signed up. They count at the full amount sent, before PayFe’s fee. Pending, failed and refunded ones do not.' },
     ...(who === 'basic' ? [] : [
       { icon: 'edit', title: 'Changing the amounts', text: 'Everyone in the game room is counted again at once, so some players can move up or down straight away.' },
       { icon: 'clock', title: 'Changing the days', text: `Players finish the ${days} days they are in. The new number counts from their next ones.` },

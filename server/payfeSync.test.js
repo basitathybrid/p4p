@@ -304,7 +304,7 @@ test('comparing with the CSV matches either PayFe ID and lists what differs', ()
   assert.equal(result.payfe.grossUsd, 75);
   assert.equal(result.payfe.feesUsd, 0.21);
   assert.equal(result.payfe.netUsd, 74.79);
-  assert.equal(result.payfe.registeredPlayersNetUsd, 69.86);
+  assert.equal(result.payfe.registeredPlayersUsd, 70);
   assert.equal(result.payfe.unregisteredSends, 1);
   assert.equal(result.csv.amountUsd, 82);
   assert.equal(result.matching.matched, 2);

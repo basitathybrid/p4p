@@ -129,7 +129,7 @@ if (!enabled || !safeName) {
   });
 
   test('2. end to end: fetch -> filter -> fees -> rewards, matching amounts worked out by hand', async () => {
-    await db.query("INSERT INTO game_room_payfe_rewards (game_room_id, enabled, start_date, updated_by) VALUES (1, 1, '2026-12-21', 'it-owner')");
+    await db.query("INSERT INTO game_room_payfe_rewards (game_room_id, enabled, start_date, updated_by, before_fees_from) VALUES (1, 1, '2026-12-21', 'it-owner', '2026-12-28 12:00:00')");
     const rows = [
       payfeRow({ transactionId: 'FAKE-T1', referenceId: 'R-T1', transactionDateTime: '2026-12-21 15:00:00', amountUsd: 100 }),
       fee('FAKE-T1', A, 0.07, 'R-T1-F'),
@@ -585,6 +585,36 @@ if (!enabled || !safeName) {
     await reconcile();
     await db.query('DELETE FROM player_phone_changes WHERE old_phone = ?', [OLD]);
     await db.query("DELETE FROM supervisors WHERE username = 'fake-owner'");
+  });
+
+  test('12f. from the change on, $100 sent counts as $100: for the total and the cashback; earlier deposits stay after fees', async () => {
+    const [E1, E2] = ['12025550184', '12025550185'];
+    for (const phone of [E1, E2]) {
+      await db.query(
+        `INSERT INTO applications (phone, profile_id, name, email, status, submitted_at, signed_up_at_utc, game_room_id)
+         VALUES (?, ?, 'FAKE Fees', ?, 'approved', NOW(), '2026-12-22 08:00:00', 1)`, [phone, `FAKE-${phone}`, `fake${phone}@example.test`]);
+      await db.query("INSERT INTO customers (phone, password_hash) VALUES (?, 'not-a-real-hash')", [phone]);
+    }
+    const [[{ was }]] = await db.query("SELECT DATE_FORMAT(before_fees_from, '%Y-%m-%d %H:%i:%s') AS was FROM game_room_payfe_rewards WHERE game_room_id = 1");
+    await db.query("UPDATE game_room_payfe_rewards SET before_fees_from = '2026-12-22 10:00:00' WHERE game_room_id = 1");
+    const row = (phone, id, time) => payfeRow({ phoneNumber: `+${phone}`, transactionId: id, referenceId: `R-${id}`, transactionDateTime: `2026-12-22 ${time}`, amountUsd: 100 });
+    const rows = [
+      row(E1, 'FAKE-FEE1', '09:59:59'), fee('FAKE-FEE1', E1, 0.07, 'R-FEE1-F'),
+      row(E2, 'FAKE-FEE2', '10:00:00'), fee('FAKE-FEE2', E2, 0.07, 'R-FEE2-F'),
+    ];
+    const check = async () => {
+      assert.deepEqual([Number((await usage(E1)).volume), Number((await usage(E2)).volume)], [99.93, 100]);
+      assert.equal(await cashback(E2), 100);
+      assert.equal((await one("SELECT fee_usd AS f FROM payfe_transactions WHERE reference_id = 'R-FAKE-FEE2'")).f, '0.07', 'the fee is still on record');
+    };
+    await sync(rows);
+    await check();
+    // The daily look at everything changes neither of them.
+    await db.query('UPDATE game_room_payfe_rewards SET full_pass_at = NULL');
+    await sync(rows);
+    await check();
+    await reconcile();
+    await db.query('UPDATE game_room_payfe_rewards SET before_fees_from = ? WHERE game_room_id = 1', [was]);
   });
 
   test('12. after three days with no successful check, the missed days are fetched in pieces with no gap', async () => {

@@ -614,7 +614,7 @@ function compareSends(payfeRows, csvRows, memberPhones) {
       grossUsd: sum(completed, 'amount_usd'),
       feesUsd: sum(completed, 'fee_usd'),
       netUsd: sum(completed, 'net_amount_usd'),
-      registeredPlayersNetUsd: sum(completedMembers, 'net_amount_usd'),
+      registeredPlayersUsd: sum(completedMembers, 'amount_usd'),
       unregisteredSends: completed.length - completedMembers.length,
       players: new Set(completed.map((row) => String(row.phone))).size,
       refunds: refunds.length,

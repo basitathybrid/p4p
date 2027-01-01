@@ -321,7 +321,7 @@ function Numbers() {
           <details className="an-help">
             <summary><Icon name="info" />What the numbers mean</summary>
             <ul>
-              <li><b>Total Spend</b>: completed deposits after fees, from players who signed up.</li>
+              <li><b>Total Spend</b>: completed deposits before PayFe&apos;s fees, from players who signed up.</li>
               <li><b>Active Customers</b>: players with at least one deposit in these days. <b>Avg. Spend</b> is the spend for each of them.</li>
               <li><b>Points Distributed</b>: all free points given. <b>Rewards</b> is what those points are worth in dollars.</li>
               <li><b>Cashback</b> is counted on its own, not in the points.</li>
