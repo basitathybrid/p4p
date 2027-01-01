@@ -72,7 +72,7 @@ function Both() {
 function Account() {
   return (
     <Link to={ACCOUNT} className="fa-account">
-      <img src={dragon} alt="" width="720" height="648" className="fa-dragon" />
+      <img src={dragon} alt="" width="800" height="720" className="fa-dragon" />
       <span className="fa-title">Ready to <b>play?</b></span>
       <span className="fa-copy">Request an account to play,<br />earn points, and unlock rewards.</span>
       <span className="fa-go">Request account <Icon name="chevron" /></span>
