@@ -1,6 +1,7 @@
 import { staffToken } from './staffRole'
 import { useEffect, useState } from 'react'
 import config from './config'
+import { CUSTOMER_STATUS_UPDATED_EVENT } from './auditEvents'
 import { GAME_CREDIT_CHANGED_EVENT } from './gameCreditEvents'
 
 // Sent when a supervisor finishes a game account request.
@@ -37,3 +38,5 @@ export const useAccountsWaiting = (enabled, refreshKey) => useWaiting(config.RES
 export const useProblemsWaiting = (enabled, refreshKey) => useWaiting(config.REST_API.SignupProblems.Summary, PROBLEMS_CHANGED_EVENT, enabled, refreshKey)
 // Claims of game credit, for a basic user the master lets answer them.
 export const useClaimsWaiting = (enabled, refreshKey) => useWaiting(`${config.REST_API.GameCredit.Summary}?room=all`, GAME_CREDIT_CHANGED_EVENT, enabled, refreshKey)
+// Players who wait for approval, in every game room the person works in.
+export const useApprovalsWaiting = (enabled, refreshKey) => useWaiting(`${config.REST_API.MemberApprovals.Summary}?room=all`, CUSTOMER_STATUS_UPDATED_EVENT, enabled, refreshKey)

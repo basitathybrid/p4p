@@ -43,7 +43,7 @@ const ALWAYS = /^\/api\/(features|updates|notifications|auth\/session|auth\/chan
 const PATHS = {
   players: /^\/api\/(basic\/customers|supervisor\/customers|bonus\/players|internal\/customers\/[^/]+\/profile)(\/|$)/,
   edit_players: /^\/api\/(review\/applications|internal\/customers\/[^/]+\/status)(\/|$)/,
-  approve_players: /^\/api\/basic\/approvals(\/|$)/,
+  approve_players: /^\/api\/(basic\/approvals|member-approvals)(\/|$)/,
   tiers: /^\/api\/tier-thresholds(\/|$)/,
   game_credit: /^\/api\/game-credit(\/|$)/,
   missions: /^\/api\/supervisor\/missions(\/|$)/,

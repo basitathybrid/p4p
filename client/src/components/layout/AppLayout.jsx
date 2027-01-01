@@ -33,7 +33,7 @@ import { openSound } from '../../gorilla/sound'
 import { leaveSupportChat, SUPPORT_REFRESH_INTERVAL_MS, SUPPORT_UNREAD_CHANGED } from '../../supportChat'
 import { installForget, installKnown } from '../../installApp'
 import { loadPush, pausePush } from '../../pushApp'
-import { useAccountsWaiting, useClaimsWaiting, useProblemsWaiting } from '../../waitingNumbers'
+import { useAccountsWaiting, useApprovalsWaiting, useClaimsWaiting, useProblemsWaiting } from '../../waitingNumbers'
 import { POINTS_CHANGED_EVENT } from '../../gameCreditEvents'
 import { useBellRing, useLogoShine } from '../../liveliness'
 import { warmUpPlayerPages } from '../../warmUp'
@@ -93,7 +93,7 @@ function ShiningPicture({ src, alt = '', className = '', shining, onShone }) {
   )
 }
 
-const AppLayoutContext = createContext({ unreadChatCount: 0, accountsWaiting: 0, problemsWaiting: 0, claimsWaiting: 0, setHomeBanner: () => {}, chatTap: undefined })
+const AppLayoutContext = createContext({ unreadChatCount: 0, accountsWaiting: 0, problemsWaiting: 0, claimsWaiting: 0, approvalsWaiting: 0, setHomeBanner: () => {}, chatTap: undefined })
 
 export function useAppLayout() {
   return useContext(AppLayoutContext)
@@ -323,6 +323,7 @@ function AppShell({ route, messengerOnly, children }) {
   const accountsWaiting = useAccountsWaiting((route === 'supervisor' || (route === 'basic' && mayUse(access, 'game_accounts'))) && roomFeatures?.game_accounts === true, location.pathname)
   const problemsWaiting = useProblemsWaiting(route === 'supervisor' || (route === 'basic' && mayUse(access, 'signup_problems')), location.pathname)
   const claimsWaiting = useClaimsWaiting((route === 'supervisor' || (route === 'basic' && mayUse(access, 'credit_requests'))) && isOn(roomFeatures, 'game_credit'), location.pathname)
+  const approvalsWaiting = useApprovalsWaiting(route === 'supervisor' || (route === 'basic' && mayUse(access, 'approve_players')), location.pathname)
   const sections = useStaffSections()
   const [unreadChatError, setUnreadChatError] = useState('')
   const scrolled = useScrolled(route === 'customer')
@@ -841,6 +842,9 @@ function AppShell({ route, messengerOnly, children }) {
         {item.label === 'Game Credit Requests' && claimsWaiting > 0 && (
           <span className="chat-unread-badge" aria-label={`${claimsWaiting} claims waiting`}>{claimsWaiting > 99 ? '99+' : claimsWaiting}</span>
         )}
+        {item.label === 'Members Approval' && approvalsWaiting > 0 && (
+          <span className="chat-unread-badge" aria-label={`${approvalsWaiting} players waiting for approval`}>{approvalsWaiting > 99 ? '99+' : approvalsWaiting}</span>
+        )}
         {item.label === 'Sign Up Problems' && problemsWaiting > 0 && (
           <span className="chat-unread-badge" aria-label={`${problemsWaiting} people to contact`}>{problemsWaiting > 99 ? '99+' : problemsWaiting}</span>
         )}
@@ -850,7 +854,7 @@ function AppShell({ route, messengerOnly, children }) {
       </NavLink>
     )
   }
-  const menuWaiting = { 'Game Credit': claimsWaiting, 'Game Accounts': accountsWaiting, 'Sign Up Problems': problemsWaiting, 'Support Chat': unreadChatCount }
+  const menuWaiting = { 'Members Approval': approvalsWaiting, 'Game Credit': claimsWaiting, 'Game Accounts': accountsWaiting, 'Sign Up Problems': problemsWaiting, 'Support Chat': unreadChatCount }
 
   return (
     <div className={`app-shell ${route === 'customer' ? `customer-shell${scrolled ? ' is-scrolled' : ''}` : route === 'supervisor' ? 'supervisor-shell' : route === 'basic' ? (worksHere(access, location.pathname) ? 'supervisor-shell is-given' : 'basic-shell') : ''}`}>
@@ -1057,7 +1061,7 @@ function AppShell({ route, messengerOnly, children }) {
               <span>Home</span>
             </Link>
           )}
-          <AppLayoutContext.Provider value={{ unreadChatCount, accountsWaiting, problemsWaiting, claimsWaiting, setHomeBanner, chatTap }}>
+          <AppLayoutContext.Provider value={{ unreadChatCount, accountsWaiting, problemsWaiting, claimsWaiting, approvalsWaiting, setHomeBanner, chatTap }}>
           {location.pathname.endsWith('/settings') && ['customer', 'supervisor', 'basic'].includes(route)
             ? (
               <AccountSettings

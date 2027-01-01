@@ -97,7 +97,7 @@ async function loadDevices(staff) {
 async function openNotices(supervisorIds) {
   if (!supervisorIds.length) return [];
   const [rows] = await db.query(
-    `SELECT n.id, n.recipient_id AS supervisorId, n.title, n.event_key AS eventKey, n.action_url AS url, n.game_room_id AS roomId, UNIX_TIMESTAMP(n.created_at) AS at,
+    `SELECT n.id, n.recipient_id AS supervisorId, n.title, n.event_key AS eventKey, n.action_url AS url, n.game_room_id AS roomId, COALESCE(JSON_EXTRACT(n.metadata, '$.roomId'), n.game_room_id) AS aboutRoom, UNIX_TIMESTAMP(n.created_at) AS at,
        JSON_UNQUOTE(JSON_EXTRACT(n.metadata, '$.phone')) AS phone, JSON_EXTRACT(n.metadata, '$.requestId') AS requestId, JSON_EXTRACT(n.metadata, '$.referralId') AS referralId,
        JSON_EXTRACT(n.metadata, '$.helpId') AS helpId
      FROM notifications n JOIN game_rooms r ON r.id = n.game_room_id AND r.is_active = 1
@@ -121,7 +121,7 @@ async function openNotices(supervisorIds) {
     waiting('help', 'helpId', "SELECT id AS value FROM chat_help_requests WHERE id IN (?) AND status = 'open'"),
   ]);
   return notices.filter((notice) => {
-    if (notice.kind === 'players') return players.has(`${notice.phone}@${notice.roomId}`);
+    if (notice.kind === 'players') return players.has(`${notice.phone}@${notice.aboutRoom}`);
     if (notice.kind === 'claims') return claims.has(String(notice.requestId));
     if (notice.kind === 'accounts') return accounts.has(String(notice.requestId));
     if (notice.kind === 'help') return helps.has(String(notice.helpId));

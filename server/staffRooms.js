@@ -1,4 +1,4 @@
-// Game Credit and the messenger can show more than one game room: a grandmaster sees all of them, one by
+// Game Credit, Members Approval and the messenger can show more than one game room: a grandmaster sees all of them, one by
 // one or together; a supervisor their own and those a grandmaster assigned them (supervisor_rooms); a basic
 // user only their own. The page names the room in the address (?room=3 or ?room=all) and this file decides,
 // on every request, whether that person may see it. In an assigned room even a master is an ordinary supervisor.
@@ -8,12 +8,13 @@ const { featureOnSql, isOwnerRequest } = require('./roomFeatures');
 
 const STAFF = new Set(['supervisor', 'basic']);
 
-// The rooms this staff member may see on a page of `feature`: { id, name, live }. Their own room is always there.
+// The rooms this staff member may see on a page of `feature` (null: a page every room has): { id, name, live }. Their own room is always there.
 async function staffRooms(req, feature) {
   const own = requestRoomId(req);
   const owner = await isOwnerRequest(req);
-  const more = owner ? featureOnSql('room.id', feature)
-    : `room.id IN (SELECT game_room_id FROM supervisor_rooms WHERE supervisor_id = ?) AND ${featureOnSql('room.id', feature)}`;
+  const open = feature ? featureOnSql('room.id', feature) : 'room.is_active = 1';
+  const more = owner ? open
+    : `room.id IN (SELECT game_room_id FROM supervisor_rooms WHERE supervisor_id = ?) AND ${open}`;
   const alone = !owner && req.user.role !== 'supervisor';
   const [rows] = await db.query(
     `SELECT room.id, room.name, room.is_active FROM game_rooms room WHERE room.id = ?${alone ? '' : ` OR (${more})`} ORDER BY room.id`,

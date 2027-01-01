@@ -151,7 +151,7 @@ test('A player who waits 5 minutes gives a strike to the basic users who are onl
     assert.equal((await call('DELETE', '/strikes/1', token)).status, 403);
   }
   const { body } = await call('GET', '/strikes', master.token);
-  const of = (data, name) => { const { strikes: count, answers, averageSeconds, onTimePercent } = data.team.find((row) => row.name === name); return [count, answers, averageSeconds, onTimePercent]; };
+  const of = (data, name) => { const { strikes: count, answers, averageSeconds, onTimePercent } = data.team.find((row) => row.name === name); return [count, answers, averageSeconds && Math.round(averageSeconds / 10) * 10, onTimePercent]; }; // the clock may tick on meanwhile
   assert.deepEqual([of(body, 'cs-ann'), of(body, 'cs-ben')], [[1, 2, 90, 100], [1, 1, 400, 0]]);
   assert.equal(body.team.some((row) => row.name === 'cs-other-va'), false);
   assert.deepEqual([body.owner, body.rooms, body.nobodyOnline, body.strikes.length, body.strikes.some((row) => row.roomId !== 1)], [false, [], 1, 3, false]);

@@ -50,6 +50,13 @@ const config = {
       Reject: (id) => `${ROOT_URL}game-credit/requests/${encodeURIComponent(id)}/reject`,
       Config: `${ROOT_URL}game-credit/config`,
     },
+    MemberApprovals: {
+      List: `${ROOT_URL}member-approvals`,
+      Rooms: `${ROOT_URL}member-approvals/rooms`,
+      Summary: `${ROOT_URL}member-approvals/summary`,
+      One: (phone) => `${ROOT_URL}member-approvals/${encodeURIComponent(phone)}`,
+      Decision: (phone) => `${ROOT_URL}member-approvals/${encodeURIComponent(phone)}/decision`,
+    },
     GameAccounts: {
       Me: `${ROOT_URL}game-accounts/me`,
       Request: `${ROOT_URL}game-accounts/me/requests`,

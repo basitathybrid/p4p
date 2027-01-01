@@ -7,9 +7,8 @@ import { rememberRoomLink, roomVisits } from './gameRooms'
 import { askForGameRoom, mustChooseGameRoom } from './roomChoice'
 import { CustomerPage, CustomerTransactionsPage } from './components/pages/CustomerDashboard'
 import { BasicUserPage } from './components/pages/BasicUserDashboard'
+import { BasicApprovalsPage, SupervisorApprovalsPage } from './components/pages/MembersApproval'
 import {
-  BasicApprovalsPage,
-  SupervisorApprovalsPage,
   SupervisorCustomersPage,
   SupervisorPage,
   SupervisorUploadsPage,

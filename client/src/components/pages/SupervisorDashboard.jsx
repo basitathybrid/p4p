@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, Navigate, useLocation } from 'react-router-dom'
 import roles from '../../data/roles'
 import config from '../../config'
 import { taskDone } from '../../taskDone'
+import { inRoom } from '../../staffRooms'
 import { initials } from '../../initials'
 import { useProfilePicture } from '../../useProfilePicture'
 import welcomeBannerArt from '../../assets/play4perks-banner-art.png'
@@ -11,32 +12,20 @@ import { Icon, StatCard, StatusBadge } from '../ui/Icon'
 import { SupervisorCustomerDirectory } from '../ui/SupervisorCustomerDirectory'
 import { UploadHistory } from '../ui/UploadHistory'
 import { uploadProblem } from '../../uploadFiles'
+import { loadExcel } from '../../loadExcel'
 import { useIsMasterSupervisor } from '../../bannerAccess'
 import { useRoomFeatures } from '../../roomFeatures'
 import { SupervisorAuditLog } from '../ui/SupervisorAuditLog'
-import { ReviewButton, ReviewField, ReviewNote, ReviewPlayer, ReviewTop } from '../ui/ReviewSheet'
+import { ReviewButton, ReviewField, ReviewNote, ReviewPlayer } from '../ui/ReviewSheet'
 import { StaffPushLine } from '../ui/StaffPush'
-import { PhoneChangeRequests } from '../ui/PhoneChangeRequests'
+import { ApprovedMembersFile } from '../ui/ApprovedMembersFile'
 import { SupervisorMobileHome } from '../ui/SupervisorMobileHome'
 import { RoomLinkBox } from '../ui/RoomLinkBox'
 import { FeedHomeSection } from '../feed/FeedBanner'
-import { mayUse, useStaffAccess } from '../../staffAccess'
 import { useStaffRemembered } from '../../staffMemory'
 import { notifyAuditLogUpdated, notifyCustomerStatusUpdated } from '../../auditEvents'
 import { SupervisorTierManagement } from './SupervisorRecords'
 import { PICTURES, StaffTitle, TilePicture } from '../ui/PageTitle'
-
-// Members Approval is the same page for a supervisor and for a basic user who may approve.
-const reviewApi = (role) => {
-  const list = role === 'basic' ? config.REST_API.Basic.Approvals : config.REST_API.Review.Applications
-  const key = role === 'basic' ? 'p4p_basic_token' : 'p4p_supervisor_token'
-  return {
-    list,
-    one: (phone) => `${list}/${phone}`,
-    decision: (phone) => `${list}/${phone}/decision`,
-    headers: () => ({ 'Content-Type': 'application/json', Authorization: `Bearer ${localStorage.getItem(key) || ''}` }),
-  }
-}
 
 const SUPERVISOR_HEADERS = () => ({
   'Content-Type': 'application/json',
@@ -45,6 +34,14 @@ const SUPERVISOR_HEADERS = () => ({
     ? { Authorization: `Bearer ${localStorage.getItem('p4p_supervisor_token')}` }
     : {}),
 })
+
+const REVIEW_API = {
+  list: config.REST_API.Review.Applications,
+  // Always with the application's own room: a player can wait in several rooms with one phone number.
+  one: (item) => inRoom(config.REST_API.MemberApprovals.One(item.phone), item.gameRoomId),
+  decision: (item) => inRoom(config.REST_API.MemberApprovals.Decision(item.phone), item.gameRoomId),
+  headers: SUPERVISOR_HEADERS,
+}
 
 const emptyDetails = {
   name: '',
@@ -57,9 +54,6 @@ const emptyDetails = {
   telegram: '',
   status: 'Pending Review',
 }
-
-// The Excel code is big, so it is fetched only when staff use a file, not by every player.
-const loadExcel = () => import('xlsx').catch(() => { throw new Error('The Excel part of the app could not be loaded. Refresh the page and try again.') })
 
 // Excel date cells are written out with their display format, often date-only ("12/5/26"),
 // which drops the time. Write every date cell as a full date and time instead.
@@ -83,72 +77,25 @@ function formatSubmittedAt(value) {
   return `Submitted on ${new Date(value).toLocaleString()}`
 }
 
-const CSV_COLUMNS = [
-  ['name', 'Name'],
-  ['phone', 'Phone'],
-  ['email', 'Email'],
-  ['playerMobileId', 'Player Mobile ID'],
-  ['playerId', 'Player ID'],
-  ['facebook', 'Facebook'],
-  ['instagram', 'Instagram'],
-  ['telegram', 'Telegram'],
-  ['status', 'Status'],
-  ['reviewedAt', 'Reviewed At'],
-]
-
-function buildApprovedCustomersWorkbook(XLSX, rows) {
-  const headers = CSV_COLUMNS.map(([, label]) => label)
-  const worksheetRows = rows.map((row) =>
-    Object.fromEntries(CSV_COLUMNS.map(([key, label]) => [
-      label,
-      key === 'phone'
-        ? Number(String(row[key] || '').replace(/\D/g, ''))
-        : key === 'reviewedAt' && row[key]
-          ? new Date(row[key]).toLocaleString()
-          : row[key] ?? '',
-    ])),
-  )
-  const worksheet = XLSX.utils.json_to_sheet(worksheetRows, { header: headers })
-
-  worksheetRows.forEach((_, index) => {
-    const cell = worksheet[XLSX.utils.encode_cell({ r: index + 1, c: 1 })]
-    if (cell) cell.z = '0'
-  })
-
-  const workbook = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(workbook, worksheet, 'Approved Members')
-  return workbook
-}
-
 // P3M Manual Upload is not on the dashboard or in a menu (deposits come from PayFe). Its page still
 // works at /supervisor/uploads, in case a file has to be uploaded by hand.
 const DASHBOARD_SECTIONS = ['approvals', 'workflow', 'customers', 'audit', 'tiers']
 const MAIN_SECTIONS = ['approvals', 'workflow', 'customers', 'audit']
 const SIDE_SECTIONS = ['uploads', 'tiers']
 
-function SupervisorTable({ role = 'supervisor', onStatusCountsChange = () => {}, approvalsOnly = false, sections = approvalsOnly ? ['approvals'] : DASHBOARD_SECTIONS }) {
+function SupervisorTable({ onStatusCountsChange = () => {}, sections = DASHBOARD_SECTIONS }) {
   const location = useLocation()
-  const navigate = useNavigate()
-  const access = useStaffAccess()
-  const api = reviewApi(role)
-  const compact = useIsCompactLayout()
-  const loadedRef = useRef(false)
-  // On phones and tablets an application opens as a screen of its own. It is a step in the browser's
-  // history, so swiping back returns to the list.
-  const linkedPhone = new URLSearchParams(location.search).get('application')
-  const openedPhone = approvalsOnly && compact ? location.state?.opened || linkedPhone || '' : ''
+  const api = REVIEW_API
   const show = (section) => sections.includes(section)
   const showMain = MAIN_SECTIONS.some(show)
   const showSide = SIDE_SECTIONS.some(show)
-  const fullDashboard = !approvalsOnly && sections === DASHBOARD_SECTIONS
+  const fullDashboard = sections === DASHBOARD_SECTIONS
   const [applications, setApplications] = useState([])
   const [selectedPhone, setSelectedPhone] = useState('')
   const [form, setForm] = useState(emptyDetails)
   const [status, setStatus] = useState({ type: 'idle', message: '' })
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [exporting, setExporting] = useState(false)
-  const [exportStatus, setExportStatus] = useState({ type: 'idle', message: '' })
   const [uploading, setUploading] = useState(false)
   const [draggingFile, setDraggingFile] = useState(false)
   const [showUploadHistory, setShowUploadHistory] = useState(false)
@@ -222,10 +169,7 @@ function SupervisorTable({ role = 'supervisor', onStatusCountsChange = () => {},
   }
 
   useEffect(() => {
-    // Opening an application, or going back to the list after a decision, needs no new list.
-    if (loadedRef.current && (location.state?.opened || location.state?.decided)) return
-    loadedRef.current = true
-    loadApplications(location.state?.opened || linkedPhone)
+    loadApplications()
     if (location.hash === '#pending-applications') {
       document.getElementById(location.hash.slice(1))?.scrollIntoView()
     }
@@ -255,15 +199,11 @@ function SupervisorTable({ role = 'supervisor', onStatusCountsChange = () => {},
     setForm((current) => ({ ...current, [name]: value }))
   }
 
-  const selectApplication = async (phone) => {
+  const selectApplication = async (item) => {
+    const { phone } = item
     setSelectedPhone(phone)
-    if (approvalsOnly && compact) {
-      setStatus({ type: 'idle', message: '' })
-      navigate(location.pathname, { state: { opened: phone } })
-      window.scrollTo(0, 0)
-    }
     try {
-      const response = await fetch(api.one(phone), {
+      const response = await fetch(api.one(item), {
         headers: api.headers(),
       })
       const data = await response.json()
@@ -277,8 +217,8 @@ function SupervisorTable({ role = 'supervisor', onStatusCountsChange = () => {},
     }
   }
 
-  const saveApplicationDetails = async (phone) => {
-    const response = await fetch(api.one(phone), {
+  const saveApplicationDetails = async (item) => {
+    const response = await fetch(api.one(item), {
       method: 'PATCH',
       headers: api.headers(),
       body: JSON.stringify({
@@ -316,9 +256,9 @@ function SupervisorTable({ role = 'supervisor', onStatusCountsChange = () => {},
 
     try {
       // Persist any edits the supervisor made before recording the decision.
-      await saveApplicationDetails(selectedApplication.phone)
+      await saveApplicationDetails(selectedApplication)
 
-      const response = await fetch(api.decision(selectedApplication.phone), {
+      const response = await fetch(api.decision(selectedApplication), {
         method: 'POST',
         headers: api.headers(),
         body: JSON.stringify({
@@ -332,52 +272,14 @@ function SupervisorTable({ role = 'supervisor', onStatusCountsChange = () => {},
         throw new Error(data.message || `Unable to mark application ${decision}.`)
       }
 
-      taskDone(role, 'POST')
+      taskDone('supervisor', 'POST')
       await loadApplications()
-      if (openedPhone) {
-        navigate(location.pathname, { replace: true, state: { decided: true } })
-        window.scrollTo(0, 0)
-      }
       notifyCustomerStatusUpdated()
       setStatus({ type: 'success', message: `Application ${decision}. SMS notification ${data.sms?.mode === 'twilio' ? 'sent' : 'mocked'}.` })
     } catch (error) {
       setStatus({ type: 'error', message: error.message || `Unable to mark application ${decision}.` })
     } finally {
       setSaving(false)
-    }
-  }
-
-  const handleExportApproved = async () => {
-    setExporting(true)
-    setExportStatus({ type: 'idle', message: '' })
-
-    try {
-      const response = await fetch(`${config.REST_API.Review.Applications}?status=approved&export=xlsx`, {
-        headers: SUPERVISOR_HEADERS(),
-      })
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Unable to download the approved members.')
-      }
-
-      const approvedApplications = data.applications || []
-
-      if (approvedApplications.length === 0) {
-        setExportStatus({ type: 'error', message: 'There are no approved members to download.' })
-        return
-      }
-
-      const timestamp = new Date().toISOString().slice(0, 10)
-      const XLSX = await loadExcel()
-      const workbook = buildApprovedCustomersWorkbook(XLSX, approvedApplications)
-      XLSX.writeFile(workbook, `approved-members-${timestamp}.xlsx`)
-      setExportStatus({ type: 'success', message: `Downloaded ${approvedApplications.length} approved member${approvedApplications.length === 1 ? '' : 's'}.` })
-      notifyAuditLogUpdated()
-    } catch (error) {
-      setExportStatus({ type: 'error', message: error.message || 'Unable to download the approved members.' })
-    } finally {
-      setExporting(false)
     }
   }
 
@@ -475,29 +377,6 @@ function SupervisorTable({ role = 'supervisor', onStatusCountsChange = () => {},
 
   if (!showMain && !showSide) return null
 
-  const approvedCount = statusCounts.active
-  // The Excel file with everyone's details stays with the supervisors.
-  const approvedMembersList = role === 'supervisor' && (
-    <section className="supervisor-reports-panel approved-members-export card-light">
-      <div>
-        <h3 className="staff-heading"><TilePicture name="approved" />Approved Members List</h3>
-        <p className="supervisor-reports-copy">
-          {loading
-            ? 'Loading…'
-            : approvedCount === 0
-              ? 'No approved members yet.'
-              : `An Excel file of ${approvedCount === 1 ? 'your 1 approved member' : `all ${approvedCount} approved members`}, with their contact details, player IDs and approval date.`}
-        </p>
-      </div>
-      <button type="button" className="approved-members-button" onClick={handleExportApproved} disabled={exporting || loading || approvedCount === 0}>
-        {exporting ? 'Preparing file…' : 'Download Excel file'}
-      </button>
-      {exportStatus.message && (
-        <div className={`status-banner ${exportStatus.type}`} role="status">{exportStatus.message}</div>
-      )}
-    </section>
-  )
-
   const field = (name, extra) => ({ name, value: form[name], onChange: handleChange, disabled: saving, ...extra })
   const details = selectedApplication && (
     <div className="rv">
@@ -529,23 +408,9 @@ function SupervisorTable({ role = 'supervisor', onStatusCountsChange = () => {},
     </div>
   )
 
-  if (openedPhone && openedPhone === selectedPhone && details) {
-    return (
-      <div className="rv-screen">
-        <ReviewTop
-          title="Application Details"
-          onBack={() => (location.state?.opened ? navigate(-1) : navigate(location.pathname, { replace: true }))}
-          action={(role === 'supervisor' || mayUse(access, 'players')) && <Link className="rv-square" to={role === 'basic' ? '/basic-user/customers' : '/supervisor/customers'} aria-label="Find a player"><Icon name="user-search" /></Link>}
-        />
-        {status.message && <div className={`status-banner ${status.type}`} role="status">{status.message}</div>}
-        {details}
-      </div>
-    )
-  }
-
   return (
     <>
-    <div className={`supervisor-layout${approvalsOnly ? ' supervisor-approvals-layout' : ''}${approvalsOnly && (!selectedApplication || compact) ? ' supervisor-approvals-empty' : ''}${showMain && showSide ? '' : ' supervisor-layout-single'}`}>
+    <div className={`supervisor-layout${showMain && showSide ? '' : ' supervisor-layout-single'}`}>
       {showMain && (
       <div className="supervisor-main">
         {show('approvals') && (
@@ -572,7 +437,7 @@ function SupervisorTable({ role = 'supervisor', onStatusCountsChange = () => {},
                 key={item.phone}
                 type="button"
                 className="queue-item"
-                onClick={() => selectApplication(item.phone)}
+                onClick={() => selectApplication(item)}
               >
                 <div className="queue-avatar">{initials(item.name)}</div>
                 <div className="queue-copy">
@@ -588,13 +453,13 @@ function SupervisorTable({ role = 'supervisor', onStatusCountsChange = () => {},
           {fullDashboard && <button className="ghost-link">View all pending applications</button>}
         </div>
 
-        {details && !(approvalsOnly && compact) && (
+        {details && (
         <div className="supervisor-details card-light">
           <h3 className="rv-heading">Application Details</h3>
           {details}
         </div>
         )}
-        {approvedMembersList}
+        <ApprovedMembersFile panel loading={loading} count={statusCounts.active} />
         </>
         )}
 
@@ -756,27 +621,6 @@ export function SupervisorPage() {
     </AppLayout>
   )
 }
-
-function ApprovalsPage({ role }) {
-  const access = useStaffAccess()
-  const gives = (area) => role === 'supervisor' || mayUse(access, area)
-  return (
-    <AppLayout route={role}>
-      <div className="page-header compact approvals-page-header rv-hides">
-        <div className="page-header-copy">
-          <span className="page-header-kicker">Customer onboarding</span>
-          <StaffTitle picture="approvals">Members Approval</StaffTitle>
-          <p>Review applications, update customer details, and record approval decisions.</p>
-        </div>
-      </div>
-      {gives('phone_changes') && <PhoneChangeRequests alone={!gives('approve_players')} />}
-      {gives('approve_players') && <SupervisorTable role={role} approvalsOnly />}
-    </AppLayout>
-  )
-}
-
-export const SupervisorApprovalsPage = () => <ApprovalsPage role="supervisor" />
-export const BasicApprovalsPage = () => <ApprovalsPage role="basic" />
 
 function SupervisorSectionPage({ title, sections }) {
   return (

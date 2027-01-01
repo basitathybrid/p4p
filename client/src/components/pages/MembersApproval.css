@@ -1,0 +1,30 @@
+/* Members Approval uses the rows of the Game Credit requests (GameCredit.css); only what is different is here. */
+.ma-request .ma-none { color: #ffc27a; font-style: normal; font-weight: 600; }
+.ma-request .gc-id { column-gap: 12px; }
+@media (min-width: 1025px) and (min-height: 501px) { .ma-request .gc-request-who { gap: 4px; } }
+.ma-sent { color: #7ee8a8; font-weight: 700; }
+.ma-ask { display: grid; grid-column: 1 / -1; gap: 9px; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid rgba(178, 110, 255, .35); }
+.app-shell .ma-ask p { margin: 0; color: #fff; font-size: .88rem; font-weight: 700; }
+.ma-request :is(.ma-ask, .gc-ask) em { color: #ffd76a; font-style: normal; }
+.ma-ask > div:not(:last-child) { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 9px; }
+.ma-ask > div:last-child { display: flex; justify-content: flex-end; gap: 8px; }
+.ma-ask label { display: grid; gap: 4px; min-width: 0; color: #dccbf2; font-size: .78rem; font-weight: 700; }
+.app-shell .ma-ask input { width: 100%; min-width: 0; min-height: 40px; box-sizing: border-box; margin: 0; padding: 6px 11px; border: 1px solid rgba(178, 110, 255, .6); border-radius: 10px; background: #1a0c31; color: #fff; font: inherit; font-size: 16px; }
+.app-shell .ma-ask input:focus { border-color: #f5c542; outline: none; }
+.app-shell .ma-ask .gc-complete { margin-left: 0; }
+.ma-done-list .gc-done-name i.is-no { background: #c2334a; }
+.ma-done-list .gc-done-amount { font-variant-numeric: tabular-nums; }
+.ma-done-list :is(.gc-done-head, button) { grid-template-columns: minmax(0, 1.5fr) minmax(70px, .7fr) minmax(0, 1.15fr) minmax(96px, 1fr); }
+@container (max-width: 460px) {
+  .ma-done-list :is(.gc-done-head, button) { grid-template-columns: minmax(0, 1fr) 58px 74px 82px; }
+}
+@container (max-width: 310px) {
+  .ma-done-list :is(.gc-done-head, button) { grid-template-columns: minmax(0, 1fr) 56px 82px; }
+}
+.app-shell .ma-hint { margin: 0; color: #ffc27a; font-size: .84rem; text-align: center; }
+.app-shell .ma-sure p { margin: 0 0 10px; color: #fff; text-align: center; }
+.ma-wide { width: 100%; }
+.ma-details .status-banner { margin: 0; }
+.ma-file { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-top: 14px; padding-top: 12px; border-top: 1px solid rgba(178, 110, 255, .35); }
+.app-shell .ma-file p { flex: 1 1 220px; margin: 0; color: #d6c3ef; font-size: .84rem; }
+.ma-file .status-banner { flex-basis: 100%; }

@@ -47,6 +47,7 @@ const {
 const { getSupervisorProfile, setSupervisorProfileImage } = require('./services/supervisorProfileService');
 const { router: supportChatRouter, startChatRetention, playVideo } = require('./supportChat');
 const { startChatStrikes } = require('./chatStrikes');
+const { memberApprovals } = require('./memberApprovals');
 const { router: gameLoungeRouter, startPhotoCleaning } = require('./gameLounge');
 const { router: birthdayRouter, startBirthdayJobs, diditWebhook } = require('./birthdayFreeplay');
 const { router: gameCreditRouter, getPointsSummary } = require('./gameCredit');
@@ -2309,7 +2310,7 @@ app.patch('/api/review/applications/:phone', requireAuth(), requirePlayerInRoom,
 async function decideOnApplication(req, res) {
   try {
     const decision = String(req.body?.decision || '').toLowerCase();
-    const reviewer = req.user.role === 'basic' ? req.user.name || req.user.username || 'Basic user' : req.body?.reviewer || 'PayFe Supervisor';
+    const reviewer = req.user.name || req.user.username || (req.user.role === 'basic' ? 'Basic user' : 'Supervisor');
     const result = await decideApplication(req.params.phone, requestRoomId(req), decision, reviewer);
 
     if (!result.success) {
@@ -2371,6 +2372,8 @@ app.get('/api/basic/approvals', requireApproverAuth, async (req, res) => {
 app.get('/api/basic/approvals/:phone', requireApproverAuth, requirePlayerInRoom, onlyWaiting, openApplication);
 app.patch('/api/basic/approvals/:phone', requireApproverAuth, requirePlayerInRoom, onlyWaiting, saveApplication);
 app.post('/api/basic/approvals/:phone/decision', requireApproverAuth, requirePlayerInRoom, onlyWaiting, decideOnApplication);
+
+app.use('/api/member-approvals', memberApprovals({ requirePlayerInRoom, onlyWaiting, openApplication, saveApplication, decideOnApplication }));
 
 // The name of the uploaded file, sent URL-encoded so any language works. Only kept for the history.
 function uploadFileName(header) {

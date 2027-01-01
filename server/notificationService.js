@@ -86,7 +86,7 @@ async function notifyPlatformOwner({ connection = db, title, message, eventKey, 
 async function notifySignupPending(connection, phone, gameRoomId) {
   await connection.query(
     `UPDATE notifications SET metadata = JSON_SET(metadata, '$.superseded', true)
-     WHERE recipient_role = 'supervisor' AND game_room_id = ?
+     WHERE recipient_role = 'supervisor' AND COALESCE(JSON_EXTRACT(metadata, '$.roomId'), game_room_id) = ?
        AND JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.kind')) = 'signup'
        AND JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.phone')) = ?`,
     [gameRoomId, phone],
@@ -94,10 +94,11 @@ async function notifySignupPending(connection, phone, gameRoomId) {
   await notifySupervisors({
     connection,
     gameRoomId,
+    assigned: true,
     title: 'New player sign-up',
     message: 'New player sign-up is pending approval.',
     eventKey: `signup:${phone}:${crypto.randomUUID()}`,
-    actionUrl: `/supervisor/approvals?application=${encodeURIComponent(phone)}#pending-applications`,
+    actionUrl: `/supervisor/approvals?application=${encodeURIComponent(phone)}&room=${gameRoomId}#pending-applications`,
     metadata: { kind: 'signup', phone, actionLabel: 'Open pending sign-ups' },
   });
 }

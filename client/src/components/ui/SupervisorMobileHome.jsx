@@ -30,7 +30,7 @@ function Tile({ tile, badge }) {
 export const SUPERVISOR_HOME_TILES = [
   { label: 'Home', picture: 'home', to: '/supervisor', tone: 'home', current: true },
   { label: 'Analytics', picture: 'analytics', to: '/supervisor/analytics', tone: 'purple', masterOnly: true },
-  { label: 'Members Approval', picture: 'approvals', to: '/supervisor/approvals', tone: 'blue' },
+  { label: 'Members Approval', picture: 'approvals', to: '/supervisor/approvals', tone: 'blue', badge: 'approvals' },
   { label: 'Sign Up Problems', picture: 'waiting', to: '/supervisor/signup-problems', tone: 'orange', badge: 'problems' },
   { label: 'Sign Up Scanner', picture: 'scanner', to: '/supervisor/scan', tone: 'gold' },
   { label: 'Player Details', picture: 'players', to: '/supervisor/customers', tone: 'cyan' },
@@ -65,11 +65,12 @@ export const SUPERVISOR_HOME_TILES = [
 ]
 
 export function SupervisorMobileHome({ stats }) {
-  const { unreadChatCount, accountsWaiting, problemsWaiting, claimsWaiting } = useAppLayout()
+  const { unreadChatCount, accountsWaiting, problemsWaiting, claimsWaiting, approvalsWaiting } = useAppLayout()
   const isMaster = useIsMasterSupervisor()
   const { features, platformOwner } = useRoomFeatures('supervisor')
   const { isOpen, setOpen } = useStaffSections()
   const badges = {
+    approvals: [approvalsWaiting, 'players waiting for approval'],
     chat: [unreadChatCount, 'unread chat messages'], claims: [claimsWaiting, 'game credit requests waiting'],
     accounts: [accountsWaiting, 'game account requests waiting'], problems: [problemsWaiting, 'people to contact'],
   }

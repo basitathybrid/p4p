@@ -38,8 +38,8 @@ router.put('/', requireCustomerAuth, express.json({ limit: '4kb' }), async (req,
     // The staff hear about it once; a later correction only changes what they see.
     if (!before.detailsSentAt) {
       await notifySupervisors({
-        gameRoomId, title: 'Player details to check', message: `${details.name} sent their details and is waiting for your approval.`,
-        eventKey: `player-details:${gameRoomId}:${phone}:${Date.now()}`, actionUrl: `/supervisor/approvals?application=${encodeURIComponent(phone)}#pending-applications`,
+        gameRoomId, assigned: true, title: 'Player details to check', message: `${details.name} sent their details and is waiting for your approval.`,
+        eventKey: `player-details:${gameRoomId}:${phone}:${Date.now()}`, actionUrl: `/supervisor/approvals?application=${encodeURIComponent(phone)}&room=${gameRoomId}#pending-applications`,
         metadata: { kind: 'player_details', phone, actionLabel: 'Open pending sign-ups' },
       });
     }

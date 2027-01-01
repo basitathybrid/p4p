@@ -8,8 +8,9 @@ const idOf = (row, field) => Number(row.metadata?.[field]) || 0;
 // What an alert waits for, by its kind: the value it is about, and which of those values are still open.
 const TASKS = {
   players: {
-    value: (row) => row.metadata?.phone,
-    open: "SELECT phone AS value FROM applications WHERE game_room_id = ? AND phone IN (?) AND status = 'pending_review'",
+    // Supervisors who help in another room get its alerts in their own one: metadata.roomId names the player's.
+    value: (row) => row.metadata?.phone && `${row.metadata.phone}@${row.metadata.roomId || row.roomId}`,
+    open: "SELECT CONCAT(phone, '@', game_room_id) AS value FROM applications WHERE ? > 0 AND CONCAT(phone, '@', game_room_id) IN (?) AND status = 'pending_review' AND left_at IS NULL",
   },
   claims: {
     // Supervisors who help in another room get its alerts in their own one, so the room is not asked here.
@@ -102,7 +103,7 @@ function readJson(value) {
 // Reads first and then changes only the finished alerts, so it never holds up someone's approval.
 async function clearDoneTasks(supervisorId, gameRoomId) {
   const [rows] = await db.query(
-    `SELECT id, event_key AS eventKey, metadata FROM notifications
+    `SELECT id, event_key AS eventKey, metadata, game_room_id AS roomId FROM notifications
      WHERE recipient_role = 'supervisor' AND recipient_id = ? AND game_room_id = ? AND read_at IS NULL`,
     [String(supervisorId), gameRoomId],
   );

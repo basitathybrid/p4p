@@ -22,7 +22,7 @@ test('Supervisors see the game rooms they are assigned to, and no others', { ski
     return { id: Number(id), token: signSupervisorToken({ id, username: name, name, gameRoomId: room }) };
   };
   const helper = async (name, room) => {
-    await run("INSERT INTO basic_users (username, email, password_hash, full_name, game_room_id, is_active, messenger_only) VALUES (?, ?, 'x', ?, ?, 1, 1) ON DUPLICATE KEY UPDATE is_active = 1", [name, `${name}@example.test`, name, room]);
+    await run("INSERT INTO basic_users (username, email, password_hash, full_name, game_room_id, is_active, messenger_only) VALUES (?, ?, 'x', ?, ?, 1, 1) ON DUPLICATE KEY UPDATE is_active = 1, messenger_only = 1, access_areas = NULL", [name, `${name}@example.test`, name, room]);
     return signBasicUserToken({ id: (await one('SELECT id FROM basic_users WHERE username = ?', [name])).id, username: name, name, gameRoomId: room });
   };
   const owner = await boss('sr-owner', 1, 1, 1);
@@ -173,6 +173,78 @@ test('Supervisors see the game rooms they are assigned to, and no others', { ski
   await clearDoneTasks(lead.id, 1);
   assert.equal((await bells(lead)).length, 1);
   assert.equal(Number((await one("SELECT game_room_id AS room FROM audit_logs WHERE action = 'game_credit_completed' ORDER BY id DESC LIMIT 1")).room), 77, 'in the audit log of the room it happened in');
+
+  // ---------- Members Approval: the same rooms, the same rules ----------
+  const news = { 1: '12125550934', 77: '12125550935', 78: '12125550936' };
+  const join = (phone, room) => run("INSERT INTO applications (phone, game_room_id, profile_id, name, email, player_mobile_id, status, submitted_at) VALUES (?, ?, 'sr', ?, 'n@example.test', ?, 'pending_review', NOW())", [phone, room, `Newt Room${room}`, `NEW-${room}`]);
+  for (const room of rooms) {
+    await run("INSERT INTO customers (phone, password_hash) VALUES (?, 'x') ON DUPLICATE KEY UPDATE phone = phone", [news[room]]);
+    await join(news[room], room);
+  }
+  const people = async (who, room, status = 'pending', q = '') => { const { status: code, body } = await call('GET', `/member-approvals?status=${status}&room=${room}&q=${encodeURIComponent(q)}`, who); return code === 200 ? body.applications.map((item) => item.room.id).sort() : code; };
+  assert.deepEqual([await people(lead, 'all'), await people(lead, 77), await people(master, 'all'), await people(other, 'all'), (await people(owner, 'all'))], [[1, 77], [77], [1], [77], [1, 77, 78]]);
+  assert.deepEqual([await people(lead, 'all', 'pending', 'new-77'), await people(lead, 'all', 'pending', '(212) 555-0934'), await people(lead, 'all', 'pending', 'new-78'), await people(lead, 'all', 'approved', 'robin')], [[77], [1], [], [1, 77]]);
+  assert.deepEqual((await call('GET', '/member-approvals/rooms', lead)).body.rooms.map((room) => [room.id, room.count]), [[1, 1], [77, 1]]);
+  const waits = async (who, room) => (await call('GET', `/member-approvals/summary${room ? `?room=${room}` : ''}`, who)).body.pending;
+  assert.deepEqual([await waits(lead), await waits(lead, 'all'), await waits(master, 'all'), await waits(lead, 78)], [1, 2, 1, undefined]);
+  // A basic user only when the master ticked the box, only who waits, only their own room.
+  assert.equal((await call('GET', '/member-approvals', va)).status, 403);
+  await run("UPDATE basic_users SET messenger_only = 0, access_areas = 'approve_players' WHERE username = 'sr-va'");
+  assert.deepEqual([await people(va, 'all'), await people(va, 1, 'approved'), await people(va, 77), await roomIds('/member-approvals/rooms', va)], [[1], [1], 403, [1]]);
+  assert.deepEqual((await call('GET', '/member-approvals?status=approved', va)).body.applications.map((item) => item.phone), [news[1]]);
+  assert.deepEqual(Object.keys((await call('GET', '/member-approvals', va)).body.counts), ['pending']);
+  assert.equal((await call('GET', `/member-approvals/${phones[1]}`, va)).status, 409, 'not one who is already in');
+  for (const [who, room] of [[lead, 78], [master, 77], [va, 77], [other, 1]]) {
+    for (const [method, path, body] of [['GET', ''], ['PATCH', '', { playerId: '1234567' }], ['POST', '/decision', { decision: 'approved' }]]) {
+      assert.equal((await call(method, `/member-approvals/${news[room]}${path}?room=${room}`, who, body)).status, 403, `${method} ${path}`);
+      assert.equal((await call(method, `/member-approvals/${news[room]}${path}`, who, body)).status, method === 'GET' ? 404 : 400);
+    }
+  }
+  assert.equal((await call('GET', '/member-approvals', signCustomerToken(phones[1], 1))).status, 403);
+  assert.equal((await run("SELECT 1 FROM applications WHERE status = 'pending_review'")).length, 3);
+  // The alert reaches the supervisor who helps there, stays until it is done, and a newer one replaces it.
+  const { notifySignupPending } = require('./notificationService');
+  await notifySignupPending(db, news[77], 77);
+  await notifySignupPending(db, news[77], 77);
+  await clearDoneTasks(lead.id, 1);
+  const signup = (await bells(lead)).filter((bell) => bell.title.startsWith('New player'));
+  assert.deepEqual(signup.map((bell) => [bell.title, bell.url, Number(bell.room)]), [['New player sign-up · Second Room', `/supervisor/approvals?application=${news[77]}&room=77#pending-applications`, 1]]);
+  const decide = (who, body = { decision: 'approved' }) => call('POST', `/member-approvals/${news[77]}/decision?room=77`, who, body);
+  assert.equal((await decide(lead)).body.code, 'MISSING_REQUIRED_FIELDS');
+  assert.equal((await call('PATCH', `/member-approvals/${news[77]}?room=77`, lead, { playerId: '1234567' })).status, 200);
+  assert.deepEqual([(await decide(lead)).body.application.status, (await decide(other)).status], ['approved', 409]);
+  await clearDoneTasks(lead.id, 1);
+  assert.equal((await bells(lead)).filter((bell) => bell.title.startsWith('New player')).length, 0);
+  const decided = await one("SELECT a.review_reviewer AS who, l.game_room_id AS room FROM applications a JOIN audit_logs l ON l.action = 'application_approved' WHERE a.phone = ? ORDER BY l.id DESC LIMIT 1", [news[77]]);
+  assert.deepEqual([decided.who, Number(decided.room)], ['sr-lead', 77]);
+
+  // ---------- One player waits in three rooms with the same number: each room decides only for itself ----------
+  const same = '12125550937';
+  await run("INSERT INTO customers (phone, password_hash) VALUES (?, 'x') ON DUPLICATE KEY UPDATE phone = phone", [same]);
+  for (const room of rooms) await join(same, room);
+  const stand = async () => (await run('SELECT game_room_id AS room, status, player_id AS playerId, player_mobile_id AS mobileId, review_reviewer AS who FROM applications WHERE phone = ? ORDER BY game_room_id', [same])).map((row) => [Number(row.room), row.status, row.playerId && Number(row.playerId), row.mobileId, row.who]);
+  const fresh = (room) => [room, 'pending_review', null, `NEW-${room}`, null];
+  const path = (room, rest = '') => `/member-approvals/${same}${rest}${room === undefined ? '' : `?room=${room}`}`;
+  assert.deepEqual((await call('GET', '/member-approvals?room=all&q=0937', lead)).body.applications.map((item) => [item.room.id, item.room.name, item.playerMobileId]).sort(), [[1, own, 'NEW-1'], [77, 'Second Room', 'NEW-77']]);
+  // No room, or all of them, never means "my own room".
+  for (const room of [undefined, 'all', '', '77x']) for (const who of [lead, master, other, owner]) {
+    assert.notEqual((await call('PATCH', path(room), who, { playerId: '1111111' })).status, 200);
+    assert.notEqual((await call('POST', path(room, '/decision'), who, { decision: 'approved' })).status, 200);
+  }
+  assert.deepEqual(await stand(), rooms.map(fresh));
+  assert.equal((await call('PATCH', path(77), lead, { playerId: '7777777' })).status, 200);
+  assert.deepEqual(await stand(), [fresh(1), [77, 'pending_review', 7777777, 'NEW-77', null], fresh(78)], 'the ID went to the second room only');
+  assert.equal((await call('POST', path(1, '/decision'), lead, { decision: 'approved' })).body.code, 'MISSING_REQUIRED_FIELDS', 'an ID of another room does not count');
+  const yes = await call('POST', path(77, '/decision'), lead, { decision: 'approved' });
+  assert.deepEqual([yes.body.application.status, yes.body.application.gameRoomId], ['approved', 77]);
+  assert.deepEqual(await stand(), [fresh(1), [77, 'approved', 7777777, 'NEW-77', 'sr-lead'], fresh(78)]);
+  assert.equal((await call('POST', path(1, '/decision'), master, { decision: 'rejected' })).status, 200);
+  assert.deepEqual(await stand(), [[1, 'rejected', null, 'NEW-1', 'sr-master'], [77, 'approved', 7777777, 'NEW-77', 'sr-lead'], fresh(78)]);
+  assert.deepEqual([(await call('POST', path(78, '/decision'), lead, { decision: 'approved' })).status, (await call('POST', path(78, '/decision'), other, { decision: 'approved' })).status], [403, 403]);
+  // The player gets into the room that approved them, and into no other.
+  const opens = async (room) => (await call('GET', '/game-credit/me', signCustomerToken(same, room))).status;
+  assert.deepEqual([await opens(1), await opens(77), await opens(78)], [401, 200, 403]);
+  assert.deepEqual((await run("SELECT game_room_id AS room, action FROM audit_logs WHERE target_id = ? AND action LIKE 'application_%' ORDER BY id DESC LIMIT 2", [same])).map((row) => [Number(row.room), row.action]), [[1, 'application_rejected'], [77, 'application_approved']]);
 
   // ---------- Closed, and taken away again: at once ----------
   await run('UPDATE game_rooms SET is_active = 0 WHERE id = 77');

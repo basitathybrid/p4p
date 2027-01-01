@@ -52,6 +52,13 @@ test('verified sign-ups and supervisor notifications commit together, and failur
         return [{}];
       }
       if (sql.includes('SELECT * FROM applications')) return [[{ phone: '19195550147', game_room_id: 1, status: 'pending_review' }]];
+      if (sql.includes('FROM supervisor_rooms helps')) {
+        // Those a grandmaster assigned to this room hear of it too; the alert names the room.
+        assert.equal(JSON.parse(params[4]).roomId, 1);
+        assert.equal(params[5], 1);
+        calls.push('notify helpers');
+        return [{}];
+      }
       if (sql.includes('INSERT INTO notifications')) {
         calls.push('notify');
         // Only the supervisors of this game room (Freeplay Kingz, room 1).
@@ -61,7 +68,7 @@ test('verified sign-ups and supervisor notifications commit together, and failur
         assert.equal(params[0], 'New player sign-up');
         assert.equal(params[1], 'New player sign-up is pending approval.');
         assert.match(params[2], /^signup:19195550147:/);
-        assert.equal(params[3], '/supervisor/approvals?application=19195550147#pending-applications');
+        assert.equal(params[3], '/supervisor/approvals?application=19195550147&room=1#pending-applications');
         assert.deepEqual(JSON.parse(params[4]), {
           kind: 'signup', phone: '19195550147', actionLabel: 'Open pending sign-ups',
         });
@@ -76,7 +83,7 @@ test('verified sign-ups and supervisor notifications commit together, and failur
   db.query = async () => [[{ phone: '19195550147', status: 'pending_review' }]];
   try {
     assert.equal((await verifySignupOtp('9195550147', '123456')).success, true);
-    assert.deepEqual(calls, ['begin', 'verify', 'login', 'membership', 'supersede', 'notify', 'commit', 'release']);
+    assert.deepEqual(calls, ['begin', 'verify', 'login', 'membership', 'supersede', 'notify', 'notify helpers', 'commit', 'release']);
     calls.length = 0;
     failNotification = true;
     await assert.rejects(verifySignupOtp('9195550147', '123456'), /notification insert failed/);
@@ -97,7 +104,7 @@ test('sign-up alerts are scoped to the authenticated supervisor', async () => {
   const notification = {
     id: 45, title: 'New player sign-up', message: 'New player sign-up is pending approval.',
     notification_type: 'info', event_key: 'signup:19195550147:test',
-    action_url: '/supervisor/approvals?application=19195550147#pending-applications',
+    action_url: '/supervisor/approvals?application=19195550147&room=1#pending-applications',
     metadata: JSON.stringify({ kind: 'signup', phone: '19195550147', actionLabel: 'Open pending sign-ups' }),
     read_at: null, created_at: new Date(), application_status: 'pending_review',
   };
