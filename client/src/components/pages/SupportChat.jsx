@@ -13,6 +13,7 @@ import { ReplyWarning } from '../ui/ReplyWarning'
 import { writerOf } from '../../reportDrafts'
 import { RequestCard, RequestCardButton } from '../ui/RequestCard'
 import { useGrowingBox, useKeyboardFit } from '../ui/chatFit'
+import { EmojiBox, MessageWords } from '../ui/ChatEmojis'
 import { inRoom, pickRoom, useStaffRooms } from '../../staffRooms'
 import { ChatList, ChatSearchResults, ForwardedList } from '../ui/ChatInbox'
 import { RoomTabs } from '../ui/RoomTabs'
@@ -672,7 +673,7 @@ export function SupportChatPage({ role }) {
                     <strong className={message.answeredByYou ? 'is-you' : undefined}>{senderLabel(message)}</strong>
                     <time dateTime={new Date(supportMessageTime(message)).toISOString()}>{time}</time>
                   </header>
-                  {message.card ? <RequestCard message={message} isPlayer={isCustomer} onSent={() => setRevision((value) => value + 1)} /> : message.body && <p>{message.body}</p>}
+                  {message.card ? <RequestCard message={message} isPlayer={isCustomer} onSent={() => setRevision((value) => value + 1)} /> : message.body && <MessageWords as="p" body={message.body} />}
                   {message.attachmentName && <SupportAttachment message={message} load={loadAttachment} videoLink={videoLink} onDownload={download} onResize={keepPlace} />}
                 </article>)}
               </div>
@@ -695,7 +696,9 @@ export function SupportChatPage({ role }) {
                     ))}
                   </ul>
                 )}
-                <textarea id="support-message" ref={messageBox} value={text} onChange={onMessageChange} onKeyDown={onMessageKey} aria-controls={slashList.length ? 'support-slash' : undefined} aria-activedescendant={slashList.length ? `support-slash-${slashList[slashIndex].id}` : undefined} enterKeyHint="send" maxLength={4000} rows={1} placeholder={isCustomer ? 'Type a message' : 'Message or /'} title={isCustomer ? undefined : 'Type / for a saved reply'} disabled={repliesOff} />
+                <EmojiBox box={messageBox} text={text} onText={setText} disabled={repliesOff}>
+                  <textarea id="support-message" ref={messageBox} value={text} onChange={onMessageChange} onKeyDown={onMessageKey} aria-controls={slashList.length ? 'support-slash' : undefined} aria-activedescendant={slashList.length ? `support-slash-${slashList[slashIndex].id}` : undefined} enterKeyHint="send" maxLength={4000} rows={1} placeholder={isCustomer ? 'Type a message' : 'Message or /'} title={isCustomer ? undefined : 'Type / for a saved reply'} disabled={repliesOff} />
+                </EmojiBox>
                 {fileError && <div id="support-file-error" className="status-banner error" role="alert">{fileError}</div>}
                 {sendError && <div className="status-banner error" role="alert">{sendError}</div>}
                 {file && <div className="support-file-chip"><ChosenFilePicture file={file} /><span className="support-file-name">{file.name}</span>{sentPercent === null ? <button type="button" disabled={sending} onClick={() => { setFile(null); setSendError(''); if (fileInput.current) fileInput.current.value = '' }}>Remove</button> : <span className="support-file-sending" role="status">{supportSendingText(sentPercent)}</span>}{sentPercent !== null && <i style={{ width: `${sentPercent}%` }} />}</div>}

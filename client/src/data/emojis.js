@@ -1,4 +1,4 @@
-// The well-known emojis for the lounge's sideways keyboard. None newer than 2020: older phones
+// The well-known emojis for the chat's emoji panel and the lounge's sideways keyboard. None newer than 2020: older phones
 // show those as an empty box.
 export const EMOJI_GROUPS = [
   { icon: '🔥', name: 'Popular', list: '🔥 😂 🤣 😍 😎 😭 🥳 🎉 👍 👏 🙏 💪 🍀 💰 🤑 💎 🎰 🎲 👑 🐉 🏆 ⭐ ❤️ 💯 😊 😅 😁 😉 😘 🥰 🤔 😱 😡 😴 🤞 👌 ✌️ 👋 🙌 🤝 👀 💀 🚀 ✨ 🎁 🍻 ☕ 🌹' },

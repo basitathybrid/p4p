@@ -15,6 +15,7 @@ export function Icon({ name, className = '' }) {
     power: (<svg {...common}><path d="M12 3.500v8" /><path d="M7.200 6.600a7.500 7.500 0 1 0 9.600 0" /></svg>),
     hash: (<svg {...common}><path d="M9.5 4 7.5 20M16.5 4l-2 16M4.5 9h16M3.5 15h16" /></svg>),
     'user-search': (<svg {...common}><circle cx="9.5" cy="8" r="3.8" /><path d="M3 20c.3-3.900 2.900-6.200 6.500-6.200 1 0 1.900.2 2.700.5" /><circle cx="16.500" cy="16" r="3.300" /><path d="m19 18.500 2.300 2.300" /></svg>),
+    smile: (<svg {...common}><circle cx="12" cy="12" r="8.7" /><path d="M8.2 14.2a4.4 4.4 0 0 0 7.6 0M9 9.4v.4M15 9.4v.4" /></svg>),
     moon: (<svg {...common}><path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7Z" /></svg>),
     clock: (<svg {...common}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.2V12l3.2 2" /></svg>),
     present: (<svg {...common}><rect x="3.5" y="8" width="17" height="4" rx="1" /><path d="M5 12v8h14v-8M12 8v12M12 8C10.5 4 6.5 3 6.5 5.8 6.5 7.6 9 8 12 8zM12 8c1.5-4 5.5-5 5.5-2.2C17.5 7.6 15 8 12 8z" /></svg>),

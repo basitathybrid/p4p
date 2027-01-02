@@ -5,6 +5,7 @@ import { trackEvent } from '../../analytics'
 import { joinMessages, withMarks } from '../../supportBox'
 import { formatSupportTime, getSupportAttachmentError, sendSupportFile, supportSendingText, SUPPORT_UNREAD_CHANGED, withSupportMessageTimes } from '../../supportChat'
 import { useGrowingBox } from './chatFit'
+import { EmojiBox, MessageWords } from './ChatEmojis'
 import { ChatFrame, SendArrow } from './ChatFrame'
 import { Icon } from './Icon'
 import { RequestCard } from './RequestCard'
@@ -195,7 +196,7 @@ export function SupportBox({ hidden = false, unread = 0, onClose }) {
                 <div className="chat-box-words">
                   <div className={`chat-box-bubble${message.attachmentName ? ' has-file' : ''}`} title={time}>
                     {!own && named && <strong>{message.senderName}</strong>}
-                    {message.card ? <RequestCard message={message} isPlayer onSent={look} /> : message.body && <span>{message.body}</span>}
+                    {message.card ? <RequestCard message={message} isPlayer onSent={look} /> : message.body && <MessageWords body={message.body} />}
                     {message.attachmentName && <SupportAttachment message={message} load={loadFile} videoLink={videoLink} onDownload={download} onResize={toEnd} />}
                   </div>
                 </div>
@@ -216,7 +217,9 @@ export function SupportBox({ hidden = false, unread = 0, onClose }) {
           )}
           <button type="button" className="chat-box-add" aria-label="Add a photo, video or PDF" disabled={sending} onClick={() => picker.current?.click()}><Icon name="image" /></button>
           <input key={round} ref={picker} type="file" accept={FILES} hidden onChange={(event) => { setFile(event.target.files[0] || null); setSendError('') }} />
-          <textarea ref={words} className="chat-box-text" rows={1} value={text} onChange={(event) => setText(event.target.value)} onKeyDown={onKey} maxLength={4000} placeholder="Message support..." aria-label="Message support" enterKeyHint="send" />
+          <EmojiBox box={words} text={text} onText={setText}>
+            <textarea ref={words} className="chat-box-text" rows={1} value={text} onChange={(event) => setText(event.target.value)} onKeyDown={onKey} maxLength={4000} placeholder="Message support..." aria-label="Message support" enterKeyHint="send" />
+          </EmojiBox>
           {/* Pressing it leaves the box active, so the phone's keyboard stays for the next message. */}
           <button type="submit" className="chat-box-send" aria-label="Send" onMouseDown={(event) => event.preventDefault()} disabled={sending || Boolean(fileError) || (!text.trim() && !file)}><SendArrow /></button>
         </form>

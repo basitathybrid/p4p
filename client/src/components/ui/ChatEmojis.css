@@ -1,0 +1,54 @@
+/* Emojis in the support chat of players and staff. */
+.emoji-box { position: relative; display: flex; flex: 1 1 0; min-width: 0; }
+.support-compose .emoji-box textarea, .chat-box .emoji-box textarea.chat-box-text { padding-right: 38px; }
+:is(.chat-box, .app-shell .support-chat) .emoji-button { position: absolute; right: 3px; bottom: 1px; display: grid; place-items: center; width: 34px; height: 34px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; box-shadow: none; color: #ffd95a; }
+.app-shell .support-chat .emoji-button { bottom: 3px; }
+.emoji-button svg { width: 22px; height: 22px; }
+.emoji-button:disabled { opacity: .45; }
+
+.emoji-panel { order: -1; flex: 1 0 100%; min-width: 0; box-sizing: border-box; overflow: hidden; border: 1px solid rgba(245, 197, 66, .55); border-radius: 16px; background: #1b0b30; }
+.emoji-tabs { display: flex; border-bottom: 1px solid rgba(200, 160, 245, .25); }
+:is(.chat-box, .app-shell .support-chat) .emoji-tabs button { flex: 1; min-width: 0; min-height: 0; height: 36px; margin: 0; padding: 0; border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; box-shadow: none; font-size: 18px; line-height: 1; opacity: .6; }
+:is(.chat-box, .app-shell .support-chat) .emoji-tabs button[aria-selected='true'] { border-bottom-color: #f5c542; background: rgba(160, 80, 240, .25); opacity: 1; }
+.emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); height: min(190px, 30dvh); padding: 4px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #6a3aa5 transparent; align-content: start; }
+:is(.chat-box, .app-shell .support-chat) .emoji-grid button { display: grid; place-items: center; min-width: 0; min-height: 0; height: 42px; margin: 0; padding: 0; border: 0; border-radius: 10px; background: none; box-shadow: none; color: #fff; font-size: 27px; line-height: 1; touch-action: manipulation; }
+.emoji-grid .emoji-still { width: 33px; height: 33px; }
+.emoji-grid p { grid-column: 1 / -1; margin: 4px 0 2px; color: #a78fc8; font-size: 10.5px; text-align: center; }
+@media (hover: hover) { :is(.chat-box, .app-shell .support-chat) .emoji-grid button:hover { background: rgba(160, 80, 240, .3); } }
+
+.emoji-still { display: block; flex: none; background-size: 1200% auto; background-repeat: no-repeat; }
+.big-emojis.big-emojis { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 0; white-space: normal; }
+.big-emojis .emoji-still, .big-emojis b { width: 88px; height: 88px; }
+.big-emojis b { display: grid; place-items: center; font-size: 68px; font-weight: 400; line-height: 1; }
+.big-emojis.is-many .emoji-still, .big-emojis.is-many b { width: 60px; height: 60px; }
+.big-emojis.is-many b { font-size: 46px; }
+.big-emojis img { display: block; width: 100%; height: 100%; opacity: 0; }
+/* The film takes the place of the still picture under it. */
+.big-emojis img.is-ready { opacity: 1; }
+.big-emojis .emoji-still:has(img.is-ready) { background-size: 0 0; }
+/* Big emojis stand on the page itself, without a bubble. */
+.chat-box-msg .chat-box-bubble:has(> .big-emojis:last-child), .support-chat .support-message:has(> .big-emojis:last-child) { padding-inline: 2px; border-color: transparent; background: none; }
+.chat-box-msg .chat-box-bubble:has(> .big-emojis:last-child)::before { content: none; }
+.own .big-emojis, .is-own .big-emojis { justify-content: flex-end; }
+
+/* The player's box grows while the panel is open, so the messages stay readable above it. */
+@media (max-width: 1024px) {
+  .chat-box:not(.is-full):has(.emoji-panel) { height: clamp(290px, calc(38.5dvh + 225px), 590px); }
+}
+/* Phones held sideways: over the bottom menu too, from top to bottom. */
+@media (max-height: 430px) {
+  .chat-box:not(.is-full):has(.emoji-panel) { bottom: 4px; z-index: 62; height: calc(100dvh - 8px); max-height: none; }
+  .chat-box:has(.emoji-panel) .chat-box-tip { display: none; }
+  .emoji-grid { height: 30dvh; }
+  :is(.chat-box, .app-shell .support-chat) .emoji-tabs button { height: 30px; }
+}
+@media (max-width: 1024px) {
+  .chat-box.is-typing:has(.emoji-panel) { bottom: auto; height: calc(var(--chat-height) - 8px); }
+  .is-tight .emoji-grid { height: 84px; }
+}
+.chat-box textarea.chat-box-text::placeholder { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Little height: the staff's open chat gives the room to the messages while the panel or the keyboard is there. */
+@media (max-height: 500px) {
+  .support-thread-open:has(.emoji-panel) :is(.support-thread-bar, .support-thread > button) { display: none; }
+}
+.support-thread-open.is-tight .support-thread > button { display: none; }
