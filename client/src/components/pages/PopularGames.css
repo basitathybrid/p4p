@@ -93,8 +93,30 @@
 .fg-row .mini-game img, .fg-row .mini-game.is-soon img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .fg-row .mini-game.is-gorilla-smash { border-color: #c4443c; }
 .fg-row .mini-game.is-soon { border-color: color-mix(in srgb, var(--tone) 75%, #12041f); }
-.fg-row .mini-game.is-open .mini-game-pill { position: absolute; right: 9%; bottom: 3.2%; left: 9%; gap: .45em; min-height: 28px; margin: 0; padding: 0 4px; border: 1.5px solid #d98dff; background: linear-gradient(#a13cf5, #5a11b4); box-shadow: 0 0 12px #b13dff99, inset 0 1px 0 #ffffff59; font-size: clamp(9.5px, 3vw, 13px); font-style: normal; font-weight: 700; letter-spacing: .01em; }
-.fg-row .mini-game-pill .game-mark { display: block; width: auto; height: 1.4em; }
+/* Open games: the button on top, the picture under it, and the week's leader at the bottom (Damian, 2027-01-02). */
+.fg-row .mini-game.is-open { --sky: #3b1a86; background: linear-gradient(var(--sky), #12041f 60%); }
+.fg-row .mini-game.is-gorilla-smash { --sky: #24040a; }
+.fg-row .mini-game.is-perk-pop { --sky: #2c0d63; }
+.fg-row .mini-game.is-stellas-magic-rose { --sky: #1a0c33; }
+.fg-row .mini-game.is-open { display: flex; flex-direction: column; aspect-ratio: auto; }
+.fg-row .mini-game.is-open img { position: static; flex: none; height: auto; margin-top: max(11%, 20px); aspect-ratio: 720 / 905; object-position: 50% 0; -webkit-mask-image: linear-gradient(transparent, #000 9%); mask-image: linear-gradient(transparent, #000 9%); }
+.fg-row .mini-game.is-soon { height: 100%; box-sizing: border-box; aspect-ratio: auto; min-height: 0; }
+.fg-row .mini-game.is-soon img { object-fit: contain; }
+.fg-row .mini-game.is-open .mini-game-pill { position: absolute; top: 6px; right: 9%; left: 9%; z-index: 1; gap: .55em; min-height: 28px; margin: 0; padding: 0 4px; border: 1.5px solid #d98dff; background: linear-gradient(#a13cf5, #5a11b4); box-shadow: 0 0 12px #b13dff99, inset 0 1px 0 #ffffff59; font-size: clamp(9.5px, 3vw, 13px); font-style: normal; font-weight: 700; letter-spacing: .02em; animation: fg-breathe 3.6s ease-in-out infinite; }
+.fg-row .mini-game-pill svg { display: block; width: 1.15em; height: 1.15em; }
+.mg-leader { position: relative; display: grid; flex: 1; align-content: center; gap: 1px; overflow: hidden; padding: 6px 7% 7px; border-top: 1.5px solid #ffc93a; background: linear-gradient(#1d0a3c, #10031f); color: #fff; line-height: 1.2; text-align: left; }
+.mg-leader small { display: flex; align-items: center; gap: .4em; color: #ffcf55; font-size: clamp(8.5px, 2.4vw, 11px); font-weight: 800; letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; }
+.mg-leader small svg { flex: none; fill: currentColor; width: 1.25em; height: 1.25em; }
+.mg-leader > span { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; font-size: clamp(10.5px, 3vw, 13.5px); white-space: nowrap; }
+.mg-leader > span b { min-width: 0; overflow: hidden; font-weight: 800; text-overflow: ellipsis; }
+.mg-leader i { flex: none; color: #ffe08a; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.mg-leader::after { position: absolute; inset: 0 auto 0 0; width: 38%; background: linear-gradient(100deg, transparent, #fff3c43d, transparent); transform: translateX(-130%); animation: fg-leader-shine 5.5s ease-in-out infinite; content: ''; }
+.mini-game:nth-child(2) .mg-leader::after { animation-delay: .5s; }
+.mini-game:nth-child(3) .mg-leader::after { animation-delay: 1s; }
+.mini-game:nth-child(4) .mg-leader::after { animation-delay: 1.5s; }
+@keyframes fg-breathe { 0%, 100% { transform: none; } 50% { transform: scale(1.055); } }
+@keyframes fg-leader-shine { 0%, 50% { transform: translateX(-130%); } 85%, 100% { transform: translateX(300%); } }
+@media (prefers-reduced-motion: reduce) { .fg-row .mini-game.is-open .mini-game-pill, .mg-leader::after { animation: none; } }
 .fg-panel .games-dots { margin: -6px 0 -8px; }
 .fg-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; }
 .fg-foot > div { flex: 1 1 220px; min-width: 0; }

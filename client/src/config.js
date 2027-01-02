@@ -227,7 +227,14 @@ const config = {
       Switch: (roomId, feature) => `${ROOT_URL}features/rooms/${encodeURIComponent(roomId)}/${encodeURIComponent(feature)}`,
     },
     MonthlyBoard: `${ROOT_URL}supervisor/monthly-board`,
-    DoubleAccounts: `${ROOT_URL}supervisor/double-accounts`,
+    InactiveAccounts: {
+      List: `${ROOT_URL}supervisor/inactive-accounts`,
+      Search: `${ROOT_URL}supervisor/inactive-accounts/search`,
+      Room: (phone, roomId, action) => `${ROOT_URL}supervisor/inactive-accounts/${encodeURIComponent(phone)}/rooms/${encodeURIComponent(roomId)}/${action}`,
+      IsBanned: (phone) => `${ROOT_URL}supervisor/inactive-accounts/${encodeURIComponent(phone)}/ban`,
+      Ban: (phone) => `${ROOT_URL}supervisor/inactive-accounts/${encodeURIComponent(phone)}/ban`,
+      Unban: (phone) => `${ROOT_URL}supervisor/inactive-accounts/${encodeURIComponent(phone)}/unban`,
+    },
     RoomAssign: (phone) => `${ROOT_URL}supervisor/room-assign/${encodeURIComponent(phone)}`,
     PayfeSync: {
       Status: `${ROOT_URL}payfe-sync/status`,

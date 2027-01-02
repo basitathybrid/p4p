@@ -670,7 +670,7 @@ export function CustomerDashboard({ section = null }) {
 
         if (!response.ok) {
           if (response.status === 401) {
-            if (data?.code === 'NUMBER_CHANGED') window.sessionStorage.setItem('p4p_login_notice', data.message)
+            if (['NUMBER_CHANGED', 'PHONE_BANNED'].includes(data?.code)) window.sessionStorage.setItem('p4p_login_notice', data.message)
             localStorage.removeItem('p4p_customer_token')
             navigate('/login')
             return
@@ -738,7 +738,7 @@ function CustomerTransactions() {
       .then(async (response) => {
         const data = await response.json().catch(() => null)
         if (response.status === 401) {
-          if (data?.code === 'NUMBER_CHANGED') window.sessionStorage.setItem('p4p_login_notice', data.message)
+          if (['NUMBER_CHANGED', 'PHONE_BANNED'].includes(data?.code)) window.sessionStorage.setItem('p4p_login_notice', data.message)
           localStorage.removeItem('p4p_customer_token')
           navigate('/login')
           return

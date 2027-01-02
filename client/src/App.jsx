@@ -19,7 +19,7 @@ import { CustomerReferPage, SupervisorReferralsPage } from './components/pages/R
 import { CustomerChampionshipPage } from './components/pages/Championship'
 import { CustomerPromosPage, SupervisorPromosPage } from './components/pages/Promos'
 import { SupervisorDailySpinPage } from './components/pages/SupervisorDailySpin'
-import { SupervisorDoublesPage } from './components/pages/SupervisorDoubles'
+import { SupervisorInactivePage } from './components/pages/SupervisorInactive'
 import { SupervisorMonthlyBoardPage } from './components/pages/SupervisorMonthlyBoard'
 import { BasicMissionsPage, CustomerMissionsPage, SupervisorMissionsPage } from './components/pages/DailyMissions'
 import { CustomerGamesPage } from './components/pages/PopularGames'
@@ -127,7 +127,7 @@ function SignedInRoute({ children, allowedRole }) {
         const data = await response.json().catch(() => null)
         // The room's master switched this staff account off, or the game room was frozen: say so
         // on the login page.
-        if (response.status === 401 && ['ACCOUNT_OFF', 'ROOM_FROZEN', 'NUMBER_CHANGED'].includes(data?.code)) window.sessionStorage.setItem('p4p_login_notice', data.message)
+        if (response.status === 401 && ['ACCOUNT_OFF', 'ROOM_FROZEN', 'NUMBER_CHANGED', 'PHONE_BANNED'].includes(data?.code)) window.sessionStorage.setItem('p4p_login_notice', data.message)
         if (response.ok && data?.role === allowedRole) {
           setWaiting(Boolean(data.waiting))
           setDisabled(Boolean(data.disabled))
@@ -355,7 +355,8 @@ function App() {
       <Route path="/supervisor/strikes" element={<ProtectedRoute allowedRole="supervisor"><SupervisorStrikesPage /></ProtectedRoute>} />
       <Route path="/supervisor/staff" element={<ProtectedRoute allowedRole="supervisor"><SupervisorStaffPage /></ProtectedRoute>} />
       <Route path="/supervisor/features" element={<ProtectedRoute allowedRole="supervisor"><SupervisorFeaturesPage /></ProtectedRoute>} />
-      <Route path="/supervisor/double-accounts" element={<ProtectedRoute allowedRole="supervisor"><SupervisorDoublesPage /></ProtectedRoute>} />
+      <Route path="/supervisor/inactive-accounts" element={<ProtectedRoute allowedRole="supervisor"><SupervisorInactivePage /></ProtectedRoute>} />
+      <Route path="/supervisor/double-accounts" element={<Navigate to="/supervisor/inactive-accounts" replace />} />
       <Route path="/supervisor/monthly-leaderboard" element={<ProtectedRoute allowedRole="supervisor"><SupervisorMonthlyBoardPage /></ProtectedRoute>} />
       <Route path="/supervisor/payfe-sync" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPayfeSyncPage /></ProtectedRoute>} />
       <Route path="/supervisor/settings" element={<ProtectedRoute allowedRole="supervisor"><SupervisorPage /></ProtectedRoute>} />

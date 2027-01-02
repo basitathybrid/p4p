@@ -13,7 +13,7 @@ export async function requestMiniGames(url, options = {}) {
   return data
 }
 
-// What the player can still win in the free games this week: { week }, or null until it is known.
+// What the player can still win in the free games this week, and who leads in each game: { week, leaders }, or null until it is known.
 // `week` itself is null when the games give no points here, or not to this player.
 export function useGamesWeek() {
   const refreshes = useRefreshes()
@@ -21,15 +21,15 @@ export function useGamesWeek() {
   useEffect(() => {
     let current = true
     requestMiniGames(config.REST_API.MiniGames.Me)
-      .then(({ week }) => { if (current) setData({ week }) })
+      .then(({ week, leaders }) => { if (current) setData({ week, leaders }) })
       .catch((problem) => { if (current && problem.status === 403) setData({ week: null }) })
     return () => { current = false }
   }, [refreshes, setData])
-  const setWeek = useCallback((week) => setData({ week }), [setData])
+  const setWeek = useCallback((week) => setData((now) => ({ ...now, week })), [setData])
   // The full meter goes into the balance: every other number on the page then loads again.
   const claim = useCallback(async () => {
     const answer = await requestMiniGames(config.REST_API.MiniGames.Claim, { method: 'POST' })
-    setData({ week: answer.week })
+    setData((now) => ({ ...now, week: answer.week }))
     window.dispatchEvent(new Event(REFRESH_EVENT))
     return answer.claimed
   }, [setData])

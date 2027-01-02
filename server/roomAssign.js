@@ -1,7 +1,9 @@
 // The grandmaster puts a player in a game room himself, and then deletes their other account (Damian,
 // 2027-01-02: "Add a button that allows me to assign gamerooms to players. Only on grandmaster account. Then I
 // can assign them and delete other account"). A player can also add a room themselves (oneRoom.js); this moves them.
-// What the player had elsewhere comes along, since deleting the other account erases it: their points, the
+// With `keep` the room is only added (Inactive Accounts, 2027-01-02): what they have elsewhere stays there, as when
+// players add a room themselves.
+// Otherwise what the player had elsewhere comes along, since deleting the other account erases it: their points, the
 // higher tier, the $25 that unlocks claims, and their verified birthday. Deposits stay where they were made.
 const express = require('express');
 const crypto = require('crypto');
@@ -19,6 +21,7 @@ const { createNotification } = require('./notificationService');
 const { writeAuditLog } = require('./auditLog');
 const { beginCalmly, tryAgain } = require('./busyDatabase');
 const { lockLogin } = require('./oneRoom');
+const { isBanned } = require('./bans');
 const { normalizePhone } = require('./signupService');
 const { removePlayer } = require('./playerRemoval');
 const { removeFiles } = require('./roomOwner');
@@ -94,8 +97,13 @@ async function assignInside(conn, phone, roomId, body, user) {
   if (!room) return no(404, 'ROOM_NOT_FOUND', 'This game room was not found.');
   if (!Number(room.is_active)) return no(409, 'ROOM_FROZEN', `${room.name} is frozen. Open it first, or choose another game room.`);
 
+  if (await isBanned(phone, conn)) return no(409, 'PHONE_BANNED', 'This phone number is banned. Lift the ban first.');
+
   const target = all.find((row) => Number(row.game_room_id) === roomId);
-  const others = all.filter((row) => Number(row.game_room_id) !== roomId && isHere(row));
+  const keep = body?.keep === true;
+  if (keep && isHere(target) && target.status === 'approved') return no(409, 'ALREADY_MEMBER', `The player is already in ${room.name}.`);
+  const elsewhere = all.filter((row) => Number(row.game_room_id) !== roomId && isHere(row));
+  const others = keep ? [] : elsewhere;
   for (const row of others) {
     const { held } = await getPointsSummary(phone, Number(row.game_room_id), conn);
     if (held > 0) {
@@ -111,13 +119,13 @@ async function assignInside(conn, phone, roomId, body, user) {
     if (ids.error) return no(400, 'VALIDATION_ERROR', ids.error);
     if (isNew) {
       if (!target && await recentlyMoved(phone, { conn, gameRoomId: roomId })) return no(409, 'NUMBER_CHANGED', `A player of ${room.name} had this number until a short time ago, and plays there with a new number now.`);
-      const from = others[0] || all[0];
+      const from = elsewhere[0] || all[0];
       await conn.query(
         `INSERT INTO applications (phone, game_room_id, profile_id, name, email, player_mobile_id, player_id, facebook, instagram, telegram,
            status, submitted_at, signed_up_at_utc, reviewed_at, review_decision, review_reviewer)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'approved', NOW(), UTC_TIMESTAMP(), NOW(), 'approved', ?)
          ON DUPLICATE KEY UPDATE name = VALUES(name), email = VALUES(email), player_mobile_id = VALUES(player_mobile_id), player_id = VALUES(player_id), status = 'approved',
-           submitted_at = NOW(), signed_up_at_utc = UTC_TIMESTAMP(), id_needed = 1, left_at = NULL, details_sent_at = NULL,
+           submitted_at = NOW(), signed_up_at_utc = UTC_TIMESTAMP(), id_needed = 1, left_at = NULL, removed_by = NULL, details_sent_at = NULL,
            reviewed_at = NOW(), review_decision = 'approved', review_reviewer = VALUES(review_reviewer)`,
         [phone, roomId, from.profile_id, from.name, from.email, ids.mobileId, ids.playerId, from.facebook, from.instagram, from.telegram, actor]);
     } else {
@@ -161,11 +169,12 @@ async function assignInside(conn, phone, roomId, body, user) {
   const lifted = rank(best) > rank(await tierOf(roomId)) ? best : null;
   if (lifted) await conn.query('UPDATE customer_usage SET tier_override = ?, tier_override_up = 1, tier_override_by = ? WHERE phone = ? AND game_room_id = ?', [lifted, actor, phone, roomId]);
 
-  await conn.query('UPDATE customers SET last_game_room_id = ?, choose_room_on_login = 1 WHERE phone = ?', [roomId, phone]);
+  if (!keep) await conn.query('UPDATE customers SET last_game_room_id = ?, choose_room_on_login = 1 WHERE phone = ?', [roomId, phone]);
   if (approve || moved) {
     await createNotification({
       connection: conn, gameRoomId: roomId, recipientRole: 'customer', recipientId: phone, type: 'success', eventKey: `room-assigned:${crypto.randomUUID()}`,
-      title: `Your game room is ${room.name}`.slice(0, 255), message: `${moved ? `Your ${shown(moved)} are here now. ` : ''}Please send your new loads to ${room.name}.`,
+      title: (keep ? `You are in ${room.name} now` : `Your game room is ${room.name}`).slice(0, 255),
+      message: keep ? 'The team added this game room to your account. Your other game rooms stay as they are.' : `${moved ? `Your ${shown(moved)} are here now. ` : ''}Please send your new loads to ${room.name}.`,
       actionUrl: '/customer', metadata: { kind: 'room_assigned', actionLabel: 'Open' },
     });
     await writeAuditLog({ ...user, gameRoomId: roomId }, 'player_assigned_to_room', 'customer', phone, { gameRoom: room.name, points: moved, ...(lifted ? { newTier: lifted } : {}) }, conn);

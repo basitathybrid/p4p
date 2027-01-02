@@ -8,8 +8,6 @@ import chains from '../../assets/chains-tile.svg'
 import hanging from '../../assets/chain-hang.svg'
 import play4PerksLogo from '../../assets/play4perks-logo.png'
 import games from '../../assets/gold/games.png'
-import claim from '../../assets/gold/claim.png'
-import points from '../../assets/gold/points.png'
 import cashback from '../../assets/gold/cashback.png'
 import missions from '../../assets/gold/missions.png'
 import tiers from '../../assets/gold/tiers.png'
@@ -26,13 +24,13 @@ import './DisabledHome.css'
 
 const CHECK_EVERY_MS = 30000
 const CHAINED = [
-  ['Games', games, 'free_games'], ['My Points', points], ['Claim', claim, 'game_credit'], ['Cashback', cashback, 'cashback'], ['Missions', missions, 'daily_missions'], ['Tiers', tiers],
+  ['Games', games, 'free_games'], ['Cashback', cashback, 'cashback'], ['Missions', missions, 'daily_missions'], ['Tiers', tiers],
   ['Promos', promos, 'promos'], ['Birthday', birthday, 'birthday_freeplay'], ['Refer', refer, 'referrals'], ['Community', community, 'community_feed'], ['Lounge', lounge, 'game_lounge'], ['Perk Pass', profile],
 ]
 const dayText = (at) => new Date(at).toLocaleDateString('en-US', { timeZone: 'America/New_York', month: 'short', day: 'numeric', year: 'numeric' })
 
 // Home of a player whose account is disabled after 30 days without a load (Damian, 2026-12-31): a sign that says
-// sorry, everything else in chains, and the messenger. The server refuses the rest (server/disableRule.js).
+// sorry, the messenger and claiming points, and everything else in chains. The server refuses the rest (server/disableRule.js).
 // It looks again every half minute, so a load opens the room by itself.
 export function DisabledHome() {
   const navigate = useNavigate()
@@ -48,7 +46,7 @@ export function DisabledHome() {
       .then(async (response) => {
         const data = await response.json().catch(() => ({}))
         if (response.status === 401) {
-          window.sessionStorage.setItem('p4p_login_notice', data.code === 'ROOM_FROZEN' ? data.message : 'You were signed out of this game room. Please log in again.')
+          window.sessionStorage.setItem('p4p_login_notice', ['ROOM_FROZEN', 'PHONE_BANNED'].includes(data.code) ? data.message : 'You were signed out of this game room. Please log in again.')
           signOutHere()
           navigate('/login', { replace: true })
           return
@@ -69,6 +67,7 @@ export function DisabledHome() {
     return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', check) }
   }, [])
 
+  const mayClaim = isOn(features, 'game_credit')
   const room = session?.gameRooms?.find((item) => item.gameRoomId === session.gameRoomId)?.name || 'your game room'
   return (
     <main className="choose-room-shell disabled-shell">
@@ -80,8 +79,12 @@ export function DisabledHome() {
           <div className="disabled-copy">
             <h1 id="disabled-title"><span>I&apos;m sorry</span> Your account is disabled</h1>
             <p>{session?.lastLoadAt ? `You have not loaded at ${room} since ${dayText(session.lastLoadAt)}.` : `You have not loaded at ${room} in 30 days.`}</p>
-            <p className="disabled-how"><b>Load to open it again.</b> It opens by itself a few minutes later. Your points are safe.</p>
-            <div className="disabled-message"><MessageTheTeam startOpen={new URLSearchParams(search).has('chat')} /></div>
+            <p className="disabled-how"><b>Load to open it again.</b> It opens by itself a few minutes later.</p>
+            <p>{mayClaim ? 'Until then you can message the team and claim your points.' : 'Until then you can message the team. Your points are safe.'}</p>
+            <div className="disabled-message">
+              <MessageTheTeam startOpen={new URLSearchParams(search).has('chat')} />
+              {mayClaim && <Link to="/customer/game-credit" className="game-rooms-submit is-second"><Icon name="coins" /><span>Claim points</span></Link>}
+            </div>
           </div>
         </section>
         <ul className="disabled-tiles" aria-label="Closed until you load">

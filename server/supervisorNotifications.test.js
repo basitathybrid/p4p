@@ -32,6 +32,7 @@ test('verified sign-ups and supervisor notifications commit together, and failur
     rollback: async () => calls.push('rollback'),
     release: () => calls.push('release'),
     query: async (sql, params) => {
+      if (sql.includes('FROM banned_phones')) return [[]];
       if (sql.includes('FROM signup_sessions WHERE phone = ? FOR UPDATE')) { calls.push('verify'); return [[session]]; }
       if (sql.includes('UPDATE signup_sessions SET attempts')) { calls.push('attempt'); return [{}]; }
       if (sql.includes('INSERT INTO customers')) {

@@ -59,7 +59,7 @@ export const roles = {
   supervisor: {
     name: 'Supervisor',
     path: '/supervisor',
-    sidebar: ['Dashboard', 'Analytics', 'Members Approval', 'Sign Up Problems', 'Sign Up Scanner', 'Player Details', 'All Transactions', 'Tier Configuration', 'Home Banners', 'Arrange Games', 'Community Feed', 'Daily Missions', 'Game Credit', 'Game Accounts', 'Promos', 'Daily Spin', 'Cashback', 'Send a Message', 'Audit Logs', 'Support Chat', 'Lounge Reports', 'ID Verifications', 'Birthday Freeplay', 'Refer a Friend', 'Staff', 'Incident Reports', 'Chat Strikes', 'Request a Feature', 'Game Room Features', 'Feature Requests', 'Monthly Leaderboard', 'Double Accounts', 'PayFe Sync', 'Settings'],
+    sidebar: ['Dashboard', 'Analytics', 'Members Approval', 'Sign Up Problems', 'Sign Up Scanner', 'Player Details', 'All Transactions', 'Tier Configuration', 'Home Banners', 'Arrange Games', 'Community Feed', 'Daily Missions', 'Game Credit', 'Game Accounts', 'Promos', 'Daily Spin', 'Cashback', 'Send a Message', 'Audit Logs', 'Support Chat', 'Lounge Reports', 'ID Verifications', 'Birthday Freeplay', 'Refer a Friend', 'Staff', 'Incident Reports', 'Chat Strikes', 'Request a Feature', 'Game Room Features', 'Feature Requests', 'Monthly Leaderboard', 'Inactive Accounts', 'PayFe Sync', 'Settings'],
     user: { name: 'Maria Rodriguez', role: 'Supervisor' },
     stats: [
       { title: 'Waiting for Approval', value: '0', note: 'Queue is clear', tone: 'blue', picture: 'waiting', to: '/supervisor/approvals' },

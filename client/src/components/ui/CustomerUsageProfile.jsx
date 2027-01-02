@@ -4,7 +4,9 @@ import config from '../../config'
 import { notifyAuditLogUpdated, CUSTOMER_STATUS_UPDATED_EVENT } from '../../auditEvents'
 import { StaffBonus } from './BonusRules'
 import { AddPoints } from './AddPoints'
+import { AddGameRoom } from './AddGameRoom'
 import { AssignRoom } from './AssignRoom'
+import { BanPlayer } from './BanPlayer'
 import { StatusBadge } from './Icon'
 import { transactionTone } from '../../playerFilters'
 import { transactionWord } from '../../transactionWords'
@@ -111,7 +113,9 @@ export function CustomerUsageProfile({ phone, role, disabled = false, onGone }) 
       {role === 'supervisor' && profile?.application && (
         <div className="ap-row" key={phone}>
           {!disabled && profile.application.status === 'approved' && <AddPoints phone={phone} name={profile.application.name} />}
+          <AddGameRoom phone={phone} name={profile.application.name} />
           <AssignRoom phone={phone} name={profile.application.name} onGone={onGone} />
+          <BanPlayer phone={phone} name={profile.application.name} />
         </div>
       )}
       <div className="summary-grid internal-usage-grid">

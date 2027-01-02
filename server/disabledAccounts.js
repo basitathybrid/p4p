@@ -22,7 +22,7 @@ function messageFor(account, roomName, now = new Date()) {
   const left = Date.parse(account.disablesAt) - now.getTime();
   if (left <= 0 && !account.disabled) return null;
   if (left <= 0) {
-    return { stage: 'off', title: 'Your account is disabled', message: `No load to ${roomName} in ${DISABLE_DAYS} days. Load to open it again. Your points are safe.` };
+    return { stage: 'off', title: 'Your account is disabled', message: `No load to ${roomName} in ${DISABLE_DAYS} days. Load to open it again. You can still claim your points.` };
   }
   const days = WARN_DAYS.find((value) => left <= value * 24 * HOUR_MS);
   if (!days) return null;
@@ -86,25 +86,21 @@ function startAccountJobs() {
   setInterval(run, CHECK_EVERY_MS).unref();
 }
 
-const router = express.Router();
-// 30 new days for a disabled player, from now.
-router.post('/:phone/open', requireSupervisorAuth, requireMaster, async (req, res) => {
-  const phone = normalizePhone(req.params.phone);
-  const roomId = requestRoomId(req);
-  let conn;
+// 30 new days for a disabled player, from now. `user` is who does it.
+async function openAccount(user, phone, roomId) {
+  const conn = await db.getConnection();
   try {
-    conn = await db.getConnection();
     await conn.beginTransaction();
     const [[player]] = await conn.query("SELECT a.name, r.name AS room FROM applications a JOIN game_rooms r ON r.id = a.game_room_id WHERE a.phone = ? AND a.game_room_id = ? AND a.status = 'approved' AND a.left_at IS NULL FOR UPDATE", [phone, roomId]);
     if (!player) {
       await conn.rollback();
-      return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'This player is not in your game room.' });
+      return { refused: [404, 'NOT_FOUND', 'This player is not in your game room.'] };
     }
     if (!(await accountOf(phone, roomId, conn)).disabled) {
       await conn.rollback();
-      return res.status(409).json({ success: false, code: 'NOT_DISABLED', message: 'This account is already open.' });
+      return { refused: [409, 'NOT_DISABLED', 'This account is already open.'] };
     }
-    const by = String(req.user.name || req.user.username || 'Supervisor').slice(0, 255);
+    const by = String(user.name || user.username || 'Supervisor').slice(0, 255);
     await conn.query(
       `INSERT INTO account_clocks (phone, game_room_id, opened_at_utc, opened_by) VALUES (?, ?, UTC_TIMESTAMP(), ?)
        ON DUPLICATE KEY UPDATE opened_at_utc = VALUES(opened_at_utc), opened_by = VALUES(opened_by)`, [phone, roomId, by],
@@ -115,16 +111,27 @@ router.post('/:phone/open', requireSupervisorAuth, requireMaster, async (req, re
       message: `The staff of ${player.room} opened your account. Load before ${endText(account.disablesAt)} to keep it.`,
       eventKey: `account-opened:${roomId}:${Date.now()}`, actionUrl: '/customer', metadata: { kind: 'account_opened' },
     });
-    await writeAuditLog(req.user, 'account_opened', 'customer', phone, { name: player.name, openUntil: account.disablesAt }, conn);
+    await writeAuditLog(user, 'account_opened', 'customer', phone, { name: player.name, openUntil: account.disablesAt }, conn);
     await conn.commit();
+    return { account };
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    throw error;
+  } finally {
+    conn.release();
+  }
+}
+
+const router = express.Router();
+router.post('/:phone/open', requireSupervisorAuth, requireMaster, async (req, res) => {
+  try {
+    const { refused, account } = await openAccount(req.user, normalizePhone(req.params.phone), requestRoomId(req));
+    if (refused) return res.status(refused[0]).json({ success: false, code: refused[1], message: refused[2] });
     return res.json({ success: true, disabled: account.disabled, disablesAt: account.disablesAt });
   } catch (error) {
-    await conn?.rollback().catch(() => {});
     console.error('open account failed:', error);
     return res.status(500).json({ success: false, code: 'SERVER_ERROR', message: 'Unable to open this account. Please try again.' });
-  } finally {
-    conn?.release();
   }
 });
 
-module.exports = { router, clearOldWarnings, eventKeyFor, messageFor, startAccountJobs, warnPlayers };
+module.exports = { router, clearOldWarnings, eventKeyFor, messageFor, openAccount, startAccountJobs, warnPlayers };

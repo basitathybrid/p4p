@@ -21,8 +21,8 @@
 .mg-game.is-knockout-kang { left: 0; }
 .mg-game.is-gorilla-smash { right: 0; }
 .mg-game span { position: absolute; bottom: 1.4cqw; font-size: 4.5cqw; font-weight: 800; letter-spacing: -.02em; line-height: 1; text-transform: uppercase; text-shadow: 0 .2cqw .3cqw #000, 0 0 1.6cqw #12032a, 0 0 .5cqw #12032a; transform: scaleX(.86); white-space: nowrap; }
-.is-knockout-kang span { left: 4.4cqw; transform-origin: 0 50%; }
-.is-gorilla-smash span { right: 4.4cqw; transform-origin: 100% 50%; }
+.mg-game.is-knockout-kang span { left: 4.4cqw; transform-origin: 0 50%; }
+.mg-game.is-gorilla-smash span { right: 4.4cqw; transform-origin: 100% 50%; }
 
 .mg-play { position: absolute; left: 50%; bottom: 7.4cqw; display: inline-flex; align-items: center; justify-content: center; gap: 1.8cqw; width: 46cqw; height: 9cqw; overflow: hidden; border-radius: 2.2cqw; background: linear-gradient(180deg, #fff0ae, #ffcf56 45%, #f0a52a); box-shadow: 0 .6cqw 0 #a4650f, 0 0 3.5cqw rgba(255, 196, 70, .5), inset 0 0 0 1px rgba(255, 255, 255, .5); font-size: 5.1cqw; font-weight: 800; letter-spacing: -.01em; line-height: 1; text-transform: uppercase; white-space: nowrap; translate: -50% 0; }
 .mg-banner a.mg-play { color: #26074f; }
@@ -49,8 +49,8 @@
   .mg-game.is-knockout-kang { right: 43.5%; left: auto; }
   .mg-game.is-gorilla-smash { right: 20.5%; }
   .mg-game span { bottom: .9cqw; font-size: 2.2cqw; }
-  .is-knockout-kang span { right: 0; left: 0; text-align: center; transform-origin: 50% 50%; }
-  .is-gorilla-smash span { right: 0; left: 0; text-align: center; transform-origin: 50% 50%; }
+  .mg-game.is-knockout-kang span { right: 0; left: 0; text-align: center; transform-origin: 50% 50%; }
+  .mg-game.is-gorilla-smash span { right: 0; left: 0; text-align: center; transform-origin: 50% 50%; }
   .mg-play { bottom: 6.6cqw; left: 3cqw; gap: 1cqw; width: 23cqw; height: 5cqw; border-radius: 1.3cqw; font-size: 2.5cqw; translate: none; }
   .mg-week { right: 3cqw; left: 3cqw; gap: 1.4cqw; height: 3.9cqw; font-size: max(10.5px, 1.5cqw); }
   .mg-tier { gap: .5cqw; }

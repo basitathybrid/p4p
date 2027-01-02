@@ -69,7 +69,7 @@ router.post('/:id/leave', requireCustomerAuth, async (req, res) => {
        ON DUPLICATE KEY UPDATE left_at = VALUES(left_at), left_at_utc = VALUES(left_at_utc), left_at_eastern = VALUES(left_at_eastern), points_lost = VALUES(points_lost)`,
       [...mine, toEasternWallTime(new Date().toISOString()), available],
     );
-    await conn.query("UPDATE applications SET status = 'rejected', left_at = NOW() WHERE phone = ? AND game_room_id = ?", mine);
+    await conn.query("UPDATE applications SET status = 'rejected', left_at = NOW(), removed_by = NULL WHERE phone = ? AND game_room_id = ?", mine);
     await conn.query('UPDATE customer_usage SET tier_override = NULL, tier_override_up = 0, tier_override_by = NULL WHERE phone = ? AND game_room_id = ?', mine);
     await recountPlayers(conn, roomId, { phone });
     // A sign-up still waiting for approval has nothing left to approve.

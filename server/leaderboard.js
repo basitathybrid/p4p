@@ -133,4 +133,4 @@ router.get('/photo/:period/:id', requireCustomerAuth, async (req, res) => {
   }
 });
 
-module.exports = { router, firstDay, rank, readPlayers, forgetBoard };
+module.exports = { router, firstDay, rank, readPlayers, forgetBoard, shownName };

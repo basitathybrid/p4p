@@ -99,6 +99,7 @@ export function MiniGameNumbers({ chosen }) {
           <dl className="an-tiles is-small">
             {SMALL.map(([glyph, key, label, write]) => <div key={key}><Glyph name={glyph} /><dt>{label}</dt><dd><strong>{write(data.small[key])}</strong></dd></div>)}
           </dl>
+          {data.small.timed < total && <p className="an-untimed"><Icon name="info" />Time Played and Avg. Game come from {games(data.small.timed)}. The other {count(total - data.small.timed)} were played before the app measured time.</p>}
           <div className="an-cards">
             <Card glyph="trophy" title="Most Played Games" note={periodName(data.period)} className="is-wide"><Ranking list={data.games} total={total} before={before} /></Card>
             <Card glyph="average" title="Games Played" className="is-trend">

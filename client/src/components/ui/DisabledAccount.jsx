@@ -35,7 +35,7 @@ export function DisabledAccount({ customer, onOpened }) {
     <section className="bonus-staff is-locked account-disabled" aria-label="Disabled account">
       <div>
         <b><Icon name="lock" /> Disabled since {day(customer.disabledAt)}</b>
-        <small>No load in 30 days. The player only has the messenger. It opens by itself when they load.{isMaster ? '' : ' Your master account can open it by hand.'}</small>
+        <small>No load in 30 days. The player only has the messenger and can claim points. It opens by itself when they load.{isMaster ? '' : ' Your master account can open it by hand.'}</small>
       </div>
       {isMaster && <button type="button" className="account-open" onClick={open} disabled={busy}>{busy ? 'Opening...' : 'Open for 30 days'}</button>}
       {error && <p className="bonus-error" role="alert">{error}</p>}

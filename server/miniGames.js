@@ -26,6 +26,7 @@ const { leftSql, requestRoomId } = require('./gameRooms');
 const { requireMaster } = require('./masterOnly');
 const { loadConfig } = require('./gameCredit');
 const { bonusStatus, dayText, heldBy, refusal } = require('./bonusRules');
+const { shownName } = require('./leaderboard');
 const PerkPop = require('./games/perkPopEngine');
 const Stella = require('./games/stellaEngine');
 const { addDays, easternDateString, easternIso } = require('./easternTime');
@@ -183,13 +184,26 @@ const serverError = (res, what, error) => {
 };
 const refuse = (res, status, code, message) => res.status(status).json({ success: false, code, message });
 
+// Who won most of this week's points in each game (Damian, 2027-01-02), as other players may see them: by nickname or
+// first name. With equal points the one who had them first leads.
+async function readLeaders(conn, gameRoomId, week) {
+  const [rows] = await conn.query(
+    `SELECT r.game, r.phone, SUM(r.earned_points) AS points, MAX(r.created_at) AS last, MAX(a.name) AS name, MAX(a.lounge_nickname) AS lounge_nickname
+     FROM mini_game_runs r JOIN applications a ON a.phone = r.phone AND a.game_room_id = r.game_room_id AND a.status = 'approved' AND a.left_at IS NULL
+     WHERE r.game_room_id = ? AND r.week_start = ? AND r.earned_points > 0 GROUP BY r.game, r.phone ORDER BY points DESC, last, r.phone`, [gameRoomId, week]);
+  const leaders = {};
+  for (const row of rows) if (Object.hasOwn(GAMES, row.game)) leaders[row.game] ||= { name: shownName(row), points: Number(row.points) };
+  return leaders;
+}
+
 // `week` is null while the games are only for practice in this room.
 router.get('/me', requireCustomerAuth, async (req, res) => {
   try {
     const gameRoomId = requestRoomId(req);
     const settings = await getSettings(db, gameRoomId);
     if (!settings.enabled || !(await isApproved(db, gameRoomId, req.customerPhone))) return res.json({ success: true, week: null });
-    return res.json({ success: true, week: await readStanding(db, gameRoomId, req.customerPhone, settings.limits, thisWeek()) });
+    const week = thisWeek();
+    return res.json({ success: true, week: await readStanding(db, gameRoomId, req.customerPhone, settings.limits, week), leaders: await readLeaders(db, gameRoomId, week) });
   } catch (error) {
     return serverError(res, 'load free games', error);
   }

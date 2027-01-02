@@ -15,6 +15,7 @@ const { FROZEN_MESSAGE, requestRoomId, isPlayerInRoom, listMemberships, findRoom
 const { requireMaster } = require('./masterOnly');
 const { accountOf, accountsOf, keepClock } = require('./disableRule');
 const disabledAccounts = require('./disabledAccounts');
+const { BANNED_LOGIN, BANNED_SIGNUP, isBanned } = require('./bans');
 
 // P3M times are stored as Eastern wall-clock time: send them with the Eastern offset.
 function withEasternTimes(rows, ...fields) {
@@ -405,13 +406,15 @@ app.post('/api/signup/request', async (req, res) => {
     if (!created.success) {
       if (REFUSED[created.code]) signupProblems.noteRefused(payload, REFUSED[created.code]);
       if (created.code === 'TOO_MANY_TRIES') return tooManyTexts(res, created.retryAfterSeconds);
-      const statusCode = ['PHONE_EXISTS', 'ACCOUNT_EXISTS', 'NUMBER_CHANGED'].includes(created.code) ? 409 : created.code === 'SIGNUP_LOCKED' ? 423 : 400;
+      const statusCode = ['PHONE_EXISTS', 'ACCOUNT_EXISTS', 'NUMBER_CHANGED'].includes(created.code) ? 409 : created.code === 'PHONE_BANNED' ? 403 : created.code === 'SIGNUP_LOCKED' ? 423 : 400;
       const message = created.code === 'INVALID_PASSWORD'
         ? 'Password must be at least 8 characters.'
         : created.code === 'INVALID_GAME_ROOM'
           ? 'We could not find that game room ID. Check the number with your game room.'
         : created.code === 'INVALID_REFERRAL_CODE'
           ? 'That referral code does not work for this game room. Check it, or leave it empty.'
+        : created.code === 'PHONE_BANNED'
+          ? BANNED_SIGNUP
         : created.code === 'NUMBER_CHANGED'
           ? 'This number was changed to a new one a short time ago. Log in with the new number.'
         : created.code === 'PHONE_EXISTS'
@@ -538,6 +541,7 @@ app.post('/api/signup/verify', async (req, res) => {
 
 // What a player gets once we know it is them, by password or by passkey: { status, body }.
 async function openCustomerSession(phone) {
+  if (await isBanned(phone)) return { status: 403, body: { success: false, code: 'PHONE_BANNED', message: BANNED_LOGIN } };
   // One login, possibly several game rooms: open the room they used last.
   const choice = await pickLoginRoom(phone);
   if (!choice.gameRoomId) {
@@ -648,7 +652,7 @@ app.use('/api/supervisor/feature-requests', require('./featureRequests').router)
 app.use('/api/supervisor/players', require('./playerRemoval').router, phoneChange.recordRouter, disabledAccounts.router);
 app.use('/api/supervisor/scan', require('./signupScan').router);
 app.use('/api/supervisor/manual-points', require('./manualPoints').router);
-app.use('/api/supervisor/double-accounts', require('./doubleAccounts').router);
+app.use('/api/supervisor/inactive-accounts', require('./inactiveAccounts').router);
 app.use('/api/supervisor/room-assign', require('./roomAssign').router);
 app.use('/api/supervisor/monthly-board', requireFeature('monthly_board'), monthlyBoard.router);
 app.use('/api/monthly-board', requireFeature('monthly_board'), monthlyBoard.customerRouter);
@@ -744,6 +748,7 @@ app.post('/api/customer/game-rooms/join', requireCustomerAuth, async (req, res) 
         ALREADY_PENDING: 'You already asked to join this game room. It is waiting for approval.',
         NUMBER_CHANGED: 'You already play in this game room with your new phone number. Log in with that number.',
         NOT_FOUND: 'Your account could not be found.',
+        PHONE_BANNED: BANNED_LOGIN,
       };
       const statusCode = ['ALREADY_MEMBER', 'ALREADY_PENDING', 'NUMBER_CHANGED'].includes(result.code) ? 409 : result.code === 'NOT_FOUND' ? 404 : 400;
       return res.status(statusCode).json({ success: false, code: result.code, message: messages[result.code] || 'Unable to join this game room.' });
@@ -2013,7 +2018,7 @@ app.all('/api/internal/customers/:phone/status', (req, res, next) => (
       return res.status(404).json({ success: false, code: 'NOT_FOUND', message: 'Customer profile not found.' });
     }
     if (rows[0].left_at) {
-      return res.status(409).json({ success: false, code: 'PLAYER_LEFT', message: 'This player deleted your game room. They can ask to join again.' });
+      return res.status(409).json({ success: false, code: 'PLAYER_LEFT', message: 'This player is not in your game room any more. They can ask to join again.' });
     }
     // A new player is approved or rejected on the approval page, by a supervisor or whom the room's master chose for it.
     if (req.user.role === 'basic' && rows[0].status === 'pending_review') {

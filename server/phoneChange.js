@@ -19,11 +19,13 @@ const { flagPlayerForPayfeRewards } = require('./payfeRewards');
 const { createNotification, notifySupervisors } = require('./notificationService');
 const { writeAuditLog } = require('./auditLog');
 const { KEEP_DAYS, recentlyMoved } = require('./movedPhones');
+const { BANNED_SIGNUP, BANNED_STAFF, isBanned } = require('./bans');
 
 const PAYFE_LOCK = 'p4p:payfe-sync'; // the same as in payfeSync.js
 const PHONE_COLUMNS = ['phone', 'customer_phone', 'inviter_phone', 'friend_phone', 'reporter_phone'];
 // Not a player's own things: sign-ups never finished, and people asking to open a game room.
-const NOT_PLAYERS = ['signup_sessions', 'signup_problems', 'gameroom_requests'];
+// A ban stays on the number it was given to.
+const NOT_PLAYERS = ['signup_sessions', 'signup_problems', 'gameroom_requests', 'banned_phones'];
 
 class Refusal extends Error {
   constructor(status, code, message) { super(message); this.status = status; this.code = code; }
@@ -163,6 +165,7 @@ const view = async (phone) => ({ request: await myRequest(phone), rooms: (await 
 
 async function checkMayAsk(phone, newPhone) {
   if (newPhone === phone) throw new Refusal(400, 'SAME_PHONE', 'This is already your phone number.');
+  if (await isBanned(newPhone)) throw new Refusal(403, 'PHONE_BANNED', BANNED_SIGNUP);
   const [[waiting]] = await db.query("SELECT 1 AS found FROM player_phone_changes WHERE old_phone = ? AND status = 'pending'", [phone]);
   if (waiting) throw new Refusal(409, 'ALREADY_WAITING', 'You already asked to change your number. Your game room will answer soon.');
   // Once in KEEP_DAYS. Asking the rooms that did not say yes again, for the same number, is no new change.
@@ -331,6 +334,7 @@ async function approve(req, id, start = null) {
     if (!change) throw new Refusal(404, 'NOT_FOUND', 'This request does not exist.');
     if (change.status !== 'pending') throw new Refusal(409, 'ALREADY_ANSWERED', 'This request was already answered or cancelled.');
     const { oldPhone, newPhone } = change;
+    if (await isBanned(newPhone, conn)) throw new Refusal(409, 'PHONE_BANNED', BANNED_STAFF);
     await conn.query('SELECT phone FROM customers WHERE phone = ? FOR UPDATE', [oldPhone]);
     const [members] = await conn.query('SELECT game_room_id AS roomId, status, left_at AS leftAt, name FROM applications WHERE phone = ? FOR UPDATE', [oldPhone]);
     const here = members.find((member) => Number(member.roomId) === roomId && member.status === 'approved');

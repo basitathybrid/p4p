@@ -1,0 +1,6 @@
+/* Banning a phone number, only for the grandmaster; the rest is AddPoints.css. */
+.ap-open.ban-open { border: 1px solid rgba(255, 120, 130, .7); background: rgba(190, 30, 55, .3); }
+.ap-open.ban-open svg { color: #ffb3bb; }
+.ban-what { display: grid; gap: 5px; margin: 0 0 8px; padding-left: 18px; color: #e3d8f5; font-size: 14px; line-height: 1.45; }
+p.ban-what { padding-left: 0; }
+.ban-player .ap-add.is-ban { background: linear-gradient(180deg, #d53c55, #a51d37); }

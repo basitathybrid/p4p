@@ -18,8 +18,8 @@ test('Thirty days without a load: only the messenger, until a new load', { skip:
   const phones = [OLD, NEW, NEVER, LATE];
   const daysAgo = (days) => new Date(Date.now() - days * 86400000).toISOString().slice(0, 19).replace('T', ' ');
   const clean = async () => {
-    for (const [table, column] of [['support_messages', 'customer_phone'], ['customer_login_days', 'phone'], ['customer_usage', 'phone'], ['payfe_transactions', 'phone'], ['payfe_past_deposits', 'phone'], ['transactions', 'phone'],
-      ['player_room_exits', 'phone'], ['applications', 'phone'], ['customers', 'phone'], ['notifications', 'recipient_id']]) await run(`DELETE FROM ${table} WHERE ${column} IN (?)`, [phones]);
+    for (const [table, column] of [['game_credit_requests', 'customer_phone'], ['support_messages', 'customer_phone'], ['customer_login_days', 'phone'], ['customer_usage', 'phone'], ['payfe_transactions', 'phone'], ['payfe_past_deposits', 'phone'], ['transactions', 'phone'],
+      ['player_room_exits', 'phone'], ['manual_points', 'phone'], ['bonus_unlocks', 'phone'], ['applications', 'phone'], ['customers', 'phone'], ['notifications', 'recipient_id']]) await run(`DELETE FROM ${table} WHERE ${column} IN (?)`, [phones]);
     await run('DELETE FROM game_room_payfe_rewards WHERE game_room_id IN (80, 81)');
     await run('DELETE FROM game_room_features WHERE game_room_id IN (80, 81)');
   };
@@ -66,8 +66,8 @@ test('Thirty days without a load: only the messenger, until a new load', { skip:
   assert.equal(await disabled(signCustomerToken(OLD, 81)), false, 'each room counts on its own, and only where PayFe counts');
 
   // Closed on the server, whatever the address looks like.
-  for (const [method, path] of [['GET', '/customer/missions'], ['GET', '/customer/profile'], ['PUT', '/customer/profile'], ['GET', '/customer/transactions'], ['GET', '/notifications'], ['GET', '/game-credit/me'],
-    ['POST', '/game-credit/me/requests'], ['GET', '/cashback/me'], ['GET', '/spin/me'], ['POST', '/spin'], ['GET', '/promos/me'], ['GET', '/referrals/me'], ['GET', '/birthday/me'], ['GET', '/bonus/me'], ['GET', '/banners'], ['GET', '/games/order'],
+  for (const [method, path] of [['GET', '/customer/missions'], ['GET', '/customer/profile'], ['PUT', '/customer/profile'], ['GET', '/customer/transactions'], ['GET', '/notifications'], ['GET', '/game-credit/config'],
+    ['GET', '/cashback/me'], ['GET', '/spin/me'], ['POST', '/spin'], ['GET', '/promos/me'], ['GET', '/referrals/me'], ['GET', '/birthday/me'], ['GET', '/banners'], ['GET', '/games/order'],
     ['GET', '/feed/posts'], ['GET', '/lounge/games/golden-dragon/messages'], ['GET', '/Customer/Missions?x=/api/support'], ['GET', '/customer/missions/?/api/push'], ['GET', '/tier-thresholds'], ['POST', '/auth/change-password'],
     ['GET', '/customer/phone-change'], ['POST', '/customer/phone-change'], ['PUT', '/customer/details'], ['GET', '/customer/perk-pass'], ['GET', '/game-accounts/me'], ['POST', '/game-accounts/me/requests'], ['GET', '/game-accounts/me']]) {
     const answer = await call(method, path, old, method === 'GET' ? undefined : {});
@@ -88,6 +88,23 @@ test('Thirty days without a load: only the messenger, until a new load', { skip:
   assert.equal((await call('GET', '/support/conversations', plain)).body.conversations.length, 1);
   assert.equal((await call('POST', '/customer/game-rooms/80/switch', old)).status, 200);
   assert.equal((await run('SELECT COUNT(*) AS total FROM customer_login_days WHERE phone = ?', [OLD]))[0].total, 0);
+
+  // Points can be claimed, by the same rules as everybody's ($25 loaded first), and that opens nothing else.
+  await run('REPLACE INTO game_credit_settings (game_room_id, points_per_dollar, claim_day) VALUES (80, 100, NULL)');
+  await run('INSERT INTO game_credit_options (game_room_id, amount_dollars, is_active) VALUES (80, 5, 1) ON DUPLICATE KEY UPDATE is_active = 1');
+  await run("INSERT INTO manual_points (game_room_id, phone, points, note, given_by, request_key) VALUES (80, ?, 900, '', 'it', UUID())", [OLD]);
+  const mine = await call('GET', '/game-credit/me', old);
+  assert.deepEqual([mine.status, mine.body.points.available, (await call('GET', '/bonus/me', old)).status], [200, 900, 200]);
+  const claim = () => call('POST', '/game-credit/me/requests', old, { amount: 5, game: mine.body.games[0], gameUsername: 'M-665-778-889' });
+  const [amount] = mine.body.options.filter((option) => option.amount === 5);
+  assert.ok(amount, 'the $5 claim is offered');
+  const early = await claim();
+  assert.equal(early.status, 403, JSON.stringify(early.body));
+  await run("INSERT INTO bonus_unlocks (phone, game_room_id, unlocked_by) VALUES (?, 80, 'it')", [OLD]);
+  const claimed = await claim();
+  assert.deepEqual([claimed.status, claimed.body.points?.available], [201, 400], JSON.stringify(claimed.body));
+  assert.equal((await call('POST', `/game-credit/me/requests/${claimed.body.request.id}/cancel`, old)).status, 200);
+  assert.equal(await disabled(old), true);
 
   // Nothing but a completed deposit to this room opens it.
   await load(OLD, 0, { status: 'Pending' }); await load(OLD, 0, { status: 'Failed' }); await load(OLD, 0, { type: 'receive' }); await load(OLD, 0, { gr: '' });

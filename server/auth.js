@@ -3,6 +3,7 @@ const gameRooms = require('./gameRooms');
 
 const { mayManage, mayOpen } = require('./staffAccess');
 const { recentlyMoved } = require('./movedPhones');
+const { BANNED_LOGIN, isBanned } = require('./bans');
 const disableRule = require('./disableRule');
 
 const { roomIdFromPayload } = gameRooms;
@@ -52,8 +53,9 @@ const mayUseWhileWaiting = (req) => WAITING_PATHS.test(String(req.originalUrl ||
 
 // All a player can use whose account is disabled after 30 days without a load (Damian, 2026-12-31): write
 // to the staff, answer a form they send in the chat and see the game login they get (they may need it to load),
-// with their phone's notifications, and go to their other game rooms.
-const DISABLED_PATHS = /^\/api\/(auth\/session|customer\/session|customer\/game-rooms|customer\/passkeys|features|updates|support|push|game-accounts\/me\/(chat-forms|logins|requests\/\d+\/password))(\/|$)/;
+// with their phone's notifications, and go to their other game rooms. And claim the points they have (Damian and
+// the owner, 2027-01-02: "messenger and claim points should be open"); the $25 and ID rules stay (bonusRules.js).
+const DISABLED_PATHS = /^\/api\/(auth\/session|customer\/session|customer\/game-rooms|customer\/passkeys|features|updates|support|push|bonus\/me|game-credit\/me|game-accounts\/me\/(chat-forms|logins|requests\/\d+\/password))(\/|$)/;
 const mayUseWhileDisabled = (req) => DISABLED_PATHS.test(String(req.originalUrl || '').split('?')[0].toLowerCase());
 
 // All a messenger-only staff account (Damian's VAs, 2026-12-29) can use: the chat with its saved
@@ -133,6 +135,7 @@ function requireAuth(requiredRole) {
         return res.status(403).json({ success: false, code: 'NOT_APPROVED', message: 'The staff must approve you in this game room first.' });
       }
       if (await gameRooms.isRoomFrozen(req.gameRoomId)) return res.status(401).json(ROOM_FROZEN);
+      if (await isBanned(req.customerPhone)) return res.status(401).json({ success: false, code: 'PHONE_BANNED', message: BANNED_LOGIN });
       if (await recentlyMoved(req.customerPhone, { gameRoomId: req.gameRoomId })) return res.status(401).json({ success: false, code: 'NUMBER_CHANGED', message: 'Your phone number was changed. Log in with your new number and the same password.' });
       return res.status(401).json({ success: false, code: 'NOT_A_MEMBER', message: 'Please log in again.' });
     }, (error) => {

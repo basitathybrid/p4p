@@ -66,6 +66,8 @@ function numbersOf({ plays, won, hours, names, period, now }) {
     },
     small: {
       perPlayer: current.length ? Math.round((total / people(current)) * 10) / 10 : 0, averageSeconds: average(current),
+      // Games from before the time was measured have none (NULL), so "plays x average" is more than the time played.
+      timed: sum(current, (row) => row.timed),
       practice: sum(current, (row) => row.practice), claimed: sum(won.filter((row) => row.now), (row) => row.claimed),
     },
     games, players: top, clock,

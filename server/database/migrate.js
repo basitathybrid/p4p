@@ -2523,6 +2523,28 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // Who took a player out of a game room (inactiveAccounts.js). Empty for a player who left by themselves.
+    id: '110_removed_by',
+    async up(conn) {
+      const [columns] = await conn.query("SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'applications' AND column_name = 'removed_by' LIMIT 1");
+      if (!columns.length) await conn.query('ALTER TABLE applications ADD COLUMN removed_by VARCHAR(255) NULL');
+    },
+  },
+  {
+    // Phone numbers that can no longer be used (bans.js). `rooms` holds the game rooms the ban took them out of.
+    id: '111_banned_phones',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS banned_phones (
+        phone VARCHAR(20) NOT NULL PRIMARY KEY,
+        name VARCHAR(255) NULL,
+        reason VARCHAR(255) NOT NULL DEFAULT '',
+        rooms JSON NOT NULL,
+        banned_by VARCHAR(255) NOT NULL,
+        banned_at_utc DATETIME NOT NULL
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

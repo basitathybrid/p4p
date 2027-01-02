@@ -16,10 +16,10 @@ export function waitingRedirect(pathname, waiting) {
 }
 
 // The same for an account disabled after 30 days without a load: its Home (the "I'm sorry" sign, with the
-// messenger), the game logins the staff send in the chat, and the list of game rooms.
+// messenger), claiming points, the game logins the staff send in the chat, and the list of game rooms.
 export function disabledRedirect(pathname) {
   const page = pathname.toLowerCase().replace(/\/+$/, '')
-  if (['/customer', '/customer/choose-room', '/customer/join-room', '/customer/game-logins'].includes(page)) return null
+  if (['/customer', '/customer/choose-room', '/customer/join-room', '/customer/game-logins', '/customer/game-credit'].includes(page)) return null
   return page === '/customer/chat' ? '/customer?chat=1' : '/customer'
 }
 

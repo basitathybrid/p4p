@@ -11,6 +11,7 @@ const { isFeatureOn } = require('./roomFeatures');
 const { PROFILE_GAME, waitingFor, openRequest } = require('./accountRequests');
 const { beginCalmly, tryAgain } = require('./busyDatabase');
 const { lockLogin } = require('./oneRoom');
+const { isBanned } = require('./bans');
 
 const MAX_ATTEMPTS = 3;
 const MIN_PASSWORD_LENGTH = 8;
@@ -198,6 +199,7 @@ const signUpOnce = tryAgain(async (payload, { takeText }) => {
   if (!phone) {
     return { success: false, code: 'INVALID_PHONE' };
   }
+  if (await isBanned(phone)) return { success: false, code: 'PHONE_BANNED' };
 
   const [lockedSessions] = await db.query(
     'SELECT GREATEST(0, TIMESTAMPDIFF(SECOND, NOW(), locked_until)) AS retry_after_seconds FROM signup_sessions WHERE phone = ? AND locked_until IS NOT NULL AND locked_until > NOW()',
@@ -366,7 +368,7 @@ const verifySignupOtp = tryAgain(async (phone, otpCode, twilioVerified = false, 
       return { success: false, attempts: 0, locked: false, retryAfterSeconds: 0, ...result };
     };
 
-    if (!session) return fail({ code: 'NO_SESSION' });
+    if (!session || await isBanned(normalizedPhone, conn)) return fail({ code: 'NO_SESSION' });
     // Replaced by another sign-up while the code was being checked.
     if (signupKey !== undefined && !isSignupKey(signupKey, normalizedPhone, session.password_hash)) return fail({ code: 'SIGNUP_OVER' });
     const attempts = Number(session.attempts) || 0;
@@ -409,7 +411,7 @@ const verifySignupOtp = tryAgain(async (phone, otpCode, twilioVerified = false, 
          player_mobile_id = VALUES(player_mobile_id), player_id = VALUES(player_id), facebook = VALUES(facebook),
          instagram = VALUES(instagram), telegram = VALUES(telegram),
          status = 'pending_review', submitted_at = NOW(), signed_up_at_utc = UTC_TIMESTAMP(), id_needed = 1,
-         left_at = NULL, details_sent_at = NULL, reviewed_at = NULL, review_decision = NULL, review_reviewer = NULL`,
+         left_at = NULL, removed_by = NULL, details_sent_at = NULL, reviewed_at = NULL, review_decision = NULL, review_reviewer = NULL`,
       [
         normalizedPhone, gameRoomId, session.profile_id, session.name, session.email, session.player_mobile_id,
         session.player_id, session.facebook, session.instagram, session.telegram,
@@ -474,6 +476,10 @@ const joinGameRoom = tryAgain(async (phone, { roomCode, playerId, playerMobileId
       'SELECT status FROM applications WHERE phone = ? AND game_room_id = ? FOR UPDATE',
       [normalizedPhone, room.id],
     );
+    if (await isBanned(normalizedPhone, conn)) {
+      await conn.rollback();
+      return { success: false, code: 'PHONE_BANNED' };
+    }
     // They play there already, with their new number.
     if (!existing && await recentlyMoved(normalizedPhone, { conn, gameRoomId: room.id })) {
       await conn.rollback();
@@ -491,7 +497,7 @@ const joinGameRoom = tryAgain(async (phone, { roomCode, playerId, playerMobileId
        ON DUPLICATE KEY UPDATE
          player_mobile_id = VALUES(player_mobile_id), player_id = VALUES(player_id),
          status = 'pending_review', submitted_at = NOW(), signed_up_at_utc = UTC_TIMESTAMP(), id_needed = 1,
-         left_at = NULL, details_sent_at = NULL, reviewed_at = NULL, review_decision = NULL, review_reviewer = NULL`,
+         left_at = NULL, removed_by = NULL, details_sent_at = NULL, reviewed_at = NULL, review_decision = NULL, review_reviewer = NULL`,
       [
         normalizedPhone, room.id, current.profile_id, current.name, current.email, mobileId, numericPlayerId || null,
         current.facebook, current.instagram, current.telegram,

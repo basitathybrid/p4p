@@ -105,14 +105,27 @@ function MiniGames() {
   )
 }
 
-function FreeGames({ kind, points }) {
+// Who won most of this week's points in a game, at the bottom of its high card.
+function WeeklyLeader({ leader, loading }) {
+  return (
+    <span className="mg-leader">
+      <small><Icon name="crown" /><b>Weekly leader</b></small>
+      <span><b>{leader ? leader.name : loading ? '\u00a0' : 'Be the first!'}</b>{leader && <i>{leader.points.toLocaleString('en-US')} {leader.points === 1 ? 'pt' : 'pts'}</i>}</span>
+    </span>
+  )
+}
+
+function FreeGames({ kind, points, leaders, loading }) {
   const tall = kind === 'tall' ? '-tall' : ''
   return (
     <>
       {MINI_GAMES.map(({ id, name }) => (
         <Link key={id} to={`/customer/games/${id}`} className={`mini-game is-open is-${id}`} aria-label={`Play ${name}`}>
           <Picture id={id + tall} kind={kind} />
-          <span className="mini-game-pill"><GameMark name={points ? 'coin' : 'play'} />{points ? 'Free points' : 'Play now'}</span>
+          {tall
+            ? <span className="mini-game-pill"><Icon name="play" />Free play</span>
+            : <span className="mini-game-pill"><GameMark name={points ? 'coin' : 'play'} />{points ? 'Free points' : 'Play now'}</span>}
+          {(loading || leaders) && <WeeklyLeader leader={leaders?.[id]} loading={loading} />}
         </Link>
       ))}
       {LOCKED_GAMES.map((id) => <div key={id} className={`mini-game is-soon is-${id}`} role="img" aria-label="Locked game, coming soon"><Picture id={id + tall} kind={tall ? kind : 'soon'} /></div>)}
@@ -155,7 +168,7 @@ export function FreeGamesPanel() {
         )}
       </header>
       <div className={`games-slider${slider.pages > 1 ? ' is-sliding' : ''}`}>
-        <div className="fg-row" ref={slider.track}><FreeGames kind="tall" points={!data || data.week} /></div>
+        <div className="fg-row" ref={slider.track}><FreeGames kind="tall" leaders={data?.leaders} loading={!data} /></div>
         <Arrows slider={slider} label="free games" />
       </div>
       <Dots slider={slider} label="Free games" />

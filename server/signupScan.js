@@ -6,6 +6,7 @@
 // showing their pass right now, and staff cannot add someone (or see who they are) from a shared link.
 const crypto = require('crypto');
 const express = require('express');
+const { BANNED_STAFF } = require('./bans');
 const db = require('./db');
 const { requireSupervisorAuth } = require('./auth');
 const { requestRoomId } = require('./gameRooms');
@@ -91,6 +92,7 @@ router.post('/', requireSupervisorAuth, express.json({ limit: '2kb' }), async (r
     const before = await getApplication(pass.phone, gameRoomId);
     const joined = await joinGameRoom(pass.phone, { roomCode: room.room_code, playerMobileId: '', playerId: null }, Number(pass.game_room_id));
     if (joined.code === 'INVALID_GAME_ROOM') return res.status(409).json({ success: false, code: 'ROOM_FROZEN', message: 'This game room is closed for now, so no players can be added.' });
+    if (joined.code === 'PHONE_BANNED') return res.status(409).json({ success: false, code: 'PHONE_BANNED', message: BANNED_STAFF });
     if (joined.code === 'NOT_FOUND') return problem(res, 'NOT_A_PASS');
 
     const player = await getApplication(pass.phone, gameRoomId);

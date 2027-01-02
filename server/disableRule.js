@@ -1,5 +1,5 @@
 // Damian's rule of 2026-12-31: an account without a load (a completed deposit to the game room) for
-// 30 days is disabled. The player keeps only the messenger until they load again. Nothing is stored
+// 30 days is disabled. The player keeps only the messenger and claiming points until they load again. Nothing is stored
 // about being disabled: it follows from the last load, so a new load opens the account by itself, and
 // nothing a player does in the app can.
 //

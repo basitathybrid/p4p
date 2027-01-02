@@ -210,7 +210,7 @@ function AppShell({ route, messengerOnly, children }) {
     Staff: PICTURES.staff,
     'Game Room Features': PICTURES.features,
     'Monthly Leaderboard': PICTURES.trophy,
-    'Double Accounts': PICTURES.players,
+    'Inactive Accounts': PICTURES.players,
     'PayFe Sync': PICTURES.sync,
     Settings: PICTURES.settings,
   }
@@ -243,7 +243,7 @@ function AppShell({ route, messengerOnly, children }) {
     Staff: '/supervisor/staff',
     'Game Room Features': '/supervisor/features',
     'Monthly Leaderboard': '/supervisor/monthly-leaderboard',
-    'Double Accounts': '/supervisor/double-accounts',
+    'Inactive Accounts': '/supervisor/inactive-accounts',
     'PayFe Sync': '/supervisor/payfe-sync',
   }
   const basicPaths = {
@@ -481,7 +481,7 @@ function AppShell({ route, messengerOnly, children }) {
         const data = await response.json().catch(() => null)
         // The room's master switched this staff account off, or the game room was frozen: sign out
         // at once.
-        if (response.status === 401 && ['ACCOUNT_OFF', 'ROOM_FROZEN', 'NUMBER_CHANGED'].includes(data?.code)) {
+        if (response.status === 401 && ['ACCOUNT_OFF', 'ROOM_FROZEN', 'NUMBER_CHANGED', 'PHONE_BANNED'].includes(data?.code)) {
           window.sessionStorage.setItem('p4p_login_notice', data.message)
           handleLogout()
           return
@@ -768,7 +768,7 @@ function AppShell({ route, messengerOnly, children }) {
     ? customerSidebar
     : currentRole.sidebar
       .filter((item) => !['Analytics', 'Home Banners', 'Arrange Games', 'Send a Message', 'Incident Reports', 'Chat Strikes', 'Request a Feature', 'Staff'].includes(item) || route === 'basic' || (route === 'supervisor' && isMasterSupervisor))
-      .filter((item) => !['Game Room Features', 'Feature Requests', 'PayFe Sync', 'Monthly Leaderboard', 'Double Accounts'].includes(item) || (route === 'supervisor' && platformOwner))
+      .filter((item) => !['Game Room Features', 'Feature Requests', 'PayFe Sync', 'Monthly Leaderboard', 'Inactive Accounts'].includes(item) || (route === 'supervisor' && platformOwner))
       // The platform owner reads the requests instead of sending them.
       .filter((item) => item !== 'Request a Feature' || !platformOwner)
       .map((item, index) => ({

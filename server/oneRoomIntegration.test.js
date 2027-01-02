@@ -77,15 +77,15 @@ test('One phone number, one account, several game rooms; the grandmaster sees wh
   // ---------- The list: only the grandmaster, only players in several rooms, each room's own numbers ----------
   await run("INSERT INTO manual_points (game_room_id, phone, points, note, given_by, request_key) VALUES (91, ?, 300, '', 'it', 'one-room-91'), (92, ?, 1250, '', 'it', 'one-room-92')", [ann, ann]);
   await run('REPLACE INTO game_credit_settings (game_room_id, points_per_dollar) VALUES (91, 100), (92, 100)');
-  assert.equal((await call('GET', '/supervisor/double-accounts', master)).status, 403);
-  assert.equal((await call('GET', '/supervisor/double-accounts', signCustomerToken(ann, 91))).status, 403);
-  assert.equal((await call('GET', '/supervisor/double-accounts')).status, 401);
-  const mine = async () => (await call('GET', '/supervisor/double-accounts', owner)).body.players.filter((player) => PHONES.includes(player.phone));
+  assert.equal((await call('GET', '/supervisor/inactive-accounts', master)).status, 403);
+  assert.equal((await call('GET', '/supervisor/inactive-accounts', signCustomerToken(ann, 91))).status, 403);
+  assert.equal((await call('GET', '/supervisor/inactive-accounts')).status, 401);
+  const mine = async () => (await call('GET', '/supervisor/inactive-accounts', owner)).body.players.filter((player) => PHONES.includes(player.phone));
   const list = await mine();
   assert.deepEqual(list.map((player) => player.name), ['Ann One']);
-  assert.deepEqual(list[0].rooms.map(({ id, name, points, worth, mobileId, playerId, waiting }) => ({ id, name, points, worth, mobileId, playerId, waiting })), [
-    { id: 91, name: 'One Room', points: 300, worth: 3, mobileId: 'M-1', playerId: '1234567', waiting: false },
-    { id: 92, name: 'Two Room', points: 1250, worth: 12.5, mobileId: 'ANN-92', playerId: '2222222', waiting: false },
+  assert.deepEqual(list[0].rooms.map(({ id, name, points, worth, mobileId, playerId, state }) => ({ id, name, points, worth, mobileId, playerId, state })), [
+    { id: 91, name: 'One Room', points: 300, worth: 3, mobileId: 'M-1', playerId: '1234567', state: 'active' },
+    { id: 92, name: 'Two Room', points: 1250, worth: 12.5, mobileId: 'ANN-92', playerId: '2222222', state: 'active' },
   ]);
 
   // ---------- Merged by hand: points moved, deleted in the other room ----------

@@ -197,7 +197,10 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   const claims = await Promise.all(Array.from({ length: 5 }, () => claim()));
   assert.deepEqual(claims.map((answer) => answer.status).sort(), [200, 409, 409, 409, 409]);
   assert.equal(await points(phones[0]), before + 30);
-  const after = (await call('GET', 'mini-games/me', mine)).body.week;
+  const { week: after, leaders } = (await call('GET', 'mini-games/me', mine)).body;
+  const leads = Object.values(leaders);
+  assert.equal(leads.reduce((sum, { points: won }) => sum + won, 0), 30);
+  for (const lead of leads) assert.deepEqual([Object.keys(lead), / /.test(lead.name)], [['name', 'points'], false], 'a first name or nickname and the points, nothing else');
   assert.deepEqual([after.reason, after.won, after.ready], ['week', 30, 0]);
   player = { ...player, tier: 'Gold' };
   const higher = await begin();

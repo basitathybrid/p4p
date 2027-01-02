@@ -94,7 +94,7 @@ test('The grandmaster sees which mini game is played most, and nobody else does'
   assert.deepEqual([body.totals.plays, body.totals.players, body.totals.points.value], [{ value: 10, change: 400 }, { value: 2, change: 100 }, 40]);
   assert.deepEqual([body.small.perPlayer, body.small.practice, body.small.claimed], [5, 1, 500]);
   // 75 seconds over the four games that have a time.
-  assert.ok([75, 76].includes(body.totals.seconds.value) && body.small.averageSeconds === 19, JSON.stringify(body.small));
+  assert.ok([75, 76].includes(body.totals.seconds.value) && body.small.averageSeconds === 19 && body.small.timed === 4, JSON.stringify(body.small));
   assert.ok(body.clock[20] >= 6 && body.clock.reduce((total, value) => total + value, 0) === 10);
   assert.deepEqual([body.trends.all.points.length, body.trends['gorilla-smash'].points[4], body.trends['perk-pop'].points[6].amount], [7, { at: addDays(today, -2), amount: 6 }, 1]);
   assert.deepEqual(body.players.map(({ name, plays, favorite, points, phone }) => [name, plays, favorite, points, phone]), [['Bob', 7, 'Gorilla Smash', 40, bob], ['Ann', 3, 'Knockout Kang', 0, ann]]);

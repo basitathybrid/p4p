@@ -36,6 +36,8 @@
 .an-body.is-loading { opacity: .55; }
 .an-period { color: #cdb7e6; font-size: .86rem; }
 .an-period b { color: #fff; }
+.app-shell .an-untimed { display: flex; align-items: flex-start; gap: 8px; margin: 0; color: #cdb7e6; font-size: .84rem; line-height: 1.45; }
+.an-untimed svg { flex: none; width: 17px; height: 17px; margin-top: 2px; color: #ffd76a; }
 
 .an-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
 .an-tiles > div, .an-card { border: 1.5px solid #a03fe0; border-radius: 16px; background: linear-gradient(170deg, #250a40, #12041f 55%, #1b0631); box-shadow: inset 0 0 18px rgba(170, 50, 250, .22), 0 0 12px rgba(150, 40, 240, .28); }

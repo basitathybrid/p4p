@@ -5,7 +5,7 @@ import { useState } from 'react'
 export const STAFF_SECTIONS = [
   { id: 'overview', title: 'Overview', tools: ['Home', 'Analytics'] },
   { id: 'requests', title: 'Requests & approvals', tools: ['Members Approval', 'Game Credit', 'Game Credit Requests', 'ID Verifications', 'Sign Up Problems', 'Lounge Reports', 'Incident Reports'] },
-  { id: 'players', title: 'Players & support', tools: ['Player Details', 'Double Accounts', 'Game Accounts', 'Sign Up Scanner', 'Support Chat', 'Send a Message'] },
+  { id: 'players', title: 'Players & support', tools: ['Player Details', 'Inactive Accounts', 'Game Accounts', 'Sign Up Scanner', 'Support Chat', 'Send a Message'] },
   { id: 'rewards', title: 'Rewards & promos', tools: ['Promos', 'Daily Spin', 'Monthly Leaderboard', 'Cashback', 'Daily Missions', 'Birthday Freeplay', 'Refer a Friend', 'Tier Configuration'] },
   { id: 'games', title: 'Games & content', tools: ['Home Banners', 'Arrange Games', 'Community Feed', 'Game Room Features'] },
   { id: 'money', title: 'Money & PayFe', tools: ['All Transactions', 'Game Credit Configuration', 'PayFe Sync'], closed: true },
