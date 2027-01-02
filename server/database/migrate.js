@@ -2562,6 +2562,26 @@ const MIGRATIONS = [
         ADD COLUMN explain_note VARCHAR(300) NULL, ADD COLUMN explanation VARCHAR(1000) NULL, ADD COLUMN explained_at TIMESTAMP NULL`);
     },
   },
+  {
+    // A request that waited 10 minutes for a supervisor (supervisorStrikes.js). supervisor_id 0: nobody was online.
+    id: '114_supervisor_strikes',
+    async up(conn) {
+      await conn.query(`CREATE TABLE IF NOT EXISTS supervisor_strikes (
+        id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+        kind VARCHAR(10) NOT NULL,
+        ref VARCHAR(60) NOT NULL,
+        game_room_id INT UNSIGNED NOT NULL,
+        supervisor_id BIGINT UNSIGNED NOT NULL,
+        staff_name VARCHAR(255) NOT NULL,
+        asked_at DATETIME NOT NULL,
+        created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        removed_at DATETIME NULL,
+        removed_by VARCHAR(255) NULL,
+        UNIQUE KEY uq_supervisor_strikes (kind, ref, supervisor_id),
+        KEY idx_supervisor_strikes_room (game_room_id, created_at)
+      )`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

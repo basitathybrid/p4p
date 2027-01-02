@@ -2,10 +2,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { useMasterAccess } from '../../bannerAccess'
 import config from '../../config'
 import { useRefreshes } from '../../live'
+import { useRoomFeatures } from '../../roomFeatures'
 import { staffToken } from '../../staffRole'
+import { long, when } from '../../strikeTimes'
 import { AppLayout } from '../layout/AppLayout'
 import { Icon } from '../ui/Icon'
 import { StaffTitle } from '../ui/PageTitle'
+import { RequestStrikes } from '../ui/RequestStrikes'
 import { RoomTabs } from '../ui/RoomTabs'
 import './GameCredit.css'
 import './Promos.css'
@@ -13,7 +16,8 @@ import './SupervisorMessages.css'
 import './SupervisorStrikes.css'
 
 // Chat Strikes: how fast each basic user (VA) answers players, and every time a player waited 5 minutes.
-// For the room's master account; a grandmaster reads every room's. The rules are in server/chatStrikes.js.
+// For the room's master account; a grandmaster reads every room's, and has the supervisors' strikes next to them
+// (RequestStrikes.jsx). The rules are in server/chatStrikes.js.
 const API = `${config.REST_API.Support.Base}/strikes`
 const RANGES = [[1, '24 hours'], [7, '7 days'], [30, '30 days']]
 
@@ -24,13 +28,6 @@ async function ask(path = '', method = 'GET') {
   return data
 }
 
-const when = (at) => new Date(at).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
-function long(seconds) {
-  if (seconds < 60) return `${seconds} sec`
-  const minutes = Math.floor(seconds / 60)
-  if (minutes < 10 && seconds % 60) return `${minutes} min ${seconds % 60} sec`
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`
-}
 const words = (strike) => strike.body?.trim() || (strike.fileType ? (strike.fileType.startsWith('image/') ? 'Photo' : strike.fileType.startsWith('video/') ? 'Video' : 'File') : '')
 
 function Person({ person, owner, open, onOpen }) {
@@ -81,7 +78,7 @@ function Strikes() {
   }
 
   return (
-    <div className="st-page">
+    <>
       {data.owner && <RoomTabs rooms={data.rooms} value={room} withAll={false} onChoose={(id) => { setRoom(id === room ? 'all' : id); setPerson(null) }} />}
       <div className="st-ranges" role="group" aria-label="Period">
         {RANGES.map(([value, label]) => <button key={value} type="button" aria-pressed={days === value} onClick={() => setDays(value)}>{label}</button>)}
@@ -112,18 +109,30 @@ function Strikes() {
         )}
         {hasMore && <div className="pm-actions"><button type="button" className="gc-primary" onClick={more}>Show older</button></div>}
       </section>
-    </div>
+    </>
   )
 }
 
 export function SupervisorStrikesPage() {
   const isMaster = useMasterAccess()
+  const { platformOwner } = useRoomFeatures('supervisor')
+  const [tab, setTab] = useState('vas')
   return (
     <AppLayout route="supervisor">
       <div className="page-header compact"><StaffTitle picture="strikes">Chat Strikes</StaffTitle></div>
       {isMaster === false
         ? <p className="staff-view-only-note"><Icon name="lock" /> Only the master account can see the strikes.</p>
-        : isMaster && <Strikes />}
+        : isMaster && (
+          <div className="st-page">
+            {platformOwner && (
+              <div className="st-ranges st-who" role="group" aria-label="Whose strikes">
+                <button type="button" aria-pressed={tab === 'vas'} onClick={() => setTab('vas')}>VAs</button>
+                <button type="button" aria-pressed={tab === 'supervisors'} onClick={() => setTab('supervisors')}>Supervisors</button>
+              </div>
+            )}
+            {platformOwner && tab === 'supervisors' ? <RequestStrikes ranges={RANGES} /> : <Strikes />}
+          </div>
+        )}
     </AppLayout>
   )
 }

@@ -25,10 +25,21 @@
 .st-strike > div { display: grid; gap: 3px; min-width: 0; }
 .st-strike.is-removed > div { opacity: .6; }
 .st-strike.is-removed strong { text-decoration: line-through; }
+.st-who { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.st-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.st-kinds li { display: grid; align-content: start; gap: 2px; min-width: 0; padding: 10px 14px; border: 1.5px solid rgba(160, 63, 224, .6); border-radius: 13px; background: #170a28; color: #fff; }
+.st-kinds b { font-size: 1.05rem; font-variant-numeric: tabular-nums; }
+.st-kinds small { color: #b9a5d3; font-size: .76rem; line-height: 1.35; }
+.st-person.st-boss { grid-template-columns: minmax(0, 1fr) auto; }
+.st-boss .st-strikes { text-align: right; }
+@media (max-width: 1100px) { .st-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) {
+  .st-kinds li { padding: 9px 11px; }
   .st-ranges { max-width: none; }
   .st-person { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.15fr); gap: 8px 10px; padding: 10px 12px; }
   .st-person .st-name { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
   .st-person { align-items: start; }
+  .st-person.st-boss { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .st-person.st-boss .st-name { grid-column: auto; display: grid; gap: 0; }
   .st-strikes b { font-size: .95rem; }
 }

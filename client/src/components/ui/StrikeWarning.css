@@ -1,0 +1,9 @@
+/* A supervisor's countdown to a strike (StrikeWarning.jsx), like the VAs' one in SupportChat.css. */
+.strike-warning { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; margin: 0 0 12px; padding: 8px 8px 8px 12px; border: 1.5px solid #f87171; border-radius: 13px; background: #4a1020; color: #fff; }
+.strike-warning > svg { width: 22px; height: 22px; color: #ffb3b3; }
+.app-shell .strike-warning p { min-width: 0; margin: 0; color: #fff; font-size: .9rem; line-height: 1.3; }
+.strike-warning b { display: block; }
+.strike-warning span { color: #ffd0d0; font-size: .82rem; overflow-wrap: anywhere; }
+.strike-warning time { color: #fff; font-weight: 800; font-variant-numeric: tabular-nums; }
+.app-shell .strike-warning a { display: inline-flex; align-items: center; min-height: 40px; box-sizing: border-box; padding: 6px 18px; border: 1.5px solid #c98bff; border-radius: 99px; background: linear-gradient(135deg, #8d32ff, #b04bff); color: #fff; font-size: .88rem; font-weight: 700; text-decoration: none; }
+.strike-warning a:focus-visible { outline: 2px solid #ffe08a; outline-offset: 2px; }

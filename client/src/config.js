@@ -39,6 +39,7 @@ const config = {
       Birthdays: `${ROOT_URL}birthday/birthdays`,
       ChangeBirthday: (phone) => `${ROOT_URL}birthday/birthdays/${encodeURIComponent(phone)}`,
     },
+    SupervisorStrikes: `${ROOT_URL}supervisor-strikes`,
     GameCredit: {
       Me: `${ROOT_URL}game-credit/me`,
       Request: `${ROOT_URL}game-credit/me/requests`,

@@ -48,6 +48,7 @@ const {
 const { getSupervisorProfile, setSupervisorProfileImage } = require('./services/supervisorProfileService');
 const { router: supportChatRouter, startChatRetention, playVideo } = require('./supportChat');
 const { startChatStrikes } = require('./chatStrikes');
+const supervisorStrikes = require('./supervisorStrikes');
 const { memberApprovals } = require('./memberApprovals');
 const { router: gameLoungeRouter, startPhotoCleaning } = require('./gameLounge');
 const { router: birthdayRouter, startBirthdayJobs, diditWebhook } = require('./birthdayFreeplay');
@@ -119,6 +120,7 @@ app.use('/api/phone-changes', phoneChange.staffRouter);
 app.use('/api/payfe-sync', payfeSyncRouter);
 app.get('/api/support-video/:token', playVideo);
 app.use('/api/support', requireFeature('support_chat'), lockPlayerChat, supportChatRouter);
+app.use('/api/supervisor-strikes', supervisorStrikes.router);
 app.use('/api/lounge/games/group-chat', requireFeature('group_chat'));
 // Reports, blocks and nicknames are shared by the lounge and the group chat.
 app.use('/api/lounge', (req, res, next) => (/^\/games\/group-chat(\/|$)/.test(req.path) ? next() : (/^\/games\//.test(req.path) ? requireFeature('game_lounge') : requireFeature('game_lounge', 'group_chat'))(req, res, next)), gameLoungeRouter);
@@ -2471,6 +2473,7 @@ async function startServer() {
   await startTierDayJobs();
   startChatRetention();
   startChatStrikes();
+  supervisorStrikes.startSupervisorStrikes();
   startFeedCleanup();
   signupProblems.startProblemCleanup();
   internetNumbers.startJobs();
