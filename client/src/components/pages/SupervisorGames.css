@@ -6,11 +6,13 @@
 .arrange-games .status-banner { margin: 0 18px 12px; padding: 9px 13px; border-radius: 11px; font-size: 13.5px; }
 .arrange-games-list { margin: 0; padding: 0; list-style: none; }
 .arrange-games-list li { display: flex; align-items: center; gap: 14px; min-width: 0; height: 64px; padding: 0 18px; border-top: 1px solid rgba(255, 255, 255, .07); }
-.arrange-games-list li:first-child { background: linear-gradient(90deg, rgba(245, 197, 66, .13), transparent 75%); }
+.arrange-games-list.has-first li:first-child { background: linear-gradient(90deg, rgba(245, 197, 66, .13), transparent 75%); }
 .arrange-games-number { flex: none; width: 14px; color: #a893d4; font-size: 14px; font-weight: 700; text-align: center; }
-.arrange-games-list li:first-child .arrange-games-number { color: #ffcf55; }
+.arrange-games-list.has-first li:first-child .arrange-games-number { color: #ffcf55; }
 .arrange-games-picture { flex: none; display: grid; place-items: center; width: 84px; height: 44px; padding: 3px; border-radius: 10px; background: #0d0420; }
 .arrange-games-picture img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.arrange-games-picture.is-square { width: 52px; height: 52px; padding: 0; overflow: hidden; }
+.arrange-games-picture.is-square img { object-fit: cover; object-position: 50% 15%; }
 .arrange-games-name { flex: 1; min-width: 0; color: #fff; font-size: 15px; line-height: 1.25; }
 .arrange-games-name b { display: block; font-weight: 650; overflow-wrap: anywhere; }
 .arrange-games-name small { display: block; margin-top: 1px; color: #ffcf55; font-size: 11.5px; }

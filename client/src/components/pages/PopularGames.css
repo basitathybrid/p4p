@@ -46,8 +46,6 @@
 
 .games-slider { position: relative; min-width: 0; width: 100%; }
 .mini-games-row, .big-games-row { display: grid; grid-auto-flow: column; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
-/* The free games go round: the row holds its cards twice. */
-.games-set { display: contents; }
 .mini-games-row::-webkit-scrollbar, .big-games-row::-webkit-scrollbar { display: none; }
 .mini-games-row { --gap: clamp(6px, 1.4vw, 16px); grid-auto-columns: max(56px, calc((100% - 3 * var(--gap)) / 4)); gap: var(--gap); max-width: 900px; margin: 0 auto; padding: 4px 1px; }
 .mini-game { position: relative; display: block; overflow: hidden; border: 1.5px solid #c561ff; border-radius: clamp(12px, 2vw, 20px); background: #1b0540; box-shadow: 0 0 7px #b13dff99; color: #ffd84f; text-decoration: none; scroll-snap-align: start; }

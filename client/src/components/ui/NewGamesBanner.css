@@ -1,0 +1,39 @@
+/* Every size follows the banner's own width (cqw), like the mini games banner above it. */
+.ng-banner { position: relative; box-sizing: border-box; width: 100%; min-width: 0; aspect-ratio: 1290 / 900; overflow: hidden; container-type: inline-size; border: 2px solid #e9b04a; border-radius: 19px; background: #110418; box-shadow: 0 0 6px rgba(255, 190, 70, .5), 0 0 20px rgba(255, 90, 60, .25); font-family: 'Manrope', Arial, sans-serif; }
+.dashboard-inner > .ng-banner { margin-bottom: 16px; }
+.ng-track { display: grid; grid-auto-flow: column; grid-auto-columns: 100%; height: 100%; overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.ng-track::-webkit-scrollbar { display: none; }
+.ng-again { display: contents; }
+.ng-slide { position: relative; isolation: isolate; display: block; min-width: 0; overflow: hidden; color: #fff; text-decoration: none; scroll-snap-align: start; scroll-snap-stop: always; -webkit-tap-highlight-color: transparent; }
+.ng-slide:focus-visible { outline: 3px solid #fff; outline-offset: -4px; border-radius: 17px; }
+.ng-slide img { position: absolute; inset: 0; z-index: -1; display: block; width: 100%; height: 100%; object-fit: cover; }
+/* The same small round dots as the top banner. */
+.ng-dots { position: absolute; bottom: .4cqw; left: 50%; display: flex; transform: translateX(-50%); }
+.ng-dots button { display: grid; place-items: center; width: 15px; height: 15px; padding: 0; border: 0; background: none; cursor: pointer; }
+.ng-dots button::before { width: 5px; height: 5px; border-radius: 50%; background: #fff; opacity: .45; content: ''; transition: opacity .2s ease; }
+.ng-dots button.is-active::before { opacity: 1; }
+.ng-dots button:focus-visible { outline: 2px solid #fff; outline-offset: -2px; border-radius: 50%; }
+.ng-words { position: absolute; bottom: 3.2cqw; left: 4cqw; display: grid; justify-items: start; gap: 1cqw; line-height: 1.1; }
+.ng-words b { position: absolute; bottom: 58cqw; left: 0; padding: .25em .7em; border-radius: .4em; background: linear-gradient(180deg, #ffe08a, #f5b32f); color: #3a0716; font-size: 3.3cqw; font-weight: 800; white-space: nowrap; }
+.ng-words strong { font-size: 4.3cqw; font-weight: 800; letter-spacing: -.02em; }
+.ng-words small { color: #f3c9b4; font-size: max(11px, 3.1cqw); font-weight: 600; }
+.ng-play { position: absolute; right: 4cqw; bottom: 3cqw; display: inline-flex; align-items: center; justify-content: center; gap: 1.6cqw; width: 36cqw; height: 9.4cqw; overflow: hidden; border-radius: 2.4cqw; background: linear-gradient(180deg, #fff0ae, #ffcf56 45%, #f0a52a); box-shadow: 0 .6cqw 0 #a4650f, 0 0 3.5cqw rgba(255, 150, 70, .5), inset 0 0 0 1px rgba(255, 255, 255, .5); color: #3a0716; font-size: 4.5cqw; font-weight: 800; line-height: 1; white-space: nowrap; }
+.ng-play svg { flex: none; width: .8em; height: .8em; }
+.ng-play::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 26%; background: linear-gradient(100deg, transparent, rgba(255, 255, 255, .45), transparent); transform: translateX(-130%); animation: ng-shine 5s ease-in-out infinite; }
+.ng-slide:active .ng-play { transform: scale(.98); }
+
+/* On the narrowest phones the words reach the middle: the dots go to the corner. */
+@container (max-width: 335px) { .ng-dots { top: 2cqw; right: 2.5cqw; bottom: auto; left: auto; transform: none; } }
+
+/* Tablets, phones held sideways and computers: the words on the left, the picture on the right. */
+@media (min-width: 700px) {
+  .ng-banner { aspect-ratio: 2000 / 620; }
+  .ng-words { top: 4.2cqw; bottom: auto; left: 3.4cqw; gap: .9cqw; }
+  .ng-words b { position: static; margin-bottom: .5cqw; font-size: max(10.5px, 1.45cqw); }
+  .ng-words strong { width: 30cqw; font-size: 4.1cqw; line-height: 1.02; }
+  .ng-words small { font-size: max(11.5px, 1.6cqw); }
+  .ng-play { right: auto; bottom: 3.4cqw; left: 3.4cqw; gap: 1cqw; width: 21cqw; height: max(32px, 4.7cqw); border-radius: 1.3cqw; font-size: max(14px, 2.1cqw); }
+}
+
+@keyframes ng-shine { 0%, 55% { transform: translateX(-130%); } 85%, 100% { transform: translateX(420%); } }
+@media (prefers-reduced-motion: reduce) { .ng-play::after { animation: none; } }

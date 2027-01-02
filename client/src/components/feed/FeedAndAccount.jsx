@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import dragon from '../../assets/dragon/coins.jpg'
+import dragon from '../../assets/dragon/coins.png'
 import { timeAgo } from '../../feedApi'
 import { isOn, isPathOn, useRoomFeatures } from '../../roomFeatures'
 import { Icon } from '../ui/Icon'
@@ -72,7 +72,7 @@ function Both() {
 function Account() {
   return (
     <Link to={ACCOUNT} className="fa-account">
-      <img src={dragon} alt="" width="800" height="720" className="fa-dragon" />
+      <img src={dragon} alt="" width="840" height="835" className="fa-dragon" />
       <span className="fa-title">Ready to <b>play?</b></span>
       <span className="fa-copy">Request an account to play,<br />earn points, and unlock rewards.</span>
       <span className="fa-go">Request account <Icon name="chevron" /></span>

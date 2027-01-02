@@ -40,7 +40,7 @@
 .fa-line i { position: absolute; top: 50%; left: 50%; width: calc(2.3 * var(--u)); height: calc(2.3 * var(--u)); background: linear-gradient(135deg, #ffe58f 50%, #f0a021 50%); transform: translate(-50%, -50%) rotate(45deg); }
 
 .fa .fa-account { position: relative; display: block; height: calc(35.5 * var(--u)); }
-.fa-dragon { position: absolute; top: calc(3 * var(--u)); left: calc(4 * var(--u)); width: calc(32.4 * var(--u)); height: auto; mix-blend-mode: lighten; -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 5%, #000 96%, transparent); mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent), linear-gradient(transparent, #000 5%, #000 96%, transparent); -webkit-mask-composite: source-in; mask-composite: intersect; }
+.fa-dragon { position: absolute; top: calc(1.4 * var(--u)); left: calc(3.2 * var(--u)); width: calc(33 * var(--u)); height: auto; }
 .fa-account::before { content: ''; position: absolute; top: 14%; bottom: 14%; left: calc(37.6 * var(--u)); width: max(1.5px, calc(.3 * var(--u))); background: linear-gradient(180deg, #c26bff, #8a3ae0 60%, transparent); }
 .fa-title { position: absolute; top: calc(4.4 * var(--u)); left: calc(41 * var(--u)); font-size: calc(5.35 * var(--u)); font-style: italic; font-synthesis: style; font-weight: 800; letter-spacing: .045em; word-spacing: .06em; line-height: 1.15; text-transform: uppercase; white-space: nowrap; }
 .fa-title b { padding-right: .1em; background: linear-gradient(180deg, #ffe98a, #f8a91d); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 800; }
