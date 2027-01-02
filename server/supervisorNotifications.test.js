@@ -40,7 +40,6 @@ test('verified sign-ups and supervisor notifications commit together, and failur
         calls.push('login');
         return [{}];
       }
-      if (sql.includes('game_room_id <> ?')) return [[]]; // in no other game room
       if (sql.includes('INSERT INTO applications')) {
         assert.deepEqual(params.slice(0, 2), ['19195550147', 1]);
         calls.push('membership');

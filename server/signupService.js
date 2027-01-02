@@ -10,7 +10,7 @@ const { keepClock } = require('./disableRule');
 const { isFeatureOn } = require('./roomFeatures');
 const { PROFILE_GAME, waitingFor, openRequest } = require('./accountRequests');
 const { beginCalmly, tryAgain } = require('./busyDatabase');
-const { lockLogin, playsElsewhere } = require('./oneRoom');
+const { lockLogin } = require('./oneRoom');
 
 const MAX_ATTEMPTS = 3;
 const MIN_PASSWORD_LENGTH = 8;
@@ -267,10 +267,12 @@ const signUpOnce = tryAgain(async (payload, { takeText }) => {
     );
     const memberships = await listMemberships(phone, conn);
     const inThisRoom = memberships.find((membership) => membership.gameRoomId === room.id);
-    const activeElsewhere = await playsElsewhere(conn, phone, room.id);
+    const activeElsewhere = memberships.some((membership) => membership.gameRoomId !== room.id && membership.status !== 'rejected');
 
     let code = 'OK';
     if (inThisRoom && inThisRoom.status !== 'rejected') code = 'PHONE_EXISTS';
+    // One login per phone: someone who already plays in another room signs in and joins
+    // this room from inside the app instead of making a second account.
     else if (activeElsewhere) code = 'ACCOUNT_EXISTS';
 
     if (code !== 'OK') {
@@ -397,11 +399,6 @@ const verifySignupOtp = tryAgain(async (phone, otpCode, twilioVerified = false, 
          last_game_room_id = VALUES(last_game_room_id), choose_room_on_login = 0`,
       [normalizedPhone, session.password_hash, gameRoomId],
     );
-    // Joined another room while the code was on its way. Nothing of this sign-up is kept.
-    if (await playsElsewhere(conn, normalizedPhone, gameRoomId)) {
-      await conn.rollback();
-      return { success: false, code: 'ACCOUNT_EXISTS' };
-    }
     await conn.query(
       `INSERT INTO applications (
          phone, game_room_id, profile_id, name, email, player_mobile_id, player_id,
@@ -449,7 +446,7 @@ const verifySignupOtp = tryAgain(async (phone, otpCode, twilioVerified = false, 
   }
 });
 
-// A player already signed in, whom no game room has any more, asks to join one. The room's staff approve it
+// A player already signed in asks to join another game room. The room's staff approve it
 // like a sign-up. Their name, email and socials are copied from their current membership.
 const joinGameRoom = tryAgain(async (phone, { roomCode, playerId, playerMobileId }, fromRoomId) => {
   const normalizedPhone = normalizePhone(phone);
@@ -485,10 +482,6 @@ const joinGameRoom = tryAgain(async (phone, { roomCode, playerId, playerMobileId
     if (existing && existing.status !== 'rejected') {
       await conn.rollback();
       return { success: false, code: existing.status === 'approved' ? 'ALREADY_MEMBER' : 'ALREADY_PENDING', gameRoom: room };
-    }
-    if (await playsElsewhere(conn, normalizedPhone, room.id)) {
-      await conn.rollback();
-      return { success: false, code: 'OTHER_ROOM' };
     }
     await conn.query(
       `INSERT INTO applications (
@@ -571,30 +564,12 @@ async function decideApplication(phone, gameRoomId, decision, reviewer) {
     }
   }
 
-  const conn = await db.getConnection();
-  let result;
-  try {
-    await beginCalmly(conn);
-    if (decision === 'approved' && application.status === 'pending_review') {
-      await lockLogin(conn, normalizedPhone);
-      if (await playsElsewhere(conn, normalizedPhone, gameRoomId, ['approved'])) {
-        await conn.rollback();
-        return { success: false, code: 'OTHER_ROOM', application };
-      }
-    }
-    [result] = await conn.query(
-      `UPDATE applications
-       SET status = ?, reviewed_at = NOW(), review_decision = ?, review_reviewer = ?
-       WHERE phone = ? AND game_room_id = ? AND status = 'pending_review'`,
-      [decision, decision, reviewer || 'Supervisor', normalizedPhone, gameRoomId],
-    );
-    await conn.commit();
-  } catch (error) {
-    await conn.rollback().catch(() => {});
-    throw error;
-  } finally {
-    conn.release();
-  }
+  const [result] = await db.query(
+    `UPDATE applications
+     SET status = ?, reviewed_at = NOW(), review_decision = ?, review_reviewer = ?
+     WHERE phone = ? AND game_room_id = ? AND status = 'pending_review'`,
+    [decision, decision, reviewer || 'Supervisor', normalizedPhone, gameRoomId],
+  );
   if (result.affectedRows && decision === 'approved') {
     await keepClock(db, normalizedPhone, gameRoomId);
     // Deposits PayFe already saved for this player now count for rewards.

@@ -83,13 +83,13 @@ export function SupervisorDoublesPage() {
         <div className="dbl-page">
           <p className="dbl-intro">
             {players.length
-              ? <><b>{players.length} {players.length === 1 ? 'player is' : 'players are'}</b> in more than one game room with the same phone number. Nobody new can be added to this list.</>
-              : 'No phone number is in more than one game room. Nothing to merge.'}
+              ? <><b>{players.length} {players.length === 1 ? 'player is' : 'players are'}</b> in more than one game room with the same phone number. That is fine: points and tier are separate in each game room. Use this page only if you want to move a player.</>
+              : 'No phone number is in more than one game room. Nothing to do here.'}
           </p>
           {players.length > 0 && (
             <>
               <details className="dbl-how">
-                <summary>How to merge a player</summary>
+                <summary>How to move a player into one game room</summary>
                 <ol>
                   <li>Tap <b>Assign game room</b> under the player and choose the room they keep.</li>
                   <li>Their points and the higher tier move there by themselves.</li>

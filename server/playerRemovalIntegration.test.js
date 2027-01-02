@@ -128,10 +128,7 @@ test('The master deletes a player from their own room, and nobody else loses any
   assert.equal(approve.status, 409);
   // Back again: a new request, no old points, and the old spin still counts as had.
   const { joinGameRoom } = require('./signupService');
-  // (One number can be in one room only now; this player was in two before that.)
-  await run("UPDATE applications SET status = 'rejected' WHERE phone = ? AND game_room_id = 1", [both]);
   assert.equal((await joinGameRoom(both, { roomCode: '7777777', playerMobileId: 'D77' }, 1)).success, true);
-  await run("UPDATE applications SET status = 'approved' WHERE phone = ? AND game_room_id = 1", [both]);
   await run("UPDATE applications SET status = 'approved' WHERE phone = ? AND game_room_id = 77", [both]);
   assert.ok((await leave('GET', both, 77)).body.points < had.points);
   assert.equal(await count('daily_spins', 'phone = ? AND game_room_id = 77', [both]), 1);

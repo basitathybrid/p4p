@@ -25,7 +25,10 @@ export function CustomerLoginPage() {
   const navigate = useNavigate()
   // From the home page's Chat button or a chat notification: straight to the chat once a game room is
   // chosen. The notification may say so while Face ID is already open.
-  const toChat = Boolean(useLocation().state?.chat)
+  const from = useLocation().state
+  const toChat = Boolean(from?.chat)
+  // From the sign-up form of another game room, which this number's account can add: { name, roomCode }.
+  const addRoom = from?.addRoom
   const chat = useRef(toChat)
   useEffect(() => { chat.current = toChat }, [toChat])
   const [form, setForm] = useState({ identifier: '', password: '' })
@@ -37,6 +40,7 @@ export function CustomerLoginPage() {
     const notice = window.sessionStorage.getItem('p4p_login_notice')
     if (notice) return { type: 'error', message: notice }
     // They left the sign-up page to read the text.
+    if (addRoom) return { type: 'success', message: `Log in, then add ${addRoom.name} to your account.` }
     return openSignup() ? { type: 'success', message: 'Your sign-up is waiting for the code from the text message.', signupLink: 'Enter the code' } : { type: 'idle', message: '' }
   })
   // Face or fingerprint opens by itself, once per visit to this page.
@@ -58,6 +62,7 @@ export function CustomerLoginPage() {
     // Every sign-in asks which game room to open (unless no room has the player as a member).
     const chooseRoom = data.role === 'customer' && Boolean(data.needsRoomChoice)
     askForGameRoom(chooseRoom, undefined, forChat)
+    if (addRoom && data.role === 'customer') return `/customer/join-room?room=${encodeURIComponent(addRoom.roomCode)}`
     return chooseRoom ? '/customer/choose-room' : forChat ? '/customer/chat' : '/customer'
   }
 

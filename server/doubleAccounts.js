@@ -1,6 +1,5 @@
-// Players with one phone number in more than one game room, for the grandmaster, who merges them by hand
-// (Damian, 2027-01-02: "we will manually merge"). Nobody new gets on this list (oneRoom.js), so it only gets
-// shorter. The tier is the one they earned or were given, without the free month. It reads only; points are added and players deleted on Player Details, as always.
+// Players with one phone number in more than one game room, for the grandmaster, who may move them
+// into one by hand (roomAssign.js). Being in several is allowed (oneRoom.js). The tier is the one they earned or were given, without the free month. It reads only; points are added and players deleted on Player Details, as always.
 const express = require('express');
 const db = require('./db');
 const { requireSupervisorAuth } = require('./auth');

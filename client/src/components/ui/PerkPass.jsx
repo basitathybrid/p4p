@@ -245,7 +245,7 @@ export function PerkPass({ application, tier, profileImage }) {
         <Popup className="pp-big" labelledBy="pp-big-title" onClose={() => setOpen('')}>
           <h2 id="pp-big-title">{first}’s Perk Pass</h2>
           <QrCode text={onScreen} label="My QR code" />
-          <p>A friend can scan this with their phone’s camera to join your game room.</p>
+          <p>A friend can scan this with their phone’s camera to join your game room. Staff of another game room can scan it to sign you up there.</p>
         </Popup>
       )}
     </div>

@@ -8,6 +8,3 @@ export function findDoubles(players, text) {
     return words.every((word) => all.includes(word)) || (digits.length > 2 && !/[a-z]/i.test(text) && String(player.phone).includes(digits))
   })
 }
-
-// One phone number, one game room (Damian, 2027-01-02): only a player whom no room has can still add one.
-export const mayAddRoom = (rooms) => !rooms.some((room) => room.status !== 'rejected')

@@ -63,13 +63,7 @@ test('Sign Up Scanner, from the pass on the screen to the waiting list', { skip:
   assert.equal((await scan(`https://x.test/signup?ref=ZZZZZZ9&t=${passMark('ZZZZZZ9')}`)).body.code, 'NOT_A_PASS');
   assert.equal(await one('SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ?', [phone, room.id]), undefined);
 
-  // One phone number, one game room: a player of another room is refused, without its name.
-  const taken = await scan(onScreen);
-  assert.deepEqual([taken.status, taken.body.code, JSON.stringify(taken.body).includes(phone)], [409, 'OTHER_ROOM', false]);
-  assert.equal(await one('SELECT 1 AS found FROM applications WHERE phone = ? AND game_room_id = ?', [phone, room.id]), undefined);
-
-  // That room turned them down since. Added, still waiting for approval, and both sides hear about it.
-  await db.query("UPDATE applications SET status = 'rejected' WHERE phone = ? AND game_room_id = 1", [phone]);
+  // Added, still waiting for approval, and both sides hear about it.
   assert.deepEqual((await call('GET', '/supervisor/scan', token)).body.room, { name: 'Scan Room', roomCode: '7000401' });
   const added = await scan(onScreen);
   assert.deepEqual([added.status, added.body.result, added.body.player, added.body.turnedDownBefore], [201, 'added', { name: 'Scan Test', phone }, false]);
@@ -87,5 +81,5 @@ test('Sign Up Scanner, from the pass on the screen to the waiting list', { skip:
   assert.deepEqual(both.map(({ body }) => body.result).sort(), ['added', 'waiting']);
   assert.equal(both.find(({ body }) => body.result === 'added').body.turnedDownBefore, true);
   // The player's first room is untouched.
-  assert.equal((await one('SELECT status FROM applications WHERE phone = ? AND game_room_id = 1', [phone])).status, 'rejected');
+  assert.equal((await one('SELECT status FROM applications WHERE phone = ? AND game_room_id = 1', [phone])).status, 'approved');
 });

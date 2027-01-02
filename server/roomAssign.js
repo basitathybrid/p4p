@@ -1,6 +1,6 @@
 // The grandmaster puts a player in a game room himself, and then deletes their other account (Damian,
 // 2027-01-02: "Add a button that allows me to assign gamerooms to players. Only on grandmaster account. Then I
-// can assign them and delete other account"). The one way around "one phone number, one game room" (oneRoom.js).
+// can assign them and delete other account"). A player can also add a room themselves (oneRoom.js); this moves them.
 // What the player had elsewhere comes along, since deleting the other account erases it: their points, the
 // higher tier, the $25 that unlocks claims, and their verified birthday. Deposits stay where they were made.
 const express = require('express');

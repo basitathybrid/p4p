@@ -238,7 +238,7 @@ export function CustomerSignupPage() {
         } else if (data.code === 'INVALID_REFERRAL_CODE') {
           setFieldErrors({ referralCode: data.message })
         } else if (data.code === 'ACCOUNT_EXISTS') {
-          setStatus({ type: 'error', message: data.message, loginLink: true })
+          setStatus({ type: 'error', message: data.message, loginLink: true, addRoom: data.gameRoom })
         } else {
           setStatus({ type: 'error', message: data.message || 'Unable to send OTP.' })
         }
