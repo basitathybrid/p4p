@@ -15,6 +15,7 @@ const KINDS = [
   { kind: 'accounts', label: 'Game accounts', note: 'A player asked for a game account', path: '/supervisor/game-accounts' },
   { kind: 'chat', label: 'Chat messages', note: 'A player wrote and nobody has read it yet', path: '/supervisor/chat' },
   { kind: 'help', label: 'Calls for a manager', note: 'A VA needs your help in a chat', path: '/supervisor/chat' },
+  { kind: 'explain', label: 'Explanations', note: 'The grandmaster asks why a case took long', path: '/supervisor/incident-reports' },
   { kind: 'incidents', label: 'Incident reports', note: 'A manager wrote what happened in a chat', path: '/supervisor/incident-reports', masterOnly: true },
   { kind: 'birthday', label: 'Birthday Freeplay', note: 'A birthday today, or an ID to check', path: '/supervisor/birthday-freeplay' },
   { kind: 'referrals', label: 'Referral bonuses', note: 'A bonus is ready for your approval', path: '/supervisor/referrals' },

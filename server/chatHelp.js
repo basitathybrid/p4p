@@ -8,6 +8,7 @@ const { isOwnerRequest } = require('./roomFeatures');
 const { roomIdsOf, staffRooms } = require('./staffRooms');
 const { notifySupervisors } = require('./notificationService');
 const { requestRoomId } = require('./gameRooms');
+const { addExplanations, forOwner, COLUMNS: EXPLAIN_COLUMNS } = require('./reportExplanations');
 
 // Loaded when it is needed: masterOnly.js itself needs the chat's file.
 const requireMaster = (req, res, next) => require('./masterOnly').requireMaster(req, res, next);
@@ -68,6 +69,7 @@ async function tellMasters({ connection, gameRoomId, helpId, by }) {
 // Inside the chat's own router, after its sign-in checks. `changed(req)` refreshes open chats.
 function addChatHelp(router, { authorizeConversation, changed }) {
   const json = express.json({ limit: '12kb' });
+  addExplanations(router);
   const chatOf = (req) => ({ phone: req.chatPhone || null, sessionId: req.chatSessionId || null, roomId: req.chatRoomId });
 
   router.post('/conversations/:phone/help', authorizeConversation, json, async (req, res) => {
@@ -218,7 +220,7 @@ function addChatHelp(router, { authorizeConversation, changed }) {
       const [[rows], [people]] = await Promise.all([
         db.query(
           `SELECT h.id, h.player_name AS player, h.asked_by_name AS askedBy, h.note, h.status, h.issue, h.actions, h.finished_by_name AS finishedBy,
-             UNIX_TIMESTAMP(h.created_at) AS askedAt, UNIX_TIMESTAMP(h.finished_at) AS finishedAt, h.game_room_id AS roomId, room.name AS room
+             UNIX_TIMESTAMP(h.created_at) AS askedAt, UNIX_TIMESTAMP(h.finished_at) AS finishedAt, h.game_room_id AS roomId, room.name AS room${owner ? `, ${EXPLAIN_COLUMNS}` : ''}
            FROM chat_help_requests h JOIN game_rooms room ON room.id = h.game_room_id
            WHERE ${room[0]} AND h.id < ?${staff ? ' AND h.asked_by_name = ?' : ''} ORDER BY h.id DESC LIMIT ${PAGE + 1}`,
           [...room[1], before, ...(staff ? [staff] : [])],
@@ -228,7 +230,12 @@ function addChatHelp(router, { authorizeConversation, changed }) {
       return res.json({
         success: true, owner, hasMore: rows.length > PAGE,
         people: people.map((person) => ({ name: person.name, calls: Number(person.calls) })),
-        reports: rows.slice(0, PAGE).map(({ roomId: itsRoom, ...row }) => ({ ...row, id: Number(row.id), askedAt: ms(row.askedAt), finishedAt: ms(row.finishedAt), here: Number(itsRoom) === roomId })),
+        reports: rows.slice(0, PAGE).map((row) => ({
+          id: Number(row.id), player: row.player, askedBy: row.askedBy, note: row.note, status: row.status, issue: row.issue, actions: row.actions, finishedBy: row.finishedBy,
+          room: row.room, askedAt: ms(row.askedAt), finishedAt: ms(row.finishedAt), here: Number(row.roomId) === roomId,
+          // Asking why a case took long is between the grandmaster and the supervisor.
+          ...(owner ? forOwner(row, req.user.id) : {}),
+        })),
       });
     } catch (error) {
       console.error('list incident reports failed:', error);

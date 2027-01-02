@@ -65,6 +65,10 @@ const TASKS = {
     value: (row) => idOf(row, 'helpId'),
     open: "SELECT id AS value FROM chat_help_requests WHERE ? > 0 AND id IN (?) AND status = 'open'",
   },
+  explanations: {
+    value: (row) => idOf(row, 'helpId'),
+    open: 'SELECT id AS value FROM chat_help_requests WHERE ? > 0 AND id IN (?) AND explain_asked_at IS NOT NULL AND explained_at IS NULL',
+  },
   internetNumbers: {
     value: () => 1,
     open: `SELECT 1 AS value FROM applications a JOIN phone_kinds k ON k.number = a.phone AND k.line_type = 'nonFixedVoip'
@@ -84,7 +88,7 @@ const TASKS = {
 
 const BY_KIND = {
   signup: 'players', player_details: 'players', game_credit: 'claims', game_account: 'accounts', birthday_id: 'ids',
-  birthday_freeplay_day: 'birthdays', referral: 'referrals', feed_pending: 'posts', phone_change: 'phones', lounge_report: 'loungeReports', chat_help: 'helps',
+  birthday_freeplay_day: 'birthdays', referral: 'referrals', feed_pending: 'posts', phone_change: 'phones', lounge_report: 'loungeReports', chat_help: 'helps', explain_report: 'explanations',
   gameroom_request: 'gamerooms', internet_numbers: 'internetNumbers', feature_request: 'features',
 };
 

@@ -13,7 +13,18 @@
 .ir-chat { display: inline-flex; align-items: center; justify-self: start; gap: 7px; min-height: 36px; color: #ffd95a; font-size: .86rem; font-weight: 700; text-decoration: none; }
 .ir-chat svg { width: 17px; height: 17px; }
 .fr-head em.is-cancelled { color: #cdb7e6; }
+.ir-list .ir-ask { justify-self: start; min-height: 40px; margin-top: 4px; padding: 0 18px; font-size: .88rem; }
+.ir-explain { display: grid; gap: 3px; padding: 9px 12px; border: 1px solid #f5c542; border-radius: 11px; background: rgba(74, 27, 134, .35); }
+.ir-explain b { color: #ffd86b; font-size: .84rem; }
+.ir-list .ir-explain p { color: #f1e8fc; font-size: .9rem; line-height: 1.45; white-space: pre-line; }
+.ir-answer { display: grid; gap: 7px; margin-top: 4px; }
+.ir-answer label { color: #fff; font-size: .9rem; font-weight: 700; }
+.ir-answer textarea { box-sizing: border-box; width: 100%; min-height: 92px; padding: 10px 13px; border: 1.5px solid rgba(245, 197, 66, .6); border-radius: 12px; background: #170a28; color: #fff; font: inherit; font-size: 16px; line-height: 1.45; resize: vertical; }
+.ir-answer textarea::placeholder { color: #a993c4; }
+.ir-answer textarea:focus { outline: 2px solid #ffe08a; outline-offset: 1px; }
+.ir-answer .gc-primary { justify-self: start; }
 @media (max-width: 640px) {
+  .ir-list :is(.ir-ask, .ir-answer .gc-primary) { justify-self: stretch; }
   .ir-top { flex-direction: column; align-items: stretch; }
   .ir-top .mm-field { width: auto; }
   .ir-list dl { grid-template-columns: minmax(0, 1fr); }

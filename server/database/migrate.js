@@ -2552,6 +2552,16 @@ const MIGRATIONS = [
       await conn.query("INSERT IGNORE INTO game_room_features (game_room_id, feature_key, enabled) SELECT id, 'weekend_away', 1 FROM game_rooms WHERE id = 1");
     },
   },
+  {
+    // A grandmaster asks the supervisor why a case took long, and the answer (reportExplanations.js).
+    id: '113_report_explanations',
+    async up(conn) {
+      const [columns] = await conn.query("SELECT 1 FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'chat_help_requests' AND column_name = 'explain_asked_at' LIMIT 1");
+      if (!columns.length) await conn.query(`ALTER TABLE chat_help_requests
+        ADD COLUMN explain_asked_at TIMESTAMP NULL, ADD COLUMN explain_asked_by_id BIGINT UNSIGNED NULL, ADD COLUMN explain_asked_by_name VARCHAR(255) NULL,
+        ADD COLUMN explain_note VARCHAR(300) NULL, ADD COLUMN explanation VARCHAR(1000) NULL, ADD COLUMN explained_at TIMESTAMP NULL`);
+    },
+  },
 ];
 
 async function migrateDatabase() {

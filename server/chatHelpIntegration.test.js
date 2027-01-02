@@ -125,4 +125,36 @@ test('A basic user calls a manager, who writes what happened for the master', { 
   assert.deepEqual([again.status, again.body.message], [409, 'ch-manager already finished this one.']);
   assert.deepEqual((({ status, finishedBy }) => [status, finishedBy])((await call('GET', `/help/${takenBack}`, master.token)).body), ['done', 'ch-manager']);
   assert.equal((await call('GET', '/incident-reports?staff=ch-va', master.token)).body.reports[0].status, 'done');
+
+  // A case that took long: a grandmaster asks the supervisor who solved it to explain, once.
+  await db.query('DELETE FROM notifications');
+  await db.query("UPDATE chat_help_requests SET created_at = NOW() - INTERVAL 92 MINUTE WHERE id = ?", [takenBack]);
+  const explain = (token, id = takenBack, body = { note: 'Why so long?' }) => call('POST', `/help/${id}/explain`, token, body);
+  const mine = async (token) => (await call('GET', '/explanations', token)).body.explanations;
+  const answer = (token, text = 'The player was away for an hour.') => call('POST', `/help/${takenBack}/explanation`, token, { answer: text });
+  const seen = async (token) => (await call('GET', '/incident-reports', token)).body.reports.find((item) => item.id === Number(takenBack));
+  for (const token of [master.token, manager.token, otherMaster.token, va, player]) assert.equal((await explain(token)).status, 403);
+  assert.equal((await explain(owner.token, row.id)).status, 409); // solved at once
+  assert.equal((await explain(owner.token, 999999)).status, 404);
+  assert.equal((await explain(owner.token, takenBack, { note: 'x'.repeat(301) })).status, 400);
+  assert.equal((await answer(manager.token)).status, 404); // nobody asked yet
+  assert.deepEqual([(await seen(owner.token)).canAsk, (await seen(owner.token)).explain, (await seen(master.token)).canAsk], [true, null, undefined]);
+  assert.deepEqual((await Promise.all([explain(owner.token), explain(owner.token)])).map((sent) => sent.status).sort(), [200, 409]);
+  const asked = await bells('chat-help:explain:%');
+  assert.deepEqual(asked.map((bell) => [bell.id, bell.url]), [[manager.id, `/supervisor/incident-reports?explain=${takenBack}`]]);
+  assert.match(asked[0].message, /Why so long\?/);
+  assert.deepEqual([(await mine(manager.token)).map((item) => [item.id, item.note]), await mine(master.token), await mine(owner.token)], [[[Number(takenBack), 'Why so long?']], [], []]);
+  for (const token of [va, player]) assert.equal((await call('GET', '/explanations', token)).status, 403);
+  // The alert waits for the answer, which only the supervisor who was asked can write.
+  const { clearDoneTasks } = require('./doneTasks');
+  assert.equal(await clearDoneTasks(manager.id, 1), 0);
+  for (const [token, status] of [[master.token, 404], [owner.token, 404], [va, 403], [player, 403]]) assert.equal((await answer(token)).status, status);
+  for (const text of ['', ' busy ', 'x'.repeat(1001)]) assert.equal((await answer(manager.token, text)).status, 400);
+  assert.deepEqual((await Promise.all([answer(manager.token), answer(manager.token)])).map((sent) => sent.status).sort(), [200, 409]);
+  assert.equal(await clearDoneTasks(manager.id, 1), 1);
+  assert.deepEqual(await mine(manager.token), []);
+  assert.deepEqual((await bells('chat-help:explained:%')).map((bell) => bell.id), [owner.id]);
+  const told = await seen(owner.token);
+  assert.deepEqual([told.canAsk, told.explain.note, told.explain.answer], [false, 'Why so long?', 'The player was away for an hour.']);
+  assert.equal(JSON.stringify(await seen(master.token)).includes('away for an hour'), false);
 });

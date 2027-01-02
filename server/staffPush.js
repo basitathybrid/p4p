@@ -28,7 +28,8 @@ const KINDS = {
   accounts: { events: /^game-account:new:/, one: 'game account request', many: 'game account requests', url: '/supervisor/game-accounts' },
   chat: { events: null, one: 'chat message', many: 'chat messages', url: '/supervisor/chat' },
   help: { events: /^chat-help:new:/, one: 'call for a manager', many: 'calls for a manager', url: '/supervisor/chat' },
-  incidents: { events: /^chat-help:report:/, one: 'incident report', many: 'incident reports', url: '/supervisor/incident-reports' },
+  explain: { events: /^chat-help:explain:/, one: 'explanation to write', many: 'explanations to write', url: '/supervisor/incident-reports' },
+  incidents: { events: /^chat-help:(report|explained):/, one: 'incident report', many: 'incident reports', url: '/supervisor/incident-reports' },
   birthday: { events: /^birthday-(freeplay-day|id|id-check):/, one: 'birthday', many: 'birthdays', url: '/supervisor/birthday-freeplay' },
   referrals: { events: /^referral:\d+:approve:/, one: 'referral bonus', many: 'referral bonuses', url: '/supervisor/referrals' },
   phones: { events: /^phone-change:new:/, one: 'phone number to approve', many: 'phone numbers to approve', url: '/supervisor/approvals' },
@@ -112,19 +113,21 @@ async function openNotices(supervisorIds) {
     const [found] = await db.query(sql, [values]);
     return new Set(found.map((row) => String(row.value)));
   };
-  const [players, claims, accounts, referrals, phones, helps] = await Promise.all([
+  const [players, claims, accounts, referrals, phones, helps, explanations] = await Promise.all([
     waiting('players', 'phone', "SELECT CONCAT(phone, '@', game_room_id) AS value FROM applications WHERE phone IN (?) AND status = 'pending_review' AND left_at IS NULL"),
     waiting('claims', 'requestId', "SELECT id AS value FROM game_credit_requests WHERE id IN (?) AND status = 'pending'"),
     waiting('accounts', 'requestId', "SELECT id AS value FROM game_account_requests WHERE id IN (?) AND status = 'pending'"),
     waiting('referrals', 'referralId', "SELECT id AS value FROM referrals WHERE id IN (?) AND status = 'waiting' AND qualified_at_utc IS NOT NULL"),
     waiting('phones', 'requestId', "SELECT id AS value FROM player_phone_changes WHERE id IN (?) AND status = 'pending'"),
     waiting('help', 'helpId', "SELECT id AS value FROM chat_help_requests WHERE id IN (?) AND status = 'open'"),
+    waiting('explain', 'helpId', 'SELECT id AS value FROM chat_help_requests WHERE id IN (?) AND explain_asked_at IS NOT NULL AND explained_at IS NULL'),
   ]);
   return notices.filter((notice) => {
     if (notice.kind === 'players') return players.has(`${notice.phone}@${notice.aboutRoom}`);
     if (notice.kind === 'claims') return claims.has(String(notice.requestId));
     if (notice.kind === 'accounts') return accounts.has(String(notice.requestId));
     if (notice.kind === 'help') return helps.has(String(notice.helpId));
+    if (notice.kind === 'explain') return explanations.has(String(notice.helpId));
     if (notice.kind === 'phones') return phones.has(String(notice.requestId));
     return notice.kind !== 'referrals' || referrals.has(String(notice.referralId));
   });
