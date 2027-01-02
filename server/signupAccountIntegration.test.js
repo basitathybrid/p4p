@@ -9,6 +9,7 @@ test('A new player asks for an account while signing up', { skip: !ready && 'nee
   process.env.JWT_SECRET ||= 'signup-account-secret';
   const db = require('./db');
   const { app } = require('./index');
+  require('./requestHours').now = () => new Date('2027-01-06T17:00:00Z'); // never in the closed weekend nights
   const { signCustomerToken, signSupervisorToken } = require('./auth');
   const { createSignupSession, verifySignupOtp, resetSignupState } = require('./signupService');
   const one = async (sql, params) => (await db.query(sql, params))[0][0];

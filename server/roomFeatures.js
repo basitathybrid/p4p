@@ -18,6 +18,7 @@ const FEATURES = [
   { key: 'daily_missions', label: 'Daily Missions', description: 'Missions players complete for reward points.', givesRewards: true },
   { key: 'game_credit', label: 'Game Credit', description: 'Players trade their points for game credit.' },
   { key: 'game_accounts', label: 'Game Account Requests', description: 'Players ask the staff for an account in a game, from the banner on their home page.' },
+  { key: 'weekend_away', label: 'Weekend away message', description: 'No game account and game credit requests from 10 PM to 10 AM on Fridays and Saturdays, US Eastern. Players see when they can ask again. Forms your team sends in the chat still work.', offAtFirst: true },
   { key: 'birthday_freeplay', label: 'Birthday Freeplay', description: 'Birthday freeplay and the ID check that comes with it.', givesRewards: true },
   { key: 'referrals', label: 'Refer a Friend', description: 'Players invite friends and get points when the friend signs up and deposits.', givesRewards: true },
   { key: 'promos', label: 'Promos', description: 'The first players bonus, the happy hour, the login bonus, the comment reward and the Referral Championship. Switching this off also ends a promo that is on.', givesRewards: true },
@@ -35,7 +36,7 @@ const FEATURES = [
   { key: 'gorilla_show', label: 'Freeplay Kingz gorilla', description: 'The gorilla king jumps out of the game room logo when a player opens the room from the list, and breaks the glass. When a signed-in player opens the app, he leaps out of the banner and back into it; when the app was left open, again after 3 hours. A tap skips him. Only Freeplay Kingz has him.', offAtFirst: true, onlyRoom: DEFAULT_GAME_ROOM_ID },
   { key: 'diamond_show', label: 'Diamond unlocked show', description: 'The gorilla king on his throne fills the screen, one time, when a player of Freeplay Kingz becomes Diamond. It cannot be skipped. Only Freeplay Kingz has it.', onlyRoom: DEFAULT_GAME_ROOM_ID },
   // The owner, 2026-12-30: "these games should be put on fk only for now". Without `onlyRoom` every game room could have them.
-  { key: 'free_games', label: 'Free points games', description: 'Knockout Kang, Gorilla Smash, Perk Pop and Stella’s Magic Rose on the Games page. Players win points in them, up to a weekly limit for their tier.', givesRewards: true, onlyRoom: DEFAULT_GAME_ROOM_ID },
+  { key: 'free_games', label: 'Free points games', description: 'Knockout Kang, Gorilla Smash, Perk Pop, Stella’s Magic Rose, Candy Cartel and Ring Queenz on the Games page. Players win points in them, up to a weekly limit for their tier.', givesRewards: true, onlyRoom: DEFAULT_GAME_ROOM_ID },
   { key: 'welcome_month', label: 'Free Tier', description: 'Every player at least Silver, Gold or Diamond for some days or months, like Diamond Welcome Month.', givesRewards: true },
 ];
 // `onlyRoom`: made for one game room (Damian's gorilla is for Freeplay Kingz only, 2026-12-30). It is never on in another.

@@ -72,6 +72,74 @@ test('Free games: points are counted by the server, up to the week’s limit', {
   assert.equal((await call('PUT', 'mini-games/settings', master, on)).status, 200);
   assert.equal((await call('GET', 'mini-games/me', mine)).body.week.left, 1000);
 
+  {
+    // Candy Cartel works like Stella's Magic Rose below: a finished round is 50 points, and only its own spins.
+    const Candy = require('./games/candyEngine');
+    const sweet = (seed) => {
+      const random = Candy.dice(seed);
+      let [state, spins] = [Candy.fresh(), ''];
+      while (!state.end) {
+        const bet = state.paid && state.balance ? [...Candy.BETS].reverse().find((one) => one <= Math.max(1, state.balance / 5)) : 0;
+        const power = state.power ? 'boost' : null;
+        state = Candy.play({ ...state, ready: 0 }, bet, power, 1, random);
+        spins += Candy.letter(bet, power);
+      }
+      return spins;
+    };
+    const send = async (run, moves) => (await report(run, { moves, ended: true })).body.added;
+    const started = async (game, level) => (await call('POST', 'mini-games/runs', mine, { game, level })).body;
+    const candy = await started('candy-cartel');
+    assert.equal(await send(candy.run, sweet(candy.seed)), 0, 'too fast');
+    for (const wrong of [sweet(candy.seed + 1), sweet(candy.seed).slice(0, -1), 'a'.repeat(300)]) {
+      const { run } = await started('candy-cartel');
+      await age(run, 3600);
+      assert.equal(await send(run, wrong), 0);
+    }
+    const round = await started('candy-cartel');
+    await age(round.run, 3600);
+    assert.equal(await send(round.run, sweet(round.seed)), 50);
+    assert.deepEqual([(await started('candy-cartel')).run, (await started('candy-cartel')).done], [null, true]);
+
+    // Ring Queenz: a rival beaten gives 10 points, once a week. The server fights the same fight again.
+    const Ring = require('./games/ringEngine');
+    const fought = (seed, rank) => {
+      const fight = Ring.fight(seed, rank);
+      const moves = [];
+      while (!fight.bout().result) {
+        moves.push(Ring.think(fight.bout(), 10, 1, () => 0.5));
+        fight.step(moves.at(-1));
+      }
+      return { moves, won: fight.bout().result === 1 };
+    };
+    const beat = async (rank) => {
+      for (;;) {
+        const begun = await started('ring-queenz', rank);
+        const { moves, won: really } = fought(begun.seed, rank);
+        if (really) return { ...begun, moves };
+        await age(begun.run, 600);
+        assert.equal(await send(begun.run, moves), 0, 'a lost fight');
+      }
+    };
+    for (const level of [0, 11, 'x', null]) assert.equal((await call('POST', 'mini-games/runs', mine, { game: 'ring-queenz', level })).status, 400);
+    const won3 = await beat(3);
+    assert.equal(await send(won3.run, won3.moves), 0, 'too fast');
+    for (const wrong of [(moves) => moves.slice(0, -1), (moves) => [99, ...moves], (moves) => moves.map(String), (moves) => [14, 14, ...moves], () => [null], () => [[0, 1]], () => 'aaaa']) {
+      const begun = await beat(3);
+      await age(begun.run, 600);
+      assert.equal(await send(begun.run, wrong(begun.moves)), 0, String(wrong));
+    }
+    const second = await beat(3);
+    await age(second.run, 600);
+    assert.deepEqual(await Promise.all(Array.from({ length: 5 }, () => send(second.run, second.moves))).then((all) => all.sort()), [0, 0, 0, 0, 10]);
+    assert.deepEqual([(await started('ring-queenz', 3)).run, (await started('ring-queenz', 3)).levels], [null, [3]]);
+    // The moves of one rival say nothing about a stronger one.
+    const third = await started('ring-queenz', 9);
+    await age(third.run, 600);
+    assert.equal(await send(third.run, second.moves), 0);
+    assert.equal((await call('GET', 'mini-games/me', mine)).body.week.won, 60);
+    await db.query("DELETE FROM mini_game_runs WHERE game IN ('candy-cartel', 'ring-queenz')");
+  }
+
   // Stella's Magic Rose: once a day a finished run is 50 points. The server gives the luck and plays the spins again.
   const Stella = require('./games/stellaEngine');
   const STELLA = 'stellas-magic-rose';

@@ -9,6 +9,7 @@ test('The $25 rules, in everything that gives something free', { skip: !ready &&
   process.env.JWT_SECRET ||= 'bonus-integration-secret';
   const db = require('./db');
   const { app } = require('./index');
+  require('./requestHours').now = () => new Date('2027-01-06T17:00:00Z'); // never in the closed weekend nights
   const { signCustomerToken, signSupervisorToken } = require('./auth');
   const { createSignupSession, verifySignupOtp, resetSignupState } = require('./signupService');
   const { getPointsSummary } = require('./gameCredit');

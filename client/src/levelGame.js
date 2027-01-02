@@ -3,7 +3,7 @@ import { menuNote, resultNote } from './gamePoints.js'
 const WAITS_MS = [1500, 4000, 8000]
 
 // A free game of levels (Perk Pop): it asks for a level, the server deals the board; a won level's moves go
-// to the server, which plays them again and gives the point (server/miniGames.js). Stella's Magic Rose works the same, with one prize a day. Every question gets an answer.
+// to the server, which plays them again and gives the point (server/miniGames.js). Ring Queenz works the same, with a rival for a level; Stella's Magic Rose and Candy Cartel too, with one prize a day. Every question gets an answer.
 export function levelGame({ levels, start, report, onWeek = () => {}, wait = (ms) => new Promise((done) => setTimeout(done, ms)) }) {
   const failed = (type) => (problem) => ({
     message: problem.status ? problem.message : `${type === 'won' ? 'Your point could not be saved.' : 'We could not reach Play4Perks, so this round gives no point.'} Please check your internet.`,

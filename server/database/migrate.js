@@ -2545,6 +2545,13 @@ const MIGRATIONS = [
       )`);
     },
   },
+  {
+    // The weekend nights without requests (requestHours.js) are for Damian's game room, Freeplay Kingz; the others can switch them on.
+    id: '112_weekend_away',
+    async up(conn) {
+      await conn.query("INSERT IGNORE INTO game_room_features (game_room_id, feature_key, enabled) SELECT id, 'weekend_away', 1 FROM game_rooms WHERE id = 1");
+    },
+  },
 ];
 
 async function migrateDatabase() {

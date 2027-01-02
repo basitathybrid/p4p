@@ -12,9 +12,9 @@
 //   - a run is started here, belongs to one player and one game, and starting another one ends it;
 //   - points count only as fast as the game can really give them, measured with the server's clock;
 //   - a run gives at most the game's own maximum, a week at most the tier's limit;
-//   - a game of levels (Perk Pop) is not believed at all: the server deals the board, gets the player's moves
-//     and plays them again itself. A level gives its point once a week;
-//   - a game with one prize a day (Stella's Magic Rose) works the same way: the server gives the luck of the run and
+//   - a game of levels (Perk Pop, Ring Queenz) is not believed at all: the server deals the board, gets the player's
+//     moves and plays them again itself, in Ring Queenz with the rival's answers. A level gives its points once a week;
+//   - a game with one prize a day (Stella's Magic Rose, Candy Cartel) works the same way: the server gives the luck of the run and
 //     plays its spins again. The days of the week are its levels, so a day gives its prize once;
 //   - the rules for everything free (bonusRules.js) come first: the $25 unlock and Bronze's $25 in 30 days.
 const crypto = require('crypto');
@@ -29,6 +29,8 @@ const { bonusStatus, dayText, heldBy, refusal } = require('./bonusRules');
 const { shownName } = require('./leaderboard');
 const PerkPop = require('./games/perkPopEngine');
 const Stella = require('./games/stellaEngine');
+const Candy = require('./games/candyEngine');
+const Ring = require('./games/ringEngine');
 const { addDays, easternDateString, easternIso } = require('./easternTime');
 
 const TIERS = ['Bronze', 'Silver', 'Gold', 'Diamond'];
@@ -49,6 +51,10 @@ const GAMES = {
   // Once a day, a finished run (500 in the game) is 50 points. Spins are a string, one letter each; a spin takes
   // the game 4.48 seconds. `daily`: also goes on after the page was closed, or another game played.
   'stellas-magic-rose': { name: 'Stella’s Magic Rose', daily: true, prize: 50, spinSeconds: 4, replay: (seed, day, spins) => Boolean(Stella.replay(seed, spins)?.state.end) },
+  // The same: a finished round is 400 in the game, a spin takes 4.48 seconds.
+  'candy-cartel': { name: 'Candy Cartel', daily: true, prize: 50, spinSeconds: 4, replay: (seed, day, spins) => Boolean(Candy.replay(seed, spins)?.state.end) },
+  // Ten rivals, each 10 points the first time it is beaten in a week.
+  'ring-queenz': { name: 'Ring Queenz', levels: Ring.RANKS, prize: 10, replay: Ring.won },
 };
 // Nobody makes a move faster than this; a program that sends a finished level at once does.
 const MOVE_SECONDS = 0.8;

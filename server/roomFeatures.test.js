@@ -82,7 +82,7 @@ test('a switched-off feature is blocked for that room only, for staff and player
     1: { staff: signSupervisorToken({ id: 5, gameRoomId: 1 }), player: signCustomerToken('15550000001', 1) },
     2: { staff: signSupervisorToken({ id: 5, gameRoomId: 2 }), player: signCustomerToken('15550000002', 2) },
   };
-  assert.deepEqual([...new Set(FEATURE_PAGES.map(([key]) => key))].sort(), FEATURES.map((f) => f.key).filter((key) => !['live_chat', 'group_chat', 'leaderboard', 'gorilla_show', 'free_games', 'disable_inactive', 'diamond_show', 'monthly_board'].includes(key)).sort());
+  assert.deepEqual([...new Set(FEATURE_PAGES.map(([key]) => key))].sort(), FEATURES.map((f) => f.key).filter((key) => !['live_chat', 'group_chat', 'leaderboard', 'gorilla_show', 'free_games', 'disable_inactive', 'diamond_show', 'monthly_board', 'weekend_away'].includes(key)).sort());
 
   const fake = fakeDatabase();
   try {
@@ -120,7 +120,7 @@ test('the public home page follows Freeplay Kingz, and every room sees only its 
       const owner = await (await fetch(`${base}/api/features`, { headers: headers(signSupervisorToken({ id: 9, gameRoomId: 1 })) })).json();
       assert.equal(owner.platformOwner, true);
       // LiveChat and the gorilla wait to be switched on; everything else starts on.
-      assert.ok(Object.entries(owner.features).every(([key, on]) => on === !['live_chat', 'group_chat', 'leaderboard', 'gorilla_show', 'monthly_board'].includes(key)));
+      assert.ok(Object.entries(owner.features).every(([key, on]) => on === !['live_chat', 'group_chat', 'leaderboard', 'gorilla_show', 'monthly_board', 'weekend_away'].includes(key)));
 
       // A visitor's anonymous chat runs in Freeplay Kingz, so its switch decides.
       fake.queries.length = 0;

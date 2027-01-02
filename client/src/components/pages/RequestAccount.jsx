@@ -5,6 +5,7 @@ import dragon from '../../assets/dragon/request.png'
 import { trackEvent } from '../../analytics'
 import { POPULAR_GAMES } from '../../data/popularGames'
 import { AppLayout } from '../layout/AppLayout'
+import { AwayNote, backAt, useAway } from '../ui/AwayNote'
 import { Icon } from '../ui/Icon'
 import { requestJson } from './GameCredit'
 import './RequestAccount.css'
@@ -52,10 +53,13 @@ function RequestAccount() {
   const [error, setError] = useState('')
   const [loadError, setLoadError] = useState('')
   const [sent, setSent] = useState(null)
+  const [hours, setHours] = useState(null)
+  const away = useAway(hours)
 
   // The form is there at once; what we know about the player fills the boxes still empty.
   useEffect(() => {
-    requestJson(API.Me, 'customer').then(({ contact }) => {
+    requestJson(API.Me, 'customer').then(({ contact, hours: night }) => {
+      setHours(night)
       setForm((now) => ({ ...now, fullName: now.fullName || contact.fullName, email: now.email || contact.email, phone: now.phone || contact.phone }))
     }).catch((problem) => setLoadError(problem.message))
   }, [])
@@ -65,7 +69,7 @@ function RequestAccount() {
 
   const submit = async (event) => {
     event.preventDefault()
-    if (busy) return
+    if (busy || away) return
     if (!form.game) { setError('Choose a game first.'); return }
     setBusy(true)
     setError('')
@@ -91,6 +95,8 @@ function RequestAccount() {
         <h1><span>Request a</span> <strong>Game Account</strong></h1>
         <p>Get set up with your favorite game!</p>
       </header>
+
+      {away && !sent && <AwayNote hours={hours} />}
 
       {loadError && <div className="status-banner error" role="alert">{loadError}</div>}
 
@@ -135,7 +141,7 @@ function RequestAccount() {
               <Field icon="phone" label="Phone Number (WhatsApp OK)" type="tel" maxLength={30} autoComplete="tel" {...typed('phone')} />
             </Step>
             {error && <p className="ra-error" role="alert">{error}</p>}
-            <button type="submit" className="ra-submit" disabled={busy}><Icon name="send" /> {busy ? 'Sending…' : 'Submit request'}</button>
+            <button type="submit" className="ra-submit" disabled={busy || away}>{!away && <Icon name="send" />} {away ? `Opens ${backAt(hours)}` : busy ? 'Sending…' : 'Submit request'}</button>
             <p className="ra-note"><Icon name="pending" /> Our team will review your request and contact you soon with your account details.</p>
           </form>
         </>

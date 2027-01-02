@@ -9,6 +9,7 @@ const { GAMES } = require('./gameCredit');
 const { lock, unlock } = require('./gameLoginVault');
 const { NEEDS, NOTE_MAX, readNeeds } = require('./accountNeeds');
 const { chatChanged } = require('./supportChat');
+const requestHours = require('./requestHours');
 const { chosenRoom, roomIdsOf, searchDigits, searchWords, staffRooms, staffTitle } = require('./staffRooms');
 
 // "Need an account for your favorite game? Ask here": players ask the staff to open a game
@@ -122,6 +123,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
     const [recent] = await db.query('SELECT * FROM game_account_requests WHERE customer_phone = ? AND game_room_id = ? ORDER BY id DESC LIMIT 5', owner);
     return res.json({
       success: true,
+      hours: await requestHours.ofRoom(requestRoomId(req)),
       requests: recent.map((row) => formatRequest(row)),
       games: GAMES,
       contact: { fullName: account?.name || '', email: account?.email || '', phone: account?.phone || '' },
@@ -146,13 +148,13 @@ router.get('/me/logins', requireCustomerAuth, async (req, res) => {
   }
 });
 
-router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }), (req, res) => {
+router.post('/me/requests', requireCustomerAuth, requestHours.open, express.json({ limit: '4kb' }), (req, res) => {
   const { request, problem } = readRequest(req.body);
   if (problem) return invalid(res, problem);
   return createRequest(req, res, request);
 });
 
-// The answer to a form the staff sent in the chat.
+// The answer to a form the staff sent in the chat. The staff are there, so it can be sent at any hour.
 router.post('/me/chat-forms/:messageId', requireCustomerAuth, express.json({ limit: '4kb' }), (req, res) => {
   const messageId = positiveId(req.params.messageId);
   if (!messageId) return invalid(res, 'Invalid form.');

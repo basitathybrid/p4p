@@ -25,6 +25,7 @@ if (!enabled || !safeName) {
   const { applyPayfeRewards } = require('./payfeRewards');
   const { getPointsSummary } = require('./gameCredit');
   const { app } = require('./index');
+  require('./requestHours').now = () => new Date('2027-01-06T17:00:00Z'); // never in the closed weekend nights
   const { signCustomerToken, signSupervisorToken } = require('./auth');
 
   const ENV = { PAYFE_API_KEY: 'fake-key', PAYFE_REPORT_SIGNING_SECRET: 'ZmFrZS1zZWNyZXQ=' };

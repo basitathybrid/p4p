@@ -12,6 +12,7 @@ const { PROFILE_GAME } = require('./accountRequests');
 const { bonusStatus, loadRefusal, staffRefusal } = require('./bonusRules');
 const { chosenRoom, roomIdsOf, searchDigits, searchWords, staffRooms, staffTitle } = require('./staffRooms');
 const { DAY_NAMES, DEFAULT_CLAIM_DAY, claimWindow, isClaimDay } = require('./claimDay');
+const requestHours = require('./requestHours');
 
 // The games a player can ask for credit in: the Popular Games.
 const GAMES = ['Golden Dragon', 'Magic City', 'Ultrathunder', 'Dragon Fury', '4 King Poker'];
@@ -191,7 +192,7 @@ async function knownMobileIds(phone, gameRoomId) {
 
 router.get('/me', requireCustomerAuth, async (req, res) => {
   try {
-    const [config, points, [rows], mobileIds] = await Promise.all([
+    const [config, points, [rows], mobileIds, hours] = await Promise.all([
       loadConfig(db, requestRoomId(req)),
       getPointsSummary(req.customerPhone, requestRoomId(req)),
       db.query(
@@ -199,6 +200,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
         [req.customerPhone, requestRoomId(req)],
       ),
       knownMobileIds(req.customerPhone, requestRoomId(req)),
+      requestHours.ofRoom(requestRoomId(req)),
     ]);
     return res.json({
       success: true,
@@ -206,6 +208,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
       options: config.options.filter((option) => option.active).map(({ amount, points: cost }) => ({ amount, points: cost })),
       points,
       claim: claimWindow(config.claimDay),
+      hours,
       games: GAMES,
       mobileIds,
       requests: rows.map((row) => formatRequest(row)),
@@ -216,7 +219,7 @@ router.get('/me', requireCustomerAuth, async (req, res) => {
   }
 });
 
-router.post('/me/requests', requireCustomerAuth, express.json({ limit: '4kb' }), async (req, res) => {
+router.post('/me/requests', requireCustomerAuth, requestHours.open, express.json({ limit: '4kb' }), async (req, res) => {
   const phone = req.customerPhone;
   const amount = Number(req.body?.amount);
   const game = GAMES.find((name) => name === req.body?.game);

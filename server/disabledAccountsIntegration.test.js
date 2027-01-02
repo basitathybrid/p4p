@@ -9,6 +9,7 @@ test('Thirty days without a load: only the messenger, until a new load', { skip:
   process.env.JWT_SECRET ||= 'disabled-integration-secret';
   const db = require('./db');
   const { app } = require('./index');
+  require('./requestHours').now = () => new Date('2027-01-06T17:00:00Z'); // never in the closed weekend nights
   const { signCustomerToken, signSupervisorToken } = require('./auth');
   const { warnPlayers } = require('./disabledAccounts');
   const { accountOf, keepClock } = require('./disableRule');

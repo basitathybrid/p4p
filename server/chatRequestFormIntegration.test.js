@@ -9,6 +9,7 @@ test('The staff send a form in the chat, the player fills it in, the supervisors
   process.env.JWT_SECRET ||= 'chat-form-integration-secret';
   const db = require('./db');
   const { app } = require('./index');
+  require('./requestHours').now = () => new Date('2027-01-06T17:00:00Z'); // never in the closed weekend nights
   const { signBasicUserToken, signCustomerToken, signSupervisorToken } = require('./auth');
   const one = async (sql, params) => (await db.query(sql, params))[0][0];
   for (const table of ['game_account_requests', 'support_messages', 'notifications', 'game_room_features']) await db.query(`DELETE FROM ${table}`);

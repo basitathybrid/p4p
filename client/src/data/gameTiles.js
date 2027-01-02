@@ -37,9 +37,11 @@ export const MINI_GAMES = [
   { id: 'perk-pop', name: 'Perk Pop', play: '/play/perk-pop/index.html', levels: true, upright: true },
   // `daily`: one prize a day for a finished run; its spins are checked like Perk Pop's moves.
   { id: 'stellas-magic-rose', name: 'Stella’s Magic Rose', play: '/play/stellas-magic-rose/index.html', levels: true, daily: true, upright: true },
+  { id: 'candy-cartel', name: 'Candy Cartel', play: '/play/candy-cartel/index.html', levels: true, daily: true, upright: true },
+  { id: 'ring-queenz', name: 'Ring Queenz', play: '/play/ring-queenz/index.html', levels: true, upright: true },
 ]
 
 // The locked tiles after them: a closed, chained chest that shows nothing of the game in it. Never put a coming game's name or picture here: players can read what the app holds.
-export const LOCKED_GAMES = ['soon-1', 'soon-2', 'soon-3', 'soon-4']
+export const LOCKED_GAMES = ['soon-1', 'soon-2']
 
 export const miniGame = (id) => MINI_GAMES.find((game) => game.id === id) || null

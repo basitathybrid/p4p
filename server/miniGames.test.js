@@ -20,9 +20,9 @@ test('a week is Monday to Sunday', () => {
   assert.equal(weekStart('2027-01-04'), '2027-01-04');
 });
 
-test('the server plays Stella’s Magic Rose by the game’s own rules', () => {
-  const made = require('node:fs').readFileSync(require.resolve('./games/stellaEngine'), 'utf8');
-  assert.equal(made, require('./games/build-stella').build(), 'run node server/games/build-stella.js');
+test('the server plays the games by their own rules', () => {
+  const { ENGINES, build, enginePath } = require('./games/build-engines');
+  for (const engine of Object.keys(ENGINES)) assert.equal(require('node:fs').readFileSync(enginePath(engine), 'utf8'), build(engine), 'run node server/games/build-engines.js');
   assert.deepEqual(['2026-12-28', '2027-01-02', '2027-01-03'].map(weekday), [1, 6, 7]);
 });
 

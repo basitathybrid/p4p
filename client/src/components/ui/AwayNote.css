@@ -1,0 +1,5 @@
+.away-note { display: flex; align-items: center; gap: 12px; margin: 12px 0; padding: 12px 14px; border: 1.5px solid #ffc93a; border-radius: 16px; background: linear-gradient(160deg, #35125f, #1b0835); color: #fff; }
+.away-moon { display: grid; flex: none; place-items: center; width: 42px; height: 42px; border: 1.5px solid #ffc93a; border-radius: 50%; background: #12041f; color: #ffe08a; }
+.away-moon svg { width: 22px; height: 22px; }
+.away-note b { display: block; color: #ffd84f; font-size: 16px; line-height: 1.25; }
+.away-note p { margin: 3px 0 0; color: #eadcff; font-size: 14px; line-height: 1.4; text-wrap: pretty; }

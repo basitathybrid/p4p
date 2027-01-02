@@ -51,6 +51,79 @@ function useSlider(count) {
   return { track, ...place, turnTo }
 }
 
+const STEP_MS = 3200
+const REST_MS = 5000 // after a finger, a mouse or the keyboard was on it
+
+// The free games go round by themselves (Damian, 2027-01-02): a card further every few seconds, without an end.
+// The row holds the cards twice; past the first set it jumps back by one set, which looks the same.
+// It rests while somebody uses it, while it is out of sight and for who asked their device for less motion.
+function useCarousel() {
+  const track = useRef(null)
+  const turn = useRef(() => {})
+  useEffect(() => {
+    const row = track.current
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let [settled, seen, held, restUntil] = [0, false, false, 0]
+    const cards = () => [...row.querySelectorAll('.mini-game')]
+    const between = (all, from, to) => all[to].offsetLeft - all[from].offsetLeft
+    const jump = (by) => row.scrollTo({ left: row.scrollLeft + by, behavior: 'instant' })
+    const go = (direction, page) => {
+      const all = cards()
+      const [step, round] = [between(all, 0, 1), between(all, 0, all.length / 2)]
+      if (!step || round < row.clientWidth) return
+      const far = step * (page ? Math.max(1, Math.floor(row.clientWidth / step)) : 1)
+      if (direction > 0 && row.scrollLeft >= round - 1) jump(-round)
+      if (direction < 0 && row.scrollLeft < far) jump(round)
+      row.scrollTo({ left: (Math.round(row.scrollLeft / step) * step) + direction * far, behavior: still.matches ? 'instant' : 'smooth' })
+    }
+    const rest = () => { restUntil = Date.now() + REST_MS }
+    // At the start a finger can also pull the row back.
+    const touch = () => {
+      held = true
+      const all = cards()
+      if (row.scrollLeft < 1) jump(between(all, 0, all.length / 2))
+    }
+    const release = () => { held = false; rest() }
+    const onScroll = () => {
+      clearTimeout(settled)
+      settled = setTimeout(() => {
+        const all = cards()
+        const round = between(all, 0, all.length / 2)
+        if (!held && row.scrollLeft >= round - 1) jump(-round)
+      }, 140)
+    }
+    turn.current = (direction) => { rest(); go(direction, true) }
+    const watch = new IntersectionObserver(([entry]) => { seen = entry.isIntersecting }, { threshold: .4 })
+    watch.observe(row)
+    const timer = setInterval(() => {
+      if (seen && !held && !still.matches && !document.hidden && Date.now() > restUntil && !row.matches(':hover, :focus-within')) go(1)
+    }, STEP_MS)
+    const events = [['scroll', onScroll], ['touchstart', touch], ['touchend', release], ['touchcancel', release], ['wheel', rest]]
+    for (const [name, work] of events) row.addEventListener(name, work, { passive: true })
+    return () => {
+      clearInterval(timer)
+      clearTimeout(settled)
+      watch.disconnect()
+      for (const [name, work] of events) row.removeEventListener(name, work)
+    }
+  }, [])
+  return { track, turn: (direction) => turn.current(direction) }
+}
+
+function GamesCarousel({ className, ...games }) {
+  const { track, turn } = useCarousel()
+  return (
+    <div className="games-slider is-sliding">
+      <div className={className} ref={track}>
+        <div className="games-set"><FreeGames {...games} /></div>
+        <div className="games-set" aria-hidden="true"><FreeGames {...games} again /></div>
+      </div>
+      <button type="button" className="games-arrow is-prev" aria-label="Previous free games" onClick={() => turn(-1)}><Icon name="chevron-left" /></button>
+      <button type="button" className="games-arrow is-next" aria-label="More free games" onClick={() => turn(1)}><Icon name="chevron" /></button>
+    </div>
+  )
+}
+
 function Dots({ slider, label }) {
   if (slider.pages < 2) return null
   return (
@@ -74,7 +147,6 @@ function Arrows({ slider, label }) {
 
 // The free points games, and the locked ones after them, on the Home page.
 function MiniGames() {
-  const slider = useSlider(MINI_GAMES.length + LOCKED_GAMES.length)
   // `data` is null until the first answer: the line keeps its place, empty, so nothing jumps.
   const { data } = useGamesWeek()
   const { amount, ready } = gamesPanel(data)
@@ -96,11 +168,7 @@ function MiniGames() {
         </div>
       )}
       {ready ? <Link to="/customer/games" className="fg-button">Claim {ready} points</Link> : week?.message && <p className="mini-games-note">{week.message}</p>}
-      <div className={`games-slider${slider.pages > 1 ? ' is-sliding' : ''}`}>
-        <div className="mini-games-row" ref={slider.track}><FreeGames kind="mini" points={points} /></div>
-        <Arrows slider={slider} label="free games" />
-      </div>
-      <Dots slider={slider} label="Free games" />
+      <GamesCarousel className="mini-games-row" kind="mini" points={points} />
     </>
   )
 }
@@ -115,12 +183,12 @@ function WeeklyLeader({ leader, loading }) {
   )
 }
 
-function FreeGames({ kind, points, leaders, loading }) {
+function FreeGames({ kind, points, leaders, loading, again }) {
   const tall = kind === 'tall' ? '-tall' : ''
   return (
     <>
       {MINI_GAMES.map(({ id, name }) => (
-        <Link key={id} to={`/customer/games/${id}`} className={`mini-game is-open is-${id}`} aria-label={`Play ${name}`}>
+        <Link key={id} to={`/customer/games/${id}`} className={`mini-game is-open is-${id}`} aria-label={`Play ${name}`} tabIndex={again ? -1 : undefined}>
           <Picture id={id + tall} kind={kind} />
           {tall
             ? <span className="mini-game-pill"><Icon name="play" />Free play</span>
@@ -136,7 +204,6 @@ function FreeGames({ kind, points, leaders, loading }) {
 // The top of the Games page (Damian's final design, 2026-12-31): what can be claimed, the meter, the
 // games as high cards, and under them how long is left, the claim button or how to get more.
 export function FreeGamesPanel() {
-  const slider = useSlider(MINI_GAMES.length + LOCKED_GAMES.length)
   const { data, claim } = useGamesWeek()
   const { amount, meter, ready, title, text, strong } = gamesPanel(data, useCountdown(data?.week?.endsAt))
   const [state, setState] = useState({ busy: false, claimed: 0, problem: '' })
@@ -167,11 +234,7 @@ export function FreeGamesPanel() {
           </div>
         )}
       </header>
-      <div className={`games-slider${slider.pages > 1 ? ' is-sliding' : ''}`}>
-        <div className="fg-row" ref={slider.track}><FreeGames kind="tall" leaders={data?.leaders} loading={!data} /></div>
-        <Arrows slider={slider} label="free games" />
-      </div>
-      <Dots slider={slider} label="Free games" />
+      <GamesCarousel className="fg-row" kind="tall" leaders={data?.leaders} loading={!data} />
       <footer className={`fg-foot${waiting}`} aria-live="polite">
         <div>
           <strong className="games-gold">{state.claimed && !ready ? `+${state.claimed.toLocaleString('en-US')} points added!` : title}</strong>

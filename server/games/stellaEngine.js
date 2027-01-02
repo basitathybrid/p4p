@@ -1,4 +1,4 @@
-// Made by build-stella.js from client/public/play/stellas-magic-rose/rules.js and run.js. Do not change it here.
+// Made by build-engines.js from client/public/play/stellas-magic-rose/rules.js and run.js. Do not change it here.
 'use strict';
 // Shared between the signed-in game and the isolated practice board.
 const BETS=[1,2,5,10,20,50], CAP=500, UNLOCK=100, DAY=86400000, SPIN_MS=4480

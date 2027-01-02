@@ -9,6 +9,7 @@ test('Game account requests, from the player\'s form to the staff\'s answer', { 
   process.env.JWT_SECRET ||= 'accounts-integration-secret';
   const db = require('./db');
   const { app } = require('./index');
+  require('./requestHours').now = () => new Date('2027-01-06T17:00:00Z'); // never in the closed weekend nights
   const { signCustomerToken, signSupervisorToken } = require('./auth');
   const one = async (sql, params) => (await db.query(sql, params))[0][0];
   for (const table of ['game_account_requests', 'notifications', 'game_room_features']) await db.query(`DELETE FROM ${table}`);
@@ -55,6 +56,23 @@ test('Game account requests, from the player\'s form to the staff\'s answer', { 
     assert.equal((await ask(wrong)).status, 400, JSON.stringify(wrong));
   }
   assert.equal((await call('GET', '/me', null)).status, 401);
+
+  // The weekend nights: closed on the server too, for game accounts and for game credit, only where it is switched on.
+  const requestHours = require('./requestHours');
+  const openNow = requestHours.now;
+  const credit = async () => (await call('POST', '/../game-credit/me/requests', player, { amount: 5, game: 'Golden Dragon', gameUsername: 'Ava-77' })).body.code;
+  requestHours.now = () => new Date('2027-01-02T04:30:00Z'); // Friday 11:30 PM Eastern
+  assert.equal((await call('GET', '/me', player)).body.hours, null);
+  assert.notEqual(await credit(), 'REQUESTS_CLOSED');
+  await db.query("INSERT INTO game_room_features (game_room_id, feature_key, enabled) VALUES (1, 'weekend_away', 1)");
+  const shut = await ask({});
+  assert.deepEqual([shut.status, shut.body.code, shut.body.hours.until], [403, 'REQUESTS_CLOSED', '2027-01-02T10:00:00-05:00']);
+  assert.match(shut.body.message, /from 10 PM to 10 AM on Fridays and Saturdays/);
+  assert.equal((await call('GET', '/me', player)).body.hours.message, shut.body.message);
+  assert.equal(await credit(), 'REQUESTS_CLOSED');
+  requestHours.now = () => new Date('2027-01-03T15:00:00Z'); // Sunday 10 AM
+  assert.notEqual(await credit(), 'REQUESTS_CLOSED');
+  requestHours.now = openNow;
   // A player still waiting for approval may ask too (waitingRoomIntegration); one turned down may not.
   await db.query("UPDATE applications SET status = 'rejected' WHERE phone = ?", [phones[1]]);
   assert.equal((await ask({}, waitingPlayer)).status, 401);

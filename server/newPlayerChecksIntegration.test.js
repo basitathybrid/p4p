@@ -33,6 +33,7 @@ test('New players: ID first, and a real mobile number', { skip: !ready && 'needs
   };
   const db = require('./db');
   const { app } = require('./index');
+  require('./requestHours').now = () => new Date('2027-01-06T17:00:00Z'); // never in the closed weekend nights
   const { signCustomerToken, signSupervisorToken, signBasicUserToken } = require('./auth');
   const { runJob } = require('./internetNumbers');
   const { bonusStatus } = require('./bonusRules');

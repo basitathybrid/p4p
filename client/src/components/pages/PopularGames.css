@@ -46,6 +46,8 @@
 
 .games-slider { position: relative; min-width: 0; width: 100%; }
 .mini-games-row, .big-games-row { display: grid; grid-auto-flow: column; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+/* The free games go round: the row holds its cards twice. */
+.games-set { display: contents; }
 .mini-games-row::-webkit-scrollbar, .big-games-row::-webkit-scrollbar { display: none; }
 .mini-games-row { --gap: clamp(6px, 1.4vw, 16px); grid-auto-columns: max(56px, calc((100% - 3 * var(--gap)) / 4)); gap: var(--gap); max-width: 900px; margin: 0 auto; padding: 4px 1px; }
 .mini-game { position: relative; display: block; overflow: hidden; border: 1.5px solid #c561ff; border-radius: clamp(12px, 2vw, 20px); background: #1b0540; box-shadow: 0 0 7px #b13dff99; color: #ffd84f; text-decoration: none; scroll-snap-align: start; }
@@ -98,6 +100,8 @@
 .fg-row .mini-game.is-gorilla-smash { --sky: #24040a; }
 .fg-row .mini-game.is-perk-pop { --sky: #2c0d63; }
 .fg-row .mini-game.is-stellas-magic-rose { --sky: #1a0c33; }
+.fg-row .mini-game.is-candy-cartel { --sky: #3a0b45; }
+.fg-row .mini-game.is-ring-queenz { --sky: #240626; }
 .fg-row .mini-game.is-open { display: flex; flex-direction: column; aspect-ratio: auto; }
 .fg-row .mini-game.is-open img { position: static; flex: none; height: auto; margin-top: max(11%, 20px); aspect-ratio: 720 / 905; object-position: 50% 0; -webkit-mask-image: linear-gradient(transparent, #000 9%); mask-image: linear-gradient(transparent, #000 9%); }
 .fg-row .mini-game.is-soon { height: 100%; box-sizing: border-box; aspect-ratio: auto; min-height: 0; }
@@ -114,6 +118,8 @@
 .mini-game:nth-child(2) .mg-leader::after { animation-delay: .5s; }
 .mini-game:nth-child(3) .mg-leader::after { animation-delay: 1s; }
 .mini-game:nth-child(4) .mg-leader::after { animation-delay: 1.5s; }
+.mini-game:nth-child(5) .mg-leader::after { animation-delay: 2s; }
+.mini-game:nth-child(6) .mg-leader::after { animation-delay: 2.5s; }
 @keyframes fg-breathe { 0%, 100% { transform: none; } 50% { transform: scale(1.055); } }
 @keyframes fg-leader-shine { 0%, 50% { transform: translateX(-130%); } 85%, 100% { transform: translateX(300%); } }
 @media (prefers-reduced-motion: reduce) { .fg-row .mini-game.is-open .mini-game-pill, .mg-leader::after { animation: none; } }

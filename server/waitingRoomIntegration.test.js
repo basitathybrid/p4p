@@ -9,6 +9,7 @@ test('A player waiting for approval can message the staff and use nothing else',
   process.env.JWT_SECRET ||= 'waiting-integration-secret';
   const db = require('./db');
   const { app } = require('./index');
+  require('./requestHours').now = () => new Date('2027-01-06T17:00:00Z'); // never in the closed weekend nights
   const { signCustomerToken, signSupervisorToken } = require('./auth');
   const run = async (sql, params) => (await db.query(sql, params))[0];
   const phone = '12125550821';
